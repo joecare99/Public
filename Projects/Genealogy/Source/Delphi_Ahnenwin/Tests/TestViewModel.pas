@@ -83,6 +83,7 @@ type
     procedure TestNachfahrenLinien;
     procedure TestNachfahrenRasterVorbereitung;
     procedure TestNachfahrenReferenzen;
+    procedure TestNachfahrenElternzeilen;
     procedure TestNachfahrenPersonZeichnen;
     procedure TestNachfahrenPersonFoto;
     procedure TestVerwandtschaftsPruefung;
@@ -100,6 +101,48 @@ type
 implementation
 
 uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+
+procedure TForm13ViewModelTests.TestNachfahrenElternzeilen;
+var
+  Raster: ^TChartRows;
+begin
+  New(Raster);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  try
+    Raster^[1][3] := 100;
+    Raster^[2][3] := 200;
+    Raster^[3][3] := 100;
+    Raster^[1][5] := 1;
+    Raster^[2][5] := 1;
+    Raster^[3][5] := 1;
+    Raster^[2][10] := 1;
+    Raster^[2][11] := 1;
+    Raster^[4][3] := 300;
+    Raster^[4][5] := 2;
+    Raster^[4][7] := 100;
+    Raster^[4][8] := 200;
+    Raster^[5][3] := 301;
+    Raster^[5][5] := 2;
+    Raster^[5][7] := 100;
+    Raster^[6][3] := 302;
+    Raster^[6][5] := 2;
+    Raster^[6][8] := 200;
+    LoeseNachfahrenElternzeilenAuf(Raster^, 7);
+    CheckEquals(1, Raster^[4][7], 'Eindeutiges Paar bestimmt den Vater');
+    CheckEquals(2, Raster^[4][8], 'Eindeutiges Paar bestimmt die Mutter');
+    CheckEquals(0, Raster^[5][7], 'Mehrfach vorkommender Vater bleibt offen');
+    CheckEquals(2, Raster^[6][8], 'Einzeln eindeutige Mutter wird zugeordnet');
+    Raster^[3][10] := 2;
+    Raster^[3][11] := 1;
+    Raster^[4][7] := 100;
+    Raster^[4][8] := 200;
+    LoeseNachfahrenElternzeilenAuf(Raster^, 7);
+    CheckEquals(0, Raster^[4][7], 'Mehrdeutige Paare bleiben offen');
+    CheckEquals(0, Raster^[4][8], 'Mehrdeutige Paare bleiben offen');
+  finally
+    Dispose(Raster);
+  end;
+end;
 
 procedure TForm13ViewModelTests.TestNachfahrenPersonFoto;
 var

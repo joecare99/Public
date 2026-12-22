@@ -36,6 +36,8 @@ expliziten Massen in `Models\AHNVerwandtschaftsRaster.pas`; dort werden auch
 Vorfahren-Rasterzeilen fuer beide Ausrichtungen vorbereitet.
 Auch die Zuordnung von Eltern- und Partnernummern zu Rasterzeilen liegt
 dort; historische Verarbeitungsmarker verhindern erneute Zuordnungen.
+Die separate Aufloesung von Elternzeilen beruecksichtigt eindeutige Paare
+und laesst mehrdeutige Zuordnungen offen.
 Die Verwandtschaftspruefung arbeitet auf einer abstrakten Personen- und
 Verbindungsquelle; die BDE-Implementierung liegt in `Daten`, ihre
 Zusammensetzung im `AHNVerwandtschaftsPruefDienst`.

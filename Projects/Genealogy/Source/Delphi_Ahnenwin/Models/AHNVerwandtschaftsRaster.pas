@@ -16,6 +16,7 @@ procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
 procedure BereiteVorfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile, AXStart: Integer;
   const AMasse: TGrafikRasterMasse);
+procedure LoeseNachfahrenElternzeilenAuf(var ARaster: TChartRows; AAnzahl: Integer);
 procedure OrdneNachfahrenElternZu(var ARaster: TChartRows; AZeile: Integer);
 procedure OrdneNachfahrenPartnerZu(var ARaster: TChartRows; AZeile: Integer);
 
@@ -31,6 +32,81 @@ end;
 function RasterKurztext(var ARaster: TChartRows; AZeile, AOffset: Integer): PShortString;
 begin
   Result := PShortString(PAnsiChar(@ARaster) + 408 * AZeile + AOffset);
+end;
+
+procedure LoeseNachfahrenElternzeilenAuf(var ARaster: TChartRows; AAnzahl: Integer);
+var
+  kind, zeile, partner, vater, mutter, vaterZeile, mutterZeile,
+    vaterTreffer, mutterTreffer, paarTreffer, paarVater, paarMutter: Integer;
+begin
+  for kind := 1 to AAnzahl - 1 do
+  begin
+    vater := ARaster[kind][7];
+    mutter := ARaster[kind][8];
+    vaterZeile := 0;
+    mutterZeile := 0;
+    vaterTreffer := 0;
+    mutterTreffer := 0;
+    paarTreffer := 0;
+    paarVater := 0;
+    paarMutter := 0;
+    if (vater > 0) or (mutter > 0) then
+      for zeile := 1 to AAnzahl - 1 do
+        if (ARaster[zeile][3] > 0) and
+           (ARaster[zeile][5] = ARaster[kind][5] - 1) then
+        begin
+          if (vater > 0) and (ARaster[zeile][3] = vater) then
+          begin
+            Inc(vaterTreffer);
+            vaterZeile := zeile;
+          end;
+          if (mutter > 0) and (ARaster[zeile][3] = mutter) then
+          begin
+            Inc(mutterTreffer);
+            mutterZeile := zeile;
+          end;
+          partner := ARaster[zeile][10];
+          if (vater > 0) and (mutter > 0) and (vater <> mutter) and
+             (ARaster[zeile][11] > 0) and (partner > 0) and
+             (partner < AAnzahl) and
+             (ARaster[partner][5] = ARaster[zeile][5]) then
+          begin
+            if (ARaster[partner][3] = vater) and
+               (ARaster[zeile][3] = mutter) then
+            begin
+              Inc(paarTreffer);
+              paarVater := partner;
+              paarMutter := zeile;
+            end
+            else if (ARaster[partner][3] = mutter) and
+                    (ARaster[zeile][3] = vater) then
+            begin
+              Inc(paarTreffer);
+              paarVater := zeile;
+              paarMutter := partner;
+            end;
+          end;
+        end;
+    if paarTreffer = 1 then
+    begin
+      vaterZeile := paarVater;
+      mutterZeile := paarMutter;
+    end
+    else if paarTreffer > 1 then
+    begin
+      vaterZeile := 0;
+      mutterZeile := 0;
+    end
+    else
+    begin
+      if vaterTreffer <> 1 then vaterZeile := 0;
+      if mutterTreffer <> 1 then mutterZeile := 0;
+    end;
+    ARaster[kind][7] := vaterZeile;
+    ARaster[kind][8] := mutterZeile;
+    RasterKurztext(ARaster, kind, 316)^ := '*';
+    RasterKurztext(ARaster, kind, 318)^ := '*';
+  end;
 end;
 
 procedure OrdneNachfahrenElternZu(var ARaster: TChartRows; AZeile: Integer);

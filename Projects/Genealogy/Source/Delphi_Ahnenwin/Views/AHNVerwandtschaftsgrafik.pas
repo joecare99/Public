@@ -901,80 +901,7 @@ var
     DataModule2.tblPersonen7.FindKey([AParentNummer]);
   end;
 
-  procedure ElternzeilenAufloesen;
-  var
-    kind, zeile, partner, vater, mutter, vaterZeile, mutterZeile,
-      vaterTreffer, mutterTreffer, paarTreffer, paarVater, paarMutter: Integer;
-  begin
-    for kind := 1 to gIntWert1315 - 1 do
-    begin
-      vater := gChartRasterA[kind][7];
-      mutter := gChartRasterA[kind][8];
-      vaterZeile := 0;
-      mutterZeile := 0;
-      vaterTreffer := 0;
-      mutterTreffer := 0;
-      paarTreffer := 0;
-      paarVater := 0;
-      paarMutter := 0;
-      if (vater > 0) or (mutter > 0) then
-        for zeile := 1 to gIntWert1315 - 1 do
-          if (gChartRasterA[zeile][3] > 0) and
-             (gChartRasterA[zeile][5] = gChartRasterA[kind][5] - 1) then
-          begin
-            if (vater > 0) and (gChartRasterA[zeile][3] = vater) then
-            begin
-              Inc(vaterTreffer);
-              vaterZeile := zeile;
-            end;
-            if (mutter > 0) and (gChartRasterA[zeile][3] = mutter) then
-            begin
-              Inc(mutterTreffer);
-              mutterZeile := zeile;
-            end;
-            partner := gChartRasterA[zeile][10];
-            if (vater > 0) and (mutter > 0) and (vater <> mutter) and
-               (gChartRasterA[zeile][11] > 0) and (partner > 0) and
-               (partner < gIntWert1315) and
-               (gChartRasterA[partner][5] = gChartRasterA[zeile][5]) then
-            begin
-              if (gChartRasterA[partner][3] = vater) and
-                 (gChartRasterA[zeile][3] = mutter) then
-              begin
-                Inc(paarTreffer);
-                paarVater := partner;
-                paarMutter := zeile;
-              end
-              else if (gChartRasterA[partner][3] = mutter) and
-                      (gChartRasterA[zeile][3] = vater) then
-              begin
-                Inc(paarTreffer);
-                paarVater := zeile;
-                paarMutter := partner;
-              end;
-            end;
-          end;
-      if paarTreffer = 1 then
-      begin
-        vaterZeile := paarVater;
-        mutterZeile := paarMutter;
-      end
-      else if paarTreffer > 1 then
-      begin
-        vaterZeile := 0;
-        mutterZeile := 0;
-      end
-      else
-      begin
-        if vaterTreffer <> 1 then vaterZeile := 0;
-        if mutterTreffer <> 1 then mutterZeile := 0;
-      end;
-      gChartRasterA[kind][7] := vaterZeile;
-      gChartRasterA[kind][8] := mutterZeile;
-      ChartAShort(kind, 316)^ := '*';
-      ChartAShort(kind, 318)^ := '*';
-    end;
-  end;
+
 begin
   { 0056A970: Nachfahren-Ermittlung. Fills chart grid A and the x/y
     column arrays gArrWert13/gArrWert132 per person; the flat
@@ -1390,7 +1317,7 @@ begin
     gIntWert1315 := zeilenIndex;                                            //0056BE47
   end;                                                               //0056BE4D-58
 
-  ElternzeilenAufloesen;
+  LoeseNachfahrenElternzeilenAuf(gChartRasterA, gIntWert1315);
 
   { Phase 3 (0056BE5E-BF24): tail bookkeeping }
   Screen.Cursor := crDefault;                                        //0056BE5E-67
