@@ -3823,14 +3823,14 @@ var
   end;
 begin
   if not Assigned(ADaten) or not (ADaten.State in [dsEdit, dsInsert]) then Exit;
-  if ADaten <> tblEhen then
+  if not (ADaten is TTable) then
   begin
     ADaten.Post;
     Exit;
   end;
-  Person := tblEhenNummer.AsInteger;
-  Partner := tblEhenEpnum.AsInteger;
-  DatensatzNummer := tblEhenNumr.AsInteger;
+  Person := ADaten.FieldByName(DSFeldNummer).AsInteger;
+  Partner := ADaten.FieldByName(DSFeldEhepartner).AsInteger;
+  DatensatzNummer := ADaten.FieldByName(DSFeldEheDatensatz).AsInteger;
   WarInsert := ADaten.State = dsInsert;
   if (Person <= 0) or (Partner <= 0) or (Person = Partner) then
     raise Exception.Create(DMEheUngueltig);
@@ -3844,11 +3844,12 @@ begin
   IsolationGeaendert := False;
   AlteIsolation := tiDirtyRead;
   try
-    Ehen.DatabaseName := tblEhen.DatabaseName;
-    Ehen.TableName := tblEhen.TableName;
+    Ehen.SessionName := TTable(ADaten).SessionName;
+    Ehen.DatabaseName := TTable(ADaten).DatabaseName;
+    Ehen.TableName := TTable(ADaten).TableName;
     Ehen.IndexName := DSIndexNummer;
     Ehen.Open;
-    Datenbank := tblEhen.OpenDatabase;
+    Datenbank := TTable(ADaten).OpenDatabase;
     if Datenbank.InTransaction then raise Exception.Create(DMEheTransaktion);
     AlteIsolation := Datenbank.TransIsolation;
     Datenbank.TransIsolation := tiDirtyRead;
@@ -3907,7 +3908,7 @@ begin
       if Datenbank <> nil then
       begin
         if IsolationGeaendert then Datenbank.TransIsolation := AlteIsolation;
-        tblEhen.CloseDatabase(Datenbank);
+        TTable(ADaten).CloseDatabase(Datenbank);
       end;
     end;
   end;

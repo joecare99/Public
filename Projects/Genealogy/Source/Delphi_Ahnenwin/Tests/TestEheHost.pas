@@ -61,6 +61,7 @@ var
   I, Vorher, Eingefuegt: Integer;
   Fehler: Boolean;
   AlterPost: TDataSetNotifyEvent;
+  AlterEheQuelle: TDataSet;
 
   procedure NeueEhe(AVon, ANach: Integer; const AVerbindung: string);
   begin
@@ -84,13 +85,14 @@ begin
   Ehen := TTable.Create(nil);
   Vorher := DataModule2.tblPersonenNummer.AsInteger;
   Eingefuegt := 0;
+  AlterEheQuelle := Form1.EheFrame.dscEhe.DataSet;
   try
     Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
     Personen.TableName := DataModule2.tblPersonen.TableName;
     Personen.Open;
-    for I := 1 to 3 do
+    for I := 1 to 4 do
       Check(not Personen.FindKey([Basis + I]), 'Testnummer muss frei sein');
-    for I := 1 to 3 do
+    for I := 1 to 4 do
     begin
       Personen.Append;
       Personen.FieldByName('Nummer').AsInteger := Basis + I;
@@ -208,7 +210,45 @@ begin
     DataModule2.SpeichereEheFallsNoetig(DataModule2.tblEhen);
     Pruefe(Basis + 2, Basis + 3, 'Verbind', 'Verlobung');
     Pruefe(Basis + 3, Basis + 2, 'Verbind', 'Verlobung');
+    NeueEhe(Basis + 4, Basis + 1, 'Alt');
+    Check(Ehen.Locate('Nummer;Epnum', VarArrayOf([Basis + 4, Basis + 1]), []));
+    Form1.EheFrame.dscEhe.DataSet := Ehen;
+    Ehen.Edit;
+    Ehen.FieldByName('Hjahr').AsString := '1925';
+    Form1.tabEhenuaExit(nil);
+    Pruefe(Basis + 4, Basis + 1, 'Hjahr', '1925');
+    Pruefe(Basis + 1, Basis + 4, 'Hjahr', '1925');
+    CheckEquals(Basis + 2, DataModule2.tblPersonenNummer.AsInteger,
+      'Unabhaengige Datenquelle positioniert globale Person nicht um');
+    Check(Ehen.Locate('Nummer;Epnum', VarArrayOf([Basis + 4, Basis + 1]), []));
+    Ehen.Edit;
+    Ehen.FieldByName('Hjahr').AsString := '1926';
+    AlterPost := Ehen.AfterPost;
+    try
+      Ehen.AfterPost := StoppePosting;
+      Fehler := False;
+      try
+        Form1.tabEhenuaExit(nil);
+      except
+        on EEhePostingProbe do Fehler := True;
+      end;
+      Check(Fehler, 'Fehler der unabhaengigen Datenquelle wird gemeldet');
+      Check(Ehen.State = dsEdit, 'Unabhaengige Eingabe nach Rollback erhalten');
+      CheckEquals('1926', Ehen.FieldByName('Hjahr').AsString);
+    finally
+      Ehen.AfterPost := AlterPost;
+      if Ehen.State in [dsEdit, dsInsert] then Ehen.Cancel;
+    end;
+    Pruefe(Basis + 4, Basis + 1, 'Hjahr', '1925');
+    Pruefe(Basis + 1, Basis + 4, 'Hjahr', '1925');
+    Check(Ehen.Locate('Nummer;Epnum', VarArrayOf([Basis + 4, Basis + 1]), []));
+    Ehen.Edit;
+    Ehen.FieldByName('Hjahr').AsString := '1927';
+    Form1.tabEhenuaExit(nil);
+    Pruefe(Basis + 4, Basis + 1, 'Hjahr', '1927');
+    Pruefe(Basis + 1, Basis + 4, 'Hjahr', '1927');
   finally
+    Form1.EheFrame.dscEhe.DataSet := AlterEheQuelle;
     if DataModule2.tblEhen.State in [dsEdit, dsInsert] then DataModule2.tblEhen.Cancel;
     if Vorher > 0 then DataModule2.tblPersonen.Locate('Nummer', Vorher, []);
     if Ehen.Active then

@@ -501,8 +501,12 @@ Geschlechtsregeln im Modell; Tabellenpositionierung und Schreibzugriffe liegen
 im Datenmodul.
 Die Auswahl einer Verbindung positioniert den Ehedatensatz und liefert dessen
 Quellen aus dem Datenmodul; der Ehe-Frame aktualisiert weiterhin die Anzeige.
-Beim Verlassen des Ehe-Tabs liest der Frame die aktuellen Eingabewerte erst,
-wenn das Datenmodul den passenden Rueckdatensatz zum Spiegeln gefunden hat.
+Beim Speichern einer gebundenen BDE-Ehetabelle schreibt das Datenmodul den
+aktuellen Satz und die gemeinsamen Felder des Ruecksatzes in einer Transaktion.
+Auch eine unabhaengige `TTable` verwendet dabei ihre eigene Datenbank und
+Session; eine andere positionierte globale Ehetabelle wird nicht verwendet.
+Ein fehlender Ruecksatz wird angelegt, mehrdeutige Paare werden abgewiesen.
+Andere Dataset-Typen werden wie bisher nur gepostet und nicht gespiegelt.
 Das Entfernen einer Partnerverbindung fuehrt das Datenmodul in beiden
 Richtungen aus; die Bestaetigung bleibt im Hauptfenster.
 Index, Filter, Aktualisierung und Cursorpositionierung der Auswahl- und
