@@ -32,7 +32,8 @@ Die Nachfahren-Verbindungslinien berechnet
 `Models\AHNVerwandtschaftsLinien.pas` ohne Zeichenflaeche; ein Canvas-Adapter
 in `Dienste` setzt die Linien auf der jeweiligen Ausgabe um.
 Die Kopie und Skalierung einzelner Nachfahren-Rasterzeilen erfolgt mit
-expliziten Massen in `Models\AHNVerwandtschaftsRaster.pas`.
+expliziten Massen in `Models\AHNVerwandtschaftsRaster.pas`; dort werden auch
+Vorfahren-Rasterzeilen fuer beide Ausrichtungen vorbereitet.
 Auch die Zuordnung von Eltern- und Partnernummern zu Rasterzeilen liegt
 dort; historische Verarbeitungsmarker verhindern erneute Zuordnungen.
 Die Verwandtschaftspruefung arbeitet auf einer abstrakten Personen- und

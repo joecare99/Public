@@ -2264,7 +2264,8 @@ procedure TForm13.vz1(AValue: TCanvas); //005711D4
   gIntWert138 = max (B1-33C+368) div (37C*318+114+318+348) and
   gIntWert136 = plain max of B5. EBP aliases: [ebp-8] = AValue. }
 var
-  row, i, child, textWeite, textX, rechteX, zaehler2: Integer;
+  RasterMasse: TGrafikRasterMasse;
+  row, child, textWeite, textX, rechteX, zaehler2: Integer;
   slotZeile, slotIndex, q1, q2: Integer;     // [ebp-10] / [ebp-0C]
   eingabeText, namenText, nameText, vornameText: AnsiString;
   sTitle: AnsiString;                  // [ebp-54]
@@ -2296,24 +2297,19 @@ begin
     gIntWert1319 := 0;
     gIntWert1320 := 0;
   end;
+  RasterMasse.BoxBreite := gIntWert1311;
+  RasterMasse.Textzeilen := gIntWert1322;
+  RasterMasse.Zeilenhoehe := gIntWert135;
+  RasterMasse.AbstandX := gChartXAbstand;
+  RasterMasse.AbstandY := gChartYAbstand;
+  RasterMasse.Einzug := gIntWert1316;
+  RasterMasse.RandX := gIntWert1314;
+  RasterMasse.RandY := gIntWert1313;
+  RasterMasse.ScrollX := gIntWert1319;
+  RasterMasse.ScrollY := gIntWert1320;
   while gChartRasterA[row][2] > 0 do begin                          //005712B4-:418 (jmp 005712B4 -> 0057140C)
-    gChartRasterB[row][2] := gChartRasterA[row][2];                 //005712B9-C3
-    gChartRasterB[row][3] := gChartRasterA[row][3];                 //005712C3-CA
-    gChartRasterB[row][5] := gChartRasterA[row][5];                 //005712D1-D8
-    ChartBShort(row, 193)^ := ChartAShort(row, 193)^;               //005712DF-EF (@PStrNCpy cl=$28)
-    gChartRasterB[row][14] := gChartRasterA[row][14];               //005712F4-FB
-    gChartRasterB[row][15] := gChartRasterA[row][15];               //00571302-:09
-    gChartRasterB[row][16] := (gChartRasterB[row][16] and Longint($FFFF0000)) or (gChartRasterA[row][16] and $0000FFFF); //00571310-18 (word copy)
-    ChartBShort(row, 152)^ := ChartAShort(row, 152)^;               //00571320-:30 (@PStrNCpy cl=$28)
-    gChartRasterB[row][10] := gChartRasterA[row][10];               //00571335-3C
-    gChartRasterB[row][11] := gChartRasterA[row][11];               //00571343-4A
-    for i := 0 to 19 do                                             //00571351-6B (@CopyArray, 20 dwords, String)
-      ChartBAnsi(102 * row + 18 + i)^ := ChartAAnsi(102 * row + 18 + i)^;
-    gChartRasterB[row][7] := gChartRasterA[row][7];                 //00571370-77
-    gChartRasterB[row][8] := gChartRasterA[row][8];                 //0057137E-85
-    ChartBShort(row, 322)^ := ChartAShort(row, 322)^;               //0057138C-99 (@PStrNCpy cl=$32=50)
-    gChartRasterB[row][0] := (gChartRasterA[row][0] - 3) * (gIntWert1311 + gChartXAbstand) + gIntWert1314 - gIntWert1319;
-    gChartRasterB[row][1] := (gChartRasterA[row][1] - 1) * (gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316 + gChartYAbstand) + gIntWert1313 - gIntWert1320; //005713CB-:04
+    BereiteVorfahrenZeileVor(gChartRasterA, gChartRasterB, row, 3,
+      RasterMasse);
     Inc(row);                                                       //0057140B
   end;
   AValue.Pen.Color := 0;                                            //0057141E-26
@@ -2488,7 +2484,8 @@ procedure TForm13.vz2(AValue: TCanvas); //00569504
       -56 -> ShortString @322, -150 -> AnsiString ptrs @72 (dwords 18..37).
   EBP alias: [ebp-8] = AValue (EDX), [ebp-4] = Self. }
 var
-  row, i, child, textWeite, textX: Integer;
+  RasterMasse: TGrafikRasterMasse;
+  row, child, textWeite, textX: Integer;
   slotZeile, slotIndex, q1, q2: Integer;     // [ebp-10] / [ebp-0C]
   ratio: Extended;                     // [ebp-0B4]
   eingabeText, namenText, nameText, vornameText: AnsiString;
@@ -2524,24 +2521,19 @@ begin
   gIntWert136 := 0;                                               //005696C2-C4
   { Copy grid A -> grid B. }
   row := 1;                                                         //005696C9
+  RasterMasse.BoxBreite := gIntWert1311;
+  RasterMasse.Textzeilen := gIntWert1322;
+  RasterMasse.Zeilenhoehe := gIntWert135;
+  RasterMasse.AbstandX := gChartXAbstand;
+  RasterMasse.AbstandY := gChartYAbstand;
+  RasterMasse.Einzug := gIntWert1316;
+  RasterMasse.RandX := gIntWert1314;
+  RasterMasse.RandY := gIntWert1313;
+  RasterMasse.ScrollX := gIntWert1319;
+  RasterMasse.ScrollY := gIntWert1320;
   while gChartRasterA[row][2] > 0 do begin                          //005696CE-9832
-    gChartRasterB[row][2] := gChartRasterA[row][2];                 //005696D3-D6
-    gChartRasterB[row][3] := gChartRasterA[row][3];                 //005696DD-E4
-    gChartRasterB[row][5] := gChartRasterA[row][5];                 //005696EB-F2
-    ChartBShort(row, 193)^ := ChartAShort(row, 193)^;               //005696F9-709 (@PStrNCpy cl=$28)
-    gChartRasterB[row][14] := gChartRasterA[row][14];               //0056970E-15
-    gChartRasterB[row][15] := gChartRasterA[row][15];               //0056971C-23
-    gChartRasterB[row][16] := (gChartRasterB[row][16] and Longint($FFFF0000)) or (gChartRasterA[row][16] and $0000FFFF); //0056972A-32 (word copy)
-    ChartBShort(row, 152)^ := ChartAShort(row, 152)^;               //0056973A-74A (@PStrNCpy cl=$28)
-    gChartRasterB[row][10] := gChartRasterA[row][10];               //0056974F-56
-    gChartRasterB[row][11] := gChartRasterA[row][11];               //0056975D-64
-    for i := 0 to 19 do                                             //0056976B-85 (@CopyArray, 20 dwords, String)
-      ChartBAnsi(102 * row + 18 + i)^ := ChartAAnsi(102 * row + 18 + i)^;
-    gChartRasterB[row][7] := gChartRasterA[row][7];                 //0056978A-91
-    gChartRasterB[row][8] := gChartRasterA[row][8];                 //00569798-9F
-    ChartBShort(row, 322)^ := ChartAShort(row, 322)^;               //005697A6-B3 (@PStrNCpy cl=$32=50)
-    gChartRasterB[row][0] := (gChartRasterA[row][0] - 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314 - gIntWert1319; //005697B8-DEC
-    gChartRasterB[row][1] := (gChartRasterA[row][1] - 1) * (gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316 + gChartYAbstand) + gIntWert1313 - gIntWert1320; //005697E5-981E
+    BereiteVorfahrenZeileVor(gChartRasterA, gChartRasterB, row, 1,
+      RasterMasse);
     Inc(row);                                                       //00569825
   end;
   { Minimum of B[row][0] over active rows. }

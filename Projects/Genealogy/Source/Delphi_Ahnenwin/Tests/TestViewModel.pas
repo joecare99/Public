@@ -289,6 +289,16 @@ begin
     CheckEquals(3, MaxX);
     CheckEquals('W', string(PShortString(PAnsiChar(Ziel) + 408 + 193)^));
     CheckEquals('Grafiktext', string(PAnsiString(PAnsiChar(Ziel) + 408 + 72)^));
+    Quelle^[1][16] := $00005678;
+    Ziel^[1][16] := $12340000;
+    BereiteVorfahrenZeileVor(Quelle^, Ziel^, 1, 3, Masse);
+    CheckEquals(6, Ziel^[1][0]);
+    CheckEquals(69, Ziel^[1][1]);
+    CheckEquals($12345678, Ziel^[1][16], 'Nur das untere Wort wird kopiert');
+    CheckEquals('w', string(PShortString(PAnsiChar(Ziel) + 408 + 193)^));
+    CheckEquals('Grafiktext', string(PAnsiString(PAnsiChar(Ziel) + 408 + 72)^));
+    BereiteVorfahrenZeileVor(Quelle^, Ziel^, 1, 1, Masse);
+    CheckEquals(246, Ziel^[1][0]);
   finally
     PAnsiString(PAnsiChar(Quelle) + 408 + 72)^ := '';
     PAnsiString(PAnsiChar(Ziel) + 408 + 72)^ := '';

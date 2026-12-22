@@ -13,6 +13,9 @@ type
 procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile: Integer; const AMasse: TGrafikRasterMasse;
   var AMaxX: Integer);
+procedure BereiteVorfahrenZeileVor(const AOriginal: TChartRows;
+  var AZiel: TChartRows; AZeile, AXStart: Integer;
+  const AMasse: TGrafikRasterMasse);
 procedure OrdneNachfahrenElternZu(var ARaster: TChartRows; AZeile: Integer);
 procedure OrdneNachfahrenPartnerZu(var ARaster: TChartRows; AZeile: Integer);
 
@@ -68,6 +71,38 @@ begin
     end;
     Inc(I);
   end;
+end;
+
+procedure BereiteVorfahrenZeileVor(const AOriginal: TChartRows;
+  var AZiel: TChartRows; AZeile, AXStart: Integer;
+  const AMasse: TGrafikRasterMasse);
+var
+  I: Integer;
+  Quelle: ^TChartRows;
+begin
+  Quelle := @AOriginal;
+  AZiel[AZeile][2] := AOriginal[AZeile][2];
+  AZiel[AZeile][3] := AOriginal[AZeile][3];
+  AZiel[AZeile][5] := AOriginal[AZeile][5];
+  RasterKurztext(AZiel, AZeile, 193)^ := RasterKurztext(Quelle^, AZeile, 193)^;
+  AZiel[AZeile][14] := AOriginal[AZeile][14];
+  AZiel[AZeile][15] := AOriginal[AZeile][15];
+  AZiel[AZeile][16] := (AZiel[AZeile][16] and Longint($FFFF0000)) or
+    (AOriginal[AZeile][16] and $0000FFFF);
+  RasterKurztext(AZiel, AZeile, 152)^ := RasterKurztext(Quelle^, AZeile, 152)^;
+  AZiel[AZeile][10] := AOriginal[AZeile][10];
+  AZiel[AZeile][11] := AOriginal[AZeile][11];
+  for I := 0 to 19 do
+    RasterText(AZiel, AZeile, 18 + I)^ :=
+      RasterText(Quelle^, AZeile, 18 + I)^;
+  AZiel[AZeile][7] := AOriginal[AZeile][7];
+  AZiel[AZeile][8] := AOriginal[AZeile][8];
+  RasterKurztext(AZiel, AZeile, 322)^ := RasterKurztext(Quelle^, AZeile, 322)^;
+  AZiel[AZeile][0] := (AOriginal[AZeile][0] - AXStart) *
+    (AMasse.BoxBreite + AMasse.AbstandX) + AMasse.RandX - AMasse.ScrollX;
+  AZiel[AZeile][1] := (AOriginal[AZeile][1] - 1) *
+    (AMasse.Textzeilen * AMasse.Zeilenhoehe + AMasse.Zeilenhoehe +
+    AMasse.Einzug + AMasse.AbstandY) + AMasse.RandY - AMasse.ScrollY;
 end;
 
 procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
