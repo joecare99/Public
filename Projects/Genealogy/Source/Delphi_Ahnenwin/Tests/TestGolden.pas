@@ -21,6 +21,7 @@ type
     procedure TestNachnamenUmbenennen;
     procedure TestGedcomPaarpruefung;
     procedure TestTemporaereKinderTabellen;
+    procedure TestOrtsUndQuellenlistenDaten;
     procedure TestGoldenByteGleich;
     procedure TestDatenmanifest;
     procedure TestFrischeTestordnerUndManifest;
@@ -477,6 +478,54 @@ begin
     CheckEquals('AdoptivkindV', Kinder[0].Name);
     CheckEquals(11, Daten.tblPersonenNummer.AsInteger);
   finally
+    Daten.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestOrtsUndQuellenlistenDaten;
+var
+  Daten: TDataModule2;
+  Ordner: string;
+  Werte: TStringList;
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'ortsquellen_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  Daten := TDataModule2.Create(nil);
+  Werte := TStringList.Create;
+  try
+    Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    Daten.tblOrte.EmptyTable;
+    Daten.tblGedcomQuellenTitel.EmptyTable;
+    Daten.tblOrte.Open;
+    Daten.tblOrte.Append;
+    Daten.tblOrteOrt.AsString := 'Zwickau';
+    Daten.tblOrte.Post;
+    Daten.tblOrte.Append;
+    Daten.tblOrteOrt.AsString := 'Aachen';
+    Daten.tblOrte.Post;
+    Daten.LeseOrtsliste(Werte);
+    CheckEquals('ort_', Daten.tblOrte.IndexName);
+    CheckEquals(2, Werte.Count);
+    CheckEquals('Aachen', Werte[0]);
+    CheckEquals('Zwickau', Werte[1]);
+    Daten.PositioniereListenort('Zwickau');
+    CheckEquals('Zwickau', Daten.tblOrteOrt.AsString);
+    Werte.Clear;
+    Daten.tblGedcomQuellenTitel.Open;
+    Daten.tblGedcomQuellenTitel.Append;
+    Daten.tblGedcomQuellenTitelTitel.AsString := 'Zweite Quelle';
+    Daten.tblGedcomQuellenTitel.Post;
+    Daten.tblGedcomQuellenTitel.Append;
+    Daten.tblGedcomQuellenTitelTitel.AsString := 'A Quelle';
+    Daten.tblGedcomQuellenTitel.Post;
+    Daten.LeseQuellenliste(Werte);
+    CheckEquals('tit', Daten.tblGedcomQuellenTitel.IndexName);
+    CheckEquals(2, Werte.Count);
+    CheckEquals('A Quelle', Werte[0]);
+    CheckEquals('Zweite Quelle', Werte[1]);
+  finally
+    Werte.Free;
     Daten.Free;
   end;
 end;

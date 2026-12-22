@@ -27,6 +27,8 @@ Suchrichtung und exakte Grossschreibung. Die Trefferansicht im Bearbeiten-Frame
 erhaelt Personendaten statt direkter Feldzugriffe. Der Scan stellt Position und
 Control-Sperre auch bei Fehlern wieder her. Das Ergaenzen eines leeren
 Nachnamens bleibt mit den bisherigen Tabellenoperationen im Datenmodul.
+Orts- und Quellenlisten erhalten ihre Werte ebenfalls vom Datenmodul; das
+Positionieren eines ausgewaehlten Ortes bleibt bei dessen bisherigem Index.
 Auch die Umbenennung von Berufen und Hofnamen verwendet das Datenmodul:
 Listenindex, vorhandene Zielwerte, leere Werte und die Aktualisierung der
 Personentabellen bleiben erhalten; bei Scanfehlern werden Controls wieder

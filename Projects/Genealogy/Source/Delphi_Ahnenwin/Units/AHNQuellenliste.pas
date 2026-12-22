@@ -94,13 +94,7 @@ begin
   if lstQuellen.ItemIndex + 1 > 0 then
     gListBoxIndex := lstQuellen.ItemIndex;
   lstQuellen.Clear;
-  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
-  DataModule2.tblGedcomQuellenTitel.First;
-  while not DataModule2.tblGedcomQuellenTitel.Eof do
-  begin
-    lstQuellen.Items.Add(DataModule2.tblGedcomQuellenTitelTitel.AsString);
-    DataModule2.tblGedcomQuellenTitel.Next;
-  end;
+  DataModule2.LeseQuellenliste(lstQuellen.Items);
   lstQuellen.ItemIndex := gListBoxIndex;
   { The original uses SetActiveControl, which is private in Delphi 9. }
   lstQuellen.SetFocus;

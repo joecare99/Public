@@ -1090,6 +1090,9 @@ type
     procedure ErgaenzeLeerenNachnamen;
     procedure LeseBerufsliste(AWerte: TStrings);
     procedure LeseHofnamenliste(AWerte: TStrings);
+    procedure LeseOrtsliste(AWerte: TStrings);
+    procedure LeseQuellenliste(AWerte: TStrings);
+    procedure PositioniereListenort(const AOrt: string);
     procedure BerufUmbenennen(const AAlt, ANeu: string);
     procedure HofnameUmbenennen(const AAlt, ANeu: string);
     procedure NachnameUmbenennen(const AAlt, ANeu: string);
@@ -5000,6 +5003,33 @@ begin
     AWerte.Add(tblHofnamenHofname.AsString);
     tblHofnamen.Next;
   end;
+end;
+
+procedure TDataModule2.LeseOrtsliste(AWerte: TStrings);
+begin
+  tblOrte.IndexName := DSIndexOrt;
+  tblOrte.First;
+  while not tblOrte.Eof do
+  begin
+    AWerte.Add(tblOrteOrt.AsString);
+    tblOrte.Next;
+  end;
+end;
+
+procedure TDataModule2.LeseQuellenliste(AWerte: TStrings);
+begin
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
+  tblGedcomQuellenTitel.First;
+  while not tblGedcomQuellenTitel.Eof do
+  begin
+    AWerte.Add(tblGedcomQuellenTitelTitel.AsString);
+    tblGedcomQuellenTitel.Next;
+  end;
+end;
+
+procedure TDataModule2.PositioniereListenort(const AOrt: string);
+begin
+  tblOrte.FindKey([AOrt]);
 end;
 
 procedure TDataModule2.BenennungErsetzen(const AAlt, ANeu,

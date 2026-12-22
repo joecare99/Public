@@ -56,13 +56,7 @@ begin
   if lstOrte.ItemIndex + 1 > 0 then
     gListBoxItemIndex := lstOrte.ItemIndex;
   lstOrte.Clear;
-  DataModule2.tblOrte.IndexName := 'ort_';
-  DataModule2.tblOrte.First;
-  while not DataModule2.tblOrte.Eof do
-  begin
-    lstOrte.Items.Add(DataModule2.tblOrteOrt.AsString);
-    DataModule2.tblOrte.Next;
-  end;
+  DataModule2.LeseOrtsliste(lstOrte.Items);
   lstOrte.ItemIndex := gListBoxItemIndex;
   { The original uses SetActiveControl, which is private in Delphi 9. }
   lstOrte.SetFocus;
@@ -87,7 +81,7 @@ begin
   begin
     gListBoxText := lstOrte.Items[lstOrte.ItemIndex];
     if Trim(gListBoxText) <> '' then
-      DataModule2.tblOrte.FindKey([gListBoxText]);
+      DataModule2.PositioniereListenort(gListBoxText);
     if Trim(gListBoxText) = '' then
     begin
       ShowMessage('Der leere Eintrag kann nicht ge' + #228 + 'ndert werden.');
@@ -118,7 +112,7 @@ begin
     places and the dialog for the place is shown. }
   gListBoxText := lstOrte.Items[lstOrte.ItemIndex];
   if Trim(gListBoxText) <> '' then
-    DataModule2.tblOrte.FindKey([gListBoxText]);
+    DataModule2.PositioniereListenort(gListBoxText);
   if Trim(gListBoxText) = '' then
   begin
     ShowMessage('Der leere Eintrag kann nicht ge' + #228 + 'ndert werden.');
