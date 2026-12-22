@@ -105,6 +105,8 @@ gebunden und nicht fuer andere Tabelleninstanzen wiederverwendet.
 Zugriff auf die Adoptionsauswahl bleibt dynamisch: ihr ClientDataSet wird beim
 Neuladen geschlossen und seine Felddefinitionen werden neu erstellt; eine
 zwischengespeicherte Feldreferenz waere deshalb nicht stabil.
+Die Feldindex-Ausdruecke fuer Eltern und Kinder, der Hofnamenfilter sowie
+die Abfragen der Adoptionsauswahl stehen unveraendert in `AHNDatenSchema`.
 
 Der `FindField`-Zugriff prueft ein optionales Kommentarfeld; einer der fuenf
 indizierten Zugriffe gehoert zur generischen Snapshot-Feldschleife. Die vier

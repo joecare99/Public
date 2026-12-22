@@ -4236,9 +4236,9 @@ end;
 
 procedure TDataModule2.SetzeHausnamenfilter(const AName: string);
 begin
-  tblPersonen.Filter := 'hausname=' + QuotedStr(AName);
+  tblPersonen.Filter := DSFilterHausname + QuotedStr(AName);
   tblPersonen.Filtered := True;
-  tblPersonen6.Filter := 'hausname=' + QuotedStr(AName);
+  tblPersonen6.Filter := DSFilterHausname + QuotedStr(AName);
   tblPersonen6.Filtered := True;
 end;
 
@@ -5532,13 +5532,12 @@ begin
   qryAdoptiveltern.Close;
   qryAdoptiveltern.DatabaseName := tblPersonen.DatabaseName;
   qryAdoptiveltern.SQL.Clear;
-  qryAdoptiveltern.SQL.Add(
-    'select nummer, vater, mutter, name, vornamen, gebjahr, stjahr from awd');
-  qryAdoptiveltern.SQL.Add('order by name,vornamen,gebjahr,nummer');
+  qryAdoptiveltern.SQL.Add(DSSQLAdoptionsPersonen);
+  qryAdoptiveltern.SQL.Add(DSSQLAdoptionsReihenfolge);
   Ehen := TQuery.Create(nil);
   try
     Ehen.DatabaseName := tblPersonen.DatabaseName;
-    Ehen.SQL.Text := 'select nummer, epnum from mrg';
+    Ehen.SQL.Text := DSSQLAdoptionsEhen;
     qryAdoptiveltern.Open;
     Ehen.Open;
     dscAdoptiveltern.DataSet := nil;
@@ -6277,9 +6276,9 @@ begin
   end;
   AGeschlecht := UpperCase(tblPersonenGeschlecht.AsString);
   if AGeschlecht = 'M' then
-    tblPersonen4.IndexFieldNames := 'Vater;indj'
+    tblPersonen4.IndexFieldNames := DSFeldindexVaterKinder
   else
-    tblPersonen4.IndexFieldNames := 'Mutter;indj';
+    tblPersonen4.IndexFieldNames := DSFeldindexMutterKinder;
   AAnzahl := tblPersonen4.RecordCount;
   tblPersonen4.First;
   I := 0;
@@ -8608,7 +8607,7 @@ begin
               end;
               tblVorfahren.IndexName := DSIndexLaufnummer;           {005B45FC..4609}
               tblVorfahren.FindKey([laufNummer]);               {005B460E..4622}
-              tblPersonen4.IndexFieldNames := 'Vater';    {005B4627..4634 SetIndexFieldNames}
+              tblPersonen4.IndexFieldNames := DSFeldindexVater;    {005B4627..4634 SetIndexFieldNames}
               if tblPersonen4.FindKey([tblPersonenNummer.AsInteger]) then {005B4639..4661 je->005B47A9}
                 while tblPersonen4Vater.AsInteger = tblPersonenNummer.AsInteger do {005B4785..47A3 je->005B466C}
                 begin
@@ -8654,7 +8653,7 @@ begin
               end;
               tblVorfahren.IndexName := DSIndexLaufnummer;           {005B4937..4944}
               tblVorfahren.FindKey([laufNummer]);               {005B4949..495D}
-              tblPersonen4.IndexFieldNames := 'Mutter';   {005B4962..496F}
+              tblPersonen4.IndexFieldNames := DSFeldindexMutter;   {005B4962..496F}
               if tblPersonen4.FindKey([tblPersonenNummer.AsInteger]) then {005B4974..499C je->005B4AE4}
                 while tblPersonen4Mutter.AsInteger = tblPersonenNummer.AsInteger do {005B4AC0..4ADE je->005B49A7}
                 begin
@@ -8690,7 +8689,7 @@ begin
     s0C := '';                                                    {005B4B8C..4B8F}
     if UpperCase(tblPersonenGeschlecht.AsString) = 'M' then {005B4B94..4BC8 jne->005B4E5C}
     begin
-      tblPersonen4.IndexFieldNames := 'Vater';              {005B4BCE..4BDB}
+      tblPersonen4.IndexFieldNames := DSFeldindexVater;              {005B4BCE..4BDB}
       if tblPersonen4.FindKey([tblPersonenNummer.AsInteger]) then {005B4BE0..4C08 je->005B4D50}
         while tblPersonen4Vater.AsInteger = tblPersonenNummer.AsInteger do {005B4D2C..4D4A je->005B4C13}
         begin
@@ -8727,7 +8726,7 @@ begin
     end
     else if UpperCase(tblPersonenGeschlecht.AsString) = 'W' then {005B4E5C..4E90 jne->005B511F}
     begin
-      tblPersonen4.IndexFieldNames := 'Mutter';             {005B4E96..4EA3}
+      tblPersonen4.IndexFieldNames := DSFeldindexMutter;             {005B4E96..4EA3}
       if tblPersonen4.FindKey([tblPersonenNummer.AsInteger]) then {005B4EA8..4ED0 je->005B5018}
         while tblPersonen4Mutter.AsInteger = tblPersonenNummer.AsInteger do {005B4FF4..5012 je->005B4EDB}
         begin

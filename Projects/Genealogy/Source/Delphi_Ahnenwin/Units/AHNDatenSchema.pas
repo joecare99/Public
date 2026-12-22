@@ -36,6 +36,16 @@ const
   DSIndexPaarMutter = 'm';
   DSIndexArbeitNa = 'na';
 
+  DSFeldindexVater = 'Vater';
+  DSFeldindexMutter = 'Mutter';
+  DSFeldindexVaterKinder = 'Vater;indj';
+  DSFeldindexMutterKinder = 'Mutter;indj';
+  DSFilterHausname = 'hausname=';
+  DSSQLAdoptionsPersonen =
+    'select nummer, vater, mutter, name, vornamen, gebjahr, stjahr from awd';
+  DSSQLAdoptionsReihenfolge = 'order by name,vornamen,gebjahr,nummer';
+  DSSQLAdoptionsEhen = 'select nummer, epnum from mrg';
+
 implementation
 
 end.
