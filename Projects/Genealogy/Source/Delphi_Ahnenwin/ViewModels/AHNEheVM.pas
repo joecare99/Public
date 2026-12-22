@@ -23,6 +23,8 @@ uses
   SysUtils, Classes, AHNViewModel, AHNEheSignale;
 
 type
+  TEheVerbindungsartRegel = (evrEheschliessung, evrAndere);
+
   TEheViewModel = class(TViewModelBase)
   private
     FTitelQuelle: TEheTitelListe;
@@ -44,9 +46,43 @@ type
     property AktionZeilen: TEheZeilenListe read FAktionZeilen;
     class function Titel(const AName, AVorname: AnsiString): AnsiString; static;
     class function Zeilen(const AQuell: TEheZeilen): TEheZeilen; static;
+    class function NormalisiereVerbindungsart(const AEingabe: string;
+      ARegel: TEheVerbindungsartRegel; out AWert: string): Boolean; static;
   end;
 
 implementation
+
+uses AHNEheDaten;
+
+const
+  VerbindungskennungEheschliessung = 'heschl';
+  VerbindungskennungAndere = 'dere Bez';
+
+class function TEheViewModel.NormalisiereVerbindungsart(
+  const AEingabe: string; ARegel: TEheVerbindungsartRegel;
+  out AWert: string): Boolean;
+begin
+  AWert := AEingabe;
+  case ARegel of
+    evrEheschliessung:
+      if Pos(VerbindungskennungEheschliessung, AEingabe) > 0 then
+        AWert := EheVerbindungEheschliessung
+      else
+      begin
+        Result := False;
+        Exit;
+      end;
+    evrAndere:
+      if Pos(VerbindungskennungAndere, AEingabe) > 0 then
+        AWert := EheVerbindungAndere
+      else
+      begin
+        Result := False;
+        Exit;
+      end;
+  end;
+  Result := True;
+end;
 
 constructor TEheViewModel.Create(AJahr: Integer);
 begin

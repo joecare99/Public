@@ -30,7 +30,7 @@ procedure SchreibeAhnenGedcomEhepaar(AZiel: TTable;
 
 implementation
 
-uses SysUtils, AHNDatenSchema;
+uses SysUtils, AHNEheDaten;
 
 procedure ZerlegeDatum(const AText: AnsiString;
   ADatumParser: TAhnenGedcomDatumParser;
@@ -159,9 +159,9 @@ begin
   AZiel.Edit;
 
   if AEhe.Verheiratet = 1 then
-    AZiel.FieldByName('Verbind').AsString := DSEheVerbindungEheschliessung
+    AZiel.FieldByName('Verbind').AsString := EheVerbindungEheschliessung
   else if AEhe.Verheiratet = 0 then
-    AZiel.FieldByName('Verbind').AsString := DSEheVerbindungAndere;
+    AZiel.FieldByName('Verbind').AsString := EheVerbindungAndere;
 
   if AEhe.HatDatum1 then
   begin

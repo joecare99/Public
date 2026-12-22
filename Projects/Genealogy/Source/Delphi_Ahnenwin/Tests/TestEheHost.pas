@@ -21,7 +21,7 @@ type
     procedure TestZeilenKetteRepariertGitter;
     procedure TestAktionKetteZumHost;
     procedure TestFeldExitVertragZumLegacyDispatcher;
-    procedure TestVerbindungsartExitNormalisiertImDatenmodul;
+    procedure TestVerbindungsartExitNormalisiertUndSpeichert;
     procedure TestWochentagsabfrageImFrame;
     procedure TestPartnerSpaltenbreitenImFrame;
     procedure TestPartnerRasterInitialisierungImFrame;
@@ -155,7 +155,7 @@ begin
   Check(Assigned(frame), 'Frame bleibt fuer den gesamten Aufruf aktiv');
 end;
 
-procedure TEheHostTests.TestVerbindungsartExitNormalisiertImDatenmodul;
+procedure TEheHostTests.TestVerbindungsartExitNormalisiertUndSpeichert;
 var
   frame: TEheFrame;
   vorher: Integer;
@@ -177,6 +177,17 @@ begin
       frame.dbcVerbind.OnExit(frame.dbcVerbind);
       CheckEquals('Eheschliessung', DataModule2.tblEhenVerbind.AsString);
       Check(DataModule2.tblEhen.State = dsBrowse, 'Normalisierung speichert');
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenVerbind.AsString := 'Eheschliessung';
+      frame.dbcVerbind.OnExit(frame.dbcVerbind);
+      Check(DataModule2.tblEhen.State = dsBrowse,
+        'Auch ein bereits normalisierter Treffer wird gespeichert');
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenVerbind.AsString := 'EHESCHL';
+      frame.dbcVerbind.OnExit(frame.dbcVerbind);
+      CheckEquals('EHESCHL', DataModule2.tblEhenVerbind.AsString);
+      Check(DataModule2.tblEhen.State = dsEdit,
+        'Gross-/Kleinschreibung bleibt unveraendert');
       DataModule2.tblEhen.Edit;
       DataModule2.tblEhenVerbind.AsString := 'andere Bez';
       frame.dbcVerbind.OnExit(frame.dbcVerbind);

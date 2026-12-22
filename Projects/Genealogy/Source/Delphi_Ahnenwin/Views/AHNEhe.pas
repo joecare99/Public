@@ -23,6 +23,7 @@ type
   TEheortEingabeAbschliessen = function(Sender: TObject): Boolean of object;
   TEheortSpeichern = procedure(AFeld: TField; const AOrt: string;
     AUnveraendert: Boolean) of object;
+  TEheVerbindungsartSpeichern = procedure(const AWert: string) of object;
 
   TEheFrame = class(TFrame)
   private
@@ -30,7 +31,7 @@ type
     FEheAktionen: IEheAktionen;
     FWochentagAbfrage: TEheWochentagAbfrage;
     FOrtsfeldBetreten: TNotifyEvent;
-    FVerbindungsartVerlassen: TNotifyEvent;
+    FVerbindungsartSpeichern: TEheVerbindungsartSpeichern;
     FEheortEingabeAbschliessen: TEheortEingabeAbschliessen;
     FEheortSpeichern: TEheortSpeichern;
     procedure OrtsfeldVerlassen(ACombo: TDBComboBox);
@@ -93,7 +94,7 @@ type
     procedure SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
     procedure SetzeEheortAktionen(AAbschliessen: TEheortEingabeAbschliessen;
       ASpeichern: TEheortSpeichern);
-    procedure SetzeVerbindungsartVerlassen(AVerlassen: TNotifyEvent);
+    procedure SetzeVerbindungsartSpeichern(ASpeichern: TEheVerbindungsartSpeichern);
     procedure SetzeWochentagAbfrage(AAbfrage: TEheWochentagAbfrage);
     { Der Frame besitzt sein VM; die Verdrahtung uebergibt es. }
     procedure VerbindeViewModel(AVM: TEheViewModel);
@@ -150,10 +151,10 @@ begin
     weil TComboBox.Items ein Handle und damit ein Parent-Fenster braucht. }
   if dbcVerbind.Items.Count > 0 then
     Exit;
-  dbcVerbind.Items.Add('Eheschliessung');
-  dbcVerbind.Items.Add('Verlobung');
-  dbcVerbind.Items.Add('Lebensgemeinschaft');
-  dbcVerbind.Items.Add('andere Beziehung');
+  dbcVerbind.Items.Add(EheVerbindungEheschliessung);
+  dbcVerbind.Items.Add(EheVerbindungVerlobung);
+  dbcVerbind.Items.Add(EheVerbindungLebensgemeinschaft);
+  dbcVerbind.Items.Add(EheVerbindungAndere);
 end;
 
 destructor TEheFrame.Destroy;
@@ -193,9 +194,10 @@ begin
   FEheortSpeichern := ASpeichern;
 end;
 
-procedure TEheFrame.SetzeVerbindungsartVerlassen(AVerlassen: TNotifyEvent);
+procedure TEheFrame.SetzeVerbindungsartSpeichern(
+  ASpeichern: TEheVerbindungsartSpeichern);
 begin
-  FVerbindungsartVerlassen := AVerlassen;
+  FVerbindungsartSpeichern := ASpeichern;
 end;
 
 procedure TEheFrame.OrtsfeldBetreten(Sender: TObject);
@@ -361,9 +363,18 @@ begin
 end;
 
 procedure TEheFrame.VerbindExit(Sender: TObject);
+var
+  Wert: string;
 begin
-  if Assigned(FVerbindungsartVerlassen) then
-    FVerbindungsartVerlassen(Sender);
+  if not Assigned(FVerbindungsartSpeichern) then Exit;
+  if Assigned(dbcVerbind.Field) and
+    TEheViewModel.NormalisiereVerbindungsart(dbcVerbind.Field.AsString,
+      evrEheschliessung, Wert) then
+    FVerbindungsartSpeichern(Wert);
+  if Assigned(dbcVerbind.Field) and
+    TEheViewModel.NormalisiereVerbindungsart(dbcVerbind.Field.AsString,
+      evrAndere, Wert) then
+    FVerbindungsartSpeichern(Wert);
 end;
 
 procedure TEheFrame.OrtsfeldVerlassen(ACombo: TDBComboBox);

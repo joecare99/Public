@@ -24,7 +24,7 @@ function ImportiereGedcomModell(ADokument: TGedcomDokument;
 implementation
 
 uses Windows, DB, DBTables, Variants, StrUtils, AHNDatenmodul, AHNHelpers,
-  AHNVirtuelleFelder, AHNCodeCombo, AHNDatenSchema, BDE;
+  AHNVirtuelleFelder, AHNCodeCombo, AHNEheDaten, BDE;
 
 constructor TGedcomImportErgebnis.Create;
 begin
@@ -1428,7 +1428,7 @@ var
                 'Heiratsdatum nur teilweise oder nicht im Datumsfeld; siehe Kommentar.');
           end;
         end;
-        DataModule2.tblEhenVerbind.AsString := DSEheVerbindungEheschliessung;
+        DataModule2.tblEhenVerbind.AsString := EheVerbindungEheschliessung;
         if SameText(Ereignis.Typ, 'CIVIL') then
         begin
           DataModule2.tblEhenSatag.AsString := Tag;

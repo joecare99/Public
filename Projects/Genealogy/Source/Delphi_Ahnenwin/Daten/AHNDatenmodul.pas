@@ -1030,7 +1030,7 @@ type
     procedure AktualisierePersonenalter;
     procedure PersonenalterFeldVerlassen(Sender: TObject);
     procedure PersonenLebensstatusFeldVerlassen(Sender: TObject);
-    procedure EheVerbindungsartVerlassen(Sender: TObject);
+    procedure SpeichereEheVerbindungsart(const AWert: string);
     procedure UebernehmePersonenID(const AID: string);
     procedure RegistriereBeruf(const ABeruf: string);
     procedure RegistriereHofname(const AHofname: string);
@@ -1251,20 +1251,11 @@ uses AHNHelpers, AHNPersonenNummern, AHNVirtuelleFelder,
 
 {$R ..\Forms\Datenmodul.DFM}
 
-procedure TDataModule2.EheVerbindungsartVerlassen(Sender: TObject);
+procedure TDataModule2.SpeichereEheVerbindungsart(const AWert: string);
 begin
-  if Pos('heschl', tblEhenVerbind.AsString) > 0 then
-  begin
-    tblEhen.Edit;
-    tblEhenVerbind.AsString := DSEheVerbindungEheschliessung;
-    tblEhen.Post;
-  end;
-  if Pos('dere Bez', tblEhenVerbind.AsString) > 0 then
-  begin
-    tblEhen.Edit;
-    tblEhenVerbind.AsString := DSEheVerbindungAndere;
-    tblEhen.Post;
-  end;
+  tblEhen.Edit;
+  tblEhenVerbind.AsString := AWert;
+  tblEhen.Post;
 end;
 
 destructor TDataModule2.Destroy;
@@ -1625,12 +1616,12 @@ begin
         Ehen.Append;
         EheNummer.AsInteger := Bezug;
         EhePartner.AsInteger := ANummer;
-        EheVerbindung.AsString := DSEheVerbindungEheschliessung;
+        EheVerbindung.AsString := EheVerbindungEheschliessung;
         Ehen.Post;
         Ehen.Append;
         EheNummer.AsInteger := ANummer;
         EhePartner.AsInteger := Bezug;
-        EheVerbindung.AsString := DSEheVerbindungEheschliessung;
+        EheVerbindung.AsString := EheVerbindungEheschliessung;
         Ehen.Post;
         Datenbank.Commit;
       except
@@ -3619,7 +3610,7 @@ begin
   tblEhen2.Append;
   tblEhen2Nummer.AsInteger := APerson;
   tblEhen2Epnum.AsInteger := APartner;
-  tblEhen2Verbind.AsString := DSEheVerbindungEheschliessung;
+  tblEhen2Verbind.AsString := EheVerbindungEheschliessung;
   tblEhen2Hqu.AsString := '';
   tblEhen2Saqu.AsString := '';
   tblEhen2Schqu.AsString := '';
@@ -3627,7 +3618,7 @@ begin
   tblEhen2.Append;
   tblEhen2Nummer.AsInteger := APartner;
   tblEhen2Epnum.AsInteger := APerson;
-  tblEhen2Verbind.AsString := DSEheVerbindungEheschliessung;
+  tblEhen2Verbind.AsString := EheVerbindungEheschliessung;
   tblEhen2Hqu.AsString := '';
   tblEhen2Saqu.AsString := '';
   tblEhen2Schqu.AsString := '';
@@ -8177,7 +8168,7 @@ begin
         tblEhen2Epnum.AsInteger :=         //005A8AC3..8AD0 [3B8]
           tblPersonenMutter.AsInteger;         //   <- [53C]
         tblEhen2Verbind.AsString :=        //005A8AE2 [3E4]
-          DSEheVerbindungAndere;
+          EheVerbindungAndere;
         tblEhen2.Post;                     //005A8AF7
         tblEhen2.Append;                   //005A8B07
         tblEhen2Nummer.AsInteger :=        //005A8B14..8B21
@@ -8185,7 +8176,7 @@ begin
         tblEhen2Epnum.AsInteger :=         //005A8B33..8B40
           tblPersonenVater.AsInteger;
         tblEhen2Verbind.AsString :=        //005A8B52
-          DSEheVerbindungAndere;
+          EheVerbindungAndere;
         tblEhen2.Post;                     //005A8B67
       end;
     end
@@ -8198,7 +8189,7 @@ begin
       tblEhen2Epnum.AsInteger :=           //005A8BA8..8BB5
         tblPersonenMutter.AsInteger;
       tblEhen2Verbind.AsString :=          //005A8BC7
-        DSEheVerbindungAndere;
+        EheVerbindungAndere;
       tblEhen2.Post;                       //005A8BDC
       tblEhen2.Append;                     //005A8BEC
       tblEhen2Nummer.AsInteger :=          //005A8BF9..8C06
@@ -8206,7 +8197,7 @@ begin
       tblEhen2Epnum.AsInteger :=           //005A8C18..8C25
         tblPersonenVater.AsInteger;
       tblEhen2Verbind.AsString :=          //005A8C37
-        DSEheVerbindungAndere;
+        EheVerbindungAndere;
       tblEhen2.Post;                       //005A8C4C
     end;
   end;

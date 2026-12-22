@@ -28,6 +28,7 @@ type
     procedure TearDown; override;
   published
     procedure TestTitel;
+    procedure TestVerbindungsartNormalisieren;
     procedure TestZeilenLeer;
     procedure TestZeilenEineZeile;
     procedure TestZeilenMehrereZeilen;
@@ -72,6 +73,30 @@ procedure TEheVMTests.TestTitel;
 begin
   CheckEquals('Verbindung(en) von : Mustermann Max',
     TEheViewModel.Titel('Mustermann', 'Max'));
+end;
+
+procedure TEheVMTests.TestVerbindungsartNormalisieren;
+var
+  Wert, Neu: string;
+begin
+  Check(TEheViewModel.NormalisiereVerbindungsart('Eheschl', evrEheschliessung, Wert));
+  CheckEquals('Eheschliessung', Wert);
+  Check(TEheViewModel.NormalisiereVerbindungsart('andere Bez', evrAndere, Wert));
+  CheckEquals('andere Beziehung', Wert);
+  Check(TEheViewModel.NormalisiereVerbindungsart('andere Beziehung Eheschl',
+    evrEheschliessung, Wert));
+  CheckEquals('Eheschliessung', Wert);
+  Check(not TEheViewModel.NormalisiereVerbindungsart(Wert, evrAndere, Neu),
+    'Die zweite Regel prueft den nach der ersten Regel gespeicherten Wert');
+  CheckEquals('Eheschliessung', Neu);
+  Check(TEheViewModel.NormalisiereVerbindungsart('Eheschliessung', evrEheschliessung, Wert),
+    'Auch der kanonische Wert loest historisch einen Speicherauftrag aus');
+  CheckEquals('Eheschliessung', Wert);
+  Check(not TEheViewModel.NormalisiereVerbindungsart('EHESCHL', evrEheschliessung, Wert),
+    'Gross-/Kleinschreibung bleibt relevant');
+  CheckEquals('EHESCHL', Wert);
+  Check(not TEheViewModel.NormalisiereVerbindungsart('', evrAndere, Wert));
+  CheckEquals('', Wert);
 end;
 
 procedure TEheVMTests.TestZeilenLeer;

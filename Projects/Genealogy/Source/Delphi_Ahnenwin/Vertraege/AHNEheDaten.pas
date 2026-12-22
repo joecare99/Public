@@ -2,6 +2,12 @@ unit AHNEheDaten;
 
 interface
 
+const
+  EheVerbindungEheschliessung = 'Eheschliessung';
+  EheVerbindungVerlobung = 'Verlobung';
+  EheVerbindungLebensgemeinschaft = 'Lebensgemeinschaft';
+  EheVerbindungAndere = 'andere Beziehung';
+
 type
   TAHNEheDatum = (aedKirchlich, aedStandesamt, aedTrennung);
   TEheQuellen = record

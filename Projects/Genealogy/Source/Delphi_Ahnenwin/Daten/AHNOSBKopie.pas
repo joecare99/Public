@@ -50,7 +50,7 @@ procedure KopiereOSBImport(AQuelle, APersonen, AEhen: TDataSet;
 
 implementation
 
-uses SysUtils, AHNDatenSchema, AHNZeichenHelfer;
+uses SysUtils, AHNEheDaten, AHNZeichenHelfer;
 
 procedure KopiereOSBImport(AQuelle, APersonen, AEhen: TDataSet;
   AKommentar: TStrings; AOffset, AMaxNummer: Integer;
@@ -280,7 +280,7 @@ begin
   AZiel.FieldByName('Hort').AsString := AEhe.Ort;
   AZiel.FieldByName('Hqu').AsString := '';
   AZiel.FieldByName('Trauz').AsString := AEhe.Trauzeuge;
-  AZiel.FieldByName('Verbind').AsString := DSEheVerbindungEheschliessung;
+  AZiel.FieldByName('Verbind').AsString := EheVerbindungEheschliessung;
   if AZiel.FieldByName('Hjahr').AsString <> '' then
   begin
     AZiel.FieldByName('Indj').AsString := AZiel.FieldByName('Hjahr').AsString;

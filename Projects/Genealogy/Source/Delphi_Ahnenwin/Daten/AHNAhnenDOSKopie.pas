@@ -64,7 +64,7 @@ procedure KopiereAhnenDOSImport(AQuelle, APersonen, AEhen: TDataSet;
 
 implementation
 
-uses Windows, SysUtils, AHNZeichenHelfer, AHNDatenSchema;
+uses Windows, SysUtils, AHNZeichenHelfer, AHNEheDaten;
 
 procedure KopiereAhnenDOSQuelle(AQuelle, AZiel: TDataSet);
 begin
@@ -352,7 +352,7 @@ begin
   AZiel.FieldByName('Hort').AsString := AEhe.Ort;
   AZiel.FieldByName('Hqu').AsString := '';
   AZiel.FieldByName('Trauz').AsString := AEhe.Trauzeuge;
-  AZiel.FieldByName('Verbind').AsString := DSEheVerbindungEheschliessung;
+  AZiel.FieldByName('Verbind').AsString := EheVerbindungEheschliessung;
   try
     AZiel.Post;
   except

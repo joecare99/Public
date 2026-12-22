@@ -2,6 +2,15 @@
 
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
+Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
+das Datenmodul fuehrt nur den uebergebenen Speicherauftrag aus. Die vier
+historischen Verbindungswerte stehen gemeinsam im Vertrag `AHNEheDaten`,
+da sie auch persistent und beim Import verwendet werden. Die beiden
+Teilstringregeln bleiben gross-/kleinschreibungsabhaengig und werden weiterhin
+nacheinander auf dem jeweils aktuellen Feldwert ausgefuehrt. Ein Treffer
+loest auch bei bereits kanonischem Wert `Edit` und `Post` aus, ein Nichttreffer
+beendet keinen offenen Edit.
+
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,
 `Daten`, `Dienste`, `Formatierung`, `Ressourcen`, `Infrastruktur` und `Helfer`.

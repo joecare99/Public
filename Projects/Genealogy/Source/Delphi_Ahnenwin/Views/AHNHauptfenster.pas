@@ -2941,8 +2941,8 @@ begin
   EheFrame.SetzeEheortAktionen(FOrtEingabe.EheortAbschliessen,
     DataModule2.SpeichereEheort);
   EheFrame.SetzeWochentagAbfrage(DataModule2.EheWochentag);
-  EheFrame.SetzeVerbindungsartVerlassen(
-    DataModule2.EheVerbindungsartVerlassen);
+  EheFrame.SetzeVerbindungsartSpeichern(
+    DataModule2.SpeichereEheVerbindungsart);
   { Der Frame ist jetzt in TabSheet4 eingebettet und hat ein Parent-Fenster. }
   EheFrame.SetzeVerbindungsEintraege;
 
