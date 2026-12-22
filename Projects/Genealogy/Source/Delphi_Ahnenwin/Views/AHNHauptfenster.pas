@@ -3854,7 +3854,8 @@ begin
     das View setzt sein Label selbst. }
   MeldeEheTitel(DataModule2.tblPersonenName.AsString,
     DataModule2.tblPersonenVornamen.AsString);
-  if Assigned(EheFrame.dscEhe.DataSet) and EheFrame.dscEhe.DataSet.Active then
+  if (EheFrame.dscEhe.DataSet = DataModule2.tblEhen) and
+    DataModule2.tblEhen.Active then
     EheFrame.dscEhe.DataSet.First;
   EheFrame.AktualisiereWochentage;
   EheFrame.cmbWert23.Text := '';

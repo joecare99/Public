@@ -3782,24 +3782,32 @@ function TDataModule2.PositioniereEheFuerPartner(ADaten: TDataSet;
   APartner: Integer; out AQuellen: TEheQuellen): Boolean;
 var
   Person: Integer;
+  Position: TBookmark;
 begin
   Result := False;
-  if not Assigned(ADaten) or not ADaten.Active then Exit;
-  Person := tblPersonenNummer.AsInteger;
+  if not Assigned(ADaten) or not ADaten.Active or ADaten.IsEmpty then Exit;
+  Person := ADaten.FieldByName(DSFeldNummer).AsInteger;
   if ADaten = tblEhen then tblEhen.IndexName := DSIndexNummer;
-  ADaten.First;
-  while not ADaten.Eof do
-  begin
-    if (ADaten.FieldByName(DSFeldNummer).AsInteger = Person) and
-      (ADaten.FieldByName(DSFeldEhepartner).AsInteger = APartner) then
+  Position := ADaten.GetBookmark;
+  try
+    ADaten.First;
+    while not ADaten.Eof do
     begin
-      AQuellen.Kirche := ADaten.FieldByName(DSFeldHeiratsquelle).AsString;
-      AQuellen.Standesamt := ADaten.FieldByName(DSFeldStandesamtquelle).AsString;
-      AQuellen.Scheidung := ADaten.FieldByName(DSFeldScheidungsquelle).AsString;
-      Result := True;
-      Break;
+      if (ADaten.FieldByName(DSFeldNummer).AsInteger = Person) and
+        (ADaten.FieldByName(DSFeldEhepartner).AsInteger = APartner) then
+      begin
+        AQuellen.Kirche := ADaten.FieldByName(DSFeldHeiratsquelle).AsString;
+        AQuellen.Standesamt := ADaten.FieldByName(DSFeldStandesamtquelle).AsString;
+        AQuellen.Scheidung := ADaten.FieldByName(DSFeldScheidungsquelle).AsString;
+        Result := True;
+        Break;
+      end;
+      ADaten.Next;
     end;
-    ADaten.Next;
+    if not Result and ADaten.BookmarkValid(Position) then
+      ADaten.GotoBookmark(Position);
+  finally
+    ADaten.FreeBookmark(Position);
   end;
 end;
 

@@ -457,6 +457,7 @@ var
   Daten: TClientDataSet;
   Alt: TDataSet;
   Person, AlteEhe: Integer;
+  Zeilen: TEheZeilen;
 begin
   Daten := TClientDataSet.Create(nil);
   Alt := Form1.EheFrame.dscEhe.DataSet;
@@ -468,31 +469,61 @@ begin
     ErstelleEheTestdaten(Daten);
     Daten.Append;
     Daten.FieldByName('Nummer').AsInteger := 1;
+    Daten.FieldByName('Epnum').AsInteger := 3;
+    Daten.FieldByName('Hqu').AsString := 'Andere Person';
+    Daten.Post;
+    Daten.Append;
+    Daten.FieldByName('Nummer').AsInteger := 101;
     Daten.FieldByName('Epnum').AsInteger := 2;
     Daten.FieldByName('Hqu').AsString := 'Erste';
     Daten.Post;
     Daten.Append;
-    Daten.FieldByName('Nummer').AsInteger := 1;
+    Daten.FieldByName('Nummer').AsInteger := 101;
     Daten.FieldByName('Epnum').AsInteger := 3;
     Daten.FieldByName('Hqu').AsString := 'Zweite';
     Daten.FieldByName('Htag').AsString := '1';
     Daten.FieldByName('Hmonat').AsString := '1';
     Daten.FieldByName('Hjahr').AsString := '2000';
     Daten.Post;
+    Daten.Append;
+    Daten.FieldByName('Nummer').AsInteger := 1;
+    Daten.FieldByName('Epnum').AsInteger := 5;
+    Daten.Post;
     Form1.EheFrame.dscEhe.DataSet := Daten;
     Daten.First;
+    Daten.Next;
     Daten.Edit;
     Daten.FieldByName('Hqu').AsString := 'Gespeichert';
     Form1.VerbindungAuswaehlen(3);
+    CheckEquals(101, Daten.FieldByName('Nummer').AsInteger,
+      'Person stammt aus der lokalen Ehedatenquelle');
     CheckEquals(3, Daten.FieldByName('Epnum').AsInteger);
     CheckEquals('Zweite', Form1.EheFrame.cmbWert23.Text);
     CheckEquals(WochentagName('1.1.2000'),
       Form1.EheFrame.lblWochentagKirchlich.Caption);
     CheckEquals(AlteEhe, DataModule2.tblEhenNumr.AsInteger,
       'Das globale Dataset wurde nicht positioniert');
+    Form1.VerbindungAuswaehlen(999);
+    CheckEquals(101, Daten.FieldByName('Nummer').AsInteger,
+      'Erfolglose Suche behaelt den lokalen Eigentuemer');
+    CheckEquals(3, Daten.FieldByName('Epnum').AsInteger);
+    Form1.VerbindungAuswaehlen(3);
+    CheckEquals(101, Daten.FieldByName('Nummer').AsInteger);
+    CheckEquals('Zweite', Form1.EheFrame.cmbWert23.Text);
     Daten.First;
+    Daten.Next;
     CheckEquals('Gespeichert', Daten.FieldByName('Hqu').AsString,
       'Aenderung vor dem Wechsel im Frame-Dataset gespeichert');
+    Daten.Last;
+    Daten.Prior;
+    SetLength(Zeilen, 1);
+    Zeilen[0].Nummer := 2;
+    Form1.EheZeilenEreignisse.Melden(Form1, Zeilen);
+    Form1.tabEhenuaEnter(nil);
+    CheckEquals(101, Daten.FieldByName('Nummer').AsInteger,
+      'Tab-Eintritt behaelt den Eigentumer der lokalen Quelle');
+    CheckEquals(2, Daten.FieldByName('Epnum').AsInteger);
+    CheckEquals(AlteEhe, DataModule2.tblEhenNumr.AsInteger);
   finally
     Form1.EheFrame.dscEhe.DataSet := Alt;
     Daten.Free;

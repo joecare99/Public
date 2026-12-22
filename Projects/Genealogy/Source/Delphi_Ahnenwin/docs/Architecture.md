@@ -516,6 +516,11 @@ Geschlechtsregeln im Modell; Tabellenpositionierung und Schreibzugriffe liegen
 im Datenmodul.
 Die Auswahl einer Verbindung positioniert den Ehedatensatz und liefert dessen
 Quellen aus dem Datenmodul; der Ehe-Frame aktualisiert weiterhin die Anzeige.
+Die Personennummer stammt aus dem aktuellen Satz der gebundenen Ehequelle,
+nicht aus einer parallel positionierten Personentabelle. Eine erfolglose
+Suche stellt die bisherige Position wieder her. Beim Tab-Eintritt wird nur
+die globale, personenabhaengige Ehetabelle automatisch auf den ersten Satz
+gesetzt; unabhaengige Quellen behalten ihre bisherige Personenzuordnung.
 Beim Speichern einer gebundenen BDE-Ehetabelle schreibt das Datenmodul den
 aktuellen Satz und die gemeinsamen Felder des Ruecksatzes in einer Transaktion.
 Auch eine unabhaengige `TTable` verwendet dabei ihre eigene Datenbank und
