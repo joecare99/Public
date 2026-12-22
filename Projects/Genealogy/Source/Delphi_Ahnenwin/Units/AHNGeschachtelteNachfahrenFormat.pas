@@ -2,7 +2,7 @@ unit AHNGeschachtelteNachfahrenFormat;
 
 interface
 
-uses AHNGeschachtelteNachfahrenVertrag;
+uses AHNGeschachtelteNachfahrenDaten;
 
 procedure FormatiereGeschachtelteStartperson(
   const APerson: TGeschachtelteStartperson; out AZeile, ATitel,

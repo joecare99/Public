@@ -21,7 +21,7 @@ uses
   AHNOFBArbeitsvertrag, AHNAdoptionVertrag, AHNPlausibilitaetsVertrag,
   AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag,
   AHNListenFortschrittVertrag, AHNSicherungVertrag,
-  AHNGeschachtelteNachfahrenVertrag;
+  AHNGeschachtelteNachfahrenDaten;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,

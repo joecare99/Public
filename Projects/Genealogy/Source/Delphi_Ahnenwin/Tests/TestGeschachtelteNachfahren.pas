@@ -5,7 +5,8 @@ interface
 implementation
 
 uses SysUtils, Classes, TestFramework, AHNGeschachtelteNachfahrenVertrag,
-  AHNGeschachtelteNachfahrenDienst, AHNGeschachtelteNachfahrenFormat;
+  AHNGeschachtelteNachfahrenDienst, AHNGeschachtelteNachfahrenFormat,
+  AHNGeschachtelteNachfahrenDaten;
 
 type
   TGeschachtelteDatenProbe = class(TInterfacedObject,
