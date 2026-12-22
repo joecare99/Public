@@ -56,7 +56,8 @@ Basisahnen liegen in `AHNSpitzbasisAuswahl`. Ein lesender Vertrag bewahrt
 Kurzschlussauswertung und wiederholte Feldzugriffe; die Ehe- und
 Nachfahrensuche verbleibt beim Datenzugriff.
 Die nicht mehr benoetigten direkten `Controls`- und `Grids`-Abhaengigkeiten
-des Datenmoduls sind entfernt; der Ortsscan verwendet weiterhin `TTimer`.
+des Datenmoduls sind entfernt; ebenso die direkte `Forms`-Abhaengigkeit.
+Der Ortsscan verwendet weiterhin `TTimer`.
 Feldnamen fuer dynamische Tabellen und Datensaetze sind im technischen
 Schema `AHNDatenSchema` zentralisiert. Die dynamischen Feldzugriffe bleiben
 erhalten: Arbeitskopien und zur Laufzeit erzeugte Datensaetze besitzen eigene

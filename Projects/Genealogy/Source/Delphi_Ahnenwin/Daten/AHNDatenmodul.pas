@@ -13,7 +13,7 @@ unit AHNDatenmodul;
 interface
 
 uses
-  Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
+  Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient,
   ExtCtrls, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
