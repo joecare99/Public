@@ -1093,6 +1093,12 @@ type
     procedure LeseOrtsliste(AWerte: TStrings);
     procedure LeseQuellenliste(AWerte: TStrings);
     procedure PositioniereListenort(const AOrt: string);
+    function OeffneQuellenbearbeitung(const ATitel: string): Boolean;
+    procedure VerwerfeQuellenbearbeitung;
+    function LeseQuellenbearbeitungTitel: string;
+    function LeseQuellenbearbeitungStandort: string;
+    procedure SpeichereQuellenbearbeitung;
+    procedure BenenneQuelleUm(const AAlt, ANeu: string);
     procedure BerufUmbenennen(const AAlt, ANeu: string);
     procedure HofnameUmbenennen(const AAlt, ANeu: string);
     procedure NachnameUmbenennen(const AAlt, ANeu: string);
@@ -5030,6 +5036,168 @@ end;
 procedure TDataModule2.PositioniereListenort(const AOrt: string);
 begin
   tblOrte.FindKey([AOrt]);
+end;
+
+function TDataModule2.OeffneQuellenbearbeitung(const ATitel: string): Boolean;
+begin
+  tblGedcomQuellenTitel.Open;
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
+  Result := tblGedcomQuellenTitel.FindKey([ATitel]);
+end;
+
+procedure TDataModule2.VerwerfeQuellenbearbeitung;
+begin
+  if tblGedcomQuellenTitel.State in [dsEdit, dsInsert] then
+    tblGedcomQuellenTitel.Cancel;
+end;
+
+function TDataModule2.LeseQuellenbearbeitungTitel: string;
+begin
+  if tblGedcomQuellenTitel.State in [dsEdit, dsInsert] then
+    tblGedcomQuellenTitel.UpdateRecord;
+  Result := Trim(tblGedcomQuellenTitelTitel.AsString);
+end;
+
+function TDataModule2.LeseQuellenbearbeitungStandort: string;
+begin
+  Result := tblGedcomQuellenTitelStandort.AsString;
+end;
+
+procedure TDataModule2.SpeichereQuellenbearbeitung;
+begin
+  if tblGedcomQuellenTitel.State in [dsEdit, dsInsert] then
+    tblGedcomQuellenTitel.Post;
+end;
+
+function QuellenArbeitskopie(AOriginal: TTable; const AIndex: string): TTable;
+begin
+  Result := TTable.Create(nil);
+  try
+    Result.SessionName := AOriginal.SessionName;
+    Result.DatabaseName := AOriginal.DatabaseName;
+    Result.TableName := AOriginal.TableName;
+    Result.IndexName := AIndex;
+    Result.Open;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure AktualisiereQuellenverweise(ATabelle: TTable;
+  const AFelder: array of string; const AAlt, ANeu: string;
+  APersonen: Boolean);
+var
+  I: Integer;
+  Geaendert: Boolean;
+  Feld: TField;
+begin
+  ATabelle.First;
+  while not ATabelle.Eof do
+  begin
+    Geaendert := False;
+    for I := Low(AFelder) to High(AFelder) do
+    begin
+      Feld := ATabelle.FieldByName(AFelder[I]);
+      if SameText(Trim(Feld.AsString), Trim(AAlt)) then
+      begin
+        if not Geaendert then ATabelle.Edit;
+        Feld.AsString := ANeu;
+        Geaendert := True;
+      end;
+    end;
+    if Geaendert then
+    begin
+      if APersonen then
+      begin
+        Feld := ATabelle.FieldByName('Kommentar');
+        Feld.AsString := PersonenCHANSetzen(Feld.AsString, Now);
+      end;
+      ATabelle.Post;
+    end;
+    ATabelle.Next;
+  end;
+end;
+
+procedure TDataModule2.BenenneQuelleUm(const AAlt, ANeu: string);
+var
+  Quellen, Personen, Ehen: TTable;
+  Datenbank: TDatabase;
+  Isolation: TTransIsolation;
+  Tabellen: array[0..10] of TTable;
+  I: Integer;
+begin
+  Tabellen[0] := tblPersonen;
+  Tabellen[1] := tblPersonen2;
+  Tabellen[2] := tblPersonen3;
+  Tabellen[3] := tblPersonen4;
+  Tabellen[4] := tblPersonen5;
+  Tabellen[5] := tblPersonen6;
+  Tabellen[6] := tblPersonen7;
+  Tabellen[7] := tblEhen;
+  Tabellen[8] := tblEhen2;
+  Tabellen[9] := tblEhen3;
+  Tabellen[10] := tblEhen4;
+  for I := Low(Tabellen) to High(Tabellen) do
+    if Tabellen[I].Active and (Tabellen[I].State in [dsEdit, dsInsert]) then
+    begin
+      Tabellen[I].UpdateRecord;
+      if (Tabellen[I].State = dsInsert) or Tabellen[I].Modified then
+        raise Exception.Create(DMQuelleOffeneAenderungen);
+    end;
+  for I := Low(Tabellen) to High(Tabellen) do
+    if Tabellen[I].Active and (Tabellen[I].State = dsEdit) then
+      Tabellen[I].Cancel;
+
+  Quellen := nil;
+  Personen := nil;
+  Ehen := nil;
+  Datenbank := nil;
+  try
+    Quellen := QuellenArbeitskopie(tblGedcomQuellenTitel, DSIndexTitel);
+    if Quellen.FindKey([ANeu]) then
+      while not Quellen.Eof and SameText(Trim(Quellen.FieldByName('Titel').AsString), ANeu) do
+      begin
+        if Quellen.FieldByName('N').AsInteger <> tblGedcomQuellenTitelN.AsInteger then
+          raise Exception.Create(DMQuellentitelVorhanden);
+        Quellen.Next;
+      end;
+    Personen := QuellenArbeitskopie(tblPersonen, '');
+    Ehen := QuellenArbeitskopie(tblEhen, '');
+    Datenbank := tblGedcomQuellenTitel.OpenDatabase;
+    if Datenbank.InTransaction then
+      raise Exception.Create(DMQuelleTransaktion);
+    Isolation := Datenbank.TransIsolation;
+    Datenbank.TransIsolation := tiDirtyRead;
+    try
+      Datenbank.StartTransaction;
+      try
+        tblGedcomQuellenTitelTitel.AsString := ANeu;
+        tblGedcomQuellenTitel.Post;
+        AktualisiereQuellenverweise(Personen,
+          ['Quelle', 'Quelleg', 'Quellet', 'Quelles', 'Quelleb'], AAlt, ANeu, True);
+        AktualisiereQuellenverweise(Ehen, ['Hqu', 'Saqu', 'Schqu'], AAlt, ANeu, False);
+        Datenbank.Commit;
+      except
+        if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+        if Ehen.State in [dsEdit, dsInsert] then Ehen.Cancel;
+        if tblGedcomQuellenTitel.State in [dsEdit, dsInsert] then
+          tblGedcomQuellenTitel.Cancel;
+        if Datenbank.InTransaction then Datenbank.Rollback;
+        tblGedcomQuellenTitel.Refresh;
+        raise;
+      end;
+    finally
+      Datenbank.TransIsolation := Isolation;
+    end;
+  finally
+    if Datenbank <> nil then tblGedcomQuellenTitel.CloseDatabase(Datenbank);
+    Ehen.Free;
+    Personen.Free;
+    Quellen.Free;
+  end;
+  for I := Low(Tabellen) to High(Tabellen) do
+    if Tabellen[I].Active then Tabellen[I].Refresh;
 end;
 
 procedure TDataModule2.BenennungErsetzen(const AAlt, ANeu,

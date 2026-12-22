@@ -19,6 +19,11 @@ resourcestring
   DMBeziehungsplanUngueltig = 'Der Personen-Beziehungsplan ist ungueltig.';
   DMBestaetigungBezugspersonFehlt = 'Die Bezugsperson konnte beim Bestaetigen nicht gefunden werden.';
   DMNummerVergeben = 'Die reservierte Personen-Nummer ist bereits vergeben.';
+  DMQuelleNichtGefunden = 'Die ausgewählte Quelle wurde nicht gefunden.';
+  DMQuellentitelLeer = 'Bitte geben Sie einen Quellentitel ein.';
+  DMQuelleOffeneAenderungen = 'Bitte speichern oder verwerfen Sie zuerst die Änderungen an Personen und Familien.';
+  DMQuellentitelVorhanden = 'Ein Eintrag mit diesem Quellentitel besteht bereits.';
+  DMQuelleTransaktion = 'Die Quelle kann während einer anderen Transaktion nicht umbenannt werden.';
 
 implementation
 
