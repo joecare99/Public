@@ -7048,7 +7048,10 @@ var
       CheckEquals(1, gChartRasterA[8][1], 'Oberste Generation in der ersten Zeile');
       Check(Pos('%PDF-', GrafikPDFUeberHandler(True)) > 0,
         'Vertikale Vorfahrengrafik als PDF');
+      Form13.memNotizen.Lines.Text := 'unveraendert';
       Form13.Vr2;
+      CheckEquals('unveraendert', Form13.memNotizen.Lines[0],
+        'Vorfahrenaufbereitung verwendet keinen Memo-Puffer');
       CheckEquals(4, gChartRasterA[1][1], 'Zeichenaufbereitung behaelt den vertikalen Offset');
       CheckEquals(1, gChartRasterA[8][1], 'Oberste Generation bleibt oben');
       CheckEquals(gChartRasterA[4][0], gChartRasterA[2][0],
@@ -7157,7 +7160,10 @@ var
       CheckEquals(0, gChartRasterA[4][2], 'Horizontale Grafik ohne Grosseltern');
       Check(Pos('%PDF-', GrafikPDFUeberHandler(False)) > 0,
         'Horizontale Vorfahrengrafik als PDF');
+      Form13.memNotizen.Lines.Text := 'unveraendert';
       Form13.vr1;
+      CheckEquals('unveraendert', Form13.memNotizen.Lines[0],
+        'Vorfahrenaufbereitung verwendet keinen Memo-Puffer');
       CheckEquals(3, gChartRasterA[1][0], 'Proband steht links');
       CheckEquals(4, gChartRasterA[2][0], 'Eltern stehen rechts vom Probanden');
       CheckEquals(gChartRasterA[2][1], gChartRasterA[1][1],
@@ -8193,6 +8199,16 @@ begin
       ErstelleGrafiktexte(DataModule2, 0, 'Nachgr1',
         False, False, False, grafikTexte);
       CheckEquals(1, grafikTexte.Count);
+      Form13.memNotizen.Lines.Clear;
+      grafikTexte.Clear;
+      Form13.memNotizen.Lines.Add('Name' + #13#10 + 'Zusatz');
+      grafikTexte.Add('Name' + #13#10 + 'Zusatz');
+      Form13.memNotizen.Lines.Add('***' + #13#10 + 's.a. Gen. 1 Pos. 1');
+      grafikTexte.Text := grafikTexte.Text +
+        '***' + #13#10 + 's.a. Gen. 1 Pos. 1' + #13#10;
+      grafikTexte.Text := grafikTexte.Text;
+      CheckEquals(Form13.memNotizen.Lines.Text, grafikTexte.Text,
+        'Lokaler Textpuffer trennt Zeilen wie das bisherige Memo');
     finally
       grafikTexte.Free;
     end;
@@ -8248,7 +8264,10 @@ begin
       begin
         if zoom = 0 then gGrafikSkala := 0.8 else gGrafikSkala := 1.3;
         gObjTextWert13 := Form13.pntGrafik.Canvas;
+        Form13.memNotizen.Lines.Text := 'unveraendert';
         if variante = 1 then Form13.nr1 else Form13.nr2;
+        CheckEquals('unveraendert', Form13.memNotizen.Lines[0],
+          'Nachfahrenaufbereitung verwendet keinen Memo-Puffer');
         if variante = 1 then querachse := 1 else querachse := 0;
         CheckEquals(gChartRasterA[personZeile[2]][querachse] + 1,
           gChartRasterA[personZeile[3]][querachse],

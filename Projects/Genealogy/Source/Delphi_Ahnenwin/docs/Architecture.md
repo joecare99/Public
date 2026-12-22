@@ -36,6 +36,9 @@ dort; historische Verarbeitungsmarker verhindern erneute Zuordnungen.
 Die Verwandtschaftspruefung arbeitet auf einer abstrakten Personen- und
 Verbindungsquelle; die BDE-Implementierung liegt in `Daten`, ihre
 Zusammensetzung im `AHNVerwandtschaftsPruefDienst`.
+Bei der Textaufbereitung dienen lokale Listen statt des versteckten
+Formular-Memos als Puffer; eingebettete Zeilenumbrueche werden wie zuvor
+als getrennte Zeilen behandelt.
 
 Beim Verlassen des Ehe-Tabs wird das Dataset der Frame-DataSource gespeichert;
 Post-Fehler werden nicht unterdrueckt. Bei regulaerer BDE-Bindung werden
