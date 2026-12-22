@@ -75,7 +75,7 @@ uses
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag,
   AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
-  AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag;
+  AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag, AHNVorfahrenVertrag;
 
 type
   TQuellenDialogAutomation = class(TComponent)

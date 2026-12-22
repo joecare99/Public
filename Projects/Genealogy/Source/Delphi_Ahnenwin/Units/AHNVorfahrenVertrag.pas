@@ -1,0 +1,50 @@
+unit AHNVorfahrenVertrag;
+
+interface
+
+type
+  TVorfahrentitelDaten = record
+    Religion, Geburtsjahr, Sterbejahr: string;
+  end;
+  TVorfahrenAlphabetDaten = record
+    Name, Vornamen: string;
+    Gebtag, Gebmonat, Gebjahr, Tauftag, Taufmonat, Taufjahr: string;
+    Sttag, Stmonat, Stjahr, Begtag, Begmonat, Begjahr: string;
+  end;
+  TVorfahrenEheDaten = record
+    Verbindung, SaTag, SaMonat, SaJahr, SaOrt, SaTrauzeugen: string;
+    HTag, HMonat, HJahr, HOrt, Trauzeugen: string;
+    SchTag, SchMonat, SchJahr, SchOrt, Quellentitel: string;
+  end;
+  TVorfahrenPersonenKopf = record
+    Nummer: Integer;
+    Kek: Double;
+    Name, Vornamen, Religion, Beruf, Hausname, ID,
+      Geburtsjahr, Sterbejahr: string;
+  end;
+  TVorfahrenPersonenOptionen = record
+    Grossbuchstaben, Religion, Beruf, Hausname, ID, Datensatznummer: Boolean;
+  end;
+  TVorfahrenPersonenAnzeige = record
+    Kek, Name, Text, Sortierzeile, Untertitel, LetzterTextpuffer: string;
+  end;
+  TVorfahrenLebensdaten = record
+    Gebtag, Gebmonat, Gebjahr, Gebort: string;
+    Tauftag, Taufmonat, Taufjahr, Taufort: string;
+    Sttag, Stmonat, Stjahr, Stort, Quellet: string;
+    Begtag, Begmonat, Begjahr, Begort, Quelleb: string;
+    Lebensort, Quelleg: string;
+  end;
+  TVorfahrenAlphabetZeile = record
+    Name, Geburtszusatz, Sterbezusatz, Geburtsjahr, Sterbejahr: string;
+    LetzterDatumstext, LetztesDatum: string;
+    HatGeburt, HatTod: Boolean;
+  end;
+  TVorfahrenAlphabetFormat = function(const ADaten: TVorfahrenAlphabetDaten):
+    TVorfahrenAlphabetZeile;
+  TVorfahrenVorschauFormat = function(const ANummer, AText: string): string;
+  TVorfahrenGruppenFormat = function(const AName: AnsiString): AnsiString;
+
+implementation
+
+end.

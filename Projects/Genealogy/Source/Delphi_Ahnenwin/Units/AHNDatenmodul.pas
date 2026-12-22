@@ -18,7 +18,8 @@ uses
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
   AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,
-  AHNOFBArbeitsvertrag, AHNAdoptionVertrag, AHNPlausibilitaetsVertrag;
+  AHNOFBArbeitsvertrag, AHNAdoptionVertrag, AHNPlausibilitaetsVertrag,
+  AHNVorfahrenVertrag;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,

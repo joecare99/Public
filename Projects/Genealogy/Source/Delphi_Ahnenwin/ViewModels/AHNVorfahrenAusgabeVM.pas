@@ -2,7 +2,7 @@ unit AHNVorfahrenAusgabeVM;
 
 interface
 
-uses Classes, AHNDatenmodul, AHNWinModel;
+uses Classes, AHNDatenmodul, AHNWinModel, AHNVorfahrenVertrag;
 
 type
   TVorfahrenAusgabeOptionen = record

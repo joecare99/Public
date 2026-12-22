@@ -114,6 +114,8 @@ zentralisiert; Lese- und Schreibseite verwenden dieselben Werte.
 Die vom Datenmodul fuer die Plausibilitaetspruefung gelesenen Daten und
 Rueckrufe stehen modellunabhaengig in `AHNPlausibilitaetsVertrag`; der Host
 uebergibt dem Datenlauf die konkreten Pruefregeln aus dem Fachmodell.
+Die Datensaetze und Format-Callbacks der Vorfahrenausgabe liegen in
+`AHNVorfahrenVertrag` statt im allgemeinen Anwendungsmodell.
 Die Adoptionsauswahl trennt Dataset-Lesen und -Schreiben
 (`AHNAdoptionDatenzugriff`) von der Kandidatenbewertung
 (`AHNAdoptionKandidaten`). Der Hauptfenster-Host uebergibt die reine
