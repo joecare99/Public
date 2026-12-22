@@ -2193,7 +2193,7 @@ procedure TForm13.vz1(AValue: TCanvas); //005711D4
 var
   RasterMasse: TGrafikRasterMasse;
   PersonMasse: TGrafikPersonMasse;
-  row, child, rechteX, zaehler2: Integer;
+  row: Integer;
   eingabeText, nameText, vornameText: AnsiString;
   sTitle: AnsiString;                  // [ebp-54]
   wasSchon: AnsiString;                // [ebp-20]
@@ -2246,37 +2246,10 @@ begin
     Round(gNumWert132 * 5) - gIntWert1320, sTitle);
   gIntWert138 := 0;                                               //005714E6-8E
   gIntWert136 := 0;                                               //005714ED-EF
-  { Connect each person to known parents in the following column. }
-  row := 1;                                                         //00571570
-  while gChartRasterB[row][2] > 0 do begin                          //00571575-96 (jmp 00571575 -> 0057198B)
-    child := gChartRasterB[row][7];                                 //005716B4-B4 (imul eax,[edi+esi*8-17C],33)
-    if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //0057157A-95
-      rechteX := gChartRasterB[row][0] + gIntWert1311;
-      zaehler2 := gIntWert1322 * gIntWert135 + gIntWert135;        //005715A9-BA
-      AValue.MoveTo(Round((rechteX) * gNumWert132),
-        Round(gNumWert132 * (gChartRasterB[row][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //0057159B-:05
-      AValue.LineTo(Round((rechteX + gChartXAbstand / 2) * gNumWert132),
-        Round(gNumWert132 * (gChartRasterB[row][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //0057160A-82
-      AValue.LineTo(Round((rechteX + gChartXAbstand / 2) * gNumWert132),
-        Round(gNumWert132 * (gChartRasterB[child][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //00571687-:07 (child = B[row][7])
-      AValue.LineTo(Round(gChartRasterB[child][0] * gNumWert132),
-        Round(gNumWert132 * (gChartRasterB[child][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //0057170C-7D
-    end;
-    child := gChartRasterB[row][8];                                 //005718BC (imul eax,[edi+esi*8-178],33)
-    if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //00571782-9D
-      rechteX := gChartRasterB[row][0] + gIntWert1311;
-      zaehler2 := gIntWert1322 * gIntWert135 + gIntWert135;        //005717B1-C2
-      AValue.MoveTo(Round(rechteX * gNumWert132),
-        Round(gNumWert132 * (gChartRasterB[row][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //005717A3-0D
-      AValue.LineTo(Round((rechteX + gChartXAbstand / 2) * gNumWert132),
-        Round(gNumWert132 * (gChartRasterB[row][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //00571812-8A
-      AValue.LineTo(Round((rechteX + gChartXAbstand / 2) * gNumWert132),
-        Round(gNumWert132 * (gChartRasterB[child][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //0057188F-0F
-      AValue.LineTo(Round(gChartRasterB[child][0] * gNumWert132),
-        Round(gNumWert132 * (gChartRasterB[child][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //00571914-85
-    end;
-    Inc(row);                                                       //0057198A
-  end;
+  ZeichneVorfahrenVerbindungen(AValue, gChartRasterB, gIntWert139,
+    gIntWert1311, gIntWert1322 * gIntWert135 + gIntWert135,
+    gIntWert1316, gChartXAbstand, gChartYAbstand, gNumWert132,
+    False, AValue = pntGrafik.Canvas);
   { Extrema, person text, photo, 20 names, M/W boxes (like vz2 loop 3). }
   row := 1;                                                         //0057199C
   while gChartRasterB[row][2] > 0 do begin                          //005719A1-74 (jmp 005719A1 -> 00572274)
@@ -2342,7 +2315,7 @@ procedure TForm13.vz2(AValue: TCanvas); //00569504
 var
   RasterMasse: TGrafikRasterMasse;
   PersonMasse: TGrafikPersonMasse;
-  row, child, textX: Integer;
+  row, textX: Integer;
   eingabeText, nameText, vornameText: AnsiString;
   sTitle: AnsiString;                  // [ebp-54]
   wasSchon: AnsiString;                // [ebp-20]
@@ -2405,62 +2378,10 @@ begin
         gChartRasterB[row][0] := gChartRasterB[row][0] - gIntWert1319 - textX + gIntWert1314; //00569888-9F
       Inc(row);                                                     //005698A6
     end;
-  { Loop 1: connector line above every active box (center-top up), plus
-    the 'W' female drop line below the box. }
-  row := 1;                                                         //005698B4
-  while gChartRasterB[row][2] > 0 do begin                          //005698B9-9AA1 (jmp 005698B9 -> 00569A96)
-    if gChartRasterB[row][3] > 0 then begin                         //005698BE-C6
-      if gChartRasterB[row][5] < gIntWert139 then                 //005698CC-D9 (jge 0056998C skips the pair)
-        if (gChartRasterB[row][7] > 0) or (gChartRasterB[row][8] > 0) then begin //005698DF-F4
-          AValue.MoveTo(Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132),
-            Round(gChartRasterB[row][1] * gNumWert132));          //005698FA-:37
-          AValue.LineTo(Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132),
-            Round((gChartRasterB[row][1] - gChartYAbstand / 2) * gNumWert132)); //0056993C-87 (fsubp: B1 - half)
-        end;
-      if (row > 1) and (ChartBShort(row, 193)^ = 'W') then begin    //0056998C-AE (@AStrCmp 'W')
-        AValue.MoveTo(Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132),
-          Round((gChartRasterB[row][1] + gIntWert1322 * gIntWert135 + gIntWert135) * gNumWert132) + gIntWert1316 - 1); //005699B4-:19
-        AValue.LineTo(Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132),
-          Round((gChartRasterB[row][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand / 2) * gNumWert132) + gIntWert1316); //00569A1E-:90
-      end;
-    end;
-    Inc(row);                                                       //00569A95
-  end;
-  { Loop 2a: connector down to the B[row][7] child. }
-  row := 1;                                                         //00569AA7
-  while gChartRasterB[row][2] > 0 do begin                          //00569AAC-9F0E (jmp 00569AC -> 00569F03)
-    child := gChartRasterB[row][7];                                 //00569B22-25
-    if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //00569AB1-CC
-      AValue.MoveTo(Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132),
-        Round((gChartRasterB[row][1] - gChartYAbstand / 2) * gNumWert132)); //00569AD2-BD
-      AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
-        Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand / 2 + gIntWert1316) * gNumWert132)); //00569B22-BB
-      if pntGrafik.Canvas = AValue then                             //00569BB0-C2
-        AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
-          Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135) * gNumWert132 - 1
-          + gIntWert1316 * gNumWert132))                         //00569BC8-C49
-      else
-        AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
-          Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135) * gNumWert132 - 1
-          + gIntWert1316 * gNumWert132));                        //00569C53-C70 (identical, no inc)
-    end;
-    child := gChartRasterB[row][8];                                 //00569D4A-4D
-    if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //00569CD9-CF4
-      AValue.MoveTo(Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132),
-        Round((gChartRasterB[row][1] - gChartYAbstand / 2) * gNumWert132)); //00569CFA-D45
-      AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
-        Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand / 2 + gIntWert1316) * gNumWert132)); //00569D4A-DD3
-      if pntGrafik.Canvas = AValue then                             //00569DD8-EA
-        AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
-          Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135) * gNumWert132 - 1
-          + gIntWert1316 * gNumWert132))                         //00569DF0-E71 (no inc)
-      else
-        AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
-          Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135) * gNumWert132 - 1
-          + gIntWert1316 * gNumWert132) + 1);                    //00569E7B-EFD (inc eax => y+1)
-    end;
-    Inc(row);                                                       //00569F02
-  end;
+  ZeichneVorfahrenVerbindungen(AValue, gChartRasterB, gIntWert139,
+    gIntWert1311, gIntWert1322 * gIntWert135 + gIntWert135,
+    gIntWert1316, gChartXAbstand, gChartYAbstand, gNumWert132,
+    True, AValue = pntGrafik.Canvas);
   { Loop 3: tracked extrema, TextOut of the person text, photo, names,
     M/W boxes. }
   row := 1;                                                         //00569F14

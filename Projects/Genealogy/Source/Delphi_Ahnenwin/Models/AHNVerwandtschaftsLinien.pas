@@ -10,10 +10,79 @@ type
 procedure ErzeugeNachfahrenLinien(const ARaster: TChartRows; AAnzahl,
   ABoxBreite, ABoxHoehe, AAbstandX, AAbstandY: Integer;
   Vertikal: Boolean; ALinie: TGrafikLinie);
+procedure ErzeugeVorfahrenLinien(const ARaster: TChartRows; AGenerationen,
+  ABoxBreite, ABoxHoehe, AEinzug, AAbstandX, AAbstandY: Integer;
+  ASkala: Extended; AVertikal, AVorschau: Boolean; ALinie: TGrafikLinie);
 
 implementation
 
 uses Math;
+
+procedure ErzeugeVorfahrenLinien(const ARaster: TChartRows; AGenerationen,
+  ABoxBreite, ABoxHoehe, AEinzug, AAbstandX, AAbstandY: Integer;
+  ASkala: Extended; AVertikal, AVorschau: Boolean; ALinie: TGrafikLinie);
+var
+  Zeile, Eltern, Seite, X1, X2, XMitte, Y1, Y2: Integer;
+  Geschlecht: PShortString;
+begin
+  Zeile := 1;
+  if AVertikal then
+    while ARaster[Zeile][2] > 0 do
+    begin
+      if ARaster[Zeile][3] > 0 then
+      begin
+        X1 := Round((ARaster[Zeile][0] + ABoxBreite / 2) * ASkala);
+        if (ARaster[Zeile][5] < AGenerationen) and
+          ((ARaster[Zeile][7] > 0) or (ARaster[Zeile][8] > 0)) then
+          ALinie(X1, Round(ARaster[Zeile][1] * ASkala), X1,
+            Round((ARaster[Zeile][1] - AAbstandY / 2) * ASkala));
+        Geschlecht := PShortString(PAnsiChar(@ARaster) + 408 * Zeile + 193);
+        if (Zeile > 1) and (Geschlecht^ = 'W') then
+          ALinie(X1, Round((ARaster[Zeile][1] + ABoxHoehe) * ASkala) +
+            AEinzug - 1, X1,
+            Round((ARaster[Zeile][1] + ABoxHoehe + AAbstandY / 2) *
+            ASkala) + AEinzug);
+      end;
+      Inc(Zeile);
+    end;
+  Zeile := 1;
+  while ARaster[Zeile][2] > 0 do
+  begin
+    for Seite := 7 to 8 do
+    begin
+      Eltern := ARaster[Zeile][Seite];
+      if (ARaster[Zeile][5] >= AGenerationen) or (Eltern <= 0) then Continue;
+      if AVertikal then
+      begin
+        X1 := Round((ARaster[Zeile][0] + ABoxBreite / 2) * ASkala);
+        Y1 := Round((ARaster[Zeile][1] - AAbstandY / 2) * ASkala);
+        X2 := Round((ARaster[Eltern][0] + ABoxBreite / 2) * ASkala);
+        Y2 := Round((ARaster[Eltern][1] + ABoxHoehe +
+          AAbstandY / 2 + AEinzug) * ASkala);
+        ALinie(X1, Y1, X2, Y2);
+        Y1 := Round((ARaster[Eltern][1] + ABoxHoehe) * ASkala - 1 +
+          AEinzug * ASkala);
+        if (Seite = 8) and not AVorschau then Inc(Y1);
+        ALinie(X2, Y2, X2, Y1);
+      end
+      else
+      begin
+        X1 := Round((ARaster[Zeile][0] + ABoxBreite) * ASkala);
+        XMitte := Round((ARaster[Zeile][0] + ABoxBreite +
+          AAbstandX / 2) * ASkala);
+        X2 := Round(ARaster[Eltern][0] * ASkala);
+        Y1 := Round(ASkala * (ARaster[Zeile][1] +
+          (AEinzug * ASkala + ABoxHoehe) / 2));
+        Y2 := Round(ASkala * (ARaster[Eltern][1] +
+          (AEinzug * ASkala + ABoxHoehe) / 2));
+        ALinie(X1, Y1, XMitte, Y1);
+        ALinie(XMitte, Y1, XMitte, Y2);
+        ALinie(XMitte, Y2, X2, Y2);
+      end;
+    end;
+    Inc(Zeile);
+  end;
+end;
 
 procedure ErzeugeNachfahrenLinien(const ARaster: TChartRows; AAnzahl,
   ABoxBreite, ABoxHoehe, AAbstandX, AAbstandY: Integer;

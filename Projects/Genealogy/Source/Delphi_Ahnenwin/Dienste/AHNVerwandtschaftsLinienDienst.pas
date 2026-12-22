@@ -7,6 +7,10 @@ uses Graphics, AHNVerwandtschaftsLayout;
 procedure ZeichneNachfahrenVerbindungen(ACanvas: TCanvas;
   const ARaster: TChartRows; AAnzahl, ABoxBreite, ABoxHoehe,
   AAbstandX, AAbstandY: Integer; ASkala: Extended; Vertikal: Boolean);
+procedure ZeichneVorfahrenVerbindungen(ACanvas: TCanvas;
+  const ARaster: TChartRows; AGenerationen, ABoxBreite, ABoxHoehe,
+  AEinzug, AAbstandX, AAbstandY: Integer; ASkala: Extended;
+  AVertikal, AVorschau: Boolean);
 
 implementation
 
@@ -25,6 +29,25 @@ procedure TCanvasLinien.Zeichne(X1, Y1, X2, Y2: Integer);
 begin
   FCanvas.MoveTo(Round(X1 * FSkala), Round(Y1 * FSkala));
   FCanvas.LineTo(Round(X2 * FSkala), Round(Y2 * FSkala));
+end;
+
+procedure ZeichneVorfahrenVerbindungen(ACanvas: TCanvas;
+  const ARaster: TChartRows; AGenerationen, ABoxBreite, ABoxHoehe,
+  AEinzug, AAbstandX, AAbstandY: Integer; ASkala: Extended;
+  AVertikal, AVorschau: Boolean);
+var
+  Linien: TCanvasLinien;
+begin
+  Linien := TCanvasLinien.Create;
+  try
+    Linien.FCanvas := ACanvas;
+    Linien.FSkala := 1;
+    ErzeugeVorfahrenLinien(ARaster, AGenerationen, ABoxBreite, ABoxHoehe,
+      AEinzug, AAbstandX, AAbstandY, ASkala, AVertikal, AVorschau,
+      Linien.Zeichne);
+  finally
+    Linien.Free;
+  end;
 end;
 
 procedure ZeichneNachfahrenVerbindungen(ACanvas: TCanvas;

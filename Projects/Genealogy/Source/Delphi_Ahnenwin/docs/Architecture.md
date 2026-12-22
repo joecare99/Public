@@ -30,7 +30,9 @@ schmale Breiten laufen nicht mehr endlos, und nur vorhandene Textslots
 werden beschrieben.
 Die Nachfahren-Verbindungslinien berechnet
 `Models\AHNVerwandtschaftsLinien.pas` ohne Zeichenflaeche; ein Canvas-Adapter
-in `Dienste` setzt die Linien auf der jeweiligen Ausgabe um.
+in `Dienste` setzt die Linien auf der jeweiligen Ausgabe um. Auch die
+Vorfahren-Verbindungen beider Ausrichtungen werden dort berechnet;
+die historischen Vorschau- und Exportabweichungen bleiben erhalten.
 Die Kopie und Skalierung einzelner Nachfahren-Rasterzeilen erfolgt mit
 expliziten Massen in `Models\AHNVerwandtschaftsRaster.pas`; dort werden auch
 Vorfahren-Rasterzeilen fuer beide Ausrichtungen vorbereitet.

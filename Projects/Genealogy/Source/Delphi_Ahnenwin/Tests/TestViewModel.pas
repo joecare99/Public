@@ -81,6 +81,7 @@ type
     procedure TestGrafikPersonentexte;
     procedure TestGrafikTextumbruch;
     procedure TestNachfahrenLinien;
+    procedure TestVorfahrenLinien;
     procedure TestNachfahrenRasterVorbereitung;
     procedure TestNachfahrenReferenzen;
     procedure TestNachfahrenElternzeilen;
@@ -423,6 +424,55 @@ end;
 procedure TForm13ViewModelTests.MerkeGrafiklinie(X1, Y1, X2, Y2: Integer);
 begin
   FLinien.Add(Format('%d,%d-%d,%d', [X1, Y1, X2, Y2]));
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenLinien;
+var
+  Raster: ^TChartRows;
+begin
+  New(Raster);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  FLinien := TStringList.Create;
+  try
+    Raster^[1][0] := 10;
+    Raster^[1][1] := 20;
+    Raster^[1][2] := 1;
+    Raster^[1][3] := 10;
+    Raster^[1][5] := 1;
+    Raster^[1][7] := 2;
+    Raster^[1][8] := 3;
+    Raster^[2][0] := 110;
+    Raster^[2][1] := 80;
+    Raster^[2][2] := 1;
+    Raster^[2][3] := 20;
+    Raster^[2][5] := 2;
+    Raster^[3][0] := 110;
+    Raster^[3][1] := 120;
+    Raster^[3][2] := 1;
+    Raster^[3][3] := 30;
+    Raster^[3][5] := 2;
+    PShortString(PAnsiChar(Raster) + 3 * 408 + 193)^ := 'W';
+    ErzeugeVorfahrenLinien(Raster^, 2, 40, 20, 4, 20, 40, 1,
+      False, True, MerkeGrafiklinie);
+    CheckEquals(6, FLinien.Count);
+    CheckEquals('50,32-60,32', FLinien[0]);
+    CheckEquals('60,32-60,92', FLinien[1]);
+    CheckEquals('60,92-110,92', FLinien[2]);
+    CheckEquals('60,132-110,132', FLinien[5]);
+    FLinien.Clear;
+    ErzeugeVorfahrenLinien(Raster^, 2, 40, 20, 4, 20, 40, 1,
+      True, False, MerkeGrafiklinie);
+    CheckEquals(6, FLinien.Count);
+    CheckEquals('30,20-30,0', FLinien[0]);
+    CheckEquals('130,143-130,164', FLinien[1]);
+    CheckEquals('30,0-130,124', FLinien[2]);
+    CheckEquals('130,124-130,103', FLinien[3]);
+    CheckEquals('130,164-130,144', FLinien[5]);
+  finally
+    FLinien.Free;
+    FLinien := nil;
+    Dispose(Raster);
+  end;
 end;
 
 procedure TForm13ViewModelTests.TestNachfahrenLinien;
