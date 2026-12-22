@@ -39,6 +39,17 @@ type
     Kopf: TSpitzbasisKopfFormatieren;
     Lebensdaten: TSpitzbasisLebensdatenFormatieren;
   end;
+  TSpitzbasisAuswahlZugriff = record
+    LeseWert: TSpitzbasisWertLesen;
+    LeseVater: TSpitzbasisNummerLesen;
+    LeseMutter: TSpitzbasisNummerLesen;
+  end;
+  TSpitzbasisAuswahlRegel = function(
+    const AZugriff: TSpitzbasisAuswahlZugriff): Boolean;
+  TSpitzbasisAuswahlRegeln = record
+    SpitzenAhn: TSpitzbasisAuswahlRegel;
+    BasisAlter: TSpitzbasisAuswahlRegel;
+  end;
 
   ISpitzbasisFortschritt = interface
     ['{A9FDC315-6A2B-48F0-B89E-348BB75D95B2}']

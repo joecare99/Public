@@ -44,6 +44,10 @@ Auch Nummer, Name, Probanden-Kek und Verbindungs-/Nachfahrenhinweise werden im
 ViewModel formatiert. Der Scan sucht Beziehungen und Nachfahren weiterhin im
 Datenmodul; Nummer und Name werden erst nach dem bisherigen Append und
 Nummern-Schreibschritt aus den aktuellen Feldern gelesen.
+Die Auswahlregeln fuer elternlose Spitzenahnen und das Mindestalter der
+Basisahnen liegen in `AHNSpitzbasisAuswahl`. Ein lesender Vertrag bewahrt
+Kurzschlussauswertung und wiederholte Feldzugriffe; die Ehe- und
+Nachfahrensuche verbleibt beim Datenzugriff.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,

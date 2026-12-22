@@ -5,7 +5,7 @@ interface
 implementation
 
 uses SysUtils, Classes, DB, DBClient, TestFramework, AHNSpitzbasisVertrag,
-  AHNSpitzbasisDruckDienst, AHNSpitzbasisDruckVM;
+  AHNSpitzbasisDruckDienst, AHNSpitzbasisDruckVM, AHNSpitzbasisAuswahl;
 
 type
   TSpitzbasisLebensdatenProbe = class
@@ -18,8 +18,13 @@ type
     Kek: Double;
     KekLeseanzahl: Integer;
     SetzeNameNachNummer: Boolean;
+    Vater, Mutter: Integer;
+    Leseprotokoll: string;
+    SetzeUnbekanntenNameNachLesen: Boolean;
     SetzeSterbejahrNachErstemSchreiben: Boolean;
     function LeseWert(AWert: TSpitzbasisWert): string;
+    function LeseVater: Integer;
+    function LeseMutter: Integer;
     function LeseNummer: Integer;
     function LeseKek: Double;
     function LeseText: string;
@@ -83,11 +88,74 @@ type
     procedure ScanfehlerRaeumtScanUndFortschrittAuf;
     procedure LebensdatenFormatierenNutztRueckfallUndAktuelleFelder;
     procedure KopfFormatierenNutztAktuelleFelderUndHinweise;
+    procedure AuswahlregelnBewahrenGrenzenUndFeldlesereihenfolge;
   end;
 
 function TSpitzbasisLebensdatenProbe.LeseWert(AWert: TSpitzbasisWert): string;
 begin
   Result := Werte[AWert];
+  case AWert of
+    sbName: begin
+      Leseprotokoll := Leseprotokoll + 'N';
+      if SetzeUnbekanntenNameNachLesen then
+        Werte[sbName] := 'NN';
+    end;
+    sbGebjahr: Leseprotokoll := Leseprotokoll + 'G';
+    sbStjahr: Leseprotokoll := Leseprotokoll + 'S';
+  end;
+end;
+
+function TSpitzbasisLebensdatenProbe.LeseVater: Integer;
+begin
+  Leseprotokoll := Leseprotokoll + 'V';
+  Result := Vater;
+end;
+
+function TSpitzbasisLebensdatenProbe.LeseMutter: Integer;
+begin
+  Leseprotokoll := Leseprotokoll + 'M';
+  Result := Mutter;
+end;
+
+procedure TSpitzbasisDruckTests.AuswahlregelnBewahrenGrenzenUndFeldlesereihenfolge;
+var
+  Probe: TSpitzbasisLebensdatenProbe;
+  Zugriff: TSpitzbasisAuswahlZugriff;
+begin
+  Probe := TSpitzbasisLebensdatenProbe.Create;
+  try
+    Zugriff.LeseWert := Probe.LeseWert;
+    Zugriff.LeseVater := Probe.LeseVater;
+    Zugriff.LeseMutter := Probe.LeseMutter;
+    Probe.Vater := 1;
+    Check(not IstSpitzenAhn(Zugriff));
+    CheckEquals('V', Probe.Leseprotokoll);
+    Probe.Vater := 0;
+    Probe.Leseprotokoll := '';
+    Probe.Werte[sbName] := 'Anna';
+    Probe.SetzeUnbekanntenNameNachLesen := True;
+    Check(not IstSpitzenAhn(Zugriff));
+    CheckEquals('VMNN', Probe.Leseprotokoll);
+    Probe.SetzeUnbekanntenNameNachLesen := False;
+    Probe.Werte[sbName] := 'Anna';
+    Probe.Werte[sbGebjahr] := ' 1900 ';
+    Probe.Werte[sbStjahr] := '1949';
+    Probe.Leseprotokoll := '';
+    Check(not HatBasisAlter(Zugriff));
+    CheckEquals('NGS', Probe.Leseprotokoll);
+    Probe.Werte[sbStjahr] := '1950';
+    Check(HatBasisAlter(Zugriff));
+    Probe.Werte[sbGebjahr] := '?';
+    Probe.Leseprotokoll := '';
+    Check(not HatBasisAlter(Zugriff));
+    CheckEquals('NG', Probe.Leseprotokoll);
+    Probe.Werte[sbName] := ' ';
+    Probe.Werte[sbGebjahr] := '1900';
+    Check(HatBasisAlter(Zugriff));
+    Check(not IstSpitzenAhn(Zugriff));
+  finally
+    Probe.Free;
+  end;
 end;
 
 function TSpitzbasisLebensdatenProbe.LeseNummer: Integer;

@@ -76,7 +76,7 @@ uses
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag, AHNPersonenlisteDruckVM, AHNDatumsAnzeigeVM,
-  AHNSpitzbasisVertrag, AHNSpitzbasisDruckVM,
+  AHNSpitzbasisVertrag, AHNSpitzbasisDruckVM, AHNSpitzbasisAuswahl,
   AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
   AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag, AHNVorfahrenVertrag,
   AHNListenFortschrittVertrag;
@@ -1799,7 +1799,7 @@ begin
     try
       CheckEquals(3, Gesamt);
       Daten.ScanneSpitzbasis(sbaAlleSpitzenAhnen, Gesamt, nil,
-        SpitzbasisFormatierung);
+        SpitzbasisFormatierung, SpitzbasisAuswahlRegeln);
       CheckEquals(1, Daten.tblAlphabetListe.RecordCount);
       Daten.tblAlphabetListe.First;
       CheckEquals('11', Trim(Daten.tblAlphabetListeKn.AsString));
@@ -1822,7 +1822,7 @@ begin
     try
       CheckEquals(1, Gesamt);
       Daten.ScanneSpitzbasis(sbaProbandenSpitzenAhnen, Gesamt, nil,
-        SpitzbasisFormatierung);
+        SpitzbasisFormatierung, SpitzbasisAuswahlRegeln);
       CheckEquals(1, Daten.tblAlphabetListe.RecordCount);
       Daten.tblAlphabetListe.First;
       CheckEquals('11', Trim(Daten.tblAlphabetListeKn.AsString));
@@ -1836,7 +1836,7 @@ begin
     Daten.BereiteSpitzbasisScanVor(False, 0, Gesamt);
     try
       Daten.ScanneSpitzbasis(sbaBasisAhnen, Gesamt, nil,
-        SpitzbasisFormatierung);
+        SpitzbasisFormatierung, SpitzbasisAuswahlRegeln);
       CheckEquals(1, Daten.tblAlphabetListe.RecordCount);
       Daten.tblAlphabetListe.First;
       CheckEquals('12', Trim(Daten.tblAlphabetListeKn.AsString));

@@ -12,7 +12,8 @@ uses
   SysUtils, Classes, Forms, Controls, Dialogs, StdCtrls, Graphics,
   AHNGlobals, AHNDatenmodul,
   AHNHelpers, AHNHauptfenster, AHNDruckvorschau,
-  AHNSpitzbasisDruckDienst, AHNSpitzbasisDruckVM, AHNInterneBerichtOptionen;
+  AHNSpitzbasisDruckDienst, AHNSpitzbasisDruckVM, AHNSpitzbasisAuswahl,
+  AHNInterneBerichtOptionen;
 
 type
   TSpitzbasisDatenPort = class(TInterfacedObject, ISpitzbasisDaten)
@@ -73,7 +74,7 @@ procedure TSpitzbasisDatenPort.Scanne(AArt: TSpitzbasisArt;
   AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt);
 begin
   DataModule2.ScanneSpitzbasis(AArt, AGesamt, AFortschritt,
-    SpitzbasisFormatierung);
+    SpitzbasisFormatierung, SpitzbasisAuswahlRegeln);
 end;
 
 procedure TSpitzbasisDatenPort.StelleScanIndizesZurueck;

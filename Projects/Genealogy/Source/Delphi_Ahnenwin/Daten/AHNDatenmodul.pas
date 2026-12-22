@@ -103,6 +103,8 @@ type
     function LeseEinzelpersonenWert(AWert: TEinzelpersonenWert): string;
     function LeseSpitzbasisWert(AWert: TSpitzbasisWert): string;
     function LeseSpitzbasisNummer: Integer;
+    function LeseSpitzbasisVater: Integer;
+    function LeseSpitzbasisMutter: Integer;
     function LeseSpitzbasisKek: Double;
     function LeseSpitzbasisText: string;
     procedure SchreibeSpitzbasisNummer(const AText: string);
@@ -1019,7 +1021,8 @@ type
       AJahresfilter: Integer; out AGesamt: Integer);
     procedure ScanneSpitzbasis(AArt: TSpitzbasisArt;
       AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt;
-      const AFormatierung: TSpitzbasisFormatierung);
+      const AFormatierung: TSpitzbasisFormatierung;
+      const ARegeln: TSpitzbasisAuswahlRegeln);
     procedure StelleSpitzbasisScanIndizesZurueck;
     procedure SchliesseSpitzbasisScan(AScanErfolgreich: Boolean);
     procedure OeffneSpitzbasisBerichtsdaten(AArt: TSpitzbasisArt);
@@ -7178,6 +7181,16 @@ begin
   Result := tblPersonen6Nummer.AsInteger;
 end;
 
+function TDataModule2.LeseSpitzbasisVater: Integer;
+begin
+  Result := tblPersonen6Vater.AsInteger;
+end;
+
+function TDataModule2.LeseSpitzbasisMutter: Integer;
+begin
+  Result := tblPersonen6Mutter.AsInteger;
+end;
+
 function TDataModule2.LeseSpitzbasisKek: Double;
 begin
   Result := tblVorfahrenKek.AsFloat;
@@ -7200,19 +7213,23 @@ end;
 
 procedure TDataModule2.ScanneSpitzbasis(AArt: TSpitzbasisArt;
   AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt;
-  const AFormatierung: TSpitzbasisFormatierung);
+  const AFormatierung: TSpitzbasisFormatierung;
+  const ARegeln: TSpitzbasisAuswahlRegeln);
 var
   datensatz: TDataSet;
-  counter, geburtsJahr, sterbeJahr: Integer;
+  counter: Integer;
   trenner: string;
   spitzenAhnen, probandenAhnen: Boolean;
   Zugriff: TSpitzbasisLebensdatenZugriff;
   KopfZugriff: TSpitzbasisKopfZugriff;
+  AuswahlZugriff: TSpitzbasisAuswahlZugriff;
 
 begin
   if not Assigned(AFormatierung.Lebensdaten) or
     not Assigned(AFormatierung.Kopf) or not Assigned(AFormatierung.Hinweis) then
     raise Exception.Create('Die Spitzbasis-Formatierung fehlt.');
+  if not Assigned(ARegeln.SpitzenAhn) or not Assigned(ARegeln.BasisAlter) then
+    raise Exception.Create('Die Spitzbasis-Auswahlregeln fehlen.');
   Zugriff.LeseWert := LeseSpitzbasisWert;
   Zugriff.LeseText := LeseSpitzbasisText;
   Zugriff.SchreibeText := SchreibeSpitzbasisText;
@@ -7221,6 +7238,9 @@ begin
   KopfZugriff.LeseKek := LeseSpitzbasisKek;
   KopfZugriff.SchreibeNummer := SchreibeSpitzbasisNummer;
   KopfZugriff.SchreibeText := SchreibeSpitzbasisText;
+  AuswahlZugriff.LeseWert := LeseSpitzbasisWert;
+  AuswahlZugriff.LeseVater := LeseSpitzbasisVater;
+  AuswahlZugriff.LeseMutter := LeseSpitzbasisMutter;
   spitzenAhnen := AArt <> sbaBasisAhnen;
   probandenAhnen := AArt = sbaProbandenSpitzenAhnen;
   if probandenAhnen then
@@ -7240,8 +7260,7 @@ begin
 
     if spitzenAhnen then
     begin
-      if (tblPersonen6Vater.AsInteger = 0) and (tblPersonen6Mutter.AsInteger = 0) and
-         (Trim(tblPersonen6Name.AsString) <> '') and (tblPersonen6Name.AsString <> 'NN') then
+      if ARegeln.SpitzenAhn(AuswahlZugriff) then
       begin
         trenner := '';
         if tblEhen4.FindKey([tblPersonen6Nummer.AsInteger]) then
@@ -7255,12 +7274,9 @@ begin
         tblAlphabetListe.Post;
       end;
     end
-    else if (tblPersonen6Name.AsString <> '') and
-      TryStrToInt(Trim(tblPersonen6Gebjahr.AsString), geburtsJahr) and
-      TryStrToInt(Trim(tblPersonen6Stjahr.AsString), sterbeJahr) then
+    else if ARegeln.BasisAlter(AuswahlZugriff) then
     begin
-      if (sterbeJahr - geburtsJahr >= 50) and
-         (not tblEhen4.FindKey([tblPersonen6Nummer.AsInteger])) then
+      if not tblEhen4.FindKey([tblPersonen6Nummer.AsInteger]) then
       begin
         trenner := '';
         tblPersonen5.IndexName := '';
