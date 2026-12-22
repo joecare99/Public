@@ -1177,7 +1177,7 @@ type
       ALauf: TSpitzVorfahrenlaufModel; AMitQuellen, AMitTrauzeugen: Boolean;
       AStart: TNotifyEvent; AFortschritt: TListenFortschritt): Boolean;
     function BereiteVorfahrenzeileVor(AMitAhnenschwund: Boolean;
-      ADuplikate: TVorfahrenDuplikateModel): Integer;
+      AIstDuplikat: TVorfahrenDuplikatPruefung): Integer;
     procedure SchreibeVorfahrenAlphabetzeile(AFormat: TVorfahrenAlphabetFormat;
       var ANummerText, ADatumText: string);
     function BereiteChronologischeVorfahrenzeileVor(ABasis, AGrenze: Integer;
@@ -3480,12 +3480,12 @@ begin
 end;
 
 function TDataModule2.BereiteVorfahrenzeileVor(AMitAhnenschwund: Boolean;
-  ADuplikate: TVorfahrenDuplikateModel): Integer;
+  AIstDuplikat: TVorfahrenDuplikatPruefung): Integer;
 var
   Laufnummer, Person: Integer;
 begin
   Result := 0;
-  if AMitAhnenschwund and ADuplikate.IstDuplikat(tblVorfahrenNummer.AsInteger) then
+  if AMitAhnenschwund and AIstDuplikat(tblVorfahrenNummer.AsInteger) then
   begin
     Laufnummer := tblVorfahrenPp.AsInteger;
     Person := tblVorfahrenNummer.AsInteger;

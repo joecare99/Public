@@ -173,6 +173,10 @@ type
     procedure Empfangen(ANummer, AAusgeschlossen: Integer;
       const AGeschlecht: string; ADuplikatePruefen: Boolean);
   end;
+  TVorfahrenDuplikatProbe = class
+    Anzahl, Nummer: Integer;
+    function Pruefen(ANummer: Integer): Boolean;
+  end;
 
   TNamenstageTest = class
     Anzahl: Integer;
@@ -381,6 +385,13 @@ procedure TElterngeschwisterProbe.Empfangen(ANummer, AAusgeschlossen: Integer;
 begin
   Werte := Werte + IntToStr(ANummer) + ':' + IntToStr(AAusgeschlossen) +
     ':' + AGeschlecht + ':' + IntToStr(Ord(ADuplikatePruefen)) + ';';
+end;
+
+function TVorfahrenDuplikatProbe.Pruefen(ANummer: Integer): Boolean;
+begin
+  Inc(Anzahl);
+  Nummer := ANummer;
+  Result := True;
 end;
 
 function ProbeOFBPerson(const APerson: TOFBSortierPerson;
@@ -5852,6 +5863,7 @@ var
   spitzLauf: TSpitzVorfahrenlaufModel;
   spitzProbe: TSpitzLaufProbe;
   duplikate: TVorfahrenDuplikateModel;
+  duplikatProbe: TVorfahrenDuplikatProbe;
   personKopf: TVorfahrenPersonenKopf;
   personOptionen: TVorfahrenPersonenOptionen;
   personAnzeige: TVorfahrenPersonenAnzeige;
@@ -6878,14 +6890,28 @@ begin
       duplikate := TVorfahrenDuplikateModel.Create;
       try
         Check(DataModule2.tblVorfahren.FindKey([1]));
-        CheckEquals(0, DataModule2.BereiteVorfahrenzeileVor(False, duplikate));
-        CheckEquals(0, DataModule2.BereiteVorfahrenzeileVor(True, duplikate));
+        CheckEquals(0, DataModule2.BereiteVorfahrenzeileVor(False, duplikate.IstDuplikat));
+        CheckEquals(0, DataModule2.BereiteVorfahrenzeileVor(True, duplikate.IstDuplikat));
         Check(DataModule2.tblVorfahren.FindKey([7]));
-        CheckEquals(1, DataModule2.BereiteVorfahrenzeileVor(True, duplikate));
+        CheckEquals(1, DataModule2.BereiteVorfahrenzeileVor(True, duplikate.IstDuplikat));
         CheckEquals(7, DataModule2.tblVorfahrenPp.AsInteger,
           'Doppelpruefung stellt die aktuelle Zeile wieder her');
         CheckEquals('', DataModule2.tblVorfahren.IndexName);
         CheckEquals(personen[0], DataModule2.tblPersonen7Nummer.AsInteger);
+        duplikatProbe := TVorfahrenDuplikatProbe.Create;
+        try
+          CheckEquals(0, DataModule2.BereiteVorfahrenzeileVor(False,
+            duplikatProbe.Pruefen));
+          CheckEquals(0, duplikatProbe.Anzahl);
+          CheckEquals(1, DataModule2.BereiteVorfahrenzeileVor(True,
+            duplikatProbe.Pruefen));
+          CheckEquals(1, duplikatProbe.Anzahl);
+          CheckEquals(personen[0], duplikatProbe.Nummer);
+          CheckEquals(7, DataModule2.tblVorfahrenPp.AsInteger);
+          CheckEquals('', DataModule2.tblVorfahren.IndexName);
+        finally
+          duplikatProbe.Free;
+        end;
       finally
         duplikate.Free;
       end;

@@ -44,6 +44,7 @@ type
     TVorfahrenAlphabetZeile;
   TVorfahrenVorschauFormat = function(const ANummer, AText: string): string;
   TVorfahrenGruppenFormat = function(const AName: AnsiString): AnsiString;
+  TVorfahrenDuplikatPruefung = function(ANummer: Integer): Boolean of object;
 
 implementation
 

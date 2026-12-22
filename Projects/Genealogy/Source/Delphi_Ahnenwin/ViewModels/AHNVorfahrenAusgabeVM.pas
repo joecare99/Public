@@ -69,7 +69,8 @@ var
 begin
   Result := False;
   FNummerText := '';
-  Doppelnummer := FDaten.BereiteVorfahrenzeileVor(FOptionen.Ahnenschwund, FDuplikate);
+  Doppelnummer := FDaten.BereiteVorfahrenzeileVor(FOptionen.Ahnenschwund,
+    FDuplikate.IstDuplikat);
   if FOptionen.Alphabetisch or (FOptionen.Listenart <> 1) then
     FDaten.SchreibeVorfahrenAlphabetzeile(AHNAnzeigeVM.VorfahrenAlphabetzeile,
       FNummerText, FDatumText);

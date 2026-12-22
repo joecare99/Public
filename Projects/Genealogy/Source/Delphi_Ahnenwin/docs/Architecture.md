@@ -151,6 +151,8 @@ uebergeben; das Datenmodul aktualisiert nur die betroffenen Felder.
 Dasselbe gilt fuer die Namenskomma-Umwandlung beim Excel-Export.
 Der Elterngeschwisterscan meldet Rohdaten ueber einen Callback, statt ein
 konkretes Sammlungsmodell vorauszusetzen.
+Die Vorfahrenausgabe uebergibt auch die Duplikatpruefung als Modellregel;
+das Datenmodul verwaltet weiterhin Index und Position bei der Suche.
 Das Datenmodul hat
 weiterhin zahlreiche Index- und
 Formatliterale sowie Abhaengigkeiten auf `AHNWinModel` und spezialisierte
