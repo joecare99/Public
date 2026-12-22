@@ -19,7 +19,7 @@ uses
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
   AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,
   AHNOFBArbeitsvertrag, AHNAdoptionVertrag, AHNPlausibilitaetsVertrag,
-  AHNVorfahrenVertrag;
+  AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -1223,7 +1223,8 @@ type
     procedure TrenneFamilienbeziehung(ABezug, AZiel: Integer;
       AArt: TFamilienMenueArt);
     procedure VerknuepfeFamilienperson(AVerknuepfung: TFamilienVerknuepfung;
-      ABezug, ANummer: Integer);
+      ABezug, ANummer: Integer;
+      const ARegeln: TFamilienVerknuepfungRegeln);
     procedure SetzeTabellenDatenbank(const AName: AnsiString);
     class procedure SetzeBdeSitzungsverzeichnis(const AVerzeichnis: string); static;
     class procedure InitialisiereBdeAlias(const AVerzeichnis: string); static;
@@ -1530,7 +1531,8 @@ begin
 end;
 
 procedure TDataModule2.VerknuepfeFamilienperson(
-  AVerknuepfung: TFamilienVerknuepfung; ABezug, ANummer: Integer);
+  AVerknuepfung: TFamilienVerknuepfung; ABezug, ANummer: Integer;
+  const ARegeln: TFamilienVerknuepfungRegeln);
 var
   Personen, Ehen: TTable;
   Datenbank: TDatabase;
@@ -1541,7 +1543,7 @@ var
   EheNummer, EhePartner, EheVerbindung: TField;
 begin
   Bezug := ABezug;
-  TFamilienVerknuepfungModel.PruefeAuswahl(AVerknuepfung, Bezug, ANummer);
+  ARegeln.PruefeAuswahl(AVerknuepfung, Bezug, ANummer);
   Personen := TTable.Create(nil);
   Ehen := TTable.Create(nil);
   ElternAbfrage := nil;
@@ -1553,7 +1555,7 @@ begin
     if not Personen.FindKey([Bezug]) then
       raise Exception.Create(DMBezugspersonFehlt);
     Geschlecht := UpperCase(Trim(Personen.FieldByName('Geschlecht').AsString));
-    Feld := TFamilienVerknuepfungModel.Elternfeld(AVerknuepfung, Geschlecht);
+    Feld := ARegeln.Elternfeld(AVerknuepfung, Geschlecht);
     if not Personen.FindKey([ANummer]) then
       raise Exception.Create(DMAusgewaehltePersonFehlt);
     if AVerknuepfung in [fvVater, fvMutter, fvKind] then
@@ -1562,9 +1564,9 @@ begin
       MutterFeld := Personen.FieldByName('Mutter');
       ElternAbfrage := TBDEElternAbfrage.Create(Personen);
       if ((AVerknuepfung = fvKind) and
-          TFamilienVerknuepfungModel.FuehrtZuKreis(Bezug, ANummer, ElternAbfrage.Lese)) or
+          ARegeln.FuehrtZuKreis(Bezug, ANummer, ElternAbfrage.Lese)) or
          ((AVerknuepfung <> fvKind) and
-          TFamilienVerknuepfungModel.FuehrtZuKreis(ANummer, Bezug, ElternAbfrage.Lese)) then
+          ARegeln.FuehrtZuKreis(ANummer, Bezug, ElternAbfrage.Lese)) then
         raise Exception.Create(DMElternKindKreis);
       if not Personen.FindKey([ANummer]) then
         raise Exception.Create(DMAusgewaehltePersonFehlt);
@@ -1577,7 +1579,7 @@ begin
       end;
       Personen.Edit;
       try
-        Feld := TFamilienVerknuepfungModel.WaehleElternfeld(
+        Feld := ARegeln.WaehleElternfeld(
           AVerknuepfung, Bezug, ANummer,
           VaterFeld.AsInteger, MutterFeld.AsInteger, Feld);
         if Feld = 'Vater' then ElternFeld := VaterFeld

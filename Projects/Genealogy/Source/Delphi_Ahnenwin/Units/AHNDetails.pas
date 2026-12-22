@@ -11,7 +11,7 @@ uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, DB, DBCtrls, DBClient,
   Dialogs,
   AHNPersonenEntwurfVM, AHNCodeCombo, AHNTextHint, AHNVirtuelleEditoren,
-  AHNWinModel, AHNEheDaten, AHNPersonenDaten;
+  AHNWinModel, AHNEheDaten, AHNPersonenDaten, AHNFamilienVerknuepfungVertrag;
 
 type
   TDetailsFrame = class(TFrame)

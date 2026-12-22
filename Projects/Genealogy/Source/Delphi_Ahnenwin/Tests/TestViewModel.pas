@@ -4,7 +4,8 @@ interface
 
 uses
   TestFramework, SysUtils, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM,
-  AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter;
+  AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter,
+  AHNFamilienVerknuepfungVertrag;
 
 type
   TViewModelTests = class(TTestCase)
@@ -27,6 +28,7 @@ type
     procedure TestFamilienmenueModellUndViewModel;
     procedure TestFamilienaktionenModelUndViewModel;
     procedure TestFamilienVerknuepfungModel;
+    procedure TestFamilienVerknuepfungRegeln;
     procedure TestFamilienKreispruefung;
     procedure TestBerufsfilter;
   end;
@@ -156,6 +158,17 @@ begin
       Fehler := Pos('Geschlecht', E.Message) > 0;
   end;
   Check(Fehler, 'Unbekanntes Geschlecht wird abgelehnt');
+end;
+
+procedure TViewModelTests.TestFamilienVerknuepfungRegeln;
+var
+  Regeln: TFamilienVerknuepfungRegeln;
+begin
+  Regeln := StandardFamilienVerknuepfungRegeln;
+  Regeln.PruefeAuswahl(fvKind, 10, 20);
+  CheckEquals('Vater', Regeln.Elternfeld(fvKind, ' m '));
+  CheckEquals('Mutter', Regeln.WaehleElternfeld(fvKind, 10, 20, 0, 0, ''));
+  Check(Regeln.FuehrtZuKreis(1, 4, LeseTestEltern));
 end;
 
 procedure TViewModelTests.TestErgebnislistenModelUndViewModel;

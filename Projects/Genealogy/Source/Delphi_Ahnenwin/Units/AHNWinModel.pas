@@ -3,7 +3,7 @@ unit AHNWinModel;
 interface
 
 uses Classes, AHNPersonenlisteVertrag, AHNPersonenDaten, AHNPlausibilitaetsVertrag,
-  AHNVorfahrenVertrag;
+  AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag;
 
 type
   TAdoptionsAuswahlZustand = record
@@ -142,7 +142,6 @@ type
       AZeile: TPlausibilitaetszeileEmpfaenger); static;
   end;
 
-  TFamilienVerknuepfung = (fvKeine, fvVater, fvMutter, fvKind, fvPartner);
   TDetailsElternrolleLesen = function: TFamilienVerknuepfung of object;
   TFamilienAuswahlModel = class
   private
@@ -154,8 +153,6 @@ type
     property Bezug: Integer read FBezug write FBezug;
   end;
 
-  TElternAbfrage = function(ANummer: Integer;
-    out AVater, AMutter: Integer): Boolean of object;
   TFamilienVerknuepfungModel = class
   public
     class procedure PruefeAuswahl(AArt: TFamilienVerknuepfung;
@@ -326,6 +323,7 @@ function VorfahrenGenerationsAktion(AKek: Double; ABasis, AGrenze,
   AGeneration: Integer): TVorfahrenGenerationsAktion;
 function VorfahrenNeueNamensgruppe(const AName: string;
   var ALetzterName: string): Boolean;
+function StandardFamilienVerknuepfungRegeln: TFamilienVerknuepfungRegeln;
 function PartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
 function PartnersucheVorname(const ASuche, AVorname: string): Boolean;
 function ErsetzeErstesNamenskomma(const AText: string): string;
@@ -547,6 +545,41 @@ function VorfahrenNeueNamensgruppe(const AName: string;
   var ALetzterName: string): Boolean;
 begin
   Result := TVorfahrenAusgabeModel.NeueNamensgruppe(AName, ALetzterName);
+end;
+
+procedure PruefeFamilienAuswahl(AArt: TFamilienVerknuepfung;
+  ABezug, ANummer: Integer);
+begin
+  TFamilienVerknuepfungModel.PruefeAuswahl(AArt, ABezug, ANummer);
+end;
+
+function LeseFamilienElternfeld(AArt: TFamilienVerknuepfung;
+  const AGeschlecht: string): string;
+begin
+  Result := TFamilienVerknuepfungModel.Elternfeld(AArt, AGeschlecht);
+end;
+
+function WaehleFamilienElternfeld(AArt: TFamilienVerknuepfung;
+  ABezug, ANummer, AVater, AMutter: Integer;
+  const AElternfeld: string): string;
+begin
+  Result := TFamilienVerknuepfungModel.WaehleElternfeld(AArt, ABezug,
+    ANummer, AVater, AMutter, AElternfeld);
+end;
+
+function PruefeFamilienKreis(AElternteil, AKind: Integer;
+  AElternAbfrage: TElternAbfrage): Boolean;
+begin
+  Result := TFamilienVerknuepfungModel.FuehrtZuKreis(AElternteil, AKind,
+    AElternAbfrage);
+end;
+
+function StandardFamilienVerknuepfungRegeln: TFamilienVerknuepfungRegeln;
+begin
+  Result.PruefeAuswahl := PruefeFamilienAuswahl;
+  Result.Elternfeld := LeseFamilienElternfeld;
+  Result.WaehleElternfeld := WaehleFamilienElternfeld;
+  Result.FuehrtZuKreis := PruefeFamilienKreis;
 end;
 
 function TSpitzVorfahrenlaufModel.BeginneZeile(AKekr: Double): Boolean;
