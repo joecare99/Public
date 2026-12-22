@@ -125,14 +125,23 @@ Der Scan uebergibt nur Beziehungen bekannter Elternteile an das Modell, um
 nicht die gesamte Ehetabelle im Speicher vorzuhalten. Anzeigetexte stehen
 getrennt in `AHNAdoptionUIStrings`.
 
-Der `FindField`-Zugriff prueft ein optionales Kommentarfeld; einer der fuenf
+Der `FindField`-Zugriff ermittelt das Kommentarfeld; einer der fuenf
 indizierten Zugriffe gehoert zur generischen Snapshot-Feldschleife. Die vier
 anderen schreiben beim Import feldpositionsabhaengig in Orts- und
 Quellentabellen. Diese vier Zugriffe bewahren vorerst die vorhandene
 Datei-/Feldreihenfolge und muessen bei der Auslagerung des Importablaufs
-gesondert geprueft werden. Die uebrigen generischen und temporaeren
-Tabellenzugriffe sind weiter auf sinnvolle instanzgebundene Feldreferenzen
-zu untersuchen.
+gesondert geprueft werden. Die uebrigen Feldnamen-Zugriffe wurden gegen die
+persistent deklarierten Felder im DFM geprueft: Sie betreffen unabhaengige
+temporaere Tabellen, ein generisches `TDataSet`, das beim `BeforePost`-Ereignis
+mehrerer Personentabellen uebergeben wird, oder das dynamisch aufgebaute
+ClientDataSet. Die Feldreferenzen muessen daher an der jeweiligen Instanz
+aufgeloest werden; eine Ersetzung durch Komponentenfelder einer anderen
+Instanz waere nicht gleichwertig. Die dynamische Elternrolle waehlt zudem
+zwischen `Vater`, `Mutter` und einem regelbestimmten Feld. Der verbleibende
+`FindField`-Zugriff erhaelt die ausdrueckliche Fehlermeldung, falls das
+Kommentarfeld im uebergebenen Dataset fehlt. Fuer die aktuelle DFM-Struktur
+bleibt keine einfache, semantisch gleichwertige Ersetzung der verbliebenen
+Zugriffe durch vorhandene persistente Feldkomponenten.
 
 Der Personenentwurf wird durch das ViewModel aus der vorhandenen Stringliste
 in `TPersonenEntwurfDaten` ueberfuehrt und typisiert an das Datenmodul
