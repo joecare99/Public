@@ -24,6 +24,7 @@ resourcestring
   DMQuelleOffeneAenderungen = 'Bitte speichern oder verwerfen Sie zuerst die Änderungen an Personen und Familien.';
   DMQuellentitelVorhanden = 'Ein Eintrag mit diesem Quellentitel besteht bereits.';
   DMQuelleTransaktion = 'Die Quelle kann während einer anderen Transaktion nicht umbenannt werden.';
+  DMPlausibilitaetDatumsfehler = 'Schreibfehler in Datum o.' + #228 + '.';
 
 implementation
 

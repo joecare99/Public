@@ -2860,7 +2860,7 @@ begin
         end;
     except
       AAnzahl := AZeile(tblPersonenNummer.AsInteger,
-        'Schreibfehler in Datum o.' + #228 + '.');
+        DMPlausibilitaetDatumsfehler);
     end;
     tblPersonen.FindKey([Aktuell]);
     tblPersonen.Next;
