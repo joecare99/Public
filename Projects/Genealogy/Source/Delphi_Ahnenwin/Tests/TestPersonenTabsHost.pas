@@ -1836,11 +1836,11 @@ begin
     CheckEquals('0001', DataModule2.tblEhenIndj.AsString);
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
-    CheckEquals(6, Form1.mniGeheZu.Count);
+    CheckEquals(7, Form1.mniGeheZu.Count);
     CheckEquals(6, Form1.mniTrennen.Count);
     Check(GetSubMenu(Form1.Datensatz1.Handle, Form1.mniGeheZu.MenuIndex) =
       Form1.mniGeheZu.Handle, 'Gehe-zu-Menue ist nativ eingebunden');
-    CheckEquals(6, GetMenuItemCount(Form1.mniGeheZu.Handle));
+    CheckEquals(7, GetMenuItemCount(Form1.mniGeheZu.Handle));
     for I := 0 to Form1.mniGeheZu.Count - 1 do
       Check(GetSubMenu(Form1.mniGeheZu.Handle, I) = 0,
         'Personen stehen direkt im nativen Menue');
@@ -1849,12 +1849,14 @@ begin
     CheckEquals(Ord(fmMutter), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[1]).Art));
     CheckEquals(Ord(fmPartner), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[2]).Art));
     CheckEquals(Ord(fmPartner), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[3]).Art));
-    CheckEquals(Ord(fmKindBiologisch), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[4]).Art));
+    CheckEquals(Ord(fmPartner), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[4]).Art));
     CheckEquals(Ord(fmKindBiologisch), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[5]).Art));
+    CheckEquals(Ord(fmKindBiologisch), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[6]).Art));
     Check(Pos('V: ', Form1.mniGeheZu.Items[0].Caption) = 1);
     Check(Pos('M: ', Form1.mniGeheZu.Items[1].Caption) = 1);
     Check(Pos('P: ', Form1.mniGeheZu.Items[2].Caption) = 1);
     Check(Pos('P: ', FamilienEintrag(Form1.mniGeheZu, fmPartner, Partner2).Caption) = 1);
+    Check(Pos('P: ', FamilienEintrag(Form1.mniGeheZu, fmPartner, Vater).Caption) = 1);
     Check(Pos('K: ', FamilienEintrag(Form1.mniGeheZu, fmKindBiologisch, Kind).Caption) = 1);
     Check(Pos('K: ', FamilienEintrag(Form1.mniGeheZu, fmKindBiologisch, Kind2).Caption) = 1);
     FamilienEintrag(Form1.mniGeheZu, fmVater, Vater).Click;

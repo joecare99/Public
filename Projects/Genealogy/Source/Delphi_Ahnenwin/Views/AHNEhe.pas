@@ -90,6 +90,7 @@ type
   public
     destructor Destroy; override;
     procedure BindeDaten(ADataSet: TDataSet);
+    procedure SetzeVerbindungBearbeitbar(ABearbeitbar: Boolean);
     procedure SetzeEheAktionen(const AAktionen: IEheAktionen);
     procedure SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
     procedure SetzeEheortAktionen(AAbschliessen: TEheortEingabeAbschliessen;
@@ -143,6 +144,20 @@ begin
   AWerte.SchJahr := dbeSchjahr.Text;
   AWerte.SchOrt := cmbWert22.Text;
   AWerte.SchQuelle := cmbWert25.Text;
+end;
+
+procedure TEheFrame.SetzeVerbindungBearbeitbar(ABearbeitbar: Boolean);
+begin
+  dscEhe.Enabled := ABearbeitbar;
+  cmbWert23.Enabled := ABearbeitbar;
+  cmbWert24.Enabled := ABearbeitbar;
+  cmbWert25.Enabled := ABearbeitbar;
+  if not ABearbeitbar then
+  begin
+    cmbWert23.Text := '';
+    cmbWert24.Text := '';
+    cmbWert25.Text := '';
+  end;
 end;
 
 procedure TEheFrame.SetzeVerbindungsEintraege;

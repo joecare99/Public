@@ -30,6 +30,7 @@ type
     procedure TestEheortVerwendetControlDatenquelle;
     procedure TestTabExitVerwendetFrameDatenquelle;
     procedure TestTabExitMeldetPostingfehler;
+    procedure TestGemeinsameElternOhneEhe;
     procedure TestWochentagsabfrageImFrame;
     procedure TestPartnerSpaltenbreitenImFrame;
     procedure TestPartnerRasterInitialisierungImFrame;
@@ -41,7 +42,128 @@ implementation
 
 uses
   AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, AHNWinModel,
-  AHNEheDaten, AHNHelpers, DBClient;
+  AHNEheDaten, AHNHelpers, AHNPersonenDaten, DBClient, DBTables, Variants;
+
+procedure TEheHostTests.TestGemeinsameElternOhneEhe;
+const
+  Basis = 1900000100;
+var
+  Personen, Ehen: TTable;
+  Daten: TPersonenVerbindungen;
+  I, Vorher, Treffer, Zeile, Nr, Eingefuegt, EheAnzahl: Integer;
+  EheEingefuegt: Boolean;
+begin
+  Personen := TTable.Create(nil);
+  Ehen := TTable.Create(nil);
+  Vorher := DataModule2.tblPersonenNummer.AsInteger;
+  Eingefuegt := 0;
+  EheEingefuegt := False;
+  try
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    Personen.Open;
+    for I := 1 to 9 do
+      Check(not Personen.FindKey([Basis + I]), 'Testnummer muss frei sein');
+    for I := 1 to 9 do
+    begin
+      Personen.Append;
+      Personen.FieldByName('Nummer').AsInteger := Basis + I;
+      Personen.FieldByName('Name').AsString := 'Elternprobe';
+      Personen.FieldByName('Geschlecht').AsString := 'd';
+      case I of
+        4, 5: begin
+          Personen.FieldByName('Vater').AsInteger := Basis + 1;
+          Personen.FieldByName('Mutter').AsInteger := Basis + 2;
+        end;
+        6: begin
+          Personen.FieldByName('Mutter').AsInteger := Basis + 1;
+          Personen.FieldByName('Vater').AsInteger := Basis + 3;
+        end;
+        7: begin
+          Personen.FieldByName('Vater').AsInteger := Basis + 1;
+          Personen.FieldByName('Mutter').AsInteger := Basis + 999;
+        end;
+        8: begin
+          Personen.FieldByName('Vater').AsInteger := Basis + 1;
+          Personen.FieldByName('Mutter').AsInteger := Basis + 1;
+        end;
+        9: begin
+          Personen.FieldByName('Vater').AsInteger := Basis + 1;
+          Personen.FieldByName('Mutter').AsInteger := Basis + 9;
+        end;
+      end;
+      Personen.Post;
+      Inc(Eingefuegt);
+    end;
+    Ehen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Ehen.TableName := DataModule2.tblEhen.TableName;
+    Ehen.Open;
+    EheAnzahl := Ehen.RecordCount;
+    Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := Basis + 1;
+    Ehen.FieldByName('Epnum').AsInteger := Basis + 3;
+    Ehen.FieldByName('Verbind').AsString := 'Verlobung';
+    Ehen.Post;
+    EheEingefuegt := True;
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.Locate('Nummer', Basis + 1, []));
+    DataModule2.tblEhen.Refresh;
+    DataModule2.LesePersonenVerbindungen(Daten);
+    CheckEquals(2, Length(Daten), 'Ein abgeleiteter und ein vorhandener Partner');
+    Treffer := 0;
+    for I := 0 to High(Daten) do
+      if Daten[I].Nummer = Basis + 2 then Inc(Treffer);
+    CheckEquals(1, Treffer, 'Mehrere Kinder erzeugen nur eine Verbindung');
+    Form1.ehenanz;
+    Zeile := -1;
+    for I := 0 to Form1.EheFrame.grdPartner.RowCount - 1 do
+      if Form1.EheFrame.VM.Sprungnummer(I, Nr) and (Nr = Basis + 2) then
+        Zeile := I;
+    Check(Zeile >= 0, 'Abgeleitete Verbindung im Ehe-Tab');
+    Treffer := 0;
+    for I := 0 to Form1.BearbeitenFrame.grdVerbindungen.RowCount - 1 do
+      if Form1.BearbeitenFrame.VerbindungsSprungdaten.Nummer(I, Nr) and
+        (Nr = Basis + 2) then Inc(Treffer);
+    CheckEquals(1, Treffer, 'Abgeleitete Verbindung im Bearbeiten-Tab');
+    Form1.VerbindungAuswaehlen(Basis + 3);
+    Check(Form1.EheFrame.dscEhe.Enabled);
+    Form1.EheFrame.grdPartner.Row := Zeile;
+    Form1.EheFrame.grdPartnerClick(nil);
+    Check(not Form1.EheFrame.dscEhe.Enabled, 'Kein fremder Datensatz editierbar');
+    Check(not Form1.EheFrame.cmbWert23.Enabled, 'Quellen nicht editierbar');
+    Form1.tabEhenuaExit(nil);
+    DataModule2.EntfernePartnerverbindung(Basis + 2);
+    CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger);
+    Ehen.Refresh;
+    CheckEquals(EheAnzahl + 1, Ehen.RecordCount, 'Anzeige veraendert keine Ehedaten');
+    Check(Ehen.Locate('Nummer;Epnum', VarArrayOf([Basis + 1, Basis + 3]), []));
+    CheckEquals('Verlobung', Ehen.FieldByName('Verbind').AsString);
+    Form1.VerbindungAuswaehlen(Basis + 3);
+    Check(Form1.EheFrame.dscEhe.Enabled, 'Echte Verbindung wieder editierbar');
+    Check(DataModule2.tblPersonen.Locate('Nummer', Basis + 2, []));
+    DataModule2.LesePersonenVerbindungen(Daten);
+    CheckEquals(1, Length(Daten), 'Elternbeziehung ist auch umgekehrt sichtbar');
+    CheckEquals(Basis + 1, Daten[0].Nummer);
+  finally
+    Form1.EheFrame.SetzeVerbindungBearbeitbar(True);
+    if Vorher > 0 then DataModule2.tblPersonen.Locate('Nummer', Vorher, []);
+    if Ehen.Active and EheEingefuegt then
+    begin
+      Ehen.First;
+      while not Ehen.Eof do
+        if (Ehen.FieldByName('Nummer').AsInteger = Basis + 1) and
+          (Ehen.FieldByName('Epnum').AsInteger = Basis + 3) then Ehen.Delete
+        else Ehen.Next;
+    end;
+    if Personen.Active then
+      for I := 1 to Eingefuegt do
+        if Personen.FindKey([Basis + I]) then Personen.Delete;
+    Ehen.Free;
+    Personen.Free;
+    DataModule2.tblPersonen.Refresh;
+    Form1.anzeigen;
+  end;
+end;
 
 procedure ErstelleEheTestdaten(ADaten: TClientDataSet);
 const

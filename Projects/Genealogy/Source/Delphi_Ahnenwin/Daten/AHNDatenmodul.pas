@@ -3814,9 +3814,10 @@ end;
 
 procedure TDataModule2.EntfernePartnerverbindung(APartner: Integer);
 var
-  EheNummer: Integer;
+  EheNummer, Person: Integer;
 begin
   EheNummer := 0;
+  Person := tblPersonenNummer.AsInteger;
   tblEhen.First;
   while not tblEhen.Eof do
   begin
@@ -3827,6 +3828,7 @@ begin
     end;
     tblEhen.Next;
   end;
+  if EheNummer = 0 then Exit;
   tblPersonen.FindKey([APartner]);
   tblEhen.First;
   while not tblEhen.Eof do
@@ -3834,7 +3836,7 @@ begin
     if tblEhenEpnum.AsInteger = EheNummer then tblEhen.Delete;
     tblEhen.Next;
   end;
-  tblPersonen.FindKey([EheNummer]);
+  tblPersonen.FindKey([Person]);
 end;
 
 procedure TDataModule2.BereiteSuchtrefferVor(const AIndex: string);
@@ -6484,13 +6486,56 @@ end;
 procedure TDataModule2.LesePersonenVerbindungen(
   out AVerbindungen: TPersonenVerbindungen);
 var
-  I: Integer;
+  I, Person: Integer;
+  Kinder, Partner: TTable;
+
+  procedure ErgaenzePartner(ANummer, AKind: Integer);
+  var
+    J: Integer;
+  begin
+    if (ANummer <= 0) or (ANummer = Person) or
+      (AKind <= 0) or (AKind = Person) or (AKind = ANummer) then Exit;
+    for J := 0 to High(AVerbindungen) do
+      if AVerbindungen[J].Nummer = ANummer then Exit;
+    if not Partner.FindKey([ANummer]) then Exit;
+    J := Length(AVerbindungen);
+    SetLength(AVerbindungen, J + 1);
+    AVerbindungen[J].Nummer := ANummer;
+    AVerbindungen[J].Gespeichert := False;
+    AVerbindungen[J].Name := Partner.FieldByName(DSFeldName).AsString;
+    AVerbindungen[J].Vornamen := Partner.FieldByName(DSFeldVornamen).AsString;
+    AVerbindungen[J].Gebjahr := Partner.FieldByName(DSFeldGeburtsjahr).AsString;
+    AVerbindungen[J].Taufjahr := Partner.FieldByName(DSFeldTaufjahr).AsString;
+    AVerbindungen[J].Sttag := Partner.FieldByName(DSFeldSterbetag).AsString;
+    AVerbindungen[J].Stmonat := Partner.FieldByName(DSFeldSterbemonat).AsString;
+    AVerbindungen[J].Stjahr := Partner.FieldByName(DSFeldSterbejahr).AsString;
+    AVerbindungen[J].Begtag := Partner.FieldByName(DSFeldBestattungstag).AsString;
+    AVerbindungen[J].Begmonat := Partner.FieldByName(DSFeldBestattungsmonat).AsString;
+    AVerbindungen[J].Begjahr := Partner.FieldByName(DSFeldBestattungsjahr).AsString;
+  end;
+
+  procedure SucheKinder(const AIndex, AElternfeld, APartnerfeld: string);
+  var
+    Elternfeld, Partnerfeld, Kindfeld: TField;
+  begin
+    Kinder.IndexName := AIndex;
+    if not Kinder.FindKey([Person]) then Exit;
+    Elternfeld := Kinder.FieldByName(AElternfeld);
+    Partnerfeld := Kinder.FieldByName(APartnerfeld);
+    Kindfeld := Kinder.FieldByName(DSFeldNummer);
+    while not Kinder.Eof and (Elternfeld.AsInteger = Person) do
+    begin
+      ErgaenzePartner(Partnerfeld.AsInteger, Kindfeld.AsInteger);
+      Kinder.Next;
+    end;
+  end;
 begin
   SetLength(AVerbindungen, tblEhen.RecordCount);
   tblEhen.First;
   for I := 0 to High(AVerbindungen) do
   begin
     AVerbindungen[I].Nummer := tblEhenEpnum.AsInteger;
+    AVerbindungen[I].Gespeichert := True;
     if AVerbindungen[I].Nummer > 0 then
     begin
       AVerbindungen[I].Name := tblPersonen3Name.AsString;
@@ -6508,6 +6553,23 @@ begin
     AVerbindungen[I].Trennungsjahr := tblEhenSajahr.AsString;
     AVerbindungen[I].Heiratsjahr := tblEhenHjahr.AsString;
     tblEhen.Next;
+  end;
+  Person := tblPersonenNummer.AsInteger;
+  if Person <= 0 then Exit;
+  Kinder := TTable.Create(nil);
+  Partner := TTable.Create(nil);
+  try
+    Kinder.DatabaseName := tblPersonen.DatabaseName;
+    Kinder.TableName := tblPersonen.TableName;
+    Partner.DatabaseName := tblPersonen.DatabaseName;
+    Partner.TableName := tblPersonen.TableName;
+    Kinder.Open;
+    Partner.Open;
+    SucheKinder(DSIndexVater, DSFeldVater, DSFeldMutter);
+    SucheKinder(DSIndexMutter, DSFeldMutter, DSFeldVater);
+  finally
+    Partner.Free;
+    Kinder.Free;
   end;
 end;
 

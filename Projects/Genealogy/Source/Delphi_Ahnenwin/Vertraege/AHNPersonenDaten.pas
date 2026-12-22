@@ -84,6 +84,7 @@ type
   TPersonenPartnerNummern = array of Integer;
   TPersonenVerbindung = record
     Nummer: Integer;
+    Gespeichert: Boolean;
     Name, Vornamen, Gebjahr, Taufjahr: string;
     Sttag, Stmonat, Stjahr, Begtag, Begmonat, Begjahr: string;
     Verbindungsart, Trennungsjahr, Heiratsjahr: string;

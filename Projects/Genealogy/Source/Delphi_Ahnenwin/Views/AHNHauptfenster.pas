@@ -30,6 +30,7 @@ type
   private
     { B4.2: die laufende Fremdschlüssel-Nummer der Personenanzeige. }
     FAnzeigeNummer: Longint;
+    FVerbindungen: TPersonenVerbindungen;
     FElternModel: TElternModel;
     FKinderZustand: TKinderBeziehungszustand;
     FFamilienAuswahl: TFamilienAuswahlModel;
@@ -53,6 +54,7 @@ type
     FGalerieVerlassen: TBilderGalerieVerlassenListe;{ W3-Zielarchitektur Schritt 7 }
     FEheTitel: TEheTitelListe;                     { W3 Ehe-Tab }
     FEheZeilen: TEheZeilenListe;                   { W3 Ehe-Tab: Partner-Gitter }
+    function IstGespeicherteVerbindung(ANummer: Integer): Boolean;
     procedure AdoptionAbbrechen;
     procedure AdoptionsauswahlAbbrechen(Sender: TObject);
     procedure ListenNameHinzufuegen(const AWert: string);
@@ -1051,7 +1053,8 @@ begin
   Eingabe.KindAdoptiert := kbAdoptiert in
     KinderZustand.Beziehungen.Beziehungen(BearbeitenFrame.grdKinder.Row);
   Eingabe.VerbindungsSprungziel := BearbeitenFrame.VerbindungsSprungdaten.Nummer(
-    BearbeitenFrame.grdVerbindungen.Row, Nummer);
+    BearbeitenFrame.grdVerbindungen.Row, Nummer) and
+    IstGespeicherteVerbindung(Nummer);
   Anzeige := TFamilienMenueViewModel.BereiteVor(Eingabe);
   Zustand := Anzeige.Zustand;
 
@@ -1125,7 +1128,8 @@ var
   procedure Paar(AArt: TFamilienMenueArt; AZiel: Integer;
     const APraefix, AName: string);
   begin
-    Aktionen.Paar(Bezug, AZiel, AArt, APraefix, AName);
+    Aktionen.Paar(Bezug, AZiel, AArt, APraefix, AName,
+      (AArt <> fmPartner) or IstGespeicherteVerbindung(AZiel));
   end;
 
   procedure Elternteil(AIndex: Integer; AArt: TFamilienMenueArt;
@@ -3783,21 +3787,27 @@ var
 begin
   { The marriage that is marked in the list is shown in the fields of the
     page. }
+  if APartnerNummer <= 0 then Exit;
   if DataModule2.PositioniereEheFuerPartner(APartnerNummer, Quellen) then
   begin
+    EheFrame.SetzeVerbindungBearbeitbar(True);
     EheFrame.cmbWert23.Text := Quellen.Kirche;
     EheFrame.cmbWert24.Text := Quellen.Standesamt;
     EheFrame.cmbWert25.Text := Quellen.Scheidung;
     EheFrame.AktualisiereWochentage;
-  end;
+  end
+  else
+    EheFrame.SetzeVerbindungBearbeitbar(False);
 end;
 
 procedure TForm1.tabEhenuaExit(Sender: TObject);
 var
   n: Integer;
 begin
-  DataModule2.SpeichereEheFallsNoetig(EheFrame.dscEhe.DataSet);
-  if (EheFrame.dscEhe.DataSet = DataModule2.tblEhen) and
+  if EheFrame.dscEhe.Enabled then
+    DataModule2.SpeichereEheFallsNoetig(EheFrame.dscEhe.DataSet);
+  if EheFrame.dscEhe.Enabled and
+    (EheFrame.dscEhe.DataSet = DataModule2.tblEhen) and
     DataModule2.EheSpiegelungMoeglich and Assigned(EheFrame.VM) and
     EheFrame.VM.Sprungnummer(EheFrame.grdPartner.Row, n) then
     DataModule2.SpiegeleEhe(n, EheFrame.LeseSpiegelwerte);
@@ -3823,11 +3833,11 @@ begin
     DataModule2.tblPersonenVornamen.AsString);
   DataModule2.tblEhen.First;
   EheFrame.AktualisiereWochentage;
-  EheFrame.dbeHtag.SetFocus;
   EheFrame.cmbWert23.Text := '';
   EheFrame.cmbWert24.Text := '';
   EheFrame.cmbWert25.Text := '';
   StringGrid3Click(Sender);
+  if EheFrame.dbeHtag.CanFocus then EheFrame.dbeHtag.SetFocus;
   FrameGrafikBeimAktivieren(EheFrame);
 end;
 
@@ -3858,6 +3868,7 @@ begin
     any more: the marriages with him are removed. }
   if not BearbeitenFrame.VerbindungsSprungdaten.Nummer(
     BearbeitenFrame.grdVerbindungen.Row, partnerNummer) then Exit;
+  if not IstGespeicherteVerbindung(partnerNummer) then Exit;
   if MessageDlg('als (Ehe-)Partner entfernen ?' + #10 + #13 +
                 BearbeitenFrame.grdVerbindungen.Cells[2, BearbeitenFrame.grdVerbindungen.Row],
                 mtConfirmation, [mbYes, mbNo], 0) = mrYes then
@@ -4613,6 +4624,19 @@ begin
     action := caNone;
 end;
 
+function TForm1.IstGespeicherteVerbindung(ANummer: Integer): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to High(FVerbindungen) do
+    if (FVerbindungen[I].Nummer = ANummer) and FVerbindungen[I].Gespeichert then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
 procedure TForm1.ehenanz;
 var
   daten: TPersonenVerbindungen;
@@ -4624,6 +4648,7 @@ begin
   SetLength(zeilen, 0);
   MeldeEheZeilen(zeilen);
   DataModule2.LesePersonenVerbindungen(daten);
+  FVerbindungen := daten;
   zeilen := TAnzeigeViewModel.Verbindungszeilen(daten);
   BearbeitenFrame.ZeigeVerbindungen(zeilen,
     TAnzeigeViewModel.VerbindungenText(Length(daten)));

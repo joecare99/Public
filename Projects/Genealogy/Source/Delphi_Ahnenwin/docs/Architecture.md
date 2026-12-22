@@ -8,6 +8,14 @@ nicht gegen das globale Ehe-Dataset, wenn der Frame anders gebunden ist.
 Die bestehende Spiegelung bei regulaerer Bindung ist weiterhin nur eine
 Zwischenloesung und identifiziert mehrfache Beziehungen nicht eindeutig.
 
+Die Verbindungslisten ergaenzen gespeicherte Beziehungen um weitere Eltern
+gemeinsamer biologischer Kinder. Beide Elternrollen werden unabhaengig vom
+Geschlecht durchsucht; mehrere Kinder und bereits gespeicherte Partner erzeugen
+keine zusaetzliche Zeile. Fehlende Personen und Selbstbezuege werden ignoriert.
+Die Anzeige legt keine Ehe-Datensaetze an. Bei einer nur abgeleiteten Zeile
+bleiben die Ehefelder und Quellen gesperrt; sie ist navigierbar, aber nicht
+als gespeicherte Verbindung entfernbar.
+
 Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
 das Datenmodul speichert ueber das tatsaechlich ans Control gebundene Feld
 und dessen Dataset. Dasselbe gilt fuer die drei Eheorts-Exits; nur passende

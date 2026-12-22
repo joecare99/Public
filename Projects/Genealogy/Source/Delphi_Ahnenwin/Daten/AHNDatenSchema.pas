@@ -46,7 +46,11 @@ const
   DSFeldVornamen = 'Vornamen';
   DSFeldGeburtsjahr = 'Gebjahr';
   DSFeldTaufjahr = 'Taufjahr';
+  DSFeldSterbetag = 'Sttag';
+  DSFeldSterbemonat = 'Stmonat';
   DSFeldSterbejahr = 'Stjahr';
+  DSFeldBestattungstag = 'Begtag';
+  DSFeldBestattungsmonat = 'Begmonat';
   DSFeldBestattungsjahr = 'Begjahr';
   DSFeldAdoptivvater = 'Av';
   DSFeldAdoptivmutter = 'Am';
