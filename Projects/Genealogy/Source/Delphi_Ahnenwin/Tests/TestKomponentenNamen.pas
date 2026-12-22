@@ -1084,12 +1084,12 @@ var
   code, pfad: string;
   i: Integer;
   sr: TSearchRec;
-  ordner: array[0..3] of string;
+  ordner: array[0..11] of string;
   o: Integer;
 begin
   daten := TStringList.Create;
   try
-    daten.LoadFromFile(ExtractFilePath(ParamStr(0)) + '..\Units\AHNHauptfenster.pas');
+    daten.LoadFromFile(ExtractFilePath(ParamStr(0)) + '..\Views\AHNHauptfenster.pas');
     code := CodeText(daten.Text);
     for i := Low(Aliase) to High(Aliase) do
     begin
@@ -1099,10 +1099,18 @@ begin
         'Alias-Zuweisung ' + Aliase[i] + ' steht noch im Host');
     end;
 
-    ordner[0] := 'Units';
+    ordner[0] := 'Views';
     ordner[1] := 'ViewModels';
-    ordner[2] := 'Tests';
-    ordner[3] := 'tools';
+    ordner[2] := 'Vertraege';
+    ordner[3] := 'Models';
+    ordner[4] := 'Daten';
+    ordner[5] := 'Dienste';
+    ordner[6] := 'Formatierung';
+    ordner[7] := 'Ressourcen';
+    ordner[8] := 'Infrastruktur';
+    ordner[9] := 'Helfer';
+    ordner[10] := 'Tests';
+    ordner[11] := 'tools';
     for o := Low(ordner) to High(ordner) do
     begin
       pfad := ExtractFilePath(ParamStr(0)) + '..\' + ordner[o] + '\*.pas';

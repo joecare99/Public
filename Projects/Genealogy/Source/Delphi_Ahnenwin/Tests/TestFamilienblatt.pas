@@ -755,7 +755,7 @@ var
 begin
   lines := TStringList.Create;
   try
-    src := ExtractFilePath(ParamStr(0)) + '..\Units\AHNHauptfenster.pas';
+    src := ExtractFilePath(ParamStr(0)) + '..\Views\AHNHauptfenster.pas';
     Check(FileExists(src), 'Quelldatei vorhanden: ' + src);
     if not FileExists(src) then
       Exit;

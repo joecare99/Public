@@ -5,7 +5,7 @@ REM  Reconstructed from the IDR disassembly in Source\Projects_AhnenWin.
 REM
 REM  Usage:
 REM    build.cmd                 full rebuild (-B) of AHNWIN51.dpr
-REM    build.cmd -unit N         compile only the selected Units\UnitN.pas
+REM    build.cmd -unit N         compile only the selected application unit
 REM    build.cmd -clean          remove build artefacts (DCUs and EXE)
 REM ============================================================================
 setlocal EnableDelayedExpansion
@@ -23,16 +23,16 @@ if not exist "%DCC%" (
 if not exist "%OUT%" mkdir "%OUT%"
 if not exist "%DCU%" mkdir "%DCU%"
 
-REM -U search path: project units, forms, PDF compatibility, build output, Delphi RTL
-set "U=%ROOT%ViewModels;%ROOT%Units;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCU%;%LIB%"
+call "%ROOT%quellpfade.cmd"
+REM -U search path: application sources, forms, compatibility, output, Delphi RTL
+set "U=%AHN_QUELLEN%;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCU%;%LIB%"
 
 if /I "%1"=="-clean" (
   echo [build] cleaning...
   if exist "%OUT%\*" del /q "%OUT%\*"
   del /q "%DCU%\*.dcu" 2>nul
   del /q "%ROOT%*.dcu" 2>nul
-  del /q "%ROOT%Units\*.dcu" 2>nul
-  del /q "%ROOT%ViewModels\*.dcu" 2>nul
+  for %%D in (%AHN_QUELLORDNER%) do del /q "%ROOT%%%D\*.dcu" 2>nul
   del /q "%ROOT%Forms\*.dcu" 2>nul
   del /q "%ROOT%Compat\WPPDF\*.dcu" 2>nul
   echo [build] clean done.
@@ -95,10 +95,10 @@ if /I "%1"=="-unit" (
   if /I "%2"=="Adresse" set "UNITNAME=AHNAdresse"
   if /I "%2"=="AdresseVM" set "UNITNAME=AHNAdresseVM"
   if /I "%2"=="AdresseAktionen" set "UNITNAME=AHNAdresseAktionen"
-  set "UNITFILE=%ROOT%Units\!UNITNAME!.pas"
-  if exist "%ROOT%ViewModels\!UNITNAME!.pas" set "UNITFILE=%ROOT%ViewModels\!UNITNAME!.pas"
-  if not exist "!UNITFILE!" (
-    echo [build] FATAL: !UNITFILE! not found
+  set "UNITFILE="
+  for %%D in (%AHN_QUELLORDNER%) do if exist "%ROOT%%%D\!UNITNAME!.pas" set "UNITFILE=%ROOT%%%D\!UNITNAME!.pas"
+  if not defined UNITFILE (
+    echo [build] FATAL: !UNITNAME!.pas not found
     exit /b 1
   )
   echo [build] compiling !UNITNAME!.pas ...
@@ -110,11 +110,12 @@ if /I "%1"=="-unit" (
 )
 
 echo [build] removing the cached units (a stale DCU hides errors) ...
-del /q "%OUT%\*.dcu" "%DCU%\*.dcu" "%ROOT%Units\*.dcu" "%ROOT%ViewModels\*.dcu" 2>nul
+del /q "%OUT%\*.dcu" "%DCU%\*.dcu" 2>nul
+for %%D in (%AHN_QUELLORDNER%) do del /q "%ROOT%%%D\*.dcu" 2>nul
 
 echo [build] compiling AHNStart ...
 pushd "%OUT%"
-"%DCC%" -B -Q -N0"%DCU%" -U"%U%" "%ROOT%Units\AHNStart.pas"
+"%DCC%" -B -Q -N0"%DCU%" -U"%U%" "%ROOT%Infrastruktur\AHNStart.pas"
 if errorlevel 1 (
   echo [build] FAILED compiling AHNStart.pas
   popd
@@ -125,7 +126,14 @@ popd
 echo [build] compiling the application units ...
 pushd "%OUT%"
 for %%U in (AHNKonfiguration AHNGedcomBaum AHNGedcomModell AHNGedcomBDEImport AHNTextHint AHNHauptfenster AHNDatenmodul AHNImportExport AHNKindEinfuegen AHNGregorianischerKalender AHNRevolutionskalender AHNSplash AHNUeber AHNBrowserOstern AHNFamiliengrafik AHNGrafikoptionen AHNVerwandtschaftsgrafik AHNOrtsliste AHNDruckvorschau AHNFamilienblattParameter AHNFamilienblattDruckDienst AHNFamilienblattDruckKomposition AHNSpitzbasisVertrag AHNSpitzbasisDruckDienst AHNSpitzbasisDruckKomposition AHNGeschachtelteNachfahrenVertrag AHNGeschachtelteNachfahrenDienst AHNGeschachtelteNachfahrenKomposition AHNGlobaleSuche AHNListenParameter AHNFokoErstellen AHNFokoBearbeiten AHNTinyTafelParameter AHNOFBParameter AHNGedcomSchreiben AHNGedcomParameter AHNNamensliste AHNQuellenliste AHNQuelleBearbeiten AHNFokoFeldauswahl AHNFamilienblattBilder AHNOrtBearbeiten AHNNamenUmbenennen AHNFokoVergleichParameter AHNBerufsliste AHNBerufUmbenennen AHNFokoAbkuerzungen AHNHofnamenliste AHNHofnamenUmbenennen) do (
-  "%DCC%" -B -Q -N0"%DCU%" -U"%U%" "%ROOT%Units\%%U.pas"
+  set "UNITFILE="
+  for %%D in (%AHN_QUELLORDNER%) do if exist "%ROOT%%%D\%%U.pas" set "UNITFILE=%ROOT%%%D\%%U.pas"
+  if not defined UNITFILE (
+    echo [build] FAILED locating %%U.pas
+    popd
+    exit /b 1
+  )
+  "%DCC%" -B -Q -N0"%DCU%" -U"%U%" "!UNITFILE!"
   if errorlevel 1 (
     echo [build] FAILED compiling %%U.pas
     popd

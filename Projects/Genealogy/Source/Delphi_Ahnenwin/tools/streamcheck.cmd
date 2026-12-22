@@ -17,7 +17,8 @@ if not exist "%DCC%" (
 if not exist "%OUT%" mkdir "%OUT%"
 if not exist "%DCU%" mkdir "%DCU%"
 
-set "U=%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCU%;%LIB%"
+call "%ROOT%quellpfade.cmd"
+set "U=%AHN_QUELLEN%;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCU%;%LIB%"
 
 pushd "%ROOT%"
 "%DCC%" -B -Q -N0"%DCU%" -E"%OUT%" -U"%U%" "%ROOT%tools\StreamCheck.dpr"

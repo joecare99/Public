@@ -2,6 +2,19 @@
 
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
+Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
+heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,
+`Daten`, `Dienste`, `Formatierung`, `Ressourcen`, `Infrastruktur` und `Helfer`.
+Die Zuordnung ist eine organisatorische Einordnung und behauptet keine bereits
+vollstaendig getrennten Abhaengigkeiten. Die DFM-Dateien bleiben in `Forms`;
+alle Quellordner liegen weiterhin eine Ebene darunter. `quellpfade.cmd` liefert
+die gemeinsamen Compiler-Suchpfade fuer Build, Tests und Hilfsprogramme.
+Beim Umzug bestanden der Anwendungsbuild und die DUnit-/Golden-/BDE-Tests.
+Der Streamcheck meldete drei bereits im unveraenderten Ausgangsstand
+reproduzierte Abweichungen fuer Ehe-, Bearbeiten- und Details-Frame.
+Nicht versionierte alte Hilfsskripte mit `Units`-Pfaden wurden nicht geaendert
+und muessen vor ihrer weiteren Verwendung gesondert angepasst werden.
+
 Die Optionsfelder des Mehrfacheintraege-Scans und der GEDCOM-Personenkommentar
 werden ueber die vorhandenen persistenten Felder derselben Personentabelle
 gelesen; die Auswahl zwischen zwei identischen Kommentarzugriffen ist entfallen.
