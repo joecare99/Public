@@ -4,11 +4,17 @@ interface
 
 uses
   SysUtils, TestFramework, DB, DBClient, AHNPersonenEntwurfVM, AHNWinModel,
-  AHNPersonenDaten;
+  AHNPersonenDaten, AHNPersonenNummernVM;
 
 implementation
 
 type
+  TPersonennummerProbe = class
+    Ablauf: string;
+    procedure Details(AHatVornamen: Boolean);
+    procedure Eintrag(AHatVornamen: Boolean);
+  end;
+
   TPersonenEntwurfAktionenProbe = class(TInterfacedObject,
     IPersonenEntwurfAktionen)
   public
@@ -47,7 +53,39 @@ type
     procedure TestBeziehungsplanKindUndGeschwister;
     procedure TestExpliziteBestaetigungLaeuftUeberFachvertrag;
     procedure TestEntwurfLiefertTypisiertePersonendaten;
+    procedure TestVornamenNormalisierungUndEntwurf;
   end;
+
+procedure TPersonennummerProbe.Details(AHatVornamen: Boolean);
+begin
+  if AHatVornamen then Ablauf := Ablauf + 'D1' else Ablauf := Ablauf + 'D0';
+end;
+
+procedure TPersonennummerProbe.Eintrag(AHatVornamen: Boolean);
+begin
+  if AHatVornamen then Ablauf := Ablauf + 'E1' else Ablauf := Ablauf + 'E0';
+end;
+
+procedure TPersonenEntwurfTests.TestVornamenNormalisierungUndEntwurf;
+var
+  Probe: TPersonennummerProbe;
+  Nummern: TPersonenNummernViewModel;
+begin
+  Probe := TPersonennummerProbe.Create;
+  Nummern := TPersonenNummernViewModel.Create(Probe.Details, Probe.Eintrag);
+  try
+    Nummern.DetailsVornamenVerlassen(' Anna ', True);
+    CheckEquals('', Probe.Ablauf);
+    Nummern.DetailsVornamenVerlassen('  ', False);
+    Nummern.DetailsVornamenVerlassen(' Anna ', False);
+    Nummern.EintragVornamenVerlassen(' '#9);
+    Nummern.EintragVornamenVerlassen(' Anna ');
+    CheckEquals('D0D1E0E1', Probe.Ablauf);
+  finally
+    Nummern.Free;
+    Probe.Free;
+  end;
+end;
 
 procedure TPersonenEntwurfTests.TestEntwurfLiefertTypisiertePersonendaten;
 var

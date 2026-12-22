@@ -67,6 +67,10 @@ stehen getrennt von Anzeigezeichen in `AHNDatenmodulTechnischeStrings`.
 Die historische Taufort-Korrekturregel liegt in `AHNOrtskorrektur`; der
 Datenzugriff uebernimmt weiterhin Tabellenlauf, Edit und Post. Der lesende
 Vertrag bewahrt den zweiten Feldzugriff bei fehlendem erstem Treffer.
+Die Vornamen-Exitaktionen gehen ueber `AHNPersonenNummernVM`: Dort werden
+Entwurf und leere Eingabe behandelt; das Datenmodul fuehrt ausschliesslich
+die jeweilige Nummern- und Reservierungsaktion aus. Die historisch
+unterschiedlichen Reserve-Fallbacks beider Frames bleiben unveraendert.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,

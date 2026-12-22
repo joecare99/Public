@@ -14,7 +14,8 @@ interface
 
 uses
   SysUtils, Classes, Messages, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM, AHNOrtEingabe, AHNWinModel, AHNPersonenlisteVertrag, AHNEheDaten, AHNPersonenDaten,
-  AHNFamilienVerknuepfungVertrag, AHNListenFortschrittVertrag, AHNDatumsAnzeigeVM;
+  AHNFamilienVerknuepfungVertrag, AHNListenFortschrittVertrag,
+  AHNDatumsAnzeigeVM, AHNPersonenNummernVM;
 
 type
   TFamilienMenueEintrag = class(TMenuItem)
@@ -41,6 +42,7 @@ type
     FRegisterHinweis: string;
     FOrtEingabe: TOrtEingabe;
     FDatumsAnzeige: TDatumsAnzeigeViewModel;
+    FPersonenNummern: TPersonenNummernViewModel;
     FGeschwisterTitel: TGeschwisterTitelListe;
     FGeschwisterLeeren: TGeschwisterLeerenListe;
     FGeschwisterZeilen: TGeschwisterZeilenListe;
@@ -2857,7 +2859,7 @@ begin
   BearbeitenFrame.dbnPersonen.OnClick := PersonenNavigatorKlick;
   BearbeitenFrame.SetzeBerufRegistrieren(DataModule2.RegistriereBeruf);
   BearbeitenFrame.SetzeVornamenVerlassen(
-    DataModule2.PersonenEintragVornamenFeldVerlassen,
+    FPersonenNummern.EintragVornamenVerlassen,
     AktualisierePersonenEintragMenue);
   BearbeitenFrame.grdVerbindungen.OnRowMoved := StringGrid1RowMoved;
   BearbeitenFrame.grdKinder.OnRowMoved := StringGrid2RowMoved;
@@ -2894,7 +2896,7 @@ begin
 
   DetailsFrame.SetzePersonenWochentagAbfrage(FDatumsAnzeige.PersonenWochentag);
   DetailsFrame.SetzeBerufRegistrieren(DataModule2.RegistriereBeruf);
-  DetailsFrame.SetzeVornamenVerlassen(DataModule2.PersonenVornamenFeldVerlassen);
+  DetailsFrame.SetzeVornamenVerlassen(FPersonenNummern.DetailsVornamenVerlassen);
   DetailsFrame.SetzeQuellenfeldVerlassen(SchreibeQuellenfeld);
   DetailsFrame.SetzeNameOderOrtVerlassen(
     AktualisierePersonennameOderOrt);
@@ -4467,6 +4469,7 @@ begin
   FKinderZustand.Free;
   FElternModel.Free;
   FDatumsAnzeige.Free;
+  FPersonenNummern.Free;
   FOrtEingabe.Free;
   FOrtEingabe := nil;
   FGeschwisterTitel.Free;
@@ -4509,6 +4512,9 @@ begin
   FDatumsAnzeige := TDatumsAnzeigeViewModel.Create(
     DataModule2.LesePersonenDatum, DataModule2.LeseEheDatum,
     DataModule2.SpeicherePersonenalter);
+  FPersonenNummern := TPersonenNummernViewModel.Create(
+    DataModule2.AktualisiereDetailsPersonennummer,
+    DataModule2.AktualisiereEintragPersonennummer);
   FOrtEingabe := TOrtEingabe.Create(DataModule2.tblPersonen,
     DataModule2.tblPersonenNummer, DataModule2.tblEhenEpnum,
     DataModule2.OrtsvorschlagSnapshot);

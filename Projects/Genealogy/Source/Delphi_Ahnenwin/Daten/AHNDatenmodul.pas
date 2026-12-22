@@ -1052,9 +1052,8 @@ type
     procedure UebernehmePersonenID(const AID: string);
     procedure RegistriereBeruf(const ABeruf: string);
     procedure RegistriereHofname(const AHofname: string);
-    procedure PersonenEintragVornamenFeldVerlassen(const AVornamen: string);
-    procedure PersonenVornamenFeldVerlassen(const AVornamen: string;
-      AEntwurfAktiv: Boolean);
+    procedure AktualisiereEintragPersonennummer(AHatVornamen: Boolean);
+    procedure AktualisiereDetailsPersonennummer(AHatVornamen: Boolean);
     procedure LesePersonenDatum(ADatum: TAHNPersonenDatum;
       out ATeile: TAHNDatumsTeile);
     procedure LeseEheDatum(ADatum: TAHNEheDatum;
@@ -1322,13 +1321,11 @@ begin
   end;
 end;
 
-procedure TDataModule2.PersonenVornamenFeldVerlassen(
-  const AVornamen: string; AEntwurfAktiv: Boolean);
+procedure TDataModule2.AktualisiereDetailsPersonennummer(
+  AHatVornamen: Boolean);
 begin
-  if AEntwurfAktiv then
-    Exit;
   if tblPersonenNummer.AsInteger - 1 < 0 then
-    if Trim(AVornamen) <> '' then
+    if AHatVornamen then
     begin
       tblNummernReserve.First;
       if tblNummernReserve.RecordCount > 0 then
@@ -1350,11 +1347,11 @@ begin
   tblPersonen.FindKey([tblPersonenNummer.AsInteger]);
 end;
 
-procedure TDataModule2.PersonenEintragVornamenFeldVerlassen(
-  const AVornamen: string);
+procedure TDataModule2.AktualisiereEintragPersonennummer(
+  AHatVornamen: Boolean);
 begin
   if tblPersonenNummer.AsInteger - 1 < 0 then
-    if Trim(AVornamen) <> '' then
+    if AHatVornamen then
     begin
       tblNummernReserve.First;
       if tblNummernReserve.RecordCount > 0 then
