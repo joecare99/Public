@@ -17,6 +17,7 @@ type
   public
     Aufrufe: TStringList;
     Aktuell: Integer;
+    procedure Standardindex; override;
     procedure Positioniere(ANummer: Integer); override;
     procedure ErstelleTexte(APartner: Integer; const AModus: AnsiString;
       AReligion, ABeruf, AHausname: Boolean; AZeilen: TStrings); override;
@@ -112,6 +113,7 @@ type
     procedure TestVorfahrenPersonenZeichnen;
     procedure TestVorfahrenGrafikEngine;
     procedure TestVorfahrenTextVorbereitung;
+    procedure TestNachfahrenTextVorbereitung;
     procedure TestVerwandtschaftsPruefung;
     procedure TestGrafikFormatierung;
   end;
@@ -127,6 +129,11 @@ type
 implementation
 
 uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+
+procedure TTestGrafikTextQuelle.Standardindex;
+begin
+  Aufrufe.Add('Index');
+end;
 
 procedure TTestGrafikTextQuelle.Positioniere(ANummer: Integer);
 begin
@@ -144,6 +151,75 @@ begin
     IntToStr(Ord(AHausname)));
   AZeilen.Clear;
   for I := 0 to 15 do AZeilen.Add(' Z' + IntToStr(I) + ' ');
+end;
+
+procedure TForm13ViewModelTests.TestNachfahrenTextVorbereitung;
+var
+  Raster: ^TChartRows;
+  Quelle: TTestGrafikTextQuelle;
+  Bild: TBitmap;
+  Optionen: TGrafikTextVorbereitungsOptionen;
+  Slots: array[0..19] of AnsiString;
+  X, Y: array[0..3] of Integer;
+  I, Zeile, Anzahl, Maximum: Integer;
+  Verarbeitet: AnsiString;
+begin
+  New(Raster);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  Quelle := TTestGrafikTextQuelle.Create;
+  Quelle.Aufrufe := TStringList.Create;
+  Bild := TBitmap.Create;
+  try
+    Bild.Width := 300;
+    Bild.Height := 200;
+    Optionen.Modus := 'Nachgr';
+    Optionen.Schrift := 'Arial';
+    Optionen.Religion := True;
+    Optionen.Beruf := False;
+    Optionen.Hausname := True;
+    Optionen.Breite := 500;
+    Optionen.Skala := 1;
+    Optionen.Folgezeilen := 0;
+    Raster^[1][2] := 1;
+    Raster^[1][3] := 10;
+    Raster^[1][5] := 1;
+    Raster^[1][11] := 5;
+    Raster^[2][2] := 1;
+    Raster^[2][3] := 10;
+    Raster^[2][5] := 2;
+    Raster^[2][11] := 7;
+    X[1] := 2;
+    X[2] := 3;
+    Y[1] := 4;
+    Y[2] := 5;
+    Maximum := 0;
+    BereiteNachfahrenTexteVor(Raster^, X, Y, True, Quelle, Bild.Canvas,
+      Optionen, Slots, Anzahl, Maximum, Verarbeitet);
+    CheckEquals('Index,10:5:Nachgr:101,10:7:Nachgr:101', StringReplace(
+      Trim(Quelle.Aufrufe.Text), #13#10, ',', [rfReplaceAll]));
+    CheckEquals('000010*', string(Verarbeitet));
+    CheckEquals(3, Raster^[2][0]);
+    CheckEquals(5, Raster^[2][1]);
+    CheckEquals('***', string(PAnsiString(PAnsiChar(Raster) + 2 * 408 + 72 + 16 * 4)^));
+    CheckEquals('s.a. Gen. 1 Pos. 1',
+      string(PAnsiString(PAnsiChar(Raster) + 2 * 408 + 72 + 17 * 4)^));
+    CheckEquals(18, Anzahl);
+    Quelle.Aufrufe.Clear;
+    Raster^[2][0] := 99;
+    BereiteNachfahrenTexteVor(Raster^, X, Y, False, Quelle, Bild.Canvas,
+      Optionen, Slots, Anzahl, Maximum, Verarbeitet);
+    CheckEquals('', string(Verarbeitet));
+    CheckEquals(99, Raster^[2][0]);
+    CheckEquals('', string(PAnsiString(PAnsiChar(Raster) + 2 * 408 + 72 + 16 * 4)^));
+  finally
+    for Zeile := 1 to 2 do
+      for I := 0 to 19 do
+        PAnsiString(PAnsiChar(Raster) + 408 * Zeile + 72 + 4 * I)^ := '';
+    Bild.Free;
+    Quelle.Aufrufe.Free;
+    Quelle.Free;
+    Dispose(Raster);
+  end;
 end;
 
 procedure TForm13ViewModelTests.TestVorfahrenTextVorbereitung;

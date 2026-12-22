@@ -68,6 +68,8 @@ als getrennte Zeilen behandelt.
 Die Vorfahren-Textvorbereitung fuer beide Ausrichtungen verwendet eine
 injizierte Textquelle; BDE-Zugriff und Textaufbereitung bleiben getrennt.
 Die bisherigen Grenzen von 13 beziehungsweise 19 Folgezeilen bleiben erhalten.
+Auch die Nachfahren-Textvorbereitung verwendet diese Quelle; Markierungen
+und Hinweise auf doppelte Personen bleiben beim vertikalen Layout erhalten.
 
 Beim Verlassen des Ehe-Tabs wird das Dataset der Frame-DataSource gespeichert;
 Post-Fehler werden nicht unterdrueckt. Bei regulaerer BDE-Bindung werden

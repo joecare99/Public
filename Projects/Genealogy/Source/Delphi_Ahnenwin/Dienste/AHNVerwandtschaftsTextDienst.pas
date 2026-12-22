@@ -10,6 +10,7 @@ type
     FDaten: TDataModule2;
   public
     constructor Create(ADaten: TDataModule2);
+    procedure Standardindex; override;
     procedure Positioniere(ANummer: Integer); override;
     procedure ErstelleTexte(APartner: Integer; const AModus: AnsiString;
       AReligion, ABeruf, AHausname: Boolean; AZeilen: TStrings); override;
@@ -32,6 +33,11 @@ end;
 procedure TBDEGrafikTextQuelle.Positioniere(ANummer: Integer);
 begin
   FDaten.tblPersonen7.FindKey([ANummer]);
+end;
+
+procedure TBDEGrafikTextQuelle.Standardindex;
+begin
+  FDaten.tblPersonen7.IndexName := '';
 end;
 
 procedure TBDEGrafikTextQuelle.ErstelleTexte(APartner: Integer;

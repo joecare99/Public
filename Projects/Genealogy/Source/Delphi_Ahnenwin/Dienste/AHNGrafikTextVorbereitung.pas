@@ -17,14 +17,90 @@ procedure BereiteVorfahrenTexteVor(var ARaster: TChartRows;
   const AOptionen: TGrafikTextVorbereitungsOptionen;
   var ASlots: array of AnsiString; out AAnzahl: Integer;
   var AMaxAnzahl: Integer);
+procedure BereiteNachfahrenTexteVor(var ARaster: TChartRows;
+  const AQuellX, AQuellY: array of Integer; AVertikal: Boolean;
+  AQuelle: TGrafikTextQuelle; ACanvas: TCanvas;
+  const AOptionen: TGrafikTextVorbereitungsOptionen;
+  var ASlots: array of AnsiString; out AAnzahl: Integer;
+  var AMaxAnzahl: Integer; out AVerarbeiteteListe: AnsiString);
 
 implementation
 
-uses Classes, SysUtils, AHNGrafikTextumbruchDienst;
+uses Classes, SysUtils, StrUtils, AHNGrafikTextumbruchDienst,
+  AHNVerwandtschaftsFormat;
 
 function RasterText(var ARaster: TChartRows; AZeile, ASlot: Integer): PAnsiString;
 begin
   Result := PAnsiString(PAnsiChar(@ARaster) + 408 * AZeile + 72 + 4 * ASlot);
+end;
+
+procedure BereiteNachfahrenTexteVor(var ARaster: TChartRows;
+  const AQuellX, AQuellY: array of Integer; AVertikal: Boolean;
+  AQuelle: TGrafikTextQuelle; ACanvas: TCanvas;
+  const AOptionen: TGrafikTextVorbereitungsOptionen;
+  var ASlots: array of AnsiString; out AAnzahl: Integer;
+  var AMaxAnzahl: Integer; out AVerarbeiteteListe: AnsiString);
+var
+  Zeilen: TStringList;
+  Zeile, I, Generation, Position: Integer;
+  MarkierteListe, Nummer, GenerationText, PositionText, Meldung: AnsiString;
+begin
+  AQuelle.Standardindex;
+  MarkierteListe := '';
+  AVerarbeiteteListe := '';
+  Generation := 1;
+  Position := 1;
+  Zeilen := TStringList.Create;
+  try
+    Zeile := 1;
+    while ARaster[Zeile][2] > 0 do
+    begin
+      if AVertikal then
+      begin
+        ARaster[Zeile][0] := AQuellX[Zeile];
+        ARaster[Zeile][1] := AQuellY[Zeile];
+        if ARaster[Zeile][5] <> Generation then
+        begin
+          Generation := ARaster[Zeile][5];
+          Position := 1;
+        end;
+      end;
+      for I := 0 to 19 do
+      begin
+        ASlots[I] := '';
+        RasterText(ARaster, Zeile, I)^ := '';
+      end;
+      AQuelle.Positioniere(ARaster[Zeile][3]);
+      AQuelle.ErstelleTexte(ARaster[Zeile][11], AOptionen.Modus,
+        AOptionen.Religion, AOptionen.Beruf, AOptionen.Hausname, Zeilen);
+      if AVertikal then
+      begin
+        FormatiereGrafikNummer(ARaster[Zeile][3], Nummer);
+        if Pos(Nummer + '*', MarkierteListe) = 0 then
+          MarkierteListe := MarkierteListe + Nummer + '*' +
+            RightStr('0' + IntToStr(Generation), 2) + '*' +
+            RightStr('00' + IntToStr(Position), 3) + '*'
+        else
+        begin
+          GenerationText := Copy(MarkierteListe, Pos(Nummer, MarkierteListe) + 7, 2);
+          PositionText := Copy(MarkierteListe, Pos(Nummer, MarkierteListe) + 10, 3);
+          Meldung := '***' + #13#10 + 's.a. Gen. ' +
+            IntToStr(StrToInt(GenerationText)) + ' Pos. ' +
+            IntToStr(StrToInt(PositionText));
+          Zeilen.Text := Zeilen.Text + Meldung + #13#10;
+          AVerarbeiteteListe := AVerarbeiteteListe + Nummer + '*';
+        end;
+      end;
+      Zeilen.Text := Zeilen.Text;
+      BereiteGrafiktextVor(Zeilen, ACanvas, AOptionen.Schrift, AOptionen.Breite,
+        AOptionen.Skala, ASlots, AAnzahl, AMaxAnzahl);
+      for I := 0 to 19 do RasterText(ARaster, Zeile, I)^ := ASlots[I];
+      Inc(Zeile);
+      if AVertikal then Inc(Position);
+    end;
+  finally
+    Zeilen.Free;
+  end;
 end;
 
 procedure BereiteVorfahrenTexteVor(var ARaster: TChartRows;

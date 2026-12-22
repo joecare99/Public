@@ -98,12 +98,34 @@ uses
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
+procedure BereiteNachfahrenTexte(AVertikal: Boolean;
+  out AVerarbeiteteListe: AnsiString);
+var
+  Quelle: TBDEGrafikTextQuelle;
+  Optionen: TGrafikTextVorbereitungsOptionen;
+begin
+  Optionen.Modus := gModus;
+  Optionen.Schrift := gStrWert13;
+  Optionen.Religion := gIntWert126 = 1;
+  Optionen.Beruf := gIntWert124 = 1;
+  Optionen.Hausname := gIntWert125 = 1;
+  Optionen.Breite := gIntWert1311;
+  Optionen.Folgezeilen := 0;
+  Optionen.Skala := gNumWert132;
+  Quelle := TBDEGrafikTextQuelle.Create(DataModule2);
+  try
+    BereiteNachfahrenTexteVor(gChartRasterA, gArrWert13, gArrWert132,
+      AVertikal, Quelle, gObjTextWert13, Optionen, gChartTextSlots,
+      gIntWert1321, gIntWert1322, AVerarbeiteteListe);
+  finally
+    Quelle.Free;
+  end;
+end;
+
 procedure TForm13.nr2;
 var
-  Grafikzeilen: TStringList;
-  zeile, startIndex, anzahl, aktuelleGeneration, positionsIndex: Integer;
-  textHilf1, textHilf2, textHilf3: AnsiString;
-  markierteListe, verarbeiteteListe, generationText, meldung: AnsiString;
+  anzahl: Integer;
+  verarbeiteteListe: AnsiString;
 begin
   { 0056CB30: Nachfahren-Graph 'Nachgr2' vorbereiten (nr2). Same grid-A
     zeile layout as nr1 (anchor edi = 011AE35C = zeile 1 start, so
@@ -148,62 +170,7 @@ begin
   if pntGrafik.Canvas <> gObjTextWert13 then                         //0056CD8E
     gNumWert132 := 1.13;                                          //0056CDA5
 
-  DataModule2.tblPersonen7.IndexName := '';                              //0056CDC2-D6
-  markierteListe := '';                                                     //0056CDD6
-  verarbeiteteListe := '';                                                  //0056CDE3
-  aktuelleGeneration := 1;                                                      //0056CDEB
-  positionsIndex := 1;                                                      //0056CDF2
-
-  { 0056CE0C-E1: reload columns x1/y1 from the 'Nachgr2' sources. }
-  Grafikzeilen := TStringList.Create;
-  try
-    zeile := 1;
-    while ChartAFlat(102 * zeile + 2) > 0 do begin                      //0056D0E5-0F0
-      SetChartAFlat(102 * zeile, gArrWert13[zeile]);                   //0056CE0C-5
-      SetChartAFlat(102 * zeile + 1, gArrWert132[zeile]);               //0056CE1A
-      if ChartAFlat(102 * zeile + 5) <> aktuelleGeneration then begin               //0056CE1A-3A
-        aktuelleGeneration := ChartAFlat(102 * zeile + 5);
-        positionsIndex := 1;
-      end;
-      for startIndex := 0 to 19 do begin                                      //0056CE3A-70
-        ChartSlotAnsi(startIndex)^ := '';
-        ChartAAnsi(102 * zeile + 18 + startIndex)^ := '';
-      end;
-      DataModule2.tblPersonen7.FindKey([ChartAFlat(102 * zeile + 3)]);       //0056CE72-95
-      ErstelleGrafiktexte(DataModule2, ChartAFlat(102 * zeile + 11), gModus,
-        gIntWert126 = 1, gIntWert124 = 1, gIntWert125 = 1, Grafikzeilen);                             //0056CE9A
-      FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf2);                 //0056CEAC-B9
-      textHilf2 := textHilf2 + '*';                                           //0056CEBE-C6
-      if Pos(textHilf2, markierteListe) = 0 then begin                            //0056CECB-CED8
-        { Nummer not seen yet: append the generation/position markers. }
-        FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf1);                //0056CEE1-EE
-        markierteListe := markierteListe + textHilf1 + '*' +                               //0056CEDE-76
-          RightStr('0' + IntToStr(aktuelleGeneration), 2) + '*' +
-          RightStr('00' + IntToStr(positionsIndex), 3) + '*';
-      end else begin
-        { Nummer already markierteListe: emit a duplicate warning. }
-        FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf1);                //0056CF8C
-        generationText := Copy(markierteListe, Pos(textHilf1, markierteListe) + 7, 2);            //0056CFA1-BC
-        textHilf3 := Copy(markierteListe, Pos(textHilf1, markierteListe) + 10, 3);             //0056CFE9-19
-        meldung := '***' + #13#10 + 's.a. Gen. ' +                        //0056CFD2-45
-          IntToStr(StrToInt(generationText)) + ' Pos. ' +
-          IntToStr(StrToInt(textHilf3));
-        Grafikzeilen.Text := Grafikzeilen.Text + meldung + #13#10;                                         //0056D04A-61
-        FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf1);                //0056D067
-        verarbeiteteListe := verarbeiteteListe + textHilf1 + '*';                          //0056D064-8F
-      end;
-      { Memo-Lines zerlegt eingebettete Zeilenumbrueche beim Hinzufuegen. }
-      Grafikzeilen.Text := Grafikzeilen.Text;
-      BereiteGrafiktextVor(Grafikzeilen, gObjTextWert13, gStrWert13,
-        gIntWert1311, gNumWert132, gChartTextSlots, gIntWert1321, gIntWert1322);            //0056D094-A
-      for startIndex := 0 to 19 do                                            //0056D0AE-DF
-        ChartAAnsi(102 * zeile + 18 + startIndex)^ := ChartSlotAnsi(startIndex)^;
-      Inc(zeile);                                                       //0056D0E1
-      Inc(positionsIndex);                                                    //0056D0E2
-    end;
-  finally
-    Grafikzeilen.Free;
-  end;
+  BereiteNachfahrenTexte(True, verarbeiteteListe);
 
   if gSuchZaehler = 1 then                                          //0056D0F6-D
     gIntWert1316 := Round(((gIntWert1322 * gIntWert135) +        //0056D0FF-10
@@ -290,8 +257,8 @@ end;
 
 procedure TForm13.nr1;
 var
-  Grafikzeilen: TStringList;
-  zeile, startIndex, anzahl: Integer;
+  anzahl: Integer;
+  verarbeiteteListe: AnsiString;
 begin
   { 0056C0D4: Nachfahren-Graph 'Nachgr1' vorbereiten (nr1). Devil of
     the listing: rows of grid A are 408-byte records; verarbeiteteZeile in the
@@ -333,33 +300,7 @@ begin
   if pntGrafik.Canvas <> gObjTextWert13 then                         //0056C321-8
     gNumWert132 := 1.13;                                          //0056C338-F
 
-  DataModule2.tblPersonen7.IndexName := '';                              //0056C355-64
-
-  { 0056C369-C426: reset the 20 AnsiString slots per zeile, replay the
-   ameron zeile data via Table17->memein, and run zerleg for each zeile. }
-  Grafikzeilen := TStringList.Create;
-  try
-    zeile := 1;
-    while ChartAFlat(102 * zeile + 2) > 0 do begin                      //0056C427-32
-      for startIndex := 0 to 19 do begin                                      //0056C373-A2
-        ChartSlotAnsi(startIndex)^ := '';
-        ChartAAnsi(102 * zeile + 18 + startIndex)^ := '';
-      end;
-      DataModule2.tblPersonen7.FindKey([ChartAFlat(102 * zeile + 3)]);       //0056C3A4-CA
-      ErstelleGrafiktexte(DataModule2, ChartAFlat(102 * zeile + 11), gModus,
-        gIntWert126 = 1, gIntWert124 = 1, gIntWert125 = 1, Grafikzeilen);                             //0056C3CF-D9
-      { Memo-Lines zerlegt eingebettete Zeilenumbrueche beim Hinzufuegen. }
-      Grafikzeilen.Text := Grafikzeilen.Text;
-      BereiteGrafiktextVor(Grafikzeilen, gObjTextWert13, gStrWert13,
-        gIntWert1311, gNumWert132, gChartTextSlots, gIntWert1321, gIntWert1322);            //0056C3DE-F4
-      for startIndex := 0 to 19 do begin                                      //0056C3F9-24
-        ChartAAnsi(102 * zeile + 18 + startIndex)^ := ChartSlotAnsi(startIndex)^;
-      end;
-      Inc(zeile);                                                       //0056C426
-    end;
-  finally
-    Grafikzeilen.Free;
-  end;
+  BereiteNachfahrenTexte(False, verarbeiteteListe);
 
   if gSuchZaehler = 1 then                                          //0056C438-F
     gIntWert1316 := Round(((gIntWert1322 * gIntWert135) +        //0056C441-E
