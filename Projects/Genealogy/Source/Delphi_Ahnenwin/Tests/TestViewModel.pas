@@ -93,6 +93,7 @@ type
     procedure TestVorfahrenLinien;
     procedure TestNachfahrenRasterVorbereitung;
     procedure TestVorfahrenRasterGrenzen;
+    procedure TestVorfahrenKoordinaten;
     procedure TestNachfahrenReferenzen;
     procedure TestNachfahrenElternzeilen;
     procedure TestNachfahrenPersonZeichnen;
@@ -535,6 +536,51 @@ begin
     CheckEquals('*', string(PShortString(PAnsiChar(Raster) + 3 * 408 + 320)^));
   finally
     Dispose(Raster);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenKoordinaten;
+type
+  TRasterMitNachbar = record
+    Raster: TChartRows;
+    Nachbar: array[0..2] of Integer;
+  end;
+var
+  Ziel: ^TRasterMitNachbar;
+  Quelle: array of Integer;
+begin
+  New(Ziel);
+  FillChar(Ziel^, SizeOf(Ziel^), 0);
+  SetLength(Quelle, 102 * 9999);
+  try
+    Quelle[0] := 4;
+    Quelle[1] := 5;
+    Quelle[2] := 1;
+    Quelle[102] := 8;
+    Quelle[103] := 3;
+    Quelle[104] := 2;
+    Quelle[102 * 9998] := 11;
+    Quelle[102 * 9998 + 1] := 12;
+    Quelle[102 * 9998 + 2] := 13;
+    Ziel^.Nachbar[0] := 42;
+    Ziel^.Nachbar[1] := 43;
+    Ziel^.Nachbar[2] := 44;
+    UebertrageVorfahrenKoordinaten(Ziel^.Raster, Quelle);
+    CheckEquals(4, Ziel^.Raster[1][0]);
+    CheckEquals(5, Ziel^.Raster[1][1]);
+    CheckEquals(1, Ziel^.Raster[1][2]);
+    CheckEquals(11, Ziel^.Raster[9999][0]);
+    CheckEquals(12, Ziel^.Raster[9999][1]);
+    CheckEquals(13, Ziel^.Raster[9999][2]);
+    CheckEquals(42, Ziel^.Nachbar[0]);
+    CheckEquals(43, Ziel^.Nachbar[1]);
+    CheckEquals(44, Ziel^.Nachbar[2]);
+    CheckEquals(7, VorfahrenRasterMaximum(Ziel^.Raster, 0));
+    CheckEquals(4, VorfahrenRasterMaximum(Ziel^.Raster, 1));
+    Ziel^.Raster[1][2] := 0;
+    CheckEquals(-1, VorfahrenRasterMaximum(Ziel^.Raster, 0));
+  finally
+    Dispose(Ziel);
   end;
 end;
 

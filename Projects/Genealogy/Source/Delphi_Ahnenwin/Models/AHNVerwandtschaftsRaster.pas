@@ -24,6 +24,9 @@ procedure VerschiebeVorfahrenRaster(var ARaster: TChartRows;
 procedure AktualisiereVorfahrenGrenzen(const ARaster: TChartRows;
   AZeile: Integer; const AMasse: TGrafikRasterMasse; AVertikal: Boolean;
   var AMaxX, AMaxY: Integer);
+procedure UebertrageVorfahrenKoordinaten(var AZiel: TChartRows;
+  const AQuelle: array of Integer);
+function VorfahrenRasterMaximum(const ARaster: TChartRows; ASpalte: Integer): Integer;
 procedure OrdneHistorischeNachfahrenVertikal(var ARaster: TChartRows;
   var AQuellX, AQuellY: array of Integer; AGenerationen, AAnzahl: Integer;
   const AVerarbeiteteListe: AnsiString; out AMaxX, AMaxY: Integer);
@@ -45,6 +48,35 @@ end;
 function RasterKurztext(var ARaster: TChartRows; AZeile, AOffset: Integer): PShortString;
 begin
   Result := PShortString(PAnsiChar(@ARaster) + 408 * AZeile + AOffset);
+end;
+
+procedure UebertrageVorfahrenKoordinaten(var AZiel: TChartRows;
+  const AQuelle: array of Integer);
+var
+  Zeile, Quelle: Integer;
+begin
+  for Zeile := 1 to High(AZiel) do
+  begin
+    Quelle := 102 * (Zeile - 1);
+    AZiel[Zeile][2] := AQuelle[Quelle + 2];
+    AZiel[Zeile][0] := AQuelle[Quelle];
+    AZiel[Zeile][1] := AQuelle[Quelle + 1];
+  end;
+end;
+
+function VorfahrenRasterMaximum(const ARaster: TChartRows; ASpalte: Integer): Integer;
+var
+  Zeile: Integer;
+begin
+  Result := 0;
+  Zeile := 1;
+  while Zeile <= High(ARaster) do
+  begin
+    if ARaster[Zeile][2] <= 0 then Break;
+    if ARaster[Zeile][ASpalte] > Result then Result := ARaster[Zeile][ASpalte];
+    Inc(Zeile);
+  end;
+  Dec(Result);
 end;
 
 procedure VerschiebeVorfahrenRaster(var ARaster: TChartRows;

@@ -1537,7 +1537,7 @@ end;
 procedure TForm13.vr1;
 var
   Grafikzeilen: TStringList;
-  i, row, zwischenWert, textX, textY: Integer;
+  i, row, textX, textY: Integer;
   fScale: Extended;
   tmp: AnsiString;
 begin
@@ -1623,26 +1623,9 @@ begin
     gIntWert1316 := Round(                         //0057106D-C2
       (gIntWert1322 * gIntWert135 +
        gIntWert135) * 4 / 5);
-  for row := 1 to 10000 do                          //00571097-C7
-  begin
-    zwischenWert := gObjWert133[102 * (row - 1) + 2];      //005710A8-AA
-    SetChartAFlat(102 * row + 2, zwischenWert);             //005710AA-edx? [ebx]
-    zwischenWert := gObjWert133[102 * (row - 1)];         //005710AC-AF [esi-8]
-    SetChartAFlat(102 * row, zwischenWert);                 //005710AF-B5
-    zwischenWert := gObjWert133[102 * (row - 1) + 1];     //005710B2-B5 [esi-4]
-    SetChartAFlat(102 * row + 1, zwischenWert);             //005710B5-9C
-  end;
+  UebertrageVorfahrenKoordinaten(gChartRasterA, gObjWert133);
   OrdneHorizontaleVorfahren(gChartRasterA);
-  row := 1;                                         //005710CE [ebp-8]
-  gIntWert137 := 0;                               //005710D5-D7
-  while gChartRasterA[row][2] > 0 do                //005710DC-40C
-  begin
-    zwischenWert := gChartRasterA[row][1];                  //005710DE
-    if zwischenWert > gIntWert137 then                    //005710E5-EB jle
-      gIntWert137 := zwischenWert;                        //005710ED-28
-    Inc(row);                                       //005710FD
-  end;
-  Dec(gIntWert137);                               //0057110E
+  gIntWert137 := VorfahrenRasterMaximum(gChartRasterA, 1);
   scrVertikal.LargeChange := pntGrafik.Width - 5;    //00571114-2E
   scrHorizontal.LargeChange := pntGrafik.Height - 5;   //00571135-4F
   scrVertikal.SmallChange := 20;                     //00571156-5F
@@ -1773,7 +1756,7 @@ end;
 procedure TForm13.Vr2;
 var
   Grafikzeilen: TStringList;
-  i, row, zwischenWert, textX, textY: Integer;
+  i, row, textX, textY: Integer;
   fScale: Extended;
   tmp: AnsiString;
 begin
@@ -1860,26 +1843,9 @@ begin
     gIntWert1316 := Round(                         //0056939D-C2
       (gIntWert1322 * gIntWert135 +
        gIntWert135) * 4 / 5);
-  for row := 1 to 10000 do                          //005693C7-F7
-  begin
-    zwischenWert := gObjWert133[102 * (row - 1) + 2];     //005693D8-DA
-    SetChartAFlat(102 * row + 2, zwischenWert);             //005693DA-DC
-    zwischenWert := gObjWert133[102 * (row - 1)];         //005693DC-DF
-    SetChartAFlat(102 * row, zwischenWert);                 //005693DF-E2
-    zwischenWert := gObjWert133[102 * (row - 1) + 1];     //005693E2-E5
-    SetChartAFlat(102 * row + 1, zwischenWert);             //005693E5-E8
-  end;
+  UebertrageVorfahrenKoordinaten(gChartRasterA, gObjWert133);
   NormalisiereHorizontaleVorfahren(gChartRasterA);                                     //005693F9
-  row := 1;                                         //005693FE
-  gIntWert137 := 0;                               //00569405-07
-  while gChartRasterA[row][2] > 0 do                //00569430-3C
-  begin
-    zwischenWert := gChartRasterA[row][0];                  //0056940E-15
-    if zwischenWert > gIntWert137 then                    //00569415-1B jle
-      gIntWert137 := zwischenWert;                        //0056941D-28
-    Inc(row);                                       //0056942D
-  end;
-  Dec(gIntWert137);                               //0056943E
+  gIntWert137 := VorfahrenRasterMaximum(gChartRasterA, 0);
   scrVertikal.LargeChange := pntGrafik.Width - 5;    //00569444-65
   scrHorizontal.LargeChange := pntGrafik.Height - 5;   //00569465-86
   scrVertikal.SmallChange := 20;                     //00569486-98
