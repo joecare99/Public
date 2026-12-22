@@ -1052,8 +1052,10 @@ type
     procedure UebernehmePersonenID(const AID: string);
     procedure RegistriereBeruf(const ABeruf: string);
     procedure RegistriereHofname(const AHofname: string);
-    procedure AktualisiereEintragPersonennummer(AHatVornamen: Boolean);
-    procedure AktualisiereDetailsPersonennummer(AHatVornamen: Boolean);
+    procedure AktualisiereEintragPersonennummer(AHatVornamen: Boolean;
+      ARegel: TPersonennummerVergaberegel);
+    procedure AktualisiereDetailsPersonennummer(AHatVornamen: Boolean;
+      ARegel: TPersonennummerVergaberegel);
     procedure LesePersonenDatum(ADatum: TAHNPersonenDatum;
       out ATeile: TAHNDatumsTeile);
     procedure LeseEheDatum(ADatum: TAHNEheDatum;
@@ -1322,41 +1324,53 @@ begin
 end;
 
 procedure TDataModule2.AktualisiereDetailsPersonennummer(
-  AHatVornamen: Boolean);
+  AHatVornamen: Boolean; ARegel: TPersonennummerVergaberegel);
+var
+  HatReserve: Boolean;
+  ReserveNummer: Integer;
 begin
   if tblPersonenNummer.AsInteger - 1 < 0 then
     if AHatVornamen then
     begin
       tblNummernReserve.First;
-      if tblNummernReserve.RecordCount > 0 then
-        if tblNummernReserveNum.AsInteger > 0 then
+      HatReserve := tblNummernReserve.RecordCount > 0;
+      ReserveNummer := 0;
+      if HatReserve then ReserveNummer := tblNummernReserveNum.AsInteger;
+      case ARegel(HatReserve, ReserveNummer) of
+        pnvReserve:
         begin
           tblPersonen.Edit;
           tblPersonenNummer.AsInteger := tblNummernReserveNum.AsInteger;
           tblNummernReserve.Delete;
           if tblPersonenNummer.AsInteger > gIntWert120 then
             gIntWert120 := tblPersonenNummer.AsInteger;
-        end
-        else
+        end;
+        pnvNeu:
         begin
           tblPersonen.Edit;
           tblPersonenNummer.AsInteger := gIntWert120 + 1;
           Inc(gIntWert120);
         end;
+      end;
     end;
   tblPersonen.FindKey([tblPersonenNummer.AsInteger]);
 end;
 
 procedure TDataModule2.AktualisiereEintragPersonennummer(
-  AHatVornamen: Boolean);
+  AHatVornamen: Boolean; ARegel: TPersonennummerVergaberegel);
+var
+  HatReserve: Boolean;
+  ReserveNummer: Integer;
 begin
   if tblPersonenNummer.AsInteger - 1 < 0 then
     if AHatVornamen then
     begin
       tblNummernReserve.First;
-      if tblNummernReserve.RecordCount > 0 then
-      begin
-        if tblNummernReserveNum.AsInteger > 0 then
+      HatReserve := tblNummernReserve.RecordCount > 0;
+      ReserveNummer := 0;
+      if HatReserve then ReserveNummer := tblNummernReserveNum.AsInteger;
+      case ARegel(HatReserve, ReserveNummer) of
+        pnvReserve:
         begin
           tblPersonen.Edit;
           tblPersonenNummer.AsInteger := tblNummernReserveNum.AsInteger;
@@ -1364,12 +1378,12 @@ begin
           if tblPersonenNummer.AsInteger > gIntWert120 then
             gIntWert120 := tblPersonenNummer.AsInteger;
         end;
-      end
-      else
-      begin
-        tblPersonen.Edit;
-        tblPersonenNummer.AsInteger := gIntWert120 + 1;
-        Inc(gIntWert120);
+        pnvNeu:
+        begin
+          tblPersonen.Edit;
+          tblPersonenNummer.AsInteger := gIntWert120 + 1;
+          Inc(gIntWert120);
+        end;
       end;
     end;
   if tblNummernReserve.FindKey([tblPersonenNummer.AsInteger]) then

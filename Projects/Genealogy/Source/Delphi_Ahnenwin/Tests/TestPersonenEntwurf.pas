@@ -4,15 +4,15 @@ interface
 
 uses
   SysUtils, TestFramework, DB, DBClient, AHNPersonenEntwurfVM, AHNWinModel,
-  AHNPersonenDaten, AHNPersonenNummernVM;
+  AHNPersonenDaten, AHNPersonenNummernVM, AHNPersonenNummern;
 
 implementation
 
 type
   TPersonennummerProbe = class
     Ablauf: string;
-    procedure Details(AHatVornamen: Boolean);
-    procedure Eintrag(AHatVornamen: Boolean);
+    procedure Details(AHatVornamen: Boolean; ARegel: TPersonennummerVergaberegel);
+    procedure Eintrag(AHatVornamen: Boolean; ARegel: TPersonennummerVergaberegel);
   end;
 
   TPersonenEntwurfAktionenProbe = class(TInterfacedObject,
@@ -54,16 +54,33 @@ type
     procedure TestExpliziteBestaetigungLaeuftUeberFachvertrag;
     procedure TestEntwurfLiefertTypisiertePersonendaten;
     procedure TestVornamenNormalisierungUndEntwurf;
+    procedure TestPersonennummerVergaberegeln;
   end;
 
-procedure TPersonennummerProbe.Details(AHatVornamen: Boolean);
+procedure TPersonennummerProbe.Details(AHatVornamen: Boolean;
+  ARegel: TPersonennummerVergaberegel);
 begin
   if AHatVornamen then Ablauf := Ablauf + 'D1' else Ablauf := Ablauf + 'D0';
+  if ARegel(False, 0) <> pnvKeine then Ablauf := Ablauf + '!';
 end;
 
-procedure TPersonennummerProbe.Eintrag(AHatVornamen: Boolean);
+procedure TPersonennummerProbe.Eintrag(AHatVornamen: Boolean;
+  ARegel: TPersonennummerVergaberegel);
 begin
   if AHatVornamen then Ablauf := Ablauf + 'E1' else Ablauf := Ablauf + 'E0';
+  if ARegel(False, 0) <> pnvNeu then Ablauf := Ablauf + '!';
+end;
+
+procedure TPersonenEntwurfTests.TestPersonennummerVergaberegeln;
+begin
+  Check(DetailsNummernvergabe(False, 0) = pnvKeine);
+  Check(DetailsNummernvergabe(True, 0) = pnvNeu);
+  Check(DetailsNummernvergabe(True, -1) = pnvNeu);
+  Check(DetailsNummernvergabe(True, 7) = pnvReserve);
+  Check(EintragNummernvergabe(False, 0) = pnvNeu);
+  Check(EintragNummernvergabe(True, 0) = pnvKeine);
+  Check(EintragNummernvergabe(True, -1) = pnvKeine);
+  Check(EintragNummernvergabe(True, 7) = pnvReserve);
 end;
 
 procedure TPersonenEntwurfTests.TestVornamenNormalisierungUndEntwurf;

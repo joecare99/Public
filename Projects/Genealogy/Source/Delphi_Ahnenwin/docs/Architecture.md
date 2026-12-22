@@ -71,6 +71,9 @@ Die Vornamen-Exitaktionen gehen ueber `AHNPersonenNummernVM`: Dort werden
 Entwurf und leere Eingabe behandelt; das Datenmodul fuehrt ausschliesslich
 die jeweilige Nummern- und Reservierungsaktion aus. Die historisch
 unterschiedlichen Reserve-Fallbacks beider Frames bleiben unveraendert.
+Die Unterscheidung zwischen keiner Vergabe, Reserve und neuer Nummer liegt in
+`AHNPersonenNummern`; die Reserve wird nach `Edit` weiterhin erneut gelesen,
+bevor sie geschrieben und geloescht wird.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,

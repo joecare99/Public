@@ -16,7 +16,11 @@ type
   TTaufortLesen = function: string of object;
   TTaufortKorrektur = function(ALesen: TTaufortLesen;
     out ANeuerOrt: string): Boolean;
-  TPersonennummerAktualisieren = procedure(AHatVornamen: Boolean) of object;
+  TPersonennummerVergabe = (pnvKeine, pnvReserve, pnvNeu);
+  TPersonennummerVergaberegel = function(AHatReserve: Boolean;
+    AReservierteNummer: Integer): TPersonennummerVergabe;
+  TPersonennummerAktualisieren = procedure(AHatVornamen: Boolean;
+    ARegel: TPersonennummerVergaberegel) of object;
   TPersonenEntwurfDaten = record
     Vater, Mutter: Integer;
     Name, Vornamen, Geschlecht, Religion, Beruf: string;

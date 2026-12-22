@@ -17,7 +17,7 @@ type
 
 implementation
 
-uses SysUtils;
+uses SysUtils, AHNPersonenNummern;
 
 constructor TPersonenNummernViewModel.Create(
   ADetails, AEintrag: TPersonennummerAktualisieren);
@@ -31,13 +31,13 @@ procedure TPersonenNummernViewModel.DetailsVornamenVerlassen(
   const AVornamen: string; AEntwurfAktiv: Boolean);
 begin
   if AEntwurfAktiv then Exit;
-  FDetailsAktualisieren(Trim(AVornamen) <> '');
+  FDetailsAktualisieren(Trim(AVornamen) <> '', DetailsNummernvergabe);
 end;
 
 procedure TPersonenNummernViewModel.EintragVornamenVerlassen(
   const AVornamen: string);
 begin
-  FEintragAktualisieren(Trim(AVornamen) <> '');
+  FEintragAktualisieren(Trim(AVornamen) <> '', EintragNummernvergabe);
 end;
 
 end.

@@ -53,6 +53,7 @@ type
     procedure TestEinzelpersonenScan;
     procedure TestSpitzbasisScanDaten;
     procedure TestSpitzVorfahrenStandesamtBeschreibung;
+    procedure TestPersonennummerVergabeMitReserve;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -78,12 +79,17 @@ uses
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag, AHNPersonenlisteDruckVM, AHNDatumsAnzeigeVM,
   AHNSpitzbasisVertrag, AHNSpitzbasisDruckVM, AHNSpitzbasisAuswahl,
-  AHNOrtskorrektur,
+  AHNOrtskorrektur, AHNPersonenNummern,
   AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
   AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag, AHNVorfahrenVertrag,
   AHNListenFortschrittVertrag;
 
 type
+  TNummernReserveProbe = class
+    Daten: TDataModule2;
+    procedure NachPersonenEdit(DataSet: TDataSet);
+  end;
+
   TQuellenDialogAutomation = class(TComponent)
   public
     Timer: TTimer;
@@ -1742,6 +1748,79 @@ begin
     PruefeEheDatum(aedStandesamt, '3', '4', '1921');
     PruefeEheDatum(aedTrennung, '5', '6', '1922');
   finally
+    Daten.Free;
+  end;
+end;
+
+procedure TNummernReserveProbe.NachPersonenEdit(DataSet: TDataSet);
+begin
+  Daten.tblNummernReserve.Edit;
+  Daten.tblNummernReserveNum.AsInteger := 11;
+  Daten.tblNummernReserve.Post;
+end;
+
+procedure TGoldenTests.TestPersonennummerVergabeMitReserve;
+var
+  Daten: TDataModule2;
+  Probe: TNummernReserveProbe;
+  Ordner: string;
+  AlteMaxNummer: Integer;
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'personennummer_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  Daten := TDataModule2.Create(nil);
+  Probe := TNummernReserveProbe.Create;
+  AlteMaxNummer := gIntWert120;
+  try
+    Probe.Daten := Daten;
+    Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    Daten.tblPersonen.EmptyTable;
+    Daten.tblNummernReserve.EmptyTable;
+    Daten.tblPersonen.Open;
+    Daten.tblNummernReserve.Open;
+    Daten.tblPersonen.Append;
+    Daten.tblPersonenNummer.AsInteger := 0;
+    Daten.tblPersonenName.AsString := 'Test';
+    Daten.tblPersonen.Post;
+    gIntWert120 := 500;
+    Daten.AktualisiereDetailsPersonennummer(True, DetailsNummernvergabe);
+    CheckEquals(0, Daten.tblPersonenNummer.AsInteger);
+    CheckEquals(500, gIntWert120);
+    Daten.AktualisiereEintragPersonennummer(True, EintragNummernvergabe);
+    CheckEquals(501, Daten.tblPersonenNummer.AsInteger);
+    CheckEquals(501, gIntWert120);
+    Daten.tblPersonen.CheckBrowseMode;
+    Daten.tblPersonen.Edit;
+    Daten.tblPersonenNummer.AsInteger := 0;
+    Daten.tblPersonen.Post;
+    Daten.tblNummernReserve.Append;
+    Daten.tblNummernReserveNum.AsInteger := 0;
+    Daten.tblNummernReserve.Post;
+    Daten.AktualisiereDetailsPersonennummer(True, DetailsNummernvergabe);
+    CheckEquals(502, Daten.tblPersonenNummer.AsInteger);
+    CheckEquals(502, gIntWert120);
+    Daten.tblPersonen.CheckBrowseMode;
+    Daten.tblPersonen.Edit;
+    Daten.tblPersonenNummer.AsInteger := 0;
+    Daten.tblPersonen.Post;
+    Daten.AktualisiereEintragPersonennummer(True, EintragNummernvergabe);
+    CheckEquals(0, Daten.tblPersonenNummer.AsInteger);
+    Check(Daten.tblNummernReserve.IsEmpty);
+    Daten.tblNummernReserve.Append;
+    Daten.tblNummernReserveNum.AsInteger := 10;
+    Daten.tblNummernReserve.Post;
+    Daten.tblPersonen.AfterEdit := Probe.NachPersonenEdit;
+    try
+      Daten.AktualisiereDetailsPersonennummer(True, DetailsNummernvergabe);
+    finally
+      Daten.tblPersonen.AfterEdit := nil;
+    end;
+    CheckEquals(11, Daten.tblPersonenNummer.AsInteger);
+    Check(Daten.tblNummernReserve.IsEmpty);
+  finally
+    gIntWert120 := AlteMaxNummer;
+    Probe.Free;
     Daten.Free;
   end;
 end;
