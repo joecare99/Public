@@ -8,7 +8,7 @@ interface
 
 uses
   TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls,
-  Grids, DB, DBCtrls, AHNEhe, AHNEheVM, AHNEheSignale, AHNWinModel;
+  Grids, DB, DBCtrls, AHNEhe, AHNEheVM, AHNEheSignale, AHNWinModel, AHNEheDaten;
 
 type
   TEheFrameTests = class(TTestCase)

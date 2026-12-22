@@ -124,7 +124,8 @@ uebergeben. Auch der Ergebnis-Record und Callback der Partnersuche liegen in
 Datenmodul gelesenen Eltern-, Kinder- und Verbindungsdatensaetze; deren
 Aufbereitung bleibt im Modell beziehungsweise ViewModel. Fuer die konkreten
 Ehequellen und Spiegelwerte nutzen Datenmodul und Aufrufer die unabhaengige
-Vertragsunit `AHNEheDaten`. Das Datenmodul hat
+Vertragsunit `AHNEheDaten`. Die Datumsauswahl fuer Personen und Ehen liegt
+ebenfalls in den jeweiligen Datenvertraegen. Das Datenmodul hat
 weiterhin zahlreiche Index- und
 Formatliterale sowie Abhaengigkeiten auf `AHNWinModel` und spezialisierte
 Modelle; auch direkte Tabellenzugriffe ausserhalb des Datenmoduls bestehen

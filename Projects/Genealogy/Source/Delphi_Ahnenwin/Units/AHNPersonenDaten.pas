@@ -3,6 +3,7 @@ unit AHNPersonenDaten;
 interface
 
 type
+  TAHNPersonenDatum = (apdGeburt, apdTaufe, apdTod, apdBeerdigung);
   TPersonenEntwurfDaten = record
     Vater, Mutter: Integer;
     Name, Vornamen, Geschlecht, Religion, Beruf: string;

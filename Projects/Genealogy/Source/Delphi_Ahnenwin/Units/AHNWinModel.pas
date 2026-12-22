@@ -255,8 +255,6 @@ type
     class function FuehrtZuKreis(AElternteil, AKind: Integer;
       AElternAbfrage: TElternAbfrage): Boolean; static;
   end;
-  TAHNPersonenDatum = (apdGeburt, apdTaufe, apdTod, apdBeerdigung);
-  TAHNEheDatum = (aedKirchlich, aedStandesamt, aedTrennung);
   TPersonenWochentagAbfrage =
     function(ADatum: TAHNPersonenDatum): string of object;
   TBerufRegistrieren = procedure(const ABeruf: string) of object;

@@ -3,6 +3,7 @@ unit AHNEheDaten;
 interface
 
 type
+  TAHNEheDatum = (aedKirchlich, aedStandesamt, aedTrennung);
   TEheQuellen = record
     Kirche, Standesamt, Scheidung: string;
   end;

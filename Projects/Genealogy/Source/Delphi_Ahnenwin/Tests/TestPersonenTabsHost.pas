@@ -9,7 +9,7 @@ uses
   Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, Graphics, JPEG, TestFramework, AHNHauptfenster,
   AHNDatenmodul, AHNGlobals, AHNPersonenNummern, AHNBearbeiten, AHNDetails, AHNEhe, AHNAdresse,
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
-  AHNVirtuelleFelder, AHNWinModel, AHNEheSignale, AHNEheDaten;
+  AHNVirtuelleFelder, AHNWinModel, AHNEheSignale, AHNEheDaten, AHNPersonenDaten;
 
 type
   TPersonenTabsHostTests = class(TTestCase)

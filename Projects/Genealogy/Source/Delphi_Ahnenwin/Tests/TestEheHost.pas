@@ -32,7 +32,7 @@ type
 implementation
 
 uses
-  AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, DB, AHNWinModel;
+  AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, DB, AHNWinModel, AHNEheDaten;
 
 procedure TEheHostTests.TestFrameDfmUndDatenbindung;
 var
