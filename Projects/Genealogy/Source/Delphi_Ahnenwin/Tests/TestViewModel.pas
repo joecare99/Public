@@ -196,6 +196,13 @@ begin
     Farbe := ColorToRGB(Bild.Canvas.Pixels[30, 25]);
     Check(GetRValue(Farbe) > 200, 'JPEG wird in die Personenbox gezeichnet');
     Check(GetGValue(Farbe) < 40, 'JPEG behalt seine Farbe');
+    Bild.Canvas.Brush.Style := bsSolid;
+    Bild.Canvas.Brush.Color := clWhite;
+    Bild.Canvas.FillRect(Rect(0, 0, 200, 100));
+    ZeichneVorfahrenPerson(Bild.Canvas, Raster^, 1, Masse);
+    Farbe := ColorToRGB(Bild.Canvas.Pixels[30, 25]);
+    Check(GetRValue(Farbe) > 200, 'Auch Vorfahrenbilder werden gezeichnet');
+    Check(GetGValue(Farbe) < 40);
     PShortString(PAnsiChar(Raster) + 408 + 322)^ := string(TempDatei) + '-fehlt.jpg';
     Fehler := False;
     try
@@ -252,6 +259,15 @@ begin
     ZeichneNachfahrenPerson(Bild.Canvas, Raster^, 1, Masse);
     CheckEquals(Integer(clWhite), Integer(Bild.Canvas.Pixels[20, 20]),
       'Weibliche Personenbox hat eine abgerundete Ecke');
+    Bild.Canvas.Brush.Style := bsSolid;
+    Bild.Canvas.Brush.Color := clWhite;
+    Bild.Canvas.FillRect(Rect(0, 0, Bild.Width, Bild.Height));
+    PShortString(PAnsiChar(Raster) + 408 + 193)^ := 'X';
+    PAnsiString(PAnsiChar(Raster) + 408 + 72)^ := 'Vorfahre#';
+    ZeichneVorfahrenPerson(Bild.Canvas, Raster^, 1, Masse);
+    CheckEquals('Vorfahre', string(PAnsiString(PAnsiChar(Raster) + 408 + 72)^));
+    CheckEquals(Integer(clWhite), Integer(Bild.Canvas.Pixels[20, 20]),
+      'Vorfahren mit Geschlecht X erhalten historisch keinen Rahmen');
   finally
     PAnsiString(PAnsiChar(Raster) + 408 + 72)^ := '';
     PAnsiString(PAnsiChar(Raster) + 408 + 84)^ := '';

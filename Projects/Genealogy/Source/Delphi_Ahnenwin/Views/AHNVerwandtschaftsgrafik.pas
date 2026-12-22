@@ -2192,16 +2192,13 @@ procedure TForm13.vz1(AValue: TCanvas); //005711D4
   gIntWert136 = plain max of B5. EBP aliases: [ebp-8] = AValue. }
 var
   RasterMasse: TGrafikRasterMasse;
-  row, child, textWeite, textX, rechteX, zaehler2: Integer;
-  slotZeile, slotIndex, q1, q2: Integer;     // [ebp-10] / [ebp-0C]
-  eingabeText, namenText, nameText, vornameText: AnsiString;
+  PersonMasse: TGrafikPersonMasse;
+  row, child, rechteX, zaehler2: Integer;
+  eingabeText, nameText, vornameText: AnsiString;
   sTitle: AnsiString;                  // [ebp-54]
   wasSchon: AnsiString;                // [ebp-20]
   tmpStr: AnsiString;                  // [ebp-0CC]/[ebp-0DC]
   ssID: ShortString;                   // [ebp-0A4]
-  img: TImage;                         // [ebp-24]
-  aRect: TRect;                        // [ebp-35]
-  ratio: Extended;                     // [ebp-0B8]
   extOver: packed record Lo, Hi: Cardinal; W: Word; end; // FloatToStr build-up
   extVal: Extended absolute extOver;   // [esp push block]
 begin
@@ -2319,81 +2316,13 @@ begin
         Round(gChartRasterB[row][1] * gNumWert132) + AValue.Font.Height - 2,
         wasSchon);                                                  //00571BB8-:00
       AValue.Font.Size := Round(gGrafikSkala * 9);                 //00571C05-:1E
-      if (gSuchZaehler = 1) and (ChartBShort(row, 322)^ > ' ') then begin //00571C23-3E (@PStrCmp ' ', jbe skip)
-        img := TImage.Create(Self);                                 //00571C44-4E (AOwner in ECX)
-        tmpStr := ChartBShort(row, 322)^;                           //00571C56-60 (@LStrFromString)
-        img.Picture.LoadFromFile(tmpStr);                           //00571C65-74
-        if img.Picture.Graphic is TJPEGImage then begin             //00571C79-93
-          q1 := img.Picture.Graphic.Height;                         //00571C99-CAA ([ebp-64])
-          ratio := img.Height / q1;                                 //00571CB3-B8 (fdivrp) -> [ebp-0B8]
-          q2 := Round(img.Picture.Graphic.Width * ratio);           //00571CCD-D6
-          img.Width := q2;                                          //00571CE3-:E8 (TControl.SetWidth)
-        end;
-        q1 := Round((gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5); //00571CED-:0D (shl 2, fdiv 5, 64-bit)
-        q2 := Round(img.Width / img.Height
-          * (gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5); //00571D44-77
-        aRect := Rect(Round((gChartRasterB[row][0] + 4) * gNumWert132),   //ALeft  00571DD7-FA
-          Round((gChartRasterB[row][1] + 2) * gNumWert132),               //ATop   00571DB3-D6
-          Round((gChartRasterB[row][0] + q2) * gNumWert132),              //ARight 00571D7C-B2
-          Round((gChartRasterB[row][1] + q1) * gNumWert132));             //ABottom 00571D2F-:3A
-        img.Proportional := True;                                   //00571E01-06 (TImage.SetProportional)
-        AValue.StretchDraw(aRect, img.Picture.Graphic);             //00571E0B-1D
-        img.Free;                                                   //00571E22-25
-      end;
-      slotZeile := 0;                                                 //00571E2A-2C
-      slotIndex := 0;                                                   //00571E2F-31
-      repeat                                                        //00571E34-... (esi := edi here)
-        AValue.Font.Style := [];                                    //00571E36-42 (byte 005723EC = 0)
-        if slotIndex = 0 then                                           //00571E47-5E
-          AValue.Font.Style := [fsBold];                            //00571E4D-59 (byte 005723C8 = 1)
-        if slotIndex = 0 then                                           //00571E5E-62
-          if RightStr(ChartBAnsi(102 * row + 18)^, 1) = '#' then begin //00571E64-8E
-            ChartBAnsi(102 * row + 18)^ := Copy(ChartBAnsi(102 * row + 18)^, 1, Length(ChartBAnsi(102 * row + 18)^) - 1); //00571E90-BC (LStrCopy, len-1)
-            AValue.Font.Style := [fsBold];                          //00571EC1-CD
-          end;
-        if slotIndex = 1 then                                           //00571ED2-D6
-          if RightStr(ChartBAnsi(102 * row + 19)^, 1) = '#' then begin //00571ED8-FD
-            ChartBAnsi(102 * row + 19)^ := Copy(ChartBAnsi(102 * row + 19)^, 1, Length(ChartBAnsi(102 * row + 19)^) - 1); //00571F04-30
-            AValue.Font.Style := [fsBold];                          //00571F35-41
-          end;
-        if slotIndex = 2 then                                           //00571F46-4A
-          if RightStr(ChartBAnsi(102 * row + 20)^, 1) = '#' then begin //00571F4C-71
-            ChartBAnsi(102 * row + 20)^ := Copy(ChartBAnsi(102 * row + 20)^, 1, Length(ChartBAnsi(102 * row + 20)^) - 1); //00571F78-:04
-            AValue.Font.Style := [fsBold];                          //00571FA9-B5
-          end;
-        if slotIndex = 3 then                                           //00571FBA-BE
-          if RightStr(ChartBAnsi(102 * row + 21)^, 1) = '#' then begin //00571FC0-EA
-            ChartBAnsi(102 * row + 21)^ := Copy(ChartBAnsi(102 * row + 21)^, 1, Length(ChartBAnsi(102 * row + 21)^) - 1); //00571FEC-18
-            AValue.Font.Style := [fsBold];                          //0057201D-29
-          end;
-        tmpStr := GrafikSichtbarerName(ChartBAnsi(102 * row + 18 + slotIndex)^);
-        textWeite := AValue.TextWidth(tmpStr); //0057202E-40
-        textX := Round((gIntWert1311 * gNumWert132 - textWeite) / 2);    //00572043-61 (fsubrp) -> [ebp-14]
-        if Pos(#1, ChartBAnsi(102 * row + 18 + slotIndex)^) > 0 then
-          ZeichnePersonenname(AValue,
-            Round(gChartRasterB[row][0] * gNumWert132) + textX,
-            Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
-            ChartBAnsi(102 * row + 18 + slotIndex)^, AValue.Font.Style)
-        else
-          AValue.TextOut(Round(gChartRasterB[row][0] * gNumWert132) + textX,
-            Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
-            Trim(tmpStr));                                                //00572064-D3
-        Inc(slotZeile);                                               //005720D8
-        Inc(slotIndex);                                                 //005720DB
-      until slotIndex = 20;                                             //005720E1-E5 (cmp $14)
-      AValue.Pen.Color := 0;                                        //005720EB-F3
-      AValue.Brush.Style := bsClear;                                //005720F8-:00 (SetStyle dl=1)
-      if ChartBShort(row, 193)^ = 'M' then                          //00572105-1E (@AStrCmp 'M')
-        AValue.Rectangle(Round(gChartRasterB[row][0] * gNumWert132),
-          Round(gChartRasterB[row][1] * gNumWert132),
-          Round((gChartRasterB[row][0] + gIntWert1311) * gNumWert132),
-          Round((gChartRasterB[row][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316) * gNumWert132)); //00572124-B0
-      if ChartBShort(row, 193)^ = 'W' then                          //005721B5-CB (@AStrCmp 'W')
-        AValue.RoundRect(Round(gChartRasterB[row][0] * gNumWert132),
-          Round(gChartRasterB[row][1] * gNumWert132),
-          Round((gChartRasterB[row][0] + gIntWert1311) * gNumWert132),
-          Round((gChartRasterB[row][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316) * gNumWert132), 15, 15); //005721D1-61
-      AValue.Pen.Color := 0;                                        //00572266-6E
+      PersonMasse.BoxBreite := gIntWert1311;
+      PersonMasse.Textzeilen := gIntWert1322;
+      PersonMasse.Zeilenhoehe := gIntWert135;
+      PersonMasse.Einzug := gIntWert1316;
+      PersonMasse.Skala := gNumWert132;
+      PersonMasse.MitBild := gSuchZaehler = 1;
+      ZeichneVorfahrenPerson(AValue, gChartRasterB, row, PersonMasse);
     end;
     Inc(row);                                                       //00572273
   end;
@@ -2412,16 +2341,13 @@ procedure TForm13.vz2(AValue: TCanvas); //00569504
   EBP alias: [ebp-8] = AValue (EDX), [ebp-4] = Self. }
 var
   RasterMasse: TGrafikRasterMasse;
-  row, child, textWeite, textX: Integer;
-  slotZeile, slotIndex, q1, q2: Integer;     // [ebp-10] / [ebp-0C]
-  ratio: Extended;                     // [ebp-0B4]
-  eingabeText, namenText, nameText, vornameText: AnsiString;
+  PersonMasse: TGrafikPersonMasse;
+  row, child, textX: Integer;
+  eingabeText, nameText, vornameText: AnsiString;
   sTitle: AnsiString;                  // [ebp-54]
   wasSchon: AnsiString;                // [ebp-20]
   tmpStr: AnsiString;                  // [ebp-0A4]/[ebp-0DC]
   ssID: ShortString;                   // [ebp-0A0]
-  img: TImage;                         // [ebp-24]
-  aRect: TRect;                        // [ebp-35]
   extOver: packed record Lo, Hi: Cardinal; W: Word; end; // FloatToStr build-up
   extVal: Extended absolute extOver;   // [esp push block]
 begin
@@ -2575,81 +2501,13 @@ begin
         Round(gChartRasterB[row][1] * gNumWert132) + AValue.Font.Height - 2,
         wasSchon);                                                  //0056A10A-52
       AValue.Font.Size := Round(gGrafikSkala * 9);                 //0056A157-70
-      if (gSuchZaehler = 1) and (ChartBShort(row, 322)^ > ' ') then begin //0056A175-:90 (@PStrCmp ' ', jbe skip)
-        img := TImage.Create(Self);                                 //0056A196-:A0 (AOwner in ECX)
-        tmpStr := ChartBShort(row, 322)^;                           //0056A1A8-B7 (@LStrFromString)
-        img.Picture.LoadFromFile(tmpStr);                           //0056A1BD-C6
-        if img.Picture.Graphic is TJPEGImage then begin             //0056A1CB-:E9
-          q1 := img.Picture.Graphic.Height;                         //0056A1EB-1FC ([ebp-64])
-          ratio := img.Height / q1;                                 //0056A208-:0A (fdivrp) -> [ebp-0B4]
-          q2 := Round(img.Picture.Graphic.Width * ratio);           //0056A21D-236
-          img.Width := q2;                                          //0056A23B-:40 (TControl.SetWidth)
-        end;
-        q1 := Round((gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5); //0056A245-:6A (shl 2, fdiv 5, 64-bit)
-        q2 := Round(img.Width / img.Height
-          * (gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5); //0056A29C-A2D5
-        aRect := Rect(Round((gChartRasterB[row][0] + 4) * gNumWert132),   //ALeft  0056A335-59
-          Round((gChartRasterB[row][1] + 2) * gNumWert132),               //ATop   0056A311-34
-          Round((gChartRasterB[row][0] + q2) * gNumWert132),              //ARight 0056A2DC-:10
-          Round((gChartRasterB[row][1] + q1) * gNumWert132));             //ABottom 0056A297-:A0
-        img.Proportional := True;                                   //0056A35F-64 (TImage.SetProportional)
-        AValue.StretchDraw(aRect, img.Picture.Graphic);             //0056A366-7B
-        img.Free;                                                   //0056A380-83
-      end;
-      slotZeile := 0;                                                 //0056A388-8F
-      slotIndex := 0;                                                   //0056A38D-8F
-      repeat                                                        //0056A392-63F
-        AValue.Font.Style := [];                                    //0056A394-:A0 (byte 0056A95C = 0)
-        if slotIndex = 0 then                                           //0056A3A5-BC
-          AValue.Font.Style := [fsBold];                            //0056A3AB-B7 (byte 0056A904 = 1)
-        if slotIndex = 0 then                                           //0056A3BC-C0
-          if RightStr(ChartBAnsi(102 * row + 18)^, 1) = '#' then begin //0056A3C2-EC
-            ChartBAnsi(102 * row + 18)^ := Copy(ChartBAnsi(102 * row + 18)^, 1, Length(ChartBAnsi(102 * row + 18)^) - 1); //0056A3EE-1A (LStrCopy, len-1)
-            AValue.Font.Style := [fsBold];                          //0056A41F-2B
-          end;
-        if slotIndex = 1 then                                           //0056A430-34
-          if RightStr(ChartBAnsi(102 * row + 19)^, 1) = '#' then begin //0056A436-60
-            ChartBAnsi(102 * row + 19)^ := Copy(ChartBAnsi(102 * row + 19)^, 1, Length(ChartBAnsi(102 * row + 19)^) - 1); //0056A462-8E
-            AValue.Font.Style := [fsBold];                          //0056A493-9F
-          end;
-        if slotIndex = 2 then                                           //0056A4A4-A8
-          if RightStr(ChartBAnsi(102 * row + 20)^, 1) = '#' then begin //0056A4AA-D4
-            ChartBAnsi(102 * row + 20)^ := Copy(ChartBAnsi(102 * row + 20)^, 1, Length(ChartBAnsi(102 * row + 20)^) - 1); //0056A4D6-:02
-            AValue.Font.Style := [fsBold];                          //0056A507-13
-          end;
-        if slotIndex = 3 then                                           //0056A518-1C
-          if RightStr(ChartBAnsi(102 * row + 21)^, 1) = '#' then begin //0056A51E-48
-            ChartBAnsi(102 * row + 21)^ := Copy(ChartBAnsi(102 * row + 21)^, 1, Length(ChartBAnsi(102 * row + 21)^) - 1); //0056A54A-76
-            AValue.Font.Style := [fsBold];                          //0056A57B-87
-          end;
-        tmpStr := GrafikSichtbarerName(ChartBAnsi(102 * row + 18 + slotIndex)^);
-        textWeite := AValue.TextWidth(tmpStr); //0056A58C-A1
-        textX := Round((gIntWert1311 * gNumWert132 - textWeite) / 2);    //0056A5A1-BF (fsubrp) -> [ebp-14]
-        if Pos(#1, ChartBAnsi(102 * row + 18 + slotIndex)^) > 0 then
-          ZeichnePersonenname(AValue,
-            Round(gChartRasterB[row][0] * gNumWert132) + textX,
-            Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
-            ChartBAnsi(102 * row + 18 + slotIndex)^, AValue.Font.Style)
-        else
-          AValue.TextOut(Round(gChartRasterB[row][0] * gNumWert132) + textX,
-            Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
-            Trim(tmpStr));                                                //0056A5C2-31
-        Inc(slotZeile);                                               //0056A636
-        Inc(slotIndex);                                                 //0056A639
-      until slotIndex = 20;                                             //0056A63F-43 (cmp $14)
-      AValue.Pen.Color := 0;                                        //0056A649-51
-      AValue.Brush.Style := bsClear;                                //0056A656-5E (SetStyle dl=1)
-      if ChartBShort(row, 193)^ = 'M' then                          //0056A663-7C (@AStrCmp 'M')
-        AValue.Rectangle(Round(gChartRasterB[row][0] * gNumWert132),
-          Round(gChartRasterB[row][1] * gNumWert132),
-          Round((gChartRasterB[row][0] + gIntWert1311) * gNumWert132),
-          Round((gChartRasterB[row][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316) * gNumWert132)); //0056A682-:14
-      if ChartBShort(row, 193)^ = 'W' then                          //0056A719-2F (@AStrCmp 'W')
-        AValue.RoundRect(Round(gChartRasterB[row][0] * gNumWert132),
-          Round(gChartRasterB[row][1] * gNumWert132),
-          Round((gChartRasterB[row][0] + gIntWert1311) * gNumWert132),
-          Round((gChartRasterB[row][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316) * gNumWert132), 15, 15); //0056A735-CB
-      AValue.Pen.Color := 0;                                        //0056A7D0-D8
+      PersonMasse.BoxBreite := gIntWert1311;
+      PersonMasse.Textzeilen := gIntWert1322;
+      PersonMasse.Zeilenhoehe := gIntWert135;
+      PersonMasse.Einzug := gIntWert1316;
+      PersonMasse.Skala := gNumWert132;
+      PersonMasse.MitBild := gSuchZaehler = 1;
+      ZeichneVorfahrenPerson(AValue, gChartRasterB, row, PersonMasse);
     end;
     Inc(row);                                                       //0056A7DD
   end;

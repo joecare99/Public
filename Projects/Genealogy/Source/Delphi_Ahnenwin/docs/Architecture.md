@@ -18,7 +18,7 @@ liegen separat in `Formatierung\AHNVerwandtschaftsFormat.pas`; ihre
 Darstellung und ANSI-Zeichenbehandlung bleiben unveraendert.
 Auch die Namensmarker werden dort formatiert; der Canvas-Zeichner fuer
 Personennamen liegt in `Dienste\AHNGrafikTextZeichner.pas`.
-Die Text-, Rahmen- und Bildausgabe einer Nachfahrenperson erfolgt im
+Die Text-, Rahmen- und Bildausgabe von Vor- und Nachfahren erfolgt im
 formularunabhaengigen Canvas-Adapter `AHNVerwandtschaftsPersonZeichner`.
 Grafik-Personentexte werden aus Records in
 `Models\AHNVerwandtschaftsTextModell.pas` aufbereitet. Die BDE-Abbildung
