@@ -2,12 +2,14 @@ unit AHNPersonenNummern;
 
 interface
 
-uses AHNPersonenDaten;
+uses AHNPersonenDaten, AHNListenFortschrittVertrag;
 
 function DetailsNummernvergabe(AHatReserve: Boolean;
   AReservierteNummer: Integer): TPersonennummerVergabe;
 function EintragNummernvergabe(AHatReserve: Boolean;
   AReservierteNummer: Integer): TPersonennummerVergabe;
+function BerechneAktualisierteID(Aktion: TIDNummernAktion;
+  ALesen: TIDNummernLesen): string;
 
 var
   gIntWert16: Integer;
@@ -15,6 +17,22 @@ var
   gIntWert120: Integer;
 
 implementation
+
+uses SysUtils;
+
+function BerechneAktualisierteID(Aktion: TIDNummernAktion;
+  ALesen: TIDNummernLesen): string;
+begin
+  Result := '';
+  case Aktion of
+    inaErsetzen: Result := ALesen(idfNummer);
+    inaErgaenzen:
+      if Trim(ALesen(idfID)) <> '' then
+        Result := ALesen(idfID) + ' ' + ALesen(idfNummer)
+      else
+        Result := ALesen(idfNummer);
+  end;
+end;
 
 function DetailsNummernvergabe(AHatReserve: Boolean;
   AReservierteNummer: Integer): TPersonennummerVergabe;

@@ -4,11 +4,18 @@ interface
 
 uses
   SysUtils, TestFramework, DB, DBClient, AHNPersonenEntwurfVM, AHNWinModel,
-  AHNPersonenDaten, AHNPersonenNummernVM, AHNPersonenNummern;
+  AHNPersonenDaten, AHNPersonenNummernVM, AHNPersonenNummern,
+  AHNListenFortschrittVertrag;
 
 implementation
 
 type
+  TIDNummernProbe = class
+    ErsteID, ZweiteID, Ablauf: string;
+    IDLesungen: Integer;
+    function Lesen(AFeld: TIDNummernFeld): string;
+  end;
+
   TPersonennummerProbe = class
     Ablauf: string;
     procedure Details(AHatVornamen: Boolean; ARegel: TPersonennummerVergaberegel);
@@ -55,7 +62,48 @@ type
     procedure TestEntwurfLiefertTypisiertePersonendaten;
     procedure TestVornamenNormalisierungUndEntwurf;
     procedure TestPersonennummerVergaberegeln;
+    procedure TestIDNummernRegelnLesenBedingt;
   end;
+
+function TIDNummernProbe.Lesen(AFeld: TIDNummernFeld): string;
+begin
+  if AFeld = idfID then
+  begin
+    Ablauf := Ablauf + 'I';
+    Inc(IDLesungen);
+    if IDLesungen = 1 then Result := ErsteID else Result := ZweiteID;
+  end
+  else
+  begin
+    Ablauf := Ablauf + 'N';
+    Result := '42';
+  end;
+end;
+
+procedure TPersonenEntwurfTests.TestIDNummernRegelnLesenBedingt;
+var
+  Probe: TIDNummernProbe;
+begin
+  Probe := TIDNummernProbe.Create;
+  try
+    CheckEquals('', BerechneAktualisierteID(inaLoeschen, Probe.Lesen));
+    CheckEquals('', Probe.Ablauf);
+    CheckEquals('42', BerechneAktualisierteID(inaErsetzen, Probe.Lesen));
+    CheckEquals('N', Probe.Ablauf);
+    Probe.Ablauf := '';
+    Probe.ErsteID := ' '#9;
+    CheckEquals('42', BerechneAktualisierteID(inaErgaenzen, Probe.Lesen));
+    CheckEquals('IN', Probe.Ablauf);
+    Probe.Ablauf := '';
+    Probe.IDLesungen := 0;
+    Probe.ErsteID := 'ALT';
+    Probe.ZweiteID := 'NEU ';
+    CheckEquals('NEU  42', BerechneAktualisierteID(inaErgaenzen, Probe.Lesen));
+    CheckEquals('IIN', Probe.Ablauf);
+  finally
+    Probe.Free;
+  end;
+end;
 
 procedure TPersonennummerProbe.Details(AHatVornamen: Boolean;
   ARegel: TPersonennummerVergaberegel);

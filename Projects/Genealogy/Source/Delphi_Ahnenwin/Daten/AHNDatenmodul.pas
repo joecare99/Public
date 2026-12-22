@@ -1110,8 +1110,9 @@ type
       const AWert: string);
     procedure AktualisiereListenTabellen(ANamen, AQuellentitel: TListenwertEmpfaenger);
     function BereiteIDAktualisierungVor: Integer;
+    function LeseIDNummernfeld(AFeld: TIDNummernFeld): string;
     procedure AktualisiereIDs(Aktion: TIDNummernAktion;
-      AFortschritt: TListenFortschritt);
+      AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
     procedure StellePersonNachIDAktualisierungWieder(ANummer: Integer);
     procedure LadeAdoptiveltern(APerson: Integer;
       AZeitfilter, AAuswahlBehalten: Boolean;
@@ -5611,11 +5612,23 @@ begin
   tblPersonen.IndexName := '';
 end;
 
+function TDataModule2.LeseIDNummernfeld(AFeld: TIDNummernFeld): string;
+begin
+  case AFeld of
+    idfID: Result := tblPersonenIDNR.AsString;
+    idfNummer: Result := IntToStr(tblPersonenNummer.AsInteger);
+  else
+    Result := '';
+  end;
+end;
+
 procedure TDataModule2.AktualisiereIDs(Aktion: TIDNummernAktion;
-  AFortschritt: TListenFortschritt);
+  AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
 var
   i: Integer;
 begin
+  if not Assigned(ARegel) then
+    raise Exception.Create(DMIDNummernRegelFehlt);
   i := 1;
   tblPersonen.First;
   while not tblPersonen.Eof do
@@ -5624,16 +5637,8 @@ begin
     Inc(i);
     tblPersonen.Edit;
     case Aktion of
-      inaLoeschen:
-        tblPersonenIDNR.AsString := '';
-      inaErsetzen:
-        tblPersonenIDNR.AsString := IntToStr(tblPersonenNummer.AsInteger);
-      inaErgaenzen:
-        if Trim(tblPersonenIDNR.AsString) <> '' then
-          tblPersonenIDNR.AsString := tblPersonenIDNR.AsString + ' ' +
-            IntToStr(tblPersonenNummer.AsInteger)
-        else
-          tblPersonenIDNR.AsString := IntToStr(tblPersonenNummer.AsInteger);
+      inaLoeschen, inaErsetzen, inaErgaenzen:
+        tblPersonenIDNR.AsString := ARegel(Aktion, LeseIDNummernfeld);
     end;
     try
       tblPersonen.Post;

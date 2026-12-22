@@ -5025,7 +5025,8 @@ begin
 
     nummer := DataModule2.BereiteIDAktualisierungVor;
     tabdisab;
-    DataModule2.AktualisiereIDs(inaLoeschen, ZeigeListenfortschritt);
+    DataModule2.AktualisiereIDs(inaLoeschen, ZeigeListenfortschritt,
+      BerechneAktualisierteID);
 
     BearbeitenFrame.lblWert18.Visible := False;
     BearbeitenFrame.lblWert19.Visible := False;
@@ -5079,7 +5080,8 @@ begin
 
     nummer := DataModule2.BereiteIDAktualisierungVor;
     tabdisab;
-    DataModule2.AktualisiereIDs(aktion, ZeigeListenfortschritt);
+    DataModule2.AktualisiereIDs(aktion, ZeigeListenfortschritt,
+      BerechneAktualisierteID);
 
     BearbeitenFrame.lblWert18.Visible := False;
     BearbeitenFrame.lblWert19.Visible := False;

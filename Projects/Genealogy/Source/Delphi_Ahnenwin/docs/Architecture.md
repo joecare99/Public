@@ -81,6 +81,9 @@ Auch die Ehefelder und der Partnertext werden dort formatiert; die bedingte
 Partnersuche sowie die Cursorbewegung bleiben im Datenmodul.
 Den Excel-Ausgabelauf steuert `AHNExcelExport` ueber den lesenden
 `TExcelDatenzugriff`; das Datenmodul positioniert nur die Tabellen.
+Die ID-Ersetzen-/Ergaenzen-Regeln liegen in `AHNPersonenNummern`. Der
+feldweise Vertrag bewahrt die bedingten und wiederholten Feldlesungen nach
+`Edit`; Tabellenlauf und `Post` bleiben im Datenmodul.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,

@@ -3474,7 +3474,8 @@ begin
 
       Fortschritt.VorEdit := True;
       Nummer := DataModule2.BereiteIDAktualisierungVor;
-      DataModule2.AktualisiereIDs(inaErgaenzen, Fortschritt.Melden);
+      DataModule2.AktualisiereIDs(inaErgaenzen, Fortschritt.Melden,
+        BerechneAktualisierteID);
       CheckEquals(Alt.Count, Fortschritt.Anzahl);
       Check(Fortschritt.VorEdit, 'Fortschritt vor dem Editieren');
       DataModule2.StellePersonNachIDAktualisierungWieder(Nummer);
@@ -3484,11 +3485,11 @@ begin
       CheckEquals('ALT ' + IntToStr(Integer(Alt.Objects[0])),
         DataModule2.tblPersonenIDNR.AsString);
 
-      DataModule2.AktualisiereIDs(inaErsetzen, nil);
+      DataModule2.AktualisiereIDs(inaErsetzen, nil, BerechneAktualisierteID);
       DataModule2.tblPersonen.FindKey([Integer(Alt.Objects[0])]);
       CheckEquals(IntToStr(Integer(Alt.Objects[0])),
         DataModule2.tblPersonenIDNR.AsString);
-      DataModule2.AktualisiereIDs(inaLoeschen, nil);
+      DataModule2.AktualisiereIDs(inaLoeschen, nil, BerechneAktualisierteID);
       DataModule2.tblPersonen.FindKey([Integer(Alt.Objects[0])]);
       CheckEquals('', DataModule2.tblPersonenIDNR.AsString);
     finally
