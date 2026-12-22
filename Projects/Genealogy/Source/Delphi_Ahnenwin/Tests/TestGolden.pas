@@ -190,9 +190,11 @@ type
     procedure Vorbereiten;
     function Kommentar: TStrings;
   end;
+  EEheSpiegelTestFehler = class(Exception);
   TEheSpiegelTest = class
     Aufrufe: Integer;
     procedure Lesen(out AWerte: TEheSpiegelwerte);
+    procedure StoppePost(DataSet: TDataSet);
   end;
   TPartnersucheTest = class
     Anzahl: Integer;
@@ -360,6 +362,11 @@ end;
 procedure TSicherungsKommentarTest.Fortschritt(AWert: Integer);
 begin
   Fortschritte := Fortschritte + IntToStr(AWert) + ';';
+end;
+
+procedure TEheSpiegelTest.StoppePost(DataSet: TDataSet);
+begin
+  raise EEheSpiegelTestFehler.Create('Postfehler');
 end;
 
 procedure TEheSpiegelTest.Lesen(out AWerte: TEheSpiegelwerte);
@@ -4185,7 +4192,8 @@ var
   plausErgebnis: TPlausibilitaetsErgebnis;
   verwandtschaftsKette: TVerwandtschaftsKette;
   verwandtenErgebnis: TVerwandtenErgebnis;
-  altVorOeffnen, altWeitereOeffnen, altNummernOeffnen: TDataSetNotifyEvent;
+  altVorOeffnen, altWeitereOeffnen, altNummernOeffnen,
+    altEhePost: TDataSetNotifyEvent;
   ausgabeText: TextFile;
   exportText: TStringList;
   alterSpeicherDialog, testSpeicherDialog: TSaveDialog;
@@ -4205,7 +4213,7 @@ var
     hausGefiltert6, partner6Offen, partner7Offen, partnerEheOffen,
     partner6Gefiltert, partner7Gefiltert, loeschTestFreigegeben,
     partner5Offen, partner5Gefiltert, eltern2Offen, eltern6Offen,
-    adoptionOffen, person7Offen, adoptionAngelegt: Boolean;
+    adoptionOffen, person7Offen, adoptionAngelegt, eheFehler: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -5153,8 +5161,36 @@ begin
       Check(not FindeTestverbindung(Basis + 1, 0), 'Ungueltige Ehezeile entfernt');
       Check(not FindeTestverbindung(Basis + 1, Basis + 5));
       Check(not FindeTestverbindung(Basis + 5, Basis + 1));
+      altEhePost := DataModule2.tblEhen.AfterPost;
+      try
+        DataModule2.tblEhen.AfterPost := eheSpiegel.StoppePost;
+        eheFehler := False;
+        try
+          DataModule2.SpeichereDetailsEhe(Basis + 5, eheSpiegel.Lesen);
+        except
+          on EEheSpiegelTestFehler do eheFehler := True;
+        end;
+        Check(eheFehler, 'Fehler nach dem ersten Post wird gemeldet');
+        Check(DataModule2.tblEhen.State = dsInsert,
+          'Details-Eingabe nach Rollback erhalten');
+        CheckEquals(Basis + 5, DataModule2.tblEhenEpnum.AsInteger);
+      finally
+        DataModule2.tblEhen.AfterPost := altEhePost;
+        if DataModule2.tblEhen.State in [dsEdit, dsInsert] then
+          DataModule2.tblEhen.Cancel;
+      end;
+      Check(not FindeTestverbindung(Basis + 1, Basis + 5),
+        'Hinverbindung nach Fehler zurueckgerollt');
+      Check(not FindeTestverbindung(Basis + 5, Basis + 1),
+        'Rueckverbindung nach Fehler nicht angelegt');
+      DataModule2.tblEhen.Append;
+      DataModule2.tblEhenNummer.AsInteger := Basis + 1;
+      DataModule2.tblEhenEpnum.AsInteger := 0;
+      DataModule2.tblEhen.Post;
       DataModule2.SpeichereDetailsEhe(Basis + 5, eheSpiegel.Lesen);
-      CheckEquals(2, eheSpiegel.Aufrufe, 'Werte je Ehezeile lesen');
+      CheckEquals(2, eheSpiegel.Aufrufe, 'Werte einmal pro Speicherversuch lesen');
+      Check(FindeTestverbindung(Basis + 1, 0),
+        'Unbeteiligte ungueltige Zeile wird bei Partneranlage nicht geloescht');
       for i := 1 to 2 do
       begin
         if i = 1 then
@@ -5180,6 +5216,17 @@ begin
         CheckEquals('SQ', DataModule2.tblEhen4Saqu.AsString);
         CheckEquals('TQ', DataModule2.tblEhen4Schqu.AsString);
       end;
+      eheFehler := False;
+      try
+        DataModule2.SpeichereDetailsEhe(Basis + 5, eheSpiegel.Lesen);
+      except
+        on E: Exception do eheFehler := True;
+      end;
+      Check(eheFehler, 'Doppelte Partneranlage wird abgelehnt');
+      Check(DataModule2.tblEhen.State = dsInsert, 'Eingabe bleibt erhalten');
+      DataModule2.tblEhen.Cancel;
+      Check(FindeTestverbindung(Basis + 1, Basis + 5));
+      Check(FindeTestverbindung(Basis + 5, Basis + 1));
     finally
       if DataModule2.tblEhen.State in [dsEdit, dsInsert] then DataModule2.tblEhen.Cancel;
       if FindeTestverbindung(Basis + 1, 0) then DataModule2.tblEhen4.Delete;

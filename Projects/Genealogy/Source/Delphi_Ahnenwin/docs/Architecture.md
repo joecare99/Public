@@ -507,6 +507,8 @@ Auch eine unabhaengige `TTable` verwendet dabei ihre eigene Datenbank und
 Session; eine andere positionierte globale Ehetabelle wird nicht verwendet.
 Ein fehlender Ruecksatz wird angelegt, mehrdeutige Paare werden abgewiesen.
 Andere Dataset-Typen werden wie bisher nur gepostet und nicht gespiegelt.
+Auch die Partneranlage aus dem Details-Tab liest die Eingabewerte einmal und
+nutzt diese Spiegeltransaktion statt zwei unabhaengiger Schreibvorgaenge.
 Das Entfernen einer Partnerverbindung loescht alle Datensaetze dieses Paars
 in beiden Richtungen transaktional, ohne die Person zu wechseln; andere Paare
 bleiben erhalten. Die Bestaetigung bleibt im Hauptfenster.

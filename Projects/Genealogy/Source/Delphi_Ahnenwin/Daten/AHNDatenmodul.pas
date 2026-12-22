@@ -7078,50 +7078,38 @@ procedure TDataModule2.SpeichereDetailsEhe(APartner: Integer;
   ALesen: TEheSpiegelwerteLesen);
 var
   Werte: TEheSpiegelwerte;
-
-  procedure SchreibeEhe(ARueckseite: Boolean);
-  begin
-    tblEhen.Append;
-    if ARueckseite then
-    begin
-      tblEhenNummer.AsInteger := tblPersonenNummer.AsInteger;
-      tblEhenEpnum.AsInteger := APartner;
-    end
-    else
-    begin
-      tblEhenNummer.AsInteger := APartner;
-      tblEhenEpnum.AsInteger := tblPersonenNummer.AsInteger;
-    end;
-    ALesen(Werte);
-    tblEhenVerbind.AsString := Werte.Verbindung;
-    tblEhenHtag.AsString := Werte.HTag;
-    tblEhenHmonat.AsString := Werte.HMonat;
-    tblEhenHjahr.AsString := Werte.HJahr;
-    tblEhenHort.AsString := Werte.HOrt;
-    tblEhenTrauz.AsString := Werte.HTrauzeugen;
-    tblEhenSatag.AsString := Werte.SaTag;
-    tblEhenSamonat.AsString := Werte.SaMonat;
-    tblEhenSajahr.AsString := Werte.SaJahr;
-    tblEhenSaort.AsString := Werte.SaOrt;
-    tblEhenSatrauz.AsString := Werte.SaTrauzeugen;
-    tblEhenSchtag.AsString := Werte.SchTag;
-    tblEhenSchmonat.AsString := Werte.SchMonat;
-    tblEhenSchjahr.AsString := Werte.SchJahr;
-    tblEhenSchort.AsString := Werte.SchOrt;
-    tblEhenHqu.AsString := Werte.HQuelle;
-    tblEhenSaqu.AsString := Werte.SaQuelle;
-    tblEhenSchqu.AsString := Werte.SchQuelle;
-    tblEhen.Post;
-  end;
 begin
-  if tblEhen.RecordCount > 0 then
-    if (tblEhenNummer.AsInteger = 0) or (tblEhenEpnum.AsInteger = 0) then
-      tblEhen.Delete;
-  if (APartner > 0) and (tblPersonenNummer.AsInteger > 0) then
+  if APartner <= 0 then
   begin
-    SchreibeEhe(False);
-    SchreibeEhe(True);
+    if tblEhen.RecordCount > 0 then
+      if (tblEhenNummer.AsInteger = 0) or (tblEhenEpnum.AsInteger = 0) then
+        tblEhen.Delete;
+    Exit;
   end;
+  if tblPersonenNummer.AsInteger <= 0 then Exit;
+  ALesen(Werte);
+  tblEhen.Append;
+  tblEhenNummer.AsInteger := tblPersonenNummer.AsInteger;
+  tblEhenEpnum.AsInteger := APartner;
+  tblEhenVerbind.AsString := Werte.Verbindung;
+  tblEhenHtag.AsString := Werte.HTag;
+  tblEhenHmonat.AsString := Werte.HMonat;
+  tblEhenHjahr.AsString := Werte.HJahr;
+  tblEhenHort.AsString := Werte.HOrt;
+  tblEhenTrauz.AsString := Werte.HTrauzeugen;
+  tblEhenSatag.AsString := Werte.SaTag;
+  tblEhenSamonat.AsString := Werte.SaMonat;
+  tblEhenSajahr.AsString := Werte.SaJahr;
+  tblEhenSaort.AsString := Werte.SaOrt;
+  tblEhenSatrauz.AsString := Werte.SaTrauzeugen;
+  tblEhenSchtag.AsString := Werte.SchTag;
+  tblEhenSchmonat.AsString := Werte.SchMonat;
+  tblEhenSchjahr.AsString := Werte.SchJahr;
+  tblEhenSchort.AsString := Werte.SchOrt;
+  tblEhenHqu.AsString := Werte.HQuelle;
+  tblEhenSaqu.AsString := Werte.SaQuelle;
+  tblEhenSchqu.AsString := Werte.SchQuelle;
+  SpeichereEheFallsNoetig(tblEhen);
 end;
 
 procedure TDataModule2.UebernehmeDetailsElternteil(AKind, AElternteil: Integer;
