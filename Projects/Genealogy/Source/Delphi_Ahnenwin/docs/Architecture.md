@@ -32,6 +32,8 @@ Positionieren eines ausgewaehlten Ortes bleibt bei dessen bisherigem Index.
 Quellenbearbeitung und transaktionale Umbenennung samt Personen- und
 Eheverweisen liegen im Datenmodul. Das Dialogformular aktualisiert nach
 erfolgreichem Speichern nur die Auswahlfelder der Oberflaeche.
+Die FOKO-Bearbeitung uebergibt Sortierung, Loeschung und die Pruefung
+fehlender Postleitzahlen an das Datenmodul; Indexnamen bleiben Schemawerte.
 Auch die Umbenennung von Berufen und Hofnamen verwendet das Datenmodul:
 Listenindex, vorhandene Zielwerte, leere Werte und die Aktualisierung der
 Personentabellen bleiben erhalten; bei Scanfehlern werden Controls wieder

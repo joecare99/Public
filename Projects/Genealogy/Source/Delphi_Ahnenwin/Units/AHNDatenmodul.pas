@@ -17,7 +17,7 @@ uses
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
-  AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten;
+  AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -1093,6 +1093,9 @@ type
     procedure LeseOrtsliste(AWerte: TStrings);
     procedure LeseQuellenliste(AWerte: TStrings);
     procedure PositioniereListenort(const AOrt: string);
+    function ZaehleFokoOhnePLZ: Integer;
+    procedure SortiereFokoListe(ASortierung: TFokoSortierung);
+    procedure LoescheFokoZeile;
     function OeffneQuellenbearbeitung(const ATitel: string): Boolean;
     procedure VerwerfeQuellenbearbeitung;
     function LeseQuellenbearbeitungTitel: string;
@@ -5036,6 +5039,40 @@ end;
 procedure TDataModule2.PositioniereListenort(const AOrt: string);
 begin
   tblOrte.FindKey([AOrt]);
+end;
+
+function TDataModule2.ZaehleFokoOhnePLZ: Integer;
+begin
+  Result := 0;
+  tblFokoMitglieder.DisableControls;
+  try
+    tblFokoMitglieder.First;
+    while not tblFokoMitglieder.Eof do
+    begin
+      if Trim(tblFokoMitgliederPLZ_KZ.AsString) = '' then Inc(Result);
+      tblFokoMitglieder.Next;
+    end;
+  finally
+    try
+      tblFokoMitglieder.First;
+    finally
+      tblFokoMitglieder.EnableControls;
+    end;
+  end;
+end;
+
+procedure TDataModule2.SortiereFokoListe(ASortierung: TFokoSortierung);
+begin
+  case ASortierung of
+    fsName: tblFokoMitglieder.IndexName := DSIndexFokoName;
+    fsOrt: tblFokoMitglieder.IndexName := DSIndexFokoOrt;
+  end;
+  tblFokoMitglieder.First;
+end;
+
+procedure TDataModule2.LoescheFokoZeile;
+begin
+  tblFokoMitglieder.Delete;
 end;
 
 function TDataModule2.OeffneQuellenbearbeitung(const ATitel: string): Boolean;

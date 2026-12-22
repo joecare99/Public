@@ -22,6 +22,7 @@ type
     procedure TestGedcomPaarpruefung;
     procedure TestTemporaereKinderTabellen;
     procedure TestOrtsUndQuellenlistenDaten;
+    procedure TestFokoListenoperationen;
     procedure TestGoldenByteGleich;
     procedure TestDatenmanifest;
     procedure TestFrischeTestordnerUndManifest;
@@ -69,7 +70,7 @@ uses
   AHNExcelExport, AHNFamilienblattHTML, AHNFamilienblattVertrag, AHNAdressenExport, AHNAdressenVertrag,
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
-  AHNGedcomExportVertrag, AHNEheDaten, AHNPersonenDaten,
+  AHNGedcomExportVertrag, AHNEheDaten, AHNPersonenDaten, AHNFokoDaten,
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag,
@@ -526,6 +527,51 @@ begin
     CheckEquals('Zweite Quelle', Werte[1]);
   finally
     Werte.Free;
+    Daten.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestFokoListenoperationen;
+var
+  Daten: TDataModule2;
+  Ordner: string;
+
+  procedure Eintrag(const AName, AOrt, APLZ: string);
+  begin
+    Daten.tblFokoMitglieder.Append;
+    Daten.tblFokoMitgliederNAME.AsString := AName;
+    Daten.tblFokoMitgliederORT.AsString := AOrt;
+    Daten.tblFokoMitgliederPLZ_KZ.AsString := APLZ;
+    Daten.tblFokoMitglieder.Post;
+  end;
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'fokoliste_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  Daten := TDataModule2.Create(nil);
+  try
+    Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    Daten.tblFokoMitglieder.EmptyTable;
+    Daten.tblFokoMitglieder.Open;
+    Eintrag('Zander', 'Aachen', '52000');
+    Eintrag('Adler', 'Zwickau', '');
+    Daten.SortiereFokoListe(fsName);
+    CheckEquals('nam', Daten.tblFokoMitglieder.IndexName);
+    CheckEquals('Adler', Daten.tblFokoMitgliederNAME.AsString);
+    CheckEquals(1, Daten.ZaehleFokoOhnePLZ);
+    Check(not Daten.tblFokoMitglieder.ControlsDisabled);
+    CheckEquals('Adler', Daten.tblFokoMitgliederNAME.AsString);
+    Daten.SortiereFokoListe(fsOrt);
+    CheckEquals('ort', Daten.tblFokoMitglieder.IndexName);
+    CheckEquals('Aachen', Daten.tblFokoMitgliederORT.AsString);
+    Daten.tblFokoMitglieder.Last;
+    Daten.SortiereFokoListe(fsUnveraendert);
+    CheckEquals('ort', Daten.tblFokoMitglieder.IndexName);
+    CheckEquals('Aachen', Daten.tblFokoMitgliederORT.AsString);
+    Daten.LoescheFokoZeile;
+    CheckEquals(1, Daten.tblFokoMitglieder.RecordCount);
+    CheckEquals(1, Daten.ZaehleFokoOhnePLZ);
+  finally
     Daten.Free;
   end;
 end;

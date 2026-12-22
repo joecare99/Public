@@ -40,7 +40,7 @@ implementation
 
 {$R ..\Forms\FokoBearbeiten.DFM}
 
-uses AHNDruckvorschau, AHNGlobals;
+uses AHNDruckvorschau, AHNGlobals, AHNFokoDaten;
 
 { The method bodies of this unit are reconstructed from the IDR
   listings, method by method. The bodies that are still missing are
@@ -117,22 +117,9 @@ begin
 end;
 
 procedure TForm21.sbtFertigClick(Sender: TObject);
-var
-  i: Integer;
 begin
   { Die Sätze ohne PLZ_KZ zählen. }
-  DataModule2.tblFokoMitglieder.DisableControls;
-  DataModule2.tblFokoMitglieder.First;
-  i := 0;
-  while not DataModule2.tblFokoMitglieder.Eof do
-  begin
-    if Trim(DataModule2.tblFokoMitgliederPLZ_KZ.AsString) = '' then
-      Inc(i);
-    DataModule2.tblFokoMitglieder.Next;
-  end;
-  DataModule2.tblFokoMitglieder.First;
-  DataModule2.tblFokoMitglieder.EnableControls;
-  if i > 0 then
+  if DataModule2.ZaehleFokoOhnePLZ > 0 then
   begin
     if MessageDlg('Es fehlen noch PLZs. Weiter editieren ?', mtConfirmation, [mbYes, mbNo], 0) = mrNo then
       ModalResult := mrCancel;
@@ -142,20 +129,23 @@ begin
 end;
 
 procedure TForm21.dbgFokoTitleClick(Sender: TObject; Column: TColumn);
+var
+  Sortierung: TFokoSortierung;
 begin
   { Index nach dem angeklickten Spaltentitel setzen. }
+  Sortierung := fsUnveraendert;
   if Column.Title.Caption = 'NAME' then
-    DataModule2.tblFokoMitglieder.IndexName := 'nam';
+    Sortierung := fsName;
   if Column.Title.Caption = 'ORT' then
-    DataModule2.tblFokoMitglieder.IndexName := 'ort';
-  DataModule2.tblFokoMitglieder.First;
+    Sortierung := fsOrt;
+  DataModule2.SortiereFokoListe(Sortierung);
   Refresh;
 end;
 
 procedure TForm21.mnuZeileLoeschenClick(Sender: TObject);
 begin
   if MessageDlg('Diese Zeile l' + #246 + 'schen ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
-    DataModule2.tblFokoMitglieder.Delete;
+    DataModule2.LoescheFokoZeile;
 end;
 
 

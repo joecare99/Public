@@ -18,6 +18,8 @@ const
   DSIndexRegister = 'namort';
   DSIndexQuelle = 'qu';
   DSIndexBeruf = 'ber';
+  DSIndexFokoName = 'nam';
+  DSIndexFokoOrt = 'ort';
   DSIndexEheNm = 'nm';
   DSIndexAusgabeAlphabetisch = 'Valf';
   DSIndexAlphabetListeName = 'namvg';
