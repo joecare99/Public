@@ -1092,6 +1092,7 @@ type
     procedure LeseHofnamenliste(AWerte: TStrings);
     procedure LeseOrtsliste(AWerte: TStrings);
     procedure LeseQuellenliste(AWerte: TStrings);
+    procedure LeseOFBAuswahllisten(ANamen, AOrte, AHofnamen: TStrings);
     procedure PositioniereListenort(const AOrt: string);
     function ZaehleFokoOhnePLZ: Integer;
     procedure SortiereFokoListe(ASortierung: TFokoSortierung);
@@ -5034,6 +5035,35 @@ begin
   begin
     AWerte.Add(tblGedcomQuellenTitelTitel.AsString);
     tblGedcomQuellenTitel.Next;
+  end;
+end;
+
+procedure TDataModule2.LeseOFBAuswahllisten(ANamen, AOrte,
+  AHofnamen: TStrings);
+begin
+  tblNachnamen.Open;
+  tblNachnamen.First;
+  while not tblNachnamen.Eof do
+  begin
+    if tblNachnamenName.AsString <> '' then
+      ANamen.Add(tblNachnamenName.AsString);
+    tblNachnamen.Next;
+  end;
+  tblOrte.Open;
+  tblOrte.First;
+  while not tblOrte.Eof do
+  begin
+    if tblOrteOrt.AsString <> '' then
+      AOrte.Add(tblOrteOrt.AsString);
+    tblOrte.Next;
+  end;
+  tblHofnamen.Open;
+  tblHofnamen.First;
+  while not tblHofnamen.Eof do
+  begin
+    if tblHofnamenHofname.AsString <> '' then
+      AHofnamen.Add(tblHofnamenHofname.AsString);
+    tblHofnamen.Next;
   end;
 end;
 

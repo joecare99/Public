@@ -29,6 +29,8 @@ Control-Sperre auch bei Fehlern wieder her. Das Ergaenzen eines leeren
 Nachnamens bleibt mit den bisherigen Tabellenoperationen im Datenmodul.
 Orts- und Quellenlisten erhalten ihre Werte ebenfalls vom Datenmodul; das
 Positionieren eines ausgewaehlten Ortes bleibt bei dessen bisherigem Index.
+Auch die OFB-Auswahl erhaelt Namen, Orte und Hofnamen aus dem Datenmodul,
+ohne die vorhandenen Tabellenindizes umzuschalten.
 Quellenbearbeitung und transaktionale Umbenennung samt Personen- und
 Eheverweisen liegen im Datenmodul. Das Dialogformular aktualisiert nach
 erfolgreichem Speichern nur die Auswahlfelder der Oberflaeche.

@@ -310,64 +310,14 @@ end;
 
 procedure TForm24.listanz;
 begin
-  //0055EC64: Alle sechs Listen werden geleert und aus drei Tabellen neu
-  //befuellt: Table12 (Namen) -> ListBox1, Table13 (Orte) -> ListBox2,
-  //Table37 (Hofnamen) -> ListBox5; leere Feldwerte bleiben draussen.
-  //0055EC79: Exception-Frame (Handler 55EE52 -> jmp @HandleFinally,
-  //Resume 55EE59); das Original hatte hier keinen Quelltext-try.
-  try
-    //0055EC87-55ECDA: ListBox1..6 leeren (vtbl+0D4 = Clear).
-    lstWert1.Clear;
-    lstWert2.Clear;
-    lstWert3.Clear;
-    lstWert4.Clear;
-    lstWert5.Clear;
-    lstWert6.Clear;
-
-    //0055ECDB-55ED4D: Schleife ueber Table12, fuellt ListBox1.
-    DataModule2.tblNachnamen.Open;                               //0055ECDB
-    DataModule2.tblNachnamen.First;                              //0055ECE8
-    //0055ECF5: jmp zum Schleifen-Test 0055ED3E-55ED4D (FEOF).
-    while not DataModule2.tblNachnamen.EOF do
-    begin
-      //0055ECF7-55ED0B: AsString frisch holen, leer -> jbe 55ED31
-      //ueberspringt das Add; der Einfueg-Aufruf holt den Wert ein zweites
-      //Mal (zwei GetAsString-Temps [ebp-4]/[ebp-8]).
-      if DataModule2.tblNachnamenName.AsString <> '' then       //0055ECF7-55ED0B
-        lstWert1.Items.Add(DataModule2.tblNachnamenName.AsString); //0055ED0D-55ED30
-      DataModule2.tblNachnamen.Next;                             //0055ED31
-    end;
-
-    //0055ED4F-55EDC1: Schleife ueber Table13, fuellt ListBox2.
-    DataModule2.tblOrte.Open;                               //0055ED4F
-    DataModule2.tblOrte.First;                              //0055ED5C
-    //0055ED69: jmp zum Schleifen-Test 0055EDB2-55EDC1 (FEOF).
-    while not DataModule2.tblOrte.EOF do
-    begin
-      if DataModule2.tblOrteOrt.AsString <> '' then        //0055ED6B-55ED7F
-        lstWert2.Items.Add(DataModule2.tblOrteOrt.AsString); //0055ED81-55EDA4
-      DataModule2.tblOrte.Next;                             //0055EDA5
-    end;
-
-    //0055EDC3-55EE35: Schleife ueber Table37, fuellt ListBox5.
-    DataModule2.tblHofnamen.Open;                               //0055EDC3
-    DataModule2.tblHofnamen.First;                              //0055EDD0
-    //0055EDDD: jmp zum Schleifen-Test 0055EE26-55EE35 (FEOF).
-    while not DataModule2.tblHofnamen.EOF do
-    begin
-      if DataModule2.tblHofnamenHofname.AsString <> '' then    //0055EDDF-55EDF3
-        lstWert5.Items.Add(DataModule2.tblHofnamenHofname.AsString); //0055EDF5-55EE18
-      DataModule2.tblHofnamen.Next;                             //0055EE19
-    end;
-  finally
-    //0055EE37-55EE43: Frame abbauen (xor eax / pop edx / pop ecx /
-    //pop ecx / mov fs:[eax],edx), Resume-Adresse push 55EE59. Der
-    //Finally-Koerper enthaelt ausschliesslich die compilergenerierte
-    //Raeumung der sechs verwalteten AsString-Temps
-    //(@LStrArrayClr([ebp-18],6), 0055EE44-55EE51); Exception-Pfad
-    //55EE52 -> @HandleFinally -> jmp 55EE44 ueber denselben Block.
-    //Epilog 0055EE59-55EE5F (pop esi / pop ebx / mov esp,ebp / pop ebp).
-  end;
+  lstWert1.Clear;
+  lstWert2.Clear;
+  lstWert3.Clear;
+  lstWert4.Clear;
+  lstWert5.Clear;
+  lstWert6.Clear;
+  DataModule2.LeseOFBAuswahllisten(lstWert1.Items, lstWert2.Items,
+    lstWert5.Items);
 end;
 
 procedure TForm24.lstWert1DblClick(Sender: TObject);

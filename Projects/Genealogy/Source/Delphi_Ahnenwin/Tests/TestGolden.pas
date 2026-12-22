@@ -498,13 +498,15 @@ procedure TGoldenTests.TestOrtsUndQuellenlistenDaten;
 var
   Daten: TDataModule2;
   Ordner: string;
-  Werte: TStringList;
+  Werte, Namen, Hoefe: TStringList;
 begin
   Ordner := NeuerGoldenOrdner(ExtractFilePath(
     ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'ortsquellen_');
   Check(FixtureKopieren(FixturePfad, Ordner));
   Daten := TDataModule2.Create(nil);
   Werte := TStringList.Create;
+  Namen := TStringList.Create;
+  Hoefe := TStringList.Create;
   try
     Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
     Daten.tblOrte.EmptyTable;
@@ -523,6 +525,36 @@ begin
     CheckEquals('Zwickau', Werte[1]);
     Daten.PositioniereListenort('Zwickau');
     CheckEquals('Zwickau', Daten.tblOrteOrt.AsString);
+    Daten.tblNachnamen.EmptyTable;
+    Daten.tblNachnamen.Open;
+    Daten.tblNachnamen.Append;
+    Daten.tblNachnamenName.AsString := ' ';
+    Daten.tblNachnamen.Post;
+    Daten.tblNachnamen.Append;
+    Daten.tblNachnamenName.AsString := 'Meier';
+    Daten.tblNachnamen.Post;
+    Daten.tblHofnamen.EmptyTable;
+    Daten.tblHofnamen.Open;
+    Daten.tblHofnamen.Append;
+    Daten.tblHofnamenHofname.AsString := 'Hof';
+    Daten.tblHofnamen.Post;
+    Daten.tblNachnamen.Close;
+    Daten.tblHofnamen.Close;
+    Werte.Clear;
+    Daten.LeseOFBAuswahllisten(Namen, Werte, Hoefe);
+    Check(Daten.tblNachnamen.Active);
+    Check(Daten.tblOrte.Active);
+    Check(Daten.tblHofnamen.Active);
+    Check(Daten.tblNachnamen.Eof);
+    Check(Daten.tblOrte.Eof);
+    Check(Daten.tblHofnamen.Eof);
+    CheckEquals('ort_', Daten.tblOrte.IndexName);
+    CheckEquals(1, Namen.Count);
+    CheckEquals('Meier', Namen[0]);
+    CheckEquals(2, Werte.Count);
+    CheckEquals('Aachen', Werte[0]);
+    CheckEquals(1, Hoefe.Count);
+    CheckEquals('Hof', Hoefe[0]);
     Werte.Clear;
     Daten.tblGedcomQuellenTitel.Open;
     Daten.tblGedcomQuellenTitel.Append;
@@ -537,6 +569,8 @@ begin
     CheckEquals('A Quelle', Werte[0]);
     CheckEquals('Zweite Quelle', Werte[1]);
   finally
+    Hoefe.Free;
+    Namen.Free;
     Werte.Free;
     Daten.Free;
   end;
