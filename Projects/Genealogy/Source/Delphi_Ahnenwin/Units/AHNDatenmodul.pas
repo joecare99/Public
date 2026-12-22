@@ -1239,7 +1239,7 @@ implementation
 uses AHNPersonenNummern, AHNVirtuelleFelder, AHNAdoptionDatenzugriff, StrUtils,
   AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
-  AHNZeichenHelfer;
+  AHNZeichenHelfer, AHNSicherungFormat;
 
 {$R ..\Forms\Datenmodul.DFM}
 
@@ -2021,12 +2021,12 @@ begin
   alterWert := 0;
   zeile := '';
       // Personensaetze
-      while zeile <> 'mrg' do
+      while zeile <> SicherungEhen do
       begin
         Inc(laufNummer);
         AFortschritt(laufNummer);
         ReadLn(ADatei, zeile);
-        if Trim(zeile) = 'mrg' then Break;
+        if Trim(zeile) = SicherungEhen then Break;
         if laufNummer = 1 then tblPersonen.Edit
         else tblPersonen.Append;
 
@@ -2178,9 +2178,9 @@ begin
         AFortschritt(laufNummer);
         ReadLn(ADatei, zeile);
         if Eof(ADatei) then Break;
-        if Pos('adop', zeile) > 0 then Break;
-        if Pos('ortv', zeile) > 0 then Break;
-        if Pos('quellv', zeile) > 0 then Break;
+        if Pos(SicherungAdoptionen, zeile) > 0 then Break;
+        if Pos(SicherungOrte, zeile) > 0 then Break;
+        if Pos(SicherungQuellen, zeile) > 0 then Break;
         tblEhen.Append;
         tblEhenNummer.AsInteger := StrToInt(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
         zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
@@ -2231,11 +2231,12 @@ begin
       trennzeichen := #$0F;
 
       // Adoptionen (adop)
-      if Trim(zeile) = 'adop' then
+      if Trim(zeile) = SicherungAdoptionen then
       begin
         tblAdoptionen.Open;
         ReadLn(ADatei, zeile);
-        while (Trim(zeile) <> 'ortv') and (Trim(zeile) <> 'quellv') do
+        while (Trim(zeile) <> SicherungOrte) and
+          (Trim(zeile) <> SicherungQuellen) do
         begin
           Inc(laufNummer);
           AFortschritt(laufNummer);
@@ -2252,13 +2253,13 @@ begin
       end;
 
       // Orte (ortv)
-      if Trim(zeile) = 'ortv' then
+      if Trim(zeile) = SicherungOrte then
       begin
         tblOrte.Open;
         tblOrte.IndexName := DSIndexOrt;
         ReadLn(ADatei, zeile);
         ReadLn(ADatei, zeile);
-        while Trim(zeile) <> 'quellv' do
+        while Trim(zeile) <> SicherungQuellen do
         begin
           Inc(laufNummer);
           AFortschritt(laufNummer);
@@ -2282,7 +2283,7 @@ begin
       end;
 
       // Quellen (quellv)
-      if Trim(zeile) = 'quellv' then
+      if Trim(zeile) = SicherungQuellen then
       begin
         tblGedcomQuellenTitel.Open;
         tblGedcomQuellenTitel.IndexName := DSIndexTitel;
@@ -2413,7 +2414,7 @@ begin
       tblEhen4.Open;
       tblEhen4.IndexName := DSIndexNummer;
       tblEhen4.First;
-      WriteLn(ADatei, 'mrg');
+      WriteLn(ADatei, SicherungEhen);
       while not tblEhen4.Eof do
       begin
         AFortschritt(ALaufnummer);
@@ -2458,7 +2459,7 @@ begin
 
       // Adoptionen (adop)
       tblAdoptionen.Open;
-      WriteLn(ADatei, 'adop');
+      WriteLn(ADatei, SicherungAdoptionen);
       if tblAdoptionen.RecordCount > 0 then
       begin
         tblAdoptionen.IndexName := '';
@@ -2476,7 +2477,7 @@ begin
 
       // Orte (ortv)
       tblOrte.Open;
-      WriteLn(ADatei, 'ortv');
+      WriteLn(ADatei, SicherungOrte);
       if tblOrte.RecordCount > 0 then
       begin
         tblOrte.IndexName := '';
@@ -2504,7 +2505,7 @@ begin
 
       // Quellen (quellv)
       tblGedcomQuellenTitel.Open;
-      WriteLn(ADatei, 'quellv');
+      WriteLn(ADatei, SicherungQuellen);
       if tblGedcomQuellenTitel.RecordCount > 0 then
       begin
         tblGedcomQuellenTitel.IndexName := '';
