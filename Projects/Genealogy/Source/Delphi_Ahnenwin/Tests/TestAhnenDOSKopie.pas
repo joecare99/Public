@@ -6,7 +6,8 @@ implementation
 
 uses
   Windows, SysUtils, Classes, DB, DBClient, DBTables, TestFramework,
-  AHNAhnenDOSKopie, AHNOSBKopie;
+  AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNAltImportDaten, AHNOSBKopie,
+  AHNZeichenHelfer;
 
 const
   Feldnamen: array[0..40] of string = (
@@ -36,12 +37,14 @@ type
   private
     FQuelle, FZiel: TClientDataSet;
     FKommentarMeldung: AnsiString;
+    FFortschritt: string;
     procedure ErstelleDaten(ADataSet: TClientDataSet);
     procedure ErstellePersonenZiel(ADataSet: TDataSet);
     procedure KopiereOriginalAhnenDOSPerson(AQuelle, AZiel: TDataSet;
       AKommentar: TStrings; AOffset: Integer;
       AOnKommentar: TOnAhnenDOSPersonKommentar);
     procedure ErfasseKommentar(const AText: AnsiString);
+    procedure ErfasseFortschritt(AZaehler, AMaxNummer: Integer);
     procedure FehlerBeimPost(Sender: TDataSet);
     function ErwarteterText(const AText: AnsiString; AIndex: Integer): AnsiString;
     function ErstelleEheZiel: TClientDataSet;
@@ -50,6 +53,7 @@ type
     procedure TearDown; override;
   published
     procedure TestAlleFelderUndZweiDatensaetze;
+    procedure TestImportAblauf;
     procedure TestNullUndLeerzeichen;
     procedure TestPostfehler;
     procedure TestFehlendesEingabefeld;
@@ -65,6 +69,62 @@ type
     procedure TestPersonenPhasenOhneDatenquelle;
     procedure TestBdePersonenNachParadox;
   end;
+
+procedure TAhnenDOSKopieTests.ErfasseFortschritt(AZaehler,
+  AMaxNummer: Integer);
+begin
+  FFortschritt := FFortschritt + IntToStr(AZaehler) + '/' +
+    IntToStr(AMaxNummer) + ';';
+end;
+
+procedure TAhnenDOSKopieTests.TestImportAblauf;
+var
+  Personen, Ehen: TClientDataSet;
+  Kommentar: TStringList;
+begin
+  Personen := TClientDataSet.Create(nil);
+  Ehen := ErstelleEheZiel;
+  Kommentar := TStringList.Create;
+  try
+    ErstellePersonenZiel(Personen);
+    Personen.CreateDataSet;
+    FQuelle.Append;
+    FQuelle.FieldByName('num').AsInteger := 42;
+    FQuelle.FieldByName('code').AsString := '0000000000000002 0000 0007 ';
+    FQuelle.FieldByName('name').AsString := 'Test';
+    FQuelle.Post;
+    FQuelle.Append;
+    FQuelle.FieldByName('num').AsInteger := 43;
+    FQuelle.FieldByName('code').AsString := '0000000000000000 0000 0000 ';
+    FQuelle.Post;
+    FQuelle.First;
+    KopiereAhnenDOSQuelle(FQuelle, FZiel);
+    Check(FQuelle.Eof);
+    CheckEquals(2, FZiel.RecordCount);
+    FZiel.First;
+    FFortschritt := '';
+    KopiereAhnenDOSImport(FZiel, Personen, Ehen, Kommentar, 100, 2,
+      ErfasseFortschritt, ErfasseKommentar);
+    CheckEquals('0/2;1/2;', FFortschritt);
+    Check(FZiel.Eof);
+    CheckEquals(2, Personen.RecordCount);
+    CheckEquals(2, Ehen.RecordCount);
+    Personen.First;
+    CheckEquals(142, Personen.FieldByName('Nummer').AsInteger);
+    CheckEquals('Test', Personen.FieldByName('Name').AsString);
+    Ehen.First;
+    CheckEquals(102, Ehen.FieldByName('Epnum').AsInteger);
+    Ehen.Next;
+    CheckEquals(107, Ehen.FieldByName('Epnum').AsInteger);
+    KopiereAhnenDOSImport(FZiel, Personen, Ehen, Kommentar, 100, 2,
+      ErfasseFortschritt, ErfasseKommentar);
+    CheckEquals('0/2;1/2;', FFortschritt);
+  finally
+    Kommentar.Free;
+    Ehen.Free;
+    Personen.Free;
+  end;
+end;
 
 procedure TAhnenDOSKopieTests.ErstelleDaten(ADataSet: TClientDataSet);
 var
@@ -427,9 +487,6 @@ begin
     Quelle.DatabaseName := Verzeichnis;
     Quelle.TableName := 'ahnen.dbf';
     Quelle.TableType := ttDBase;
-    Ziel.DatabaseName := Verzeichnis;
-    Ziel.TableName := 'ahntest.db';
-    Ziel.TableType := ttParadox;
     Ehe.DatabaseName := Verzeichnis;
     Ehe.TableName := 'ehetest.db';
     Ehe.TableType := ttParadox;
@@ -443,23 +500,21 @@ begin
     Ehe.FieldDefs.Add('Trauz', ftString, 55);
     Ehe.FieldDefs.Add('Verbind', ftString, 30);
     Quelle.FieldDefs.Add('num', ftInteger);
-    Ziel.FieldDefs.Add('num', ftInteger);
     for i := Low(Feldnamen) to High(Feldnamen) do
       if Feldnamen[i] = 'kommentar' then
       begin
         Quelle.FieldDefs.Add(Feldnamen[i], ftMemo, 10);
-        Ziel.FieldDefs.Add(Feldnamen[i], ftMemo, 10);
       end
       else
       begin
         Quelle.FieldDefs.Add(Feldnamen[i], ftString, Feldgroessen[i]);
-        Ziel.FieldDefs.Add(Feldnamen[i], ftString, Feldgroessen[i]);
       end;
     Quelle.CreateTable;
-    Ziel.CreateTable;
+    ErstelleAhnenDOSHilfstabelle(Ziel, Verzeichnis);
+    CheckEquals(43, Ziel.FieldDefs.Count);
+    CheckEquals('ein', Ziel.IndexName);
     Ehe.CreateTable;
     Quelle.Open;
-    Ziel.Open;
     Ehe.Open;
     Quelle.Append;
     Quelle.FieldByName('num').AsInteger := 42;
@@ -476,7 +531,9 @@ begin
     end;
     Quelle.FieldByName('code').AsString := '0000000000000002 0000 0007 ';
     Quelle.Post;
-    Quelle.First;
+    OeffneAhnenDOSImportQuelle(Quelle,
+      IncludeTrailingPathDelimiter(Verzeichnis) + 'ahnen.dbf');
+    CheckEquals(42, Quelle.FieldByName('num').AsInteger);
     for i := Low(Feldnamen) to High(Feldnamen) do
       Erwartet[i] := ErwarteterText(Quelle.FieldByName(Feldnamen[i]).AsString, i);
     KopiereAhnenDOSDatensatz(Quelle, Ziel);
@@ -522,7 +579,7 @@ begin
     Quelle.Close;
     if FileExists(IncludeTrailingPathDelimiter(Verzeichnis) + 'ehetest.db') then
       Ehe.DeleteTable;
-    if FileExists(IncludeTrailingPathDelimiter(Verzeichnis) + 'ahntest.db') then
+    if FileExists(IncludeTrailingPathDelimiter(Verzeichnis) + 'ahntab.db') then
       Ziel.DeleteTable;
     if FileExists(IncludeTrailingPathDelimiter(Verzeichnis) + 'ahnen.dbf') then
       Quelle.DeleteTable;

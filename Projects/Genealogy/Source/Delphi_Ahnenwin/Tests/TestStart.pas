@@ -34,6 +34,8 @@ type
     procedure TestRelativeAngabe;
     procedure TestFehlermeldungMitPfad;
     procedure TestVorbereitenAendertCwdNicht;
+    procedure TestBilderverzeichnisVorbereiten;
+    procedure TestDateidatumOderNull;
   end;
 
 implementation
@@ -72,6 +74,39 @@ var
 begin
   f := TFileStream.Create(Verzeichnis + 'AWD.DB', fmCreate);
   f.Free;
+end;
+
+procedure TStartTests.TestBilderverzeichnisVorbereiten;
+var
+  Fehler: Boolean;
+begin
+  try
+    BilderverzeichnisVorbereiten(FExeDir);
+    Check(DirectoryExists(FExeDir + 'Bilder'));
+    BilderverzeichnisVorbereiten(FExeDir);
+    Fehler := False;
+    try
+      BilderverzeichnisVorbereiten(FBase + 'Fehlt\');
+    except
+      on E: Exception do
+        Fehler := E.Message = 'Verzeichnis Bilder kann nicht erstellt werden';
+    end;
+    Check(Fehler, 'Fehlender Elternordner meldet den bisherigen Fehler');
+  finally
+    RemoveDir(FExeDir + 'Bilder');
+  end;
+end;
+
+procedure TStartTests.TestDateidatumOderNull;
+var
+  Datei: TFileStream;
+begin
+  Check(DateidatumOderNull(FExeDir + 'fehlt.db') = 0);
+  Markierung(FExeDir);
+  Check(DateidatumOderNull(FExeDir + 'AWD.DB') =
+    FileDateToDateTime(FileAge(FExeDir + 'AWD.DB')));
+  Datei := TFileStream.Create(FExeDir + 'AWD.DB', fmOpenReadWrite or fmShareExclusive);
+  Datei.Free;
 end;
 
 procedure TStartTests.TestRangfolgeArgument;

@@ -9,7 +9,7 @@ unit AHNPersonenEntwurfVM;
 interface
 
 uses
-  SysUtils, Classes, DB, DBClient;
+  SysUtils, Classes, DB, DBClient, AHNWinModel, AHNPersonenDaten;
 
 type
   TNeuePersonBeziehung = (
@@ -27,31 +27,12 @@ type
 
   TPersonenEntwurfStatus = (pesInaktiv, pesErfassung);
 
-  TPersonenBezug = record
-    Nummer: Integer;
-    Geschlecht: string;
-    VaterNummer: Integer;
-    MutterNummer: Integer;
-  end;
-
   IPersonenEntwurfAktionen = interface(IInterface)
     ['{1A8EAB1B-DA7D-49EC-8E21-75A2C646CB8E}']
     function PersonenBezugErmitteln: TPersonenBezug;
     function PersonenEntwurfBestaetigen(
       AAuftrag: TNeuePersonAuftrag): Integer;
   end;
-
-  TPersonenAenderungArt = (paaElternverweis, paaPartnerverbindung);
-  TPersonenElternfeld = (pefVater, pefMutter);
-  TPersonenAenderung = record
-    Art: TPersonenAenderungArt;
-    PersonNummer: Integer;
-    Elternfeld: TPersonenElternfeld;
-    Wert: Integer;
-    PartnerNummer: Integer;
-    Verbindungsart: string;
-  end;
-  TPersonenAenderungen = array of TPersonenAenderung;
 
   { Unveraenderlicher Snapshot des zu bestaetigenden Entwurfs. Die Felder
     werden nach ihrem originalen Table1-Feldnamen adressiert. }
@@ -65,7 +46,9 @@ type
     Beziehung: TNeuePersonBeziehung;
     constructor Create;
     destructor Destroy; override;
+    class procedure PruefeBestaetigung(AAuftrag: TNeuePersonAuftrag); static;
     function Feldwert(const AFeld: string): string;
+    function PersonenDaten: TPersonenEntwurfDaten;
     function ErzeugeBeziehungsPlan(ANeuePersonNummer: Integer):
       TPersonenAenderungen;
     property Werte: TStringList read FWerte;
@@ -101,10 +84,23 @@ type
 
 implementation
 
+uses AHNEheDaten;
+
 constructor TNeuePersonAuftrag.Create;
 begin
   inherited Create;
   FWerte := TStringList.Create;
+end;
+
+class procedure TNeuePersonAuftrag.PruefeBestaetigung(AAuftrag: TNeuePersonAuftrag);
+begin
+  if AAuftrag = nil then
+    raise Exception.Create('Kein Personenentwurf zur Bestaetigung vorhanden.');
+  if AAuftrag.AktuellePersonNummer <= 0 then
+    raise Exception.Create('Die Bezugsperson des Entwurfs ist nicht mehr gueltig.');
+  if (Trim(AAuftrag.Feldwert('Name')) = '') and
+     (Trim(AAuftrag.Feldwert('Vornamen')) = '') then
+    raise Exception.Create('Bitte mindestens Name oder Vornamen eingeben.');
 end;
 
 destructor TNeuePersonAuftrag.Destroy;
@@ -116,6 +112,48 @@ end;
 function TNeuePersonAuftrag.Feldwert(const AFeld: string): string;
 begin
   Result := FWerte.Values[AFeld];
+end;
+
+function TNeuePersonAuftrag.PersonenDaten: TPersonenEntwurfDaten;
+begin
+  Result.Vater := StrToIntDef(Feldwert('Vater'), 0);
+  Result.Mutter := StrToIntDef(Feldwert('Mutter'), 0);
+  Result.Name := Feldwert('Name');
+  Result.Vornamen := Feldwert('Vornamen');
+  Result.Geschlecht := Feldwert('Geschlecht');
+  Result.Religion := Feldwert('Religion');
+  Result.Beruf := Feldwert('Beruf');
+  Result.Gebtag := Feldwert('Gebtag');
+  Result.Gebmonat := Feldwert('Gebmonat');
+  Result.Gebjahr := Feldwert('Gebjahr');
+  Result.Gebort := Feldwert('Gebort');
+  Result.Tauftag := Feldwert('Tauftag');
+  Result.Taufmonat := Feldwert('Taufmonat');
+  Result.Taufjahr := Feldwert('Taufjahr');
+  Result.Taufort := Feldwert('Taufort');
+  Result.Taufpat := Feldwert('Taufpat');
+  Result.Lebensort := Feldwert('Lebensort');
+  Result.Sttag := Feldwert('Sttag');
+  Result.Stmonat := Feldwert('Stmonat');
+  Result.Stjahr := Feldwert('Stjahr');
+  Result.Stort := Feldwert('Stort');
+  Result.Todesurs := Feldwert('Todesurs');
+  Result.Begtag := Feldwert('Begtag');
+  Result.Begmonat := Feldwert('Begmonat');
+  Result.Begjahr := Feldwert('Begjahr');
+  Result.Begort := Feldwert('Begort');
+  Result.Quelleg := Feldwert('Quelleg');
+  Result.Quellet := Feldwert('Quellet');
+  Result.Quelles := Feldwert('Quelles');
+  Result.Quelleb := Feldwert('Quelleb');
+  Result.Quelle := Feldwert('Quelle');
+  Result.Lebt := Feldwert('Lebt');
+  Result.Namex := Feldwert('Namex');
+  Result.IDNR := Feldwert('IDNR');
+  Result.Kistat := Feldwert('Kistat');
+  Result.Hausname := Feldwert('Hausname');
+  Result.Rufname := Feldwert('Rufname');
+  Result.Kommentar := Feldwert('Kommentar');
 end;
 
 function TNeuePersonAuftrag.ErzeugeBeziehungsPlan(
@@ -151,13 +189,13 @@ begin
         aenderung.Art := paaPartnerverbindung;
         aenderung.PersonNummer := AktuellePersonNummer;
         aenderung.PartnerNummer := ANeuePersonNummer;
-        aenderung.Verbindungsart := 'Eheschliessung';
+        aenderung.Verbindungsart := EheVerbindungEheschliessung;
         aenderung.Elternfeld := pefVater;
         aenderung.Wert := 0;
         Result[0] := aenderung;
         aenderung.PersonNummer := ANeuePersonNummer;
         aenderung.PartnerNummer := AktuellePersonNummer;
-        aenderung.Verbindungsart := 'Eheschliessung';
+        aenderung.Verbindungsart := EheVerbindungEheschliessung;
         Result[1] := aenderung;
       end;
     npbKind:

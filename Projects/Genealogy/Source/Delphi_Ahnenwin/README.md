@@ -13,9 +13,17 @@ because that is the only installed combination that provides the BDE
 Delphi_Ahnenwin\
   AHNWIN51.dpr              the project file
   build.cmd                 dcc32 wrapper (Delphi 9, BDE 5.2)
-  Units\                    Unit1 .. Unit40, Unit2 (data module), AHNGlobals
+  Views\                    forms, frames and UI components
+  ViewModels\               view-models and presentation preparation
+  Vertraege\                data records, ports and callbacks
+  Models\                   domain models and rules
+  Daten\                    data module, BDE access and persistence adapters
+  Dienste\                  services and composition
+  Formatierung\             output and export formatting
+  Ressourcen\               UI and technical strings
+  Infrastruktur\            startup, configuration and common services
+  Helfer\                   shared helpers
   Forms\                    the original DFM resources
-  ViewModels\               view-model units moved out of Units (starting with AHNTextVM)
   Compat\WPPDF\             WPPDFDelphi compatibility layer
   Compat\fpPDF\             PDF implementation
   tools\                    the reconstruction tool chain
@@ -37,7 +45,8 @@ golden-test units are kept separately in `build\golden\units`.
 
 The build uses
 `C:\copy\delphi\RAD Studio\3.0\Bin\DCC32.EXE` and the unit search path
-`Units; ViewModels; Forms; Compat\WPPDF; Compat\fpPDF; build\units; <Delphi lib>`.
+the source paths defined by `quellpfade.cmd`, followed by
+`Forms; Compat\WPPDF; Compat\fpPDF; build\units; <Delphi lib>`.
 
 `build.cmd` writes `build\AHNWIN51.ini` after a successful build:
 
@@ -68,7 +77,7 @@ the BDE alias, the net file `PDOXUSRS.NET` and the pictures are taken
 from it. If the database is not found, the program names the directory it
 searched instead of the bare BDE message.
 
-`Units\AHNStart.pas` holds that logic; the program file and all the
+`Infrastruktur\AHNStart.pas` holds that logic; the program file and all the
 test programs use it, so that they behave the same.
 
 Three details of the BDE and of the VCL of Delphi 9 have to be taken
@@ -120,7 +129,7 @@ resource-streaming checks are automated; manual behavior comparisons are
 tracked separately and are not inferred from a successful build.
 
 ```cmd
-tools\streamcheck.cmd        load every form from its DFM and report
+tools\streamcheck.cmd <empty-isolated-directory>  load and check DFM resources
 tools\formtest.cmd          build and run the smoke test
 ```
 
@@ -130,7 +139,10 @@ It is the acceptance test for the resource half of the reconstruction: a unit
 is structurally correct only when its DFM round-trips through the VCL
 streaming mechanism.
 
-Current state at 2026-12-02: **40 / 40 forms stream, 0 failures.** See [`docs\Referenz-Testmatrix.md`](docs/Referenz-Testmatrix.md) for the test evidence and scope.
+The historical 2026-12-02 run reported 40 / 40 forms. The current check
+also covers frames and reports three pre-existing expectation failures for
+`TEheFrame`, `TBearbeitenFrame` and `TDetailsFrame`; the same failures occur
+on the revision before the directory reorganization.
 
 `FormTest` creates the data module and the main form and reports the state
 of the table of the persons. It has to be started in the directory of the
