@@ -210,23 +210,7 @@ begin
   if gIntWert1315 > 1 then                                         //0056D129-31
     for zeile := 1 to gIntWert1315 - 1 do
       if ChartAFlat(102 * zeile + 2) > 0 then begin                    //0056D13F-47
-        kindIndex := 1;                                                  //0056D14D
-        while ChartAFlat(102 * kindIndex + 2) > 0 do begin               //0056D202-E
-          if (ChartAFlat(102 * kindIndex + 7) > 0) and                   //0056D159-91
-             (ChartAFlat(102 * kindIndex + 7) = ChartAFlat(102 * zeile + 3)) and
-             (ChartAShort(kindIndex, 316)^ <> '*') then begin
-            SetChartAFlat(102 * kindIndex + 7, zeile);                     //0056D193-8
-            ChartAShort(kindIndex, 316)^ := '*';
-          end;
-          { same for the mother d8/b318 }
-          if (ChartAFlat(102 * kindIndex + 8) > 0) and                   //0056D1AC-E4
-             (ChartAFlat(102 * kindIndex + 8) = ChartAFlat(102 * zeile + 3)) and
-             (ChartAShort(kindIndex, 318)^ <> '*') then begin
-            SetChartAFlat(102 * kindIndex + 8, zeile);                     //0056D1E6-F
-            ChartAShort(kindIndex, 318)^ := '*';
-          end;
-          Inc(kindIndex);                                                //0056D1FF
-        end;
+        OrdneNachfahrenElternZu(gChartRasterA, zeile);
       end;
 
   { 0056D224-2D4: d10 partner pass - the partner zeile index is the
@@ -236,16 +220,7 @@ begin
   if gIntWert1315 > 1 then                                         //0056D224-C
     for zeile := 1 to gIntWert1315 - 1 do
       if ChartAFlat(102 * zeile + 2) > 0 then begin                    //0056D248-B
-        kindIndex := 1;
-        while ChartAFlat(102 * kindIndex + 2) > 0 do begin               //0056D29D-A0
-          if (ChartAFlat(102 * kindIndex + 10) > 0) and                  //0056D256-93
-             (ChartAFlat(102 * kindIndex + 10) = ChartAFlat(102 * zeile + 3)) and
-             (ChartAShort(kindIndex, 320)^ <> '*') then begin
-            SetChartAFlat(102 * kindIndex + 10, kindIndex - 1);              //0056D288
-            ChartAShort(kindIndex, 320)^ := '*';
-          end;
-          Inc(kindIndex);
-        end;
+        OrdneNachfahrenPartnerZu(gChartRasterA, zeile);
         gArrWert13[zeile] := ChartAFlat(102 * zeile);                 //0056D2AE
         gArrWert132[zeile] := ChartAFlat(102 * zeile + 1);             //0056D2B6
       end;
@@ -790,23 +765,7 @@ begin
     bytes 316/318/320 remember already processed rows. }
   zeile := 1;
   while ChartAFlat(102 * zeile + 2) > 0 do begin                      //0056C508-25
-    kindIndex := 1;
-    while ChartAFlat(102 * kindIndex + 2) > 0 do begin                  //0056C47C-C52B
-      if (ChartAFlat(102 * kindIndex + 7) > 0) and                      //0056C481-9F
-         (ChartAFlat(102 * kindIndex + 7) = ChartAFlat(102 * zeile + 3)) and
-         (ChartAShort(kindIndex, 316)^ <> '*') then begin               //0056C4A1-B4
-        SetChartAFlat(102 * kindIndex + 7, zeile);                        //0056C4BA-94 mov 2A01
-        ChartAShort(kindIndex, 316)^ := '*';
-      end;
-      { 0056C4C4-C51A: same for the mother d8/b318. }
-      if (ChartAFlat(102 * kindIndex + 8) > 0) and
-         (ChartAFlat(102 * kindIndex + 8) = ChartAFlat(102 * zeile + 3)) and
-         (ChartAShort(kindIndex, 318)^ <> '*') then begin
-        SetChartAFlat(102 * kindIndex + 8, zeile);
-        ChartAShort(kindIndex, 318)^ := '*';
-      end;
-      Inc(kindIndex);
-    end;
+    OrdneNachfahrenElternZu(gChartRasterA, zeile);
     Inc(zeile);
   end;
 
@@ -814,16 +773,7 @@ begin
     partner zeile index is ebx-1 here. }
   zeile := 1;
   while ChartAFlat(102 * zeile + 2) > 0 do begin                      //0056C580-B
-    kindIndex := 1;
-    while ChartAFlat(102 * kindIndex + 2) > 0 do begin                  //0056C537-C
-      if (ChartAFlat(102 * kindIndex + 10) > 0) and                     //0056C539-67
-         (ChartAFlat(102 * kindIndex + 10) = ChartAFlat(102 * zeile + 3)) and
-         (ChartAShort(kindIndex, 320)^ <> '*') then begin               //0056C559-C
-        SetChartAFlat(102 * kindIndex + 10, kindIndex - 1);                 //0056C56E-8
-        ChartAShort(kindIndex, 320)^ := '*';
-      end;
-      Inc(kindIndex);
-    end;
+    OrdneNachfahrenPartnerZu(gChartRasterA, zeile);
     Inc(zeile);
   end;
 

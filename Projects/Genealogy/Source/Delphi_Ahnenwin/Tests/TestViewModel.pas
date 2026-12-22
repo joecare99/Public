@@ -82,6 +82,7 @@ type
     procedure TestGrafikTextumbruch;
     procedure TestNachfahrenLinien;
     procedure TestNachfahrenRasterVorbereitung;
+    procedure TestNachfahrenReferenzen;
     procedure TestVerwandtschaftsPruefung;
     procedure TestGrafikFormatierung;
   end;
@@ -95,6 +96,41 @@ type
   end;
 
 implementation
+
+procedure TForm13ViewModelTests.TestNachfahrenReferenzen;
+var
+  Raster: ^TChartRows;
+  I: Integer;
+begin
+  New(Raster);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  try
+    for I := 1 to 4 do
+      Raster^[I][2] := 1;
+    Raster^[1][3] := 100;
+    Raster^[2][3] := 200;
+    Raster^[3][3] := 1;
+    Raster^[4][3] := 2;
+    Raster^[3][7] := 100;
+    Raster^[3][8] := 200;
+    Raster^[3][10] := 100;
+    Raster^[4][7] := 999;
+    for I := 1 to 4 do
+      OrdneNachfahrenElternZu(Raster^, I);
+    for I := 1 to 4 do
+      OrdneNachfahrenPartnerZu(Raster^, I);
+    CheckEquals(1, Raster^[3][7]);
+    CheckEquals(2, Raster^[3][8]);
+    CheckEquals(2, Raster^[3][10]);
+    CheckEquals(999, Raster^[4][7]);
+    CheckEquals(0, Raster^[4][8]);
+    CheckEquals('*', string(PShortString(PAnsiChar(Raster) + 3 * 408 + 316)^));
+    CheckEquals('*', string(PShortString(PAnsiChar(Raster) + 3 * 408 + 318)^));
+    CheckEquals('*', string(PShortString(PAnsiChar(Raster) + 3 * 408 + 320)^));
+  finally
+    Dispose(Raster);
+  end;
+end;
 
 procedure TForm13ViewModelTests.TestNachfahrenRasterVorbereitung;
 var

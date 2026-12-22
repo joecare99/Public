@@ -13,6 +13,8 @@ type
 procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile: Integer; const AMasse: TGrafikRasterMasse;
   var AMaxX: Integer);
+procedure OrdneNachfahrenElternZu(var ARaster: TChartRows; AZeile: Integer);
+procedure OrdneNachfahrenPartnerZu(var ARaster: TChartRows; AZeile: Integer);
 
 implementation
 
@@ -26,6 +28,46 @@ end;
 function RasterKurztext(var ARaster: TChartRows; AZeile, AOffset: Integer): PShortString;
 begin
   Result := PShortString(PAnsiChar(@ARaster) + 408 * AZeile + AOffset);
+end;
+
+procedure OrdneNachfahrenElternZu(var ARaster: TChartRows; AZeile: Integer);
+var
+  I: Integer;
+begin
+  I := 1;
+  while ARaster[I][2] > 0 do
+  begin
+    if (ARaster[I][7] > 0) and (ARaster[I][7] = ARaster[AZeile][3]) and
+      (RasterKurztext(ARaster, I, 316)^ <> '*') then
+    begin
+      ARaster[I][7] := AZeile;
+      RasterKurztext(ARaster, I, 316)^ := '*';
+    end;
+    if (ARaster[I][8] > 0) and (ARaster[I][8] = ARaster[AZeile][3]) and
+      (RasterKurztext(ARaster, I, 318)^ <> '*') then
+    begin
+      ARaster[I][8] := AZeile;
+      RasterKurztext(ARaster, I, 318)^ := '*';
+    end;
+    Inc(I);
+  end;
+end;
+
+procedure OrdneNachfahrenPartnerZu(var ARaster: TChartRows; AZeile: Integer);
+var
+  I: Integer;
+begin
+  I := 1;
+  while ARaster[I][2] > 0 do
+  begin
+    if (ARaster[I][10] > 0) and (ARaster[I][10] = ARaster[AZeile][3]) and
+      (RasterKurztext(ARaster, I, 320)^ <> '*') then
+    begin
+      ARaster[I][10] := I - 1;
+      RasterKurztext(ARaster, I, 320)^ := '*';
+    end;
+    Inc(I);
+  end;
 end;
 
 procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
