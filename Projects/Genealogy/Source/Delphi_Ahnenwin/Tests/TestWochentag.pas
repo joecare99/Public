@@ -12,13 +12,20 @@ unit TestWochentag;
 interface
 
 uses
-  TestFramework, SysUtils, AHNHelpers, AHNWinModel;
+  TestFramework, SysUtils, AHNHelpers, AHNWinModel, AHNDatumsDaten,
+  AHNPersonenDaten, AHNEheDaten, AHNDatumsAnzeigeVM;
 
 type
   TWochentagTests = class(TTestCase)
   private
     FAlterShortDateFormat: string;
     FAlterDateSeparator: Char;
+    FPersonenDatum: TAHNPersonenDatum;
+    FEheDatum: TAHNEheDatum;
+    procedure LesePersonenDatum(ADatum: TAHNPersonenDatum;
+      out ATeile: TAHNDatumsTeile);
+    procedure LeseEheDatum(ADatum: TAHNEheDatum;
+      out ATeile: TAHNDatumsTeile);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -32,9 +39,43 @@ type
     procedure TestSamstagJahrtausendwende;
     procedure TestFreitagVorJahrtausendwende;
     procedure TestSchaltjahr;
+    procedure TestDatumsAnzeigeVerwendetDieAngeforderteDatenart;
   end;
 
 implementation
+
+procedure TWochentagTests.LesePersonenDatum(ADatum: TAHNPersonenDatum;
+  out ATeile: TAHNDatumsTeile);
+begin
+  FPersonenDatum := ADatum;
+  ATeile.Tag := '01';
+  ATeile.Monat := '01';
+  ATeile.Jahr := '2001';
+end;
+
+procedure TWochentagTests.LeseEheDatum(ADatum: TAHNEheDatum;
+  out ATeile: TAHNDatumsTeile);
+begin
+  FEheDatum := ADatum;
+  ATeile.Tag := '31';
+  ATeile.Monat := '02';
+  ATeile.Jahr := '2001';
+end;
+
+procedure TWochentagTests.TestDatumsAnzeigeVerwendetDieAngeforderteDatenart;
+var
+  Anzeige: TDatumsAnzeigeViewModel;
+begin
+  Anzeige := TDatumsAnzeigeViewModel.Create(LesePersonenDatum, LeseEheDatum);
+  try
+    CheckEquals('Mo', Anzeige.PersonenWochentag(apdBeerdigung));
+    Check(FPersonenDatum = apdBeerdigung);
+    CheckEquals('', Anzeige.EheWochentag(aedTrennung));
+    Check(FEheDatum = aedTrennung);
+  finally
+    Anzeige.Free;
+  end;
+end;
 
 procedure TWochentagTests.SetUp;
 begin

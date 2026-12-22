@@ -14,7 +14,7 @@ interface
 
 uses
   SysUtils, Classes, Messages, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM, AHNOrtEingabe, AHNWinModel, AHNPersonenlisteVertrag, AHNEheDaten, AHNPersonenDaten,
-  AHNFamilienVerknuepfungVertrag, AHNListenFortschrittVertrag;
+  AHNFamilienVerknuepfungVertrag, AHNListenFortschrittVertrag, AHNDatumsAnzeigeVM;
 
 type
   TFamilienMenueEintrag = class(TMenuItem)
@@ -40,6 +40,7 @@ type
     FRegisterFensterProc: TWndMethod;
     FRegisterHinweis: string;
     FOrtEingabe: TOrtEingabe;
+    FDatumsAnzeige: TDatumsAnzeigeViewModel;
     FGeschwisterTitel: TGeschwisterTitelListe;
     FGeschwisterLeeren: TGeschwisterLeerenListe;
     FGeschwisterZeilen: TGeschwisterZeilenListe;
@@ -142,6 +143,7 @@ type
   public
     property KinderZustand: TKinderBeziehungszustand read FKinderZustand;
     property OrtEingabe: TOrtEingabe read FOrtEingabe;
+    property DatumsAnzeige: TDatumsAnzeigeViewModel read FDatumsAnzeige;
     { Last person shown by anzeigen; used when chart setup manipulates table cursors. }
     property AngezeigtePersonNummer: Longint read FAnzeigeNummer;
     procedure VerknuepfeFamilienperson(ANummer: Integer);
@@ -2864,7 +2866,7 @@ begin
   BearbeitenFrame.dbeGebtag.OnChange := DBEdit8Change;
   BearbeitenFrame.dbeGebmonat.OnChange := DBEdit9Change;
   BearbeitenFrame.dbeGebjahr.OnChange := DBEdit10Change;
-  BearbeitenFrame.SetzeDatumAktionen(DataModule2.PersonenWochentag,
+  BearbeitenFrame.SetzeDatumAktionen(FDatumsAnzeige.PersonenWochentag,
     DataModule2.PersonenalterFeldVerlassen, DataModule2.UebernehmePersonenID);
   BearbeitenFrame.SetzeLebensstatusAktualisieren(
     DataModule2.PersonenLebensstatusFeldVerlassen);
@@ -2890,7 +2892,7 @@ begin
 
   DetailsFrame.SetzePersonenEntwurfAktionen(Self);
 
-  DetailsFrame.SetzePersonenWochentagAbfrage(DataModule2.PersonenWochentag);
+  DetailsFrame.SetzePersonenWochentagAbfrage(FDatumsAnzeige.PersonenWochentag);
   DetailsFrame.SetzeBerufRegistrieren(DataModule2.RegistriereBeruf);
   DetailsFrame.SetzeVornamenVerlassen(DataModule2.PersonenVornamenFeldVerlassen);
   DetailsFrame.SetzeQuellenfeldVerlassen(SchreibeQuellenfeld);
@@ -2940,7 +2942,7 @@ begin
   EheFrame.SetzeOrtsfeldBetreten(FOrtEingabe.MerkeOrtseingabe);
   EheFrame.SetzeEheortAktionen(FOrtEingabe.EheortAbschliessen,
     DataModule2.SpeichereEheort);
-  EheFrame.SetzeWochentagAbfrage(DataModule2.EheWochentag);
+  EheFrame.SetzeWochentagAbfrage(FDatumsAnzeige.EheWochentag);
   EheFrame.SetzeVerbindungsartSpeichern(
     DataModule2.SpeichereEheVerbindungsart);
   { Der Frame ist jetzt in TabSheet4 eingebettet und hat ein Parent-Fenster. }
@@ -4464,6 +4466,7 @@ begin
   FFamilienAuswahl.Free;
   FKinderZustand.Free;
   FElternModel.Free;
+  FDatumsAnzeige.Free;
   FOrtEingabe.Free;
   FOrtEingabe := nil;
   FGeschwisterTitel.Free;
@@ -4503,6 +4506,8 @@ begin
   InitialisiereTitelUndHilfe;            { UI }
   InitialisiereBildschirmUndBilderordner;{ UI }
   InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
+  FDatumsAnzeige := TDatumsAnzeigeViewModel.Create(
+    DataModule2.LesePersonenDatum, DataModule2.LeseEheDatum);
   FOrtEingabe := TOrtEingabe.Create(DataModule2.tblPersonen,
     DataModule2.tblPersonenNummer, DataModule2.tblEhenEpnum,
     DataModule2.OrtsvorschlagSnapshot);

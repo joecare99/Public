@@ -2,8 +2,12 @@ unit AHNPersonenDaten;
 
 interface
 
+uses AHNDatumsDaten;
+
 type
   TAHNPersonenDatum = (apdGeburt, apdTaufe, apdTod, apdBeerdigung);
+  TPersonenDatumLesen = procedure(ADatum: TAHNPersonenDatum;
+    out ATeile: TAHNDatumsTeile) of object;
   TPersonenEntwurfDaten = record
     Vater, Mutter: Integer;
     Name, Vornamen, Geschlecht, Religion, Beruf: string;

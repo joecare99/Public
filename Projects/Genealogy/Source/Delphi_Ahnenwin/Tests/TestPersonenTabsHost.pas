@@ -342,7 +342,7 @@ begin
     CheckEquals('WWWW', Probe.Ablauf);
     CheckEquals(Ord(apdBeerdigung), Ord(Probe.LetztesDatum));
   finally
-    Frame.SetzeDatumAktionen(DataModule2.PersonenWochentag,
+    Frame.SetzeDatumAktionen(Form1.DatumsAnzeige.PersonenWochentag,
       DataModule2.PersonenalterFeldVerlassen, DataModule2.UebernehmePersonenID);
     for I := Low(Felder) to High(Felder) do
       if Felder[I] is TDBEdit then
@@ -448,7 +448,7 @@ begin
     CheckEquals('Mo', Frame.lblWochentagTod.Caption);
     CheckEquals('Mo', Frame.lblWochentagBeerdigung.Caption);
   finally
-    Frame.SetzePersonenWochentagAbfrage(DataModule2.PersonenWochentag);
+    Frame.SetzePersonenWochentagAbfrage(Form1.DatumsAnzeige.PersonenWochentag);
     for I := Low(Felder) to High(Felder) do
       if Felder[I] is TDBEdit then
         TDBEdit(Felder[I]).DataSource := AlteQuellen[I]

@@ -23,6 +23,10 @@ Mehrfacheintrags-Darstellung verbleiben vorerst im Datenmodul.
 Auch die Einzelpersonen-Zeile formatiert das ViewModel; ein lesender Callback
 liefert die Felder bei Bedarf und bewahrt so die bisherige bedingte Lesefolge.
 
+Die Wochentagsanzeige berechnet `AHNDatumsAnzeigeVM` aus rohen Datumsbestandteilen.
+Das Datenmodul liefert fuer Personen- und Ehedaten ausschliesslich die
+angeforderten Felder; die Frames erhalten das ViewModel als Anzeige-Abfrage.
+
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,
 `Daten`, `Dienste`, `Formatierung`, `Ressourcen`, `Infrastruktur` und `Helfer`.

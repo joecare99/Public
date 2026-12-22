@@ -17,7 +17,7 @@ uses
   Controls, Grids, ExtCtrls, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
-  AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,
+  AHNGedcomExportVertrag, AHNDatumsDaten, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,
   AHNOFBArbeitsvertrag, AHNAdoptionVertrag, AHNPlausibilitaetsVertrag,
   AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag,
   AHNListenFortschrittVertrag, AHNSicherungVertrag;
@@ -1040,8 +1040,10 @@ type
     procedure PersonenEintragVornamenFeldVerlassen(const AVornamen: string);
     procedure PersonenVornamenFeldVerlassen(const AVornamen: string;
       AEntwurfAktiv: Boolean);
-    function PersonenWochentag(ADatum: TAHNPersonenDatum): string;
-    function EheWochentag(ADatum: TAHNEheDatum): string;
+    procedure LesePersonenDatum(ADatum: TAHNPersonenDatum;
+      out ATeile: TAHNDatumsTeile);
+    procedure LeseEheDatum(ADatum: TAHNEheDatum;
+      out ATeile: TAHNDatumsTeile);
     function MerkePersonenAnzeige(out AHoesteNummer: Integer): Integer;
     procedure LesePersonenAnzeigeKopf(out AKopf: TPersonenAnzeigeKopf);
     procedure LesePersonenEltern(out AEltern: TPersonenElternDaten);
@@ -1358,24 +1360,34 @@ begin
     tblNummernReserve.Delete;
 end;
 
-function TDataModule2.PersonenWochentag(
-  ADatum: TAHNPersonenDatum): string;
+procedure TDataModule2.LesePersonenDatum(ADatum: TAHNPersonenDatum;
+  out ATeile: TAHNDatumsTeile);
 begin
   case ADatum of
     apdGeburt:
-      Result := AHNHelpers.WochentagName(tblPersonenGebtag.AsString + '.' +
-        tblPersonenGebmonat.AsString + '.' + tblPersonenGebjahr.AsString);
+      begin
+        ATeile.Tag := tblPersonenGebtag.AsString;
+        ATeile.Monat := tblPersonenGebmonat.AsString;
+        ATeile.Jahr := tblPersonenGebjahr.AsString;
+      end;
     apdTaufe:
-      Result := AHNHelpers.WochentagName(tblPersonenTauftag.AsString + '.' +
-        tblPersonenTaufmonat.AsString + '.' + tblPersonenTaufjahr.AsString);
+      begin
+        ATeile.Tag := tblPersonenTauftag.AsString;
+        ATeile.Monat := tblPersonenTaufmonat.AsString;
+        ATeile.Jahr := tblPersonenTaufjahr.AsString;
+      end;
     apdTod:
-      Result := AHNHelpers.WochentagName(tblPersonenSttag.AsString + '.' +
-        tblPersonenStmonat.AsString + '.' + tblPersonenStjahr.AsString);
+      begin
+        ATeile.Tag := tblPersonenSttag.AsString;
+        ATeile.Monat := tblPersonenStmonat.AsString;
+        ATeile.Jahr := tblPersonenStjahr.AsString;
+      end;
     apdBeerdigung:
-      Result := AHNHelpers.WochentagName(tblPersonenBegtag.AsString + '.' +
-        tblPersonenBegmonat.AsString + '.' + tblPersonenBegjahr.AsString);
-  else
-    Result := '';
+      begin
+        ATeile.Tag := tblPersonenBegtag.AsString;
+        ATeile.Monat := tblPersonenBegmonat.AsString;
+        ATeile.Jahr := tblPersonenBegjahr.AsString;
+      end;
   end;
 end;
 
@@ -1404,20 +1416,28 @@ begin
   end;
 end;
 
-function TDataModule2.EheWochentag(ADatum: TAHNEheDatum): string;
+procedure TDataModule2.LeseEheDatum(ADatum: TAHNEheDatum;
+  out ATeile: TAHNDatumsTeile);
 begin
   case ADatum of
     aedKirchlich:
-      Result := AHNHelpers.WochentagName(tblEhenHtag.AsString + '.' +
-        tblEhenHmonat.AsString + '.' + tblEhenHjahr.AsString);
+      begin
+        ATeile.Tag := tblEhenHtag.AsString;
+        ATeile.Monat := tblEhenHmonat.AsString;
+        ATeile.Jahr := tblEhenHjahr.AsString;
+      end;
     aedStandesamt:
-      Result := AHNHelpers.WochentagName(tblEhenSatag.AsString + '.' +
-        tblEhenSamonat.AsString + '.' + tblEhenSajahr.AsString);
+      begin
+        ATeile.Tag := tblEhenSatag.AsString;
+        ATeile.Monat := tblEhenSamonat.AsString;
+        ATeile.Jahr := tblEhenSajahr.AsString;
+      end;
     aedTrennung:
-      Result := AHNHelpers.WochentagName(tblEhenSchtag.AsString + '.' +
-        tblEhenSchmonat.AsString + '.' + tblEhenSchjahr.AsString);
-  else
-    Result := '';
+      begin
+        ATeile.Tag := tblEhenSchtag.AsString;
+        ATeile.Monat := tblEhenSchmonat.AsString;
+        ATeile.Jahr := tblEhenSchjahr.AsString;
+      end;
   end;
 end;
 

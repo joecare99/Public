@@ -32,7 +32,8 @@ type
 implementation
 
 uses
-  AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, DB, AHNWinModel, AHNEheDaten;
+  AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, DB, AHNWinModel,
+  AHNEheDaten, AHNHelpers;
 
 procedure TEheHostTests.TestFrameDfmUndDatenbindung;
 var
@@ -216,20 +217,23 @@ var
 begin
   frame := Form1.EheFrame;
   frame.AktualisiereWochentag(aedKirchlich);
-  CheckEquals(DataModule2.EheWochentag(aedKirchlich),
+  CheckEquals(Form1.DatumsAnzeige.EheWochentag(aedKirchlich),
     frame.lblWochentagKirchlich.Caption);
   frame.AktualisiereWochentag(aedStandesamt);
-  CheckEquals(DataModule2.EheWochentag(aedStandesamt),
+  CheckEquals(Form1.DatumsAnzeige.EheWochentag(aedStandesamt),
     frame.lblWochentagStandesamt.Caption);
   frame.AktualisiereWochentag(aedTrennung);
-  CheckEquals(DataModule2.EheWochentag(aedTrennung),
+  CheckEquals(Form1.DatumsAnzeige.EheWochentag(aedTrennung),
     frame.lblWochentagTrennung.Caption);
   frame.AktualisiereWochentage;
-  CheckEquals(DataModule2.EheWochentag(aedKirchlich),
+  CheckEquals(WochentagName(DataModule2.tblEhenHtag.AsString + '.' +
+    DataModule2.tblEhenHmonat.AsString + '.' + DataModule2.tblEhenHjahr.AsString),
     frame.lblWochentagKirchlich.Caption);
-  CheckEquals(DataModule2.EheWochentag(aedStandesamt),
+  CheckEquals(WochentagName(DataModule2.tblEhenSatag.AsString + '.' +
+    DataModule2.tblEhenSamonat.AsString + '.' + DataModule2.tblEhenSajahr.AsString),
     frame.lblWochentagStandesamt.Caption);
-  CheckEquals(DataModule2.EheWochentag(aedTrennung),
+  CheckEquals(WochentagName(DataModule2.tblEhenSchtag.AsString + '.' +
+    DataModule2.tblEhenSchmonat.AsString + '.' + DataModule2.tblEhenSchjahr.AsString),
     frame.lblWochentagTrennung.Caption);
 end;
 

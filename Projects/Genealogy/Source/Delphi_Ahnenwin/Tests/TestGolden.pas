@@ -71,7 +71,7 @@ uses
   AHNExcelExport, AHNFamilienblattHTML, AHNFamilienblattVertrag, AHNAdressenExport, AHNAdressenVertrag,
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
-  AHNGedcomExportVertrag, AHNEheDaten, AHNPersonenDaten, AHNFokoDaten, AHNFokoText,
+  AHNGedcomExportVertrag, AHNDatumsDaten, AHNEheDaten, AHNPersonenDaten, AHNFokoDaten, AHNFokoText,
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag, AHNPersonenlisteDruckVM,
@@ -1576,6 +1576,28 @@ var
   Ordner: string;
   Raster: TPersonenlistenRaster;
   Nummer: Integer;
+
+  procedure PruefePersonenDatum(Art: TAHNPersonenDatum;
+    const Tag, Monat, Jahr: string);
+  var
+    Teile: TAHNDatumsTeile;
+  begin
+    Daten.LesePersonenDatum(Art, Teile);
+    CheckEquals(Tag, Teile.Tag);
+    CheckEquals(Monat, Teile.Monat);
+    CheckEquals(Jahr, Teile.Jahr);
+  end;
+
+  procedure PruefeEheDatum(Art: TAHNEheDatum;
+    const Tag, Monat, Jahr: string);
+  var
+    Teile: TAHNDatumsTeile;
+  begin
+    Daten.LeseEheDatum(Art, Teile);
+    CheckEquals(Tag, Teile.Tag);
+    CheckEquals(Monat, Teile.Monat);
+    CheckEquals(Jahr, Teile.Jahr);
+  end;
 begin
   Ordner := NeuerGoldenOrdner(ExtractFilePath(
     ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'einzelpersonen_');
@@ -1597,10 +1619,16 @@ begin
     Daten.tblPersonenGebmonat.AsString := '2';
     Daten.tblPersonenGebjahr.AsString := '1900';
     Daten.tblPersonenGebort.AsString := 'Bonn';
+    Daten.tblPersonenTauftag.AsString := '5';
+    Daten.tblPersonenTaufmonat.AsString := '6';
+    Daten.tblPersonenTaufjahr.AsString := '1901';
     Daten.tblPersonenSttag.AsString := '3';
     Daten.tblPersonenStmonat.AsString := '4';
     Daten.tblPersonenStjahr.AsString := '1980';
     Daten.tblPersonenStort.AsString := 'Koeln';
+    Daten.tblPersonenBegtag.AsString := '7';
+    Daten.tblPersonenBegmonat.AsString := '8';
+    Daten.tblPersonenBegjahr.AsString := '1981';
     Daten.tblPersonen.Post;
     Nummer := Daten.BereitePersonenlistenScanVor;
     try
@@ -1616,6 +1644,29 @@ begin
     CheckFalse(Daten.tblPersonen.ControlsDisabled);
     CheckFalse(Daten.tblEhen.ControlsDisabled);
     CheckEquals(11, Daten.tblPersonenNummer.AsInteger);
+    PruefePersonenDatum(apdGeburt, '1', '2', '1900');
+    PruefePersonenDatum(apdTaufe, '5', '6', '1901');
+    PruefePersonenDatum(apdTod, '3', '4', '1980');
+    PruefePersonenDatum(apdBeerdigung, '7', '8', '1981');
+    Daten.tblEhen2.Open;
+    Daten.tblEhen2.Append;
+    Daten.tblEhen2Nummer.AsInteger := 11;
+    Daten.tblEhen2Epnum.AsInteger := 12;
+    Daten.tblEhen2Htag.AsString := '1';
+    Daten.tblEhen2Hmonat.AsString := '2';
+    Daten.tblEhen2Hjahr.AsString := '1920';
+    Daten.tblEhen2Satag.AsString := '3';
+    Daten.tblEhen2Samonat.AsString := '4';
+    Daten.tblEhen2Sajahr.AsString := '1921';
+    Daten.tblEhen2Schtag.AsString := '5';
+    Daten.tblEhen2Schmonat.AsString := '6';
+    Daten.tblEhen2Schjahr.AsString := '1922';
+    Daten.tblEhen2.Post;
+    Daten.tblEhen.Refresh;
+    Daten.tblEhen.First;
+    PruefeEheDatum(aedKirchlich, '1', '2', '1920');
+    PruefeEheDatum(aedStandesamt, '3', '4', '1921');
+    PruefeEheDatum(aedTrennung, '5', '6', '1922');
   finally
     Daten.Free;
   end;

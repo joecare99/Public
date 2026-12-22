@@ -2,6 +2,8 @@ unit AHNEheDaten;
 
 interface
 
+uses AHNDatumsDaten;
+
 const
   EheVerbindungEheschliessung = 'Eheschliessung';
   EheVerbindungVerlobung = 'Verlobung';
@@ -10,6 +12,8 @@ const
 
 type
   TAHNEheDatum = (aedKirchlich, aedStandesamt, aedTrennung);
+  TEheDatumLesen = procedure(ADatum: TAHNEheDatum;
+    out ATeile: TAHNDatumsTeile) of object;
   TEheQuellen = record
     Kirche, Standesamt, Scheidung: string;
   end;
