@@ -22,10 +22,13 @@ type
     FAlterDateSeparator: Char;
     FPersonenDatum: TAHNPersonenDatum;
     FEheDatum: TAHNEheDatum;
+    FAlter: string;
+    FAlterSpeicherungen: Integer;
     procedure LesePersonenDatum(ADatum: TAHNPersonenDatum;
       out ATeile: TAHNDatumsTeile);
     procedure LeseEheDatum(ADatum: TAHNEheDatum;
       out ATeile: TAHNDatumsTeile);
+    procedure SpeichereAlter(ABerechnen: TPersonenalterBerechnen);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -40,6 +43,7 @@ type
     procedure TestFreitagVorJahrtausendwende;
     procedure TestSchaltjahr;
     procedure TestDatumsAnzeigeVerwendetDieAngeforderteDatenart;
+    procedure TestAltersanzeigeBeauftragtDieBerechnung;
   end;
 
 implementation
@@ -66,12 +70,43 @@ procedure TWochentagTests.TestDatumsAnzeigeVerwendetDieAngeforderteDatenart;
 var
   Anzeige: TDatumsAnzeigeViewModel;
 begin
-  Anzeige := TDatumsAnzeigeViewModel.Create(LesePersonenDatum, LeseEheDatum);
+  Anzeige := TDatumsAnzeigeViewModel.Create(LesePersonenDatum, LeseEheDatum, nil);
   try
     CheckEquals('Mo', Anzeige.PersonenWochentag(apdBeerdigung));
     Check(FPersonenDatum = apdBeerdigung);
     CheckEquals('', Anzeige.EheWochentag(aedTrennung));
     Check(FEheDatum = aedTrennung);
+  finally
+    Anzeige.Free;
+  end;
+end;
+
+procedure TWochentagTests.SpeichereAlter(ABerechnen: TPersonenalterBerechnen);
+var
+  Daten: TPersonenAltersdaten;
+begin
+  Inc(FAlterSpeicherungen);
+  Daten.Geburt.Tag := '21';
+  Daten.Geburt.Monat := '01';
+  Daten.Geburt.Jahr := '1971';
+  Daten.Tod.Tag := '03';
+  Daten.Tod.Monat := '03';
+  Daten.Tod.Jahr := '2069';
+  FAlter := ABerechnen(Daten);
+end;
+
+procedure TWochentagTests.TestAltersanzeigeBeauftragtDieBerechnung;
+var
+  Anzeige: TDatumsAnzeigeViewModel;
+begin
+  Anzeige := TDatumsAnzeigeViewModel.Create(LesePersonenDatum, LeseEheDatum,
+    SpeichereAlter);
+  try
+    Anzeige.PersonenalterFeldVerlassen(nil);
+    CheckEquals('13 T1 M 98 J ', FAlter);
+    CheckEquals(1, FAlterSpeicherungen);
+    Anzeige.AktualisierePersonenalter;
+    CheckEquals(2, FAlterSpeicherungen);
   finally
     Anzeige.Free;
   end;

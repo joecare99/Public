@@ -26,6 +26,9 @@ liefert die Felder bei Bedarf und bewahrt so die bisherige bedingte Lesefolge.
 Die Wochentagsanzeige berechnet `AHNDatumsAnzeigeVM` aus rohen Datumsbestandteilen.
 Das Datenmodul liefert fuer Personen- und Ehedaten ausschliesslich die
 angeforderten Felder; die Frames erhalten das ViewModel als Anzeige-Abfrage.
+Auch die Altersberechnung liegt dort: Das Datenmodul beginnt weiterhin den
+Editier- und Ladevorgang, liest dann die Datumswerte und speichert das vom
+ViewModel berechnete Ergebnis mit dem bisherigen Post-/Finally-Ablauf.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,

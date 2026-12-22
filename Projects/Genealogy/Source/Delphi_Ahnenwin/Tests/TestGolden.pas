@@ -74,7 +74,7 @@ uses
   AHNGedcomExportVertrag, AHNDatumsDaten, AHNEheDaten, AHNPersonenDaten, AHNFokoDaten, AHNFokoText,
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
   AHNGedcomFamilienModell,
-  AHNPersonenlisteVertrag, AHNPersonenlisteDruckVM,
+  AHNPersonenlisteVertrag, AHNPersonenlisteDruckVM, AHNDatumsAnzeigeVM,
   AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
   AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag, AHNVorfahrenVertrag,
   AHNListenFortschrittVertrag;
@@ -1570,12 +1570,39 @@ begin
   end;
 end;
 
+type
+  TPersonenalterProbe = class
+    Daten: TDataModule2;
+    Gelesen: TPersonenAltersdaten;
+    ImEdit, Ladevorgang, Fehler: Boolean;
+    procedure NachEdit(DataSet: TDataSet);
+    function Berechnen(const AWerte: TPersonenAltersdaten): string;
+  end;
+
+procedure TPersonenalterProbe.NachEdit(DataSet: TDataSet);
+begin
+  Daten.tblPersonenGebjahr.AsString := '1902';
+end;
+
+function TPersonenalterProbe.Berechnen(const AWerte: TPersonenAltersdaten): string;
+begin
+  Gelesen := AWerte;
+  ImEdit := Daten.tblPersonen.State = dsEdit;
+  Ladevorgang := Daten.PersonenLadevorgangAktiv;
+  if Fehler then
+    raise Exception.Create('Altersberechnung-Testfehler');
+  Result := 'Testalter';
+end;
+
 procedure TGoldenTests.TestEinzelpersonenScan;
 var
   Daten: TDataModule2;
   Ordner: string;
   Raster: TPersonenlistenRaster;
   Nummer: Integer;
+  Altersprobe: TPersonenalterProbe;
+  Anzeige: TDatumsAnzeigeViewModel;
+  Fehler: Boolean;
 
   procedure PruefePersonenDatum(Art: TAHNPersonenDatum;
     const Tag, Monat, Jahr: string);
@@ -1648,6 +1675,48 @@ begin
     PruefePersonenDatum(apdTaufe, '5', '6', '1901');
     PruefePersonenDatum(apdTod, '3', '4', '1980');
     PruefePersonenDatum(apdBeerdigung, '7', '8', '1981');
+    Altersprobe := TPersonenalterProbe.Create;
+    try
+      Altersprobe.Daten := Daten;
+      Daten.tblPersonen.AfterEdit := Altersprobe.NachEdit;
+      Daten.SpeicherePersonenalter(Altersprobe.Berechnen);
+      Check(Altersprobe.ImEdit);
+      Check(Altersprobe.Ladevorgang);
+      CheckEquals('1902', Altersprobe.Gelesen.Geburt.Jahr);
+      CheckEquals('5', Altersprobe.Gelesen.Taufe.Tag);
+      CheckEquals('4', Altersprobe.Gelesen.Tod.Monat);
+      CheckEquals('Testalter', Daten.tblPersonenAlter.AsString);
+      Check(Daten.tblPersonen.State = dsBrowse);
+      CheckFalse(Daten.PersonenLadevorgangAktiv);
+      Altersprobe.Fehler := True;
+      Fehler := False;
+      try
+        Daten.SpeicherePersonenalter(Altersprobe.Berechnen);
+      except
+        on E: Exception do
+          if E.Message = 'Altersberechnung-Testfehler' then
+            Fehler := True
+          else
+            raise;
+      end;
+      Check(Fehler);
+      CheckFalse(Daten.PersonenLadevorgangAktiv);
+      Check(Daten.tblPersonen.State = dsEdit);
+      Daten.tblPersonen.Cancel;
+    finally
+      Daten.tblPersonen.AfterEdit := nil;
+      Altersprobe.Free;
+    end;
+    Anzeige := TDatumsAnzeigeViewModel.Create(Daten.LesePersonenDatum,
+      Daten.LeseEheDatum, Daten.SpeicherePersonenalter);
+    try
+      Anzeige.AktualisierePersonenalter;
+      CheckEquals(TrimRight(AHNHelpers.AltersText('1', '2', '1902',
+        '1980', '4', '3', '1901', '6', '5')),
+        Daten.tblPersonenAlter.AsString);
+    finally
+      Anzeige.Free;
+    end;
     Daten.tblEhen2.Open;
     Daten.tblEhen2.Append;
     Daten.tblEhen2Nummer.AsInteger := 11;

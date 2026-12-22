@@ -2867,7 +2867,7 @@ begin
   BearbeitenFrame.dbeGebmonat.OnChange := DBEdit9Change;
   BearbeitenFrame.dbeGebjahr.OnChange := DBEdit10Change;
   BearbeitenFrame.SetzeDatumAktionen(FDatumsAnzeige.PersonenWochentag,
-    DataModule2.PersonenalterFeldVerlassen, DataModule2.UebernehmePersonenID);
+    FDatumsAnzeige.PersonenalterFeldVerlassen, DataModule2.UebernehmePersonenID);
   BearbeitenFrame.SetzeLebensstatusAktualisieren(
     DataModule2.PersonenLebensstatusFeldVerlassen);
   BearbeitenFrame.updWert1.OnClick := UpDown1Click;
@@ -4507,7 +4507,8 @@ begin
   InitialisiereBildschirmUndBilderordner;{ UI }
   InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
   FDatumsAnzeige := TDatumsAnzeigeViewModel.Create(
-    DataModule2.LesePersonenDatum, DataModule2.LeseEheDatum);
+    DataModule2.LesePersonenDatum, DataModule2.LeseEheDatum,
+    DataModule2.SpeicherePersonenalter);
   FOrtEingabe := TOrtEingabe.Create(DataModule2.tblPersonen,
     DataModule2.tblPersonenNummer, DataModule2.tblEhenEpnum,
     DataModule2.OrtsvorschlagSnapshot);
@@ -4840,7 +4841,7 @@ begin
   ZeigeFamilienbezuege;
   ZeigePersonenbild;
   ZeigeWochentage;
-  DataModule2.AktualisierePersonenalter;
+  FDatumsAnzeige.AktualisierePersonenalter;
   FinalisierePersonenanzeige;
 end;
 

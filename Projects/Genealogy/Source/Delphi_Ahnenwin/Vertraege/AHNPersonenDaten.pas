@@ -8,6 +8,11 @@ type
   TAHNPersonenDatum = (apdGeburt, apdTaufe, apdTod, apdBeerdigung);
   TPersonenDatumLesen = procedure(ADatum: TAHNPersonenDatum;
     out ATeile: TAHNDatumsTeile) of object;
+  TPersonenAltersdaten = record
+    Geburt, Taufe, Tod: TAHNDatumsTeile;
+  end;
+  TPersonenalterBerechnen = function(const ADaten: TPersonenAltersdaten): string of object;
+  TPersonenalterSpeichern = procedure(ABerechnen: TPersonenalterBerechnen) of object;
   TPersonenEntwurfDaten = record
     Vater, Mutter: Integer;
     Name, Vornamen, Geschlecht, Religion, Beruf: string;

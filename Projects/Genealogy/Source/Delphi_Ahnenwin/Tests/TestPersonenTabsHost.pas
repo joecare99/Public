@@ -343,7 +343,7 @@ begin
     CheckEquals(Ord(apdBeerdigung), Ord(Probe.LetztesDatum));
   finally
     Frame.SetzeDatumAktionen(Form1.DatumsAnzeige.PersonenWochentag,
-      DataModule2.PersonenalterFeldVerlassen, DataModule2.UebernehmePersonenID);
+      Form1.DatumsAnzeige.PersonenalterFeldVerlassen, DataModule2.UebernehmePersonenID);
     for I := Low(Felder) to High(Felder) do
       if Felder[I] is TDBEdit then
         TDBEdit(Felder[I]).DataSource := AlteQuellen[I]

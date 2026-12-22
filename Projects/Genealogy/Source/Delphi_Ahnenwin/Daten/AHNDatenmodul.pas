@@ -1030,8 +1030,7 @@ type
     procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
     function BerichtZeilenAnzahl: Integer;
     procedure OeffneBerichtsdaten;
-    procedure AktualisierePersonenalter;
-    procedure PersonenalterFeldVerlassen(Sender: TObject);
+    procedure SpeicherePersonenalter(ABerechnen: TPersonenalterBerechnen);
     procedure PersonenLebensstatusFeldVerlassen(Sender: TObject);
     procedure SpeichereEheVerbindungsart(const AWert: string);
     procedure UebernehmePersonenID(const AID: string);
@@ -1275,28 +1274,29 @@ begin
   tblPersonenIndm.AsString := AID;
 end;
 
-procedure TDataModule2.PersonenalterFeldVerlassen(Sender: TObject);
-begin
-  AktualisierePersonenalter;
-end;
-
 procedure TDataModule2.PersonenLebensstatusFeldVerlassen(Sender: TObject);
 begin
   tblPersonen.Refresh;
 end;
 
-procedure TDataModule2.AktualisierePersonenalter;
+procedure TDataModule2.SpeicherePersonenalter(ABerechnen: TPersonenalterBerechnen);
+var
+  Daten: TPersonenAltersdaten;
 begin
   tblPersonen.CheckBrowseMode;
   BeginnePersonenLadevorgang;
   try
     tblPersonen.Edit;
-    tblPersonenAlter.AsString := AHNHelpers.AltersText(
-      tblPersonenGebtag.AsString, tblPersonenGebmonat.AsString,
-      tblPersonenGebjahr.AsString, tblPersonenStjahr.AsString,
-      tblPersonenStmonat.AsString, tblPersonenSttag.AsString,
-      tblPersonenTaufjahr.AsString, tblPersonenTaufmonat.AsString,
-      tblPersonenTauftag.AsString);
+    Daten.Geburt.Tag := tblPersonenGebtag.AsString;
+    Daten.Geburt.Monat := tblPersonenGebmonat.AsString;
+    Daten.Geburt.Jahr := tblPersonenGebjahr.AsString;
+    Daten.Tod.Jahr := tblPersonenStjahr.AsString;
+    Daten.Tod.Monat := tblPersonenStmonat.AsString;
+    Daten.Tod.Tag := tblPersonenSttag.AsString;
+    Daten.Taufe.Jahr := tblPersonenTaufjahr.AsString;
+    Daten.Taufe.Monat := tblPersonenTaufmonat.AsString;
+    Daten.Taufe.Tag := tblPersonenTauftag.AsString;
+    tblPersonenAlter.AsString := ABerechnen(Daten);
     tblPersonen.Post;
   finally
     BeendePersonenLadevorgang;
