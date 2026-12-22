@@ -9,7 +9,7 @@ uses
   AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat,
   AHNVerwandtschaftsTextModell, AHNGrafikTextumbruch, AHNVerwandtschaftsLinien,
   AHNVerwandtschaftsPruefung, AHNVerwandtschaftsRaster,
-  AHNGrafikPersonenQuelle, AHNNachfahrenZeichnen;
+  AHNGrafikPersonenQuelle, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen;
 
 type
   TTestGrafikPersonenQuelle = class(TGrafikPersonenQuelle)
@@ -98,6 +98,7 @@ type
     procedure TestNachfahrenPersonZeichnen;
     procedure TestNachfahrenPersonFoto;
     procedure TestNachfahrenGrafikEngine;
+    procedure TestVorfahrenPersonenZeichnen;
     procedure TestVerwandtschaftsPruefung;
     procedure TestGrafikFormatierung;
   end;
@@ -127,6 +128,64 @@ end;
 function TTestGrafikPersonenQuelle.Vornamen: AnsiString;
 begin
   Result := 'Anna';
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenPersonenZeichnen;
+var
+  Raster: ^TChartRows;
+  Quelle: TTestGrafikPersonenQuelle;
+  Bild: TBitmap;
+  Optionen: TVorfahrenPersonenOptionen;
+  MaxX, MaxY: Integer;
+begin
+  New(Raster);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  Quelle := TTestGrafikPersonenQuelle.Create;
+  Quelle.Positionen := TStringList.Create;
+  Bild := TBitmap.Create;
+  try
+    Bild.Width := 300;
+    Bild.Height := 200;
+    FillChar(Optionen, SizeOf(Optionen), 0);
+    Optionen.RasterMasse.BoxBreite := 80;
+    Optionen.RasterMasse.Textzeilen := 2;
+    Optionen.RasterMasse.Zeilenhoehe := 10;
+    Optionen.RasterMasse.AbstandY := 20;
+    Optionen.GrafikSkala := 1;
+    Optionen.Skala := 1;
+    Optionen.MitNummer := True;
+    Raster^[1][2] := 1;
+    Raster^[1][3] := 10;
+    Raster^[1][5] := 2;
+    Raster^[1][1] := 100;
+    Raster^[2][2] := 1;
+    Raster^[2][3] := 0;
+    PShortString(PAnsiChar(Raster) + 408 + 193)^ := 'M';
+    PAnsiString(PAnsiChar(Raster) + 408 + 72)^ := 'Muster#';
+    MaxX := 0;
+    MaxY := 0;
+    ZeichneVorfahrenPersonen(Bild.Canvas, Raster^, Quelle, Optionen, MaxX, MaxY);
+    CheckEquals('10,0', StringReplace(Trim(Quelle.Positionen.Text), #13#10,
+      ',', [rfReplaceAll]));
+    CheckEquals(2, MaxX);
+    CheckEquals(2, MaxY);
+    CheckEquals('Muster', string(PAnsiString(PAnsiChar(Raster) + 408 + 72)^));
+    Optionen.Vertikal := True;
+    Raster^[1][0] := 200;
+    Quelle.Positionen.Clear;
+    MaxX := 0;
+    MaxY := 0;
+    ZeichneVorfahrenPersonen(Bild.Canvas, Raster^, Quelle, Optionen, MaxX, MaxY);
+    CheckEquals(2, MaxX);
+    CheckEquals(2, MaxY);
+    CheckEquals(2, Quelle.Positionen.Count);
+  finally
+    PAnsiString(PAnsiChar(Raster) + 408 + 72)^ := '';
+    Bild.Free;
+    Quelle.Positionen.Free;
+    Quelle.Free;
+    Dispose(Raster);
+  end;
 end;
 
 procedure TForm13ViewModelTests.TestNachfahrenGrafikEngine;

@@ -89,7 +89,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNGrafikPersonenDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -1656,6 +1656,29 @@ begin
   dlgDruckerEinstellung.Execute;
 end;
 
+procedure ZeichneVorfahrenPersonenAuf(ACanvas: TCanvas;
+  const AMasse: TGrafikRasterMasse; AVertikal: Boolean);
+var
+  Optionen: TVorfahrenPersonenOptionen;
+  Quelle: TBDEGrafikPersonenQuelle;
+begin
+  Optionen.RasterMasse := AMasse;
+  Optionen.GrafikSkala := gGrafikSkala;
+  Optionen.Skala := gNumWert132;
+  Optionen.MitKekule := gIntWert12 = 1;
+  Optionen.MitNummer := gIntWert122 = 1;
+  Optionen.MitID := gIntWert123 = 1;
+  Optionen.MitBild := gSuchZaehler = 1;
+  Optionen.Vertikal := AVertikal;
+  Quelle := TBDEGrafikPersonenQuelle.Create(DataModule2);
+  try
+    ZeichneVorfahrenPersonen(ACanvas, gChartRasterB, Quelle, Optionen,
+      gIntWert136, gIntWert138);
+  finally
+    Quelle.Free;
+  end;
+end;
+
 procedure TForm13.vz1(AValue: TCanvas); //005711D4
 { The listing keeps grid B in edi = gIntReserve134 (= gChartRasterB + 408,
   i.e. the frame pointer used by vz2) with esi = 51*row as the stride:
@@ -1671,11 +1694,9 @@ procedure TForm13.vz1(AValue: TCanvas); //005711D4
   gIntWert136 = plain max of B5. EBP aliases: [ebp-8] = AValue. }
 var
   RasterMasse: TGrafikRasterMasse;
-  PersonMasse: TGrafikPersonMasse;
   row: Integer;
   eingabeText, nameText, vornameText: AnsiString;
   sTitle: AnsiString;                  // [ebp-54]
-  wasSchon: AnsiString;                // [ebp-20]
 begin
   { 005711D4: draws the ancestor chart columns ("Vorfahren", variant 1)
     into AValue using the grid-B copy of grid A. }
@@ -1725,32 +1746,7 @@ begin
     gIntWert1311, gIntWert1322 * gIntWert135 + gIntWert135,
     gIntWert1316, gChartXAbstand, gChartYAbstand, gNumWert132,
     False, AValue = pntGrafik.Canvas);
-  { Extrema, person text, photo, 20 names, M/W boxes (like vz2 loop 3). }
-  row := 1;                                                         //0057199C
-  while gChartRasterB[row][2] > 0 do begin                          //005719A1-74 (jmp 005719A1 -> 00572274)
-    AktualisiereVorfahrenGrenzen(gChartRasterB, row, RasterMasse, False,
-      gIntWert136, gIntWert138);
-    DataModule2.tblPersonen7.FindKey([gChartRasterB[row][3]]);           //00571A42-62
-    if gChartRasterB[row][3] > 0 then begin                         //00571A67-6F
-      wasSchon := GrafikVorfahrenKennung(gChartRasterB[row][3],
-        ChartBShort(row, 152)^, gChartRasterB[row][14], gChartRasterB[row][15],
-        Word(gChartRasterB[row][16] and $FFFF), gIntWert12 = 1,
-        gIntWert122 = 1, gIntWert123 = 1);
-      AValue.Font.Size := Round(gGrafikSkala * 9) - 1;             //00571B99-3
-      AValue.TextOut(Round(gChartRasterB[row][0] * gNumWert132) + 2,
-        Round(gChartRasterB[row][1] * gNumWert132) + AValue.Font.Height - 2,
-        wasSchon);                                                  //00571BB8-:00
-      AValue.Font.Size := Round(gGrafikSkala * 9);                 //00571C05-:1E
-      PersonMasse.BoxBreite := gIntWert1311;
-      PersonMasse.Textzeilen := gIntWert1322;
-      PersonMasse.Zeilenhoehe := gIntWert135;
-      PersonMasse.Einzug := gIntWert1316;
-      PersonMasse.Skala := gNumWert132;
-      PersonMasse.MitBild := gSuchZaehler = 1;
-      ZeichneVorfahrenPerson(AValue, gChartRasterB, row, PersonMasse);
-    end;
-    Inc(row);                                                       //00572273
-  end;
+  ZeichneVorfahrenPersonenAuf(AValue, RasterMasse, False);
   scrVertikal.Max := gIntWert139 * (gIntWert1311 + gChartXAbstand) + gIntWert1314;
   scrHorizontal.Max := (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316) * gIntWert138 + gIntWert1313; //005722AE-:E3
   Screen.Cursor := crDefault;                                       //005722E8-FE
@@ -1766,11 +1762,9 @@ procedure TForm13.vz2(AValue: TCanvas); //00569504
   EBP alias: [ebp-8] = AValue (EDX), [ebp-4] = Self. }
 var
   RasterMasse: TGrafikRasterMasse;
-  PersonMasse: TGrafikPersonMasse;
   row: Integer;
   eingabeText, nameText, vornameText: AnsiString;
   sTitle: AnsiString;                  // [ebp-54]
-  wasSchon: AnsiString;                // [ebp-20]
 begin
   { 00569504: draws the ancestor chart into AValue, working entirely on
     a copy of grid A in grid B (every B[row][k] below is gChartRasterB). }
@@ -1815,33 +1809,7 @@ begin
     gIntWert1311, gIntWert1322 * gIntWert135 + gIntWert135,
     gIntWert1316, gChartXAbstand, gChartYAbstand, gNumWert132,
     True, AValue = pntGrafik.Canvas);
-  { Loop 3: tracked extrema, TextOut of the person text, photo, names,
-    M/W boxes. }
-  row := 1;                                                         //00569F14
-  while gChartRasterB[row][2] > 0 do begin                          //00569F19-7DE (jmp 00569F19 -> 0056A7DE)
-    AktualisiereVorfahrenGrenzen(gChartRasterB, row, RasterMasse, True,
-      gIntWert136, gIntWert138);
-    DataModule2.tblPersonen7.FindKey([gChartRasterB[row][3]]);           //00569F94-B4
-    if gChartRasterB[row][3] > 0 then begin                         //00569FB9-C1
-      wasSchon := GrafikVorfahrenKennung(gChartRasterB[row][3],
-        ChartBShort(row, 152)^, gChartRasterB[row][14], gChartRasterB[row][15],
-        Word(gChartRasterB[row][16] and $FFFF), gIntWert12 = 1,
-        gIntWert122 = 1, gIntWert123 = 1);
-      AValue.Font.Size := Round(gGrafikSkala * 9) - 1;             //0056A0EB-:09
-      AValue.TextOut(Round(gChartRasterB[row][0] * gNumWert132) + 2,
-        Round(gChartRasterB[row][1] * gNumWert132) + AValue.Font.Height - 2,
-        wasSchon);                                                  //0056A10A-52
-      AValue.Font.Size := Round(gGrafikSkala * 9);                 //0056A157-70
-      PersonMasse.BoxBreite := gIntWert1311;
-      PersonMasse.Textzeilen := gIntWert1322;
-      PersonMasse.Zeilenhoehe := gIntWert135;
-      PersonMasse.Einzug := gIntWert1316;
-      PersonMasse.Skala := gNumWert132;
-      PersonMasse.MitBild := gSuchZaehler = 1;
-      ZeichneVorfahrenPerson(AValue, gChartRasterB, row, PersonMasse);
-    end;
-    Inc(row);                                                       //0056A7DD
-  end;
+  ZeichneVorfahrenPersonenAuf(AValue, RasterMasse, True);
   scrVertikal.Max := (gIntWert136 + 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314; //0056A7EF-:13
   scrHorizontal.Max := (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316) * gIntWert138 + gIntWert1313; //0056A818-44
   Screen.Cursor := crDefault;                                       //0056A852-68
