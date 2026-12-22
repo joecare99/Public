@@ -8,6 +8,9 @@ uebergebenen Raster und hat keine Formular-, Datenbank- oder globalen
 Zugriffe; die bisherigen Rastertypen bleiben ueber `AHNGlobals` verfuegbar.
 Die uebrige Grafikermittlung, Zeichenlogik und Ausgabe liegen weiterhin
 im Formular und sind noch nicht auf die angestrebte Architektur umgestellt.
+Die historischen Nummern-, Grossschreibungs- und Datumsformatierungen
+liegen separat in `Formatierung\AHNVerwandtschaftsFormat.pas`; ihre
+Darstellung und ANSI-Zeichenbehandlung bleiben unveraendert.
 
 Beim Verlassen des Ehe-Tabs wird das Dataset der Frame-DataSource gespeichert;
 Post-Fehler werden nicht unterdrueckt. Bei regulaerer BDE-Bindung werden

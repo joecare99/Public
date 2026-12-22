@@ -98,7 +98,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -106,96 +106,6 @@ uses
   listings, method by method. The bodies that are still missing are
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
-
-procedure sub_005637C4(AValue: Integer; var AResult: AnsiString);
-var
-  s: AnsiString;
-begin
-  { Formats the number to 6 digits, zero padded from the right. }
-  s := '000000' + IntToStr(AValue);
-  AResult := Copy(s, Length(s) - 5, 6);
-end;
-
-procedure sub_00563868(AIn: AnsiString; var AOut: AnsiString);
-var
-  i: Integer;
-  c: AnsiChar;
-begin
-  { Uppercases AIn character by character; the German umlauts
-    (which UpperCase does not handle) are mapped manually to
-    their respective uppercase form first. }
-  AOut := '';
-  for i := 1 to Length(AIn) do
-  begin
-    c := AnsiChar(AIn[i]);
-    if c = #$E4 then
-      AOut := AOut + #$C4
-    else
-    begin
-      if c = #$F6 then
-        AOut := AOut + #$D6
-      else
-      begin
-        if c = #$FC then
-          AOut := AOut + #$DC
-        else
-          AOut := AOut + UpperCase(AnsiString(c));
-      end;
-    end;
-  end;
-end;
-
-procedure sub_00563A0C(AIn: AnsiString; var AErgebnis: AnsiString);
-var
-  s: AnsiString;
-  i: Integer;
-begin
-  { Normalizes a date/comment entry: the prefixes ("..", "HK ", "vor...",
-    "nach...") are evaluated, then leading dots and blanks are removed
-    and the remaining dots are stripped. }
-  AErgebnis := AIn;
-  s := AIn;
-  if Trim(s) = '..' then
-  begin
-    AErgebnis := '';
-    exit;
-  end;
-  if Copy(s, 1, 2) = 'HK' then
-  begin
-    AErgebnis := 'HK ' + Copy(s, 4, 7);
-    exit;
-  end;
-  if Pos('vo.r', s) > 0 then
-  begin
-    AErgebnis := Copy(s, 1, 2) + Copy(s, 4, 1) + ' ' + RightStr(s, 4);
-    exit;
-  end;
-  if Pos('na.ch', s) > 0 then
-  begin
-    AErgebnis := Copy(s, 1, 2) + Copy(s, 4, 2) + ' ' + RightStr(s, 4);
-    exit;
-  end;
-  if Trim(s) = '' then
-    exit;
-  AErgebnis := '';
-  while (Length(s) > 0) and ((s[1] = '.') or (s[1] = ' ')) do
-    s := Copy(s, 2, 9);
-  AErgebnis := s;
-  if (Length(s) > 0) and (s[1] > '9') then
-  begin
-    AErgebnis := '';
-    for i := 1 to Length(s) do
-      if s[i] <> '.' then
-        AErgebnis := AErgebnis + s[i];
-    if Length(AErgebnis) > 0 then
-      for i := 1 to Length(AErgebnis) do
-        if AErgebnis[i] < ':' then
-        begin
-          Insert(' ', AErgebnis, i);
-          break;
-        end;
-  end;
-end;
 
 procedure sub_0056897C(AValue: Integer);
 var
@@ -679,24 +589,24 @@ begin
     end;
     DataModule2.tblPersonen7.FindKey([ChartAFlat(102 * zeile + 3)]);       //0056CE72-95
     memein(ChartAFlat(102 * zeile + 11));                             //0056CE9A
-    sub_005637C4(ChartAFlat(102 * zeile + 3), textHilf2);                 //0056CEAC-B9
+    FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf2);                 //0056CEAC-B9
     textHilf2 := textHilf2 + '*';                                           //0056CEBE-C6
     if Pos(textHilf2, markierteListe) = 0 then begin                            //0056CECB-CED8
       { Nummer not seen yet: append the generation/position markers. }
-      sub_005637C4(ChartAFlat(102 * zeile + 3), textHilf1);                //0056CEE1-EE
+      FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf1);                //0056CEE1-EE
       markierteListe := markierteListe + textHilf1 + '*' +                               //0056CEDE-76
         RightStr('0' + IntToStr(aktuelleGeneration), 2) + '*' +
         RightStr('00' + IntToStr(positionsIndex), 3) + '*';
     end else begin
       { Nummer already markierteListe: emit a duplicate warning. }
-      sub_005637C4(ChartAFlat(102 * zeile + 3), textHilf1);                //0056CF8C
+      FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf1);                //0056CF8C
       generationText := Copy(markierteListe, Pos(textHilf1, markierteListe) + 7, 2);            //0056CFA1-BC
       textHilf3 := Copy(markierteListe, Pos(textHilf1, markierteListe) + 10, 3);             //0056CFE9-19
       meldung := '***' + #13#10 + 's.a. Gen. ' +                        //0056CFD2-45
         IntToStr(StrToInt(generationText)) + ' Pos. ' +
         IntToStr(StrToInt(textHilf3));
       memNotizen.Lines.Add(meldung);                                         //0056D04A-61
-      sub_005637C4(ChartAFlat(102 * zeile + 3), textHilf1);                //0056D067
+      FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf1);                //0056D067
       verarbeiteteListe := verarbeiteteListe + textHilf1 + '*';                          //0056D064-8F
     end;
     zerleg(gIntWert1311, gIntWert135, gObjTextWert13);            //0056D094-A
@@ -772,22 +682,22 @@ begin
           letzteZeile := 0;                                             //0056D303
           if gIntWert1315 > 0 then begin                           //0056D316-A
             for zeile := 1 to gIntWert1315 do begin                  //0056D31B-450
-              sub_005637C4(ChartAFlat(102 * zeile + 7), textHilf1);        //0056D31B-23
-              sub_005637C4(ChartAFlat(102 * zeile + 8), textHilf2);       //0056D333-C
+              FormatiereGrafikNummer(ChartAFlat(102 * zeile + 7), textHilf1);        //0056D31B-23
+              FormatiereGrafikNummer(ChartAFlat(102 * zeile + 8), textHilf2);       //0056D333-C
               paar1 := textHilf1 + '*' + textHilf2;                          //0056D347-40
               if ChartAFlat(102 * zeile + 5) = generation then begin         //0056D354-60
-                sub_005637C4(ChartAFlat(102 * zeile + 3), textHilf3);     //0056D366
+                FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf3);     //0056D366
                 if Pos(textHilf3, verarbeiteteListe) = 0 then begin             //0056D36E-E
                   verarbeiteteZeile := ChartAFlat(102 * zeile + 7);                 //0056D384
                   if ChartAFlat(102 * zeile + 8) < verarbeiteteZeile then           //0056D386-C
                     verarbeiteteZeile := ChartAFlat(102 * zeile + 8);
-                  sub_005637C4(ChartAFlat(102 * zeile + 7), textHilf1);    //0056D395-D3B7
-                  sub_005637C4(ChartAFlat(102 * zeile + 8), textHilf2);   //0056D3AD
+                  FormatiereGrafikNummer(ChartAFlat(102 * zeile + 7), textHilf1);    //0056D395-D3B7
+                  FormatiereGrafikNummer(ChartAFlat(102 * zeile + 8), textHilf2);   //0056D3AD
                   paar2 := textHilf1 + '*' + textHilf2;                      //0056D3BB-6
                   if CompareStr(paar2, paar1) <> 0 then begin       //0056D3CB-9
                     if (verarbeiteteZeile > 0) and (verarbeiteteZeile <> letzteZeile) then begin        //0056D3DB-2
-                      sub_005637C4(ChartAFlat(102 * zeile + 7), textHilf1); //0056D3EA
-                      sub_005637C4(ChartAFlat(102 * zeile + 8), textHilf2); //0056D402
+                      FormatiereGrafikNummer(ChartAFlat(102 * zeile + 7), textHilf1); //0056D3EA
+                      FormatiereGrafikNummer(ChartAFlat(102 * zeile + 8), textHilf2); //0056D402
                       paar1 := textHilf1 + '*' + textHilf2;                  //0056D410
                       if ChartAFlat(102 * verarbeiteteZeile) > ChartAFlat(102 * zeile) then //0056D41D-2
                         SetChartAFlat(102 * zeile, ChartAFlat(102 * verarbeiteteZeile)) //0056D43B-6
@@ -822,7 +732,7 @@ begin
           if not ((verarbeiteteZeile + 1 >= ChartAFlat(102 * zeile + 7)) and        //0056D49B-24
                   (verarbeiteteZeile + 1 >= ChartAFlat(102 * zeile + 8))) then begin
             if ChartAFlat(102 * zeile + 5) = generationZaehler then begin           //0056D4A7-AD
-              sub_005637C4(ChartAFlat(102 * zeile + 3), textHilf1);        //0056D4AF
+              FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf1);        //0056D4AF
               if Pos(textHilf1, verarbeiteteListe) = 0 then begin                //0056D4BD-CD
                 verarbeiteteZeile := ChartAFlat(102 * zeile + 7);                   //0056D4CF-D6
                 if ChartAFlat(102 * zeile + 8) < verarbeiteteZeile then
@@ -1084,7 +994,7 @@ begin
   { Title "Nachfahren von <Name> <Vorname>" from the zeile-1 person. }
   DataModule2.tblPersonen7.FindKey([gChartRasterB[1][3]]);               //0056D961-82
   textHilf := DataModule2.tblPersonen7Name.AsString;                         //0056D987-9F
-  sub_00563868(textHilf, nameText);                                        //0056D9A5-AB
+  GrafikGrossbuchstaben(textHilf, nameText);                                        //0056D9A5-AB
   vornameText := DataModule2.tblPersonen7Vornamen.AsString;                     //0056D9BB-D3
   schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText;
   ACanvas.TextOut(Round(gNumWert132 * 30) - gIntWert1319,        //0056D9F0-2C
@@ -1256,7 +1166,7 @@ begin
   { Title "Nachfahren von <Name> <Vorname>" from the zeile-1 person. }
   DataModule2.tblPersonen7.FindKey([gChartRasterB[1][3]]);               //0056EDBD-D9
   textHilf := DataModule2.tblPersonen7Name.AsString;                         //0056EDE3-FB
-  sub_00563868(textHilf, nameText);                                        //0056EE01-07
+  GrafikGrossbuchstaben(textHilf, nameText);                                        //0056EE01-07
   vornameText := DataModule2.tblPersonen7Vornamen.AsString;                     //0056EE17-2F
   schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText;
   ACanvas.TextOut(Round(gNumWert132 * 30) - gIntWert1319,        //0056EE45-83
@@ -1860,7 +1770,7 @@ var
         Break;
 
       kindNummer := DataModule2.tblPersonen7Nummer.AsInteger;
-      sub_005637C4(kindNummer, kindNummerText);
+      FormatiereGrafikNummer(kindNummer, kindNummerText);
       if (kindNummer > 0) and (Pos(kindNummerText, AChain) = 0) then
         AChain := AChain + kindNummerText;
       DataModule2.tblPersonen7.Next;
@@ -2039,7 +1949,7 @@ begin
   gIntWert1310 := 1;                                                //0056AD6C
   DataModule2.tblPersonen7.IndexName := '';                               //0056AD76-80
   DataModule2.tblPersonen7.FindKey([startNr]);                            //0056AD85-9C
-  sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, chain);          //0056ADA1-B1
+  FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, chain);          //0056ADA1-B1
 
   { Phase 1 (0056ADB6-B47B): BFS over marriage chunks, collects the
     marked numbers that will be filled in phase 2 into nextChain. }
@@ -2052,11 +1962,11 @@ begin
       while zaehler > 0 do                                               //0056B44E-51
       begin
         personenNummer := StrToInt(Copy(chain, 6 * (blockIndex - 1) + 1, 6));    //0056ADE9-E0E
-        sub_005637C4(personenNummer, textHilf);                                    //0056AE11-17
+        FormatiereGrafikNummer(personenNummer, textHilf);                                    //0056AE11-17
         textHilf := textHilf + '*';                                          //0056AE1C-24
         if Pos(textHilf, markers) = 0 then                               //0056AE29-36
         begin
-          sub_005637C4(personenNummer, textHilf2);                                 //0056AE3B-41
+          FormatiereGrafikNummer(personenNummer, textHilf2);                                 //0056AE3B-41
           markers := markers + textHilf2 + '*';                          //0056AE3E-56
         end;
         DataModule2.tblEhen4.IndexName := 'num';                      //0056AE5B-68
@@ -2065,13 +1975,13 @@ begin
           while (not DataModule2.tblEhen4.Eof) and                    //0056BE03-12
                 (DataModule2.tblEhen4Nummer.AsInteger = personenNummer) do      //0056BE05-15
           begin
-            sub_005637C4(DataModule2.tblEhen4Epnum.AsInteger, textHilf);  //0056AE96-A9
+            FormatiereGrafikNummer(DataModule2.tblEhen4Epnum.AsInteger, textHilf);  //0056AE96-A9
             chain := chain + textHilf;                                   //0056AEAE-B7
-            sub_005637C4(DataModule2.tblEhen4Epnum.AsInteger, textHilf);  //0056AEBC-F
+            FormatiereGrafikNummer(DataModule2.tblEhen4Epnum.AsInteger, textHilf);  //0056AEBC-F
             textHilf := textHilf + '*';                                      //0056AED4-DF
             if Pos(textHilf, markers) = 0 then                           //0056AEE4-F4
             begin
-              sub_005637C4(DataModule2.tblEhen4Epnum.AsInteger, textHilf2); //0056AEF6-F0C
+              FormatiereGrafikNummer(DataModule2.tblEhen4Epnum.AsInteger, textHilf2); //0056AEF6-F0C
               markers := markers + textHilf2 + '*';                      //0056AEF9-24
             end;
             DataModule2.tblPersonen7.IndexName := '';                       //0056AF3C-46
@@ -2087,30 +1997,30 @@ begin
                   rowMark := DataModule2.tblPersonen7Mutter.AsInteger;      //0056B00C-19
                   if rowMark = DataModule2.tblEhen4Epnum.AsInteger then //0056B01B-2A
                   begin
-                    sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B030-43
+                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B030-43
                     nextChain := nextChain + textHilf;                     //0056B048-51
                     if gIntWert1310 < gIntWert132 then              //0056B056-61
                     begin
-                      sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B067-7A
+                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B067-7A
                       textHilf := textHilf + '*';                              //0056B07F-8A
                       if Pos(textHilf, markers) = 0 then                   //0056B08F-9F
                       begin
-                        sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B0A5-B5
+                        FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B0A5-B5
                         markers := markers + textHilf2 + '*';              //0056B0A8-D3
                       end;
                     end;
                   end
                   else if rowMark = 0 then                             //0056B0DD-EC
                   begin
-                    sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B0F2-FC
+                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B0F2-FC
                     nextChain := nextChain + textHilf;                     //0056B10A-13
                     if gIntWert1310 < gIntWert132 then              //0056B118-23
                     begin
-                      sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B125-2F
+                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B125-2F
                       textHilf := textHilf + '*';                              //0056B13D-43
                       if Pos(textHilf, markers) = 0 then                   //0056B14D-5D
                       begin
-                        sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B15F-6F
+                        FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B15F-6F
                         markers := markers + textHilf2 + '*';              //0056B162-8D
                       end;
                     end;
@@ -2128,30 +2038,30 @@ begin
                   rowMark := DataModule2.tblPersonen7Vater.AsInteger;       //0056B23B-45
                   if rowMark = DataModule2.tblEhen4Epnum.AsInteger then //0056B248-59
                   begin
-                    sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B25F-6C
+                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B25F-6C
                     nextChain := nextChain + textHilf;                     //0056B277-80
                     if gIntWert1310 < gIntWert132 then              //0056B285-90
                     begin
-                      sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B296-A3
+                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B296-A3
                       textHilf := textHilf + '*';                              //0056B2AE-B9
                       if Pos(textHilf, markers) = 0 then                   //0056B2BE-CE
                       begin
-                        sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B2D4-E4
+                        FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B2D4-E4
                         markers := markers + textHilf2 + '*';              //0056B2D7-FA
                       end;
                     end;
                   end
                   else if rowMark = 0 then                             //0056B30C-1B
                   begin
-                    sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B321-2E
+                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B321-2E
                     nextChain := nextChain + textHilf;                     //0056B339-42
                     if gIntWert1310 < gIntWert132 then              //0056B347-52
                     begin
-                      sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B354-5E
+                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B354-5E
                       textHilf := textHilf + '*';                              //0056B361-72
                       if Pos(textHilf, markers) = 0 then                   //0056B37C-8C
                       begin
-                        sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B38E-9E
+                        FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B38E-9E
                         markers := markers + textHilf2 + '*';              //0056B391-B8
                       end;
                     end;
@@ -2183,7 +2093,7 @@ begin
   gIntWert1310 := 1;                                                //0056B494
   DataModule2.tblPersonen7.IndexName := '';                               //0056B49E-A8
   DataModule2.tblPersonen7.FindKey([startNr]);                            //0056B4AD-C4
-  sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, chain);          //0056B4C9-D9
+  FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, chain);          //0056B4C9-D9
   nextChain := '';                                                   //0056B4DE-E1
   while gIntWert1310 <= gIntWert132 do                            //0056B4E6-F1
   begin
@@ -2241,7 +2151,7 @@ begin
                 (DataModule2.tblEhen4Nummer.AsInteger = personenNummer) do      //0056BE05-15
           begin
             Inc(personIndex);                                               //0056B7DF
-            sub_005637C4(DataModule2.tblEhen4Epnum.AsInteger, textHilf);  //0056B7E2-F5
+            FormatiereGrafikNummer(DataModule2.tblEhen4Epnum.AsInteger, textHilf);  //0056B7E2-F5
             chain := chain + textHilf;                                   //0056B7FA-03
             DataModule2.tblPersonen7.IndexName := '';                     //0056B81B-25
             if not DataModule2.tblPersonen7.FindKey([DataModule2.tblEhen4Epnum.AsInteger]) then
@@ -2304,16 +2214,16 @@ begin
                   rowMark := DataModule2.tblPersonen7Mutter.AsInteger;      //0056BB96-A3
                   if rowMark = 0 then                                  //0056BBA5
                   begin
-                    sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BBA7-E4
+                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BBA7-E4
                     if Pos(textHilf, nextChain) = 0 then                   //0056BBC5
                     begin
-                      sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056BBD1-E4
+                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056BBD1-E4
                       nextChain := nextChain + textHilf2;                  //0056BBE9-F2
                     end;
                   end
                   else if rowMark = DataModule2.tblEhen4Epnum.AsInteger then //0056BBF9-17
                   begin
-                    sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BC19
+                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BC19
                     nextChain := nextChain + textHilf;                     //0056BC26-3A
                   end;
                   DataModule2.tblPersonen7.Next;                            //0056BC3F
@@ -2329,16 +2239,16 @@ begin
                   rowMark := DataModule2.tblPersonen7Vater.AsInteger;       //0056BCE8-F2
                   if rowMark = 0 then                                  //0056BCF5
                   begin
-                    sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BCF9-D03
+                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BCF9-D03
                     if Pos(textHilf, nextChain) = 0 then                   //0056BD11-1F
                     begin
-                      sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056BD23-36
+                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056BD23-36
                       nextChain := nextChain + textHilf2;                  //0056BD3B-44
                     end;
                   end
                   else if rowMark = DataModule2.tblEhen4Epnum.AsInteger then //0056BD4B-67
                   begin
-                    sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BD6B
+                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BD6B
                     nextChain := nextChain + textHilf;                     //0056BD78-8C
                   end;
                   DataModule2.tblPersonen7.Next;                            //0056BD91
@@ -2454,7 +2364,7 @@ begin
   DataModule2.tblEhen4.IndexName := 'num';              //00572ADE-E6
   if DataModule2.tblPersonen7.FindKey([ARoot]) then         //00572AFA-B07
   begin
-    sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, numStr); //00572B0C-20
+    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, numStr); //00572B0C-20
     gStrTextWert132 := numStr + '*';                     //00572B25-32
   end;
   i := 1;                                              //00572B37
@@ -2473,12 +2383,12 @@ begin
       begin
         if DataModule2.tblPersonen7Vater.AsInteger > 0 then //00572BE2-EC
         begin
-          sub_005637C4(DataModule2.tblPersonen7Vater.AsInteger, numStr); //00572BF3-C0C
+          FormatiereGrafikNummer(DataModule2.tblPersonen7Vater.AsInteger, numStr); //00572BF3-C0C
           gStrTextWert132 := gStrTextWert132 + numStr + '*'; //00572C0E-24
         end;
         if DataModule2.tblPersonen7Mutter.AsInteger > 0 then //00572C25-2F
         begin
-          sub_005637C4(DataModule2.tblPersonen7Mutter.AsInteger, numStr); //00572C36-4B
+          FormatiereGrafikNummer(DataModule2.tblPersonen7Mutter.AsInteger, numStr); //00572C36-4B
           gStrTextWert132 := gStrTextWert132 + numStr + '*'; //00572C4C-67
         end;
       end;
@@ -2493,7 +2403,7 @@ begin
           begin
             if DataModule2.tblEhen4Epnum.AsInteger > 0 then  //00572C97-A1
             begin
-              sub_005637C4(DataModule2.tblEhen4Epnum.AsInteger, numStr); //00572CA8-CBA
+              FormatiereGrafikNummer(DataModule2.tblEhen4Epnum.AsInteger, numStr); //00572CA8-CBA
               if Pos(numStr, gStrTextWert132) = 0 then    //00572CC0-CD
                 gStrTextWert132 := gStrTextWert132 + numStr + '*'; //00572CCF-00
             end;
@@ -2529,7 +2439,7 @@ begin
   DataModule2.tblEhen4.IndexName := 'num';              //00572DFF-11
   if DataModule2.tblPersonen7.FindKey([AOther]) then        //00572E16-2F
   begin
-    sub_005637C4(DataModule2.tblPersonen7Nummer.AsInteger, nummernText); //00572E38-4D
+    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, nummernText); //00572E38-4D
     textHilf := nummernText + '*';                              //00572E4A-5A
     if Pos(textHilf, gStrTextWert132) > 0 then               //00572E5F-6D
     begin
@@ -2555,26 +2465,26 @@ begin
       begin
         if DataModule2.tblPersonen7Vater.AsInteger > 0 then //00572F51-63
         begin
-          sub_005637C4(DataModule2.tblPersonen7Vater.AsInteger, nummernText); //00572F67-7C
+          FormatiereGrafikNummer(DataModule2.tblPersonen7Vater.AsInteger, nummernText); //00572F67-7C
           textHilf := nummernText + '*';                        //00572F81-89
           if Pos(textHilf, gStrTextWert132) > 0 then         //00572F8E-9C
           begin
             gIntWert1326 := 1;                        //00572FA0-A5
             Exit;                                      //00572FAB
           end;
-          sub_005637C4(DataModule2.tblPersonen7Vater.AsInteger, nummernText); //00572FB2-C7
+          FormatiereGrafikNummer(DataModule2.tblPersonen7Vater.AsInteger, nummernText); //00572FB2-C7
           gStrTextWert133 := gStrTextWert133 + nummernText + '*'; //00572FCC-00
         end;
         if DataModule2.tblPersonen7Mutter.AsInteger > 0 then //00572FE0-FF2
         begin
-          sub_005637C4(DataModule2.tblPersonen7Mutter.AsInteger, nummernText); //00572FF6-00573008
+          FormatiereGrafikNummer(DataModule2.tblPersonen7Mutter.AsInteger, nummernText); //00572FF6-00573008
           textHilf := nummernText + '*';                        //00573010-18
           if Pos(textHilf, gStrTextWert132) > 0 then         //0057301D-2B
           begin
             gIntWert1326 := 1;                        //0057302F-34
             Exit;                                      //0057303A
           end;
-          sub_005637C4(DataModule2.tblPersonen7Mutter.AsInteger, nummernText); //0057303E-53
+          FormatiereGrafikNummer(DataModule2.tblPersonen7Mutter.AsInteger, nummernText); //0057303E-53
           gStrTextWert133 := gStrTextWert133 + nummernText + '*'; //00573058-67
         end;
       end;
@@ -2881,7 +2791,7 @@ begin
                   line := DataModule2.tblEhen2Satag.AsString + '.' +     //005640D9-48
                           DataModule2.tblEhen2Samonat.AsString + '.' +
                           DataModule2.tblEhen2Sajahr.AsString;
-                  sub_00563A0C(line, dRes);              //00564159
+                  FormatiereGrafikDatum(line, dRes);              //00564159
                   Partner := 'ooS ' + dRes;              //0056416C
                   Partner := Partner + ' ' +             //00564171-9F
                     DataModule2.tblEhen2Saort.AsString;
@@ -2891,7 +2801,7 @@ begin
                   line := DataModule2.tblEhen2Htag.AsString + '.' +      //005641A9-18
                           DataModule2.tblEhen2Hmonat.AsString + '.' +
                           DataModule2.tblEhen2Hjahr.AsString;
-                  sub_00563A0C(line, dRes);              //00564229
+                  FormatiereGrafikDatum(line, dRes);              //00564229
                   Partner := 'oo ' + dRes;               //00564237
                   Partner := Partner + ' ' +             //00564241-6F
                     DataModule2.tblEhen2Hort.AsString;
@@ -2902,7 +2812,7 @@ begin
                 line := DataModule2.tblEhen2Htag.AsString + '.' +         //005642A9-18
                         DataModule2.tblEhen2Hmonat.AsString + '.' +
                         DataModule2.tblEhen2Hjahr.AsString;
-                sub_00563A0C(line, dRes);                //00564329
+                FormatiereGrafikDatum(line, dRes);                //00564329
                 Partner := 'o-o ' + dRes;                //00564337
                 Partner := Partner + ' ' +               //00564341-6F
                   DataModule2.tblEhen2Hort.AsString;
@@ -3010,7 +2920,7 @@ begin
       DataModule2.tblPersonen7Gebtag.AsString + '.' +
       DataModule2.tblPersonen7Gebmonat.AsString + '.' +
       DataModule2.tblPersonen7Gebjahr.AsString;
-    sub_00563A0C(zeile, text1);                          //005664F6
+    FormatiereGrafikDatum(zeile, text1);                          //005664F6
     zeile := text1 + ' ' +                               //005664FB-52 CatN 4
       DataModule2.tblPersonen7Gebort.AsString;
     memNotizen.Lines.Add(zeile);                          //00566535-43
@@ -3022,7 +2932,7 @@ begin
       DataModule2.tblPersonen7Tauftag.AsString + '.' +
       DataModule2.tblPersonen7Taufmonat.AsString + '.' +
       DataModule2.tblPersonen7Taufjahr.AsString;
-    sub_00563A0C(zeile, text1);                          //0056661A
+    FormatiereGrafikDatum(zeile, text1);                          //0056661A
     zeile := text1 + ' ' +                               //0056661F-25
       DataModule2.tblPersonen7Taufort.AsString;
     memNotizen.Lines.Add(zeile);                          //00566659-67
@@ -3034,7 +2944,7 @@ begin
       DataModule2.tblPersonen7Sttag.AsString + '.' +
       DataModule2.tblPersonen7Stmonat.AsString + '.' +
       DataModule2.tblPersonen7Stjahr.AsString;
-    sub_00563A0C(zeile, text1);                          //0056673E
+    FormatiereGrafikDatum(zeile, text1);                          //0056673E
     zeile := text1 + ' ' +                               //00566743-49
       DataModule2.tblPersonen7Stort.AsString;
     memNotizen.Lines.Add(zeile);                          //0056677D-B
@@ -3046,7 +2956,7 @@ begin
       DataModule2.tblPersonen7Begtag.AsString + '.' +
       DataModule2.tblPersonen7Begmonat.AsString + '.' +
       DataModule2.tblPersonen7Begjahr.AsString;
-    sub_00563A0C(zeile, text1);                          //00566867
+    FormatiereGrafikDatum(zeile, text1);                          //00566867
     zeile := text1 + ' ' +                               //0056686C-72
       DataModule2.tblPersonen7Begort.AsString;
     memNotizen.Lines.Add(zeile);                          //005668A6-B4
@@ -3078,7 +2988,7 @@ begin
                 DataModule2.tblEhen4Satag.AsString + '.' +
                 DataModule2.tblEhen4Samonat.AsString + '.' +
                 DataModule2.tblEhen4Sajahr.AsString;
-              sub_00563A0C(zeile, text1);                //00566AFB
+              FormatiereGrafikDatum(zeile, text1);                //00566AFB
               zeile := text1 + ' ' +                    //00566B00-BA
                 DataModule2.tblEhen4Saort.AsString;
               memNotizen.Lines.Add(zeile);               //00566B3A-B
@@ -3090,7 +3000,7 @@ begin
                 DataModule2.tblEhen4Htag.AsString + '.' +
                 DataModule2.tblEhen4Hmonat.AsString + '.' +
                 DataModule2.tblEhen4Hjahr.AsString;
-              sub_00563A0C(zeile, text1);                //00566C56
+              FormatiereGrafikDatum(zeile, text1);                //00566C56
               zeile := text1 + ' ' +                    //00566C5B-C1
                 DataModule2.tblEhen4Hort.AsString;
               memNotizen.Lines.Add(zeile);               //00566C95-A3
@@ -3104,7 +3014,7 @@ begin
               DataModule2.tblEhen4Htag.AsString + '.' +
               DataModule2.tblEhen4Hmonat.AsString + '.' +
               DataModule2.tblEhen4Hjahr.AsString;
-            sub_00563A0C(zeile, text1);                  //00566D8D
+            FormatiereGrafikDatum(zeile, text1);                  //00566D8D
             zeile := text1 + ' ' +                      //00566D92-8
               DataModule2.tblEhen4Hort.AsString;
             memNotizen.Lines.Add(zeile);                 //00566DCC-DA
@@ -3141,7 +3051,7 @@ begin
                 DataModule2.tblEhen4Satag.AsString + '.' +
                 DataModule2.tblEhen4Samonat.AsString + '.' +
                 DataModule2.tblEhen4Sajahr.AsString;
-              sub_00563A0C(zeile, text1);                //00567029
+              FormatiereGrafikDatum(zeile, text1);                //00567029
               zeile := text1 + ' ' +                    //0056702E-FA
                 DataModule2.tblEhen4Saort.AsString;
               memNotizen.Lines.Add(zeile);               //00567068-76
@@ -3155,7 +3065,7 @@ begin
                   DataModule2.tblEhen4Htag.AsString + '.' +
                   DataModule2.tblEhen4Hmonat.AsString + '.' +
                   DataModule2.tblEhen4Hjahr.AsString;
-                sub_00563A0C(zeile, text1);              //005672AA
+                FormatiereGrafikDatum(zeile, text1);              //005672AA
                 zeile := text1 + ' ' +                  //005672AF-B5
                   DataModule2.tblEhen4Hort.AsString;
                 memNotizen.Lines.Add(zeile);             //005672E9-F7
@@ -3166,7 +3076,7 @@ begin
                   DataModule2.tblEhen4Htag.AsString + '.' +
                   DataModule2.tblEhen4Hmonat.AsString + '.' +
                   DataModule2.tblEhen4Hjahr.AsString;
-                sub_00563A0C(zeile, text1);              //005671AD
+                FormatiereGrafikDatum(zeile, text1);              //005671AD
                 zeile := text1 + ' ' +                  //005671B2-B8
                   DataModule2.tblEhen4Hort.AsString;
                 memNotizen.Lines.Add(zeile);             //005671EC-FA
@@ -3181,7 +3091,7 @@ begin
               DataModule2.tblEhen4Htag.AsString + '.' +
               DataModule2.tblEhen4Hmonat.AsString + '.' +
               DataModule2.tblEhen4Hjahr.AsString;
-            sub_00563A0C(zeile, text1);                  //005673E1
+            FormatiereGrafikDatum(zeile, text1);                  //005673E1
             zeile := text1 + ' ' +                      //005673E6-EC
               DataModule2.tblEhen4Hort.AsString;
             memNotizen.Lines.Add(zeile);                 //00567420-2E
@@ -3376,7 +3286,7 @@ begin
   DataModule2.tblPersonen7.IndexName := '';                   //00567B92-A1
   DataModule2.tblPersonen7.First;                             //00567BA6-B3
   gIntWert1310 := 1;                                    //00567BB8-C2
-  sub_005637C4(personenNummer, kette24);                             //00567BC2-C7
+  FormatiereGrafikNummer(personenNummer, kette24);                             //00567BC2-C7
   summeGeneration := 0;                                               //00567BCC-E0 (tbyte)
   wertVorGeneration := 0;                                               //00567BDA-E0 (tbyte)
   zeilenIndex := 1;                                              //00567BE4
@@ -3404,18 +3314,18 @@ begin
       personenWert := StrToInt(textPuffer);                               //00567CBE-C4
       DataModule2.tblPersonen7.FindKey([personenWert]);                  //00567CD6-EB
       personenWert := DataModule2.tblPersonen7Nummer.AsInteger;          //00567CF0
-      sub_005637C4(personenWert, textPuffer);                             //00567CFF-D08?? [-150]
+      FormatiereGrafikNummer(personenWert, textPuffer);                             //00567CFF-D08?? [-150]
       textPuffer := textPuffer + '*';                                //00567D0D-18
       if Pos(textPuffer, kette28) = 0 then                       //00567D1D-2D
       begin
-        sub_005637C4(personenWert, puffer154);                        //00567D44-4A [-154]
+        FormatiereGrafikNummer(personenWert, puffer154);                        //00567D44-4A [-154]
         kette28 := kette28 + puffer154 + '*';                  //00567D4F-62 CatN3
       end;
       Inc(gIntWert1315);                                //00567D67
       wertVater := DataModule2.tblPersonen7Vater.AsInteger;          //00567D70-7F [948]
-      sub_005637C4(wertVater, puffer158);                         //00567D82-88 [-158]
+      FormatiereGrafikNummer(wertVater, puffer158);                         //00567D82-88 [-158]
       wertMutter := DataModule2.tblPersonen7Mutter.AsInteger;         //00567D93-A2 [94C]
-      sub_005637C4(wertMutter, puffer15C);                         //00567DA5-B [-15C]
+      FormatiereGrafikNummer(wertMutter, puffer15C);                         //00567DA5-B [-15C]
       kette24 := kette24 + puffer158 + puffer15C;                //00567DB0-BE CatN3
       SetChartAFlat(102 * zeilenIndex + 7, 0);                    //00567DC3-C5 [11AE1E0]
       if wertVater > 0 then                                     //00567DD9-DE
@@ -3885,7 +3795,7 @@ begin
   AValue.Pen.Color := 0;                                            //0057141E-26
   DataModule2.tblPersonen7.FindKey([gIntReserve133]);                     //0057142B-47
   eingabeText := DataModule2.tblPersonen7Name.AsString;                        //0057144C-66
-  sub_00563868(eingabeText, nameText);                                       //00571466-:6C
+  GrafikGrossbuchstaben(eingabeText, nameText);                                       //00571466-:6C
   vornameText := DataModule2.tblPersonen7Vornamen.AsString;                     //00571474-8E
   sTitle := 'Vorfahren von ' + nameText + ' ' + vornameText;                  //0057144C-99 (@LStrCatN)
   AValue.TextOut(Round(gNumWert132 * 30) - gIntWert1319 - 8,     //0057149E-E1
@@ -4081,7 +3991,7 @@ begin
   AValue.Pen.Color := 0;                                            //005695F1-F9
   DataModule2.tblPersonen7.FindKey([gIntReserve133]);                     //005695FE-621C
   eingabeText := DataModule2.tblPersonen7Name.AsString;                        //00569621-3B
-  sub_00563868(eingabeText, nameText);                                       //0056963B-46
+  GrafikGrossbuchstaben(eingabeText, nameText);                                       //0056963B-46
   vornameText := DataModule2.tblPersonen7Vornamen.AsString;                     //00569649-67
   sTitle := 'Vorfahren von ' + nameText + ' ' + vornameText;                  //00569621-71 (@LStrCatN)
   AValue.TextOut(Round(gNumWert132 * 30) - gIntWert1319 - 8,     //00569673-B6
@@ -4453,9 +4363,9 @@ begin
   PShortString(@Node^.Raw[0])^ := s;                                 //0056482C-38 (@PStrNCpy)
   P1 := Buf;                                                         //0056483D-40
   Inc(NodeI); Inc(Col); Inc(Buf);                                    //00564843-47
-  sub_005637C4(StartNum, s1);                                        //0056484A-57
-  sub_005637C4(0, s2);                                               //0056485E-6E
-  sub_005637C4(0, s3);                                               //00564871-81
+  FormatiereGrafikNummer(StartNum, s1);                                        //0056484A-57
+  FormatiereGrafikNummer(0, s2);                                               //0056485E-6E
+  FormatiereGrafikNummer(0, s3);                                               //00564871-81
   gStrTextWert13[GenIdx] := s1 + s2 + s3;                             //0056487E-90 @LStrCatN 3
   DataModule2.tblPersonen.DisableControls;                                //00564895-9A
   { Ehepartner des Starters: Table10-Cursor, Nummer = StartNum. }
@@ -4509,7 +4419,7 @@ begin
           if Pos('Ehesch', DataModule2.tblEhen2Verbind.AsString) > 0 then   //00564CA4-C9
             PShortString(@Node^.Raw[51])^ := AnsiString('oo');             //00564CCB-E0 (3-byte movs)
       Inc(NodeI); Inc(Col); Inc(Buf);                                      //00564CE1-E5
-      sub_005637C4(DataModule2.tblEhen2Epnum.AsInteger, s1);                //00564CF9-08 (+3B8)
+      FormatiereGrafikNummer(DataModule2.tblEhen2Epnum.AsInteger, s1);                //00564CF9-08 (+3B8)
       gStrTextWert13[GenIdx] := gStrTextWert13[GenIdx] + s1 + '            ';  //00564CE8-D1E @LStrCatN 3
       { Kinder des Paares (Person, Spouse) -> Slot GenIdx+1. }
       DataModule2.tblPersonen.IndexName := '';                                  //00564D23-2A
@@ -4523,9 +4433,9 @@ begin
         begin
           if DataModule2.tblPersonenMutter.AsInteger = DataModule2.tblEhen2Epnum.AsInteger then  //00564DAF-CD
           begin
-            sub_005637C4(DataModule2.tblPersonenNummer.AsInteger, s1);          //00564DC1-DE
-            sub_005637C4(P1, s2);                                          //00564DEE-02
-            sub_005637C4(P2, s3);                                          //00564E0E-11
+            FormatiereGrafikNummer(DataModule2.tblPersonenNummer.AsInteger, s1);          //00564DC1-DE
+            FormatiereGrafikNummer(P1, s2);                                          //00564DEE-02
+            FormatiereGrafikNummer(P2, s3);                                          //00564E0E-11
             gStrTextWert13[GenIdx + 1] := gStrTextWert13[GenIdx + 1] + s1 + s2 + s3;  //00564DC0-E28
           end;
           DataModule2.tblPersonen.Next;                                         //00564E2D-32
@@ -4541,9 +4451,9 @@ begin
           begin
             if DataModule2.tblPersonenVater.AsInteger = DataModule2.tblEhen2Epnum.AsInteger then  //00564ECB-E7
             begin
-              sub_005637C4(DataModule2.tblPersonenNummer.AsInteger, s1);        //00564EEB-05
-              sub_005637C4(P2, s2);                                        //00564F10-1E
-              sub_005637C4(P1, s3);                                        //00564F24-2D
+              FormatiereGrafikNummer(DataModule2.tblPersonenNummer.AsInteger, s1);        //00564EEB-05
+              FormatiereGrafikNummer(P2, s2);                                        //00564F10-1E
+              FormatiereGrafikNummer(P1, s3);                                        //00564F24-2D
               gStrTextWert13[GenIdx + 1] := gStrTextWert13[GenIdx + 1] + s1 + s2 + s3;  //00564EEB-F38
             end;
             DataModule2.tblPersonen.Next;                                       //00564F49-4E
@@ -4565,9 +4475,9 @@ begin
     begin
       if DataModule2.tblPersonenMutter.AsInteger = 0 then                       //0056505C-6B
       begin
-        sub_005637C4(DataModule2.tblPersonenNummer.AsInteger, s1);              //0056506D-87
-        sub_005637C4(P1, s2);                                              //00565098-9B
-        sub_005637C4(P2, s3);                                              //005650A0-AC
+        FormatiereGrafikNummer(DataModule2.tblPersonenNummer.AsInteger, s1);              //0056506D-87
+        FormatiereGrafikNummer(P1, s2);                                              //00565098-9B
+        FormatiereGrafikNummer(P2, s3);                                              //005650A0-AC
         gStrTextWert13[GenIdx + 1] := gStrTextWert13[GenIdx + 1] + s1 + s2 + s3;  //0056506D-C6
       end;
       DataModule2.tblPersonen.Next;                                             //005650CB-D0
@@ -4583,9 +4493,9 @@ begin
       begin
         if DataModule2.tblPersonenVater.AsInteger = 0 then                      //00565169-78
         begin
-          sub_005637C4(DataModule2.tblPersonenNummer.AsInteger, s1);            //0056517A-94
-          sub_005637C4(P2, s2);                                            //005651A5-A8
-          sub_005637C4(P1, s3);                                            //005651B3-BC
+          FormatiereGrafikNummer(DataModule2.tblPersonenNummer.AsInteger, s1);            //0056517A-94
+          FormatiereGrafikNummer(P2, s2);                                            //005651A5-A8
+          FormatiereGrafikNummer(P1, s3);                                            //005651B3-BC
           gStrTextWert13[GenIdx + 1] := gStrTextWert13[GenIdx + 1] + s1 + s2 + s3;  //0056517A-C7
         end;
         DataModule2.tblPersonen.Next;                                           //005651D8-DD
@@ -4646,14 +4556,14 @@ begin
           s := Copy(UpperCase(DataModule2.tblPersonenGeschlecht.AsString), 1, 50);  //0056550E-43
           PShortString(@Node^.Raw[0])^ := s;                               //00565548-5A
           P2 := Buf;                                                       //0056555F-62
-          { Partnerzeile - Datenformatierung ueber sub_00563A0C. }
+          { Partnerzeile - Datenformatierung ueber FormatiereGrafikDatum. }
           if (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') or           //00565565-B0
              (Trim(DataModule2.tblEhen2Saort.AsString) <> '') then          //005655A5-BD
           begin
             s1 := 'ooS ' + DataModule2.tblEhen2Satag.AsString + '.' +       //005655C3-28
                   DataModule2.tblEhen2Samonat.AsString + '.' +              //005655E6-28 (+3D4)
                   DataModule2.tblEhen2Sajahr.AsString;                      //00565617 (+3D8)
-            sub_00563A0C(s1, s3);                                          //0056562D-3E
+            FormatiereGrafikDatum(s1, s3);                                          //0056562D-3E
             s1 := s3 + ' ' + DataModule2.tblEhen2Saort.AsString;            //0056563E-68 (@LStrCatN 4)
             PShortString(@Node^.Raw[51])^ := Copy(s1, 1, 50);              //00565672-98
           end
@@ -4666,7 +4576,7 @@ begin
                 s1 := 'ooK ' + DataModule2.tblEhen2Htag.AsString + '.' +    //0056572D-C7
                       DataModule2.tblEhen2Hmonat.AsString + '.' +           //00565763-D7 (+3C0)
                       DataModule2.tblEhen2Hjahr.AsString;                   //00565781 (+3C4)
-                sub_00563A0C(s1, s3);                                      //00565797-A7
+                FormatiereGrafikDatum(s1, s3);                                      //00565797-A7
                 s1 := s3 + ' ' + DataModule2.tblEhen2Hort.AsString;         //005657A8-C7
                 PShortString(@Node^.Raw[51])^ := Copy(s1, 1, 50);          //005657DC-ED
               end
@@ -4681,7 +4591,7 @@ begin
               if Pos('Ehesch', DataModule2.tblEhen2Verbind.AsString) > 0 then  //00565891-D9
                 PShortString(@Node^.Raw[51])^ := AnsiString('oo');           //005658CC-D5 (3-byte movs)
           Inc(NodeI); Inc(Col); Inc(Buf);                                   //005658CE-D2
-          sub_005637C4(DataModule2.tblEhen2Epnum.AsInteger, s1);             //005658D9-E6
+          FormatiereGrafikNummer(DataModule2.tblEhen2Epnum.AsInteger, s1);             //005658D9-E6
           gStrTextWert13[GenIdx] := gStrTextWert13[GenIdx] + s1 + '            ';  //005658D5-56590B
           { Kinder des Paares (Person, Spouse) -> Slot GenIdx+1. }
           DataModule2.tblPersonen.IndexName := '';                               //00565895-565917
@@ -4696,9 +4606,9 @@ begin
             begin
               if DataModule2.tblPersonenMutter.AsInteger = DataModule2.tblEhen2Epnum.AsInteger then  //005659F4-0F
               begin
-                sub_005637C4(DataModule2.tblPersonenNummer.AsInteger, s1);       //00565A14-2E
-                sub_005637C4(P1, s2);                                       //00565A39-42
-                sub_005637C4(P2, s3);                                       //00565A54-61
+                FormatiereGrafikNummer(DataModule2.tblPersonenNummer.AsInteger, s1);       //00565A14-2E
+                FormatiereGrafikNummer(P1, s2);                                       //00565A39-42
+                FormatiereGrafikNummer(P2, s3);                                       //00565A54-61
                 gStrTextWert13[GenIdx + 1] := gStrTextWert13[GenIdx + 1] + s1 + s2 + s3;  //00565A61-69
               end;
               DataModule2.tblPersonen.Next;                                      //00565A72-81
@@ -4714,9 +4624,9 @@ begin
               begin
                 if DataModule2.tblPersonenVater.AsInteger = DataModule2.tblEhen2Epnum.AsInteger then  //00565B6C-88
                 begin
-                  sub_005637C4(DataModule2.tblPersonenNummer.AsInteger, s1);     //00565B8C-A0
-                  sub_005637C4(P2, s2);                                     //00565BB1-BBF
-                  sub_005637C4(P1, s3);                                     //00565BCB-D3
+                  FormatiereGrafikNummer(DataModule2.tblPersonenNummer.AsInteger, s1);     //00565B8C-A0
+                  FormatiereGrafikNummer(P2, s2);                                     //00565BB1-BBF
+                  FormatiereGrafikNummer(P1, s3);                                     //00565BCB-D3
                   gStrTextWert13[GenIdx + 1] := gStrTextWert13[GenIdx + 1] + s1 + s2 + s3;  //00565B8C-E5
                 end;
                 DataModule2.tblPersonen.Next;                                    //00565BEA-F4
@@ -4738,9 +4648,9 @@ begin
         begin
           if DataModule2.tblPersonenMutter.AsInteger = 0 then                    //00565D9C-A9
           begin
-            sub_005637C4(DataModule2.tblPersonenNummer.AsInteger, s1);           //00565DAD-DCE
-            sub_005637C4(P1, s2);                                           //00565DD8-DE1
-            sub_005637C4(P2, s3);                                           //00565DE6-DEF
+            FormatiereGrafikNummer(DataModule2.tblPersonenNummer.AsInteger, s1);           //00565DAD-DCE
+            FormatiereGrafikNummer(P1, s2);                                           //00565DD8-DE1
+            FormatiereGrafikNummer(P2, s3);                                           //00565DE6-DEF
             gStrTextWert13[GenIdx + 1] := gStrTextWert13[GenIdx + 1] + s1 + s2 + s3;  //00565DAD-E06
           end;
           DataModule2.tblPersonen.Next;                                          //00565E0B-10
@@ -4756,9 +4666,9 @@ begin
           begin
             if DataModule2.tblPersonenVater.AsInteger = 0 then                   //00565F05-14
             begin
-              sub_005637C4(DataModule2.tblPersonenNummer.AsInteger, s1);         //00565F16-2A
-              sub_005637C4(P2, s2);                                         //00565F35-49
-              sub_005637C4(P1, s3);                                         //00565F4F-58
+              FormatiereGrafikNummer(DataModule2.tblPersonenNummer.AsInteger, s1);         //00565F16-2A
+              FormatiereGrafikNummer(P2, s2);                                         //00565F35-49
+              FormatiereGrafikNummer(P1, s3);                                         //00565F4F-58
               gStrTextWert13[GenIdx + 1] := gStrTextWert13[GenIdx + 1] + s1 + s2 + s3;  //00565F16-6F
             end;
             DataModule2.tblPersonen.Next;                                        //00565F74-79

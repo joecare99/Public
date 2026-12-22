@@ -6,7 +6,7 @@ uses
   TestFramework, SysUtils, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM,
   AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter,
   AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag,
-  AHNVerwandtschaftsLayout;
+  AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat;
 
 type
   TViewModelTests = class(TTestCase)
@@ -58,6 +58,7 @@ type
     procedure TestBekenntnisFormatUndSchriftmarker;
     procedure TestNameOhneBekenntnis;
     procedure TestNachfahrenlayoutUnabhaengigesRaster;
+    procedure TestGrafikFormatierung;
   end;
 
   TForm10ViewModelTests = class(TTestCase)
@@ -69,6 +70,28 @@ type
   end;
 
 implementation
+
+procedure TForm13ViewModelTests.TestGrafikFormatierung;
+var
+  Text: AnsiString;
+begin
+  FormatiereGrafikNummer(42, Text);
+  CheckEquals('000042', string(Text));
+  FormatiereGrafikNummer(1234567, Text);
+  CheckEquals('234567', string(Text));
+  GrafikGrossbuchstaben('a' + #$E4 + #$F6 + #$FC, Text);
+  CheckEquals('A' + #$C4 + #$D6 + #$DC, string(Text));
+  FormatiereGrafikDatum('..', Text);
+  CheckEquals('', string(Text));
+  FormatiereGrafikDatum('HK 1234567', Text);
+  CheckEquals('HK 1234567', string(Text));
+  FormatiereGrafikDatum('vo.r1870', Text);
+  CheckEquals('vor 1870', string(Text));
+  FormatiereGrafikDatum('na.ch1870', Text);
+  CheckEquals('nach 1870', string(Text));
+  FormatiereGrafikDatum('..12.03.1900', Text);
+  CheckEquals('12.03.19', string(Text));
+end;
 
 procedure TForm13ViewModelTests.TestNachfahrenlayoutUnabhaengigesRaster;
 var
