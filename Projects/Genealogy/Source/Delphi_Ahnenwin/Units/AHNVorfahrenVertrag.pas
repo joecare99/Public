@@ -3,6 +3,9 @@ unit AHNVorfahrenVertrag;
 interface
 
 type
+  TVorfahrenGenerationsAktion = (vgaWeiter, vgaUeberschrift, vgaEnde);
+  TVorfahrenGenerationsRegel = function(AKek: Double; ABasis, AGrenze,
+    AGeneration: Integer): TVorfahrenGenerationsAktion;
   TVorfahrentitelDaten = record
     Religion, Geburtsjahr, Sterbejahr: string;
   end;

@@ -394,6 +394,12 @@ begin
   Result := True;
 end;
 
+function AlternativeVorfahrenGenerationsAktion(AKek: Double; ABasis, AGrenze,
+  AGeneration: Integer): TVorfahrenGenerationsAktion;
+begin
+  Result := vgaWeiter;
+end;
+
 function ProbeOFBPerson(const APerson: TOFBSortierPerson;
   ANachVornamen, ANachGeburt, ANurVornamen: Boolean;
   out AWert: AnsiString): Boolean;
@@ -6707,17 +6713,21 @@ begin
       textTest := 'vorher';
       anzahlVorher := DataModule2.tblAusgabeZeilen.RecordCount;
       Check(not DataModule2.BereiteChronologischeVorfahrenzeileVor(1, 1,
-        generationTest, textTest, nummerTest));
+        generationTest, textTest, nummerTest, VorfahrenGenerationsAktion));
       CheckEquals(personen[1], nummerTest);
       CheckEquals(1, generationTest);
       CheckEquals('vorher', textTest);
       CheckEquals(anzahlVorher + 1, DataModule2.tblAusgabeZeilen.RecordCount,
         'Leerzeile wird historisch vor der Grenzpruefung geschrieben');
       Check(DataModule2.BereiteChronologischeVorfahrenzeileVor(1, 2,
-        generationTest, textTest, nummerTest));
+        generationTest, textTest, nummerTest, VorfahrenGenerationsAktion));
       CheckEquals(2, generationTest);
       CheckEquals('I', textTest);
       CheckEquals('I', DataModule2.tblAusgabeZeilenZeile.AsString);
+      generationTest := 1;
+      Check(DataModule2.BereiteChronologischeVorfahrenzeileVor(1, 1,
+        generationTest, textTest, nummerTest, AlternativeVorfahrenGenerationsAktion));
+      CheckEquals(1, generationTest);
       Check(DataModule2.tblVorfahren.FindKey([4]));
       Check(DataModule2.tblPersonen7.FindKey([personen[3]]));
       erwartet := DataModule2.tblPersonen7Sttag.AsString + '.' +

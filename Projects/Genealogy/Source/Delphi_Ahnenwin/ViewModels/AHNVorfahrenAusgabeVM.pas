@@ -77,7 +77,8 @@ begin
   if FOptionen.Listenart <> 1 then
   begin
     if not FDaten.BereiteChronologischeVorfahrenzeileVor(FOptionen.Basis,
-      FOptionen.Grenze, FGeneration, FTextpuffer, Personnummer) then Exit;
+      FOptionen.Grenze, FGeneration, FTextpuffer, Personnummer,
+      VorfahrenGenerationsAktion) then Exit;
     if FDaten.BereiteVorfahreneheVor(Personnummer, FOptionen.Ehequellen,
       Ehe, Text) then
     begin

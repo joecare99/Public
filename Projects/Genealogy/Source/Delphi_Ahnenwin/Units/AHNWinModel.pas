@@ -2,7 +2,8 @@ unit AHNWinModel;
 
 interface
 
-uses Classes, AHNPersonenlisteVertrag, AHNPersonenDaten, AHNPlausibilitaetsVertrag;
+uses Classes, AHNPersonenlisteVertrag, AHNPersonenDaten, AHNPlausibilitaetsVertrag,
+  AHNVorfahrenVertrag;
 
 type
   TAdoptionsAuswahlZustand = record
@@ -80,7 +81,6 @@ type
   public
     function IstDuplikat(ANummer: Integer): Boolean;
   end;
-  TVorfahrenGenerationsAktion = (vgaWeiter, vgaUeberschrift, vgaEnde);
   TVorfahrenAusgabeModel = class
   public
     class function GenerationsAktion(AKek: Double; ABasis, AGrenze,
@@ -322,6 +322,8 @@ type
   end;
 
 function StandardPlausibilitaetsRegeln: TPlausibilitaetsRegeln;
+function VorfahrenGenerationsAktion(AKek: Double; ABasis, AGrenze,
+  AGeneration: Integer): TVorfahrenGenerationsAktion;
 function PartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
 function PartnersucheVorname(const ASuche, AVorname: string): Boolean;
 function ErsetzeErstesNamenskomma(const AText: string): string;
@@ -523,6 +525,13 @@ begin
     Result := vgaUeberschrift
   else
     Result := vgaEnde;
+end;
+
+function VorfahrenGenerationsAktion(AKek: Double; ABasis, AGrenze,
+  AGeneration: Integer): TVorfahrenGenerationsAktion;
+begin
+  Result := TVorfahrenAusgabeModel.GenerationsAktion(AKek, ABasis, AGrenze,
+    AGeneration);
 end;
 
 class function TVorfahrenAusgabeModel.NeueNamensgruppe(const AName: string;

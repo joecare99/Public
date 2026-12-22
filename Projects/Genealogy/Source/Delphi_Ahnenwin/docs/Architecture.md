@@ -153,6 +153,8 @@ Der Elterngeschwisterscan meldet Rohdaten ueber einen Callback, statt ein
 konkretes Sammlungsmodell vorauszusetzen.
 Die Vorfahrenausgabe uebergibt auch die Duplikatpruefung als Modellregel;
 das Datenmodul verwaltet weiterhin Index und Position bei der Suche.
+Die Regel fuer Generationsgrenzen und Ueberschriften wird ebenfalls injiziert;
+das historische Schreiben der Leerzeile vor der Grenzpruefung bleibt erhalten.
 Das Datenmodul hat
 weiterhin zahlreiche Index- und
 Formatliterale sowie Abhaengigkeiten auf `AHNWinModel` und spezialisierte

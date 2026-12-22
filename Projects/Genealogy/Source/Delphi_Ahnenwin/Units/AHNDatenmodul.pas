@@ -1181,7 +1181,8 @@ type
     procedure SchreibeVorfahrenAlphabetzeile(AFormat: TVorfahrenAlphabetFormat;
       var ANummerText, ADatumText: string);
     function BereiteChronologischeVorfahrenzeileVor(ABasis, AGrenze: Integer;
-      var AGeneration: Integer; var AText: string; out ANummer: Integer): Boolean;
+      var AGeneration: Integer; var AText: string; out ANummer: Integer;
+      ARegel: TVorfahrenGenerationsRegel): Boolean;
     procedure HaengeAlphabetischeVorfahrenlisteAn(const AUeberschrift: string);
     function LeseVorfahrenVorschau(AZeilen: TStrings;
       AFormat: TVorfahrenVorschauFormat): Boolean;
@@ -3410,7 +3411,7 @@ end;
 
 function TDataModule2.BereiteChronologischeVorfahrenzeileVor(
   ABasis, AGrenze: Integer; var AGeneration: Integer; var AText: string;
-  out ANummer: Integer): Boolean;
+  out ANummer: Integer; ARegel: TVorfahrenGenerationsRegel): Boolean;
 var
   Aktion: TVorfahrenGenerationsAktion;
 begin
@@ -3421,7 +3422,7 @@ begin
     tblAusgabeZeilen.Post;
   end;
   ANummer := tblPersonen7Nummer.AsInteger;
-  Aktion := TVorfahrenAusgabeModel.GenerationsAktion(tblVorfahrenKek.AsFloat,
+  Aktion := ARegel(tblVorfahrenKek.AsFloat,
     ABasis, AGrenze, AGeneration);
   Result := Aktion <> vgaEnde;
   if Aktion = vgaUeberschrift then
