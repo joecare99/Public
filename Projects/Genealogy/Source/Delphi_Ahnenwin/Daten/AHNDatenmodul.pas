@@ -1926,12 +1926,24 @@ var
   alterNaechsteZaehler, alterHoechstZaehler: Integer;
   alterTable5Index: string;
   alterTable5MasterSource: TDataSource;
+  quellen: TTable;
   table1SchonOffen, table3SchonOffen, table4SchonOffen,
     table5SchonOffen: Boolean;
+
+  procedure RegistriereEntwurfsquelle(const AWert: string);
+  var
+    titel: string;
+  begin
+    titel := Trim(AWert);
+    if (titel = '') or quellen.FindKey([titel]) then Exit;
+    quellen.Append;
+    quellen.FieldByName(DSFeldTitel).AsString := titel;
+    quellen.Post;
+  end;
+
 begin
   Result := 0;
-  { Erforderliche BDE-Tabellen eigenstaendig oeffnen. DataModule2 verwaltet
-    weiterhin genau die vorhandenen Tabellen; keine Dataset-Kopie entsteht. }
+  { Erforderliche BDE-Tabellen eigenstaendig oeffnen. }
   table1SchonOffen := tblPersonen.Active;
   table3SchonOffen := tblPersonen2.Active;
   table4SchonOffen := tblNummernReserve.Active;
@@ -1961,12 +1973,26 @@ begin
   ruecksprungNummer := tblPersonenNummer.AsInteger;
 
   datenbank := tblPersonen.OpenDatabase;
+  quellen := nil;
   try
     if (datenbank = nil) or (tblPersonen.Database <> datenbank) or
        (tblPersonen2.Database <> datenbank) or
        (tblNummernReserve.Database <> datenbank) or
        (tblEhen.Database <> datenbank) then
       raise Exception.Create(DMDatenbankenVerschieden);
+
+    if (Trim(AWerte.Quelle) <> '') or (Trim(AWerte.Quelleg) <> '') or
+       (Trim(AWerte.Quellet) <> '') or (Trim(AWerte.Quelles) <> '') or
+       (Trim(AWerte.Quelleb) <> '') then
+    begin
+      quellen := TTable.Create(nil);
+      quellen.DatabaseName := tblPersonen.DatabaseName;
+      quellen.TableName := tblGedcomQuellenTitel.TableName;
+      quellen.IndexName := DSIndexTitel;
+      quellen.Open;
+      if quellen.Database <> datenbank then
+        raise Exception.Create(DMDatenbankenVerschieden);
+    end;
 
     if datenbank.InTransaction then
       raise Exception.Create(DMEntwurfTransaktion);
@@ -1983,6 +2009,15 @@ begin
       raise Exception.Create(DMBestaetigungBezugspersonFehlt);
 
     SchreibePersonenEntwurf(reservierteNummer, AWerte);
+
+    if Assigned(quellen) then
+    begin
+      RegistriereEntwurfsquelle(AWerte.Quelle);
+      RegistriereEntwurfsquelle(AWerte.Quelleg);
+      RegistriereEntwurfsquelle(AWerte.Quellet);
+      RegistriereEntwurfsquelle(AWerte.Quelles);
+      RegistriereEntwurfsquelle(AWerte.Quelleb);
+    end;
 
     SchreibePersonenBeziehungsplan(reservierteNummer, plan);
 
@@ -2001,6 +2036,8 @@ begin
       tblPersonen.Cancel;
     if tblEhen.State in [dsEdit, dsInsert] then
       tblEhen.Cancel;
+    if Assigned(quellen) and (quellen.State in [dsEdit, dsInsert]) then
+      quellen.Cancel;
     if aufrufEigeneTransaktion and datenbank.InTransaction then
       datenbank.Rollback;
     gIntWert16 := alterNaechsteZaehler;
@@ -2013,6 +2050,7 @@ begin
       raise;
     end;
   finally
+    quellen.Free;
     if datenbank <> nil then
       tblPersonen.CloseDatabase(datenbank);
     if not table5SchonOffen then tblEhen.Close;
@@ -5811,7 +5849,8 @@ begin
   end;
   ADaten.Edit;
   ADaten.FieldByName(Feldname).AsString := AWert;
-  if ASpeichern then ADaten.Post;
+  if not ASpeichern then Exit;
+  ADaten.Post;
   tblGedcomQuellenTitel.Open;
   tblGedcomQuellenTitel.IndexName := DSIndexTitel;
   Titel := Trim(AWert);

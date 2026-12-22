@@ -30,8 +30,10 @@ Die fuenf Personenquellen im Details-Tab lesen und schreiben das aktuell
 gebundene Personen-Dataset. Im Personenentwurf bleiben die Werte im offenen
 Entwurf und werden beim Verwerfen nicht auf die Bezugsperson uebertragen.
 Die Quellenanzeige folgt dem Wechsel zwischen Entwurf und Personen-Dataset.
-Neue Quellentitel werden weiterhin schon beim Feld-Exit global registriert
-und beim Verwerfen des Personenentwurfs nicht zurueckgenommen.
+Neue Quellentitel aus dem Personenentwurf werden erst bei dessen Bestaetigung
+zusammen mit Person und Beziehungen transaktional registriert. Verwerfen oder
+Rollback hinterlaesst weder Titel noch Eintraege in den Auswahllisten;
+mehrfach verwendete Titel werden nur einmal angelegt.
 Beim Verlassen des Bearbeiten-Tabs werden Personennummer und Quellen aus
 dessen DataSource verarbeitet; Postfehler bleiben sichtbar und ein leeres
 Dataset erzeugt keinen neuen Datensatz.

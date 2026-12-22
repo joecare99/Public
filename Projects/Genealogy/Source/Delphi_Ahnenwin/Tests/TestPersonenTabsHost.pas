@@ -4544,9 +4544,6 @@ begin
   DataModule2.tblGedcomQuellenTitel.Open;
   DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
   Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Titel]));
-  DataModule2.tblGedcomQuellenTitel.Append;
-  DataModule2.tblGedcomQuellenTitelTitel.AsString := Titel;
-  DataModule2.tblGedcomQuellenTitel.Post;
   Felder[0] := Form1.DetailsFrame.cmbWert11;
   Felder[1] := Form1.DetailsFrame.cmbWert12;
   Felder[2] := Form1.DetailsFrame.cmbWert13;
@@ -4570,6 +4567,10 @@ begin
         Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName(Feldnamen[I]).AsString);
       CheckEquals(Vorher[I], DataModule2.tblPersonen.FieldByName(Feldnamen[I]).AsString);
     end;
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Titel]),
+      'Ein neuer Quellentitel wird im Entwurf nicht registriert');
+    CheckEquals(-1, Form1.EheFrame.cmbWert23.Items.IndexOf(Titel),
+      'Quellenlisten bleiben bis zur Bestaetigung unveraendert');
     Check(Form1.DetailsFrame.PersonenEntwurf.Dataset.State = dsInsert,
       'Quellen-Exit postet den Entwurf nicht');
     Check(DataModule2.tblPersonen.State = PersonStatus);
@@ -4583,6 +4584,8 @@ begin
       Auftrag.Free;
     end;
     Form1.DetailsFrame.VerwerfePersonenEntwurf;
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Titel]),
+      'Verwerfen hinterlaesst keinen Quellentitel');
     for I := Low(Felder) to High(Felder) do
       CheckEquals(Vorher[I], Felder[I].Text, 'Quellenanzeige nach Verwerfen');
   finally
@@ -4647,10 +4650,13 @@ begin
 end;
 
 procedure TPersonenTabsHostTests.TestPersonenentwurfBestaetigtErzeugtPersonUndBeziehung;
+const
+  Quellentitel = 'ProbeCommitQuelle190042';
 var
-  bezugNummer, neueNummer, alteMaxNummer: Integer;
+  bezugNummer, neueNummer, alteMaxNummer, alteQuellAnzahl, I: Integer;
   alterVater: Integer;
   personenSchonOffen, nummernSchonOffen: Boolean;
+  Quellenlisten: array[0..7] of TComboBox;
 begin
   neueNummer := 0;
   personenSchonOffen := DataModule2.tblPersonen.Active;
@@ -4667,6 +4673,20 @@ begin
     alteMaxNummer := DataModule2.tblPersonenNummer.AsInteger;
   DataModule2.tblPersonen.FindKey([bezugNummer]);
   alterVater := DataModule2.tblPersonenVater.AsInteger;
+  DataModule2.tblGedcomQuellenTitel.Open;
+  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+  Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]));
+  alteQuellAnzahl := DataModule2.tblGedcomQuellenTitel.RecordCount;
+  Quellenlisten[0] := Form1.DetailsFrame.cmbWert11;
+  Quellenlisten[1] := Form1.DetailsFrame.cmbWert12;
+  Quellenlisten[2] := Form1.DetailsFrame.cmbWert13;
+  Quellenlisten[3] := Form1.DetailsFrame.cmbWert14;
+  Quellenlisten[4] := Form1.DetailsFrame.cmbWert15;
+  Quellenlisten[5] := Form1.EheFrame.cmbWert23;
+  Quellenlisten[6] := Form1.EheFrame.cmbWert24;
+  Quellenlisten[7] := Form1.EheFrame.cmbWert25;
+  for I := Low(Quellenlisten) to High(Quellenlisten) do
+    CheckEquals(-1, Quellenlisten[I].Items.IndexOf(Quellentitel));
 
   try
     DataModule2.tblPersonen.Edit;
@@ -4685,8 +4705,21 @@ begin
       Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Gebort').AsString);
     TTestReligionCombo(Form1.DetailsFrame.dbcReligion).Eingeben('ev');
     Form1.DetailsFrame.dbcReligion.Perform(CM_EXIT, 0, 0);
+    Form1.DetailsFrame.cmbWert11.Text := Quellentitel;
+    Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert11);
+    Form1.DetailsFrame.cmbWert12.Text := ' ' + Quellentitel + ' ';
+    Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert12);
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]));
     neueNummer := Form1.DetailsFrame.BestaetigePersonenEntwurf;
 
+    DataModule2.tblGedcomQuellenTitel.Refresh;
+    Check(DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]),
+      'Neuer Quellentitel wurde beim Commit registriert');
+    CheckEquals(alteQuellAnzahl + 1, DataModule2.tblGedcomQuellenTitel.RecordCount,
+      'Mehrfach verwendeter Titel wird nur einmal registriert');
+    for I := Low(Quellenlisten) to High(Quellenlisten) do
+      Check(Quellenlisten[I].Items.IndexOf(Quellentitel) >= 0,
+        'Registrierte Quelle ist in jeder Auswahlliste verfuegbar');
     Check(neueNummer > alteMaxNummer,
       'Neue Person erhaelt eine bisher unbenutzte Nummer');
     CheckEquals(0, Form1.DetailsFrame.PersonenEntwurf.Dataset.RecordCount,
@@ -4709,6 +4742,8 @@ begin
       'Religion aus dem Entwurf wird gespeichert');
     CheckEquals('X', DataModule2.tblPersonenGebort.AsString,
       'Geburtsort aus dem Entwurf wird gespeichert');
+    CheckEquals(Quellentitel, DataModule2.tblPersonenQuelle.AsString);
+    CheckEquals(' ' + Quellentitel, DataModule2.tblPersonenQuelleg.AsString);
     CheckEquals(0, DataModule2.tblPersonenVater.AsInteger,
       'Ein neuer Vater erhaelt selbst keinen zusaetzlichen Vaterverweis');
     Check(DataModule2.tblPersonen.FindKey([bezugNummer]),
@@ -4726,6 +4761,12 @@ begin
     end;
     if (neueNummer > 0) and DataModule2.tblPersonen.FindKey([neueNummer]) then
       DataModule2.tblPersonen.Delete;
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    if DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]) then
+      DataModule2.tblGedcomQuellenTitel.Delete;
+    for I := Low(Quellenlisten) to High(Quellenlisten) do
+      if Quellenlisten[I].Items.IndexOf(Quellentitel) >= 0 then
+        Quellenlisten[I].Items.Delete(Quellenlisten[I].Items.IndexOf(Quellentitel));
     DataModule2.tblNummernReserve.Open;
     DataModule2.tblNummernReserve.IndexName := '';
     if (neueNummer > 0) and not DataModule2.tblNummernReserve.FindKey([neueNummer]) then
@@ -4791,6 +4832,8 @@ begin
 end;
 
 procedure TPersonenTabsHostTests.TestPersonenentwurfCommitFehlerRaeumtRollbackAuf;
+const
+  Quellentitel = 'ProbeRollbackQuelle190042';
 var
   bezugNummer, maxNummer, reservierteNummer: Integer;
   transaktion: TDatabase;
@@ -4859,11 +4902,16 @@ begin
   commitTable5MasterSource := DataModule2.tblEhen.MasterSource;
   DataModule2.tblEhen.BeforePost := FehlerBeimPartnerInsert;
   try
+    DataModule2.tblGedcomQuellenTitel.Open;
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]));
     Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbPartnerFrau);
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString :=
       'Rollback-Partner';
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Vornamen').AsString :=
       'Test';
+    Form1.DetailsFrame.cmbWert11.Text := Quellentitel;
+    Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert11);
     try
       Form1.DetailsFrame.BestaetigePersonenEntwurf;
       Fail('Der injizierte Fehler beim Partner-Insert wurde verschluckt');
@@ -4874,6 +4922,11 @@ begin
     end;
     Check(not DataModule2.tblPersonen.FindKey([reservierteNummer]),
       'Rollback entfernt Person bei spaeterem Beziehungsfehler');
+    DataModule2.tblGedcomQuellenTitel.Refresh;
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]),
+      'Rollback entfernt den gemeinsam eingefuegten Quellentitel');
+    CheckEquals(-1, Form1.EheFrame.cmbWert23.Items.IndexOf(Quellentitel),
+      'Fehlgeschlagener Commit aendert die Quellenlisten nicht');
     Check(not DataModule2.tblNummernReserve.FindKey([reservierteNummer]),
       'Rollback erzeugt keinen neuen Tombstone fuer eine nie bestaetigte Person');
     Check(EntwurfBeimPartnerPostAktiv,

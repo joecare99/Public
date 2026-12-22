@@ -303,6 +303,7 @@ type
     procedure AuswahlPersonOeffnen(Sender: TObject; ANummer: Integer);
     procedure AuswahlBuchstabe(Sender: TObject; AKey: Word);
     procedure AuswahlZurueck(Sender: TObject);
+    procedure ErgaenzeQuellenlisten(const ATitel: string);
     { Commit-Grenze fuer den fluechtigen Details-Personenentwurf. }
     { IPersonenEntwurfAktionen: explizite BDE-Grenze des Person-Entwurfs. }
     function PersonenBezugErmitteln: TPersonenBezug;
@@ -2593,15 +2594,28 @@ begin
       not DetailsFrame.PersonenEntwurfAktiv) then Exit;
   end;
   val := Trim(val);
-  DetailsFrame.cmbWert11.Items.Add(val);
-  DetailsFrame.cmbWert12.Items.Add(val);
-  DetailsFrame.cmbWert13.Items.Add(val);
-  DetailsFrame.cmbWert14.Items.Add(val);
-  DetailsFrame.cmbWert15.Items.Add(val);
-  EheFrame.cmbWert23.Items.Add(val);
-  EheFrame.cmbWert24.Items.Add(val);
-  EheFrame.cmbWert25.Items.Add(val);
+  ErgaenzeQuellenlisten(val);
   DataModule2.RegistriereQuellenEingabe(val);
+end;
+
+procedure TForm1.ErgaenzeQuellenlisten(const ATitel: string);
+var
+  Felder: array[0..7] of TComboBox;
+  I: Integer;
+  Titel: string;
+begin
+  Titel := Trim(ATitel);
+  if Titel = '' then Exit;
+  Felder[0] := DetailsFrame.cmbWert11;
+  Felder[1] := DetailsFrame.cmbWert12;
+  Felder[2] := DetailsFrame.cmbWert13;
+  Felder[3] := DetailsFrame.cmbWert14;
+  Felder[4] := DetailsFrame.cmbWert15;
+  Felder[5] := EheFrame.cmbWert23;
+  Felder[6] := EheFrame.cmbWert24;
+  Felder[7] := EheFrame.cmbWert25;
+  for I := Low(Felder) to High(Felder) do
+    if Felder[I].Items.IndexOf(Titel) < 0 then Felder[I].Items.Add(Titel);
 end;
 
 procedure TForm1.StringGrid5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -5434,11 +5448,19 @@ end;
 
 function TForm1.PersonenEntwurfBestaetigen(
   AAuftrag: TNeuePersonAuftrag): Integer;
+var
+  Werte: TPersonenEntwurfDaten;
 begin
   TNeuePersonAuftrag.PruefeBestaetigung(AAuftrag);
+  Werte := AAuftrag.PersonenDaten;
   Result := DataModule2.BestaetigePersonenEntwurf(
-    AAuftrag.AktuellePersonNummer, AAuftrag.PersonenDaten,
+    AAuftrag.AktuellePersonNummer, Werte,
     AAuftrag.ErzeugeBeziehungsPlan, anzeigen);
+  ErgaenzeQuellenlisten(Werte.Quelle);
+  ErgaenzeQuellenlisten(Werte.Quelleg);
+  ErgaenzeQuellenlisten(Werte.Quellet);
+  ErgaenzeQuellenlisten(Werte.Quelles);
+  ErgaenzeQuellenlisten(Werte.Quelleb);
 end;
 
 function TForm1.PersonenBezugErmitteln: TPersonenBezug;
