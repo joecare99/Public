@@ -6870,11 +6870,11 @@ begin
   if gIntWert110 = 1 then
   begin
     DataModule2.PruefeDetailsEhePersonenquelle(Personen);
+    DataModule2.AktualisiereDetailsIndexdatum(Personen);
     DataModule2.RegistriereDetailsEheorte(DetailsFrame.cmbWert1.Text,
       DetailsFrame.cmbWert2.Text, DetailsFrame.cmbWert3.Text);
 
     DataModule2.SpeichereDetailsEhe(Personen, gIntWert18, LeseDetailsEhewerte);
-    DataModule2.AktualisiereDetailsIndexdatum(Personen);
   end;
 
   gIntWert110 := 0;

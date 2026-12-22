@@ -3325,6 +3325,22 @@ begin
     gIntWert110 := 1;
     gIntWert111 := 0;
     gIntWert18 := Partner;
+    Personen.BeforePost := Probe.StoppePost;
+    Fehler := False;
+    try
+      Form1.tabDetailsExit(nil);
+    except
+      on E: EEheSpiegelTestFehler do Fehler := True;
+    end;
+    Check(Fehler, 'Fehler beim Indexdatum wird gemeldet');
+    Personen.BeforePost := nil;
+    if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+    Ehen.Refresh;
+    Check(not FindeEhe(Person, Partner),
+      'Indexdatumsfehler verhindert die Hinverbindung');
+    Check(not FindeEhe(Partner, Person),
+      'Indexdatumsfehler verhindert die Rueckverbindung');
+    CheckEquals(1, gIntWert110, 'Eheanlage bleibt nach Fehler wiederholbar');
     Form1.tabDetailsExit(nil);
     Ehen.Refresh;
     Check(FindeEhe(Person, Partner), 'Details-Exit erstellt Hinverbindung');
@@ -3335,6 +3351,7 @@ begin
     CheckEquals(GlobaleNummer, DataModule2.tblPersonenNummer.AsInteger);
     Check(DataModule2.tblPersonen.State = GlobalerStatus);
   finally
+    Personen.BeforePost := nil;
     Form1.DetailsFrame.BindePersonenDaten(AltQuelle);
     Form1.DetailsFrame.cmbWert5.Text := AltVerbindung;
     Form1.DetailsFrame.cmbWert1.Text := AltOrt1;

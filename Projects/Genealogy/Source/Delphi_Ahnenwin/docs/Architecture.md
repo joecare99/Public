@@ -436,9 +436,9 @@ einer unabhängigen BDE-Personentabelle verwendet eine eigene Ehetabelle
 derselben Datenbank und Sitzung. Andere Tabellen oder Dataset-Typen werden
 hier ausdruecklich abgelehnt, statt globale Daten zu veraendern. Die
 globale Personenanzeige wird beim Verlassen eines unabhaengigen Datasets
-nicht neu aufgebaut. Eheorte und Indexdatum sind nicht Teil derselben
-Transaktion wie die Eheanlage; ein nachfolgender Fehler kann die bereits
-angelegte Ehe bestehen lassen.
+nicht neu aufgebaut. Das Indexdatum wird vor der Eheanlage gespeichert;
+ein Fehler dabei verhindert die Anlage. Eheorte und Indexdatum sind nicht
+Teil der Ehetransaktion und koennen bei einem spaeteren Fehler bestehen bleiben.
 Beim Betreten des Details-Tabs kommen Name und Quellen dagegen aus dem
 gebundenen Dataset beziehungsweise dem aktiven Personenentwurf; eine leere
 Datenquelle zeigt keine Werte der global positionierten Person an.
