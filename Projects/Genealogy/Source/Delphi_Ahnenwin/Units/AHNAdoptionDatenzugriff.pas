@@ -21,7 +21,7 @@ var
   Personen: TAdoptionsPersonen;
   Ehen: TAdoptionsEhen;
   Kandidaten: TAdoptionsKandidaten;
-  Anzahl, I: Integer;
+  Anzahl, I, Nr, Gegen: Integer;
   Beziehung, Anzeige: string;
   Nummer, Vater, Mutter, Name, Vornamen, Gebjahr, Stjahr: TField;
   EheNummer, EhePartner: TField;
@@ -73,16 +73,22 @@ begin
   AEhen.First;
   while not AEhen.Eof do
   begin
-    if Anzahl = 0 then
+    if EheNummer = nil then
     begin
       EheNummer := AEhen.FieldByName('Nummer');
       EhePartner := AEhen.FieldByName('Epnum');
     end;
-    if Anzahl = Length(Ehen) then
-      SetLength(Ehen, Anzahl + 128);
-    Ehen[Anzahl].Nummer := EheNummer.AsInteger;
-    Ehen[Anzahl].Partner := EhePartner.AsInteger;
-    Inc(Anzahl);
+    Nr := EheNummer.AsInteger;
+    Gegen := EhePartner.AsInteger;
+    if ((AVater > 0) and ((Nr = AVater) or (Gegen = AVater))) or
+       ((AMutter > 0) and ((Nr = AMutter) or (Gegen = AMutter))) then
+    begin
+      if Anzahl = Length(Ehen) then
+        SetLength(Ehen, Anzahl + 128);
+      Ehen[Anzahl].Nummer := Nr;
+      Ehen[Anzahl].Partner := Gegen;
+      Inc(Anzahl);
+    end;
     AEhen.Next;
   end;
   SetLength(Ehen, Anzahl);

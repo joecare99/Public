@@ -1285,6 +1285,10 @@ begin
     Ehen.FieldByName('Nummer').AsInteger := 2;
     Ehen.FieldByName('Epnum').AsInteger := 4;
     Ehen.Post;
+    Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := 8;
+    Ehen.FieldByName('Epnum').AsInteger := 9;
+    Ehen.Post;
     BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2,
       'Gina Pate; Eva Doppelt', True, BerechneAdoptionKandidaten);
     CheckEquals(8, Ziel.RecordCount);

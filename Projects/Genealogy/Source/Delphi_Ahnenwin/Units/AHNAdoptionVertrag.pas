@@ -19,6 +19,7 @@ type
     Rang, Reihenfolge: Integer;
   end;
   TAdoptionsKandidaten = array of TAdoptionsKandidat;
+  { AEhen enthaelt nur Beziehungen mindestens eines bekannten Elternteils. }
   TAdoptionKandidatenBerechnen = function(const APersonen: TAdoptionsPersonen;
     const AEhen: TAdoptionsEhen; APerson, AVater, AMutter: Integer;
     const APaten: string; AZeitfilter: Boolean): TAdoptionsKandidaten;
