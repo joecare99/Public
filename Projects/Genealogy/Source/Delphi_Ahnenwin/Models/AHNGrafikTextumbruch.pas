@@ -70,7 +70,7 @@ begin
       begin
         J := LetzteTrennstelle(Zeile);
         if J > 0 then Trennstelle := J
-        else Trennstelle := 1;
+        else if Trennstelle <= 0 then Trennstelle := 1;
       end;
       WeiterenTeilSchreiben(True);
     end;

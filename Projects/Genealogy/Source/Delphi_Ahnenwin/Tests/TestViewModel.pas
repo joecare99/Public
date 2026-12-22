@@ -211,6 +211,10 @@ begin
     CheckEquals('Maria#', Ausgabe[1]);
     CheckEquals('Ort', Ausgabe[2]);
     Eingang.Clear;
+    Eingang.Add('a bbbbbbbb');
+    ZerlegeGrafikzeilen(Eingang, Ausgabe, 16, MesseGrafiktext);
+    CheckEquals('bb#', Ausgabe[1]);
+    Eingang.Clear;
     Eingang.Add('abcdefgh ij');
     ZerlegeGrafikzeilen(Eingang, Ausgabe, 6, MesseGrafiktext);
     Check(Ausgabe.Count > 1, 'Auch bei sehr kleinen Breiten wird beendet');
