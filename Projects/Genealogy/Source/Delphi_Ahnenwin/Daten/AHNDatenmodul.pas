@@ -856,8 +856,8 @@ type
     procedure AktualisiereDetailsIndexdatum;
     procedure SpeichereDetailsEhe(APartner: Integer;
       ALesen: TEheSpiegelwerteLesen);
-    procedure UebernehmeDetailsElternteil(AKind, AElternteil: Integer;
-      ARolleLesen: TDetailsElternrolleLesen);
+    procedure UebernehmeDetailsElternteil(APersonen: TDataSet;
+      AKind, AElternteil: Integer; ARolle: TFamilienVerknuepfung);
     procedure PositioniereNachDetails(ANummer: Integer);
     function EntferneNamenlosenDetailsDatensatz: Boolean;
     procedure BereiteElternEinfuegenVor;
@@ -7113,23 +7113,27 @@ begin
   SpeichereEheFallsNoetig(tblEhen);
 end;
 
-procedure TDataModule2.UebernehmeDetailsElternteil(AKind, AElternteil: Integer;
-  ARolleLesen: TDetailsElternrolleLesen);
-var
-  Rolle: TFamilienVerknuepfung;
+procedure TDataModule2.UebernehmeDetailsElternteil(APersonen: TDataSet;
+  AKind, AElternteil: Integer; ARolle: TFamilienVerknuepfung);
 begin
-  if tblPersonen.State in [dsEdit, dsInsert] then tblPersonen.Post;
-  tblPersonen.IndexName := '';
-  tblPersonen.FindKey([AKind]);
-  tblPersonen.Edit;
-  Rolle := ARolleLesen;
-  if Rolle = fvVater then tblPersonenVater.AsInteger := AElternteil;
-  if Rolle = fvMutter then tblPersonenMutter.AsInteger := AElternteil;
-  tblPersonen.Post;
-  if tblPersonen.State in [dsEdit, dsInsert] then tblPersonen.Post;
-  tblPersonen.Refresh;
-  tblPersonen2.Refresh;
-  tblPersonen6.Refresh;
+  if (APersonen = nil) or not APersonen.Active then
+    raise Exception.Create(DMAusgewaehltePersonFehlt);
+  if APersonen.State in [dsEdit, dsInsert] then APersonen.Post;
+  if APersonen is TTable then TTable(APersonen).IndexName := '';
+  if not APersonen.Locate(DSFeldNummer, AKind, []) then
+    raise Exception.Create(DMKindFehlt);
+  APersonen.Edit;
+  if ARolle = fvVater then
+    APersonen.FieldByName(DSFeldVater).AsInteger := AElternteil;
+  if ARolle = fvMutter then
+    APersonen.FieldByName(DSFeldMutter).AsInteger := AElternteil;
+  APersonen.Post;
+  if APersonen is TTable then APersonen.Refresh;
+  if APersonen = tblPersonen then
+  begin
+    tblPersonen2.Refresh;
+    tblPersonen6.Refresh;
+  end;
 end;
 
 procedure TDataModule2.BereiteElternEinfuegenVor;

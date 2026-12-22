@@ -430,7 +430,13 @@ Die Ehewerte liest der Details-Frame; Quellen kommen aus dem Ehe-Frame.
 Das Datenmodul entfernt ungueltige Ehezeilen und schreibt beide Richtungen.
 Die historische Elternzuordnung beim Verlassen des Details-Tabs und die
 abschliessende Positionierung erfolgen ebenfalls im Datenmodul; der Frame
-bestimmt die Rolle aus der angezeigten Beschriftung.
+bestimmt die Rolle aus der angezeigten Beschriftung. Die Elternzuordnung
+verwendet das an den Details-Frame gebundene Personen-Dataset und meldet
+ein fehlendes oder ausgefiltertes Kind, statt einen anderen Datensatz zu
+bearbeiten. Offene Aenderungen des ausgewaehlten Elternteils werden zuvor
+gespeichert; ein Fehler dabei oder beim Schreiben des Kindes wird gemeldet.
+Andere Schritte des Details-Tabwechsels verwenden weiterhin globale
+Tabellen und sind fuer unabhaengig gebundene Datasets noch nicht umgestellt.
 Namenlose Datensaetze entfernt das Datenmodul weiterhin beim Details-Exit.
 Auch die Tabellen-Vorbereitung vor dem Einfuegen eines Elternteils liegt dort.
 Auch die Massenbearbeitung von Personen-IDs erfolgt im Datenmodul; Dialoge

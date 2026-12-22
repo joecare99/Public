@@ -43,6 +43,7 @@ type
     procedure TestTaufortkorrektur;
     procedure TestNamenstageHTML;
     procedure TestDetailsEheorteRegistrieren;
+    procedure TestDetailsElternteilGebundenesDataset;
     procedure TestAdressenExportPerson;
     procedure TestAltImportPositionierung;
     procedure TestOFBPersonenlinie;
@@ -84,7 +85,8 @@ uses
   AHNOrtskorrektur, AHNPersonenNummern,
   AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
   AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag, AHNVorfahrenVertrag,
-  AHNListenFortschrittVertrag;
+  AHNListenFortschrittVertrag, AHNFamilienVerknuepfungVertrag,
+  AHNDatenmodulUIStrings;
 
 type
   TExcelEheProbe = class
@@ -3217,6 +3219,147 @@ begin
   end;
 end;
 
+procedure TGoldenTests.TestDetailsElternteilGebundenesDataset;
+const
+  Kind = 930981;
+  Elternteil = 930982;
+  Andere = 930983;
+  FehlendesKind = 930984;
+var
+  Personen: TTable;
+  Postfehler: TEheSpiegelTest;
+  AltIndex: string;
+  AltNummer: Integer;
+  KindAngelegt, ElternteilAngelegt, AndereAngelegt, Fehler: Boolean;
+begin
+  Personen := TTable.Create(nil);
+  Postfehler := TEheSpiegelTest.Create;
+  AltIndex := DataModule2.tblPersonen.IndexName;
+  AltNummer := DataModule2.tblPersonenNummer.AsInteger;
+  KindAngelegt := False;
+  ElternteilAngelegt := False;
+  AndereAngelegt := False;
+  try
+    Personen.SessionName := DataModule2.tblPersonen.SessionName;
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    Personen.Open;
+    Check(not Personen.FindKey([Kind]));
+    Check(not Personen.FindKey([Elternteil]));
+    Check(not Personen.FindKey([Andere]));
+    Check(not Personen.FindKey([FehlendesKind]));
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Kind;
+    Personen.FieldByName('Name').AsString := 'Testkind';
+    Personen.Post;
+    KindAngelegt := True;
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Elternteil;
+    Personen.FieldByName('Name').AsString := 'Testelternteil';
+    Personen.Post;
+    ElternteilAngelegt := True;
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Andere;
+    Personen.FieldByName('Name').AsString := 'Unbeteiligt';
+    Personen.Post;
+    AndereAngelegt := True;
+
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Andere]));
+    Check(Personen.FindKey([Elternteil]));
+    Personen.Edit;
+    Personen.FieldByName('Name').AsString := 'Gespeicherter Elternteil';
+    DataModule2.UebernehmeDetailsElternteil(Personen, Kind, Elternteil, fvVater);
+    CheckEquals(Kind, Personen.FieldByName('Nummer').AsInteger);
+    CheckEquals(Elternteil, Personen.FieldByName('Vater').AsInteger);
+    CheckEquals(Andere, DataModule2.tblPersonenNummer.AsInteger,
+      'Globale Person wird nicht positioniert');
+    Check(Personen.FindKey([Elternteil]));
+    CheckEquals('Gespeicherter Elternteil', Personen.FieldByName('Name').AsString,
+      'Offene Aenderung der gebundenen Person wird gespeichert');
+
+    Fehler := False;
+    try
+      DataModule2.UebernehmeDetailsElternteil(Personen, FehlendesKind,
+        Elternteil, fvVater);
+    except
+      on E: Exception do Fehler := E.Message = DMKindFehlt;
+    end;
+    Check(Fehler, 'Fehlendes Kind wird gemeldet');
+    Check(Personen.FindKey([Elternteil]));
+    CheckEquals(0, Personen.FieldByName('Vater').AsInteger,
+      'Fehlendes Kind darf keinen anderen Datensatz aendern');
+    CheckEquals(Andere, DataModule2.tblPersonenNummer.AsInteger);
+
+    Personen.Filter := 'Nummer = 930982';
+    Personen.Filtered := True;
+    Fehler := False;
+    try
+      DataModule2.UebernehmeDetailsElternteil(Personen, Kind, Elternteil, fvMutter);
+    except
+      on E: Exception do Fehler := E.Message = DMKindFehlt;
+    end;
+    Check(Fehler, 'Ausgefiltertes Kind wird nicht bearbeitet');
+    Personen.Filtered := False;
+    Personen.Filter := 'Nummer < 0';
+    Personen.Filtered := True;
+    Fehler := False;
+    try
+      DataModule2.UebernehmeDetailsElternteil(Personen, Kind, Elternteil, fvMutter);
+    except
+      on E: Exception do Fehler := E.Message = DMKindFehlt;
+    end;
+    Check(Fehler, 'Leere Datenquelle wird nicht bearbeitet');
+    Personen.Filtered := False;
+    Check(Personen.FindKey([Elternteil]));
+    Personen.Edit;
+    Personen.FieldByName('Name').AsString := 'Nicht gespeichert';
+    Personen.BeforePost := Postfehler.StoppePost;
+    Fehler := False;
+    try
+      DataModule2.UebernehmeDetailsElternteil(Personen, Kind, Elternteil, fvMutter);
+    except
+      on E: EEheSpiegelTestFehler do Fehler := True;
+    end;
+    Check(Fehler, 'Postfehler beim Verlassen der Person wird gemeldet');
+    Personen.BeforePost := nil;
+    if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+    Check(Personen.FindKey([Kind]));
+    CheckEquals(0, Personen.FieldByName('Mutter').AsInteger);
+    Personen.BeforePost := Postfehler.StoppePost;
+    Fehler := False;
+    try
+      DataModule2.UebernehmeDetailsElternteil(Personen, Kind, Elternteil, fvMutter);
+    except
+      on E: EEheSpiegelTestFehler do Fehler := True;
+    end;
+    Check(Fehler, 'Postfehler wird nicht verschluckt');
+    Personen.BeforePost := nil;
+    if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+    Check(Personen.FindKey([Kind]));
+    CheckEquals(0, Personen.FieldByName('Mutter').AsInteger);
+    CheckEquals(Andere, DataModule2.tblPersonenNummer.AsInteger);
+  finally
+    Personen.BeforePost := nil;
+    if Personen.Active then
+    begin
+      if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+      Personen.Filtered := False;
+      Personen.IndexName := '';
+      if KindAngelegt and Personen.FindKey([Kind]) then Personen.Delete;
+      if ElternteilAngelegt and Personen.FindKey([Elternteil]) then Personen.Delete;
+      if AndereAngelegt and Personen.FindKey([Andere]) then Personen.Delete;
+    end;
+    Personen.Free;
+    Postfehler.Free;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    if AltNummer > 0 then DataModule2.tblPersonen.FindKey([AltNummer]);
+    DataModule2.tblPersonen.IndexName := AltIndex;
+  end;
+end;
+
 procedure TGoldenTests.TestDetailsEheorteRegistrieren;
 const
   Bestand = 'ZPTest0091';
@@ -5040,18 +5183,18 @@ begin
       DataModule2.tblPersonen2.Open;
       DataModule2.tblPersonen6.Open;
       Form1.DetailsFrame.lblKindvon.Caption := 'Vater von';
-      DataModule2.UebernehmeDetailsElternteil(Basis + 7, Basis + 1,
-        Form1.DetailsFrame.LeseElternrolle);
+      DataModule2.UebernehmeDetailsElternteil(DataModule2.tblPersonen,
+        Basis + 7, Basis + 1, Form1.DetailsFrame.LeseElternrolle);
       CheckEquals(Basis + 1, DataModule2.tblPersonenVater.AsInteger);
       CheckEquals(Basis + 3, DataModule2.tblPersonenMutter.AsInteger);
       Form1.DetailsFrame.lblKindvon.Caption := 'Mutter von';
-      DataModule2.UebernehmeDetailsElternteil(Basis + 7, Basis + 5,
-        Form1.DetailsFrame.LeseElternrolle);
+      DataModule2.UebernehmeDetailsElternteil(DataModule2.tblPersonen,
+        Basis + 7, Basis + 5, Form1.DetailsFrame.LeseElternrolle);
       CheckEquals(Basis + 1, DataModule2.tblPersonenVater.AsInteger);
       CheckEquals(Basis + 5, DataModule2.tblPersonenMutter.AsInteger);
       Form1.DetailsFrame.lblKindvon.Caption := 'unbekannt';
-      DataModule2.UebernehmeDetailsElternteil(Basis + 7, Basis + 6,
-        Form1.DetailsFrame.LeseElternrolle);
+      DataModule2.UebernehmeDetailsElternteil(DataModule2.tblPersonen,
+        Basis + 7, Basis + 6, Form1.DetailsFrame.LeseElternrolle);
       CheckEquals(Basis + 1, DataModule2.tblPersonenVater.AsInteger);
       CheckEquals(Basis + 5, DataModule2.tblPersonenMutter.AsInteger);
       DataModule2.PositioniereNachDetails(Basis + 1);

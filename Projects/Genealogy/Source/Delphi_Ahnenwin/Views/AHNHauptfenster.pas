@@ -6875,8 +6875,8 @@ begin
   if gIntWert111 = 1 then
   begin
     personNr := DetailsFrame.dbtNummer.Field.AsInteger;
-    DataModule2.UebernehmeDetailsElternteil(gIntWert18, personNr,
-      DetailsFrame.LeseElternrolle);
+    DataModule2.UebernehmeDetailsElternteil(DetailsFrame.dscDetailsPerson.DataSet,
+      gIntWert18, personNr, DetailsFrame.LeseElternrolle);
     gIntWert111 := 0;
   end;
 
