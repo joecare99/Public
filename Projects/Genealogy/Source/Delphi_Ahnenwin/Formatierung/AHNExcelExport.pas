@@ -2,15 +2,51 @@ unit AHNExcelExport;
 
 interface
 
-uses AHNExcelVertrag;
+uses AHNExcelVertrag, AHNListenFortschrittVertrag;
 
 procedure SchreibeExcelKopf(var ADatei: TextFile);
 procedure SchreibeExcelPersonenfelder(var ADatei: TextFile;
   ALesen: TExcelPersonenfeldLesen);
 procedure SchreibeExcelEhefelder(var ADatei: TextFile;
   ALesen: TExcelEhefeldLesen; APartnerVorhanden: TExcelPartnerVorhanden);
+procedure SchreibeExcelEhen(var ADatei: TextFile; const ADaten: TExcelDatenzugriff);
+procedure SchreibeExcelPersonen(var ADatei: TextFile;
+  const ADaten: TExcelDatenzugriff; AFortschritt: TListenFortschritt);
 
 implementation
+
+procedure SchreibeExcelEhen(var ADatei: TextFile; const ADaten: TExcelDatenzugriff);
+begin
+  if ADaten.ErsteEhe then
+    while True do
+    begin
+      if ADaten.EheHatNummer then
+        SchreibeExcelEhefelder(ADatei, ADaten.EhefeldLesen, ADaten.PartnerVorhanden);
+      if not ADaten.NaechsteEhe then Break;
+      Write(ADatei, #9 + ' '); Writeln(ADatei);
+      SchreibeExcelPersonenfelder(ADatei, ADaten.PersonenfeldLesen);
+    end;
+end;
+
+procedure SchreibeExcelPersonen(var ADatei: TextFile;
+  const ADaten: TExcelDatenzugriff; AFortschritt: TListenFortschritt);
+var
+  I: Integer;
+begin
+  I := 0;
+  while not ADaten.PersonAmEnde do
+  begin
+    if ADaten.PersonHatNummer then
+    begin
+      if Assigned(AFortschritt) then AFortschritt(I);
+      SchreibeExcelPersonenfelder(ADatei, ADaten.PersonenfeldLesen);
+      SchreibeExcelEhen(ADatei, ADaten);
+      WriteLn(ADatei, #9 + ' ');
+      ADaten.NaechstePerson;
+      Inc(I);
+    end;
+  end;
+end;
 
 procedure SchreibeExcelEhefelder(var ADatei: TextFile;
   ALesen: TExcelEhefeldLesen; APartnerVorhanden: TExcelPartnerVorhanden);

@@ -5308,8 +5308,7 @@ begin
       Rewrite(ausgabeText);
       try
         SchreibeExcelPersonenfelder(ausgabeText, DataModule2.LeseExcelPersonenfeld);
-        DataModule2.SchreibeExcelEhen(ausgabeText, SchreibeExcelPersonenfelder,
-          SchreibeExcelEhefelder);
+        SchreibeExcelEhen(ausgabeText, DataModule2.ExcelDatenzugriff);
         WriteLn(ausgabeText, #9 + ' ');
       finally
         CloseFile(ausgabeText);
@@ -5352,8 +5351,8 @@ begin
       Rewrite(ausgabeText);
       try
         SchreibeExcelKopf(ausgabeText);
-        DataModule2.SchreibeExcelPersonen(ausgabeText, excelFortschritt.Fortschritt,
-          SchreibeExcelPersonenfelder, SchreibeExcelEhefelder);
+        SchreibeExcelPersonen(ausgabeText, DataModule2.ExcelDatenzugriff,
+          excelFortschritt.Fortschritt);
       finally
         CloseFile(ausgabeText);
       end;

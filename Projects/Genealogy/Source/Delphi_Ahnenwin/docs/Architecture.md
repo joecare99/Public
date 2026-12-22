@@ -79,6 +79,8 @@ stellt die Felder ueber `AHNExcelVertrag` einzeln bereit. Feldreihenfolge und
 Flush nach jedem Feld bleiben unveraendert, auch bei wiederholten Ehezeilen.
 Auch die Ehefelder und der Partnertext werden dort formatiert; die bedingte
 Partnersuche sowie die Cursorbewegung bleiben im Datenmodul.
+Den Excel-Ausgabelauf steuert `AHNExcelExport` ueber den lesenden
+`TExcelDatenzugriff`; das Datenmodul positioniert nur die Tabellen.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,

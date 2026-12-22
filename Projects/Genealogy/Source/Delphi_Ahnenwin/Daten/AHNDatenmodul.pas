@@ -1091,14 +1091,15 @@ type
     function LeseExcelPersonenfeld(AFeld: TExcelPersonenfeld): string;
     function LeseExcelEhefeld(AFeld: TExcelEhefeld): string;
     function ExcelPartnerVorhanden: Boolean;
-    procedure SchreibeExcelEhen(var ADatei: TextFile;
-      APersonenSchreiben: TExcelPersonenfelderSchreiben;
-      AEheSchreiben: TExcelEhefelderSchreiben);
+    function ExcelPersonAmEnde: Boolean;
+    function ExcelPersonHatNummer: Boolean;
+    procedure NaechsteExcelPerson;
+    function ErsteExcelEhe: Boolean;
+    function ExcelEheHatNummer: Boolean;
+    function NaechsteExcelEhe: Boolean;
+    function ExcelDatenzugriff: TExcelDatenzugriff;
     procedure BereiteExcelTabellenVor;
     function ErsetzeNamenskommas(AUmwandeln: TPersonennameUmwandeln): Integer;
-    procedure SchreibeExcelPersonen(var ADatei: TextFile; AFortschritt: TListenFortschritt;
-      APersonenSchreiben: TExcelPersonenfelderSchreiben;
-      AEheSchreiben: TExcelEhefelderSchreiben);
     procedure StellePersonNachExcelWieder(ANummer: Integer);
     procedure BeginneQuellenEingabe;
     function BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
@@ -5799,32 +5800,6 @@ begin
   tblOrte.Open;
 end;
 
-procedure TDataModule2.SchreibeExcelPersonen(var ADatei: TextFile;
-  AFortschritt: TListenFortschritt;
-  APersonenSchreiben: TExcelPersonenfelderSchreiben;
-  AEheSchreiben: TExcelEhefelderSchreiben);
-var
-  I: Integer;
-begin
-  if not Assigned(APersonenSchreiben) then
-    raise Exception.Create(DMExcelPersonenformatFehlt);
-  if not Assigned(AEheSchreiben) then
-    raise Exception.Create(DMExcelEheformatFehlt);
-  I := 0;
-  while not tblPersonen.Eof do
-  begin
-    if tblPersonenNummer.AsInteger > 0 then
-    begin
-      if Assigned(AFortschritt) then AFortschritt(I);
-      APersonenSchreiben(ADatei, LeseExcelPersonenfeld);
-      SchreibeExcelEhen(ADatei, APersonenSchreiben, AEheSchreiben);
-      WriteLn(ADatei, #9 + ' ');
-      tblPersonen.Next;
-      Inc(I);
-    end;
-  end;
-end;
-
 procedure TDataModule2.StellePersonNachExcelWieder(ANummer: Integer);
 begin
   tblPersonen.Open;
@@ -5834,43 +5809,52 @@ begin
   tblEhen.Open;
 end;
 
-procedure TDataModule2.SchreibeExcelEhen(var ADatei: TextFile;
-  APersonenSchreiben: TExcelPersonenfelderSchreiben;
-  AEheSchreiben: TExcelEhefelderSchreiben);
+function TDataModule2.ExcelPersonAmEnde: Boolean;
 begin
-  if not Assigned(APersonenSchreiben) then
-    raise Exception.Create(DMExcelPersonenformatFehlt);
-  if not Assigned(AEheSchreiben) then
-    raise Exception.Create(DMExcelEheformatFehlt);
-  //005ED634-005ED6B8: FindKey in Table10 [0A4] mit der
-  //Personennummer; ohne Treffer direkt zum Zeilenende.
-  if tblEhen2.FindKey([tblPersonenNummer.AsInteger]) then
-  begin
-    if tblEhen2Nummer.AsInteger =
-       tblPersonenNummer.AsInteger then
-    begin
-      //005ED6C3-005EEA24: eine Zeile je Ehe-Eintrag.
-      while True do
-      begin
-        //005ED6C3-005ED6B1: Name des Partners aus
-        //Table9 [9C] (FindKey ueber Epnum [3B8]).
-        if tblEhen2Nummer.AsInteger > 0 then
-          AEheSchreiben(ADatei, LeseExcelEhefeld, ExcelPartnerVorhanden);
-        //005EDC15-005EDC69: naechster Ehe-Eintrag; bei
-        //EOF oder wechselnder Nummer Zeilenende.
-        tblEhen2.Next;                    //005EDC22
-        if tblEhen2.EOF then Break;
-        if tblEhen2Nummer.AsInteger <>
-           tblPersonenNummer.AsInteger then Break;
-        //005EDC6F-005EEA24: die 44 Table1-Felder werden
-        //Fuer jeden weiteren Ehe-Eintrag ERNEUT geschrieben
-        //(Original-Quirk - jede Zeile enthaelt den
-        //Personenblock noch einmal).
-        Write(ADatei, #9 + ' '); Writeln(ADatei);              //005EDC7F
-        APersonenSchreiben(ADatei, LeseExcelPersonenfeld);
-      end;
-    end;
-  end;
+  Result := tblPersonen.Eof;
+end;
+
+function TDataModule2.ExcelPersonHatNummer: Boolean;
+begin
+  Result := tblPersonenNummer.AsInteger > 0;
+end;
+
+procedure TDataModule2.NaechsteExcelPerson;
+begin
+  tblPersonen.Next;
+end;
+
+function TDataModule2.ErsteExcelEhe: Boolean;
+begin
+  Result := tblEhen2.FindKey([tblPersonenNummer.AsInteger]);
+  if Result then
+    Result := tblEhen2Nummer.AsInteger = tblPersonenNummer.AsInteger;
+end;
+
+function TDataModule2.ExcelEheHatNummer: Boolean;
+begin
+  Result := tblEhen2Nummer.AsInteger > 0;
+end;
+
+function TDataModule2.NaechsteExcelEhe: Boolean;
+begin
+  tblEhen2.Next;
+  Result := not tblEhen2.Eof;
+  if Result then
+    Result := tblEhen2Nummer.AsInteger = tblPersonenNummer.AsInteger;
+end;
+
+function TDataModule2.ExcelDatenzugriff: TExcelDatenzugriff;
+begin
+  Result.PersonAmEnde := ExcelPersonAmEnde;
+  Result.PersonHatNummer := ExcelPersonHatNummer;
+  Result.NaechstePerson := NaechsteExcelPerson;
+  Result.PersonenfeldLesen := LeseExcelPersonenfeld;
+  Result.ErsteEhe := ErsteExcelEhe;
+  Result.EheHatNummer := ExcelEheHatNummer;
+  Result.NaechsteEhe := NaechsteExcelEhe;
+  Result.EhefeldLesen := LeseExcelEhefeld;
+  Result.PartnerVorhanden := ExcelPartnerVorhanden;
 end;
 
 function TDataModule2.ExcelPartnerVorhanden: Boolean;

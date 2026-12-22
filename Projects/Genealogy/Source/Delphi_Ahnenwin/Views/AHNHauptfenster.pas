@@ -7059,8 +7059,8 @@ begin
             BearbeitenFrame.lblWert19.Caption := 'Export schreiben';        //005EC96A (5EEB54)
             lab18ein;                                    //005EC96F
             SchreibeExcelKopf(F);
-            DataModule2.SchreibeExcelPersonen(F, ZeigeListenfortschritt,
-              SchreibeExcelPersonenfelder, SchreibeExcelEhefelder);
+            SchreibeExcelPersonen(F, DataModule2.ExcelDatenzugriff,
+              ZeigeListenfortschritt);
           finally
             //005EE97D-005EE99E: innerer Finally-Koerper setzt nur den
             //Cursor zurueck (TScreen [0061DCC8], xor edx,edx).
