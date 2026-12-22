@@ -14,7 +14,7 @@ interface
 
 uses
   Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
-  Controls, Grids, ExtCtrls, AHNOrtVorschlaege, AHNOrtScan,
+  ExtCtrls, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
   AHNGedcomExportVertrag, AHNDatumsDaten, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,

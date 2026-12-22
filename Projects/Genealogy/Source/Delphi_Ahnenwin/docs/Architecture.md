@@ -48,6 +48,8 @@ Die Auswahlregeln fuer elternlose Spitzenahnen und das Mindestalter der
 Basisahnen liegen in `AHNSpitzbasisAuswahl`. Ein lesender Vertrag bewahrt
 Kurzschlussauswertung und wiederholte Feldzugriffe; die Ehe- und
 Nachfahrensuche verbleibt beim Datenzugriff.
+Die nicht mehr benoetigten direkten `Controls`- und `Grids`-Abhaengigkeiten
+des Datenmoduls sind entfernt; der Ortsscan verwendet weiterhin `TTimer`.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,
