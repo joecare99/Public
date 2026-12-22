@@ -11,6 +11,7 @@ resourcestring
   DMEheUngueltig = 'Die Verbindung hat keine gueltigen Personen und kann nicht gespeichert werden.';
   DMEheTransaktion = 'Die Verbindung kann nicht innerhalb einer anderen Transaktion gespeichert werden.';
   DMEheWiederherstellung = 'Die bearbeitete Verbindung konnte nach dem Rollback nicht wiedergefunden werden.';
+  DMEhePersonenquelleUngueltig = 'Die Verbindung benoetigt die BDE-Personentabelle derselben Datenbank und Sitzung.';
   DMVerbindungTransaktion = 'Die Verbindung kann nicht in einer laufenden Transaktion angelegt werden.';
   DMFamilienbeziehungVeraltet = 'Die Familienbeziehung ist nicht mehr aktuell.';
   DMFamilienpersonFehlt = 'Die Familienperson wurde nicht gefunden.';

@@ -759,7 +759,7 @@ implementation
 
 uses
   AHNGlobals, AHNPersonenNummern, AHNHelpers, AHNAnzeigeVM, AHNVorfahrenAusgabeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, AHNOrtskorrektur, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
-  AHNFamilienMenueVM, AHNDatenSchema,
+  AHNFamilienMenueVM, AHNDatenSchema, AHNDatenmodulUIStrings,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
@@ -6844,27 +6844,36 @@ end;
 procedure TForm1.tabDetailsExit(Sender: TObject);
 var
   personNr: Integer;
+  Personen: TDataSet;
 begin
   { Der explizite Entwurf gehoert dem Frame; Tabwechsel darf ihn weder
     implizit committen noch als unbenannten Live-Datensatz speichern. }
   if DetailsFrame.PersonenEntwurfAktiv then
     Exit;
 
-  if DataModule2.EntferneNamenlosenDetailsDatensatz then
+  Personen := DetailsFrame.dscDetailsPerson.DataSet;
+  if (Personen = nil) or not Personen.Active then
+  begin
+    if (gIntWert110 = 1) or (gIntWert111 = 1) then
+      raise Exception.Create(DMAusgewaehltePersonFehlt);
+    Exit;
+  end;
+  if DataModule2.EntferneNamenlosenDetailsDatensatz(Personen) then
   begin
     gIntWert110 := 0;
     gIntWert111 := 0;
-    speich1;
+    if Personen = DataModule2.tblPersonen then speich1;
     Exit;
   end;
 
   if gIntWert110 = 1 then
   begin
+    DataModule2.PruefeDetailsEhePersonenquelle(Personen);
     DataModule2.RegistriereDetailsEheorte(DetailsFrame.cmbWert1.Text,
       DetailsFrame.cmbWert2.Text, DetailsFrame.cmbWert3.Text);
 
-    DataModule2.SpeichereDetailsEhe(gIntWert18, LeseDetailsEhewerte);
-    DataModule2.AktualisiereDetailsIndexdatum;
+    DataModule2.SpeichereDetailsEhe(Personen, gIntWert18, LeseDetailsEhewerte);
+    DataModule2.AktualisiereDetailsIndexdatum(Personen);
   end;
 
   gIntWert110 := 0;
@@ -6873,15 +6882,15 @@ begin
   if gIntWert111 = 1 then
   begin
     personNr := DetailsFrame.dbtNummer.Field.AsInteger;
-    DataModule2.UebernehmeDetailsElternteil(DetailsFrame.dscDetailsPerson.DataSet,
-      gIntWert18, personNr, DetailsFrame.LeseElternrolle);
+    DataModule2.UebernehmeDetailsElternteil(Personen, gIntWert18, personNr,
+      DetailsFrame.LeseElternrolle);
     gIntWert111 := 0;
   end;
 
   { The person that was worked on is looked for again. }
-  DataModule2.PositioniereNachDetails(gIntWert18);
+  DataModule2.PositioniereNachDetails(Personen, gIntWert18);
   gIntWert18 := 0;
-  anzeigen;
+  if Personen = DataModule2.tblPersonen then anzeigen;
 end;
 
 procedure TForm1.anzeigen1Click(Sender: TObject);

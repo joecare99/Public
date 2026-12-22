@@ -427,20 +427,21 @@ erfolgt im Datenmodul; die historische Suche mit zehn Zeichen bleibt erhalten.
 Das Indexdatum beim Verlassen des Details-Tabs wird dort aus Geburts- oder,
 bei fehlendem Geburtsjahr, Taufdatum geschrieben.
 Die Ehewerte liest der Details-Frame; Quellen kommen aus dem Ehe-Frame.
-Das Datenmodul entfernt ungueltige Ehezeilen und schreibt beide Richtungen.
-Die historische Elternzuordnung beim Verlassen des Details-Tabs und die
-abschliessende Positionierung erfolgen ebenfalls im Datenmodul; der Frame
-bestimmt die Rolle aus der angezeigten Beschriftung. Die Elternzuordnung
-verwendet das an den Details-Frame gebundene Personen-Dataset und meldet
-ein fehlendes oder ausgefiltertes Kind, statt einen anderen Datensatz zu
-bearbeiten. Offene Aenderungen des ausgewaehlten Elternteils werden zuvor
-gespeichert; ein Fehler dabei oder beim Schreiben des Kindes wird gemeldet.
-Andere Schritte des Details-Tabwechsels verwenden weiterhin globale
-Tabellen und sind fuer unabhaengig gebundene Datasets noch nicht umgestellt.
+Das Datenmodul schreibt Eheverbindungen in beide Richtungen. Beim Verlassen
+des Details-Tabs verwenden Elternzuordnung, Indexdatum, Verwerfen einer
+namenlosen Neuanlage und Rueckpositionierung das gebundene Personen-Dataset.
+Der Frame bestimmt die Elternrolle aus der Beschriftung; ein fehlendes oder
+ausgefiltertes Kind sowie Speicherfehler werden gemeldet. Eine Eheanlage aus
+einer unabhängigen BDE-Personentabelle verwendet eine eigene Ehetabelle
+derselben Datenbank und Sitzung. Andere Tabellen oder Dataset-Typen werden
+hier ausdruecklich abgelehnt, statt globale Daten zu veraendern. Die
+globale Personenanzeige wird beim Verlassen eines unabhaengigen Datasets
+nicht neu aufgebaut. Eheorte und Indexdatum sind nicht Teil derselben
+Transaktion wie die Eheanlage; ein nachfolgender Fehler kann die bereits
+angelegte Ehe bestehen lassen.
 Beim Betreten des Details-Tabs kommen Name und Quellen dagegen aus dem
 gebundenen Dataset beziehungsweise dem aktiven Personenentwurf; eine leere
 Datenquelle zeigt keine Werte der global positionierten Person an.
-Namenlose Datensaetze entfernt das Datenmodul weiterhin beim Details-Exit.
 Auch die Tabellen-Vorbereitung vor dem Einfuegen eines Elternteils liegt dort.
 Auch die Massenbearbeitung von Personen-IDs erfolgt im Datenmodul; Dialoge
 und Fortschrittsanzeige bleiben im Hauptfenster.

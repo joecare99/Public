@@ -853,13 +853,14 @@ type
     procedure RegistriereOrt(const AOrt: string);
     procedure RegistriereDetailsEheorte(const AHeirat, AStandesamt,
       AScheidung: string);
-    procedure AktualisiereDetailsIndexdatum;
-    procedure SpeichereDetailsEhe(APartner: Integer;
+    procedure AktualisiereDetailsIndexdatum(APersonen: TDataSet);
+    procedure PruefeDetailsEhePersonenquelle(APersonen: TDataSet);
+    procedure SpeichereDetailsEhe(APersonen: TDataSet; APartner: Integer;
       ALesen: TEheSpiegelwerteLesen);
     procedure UebernehmeDetailsElternteil(APersonen: TDataSet;
       AKind, AElternteil: Integer; ARolle: TFamilienVerknuepfung);
-    procedure PositioniereNachDetails(ANummer: Integer);
-    function EntferneNamenlosenDetailsDatensatz: Boolean;
+    procedure PositioniereNachDetails(APersonen: TDataSet; ANummer: Integer);
+    function EntferneNamenlosenDetailsDatensatz(APersonen: TDataSet): Boolean;
     procedure BereiteElternEinfuegenVor;
     function PositioniereOrtsdatei(const AOrt: string): Boolean;
     procedure BereiteNamenseingabeVor;
@@ -7075,42 +7076,72 @@ begin
     MerkeOrtsvorschlag(Orte[I]);
 end;
 
-procedure TDataModule2.SpeichereDetailsEhe(APartner: Integer;
+procedure TDataModule2.PruefeDetailsEhePersonenquelle(APersonen: TDataSet);
+begin
+  if (APersonen = nil) or not APersonen.Active or
+    not (APersonen is TTable) then
+    raise Exception.Create(DMEhePersonenquelleUngueltig);
+  if (CompareText(TTable(APersonen).DatabaseName, tblEhen.DatabaseName) <> 0) or
+    (CompareText(TTable(APersonen).SessionName, tblEhen.SessionName) <> 0) or
+    (CompareText(TTable(APersonen).TableName, tblPersonen.TableName) <> 0) then
+    raise Exception.Create(DMEhePersonenquelleUngueltig);
+end;
+
+procedure TDataModule2.SpeichereDetailsEhe(APersonen: TDataSet; APartner: Integer;
   ALesen: TEheSpiegelwerteLesen);
 var
   Werte: TEheSpiegelwerte;
+  Ehen: TTable;
+  EigeneTabelle: Boolean;
 begin
+  PruefeDetailsEhePersonenquelle(APersonen);
   if APartner <= 0 then
   begin
-    if tblEhen.RecordCount > 0 then
+    if (APersonen = tblPersonen) and (tblEhen.RecordCount > 0) then
       if (tblEhenNummer.AsInteger = 0) or (tblEhenEpnum.AsInteger = 0) then
         tblEhen.Delete;
     Exit;
   end;
-  if tblPersonenNummer.AsInteger <= 0 then Exit;
+  if APersonen.FieldByName(DSFeldNummer).AsInteger <= 0 then Exit;
+  if APersonen.State in [dsEdit, dsInsert] then APersonen.Post;
   ALesen(Werte);
-  tblEhen.Append;
-  tblEhenNummer.AsInteger := tblPersonenNummer.AsInteger;
-  tblEhenEpnum.AsInteger := APartner;
-  tblEhenVerbind.AsString := Werte.Verbindung;
-  tblEhenHtag.AsString := Werte.HTag;
-  tblEhenHmonat.AsString := Werte.HMonat;
-  tblEhenHjahr.AsString := Werte.HJahr;
-  tblEhenHort.AsString := Werte.HOrt;
-  tblEhenTrauz.AsString := Werte.HTrauzeugen;
-  tblEhenSatag.AsString := Werte.SaTag;
-  tblEhenSamonat.AsString := Werte.SaMonat;
-  tblEhenSajahr.AsString := Werte.SaJahr;
-  tblEhenSaort.AsString := Werte.SaOrt;
-  tblEhenSatrauz.AsString := Werte.SaTrauzeugen;
-  tblEhenSchtag.AsString := Werte.SchTag;
-  tblEhenSchmonat.AsString := Werte.SchMonat;
-  tblEhenSchjahr.AsString := Werte.SchJahr;
-  tblEhenSchort.AsString := Werte.SchOrt;
-  tblEhenHqu.AsString := Werte.HQuelle;
-  tblEhenSaqu.AsString := Werte.SaQuelle;
-  tblEhenSchqu.AsString := Werte.SchQuelle;
-  SpeichereEheFallsNoetig(tblEhen);
+  EigeneTabelle := APersonen <> tblPersonen;
+  if EigeneTabelle then Ehen := TTable.Create(nil)
+  else Ehen := tblEhen;
+  try
+    if EigeneTabelle then
+    begin
+      Ehen.SessionName := TTable(APersonen).SessionName;
+      Ehen.DatabaseName := TTable(APersonen).DatabaseName;
+      Ehen.TableName := tblEhen.TableName;
+      Ehen.Open;
+    end;
+    Ehen.Append;
+    Ehen.FieldByName(DSFeldNummer).AsInteger :=
+      APersonen.FieldByName(DSFeldNummer).AsInteger;
+    Ehen.FieldByName(DSFeldEhepartner).AsInteger := APartner;
+    Ehen.FieldByName(DSFeldVerbindung).AsString := Werte.Verbindung;
+    Ehen.FieldByName(DSFeldHeiratstag).AsString := Werte.HTag;
+    Ehen.FieldByName(DSFeldHeiratsmonat).AsString := Werte.HMonat;
+    Ehen.FieldByName(DSFeldHeiratsjahr).AsString := Werte.HJahr;
+    Ehen.FieldByName(DSFeldHeiratszeugen).AsString := Werte.HTrauzeugen;
+    Ehen.FieldByName(DSFeldHeiratsquelle).AsString := Werte.HQuelle;
+    Ehen.FieldByName(DSFeldHeiratsort).AsString := Werte.HOrt;
+    Ehen.FieldByName(DSFeldStandesamttag).AsString := Werte.SaTag;
+    Ehen.FieldByName(DSFeldStandesamtmonat).AsString := Werte.SaMonat;
+    Ehen.FieldByName(DSFeldStandesamtjahr).AsString := Werte.SaJahr;
+    Ehen.FieldByName(DSFeldStandesamtzeugen).AsString := Werte.SaTrauzeugen;
+    Ehen.FieldByName(DSFeldStandesamtquelle).AsString := Werte.SaQuelle;
+    Ehen.FieldByName(DSFeldStandesamtort).AsString := Werte.SaOrt;
+    Ehen.FieldByName(DSFeldScheidungstag).AsString := Werte.SchTag;
+    Ehen.FieldByName(DSFeldScheidungsmonat).AsString := Werte.SchMonat;
+    Ehen.FieldByName(DSFeldScheidungsjahr).AsString := Werte.SchJahr;
+    Ehen.FieldByName(DSFeldScheidungsort).AsString := Werte.SchOrt;
+    Ehen.FieldByName(DSFeldScheidungsquelle).AsString := Werte.SchQuelle;
+    SpeichereEheFallsNoetig(Ehen);
+  finally
+    if EigeneTabelle then Ehen.Free;
+  end;
 end;
 
 procedure TDataModule2.UebernehmeDetailsElternteil(APersonen: TDataSet;
@@ -7148,49 +7179,56 @@ begin
   tblNachnamen.Open;
 end;
 
-function TDataModule2.EntferneNamenlosenDetailsDatensatz: Boolean;
+function TDataModule2.EntferneNamenlosenDetailsDatensatz(
+  APersonen: TDataSet): Boolean;
 begin
   Result := False;
-  if tblPersonen.State <> dsInsert then Exit;
-  if Trim(tblPersonenName.AsString) = '' then
-    if Trim(tblPersonenVornamen.AsString) = '' then
+  if (APersonen = nil) or (APersonen.State <> dsInsert) then Exit;
+  if Trim(APersonen.FieldByName(DSFeldName).AsString) = '' then
+    if Trim(APersonen.FieldByName(DSFeldVornamen).AsString) = '' then
     begin
-      tblPersonen.Cancel;
+      APersonen.Cancel;
       Result := True;
     end;
 end;
 
-procedure TDataModule2.PositioniereNachDetails(ANummer: Integer);
+procedure TDataModule2.PositioniereNachDetails(APersonen: TDataSet;
+  ANummer: Integer);
 begin
-  if tblPersonen.State in [dsEdit, dsInsert] then tblPersonen.Post;
-  tblPersonen.IndexName := '';
-  tblPersonen.FindKey([ANummer]);
+  if (APersonen = nil) or not APersonen.Active then Exit;
+  if APersonen.State in [dsEdit, dsInsert] then APersonen.Post;
+  if APersonen is TTable then
+  begin
+    TTable(APersonen).IndexName := '';
+    TTable(APersonen).FindKey([ANummer]);
+  end
+  else
+    APersonen.Locate(DSFeldNummer, ANummer, []);
 end;
 
-procedure TDataModule2.AktualisiereDetailsIndexdatum;
+procedure TDataModule2.AktualisiereDetailsIndexdatum(APersonen: TDataSet);
+var
+  Jahr, Monat, Tag: string;
 begin
-  if Trim(tblPersonenGebjahr.AsString) <> '' then
+  if (APersonen = nil) or not APersonen.Active or
+    ((APersonen.State <> dsInsert) and APersonen.IsEmpty) then Exit;
+  if Trim(APersonen.FieldByName(DSFeldGeburtsjahr).AsString) <> '' then
   begin
-    try
-      tblPersonen.Edit;
-      tblPersonenIndj.AsString := tblPersonenGebjahr.AsString;
-      tblPersonenIndm.AsString := tblPersonenGebmonat.AsString;
-      tblPersonenIndt.AsString := tblPersonenGebtag.AsString;
-      tblPersonen.Post;
-    except
-    end;
+    Jahr := APersonen.FieldByName(DSFeldGeburtsjahr).AsString;
+    Monat := APersonen.FieldByName(DSFeldGeburtsmonat).AsString;
+    Tag := APersonen.FieldByName(DSFeldGeburtstag).AsString;
   end
   else
   begin
-    try
-      tblPersonen.Edit;
-      tblPersonenIndj.AsString := tblPersonenTaufjahr.AsString;
-      tblPersonenIndm.AsString := tblPersonenTaufmonat.AsString;
-      tblPersonenIndt.AsString := tblPersonenTauftag.AsString;
-      tblPersonen.Post;
-    except
-    end;
+    Jahr := APersonen.FieldByName(DSFeldTaufjahr).AsString;
+    Monat := APersonen.FieldByName(DSFeldTaufmonat).AsString;
+    Tag := APersonen.FieldByName(DSFeldTauftag).AsString;
   end;
+  APersonen.Edit;
+  APersonen.FieldByName(DSFeldIndexjahr).AsString := Jahr;
+  APersonen.FieldByName(DSFeldIndexmonat).AsString := Monat;
+  APersonen.FieldByName(DSFeldIndextag).AsString := Tag;
+  APersonen.Post;
 end;
 
 function TDataModule2.PositioniereOrtsdatei(const AOrt: string): Boolean;

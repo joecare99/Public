@@ -44,6 +44,7 @@ type
     procedure TestNamenstageHTML;
     procedure TestDetailsEheorteRegistrieren;
     procedure TestDetailsElternteilGebundenesDataset;
+    procedure TestDetailsEheGebundenesDataset;
     procedure TestAdressenExportPerson;
     procedure TestAltImportPositionierung;
     procedure TestOFBPersonenlinie;
@@ -3219,6 +3220,148 @@ begin
   end;
 end;
 
+procedure TGoldenTests.TestDetailsEheGebundenesDataset;
+const
+  Person = 930985;
+  Partner = 930986;
+var
+  Personen, Ehen: TTable;
+  Probe: TEheSpiegelTest;
+  PersonAngelegt, PartnerAngelegt, PaarFreigegeben, Fehler: Boolean;
+  GlobaleNummer, Alt110, Alt111, Alt18: Integer;
+  GlobalerStatus: TDataSetState;
+  AltQuelle: TDataSet;
+  AltVerbindung, AltOrt1, AltOrt2, AltOrt3: string;
+
+  function FindeEhe(AVon, ANach: Integer): Boolean;
+  begin
+    Result := False;
+    Ehen.IndexName := 'num';
+    if not Ehen.FindKey([AVon]) then Exit;
+    while not Ehen.Eof and (Ehen.FieldByName('Nummer').AsInteger = AVon) do
+    begin
+      if Ehen.FieldByName('Epnum').AsInteger = ANach then
+      begin
+        Result := True;
+        Exit;
+      end;
+      Ehen.Next;
+    end;
+  end;
+
+begin
+  Personen := TTable.Create(nil);
+  Ehen := TTable.Create(nil);
+  Probe := TEheSpiegelTest.Create;
+  PersonAngelegt := False;
+  PartnerAngelegt := False;
+  PaarFreigegeben := False;
+  GlobaleNummer := DataModule2.tblPersonenNummer.AsInteger;
+  GlobalerStatus := DataModule2.tblPersonen.State;
+  AltQuelle := Form1.DetailsFrame.dscDetailsPerson.DataSet;
+  Alt110 := gIntWert110;
+  Alt111 := gIntWert111;
+  Alt18 := gIntWert18;
+  AltVerbindung := Form1.DetailsFrame.cmbWert5.Text;
+  AltOrt1 := Form1.DetailsFrame.cmbWert1.Text;
+  AltOrt2 := Form1.DetailsFrame.cmbWert2.Text;
+  AltOrt3 := Form1.DetailsFrame.cmbWert3.Text;
+  try
+    Personen.SessionName := DataModule2.tblPersonen.SessionName;
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    Personen.Open;
+    Ehen.SessionName := DataModule2.tblEhen.SessionName;
+    Ehen.DatabaseName := DataModule2.tblEhen.DatabaseName;
+    Ehen.TableName := DataModule2.tblEhen.TableName;
+    Ehen.Open;
+    Check(not Personen.FindKey([Person]));
+    Check(not Personen.FindKey([Partner]));
+    Check(not FindeEhe(Person, Partner));
+    Check(not FindeEhe(Partner, Person));
+    PaarFreigegeben := True;
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Person;
+    Personen.FieldByName('Name').AsString := 'Lokale Person';
+    Personen.Post;
+    PersonAngelegt := True;
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Partner;
+    Personen.FieldByName('Name').AsString := 'Lokaler Partner';
+    Personen.Post;
+    PartnerAngelegt := True;
+    Check(Personen.FindKey([Person]));
+    DataModule2.SpeichereDetailsEhe(Personen, Partner, Probe.Lesen);
+    Ehen.Refresh;
+    Check(FindeEhe(Person, Partner), 'Hinverbindung der gebundenen Person');
+    CheckEquals('Verlobung', Ehen.FieldByName('Verbind').AsString);
+    CheckEquals('HO', Ehen.FieldByName('Hort').AsString);
+    Check(FindeEhe(Partner, Person), 'Rueckverbindung der gebundenen Person');
+    CheckEquals('Verlobung', Ehen.FieldByName('Verbind').AsString);
+    CheckEquals('HO', Ehen.FieldByName('Hort').AsString);
+    CheckEquals(GlobaleNummer, DataModule2.tblPersonenNummer.AsInteger);
+    Check(DataModule2.tblPersonen.State = GlobalerStatus);
+    Fehler := False;
+    try
+      DataModule2.SpeichereDetailsEhe(Personen, Partner, Probe.Lesen);
+    except
+      on E: Exception do Fehler := E.Message = DMEheMehrdeutig;
+    end;
+    Check(Fehler, 'Doppelte Verbindung wird abgelehnt');
+    CheckEquals(GlobaleNummer, DataModule2.tblPersonenNummer.AsInteger);
+
+    Ehen.Refresh;
+    Check(FindeEhe(Person, Partner));
+    Ehen.Delete;
+    Check(FindeEhe(Partner, Person));
+    Ehen.Delete;
+    Check(Personen.FindKey([Person]));
+    Check(not Form1.DetailsFrame.PersonenEntwurfAktiv);
+    Form1.DetailsFrame.BindePersonenDaten(Personen);
+    Form1.DetailsFrame.cmbWert5.Text := 'Verlobung';
+    Form1.DetailsFrame.cmbWert1.Text := '';
+    Form1.DetailsFrame.cmbWert2.Text := '';
+    Form1.DetailsFrame.cmbWert3.Text := '';
+    gIntWert110 := 1;
+    gIntWert111 := 0;
+    gIntWert18 := Partner;
+    Form1.tabDetailsExit(nil);
+    Ehen.Refresh;
+    Check(FindeEhe(Person, Partner), 'Details-Exit erstellt Hinverbindung');
+    CheckEquals('Verlobung', Ehen.FieldByName('Verbind').AsString);
+    Check(FindeEhe(Partner, Person), 'Details-Exit erstellt Rueckverbindung');
+    CheckEquals('Verlobung', Ehen.FieldByName('Verbind').AsString);
+    CheckEquals(Partner, Personen.FieldByName('Nummer').AsInteger);
+    CheckEquals(GlobaleNummer, DataModule2.tblPersonenNummer.AsInteger);
+    Check(DataModule2.tblPersonen.State = GlobalerStatus);
+  finally
+    Form1.DetailsFrame.BindePersonenDaten(AltQuelle);
+    Form1.DetailsFrame.cmbWert5.Text := AltVerbindung;
+    Form1.DetailsFrame.cmbWert1.Text := AltOrt1;
+    Form1.DetailsFrame.cmbWert2.Text := AltOrt2;
+    Form1.DetailsFrame.cmbWert3.Text := AltOrt3;
+    gIntWert110 := Alt110;
+    gIntWert111 := Alt111;
+    gIntWert18 := Alt18;
+    if Ehen.Active and PaarFreigegeben then
+    begin
+      Ehen.Refresh;
+      while FindeEhe(Person, Partner) do Ehen.Delete;
+      while FindeEhe(Partner, Person) do Ehen.Delete;
+    end;
+    if Personen.Active then
+    begin
+      if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+      Personen.IndexName := '';
+      if PersonAngelegt and Personen.FindKey([Person]) then Personen.Delete;
+      if PartnerAngelegt and Personen.FindKey([Partner]) then Personen.Delete;
+    end;
+    Probe.Free;
+    Ehen.Free;
+    Personen.Free;
+  end;
+end;
+
 procedure TGoldenTests.TestDetailsElternteilGebundenesDataset;
 const
   Kind = 930981;
@@ -4749,14 +4892,14 @@ begin
       DataModule2.tblPersonenTaufmonat.AsString := '05';
       DataModule2.tblPersonenTauftag.AsString := '06';
       DataModule2.tblPersonen.Post;
-      DataModule2.AktualisiereDetailsIndexdatum;
+      DataModule2.AktualisiereDetailsIndexdatum(DataModule2.tblPersonen);
       CheckEquals('1890', DataModule2.tblPersonenIndj.AsString);
       CheckEquals('03', DataModule2.tblPersonenIndm.AsString);
       CheckEquals('04', DataModule2.tblPersonenIndt.AsString);
       DataModule2.tblPersonen.Edit;
       DataModule2.tblPersonenGebjahr.Clear;
       DataModule2.tblPersonen.Post;
-      DataModule2.AktualisiereDetailsIndexdatum;
+      DataModule2.AktualisiereDetailsIndexdatum(DataModule2.tblPersonen);
       CheckEquals('1891', DataModule2.tblPersonenIndj.AsString);
       CheckEquals('05', DataModule2.tblPersonenIndm.AsString);
       CheckEquals('06', DataModule2.tblPersonenIndt.AsString);
@@ -5111,17 +5254,17 @@ begin
       DataModule2.tblPersonenNummer.AsInteger := Basis + 99;
       DataModule2.tblPersonenName.AsString := 'Testname';
       DataModule2.tblPersonen.Post;
-      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz);
+      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz(DataModule2.tblPersonen));
       DataModule2.tblPersonen.Edit;
       DataModule2.tblPersonenName.Clear;
       DataModule2.tblPersonenVornamen.AsString := 'Vorname';
       DataModule2.tblPersonen.Post;
-      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz);
+      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz(DataModule2.tblPersonen));
       DataModule2.tblPersonen.Edit;
       DataModule2.tblPersonenName.AsString := ' ';
       DataModule2.tblPersonenVornamen.AsString := ' ';
       DataModule2.tblPersonen.Post;
-      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz,
+      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz(DataModule2.tblPersonen),
         'Gespeicherte namenlose Person bleibt erhalten');
       Check(DataModule2.tblPersonen.FindKey([Basis + 99]));
       DataModule2.tblPersonen.Edit;
@@ -5131,7 +5274,7 @@ begin
         'Auch der Navigator loescht keine gespeicherte namenlose Person');
       DataModule2.tblPersonen.Append;
       DataModule2.tblPersonenNummer.AsInteger := Basis + 100;
-      Check(DataModule2.EntferneNamenlosenDetailsDatensatz,
+      Check(DataModule2.EntferneNamenlosenDetailsDatensatz(DataModule2.tblPersonen),
         'Leere Neuanlage wird verworfen');
       Check(not DataModule2.tblPersonen.FindKey([Basis + 100]));
       DataModule2.tblPersonen.Append;
@@ -5197,10 +5340,10 @@ begin
         Basis + 7, Basis + 6, Form1.DetailsFrame.LeseElternrolle);
       CheckEquals(Basis + 1, DataModule2.tblPersonenVater.AsInteger);
       CheckEquals(Basis + 5, DataModule2.tblPersonenMutter.AsInteger);
-      DataModule2.PositioniereNachDetails(Basis + 1);
+      DataModule2.PositioniereNachDetails(DataModule2.tblPersonen, Basis + 1);
       CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger);
     finally
-      DataModule2.PositioniereNachDetails(Basis + 7);
+      DataModule2.PositioniereNachDetails(DataModule2.tblPersonen, Basis + 7);
       DataModule2.BeginnePersonenLadevorgang;
       try
         DataModule2.tblPersonen.Edit;
@@ -5214,7 +5357,7 @@ begin
       Form1.DetailsFrame.lblKindvon.Caption := altRollenText;
       if not eltern2Offen then DataModule2.tblPersonen2.Close;
       if not eltern6Offen then DataModule2.tblPersonen6.Close;
-      DataModule2.PositioniereNachDetails(Basis + 1);
+      DataModule2.PositioniereNachDetails(DataModule2.tblPersonen, Basis + 1);
     end;
     adoptionOffen := DataModule2.tblAdoptionen.Active;
     person7Offen := DataModule2.tblPersonen7.Active;
@@ -5311,7 +5454,7 @@ begin
     end;
     excelEhenOffen := DataModule2.tblEhen2.Active;
     altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
-    DataModule2.PositioniereNachDetails(Basis + 7);
+    DataModule2.PositioniereNachDetails(DataModule2.tblPersonen, Basis + 7);
     try
       Check(not FindeTestverbindung(Basis + 2, Basis + 5));
       Check(not FindeTestverbindung(Basis + 2, Basis + 3));
@@ -5422,7 +5565,7 @@ begin
       if FindeTestverbindung(Basis + 2, Basis + 7) then DataModule2.tblEhen4.Delete;
       DataModule2.tblEhen2.IndexName := altExcelEhenIndex;
       if not excelEhenOffen then DataModule2.tblEhen2.Close;
-      DataModule2.PositioniereNachDetails(Basis + 1);
+      DataModule2.PositioniereNachDetails(DataModule2.tblPersonen, Basis + 1);
     end;
     excelEhenOffen := DataModule2.tblEhen2.Active;
     altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
@@ -5465,7 +5608,7 @@ begin
         (DataModule2.tblEhenEpnum.AsInteger <> 0) do
         DataModule2.tblEhen.Next;
       Check(not DataModule2.tblEhen.Eof, 'Ungueltige Ehezeile vorhanden');
-      DataModule2.SpeichereDetailsEhe(0, eheSpiegel.Lesen);
+      DataModule2.SpeichereDetailsEhe(DataModule2.tblPersonen, 0, eheSpiegel.Lesen);
       CheckEquals(0, eheSpiegel.Aufrufe, 'Ohne Partner keine Eingabewerte lesen');
       Check(not FindeTestverbindung(Basis + 1, 0), 'Ungueltige Ehezeile entfernt');
       Check(not FindeTestverbindung(Basis + 1, Basis + 5));
@@ -5475,7 +5618,8 @@ begin
         DataModule2.tblEhen.AfterPost := eheSpiegel.StoppePost;
         eheFehler := False;
         try
-          DataModule2.SpeichereDetailsEhe(Basis + 5, eheSpiegel.Lesen);
+          DataModule2.SpeichereDetailsEhe(DataModule2.tblPersonen, Basis + 5,
+            eheSpiegel.Lesen);
         except
           on EEheSpiegelTestFehler do eheFehler := True;
         end;
@@ -5496,7 +5640,8 @@ begin
       DataModule2.tblEhenNummer.AsInteger := Basis + 1;
       DataModule2.tblEhenEpnum.AsInteger := 0;
       DataModule2.tblEhen.Post;
-      DataModule2.SpeichereDetailsEhe(Basis + 5, eheSpiegel.Lesen);
+      DataModule2.SpeichereDetailsEhe(DataModule2.tblPersonen, Basis + 5,
+        eheSpiegel.Lesen);
       CheckEquals(2, eheSpiegel.Aufrufe, 'Werte einmal pro Speicherversuch lesen');
       Check(FindeTestverbindung(Basis + 1, 0),
         'Unbeteiligte ungueltige Zeile wird bei Partneranlage nicht geloescht');
@@ -5527,7 +5672,8 @@ begin
       end;
       eheFehler := False;
       try
-        DataModule2.SpeichereDetailsEhe(Basis + 5, eheSpiegel.Lesen);
+        DataModule2.SpeichereDetailsEhe(DataModule2.tblPersonen, Basis + 5,
+          eheSpiegel.Lesen);
       except
         on E: Exception do eheFehler := True;
       end;

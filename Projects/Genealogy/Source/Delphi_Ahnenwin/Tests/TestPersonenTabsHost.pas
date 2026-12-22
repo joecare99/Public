@@ -32,6 +32,7 @@ type
     procedure FehlerBeimPartnerInsert(Sender: TDataSet);
     procedure FehlerBeimAdoptionPost(Sender: TDataSet);
     procedure FehlerBeimAdoptionOeffnen(Sender: TDataSet);
+    procedure FehlerBeimDetailsPost(Sender: TDataSet);
     function FamilienEintrag(AMenue: TMenuItem; AArt: TFamilienMenueArt;
       AZiel: Integer): TFamilienMenueEintrag;
   published
@@ -73,6 +74,7 @@ type
     procedure TestDetailsEntwurfSchaltetBindingsFluechtigUndZurueck;
     procedure TestPersonenquellenVerwendenEntwurfsdaten;
     procedure TestPersonenquellenVerwendenDetailsDatenquelle;
+    procedure TestDetailsExitVerwendetFrameDatenquelle;
     procedure TestBearbeitenTabExitVerwendetFrameDatenquelle;
     procedure TestReligionVerlassenUndBearbeiten;
     procedure TestReligionImPersonenentwurf;
@@ -4495,6 +4497,161 @@ begin
     Daten.Free;
     gIntWert18 := AlteNummer;
     gModus := AlterModus;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.FehlerBeimDetailsPost(Sender: TDataSet);
+begin
+  raise Exception.Create('Details-Postfehler');
+end;
+
+procedure TPersonenTabsHostTests.TestDetailsExitVerwendetFrameDatenquelle;
+var
+  Daten, Alt: TDataSet;
+  Lokal: TClientDataSet;
+  Alt110, Alt111, Alt18, GlobaleNummer: Integer;
+  AltRolle, GlobalerName: string;
+  AlterGlobalStatus, ErwarteterGlobalStatus: TDataSetState;
+  Fehler: Boolean;
+begin
+  Lokal := TClientDataSet.Create(nil);
+  Alt := Form1.DetailsFrame.dscDetailsPerson.DataSet;
+  Alt110 := gIntWert110;
+  Alt111 := gIntWert111;
+  Alt18 := gIntWert18;
+  AltRolle := Form1.DetailsFrame.lblKindvon.Caption;
+  AlterGlobalStatus := DataModule2.tblPersonen.State;
+  Check(AlterGlobalStatus in [dsBrowse, dsEdit, dsInsert],
+    'Globale Personentabelle muss aktiv sein');
+  if AlterGlobalStatus = dsBrowse then ErwarteterGlobalStatus := dsEdit
+  else ErwarteterGlobalStatus := AlterGlobalStatus;
+  GlobaleNummer := DataModule2.tblPersonenNummer.AsInteger;
+  GlobalerName := DataModule2.tblPersonenName.AsString;
+  try
+    Lokal.FieldDefs.Assign(Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldDefs);
+    Lokal.FieldDefs.Add('Indj', ftString, 4);
+    Lokal.FieldDefs.Add('Indm', ftString, 2);
+    Lokal.FieldDefs.Add('Indt', ftString, 2);
+    Lokal.CreateDataSet;
+    Lokal.Append;
+    Lokal.FieldByName('Nummer').AsInteger := 200;
+    Lokal.FieldByName('Name').AsString := 'Lokales Kind';
+    Lokal.Post;
+    Lokal.Append;
+    Lokal.FieldByName('Nummer').AsInteger := 201;
+    Lokal.FieldByName('Name').AsString := 'Lokaler Elternteil';
+    Lokal.FieldByName('Gebjahr').AsString := '1901';
+    Lokal.FieldByName('Gebmonat').AsString := '02';
+    Lokal.FieldByName('Gebtag').AsString := '03';
+    Lokal.Post;
+    Form1.DetailsFrame.BindePersonenDaten(Lokal);
+    Daten := Form1.DetailsFrame.dscDetailsPerson.DataSet;
+    if AlterGlobalStatus = dsBrowse then DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenName.AsString := 'Globale Aenderung';
+    gIntWert110 := 0;
+    gIntWert111 := 0;
+    gIntWert18 := 0;
+    Lokal.Edit;
+    Lokal.FieldByName('Name').AsString := 'Lokal geaendert';
+    Form1.tabDetailsExit(nil);
+    Check(Lokal.State = dsBrowse, 'Lokales Edit wird gepostet');
+    CheckEquals('Lokal geaendert', Lokal.FieldByName('Name').AsString);
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach lokalem Post editierbar');
+    CheckEquals('Globale Aenderung', DataModule2.tblPersonenName.AsString);
+    CheckEquals(GlobaleNummer, DataModule2.tblPersonenNummer.AsInteger);
+
+    DataModule2.AktualisiereDetailsIndexdatum(Daten);
+    CheckEquals('1901', Lokal.FieldByName('Indj').AsString);
+    CheckEquals('02', Lokal.FieldByName('Indm').AsString);
+    CheckEquals('03', Lokal.FieldByName('Indt').AsString);
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach Indexdatum editierbar');
+    Lokal.Edit;
+    Lokal.FieldByName('Gebjahr').Clear;
+    Lokal.FieldByName('Taufjahr').AsString := '1902';
+    Lokal.FieldByName('Taufmonat').AsString := '04';
+    Lokal.FieldByName('Tauftag').AsString := '05';
+    Lokal.Post;
+    DataModule2.AktualisiereDetailsIndexdatum(Daten);
+    CheckEquals('1902', Lokal.FieldByName('Indj').AsString);
+    CheckEquals('04', Lokal.FieldByName('Indm').AsString);
+    CheckEquals('05', Lokal.FieldByName('Indt').AsString);
+    Lokal.BeforePost := FehlerBeimDetailsPost;
+    Fehler := False;
+    try
+      DataModule2.AktualisiereDetailsIndexdatum(Daten);
+    except
+      on E: Exception do Fehler := E.Message = 'Details-Postfehler';
+    end;
+    Check(Fehler, 'Fehler beim Indexdatum wird gemeldet');
+    Lokal.BeforePost := nil;
+    if Lokal.State in [dsEdit, dsInsert] then Lokal.Cancel;
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus,
+      'Global bleibt nach Indexdatumsfehler editierbar');
+
+    Lokal.Append;
+    Lokal.FieldByName('Nummer').AsInteger := 202;
+    Form1.tabDetailsExit(nil);
+    Check(not Lokal.Locate('Nummer', 202, []),
+      'Leere lokale Neuanlage wird verworfen');
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach lokalem Abbruch editierbar');
+
+    Check(Lokal.Locate('Nummer', 201, []), 'Lokaler Elternteil vor Postfehler vorhanden');
+    Lokal.Edit;
+    Lokal.FieldByName('Name').AsString := 'Nicht gespeichert';
+    Lokal.BeforePost := FehlerBeimDetailsPost;
+    Fehler := False;
+    try
+      Form1.tabDetailsExit(nil);
+    except
+      on E: Exception do Fehler := E.Message = 'Details-Postfehler';
+    end;
+    Check(Fehler, 'Fehler beim lokalen Post wird gemeldet');
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach Postfehler editierbar');
+    Lokal.BeforePost := nil;
+    Lokal.Cancel;
+
+    Form1.DetailsFrame.lblKindvon.Caption := 'Vater von';
+    gIntWert111 := 1;
+    gIntWert18 := 200;
+    Form1.tabDetailsExit(nil);
+    CheckEquals(200, Lokal.FieldByName('Nummer').AsInteger);
+    CheckEquals(201, Lokal.FieldByName('Vater').AsInteger);
+    CheckEquals(0, gIntWert111);
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach Elternzuordnung editierbar');
+    CheckEquals('Globale Aenderung', DataModule2.tblPersonenName.AsString);
+
+    gIntWert110 := 1;
+    gIntWert18 := 201;
+    Fehler := False;
+    try
+      Form1.tabDetailsExit(nil);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Nicht-BDE-Dataset kann keine Ehe in fremden Tabellen anlegen');
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach abgelehnter Ehe editierbar');
+    gIntWert110 := 0;
+    gIntWert18 := 0;
+    Lokal.EmptyDataSet;
+    Form1.tabDetailsExit(nil);
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt bei leerem Dataset editierbar');
+    CheckEquals(GlobaleNummer, DataModule2.tblPersonenNummer.AsInteger);
+  finally
+    Lokal.BeforePost := nil;
+    if Lokal.State in [dsEdit, dsInsert] then Lokal.Cancel;
+    Form1.DetailsFrame.BindePersonenDaten(Alt);
+    Lokal.Free;
+    if AlterGlobalStatus = dsBrowse then
+    begin
+      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+        DataModule2.tblPersonen.Cancel;
+    end
+    else if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonenName.AsString := GlobalerName;
+    Form1.DetailsFrame.lblKindvon.Caption := AltRolle;
+    gIntWert110 := Alt110;
+    gIntWert111 := Alt111;
+    gIntWert18 := Alt18;
   end;
 end;
 

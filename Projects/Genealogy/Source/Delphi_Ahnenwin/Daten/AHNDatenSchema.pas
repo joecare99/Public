@@ -45,23 +45,44 @@ const
   DSFeldEhepartner = 'Epnum';
   DSFeldEheDatensatz = 'Numr';
   DSFeldVerbindung = 'Verbind';
+  DSFeldHeiratstag = 'Htag';
+  DSFeldHeiratsmonat = 'Hmonat';
+  DSFeldHeiratsjahr = 'Hjahr';
+  DSFeldHeiratszeugen = 'Trauz';
   DSFeldHeiratsort = 'Hort';
+  DSFeldStandesamttag = 'Satag';
+  DSFeldStandesamtmonat = 'Samonat';
+  DSFeldStandesamtjahr = 'Sajahr';
+  DSFeldStandesamtzeugen = 'Satrauz';
   DSFeldStandesamtort = 'Saort';
+  DSFeldScheidungstag = 'Schtag';
+  DSFeldScheidungsmonat = 'Schmonat';
+  DSFeldScheidungsjahr = 'Schjahr';
   DSFeldScheidungsort = 'Schort';
   DSFeldHeiratsquelle = 'Hqu';
   DSFeldStandesamtquelle = 'Saqu';
   DSFeldScheidungsquelle = 'Schqu';
   DSFelderEheSpiegel: array[0..17] of string = (
-    DSFeldVerbindung, 'Htag', 'Hmonat', 'Hjahr', 'Trauz',
+    DSFeldVerbindung, DSFeldHeiratstag, DSFeldHeiratsmonat,
+    DSFeldHeiratsjahr, DSFeldHeiratszeugen,
     DSFeldHeiratsquelle, DSFeldHeiratsort,
-    'Satag', 'Samonat', 'Sajahr', 'Satrauz',
+    DSFeldStandesamttag, DSFeldStandesamtmonat,
+    DSFeldStandesamtjahr, DSFeldStandesamtzeugen,
     DSFeldStandesamtquelle, DSFeldStandesamtort,
-    'Schtag', 'Schmonat', 'Schjahr', DSFeldScheidungsort,
+    DSFeldScheidungstag, DSFeldScheidungsmonat,
+    DSFeldScheidungsjahr, DSFeldScheidungsort,
     DSFeldScheidungsquelle);
   DSFeldName = 'Name';
   DSFeldVornamen = 'Vornamen';
   DSFeldGeburtsjahr = 'Gebjahr';
+  DSFeldGeburtsmonat = 'Gebmonat';
+  DSFeldGeburtstag = 'Gebtag';
   DSFeldTaufjahr = 'Taufjahr';
+  DSFeldTaufmonat = 'Taufmonat';
+  DSFeldTauftag = 'Tauftag';
+  DSFeldIndexjahr = 'Indj';
+  DSFeldIndexmonat = 'Indm';
+  DSFeldIndextag = 'Indt';
   DSFeldSterbetag = 'Sttag';
   DSFeldSterbemonat = 'Stmonat';
   DSFeldSterbejahr = 'Stjahr';
