@@ -42,6 +42,10 @@ Bereits gespeicherte Personen ohne Vor- und Nachnamen werden beim Verlassen
 von Details und beim Speichern ueber den Navigator nicht mehr geloescht.
 Eine noch ungespeicherte Neuanlage ohne Namen wird weiterhin verworfen.
 
+GEDCOM-`ENGA` erzeugt bei zwei aufloesbaren Partnern beidseitig die
+Verbindungsart `Verlobung`; ein `MARR` hat immer Vorrang. Das Verlobungsdatum
+bleibt im geschuetzten Kommentar erhalten, nicht in einem Heiratsdatumsfeld.
+
 Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
 das Datenmodul speichert ueber das tatsaechlich ans Control gebundene Feld
 und dessen Dataset. Dasselbe gilt fuer die drei Eheorts-Exits; nur passende

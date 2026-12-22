@@ -1414,6 +1414,12 @@ var
         SameText(Ereignis.Tag, 'RESI'));
       if Ereignis.Religion <> '' then
         Notizen.Add('GEDCOM ' + Ereignis.Tag + ' RELI ' + Ereignis.Religion);
+      if SameText(Ereignis.Tag, 'ENGA') then
+      begin
+        if DataModule2.tblEhenVerbind.AsString = '' then
+          DataModule2.tblEhenVerbind.AsString := EheVerbindungVerlobung;
+        if Ereignis.Datum <> '' then Notizen.Add(DatumsNotiz(Ereignis));
+      end;
       if SameText(Ereignis.Tag, 'MARR') then
       begin
         if DatumAufteilen(Ereignis, Tag, Monat, Jahr) then
@@ -1495,6 +1501,8 @@ var
           False, SameText(E.Tag, 'RESI'));
         if E.Religion <> '' then
           Texte.Add('GEDCOM ' + E.Tag + ' RELI ' + E.Religion);
+        if SameText(E.Tag, 'ENGA') and (E.Datum <> '') then
+          Texte.Add(DatumsNotiz(E));
       end;
       QuellenUebernehmen(F.Quellen, True, QuellTabelle, Texte, Texte, Result,
         AZaehleHinweise, True);

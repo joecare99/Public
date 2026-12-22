@@ -12,6 +12,7 @@ type
     procedure TestFehlerprotokollImAbbruchdialog;
     procedure TestFamilieAnBestehendeDatenAnfuegen;
     procedure TestFamilienwohnsitzOhneAufloesbarenPartner;
+    procedure TestVerlobungAlsFamilienverbindung;
     procedure TestZWiederherstellungBewahrtAenderungszeiten;
     procedure TestBDEVerlustDialogStandardmaessigAbbrechen;
     procedure TestBDETabellentreiberVorImportPruefen;
@@ -500,6 +501,91 @@ begin
     Ergebnis.Free;
     Log.Free;
     if LogDatei <> '' then DeleteFile(PChar(LogDatei));
+    Modell.Free;
+    Dokument.Free;
+    Gedcom.Free;
+    if FileExists(Pfad) then DeleteFile(PChar(Pfad));
+  end;
+end;
+
+procedure TGedcomImportTests.TestVerlobungAlsFamilienverbindung;
+var
+  Pfad: string;
+  Gedcom: TStringList;
+  Dokument: TGedcomDokument;
+  Modell: TGedcomModell;
+  Ergebnis: TGedcomImportErgebnis;
+  Basis, VorherEhen, I: Integer;
+  AlterMaster: TDataSource;
+  AlterIndex: string;
+
+  procedure PruefeVerbindung(AVon, ANach: Integer; const AWert: string);
+  begin
+    Check(DataModule2.tblEhen.Locate('Nummer;Epnum',
+      VarArrayOf([Basis + AVon, Basis + ANach]), []), 'Familienverbindung');
+    CheckEquals(AWert, DataModule2.tblEhenVerbind.AsString);
+  end;
+
+begin
+  CheckEquals('', SetupFehler);
+  Pfad := TempDatenPfad + 'familienverlobung-test.ged';
+  Gedcom := TStringList.Create;
+  Dokument := TGedcomDokument.Create;
+  Modell := nil;
+  Ergebnis := nil;
+  AlterMaster := DataModule2.tblEhen.MasterSource;
+  AlterIndex := DataModule2.tblEhen.IndexName;
+  try
+    Gedcom.Text := '0 HEAD'#13#10'1 CHAR ANSI'#13#10 +
+      '0 @I1@ INDI'#13#10'1 NAME Eins /Test/'#13#10 +
+      '0 @I2@ INDI'#13#10'1 NAME Zwei /Test/'#13#10 +
+      '0 @I3@ INDI'#13#10'1 NAME Drei /Test/'#13#10 +
+      '0 @I4@ INDI'#13#10'1 NAME Vier /Test/'#13#10 +
+      '0 @F1@ FAM'#13#10'1 HUSB @I1@'#13#10'1 WIFE @I2@'#13#10 +
+      '1 ENGA'#13#10'2 DATE 12 MAY 1900'#13#10'2 PLAC Verlobungsort'#13#10 +
+      '0 @F2@ FAM'#13#10'1 HUSB @I3@'#13#10'1 WIFE @I4@'#13#10 +
+      '1 MARR'#13#10'2 TYPE CIVIL'#13#10'2 DATE 1902'#13#10 +
+      '1 ENGA'#13#10'2 DATE 1901'#13#10 +
+      '0 @F3@ FAM'#13#10'1 HUSB @I1@'#13#10'1 WIFE @I3@'#13#10 +
+      '1 ENGA'#13#10'2 DATE 1903'#13#10 +
+      '1 MARR'#13#10'2 TYPE CIVIL'#13#10'2 DATE 1904'#13#10 +
+      '0 @F4@ FAM'#13#10'1 HUSB @I4@'#13#10'1 WIFE @UNBEKANNT@'#13#10 +
+      '1 ENGA'#13#10'2 DATE 1910'#13#10'0 TRLR'#13#10;
+    Gedcom.SaveToFile(Pfad);
+    DataModule2.tblPersonen.CheckBrowseMode;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.Last;
+    Basis := DataModule2.tblPersonenNummer.AsInteger;
+    DataModule2.tblEhen.MasterSource := nil;
+    VorherEhen := DataModule2.tblEhen.RecordCount;
+    Dokument.LadeDatei(Pfad);
+    Modell := TGedcomModell.Create(Dokument);
+    Ergebnis := ImportiereGedcomModell(Dokument, Modell);
+    CheckEquals(VorherEhen + 6, DataModule2.tblEhen.RecordCount);
+    PruefeVerbindung(1, 2, 'Verlobung');
+    CheckEquals('', DataModule2.tblEhenSajahr.AsString,
+      'Verlobungsdatum wird nicht als Heiratsdatum ausgegeben');
+    PruefeVerbindung(2, 1, 'Verlobung');
+    PruefeVerbindung(3, 4, 'Eheschliessung');
+    PruefeVerbindung(4, 3, 'Eheschliessung');
+    PruefeVerbindung(1, 3, 'Eheschliessung');
+    PruefeVerbindung(3, 1, 'Eheschliessung');
+    for I := 1 to 2 do
+    begin
+      Check(DataModule2.tblPersonen.FindKey([Basis + I]));
+      Check(Pos('GEDCOM ENGA DATE 12 MAY 1900',
+        DataModule2.tblPersonenKommentar.AsString) > 0, 'Verlobungsdatum erhalten');
+      Check(Pos('GEDCOM ENGA PLAC Verlobungsort',
+        DataModule2.tblPersonenKommentar.AsString) > 0, 'Verlobungsort erhalten');
+    end;
+    Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
+    Check(Pos('GEDCOM ENGA DATE 1910', DataModule2.tblPersonenKommentar.AsString) > 0,
+      'Verlobungsdatum bei einzelnem Partner erhalten');
+  finally
+    DataModule2.tblEhen.MasterSource := nil;
+    DataModule2.tblEhen.IndexName := AlterIndex;
+    DataModule2.tblEhen.MasterSource := AlterMaster;
+    Ergebnis.Free;
     Modell.Free;
     Dokument.Free;
     Gedcom.Free;
