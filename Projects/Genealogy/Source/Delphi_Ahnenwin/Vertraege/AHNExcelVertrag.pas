@@ -13,6 +13,14 @@ type
   TExcelPersonenfeldLesen = function(AFeld: TExcelPersonenfeld): string of object;
   TExcelPersonenfelderSchreiben = procedure(var ADatei: TextFile;
     ALesen: TExcelPersonenfeldLesen);
+  TExcelEhefeld = (exeVerbindung, exePartnerName, exePartnerVornamen,
+    exePartnerNummer, exeHtag, exeHmonat, exeHjahr, exeHort, exeTrauz,
+    exeSatag, exeSamonat, exeSajahr, exeSaort, exeSatrauz, exeSchtag,
+    exeSchmonat, exeSchjahr, exeSchort);
+  TExcelEhefeldLesen = function(AFeld: TExcelEhefeld): string of object;
+  TExcelPartnerVorhanden = function: Boolean of object;
+  TExcelEhefelderSchreiben = procedure(var ADatei: TextFile;
+    ALesen: TExcelEhefeldLesen; APartnerVorhanden: TExcelPartnerVorhanden);
 
 implementation
 

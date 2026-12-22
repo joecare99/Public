@@ -7060,7 +7060,7 @@ begin
             lab18ein;                                    //005EC96F
             SchreibeExcelKopf(F);
             DataModule2.SchreibeExcelPersonen(F, ZeigeListenfortschritt,
-              SchreibeExcelPersonenfelder);
+              SchreibeExcelPersonenfelder, SchreibeExcelEhefelder);
           finally
             //005EE97D-005EE99E: innerer Finally-Koerper setzt nur den
             //Cursor zurueck (TScreen [0061DCC8], xor edx,edx).

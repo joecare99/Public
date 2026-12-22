@@ -20,6 +20,7 @@ resourcestring
   DMSpitzVorfahrenEheformatFehlt = 'Die Spitzvorfahren-Eheformatierung fehlt.';
   DMTaufortkorrekturFehlt = 'Die Taufort-Korrekturregel fehlt.';
   DMExcelPersonenformatFehlt = 'Die Excel-Personenformatierung fehlt.';
+  DMExcelEheformatFehlt = 'Die Excel-Eheformatierung fehlt.';
 
 implementation
 

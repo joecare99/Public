@@ -1089,12 +1089,16 @@ type
     procedure KorrigiereTauforte(AStart: TNotifyEvent;
       ARegel: TTaufortKorrektur);
     function LeseExcelPersonenfeld(AFeld: TExcelPersonenfeld): string;
+    function LeseExcelEhefeld(AFeld: TExcelEhefeld): string;
+    function ExcelPartnerVorhanden: Boolean;
     procedure SchreibeExcelEhen(var ADatei: TextFile;
-      APersonenSchreiben: TExcelPersonenfelderSchreiben);
+      APersonenSchreiben: TExcelPersonenfelderSchreiben;
+      AEheSchreiben: TExcelEhefelderSchreiben);
     procedure BereiteExcelTabellenVor;
     function ErsetzeNamenskommas(AUmwandeln: TPersonennameUmwandeln): Integer;
     procedure SchreibeExcelPersonen(var ADatei: TextFile; AFortschritt: TListenFortschritt;
-      APersonenSchreiben: TExcelPersonenfelderSchreiben);
+      APersonenSchreiben: TExcelPersonenfelderSchreiben;
+      AEheSchreiben: TExcelEhefelderSchreiben);
     procedure StellePersonNachExcelWieder(ANummer: Integer);
     procedure BeginneQuellenEingabe;
     function BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
@@ -5797,12 +5801,15 @@ end;
 
 procedure TDataModule2.SchreibeExcelPersonen(var ADatei: TextFile;
   AFortschritt: TListenFortschritt;
-  APersonenSchreiben: TExcelPersonenfelderSchreiben);
+  APersonenSchreiben: TExcelPersonenfelderSchreiben;
+  AEheSchreiben: TExcelEhefelderSchreiben);
 var
   I: Integer;
 begin
   if not Assigned(APersonenSchreiben) then
     raise Exception.Create(DMExcelPersonenformatFehlt);
+  if not Assigned(AEheSchreiben) then
+    raise Exception.Create(DMExcelEheformatFehlt);
   I := 0;
   while not tblPersonen.Eof do
   begin
@@ -5810,7 +5817,7 @@ begin
     begin
       if Assigned(AFortschritt) then AFortschritt(I);
       APersonenSchreiben(ADatei, LeseExcelPersonenfeld);
-      SchreibeExcelEhen(ADatei, APersonenSchreiben);
+      SchreibeExcelEhen(ADatei, APersonenSchreiben, AEheSchreiben);
       WriteLn(ADatei, #9 + ' ');
       tblPersonen.Next;
       Inc(I);
@@ -5828,10 +5835,13 @@ begin
 end;
 
 procedure TDataModule2.SchreibeExcelEhen(var ADatei: TextFile;
-  APersonenSchreiben: TExcelPersonenfelderSchreiben);
+  APersonenSchreiben: TExcelPersonenfelderSchreiben;
+  AEheSchreiben: TExcelEhefelderSchreiben);
 begin
   if not Assigned(APersonenSchreiben) then
     raise Exception.Create(DMExcelPersonenformatFehlt);
+  if not Assigned(AEheSchreiben) then
+    raise Exception.Create(DMExcelEheformatFehlt);
   //005ED634-005ED6B8: FindKey in Table10 [0A4] mit der
   //Personennummer; ohne Treffer direkt zum Zeilenende.
   if tblEhen2.FindKey([tblPersonenNummer.AsInteger]) then
@@ -5845,34 +5855,7 @@ begin
         //005ED6C3-005ED6B1: Name des Partners aus
         //Table9 [9C] (FindKey ueber Epnum [3B8]).
         if tblEhen2Nummer.AsInteger > 0 then
-        begin
-          Write(ADatei, #9 + tblEhen2Verbind.AsString); Flush(ADatei);
-          if tblEhen2Epnum.AsInteger > 0 then
-          begin
-            tblPersonen6.FindKey(
-              [tblEhen2Epnum.AsInteger]);  //005ED774
-            Write(ADatei, #9 + tblPersonen6Name.AsString + ' ' +
-                      tblPersonen6Vornamen.AsString + ' (' +
-                      IntToStr(tblPersonen6Nummer.AsInteger) +
-                      ')');                          //005ED808 (@LStrCatN 7)
-            Flush(ADatei);
-          end;
-          //005ED817-005EDC10: 14 Felder von Table10.
-          Write(ADatei, #9 + tblEhen2Htag.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Hmonat.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Hjahr.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Hort.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Trauz.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Satag.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Samonat.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Sajahr.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Saort.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Satrauz.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Schtag.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Schmonat.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Schjahr.AsString); Flush(ADatei);
-          Write(ADatei, #9 + tblEhen2Schort.AsString); Flush(ADatei);
-        end;
+          AEheSchreiben(ADatei, LeseExcelEhefeld, ExcelPartnerVorhanden);
         //005EDC15-005EDC69: naechster Ehe-Eintrag; bei
         //EOF oder wechselnder Nummer Zeilenende.
         tblEhen2.Next;                    //005EDC22
@@ -5887,6 +5870,41 @@ begin
         APersonenSchreiben(ADatei, LeseExcelPersonenfeld);
       end;
     end;
+  end;
+end;
+
+function TDataModule2.ExcelPartnerVorhanden: Boolean;
+begin
+  Result := tblEhen2Epnum.AsInteger > 0;
+end;
+
+function TDataModule2.LeseExcelEhefeld(AFeld: TExcelEhefeld): string;
+begin
+  case AFeld of
+    exeVerbindung: Result := tblEhen2Verbind.AsString;
+    exePartnerName:
+      begin
+        tblPersonen6.FindKey([tblEhen2Epnum.AsInteger]);
+        Result := tblPersonen6Name.AsString;
+      end;
+    exePartnerVornamen: Result := tblPersonen6Vornamen.AsString;
+    exePartnerNummer: Result := IntToStr(tblPersonen6Nummer.AsInteger);
+    exeHtag: Result := tblEhen2Htag.AsString;
+    exeHmonat: Result := tblEhen2Hmonat.AsString;
+    exeHjahr: Result := tblEhen2Hjahr.AsString;
+    exeHort: Result := tblEhen2Hort.AsString;
+    exeTrauz: Result := tblEhen2Trauz.AsString;
+    exeSatag: Result := tblEhen2Satag.AsString;
+    exeSamonat: Result := tblEhen2Samonat.AsString;
+    exeSajahr: Result := tblEhen2Sajahr.AsString;
+    exeSaort: Result := tblEhen2Saort.AsString;
+    exeSatrauz: Result := tblEhen2Satrauz.AsString;
+    exeSchtag: Result := tblEhen2Schtag.AsString;
+    exeSchmonat: Result := tblEhen2Schmonat.AsString;
+    exeSchjahr: Result := tblEhen2Schjahr.AsString;
+    exeSchort: Result := tblEhen2Schort.AsString;
+  else
+    Result := '';
   end;
 end;
 

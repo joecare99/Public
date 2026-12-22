@@ -55,6 +55,7 @@ type
     procedure TestSpitzVorfahrenStandesamtBeschreibung;
     procedure TestPersonennummerVergabeMitReserve;
     procedure TestExcelPersonenformatLiestFelderEinzeln;
+    procedure TestExcelEheformatMitUndOhnePartner;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -86,6 +87,15 @@ uses
   AHNListenFortschrittVertrag;
 
 type
+  TExcelEheProbe = class
+    Datei: ^TextFile;
+    Partner: Boolean;
+    Lesefolge: string;
+    GroesseVorHtag: Integer;
+    function Lesen(AFeld: TExcelEhefeld): string;
+    function PartnerVorhanden: Boolean;
+  end;
+
   TExcelPersonenProbe = class
     Name: string;
     Datei: ^TextFile;
@@ -1758,6 +1768,76 @@ begin
     PruefeEheDatum(aedTrennung, '5', '6', '1922');
   finally
     Daten.Free;
+  end;
+end;
+
+function TExcelEheProbe.Lesen(AFeld: TExcelEhefeld): string;
+begin
+  Lesefolge := Lesefolge + IntToStr(Ord(AFeld)) + ';';
+  case AFeld of
+    exeVerbindung: Result := 'V';
+    exePartnerName: Result := 'Partner';
+    exePartnerVornamen: Result := 'Vor';
+    exePartnerNummer: Result := '12';
+    exeHtag:
+      begin
+        GroesseVorHtag := Integer(GetFileSize(TTextRec(Datei^).Handle, nil));
+        Result := '2';
+      end;
+  else
+    Result := '';
+  end;
+end;
+
+function TExcelEheProbe.PartnerVorhanden: Boolean;
+begin
+  Result := Partner;
+end;
+
+procedure TGoldenTests.TestExcelEheformatMitUndOhnePartner;
+var
+  Probe: TExcelEheProbe;
+  Datei: TextFile;
+  Pfad: string;
+  Zeilen: TStringList;
+  MitPartner: Boolean;
+begin
+  Pfad := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'excelehe_') + 'ehe.txt';
+  Probe := TExcelEheProbe.Create;
+  Zeilen := TStringList.Create;
+  try
+    Probe.Datei := @Datei;
+    for MitPartner := False to True do
+    begin
+      Probe.Partner := MitPartner;
+      Probe.Lesefolge := '';
+      AssignFile(Datei, Pfad);
+      Rewrite(Datei);
+      try
+        SchreibeExcelEhefelder(Datei, Probe.Lesen, Probe.PartnerVorhanden);
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen.LoadFromFile(Pfad);
+      CheckEquals(1, Zeilen.Count);
+      if MitPartner then
+      begin
+        Check(Pos(#9'V'#9'Partner Vor (12)'#9'2'#9, Zeilen[0]) = 1);
+        Check(Pos('0;1;2;3;4;', Probe.Lesefolge) = 1, 'Partner-Lesefolge');
+        CheckEquals(Length(#9'V'#9'Partner Vor (12)'), Probe.GroesseVorHtag);
+      end
+      else
+      begin
+        Check(Pos(#9'V'#9'2'#9, Zeilen[0]) = 1);
+        Check(Pos('0;4;', Probe.Lesefolge) = 1, 'Kein Partnerfeld gelesen');
+        CheckEquals(Length(#9'V'), Probe.GroesseVorHtag);
+      end;
+    end;
+  finally
+    if FileExists(Pfad) then SysUtils.DeleteFile(Pfad);
+    Zeilen.Free;
+    Probe.Free;
   end;
 end;
 
@@ -5228,7 +5308,8 @@ begin
       Rewrite(ausgabeText);
       try
         SchreibeExcelPersonenfelder(ausgabeText, DataModule2.LeseExcelPersonenfeld);
-        DataModule2.SchreibeExcelEhen(ausgabeText, SchreibeExcelPersonenfelder);
+        DataModule2.SchreibeExcelEhen(ausgabeText, SchreibeExcelPersonenfelder,
+          SchreibeExcelEhefelder);
         WriteLn(ausgabeText, #9 + ' ');
       finally
         CloseFile(ausgabeText);
@@ -5272,7 +5353,7 @@ begin
       try
         SchreibeExcelKopf(ausgabeText);
         DataModule2.SchreibeExcelPersonen(ausgabeText, excelFortschritt.Fortschritt,
-          SchreibeExcelPersonenfelder);
+          SchreibeExcelPersonenfelder, SchreibeExcelEhefelder);
       finally
         CloseFile(ausgabeText);
       end;

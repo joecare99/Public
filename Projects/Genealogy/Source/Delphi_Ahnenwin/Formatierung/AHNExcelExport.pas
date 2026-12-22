@@ -7,8 +7,29 @@ uses AHNExcelVertrag;
 procedure SchreibeExcelKopf(var ADatei: TextFile);
 procedure SchreibeExcelPersonenfelder(var ADatei: TextFile;
   ALesen: TExcelPersonenfeldLesen);
+procedure SchreibeExcelEhefelder(var ADatei: TextFile;
+  ALesen: TExcelEhefeldLesen; APartnerVorhanden: TExcelPartnerVorhanden);
 
 implementation
+
+procedure SchreibeExcelEhefelder(var ADatei: TextFile;
+  ALesen: TExcelEhefeldLesen; APartnerVorhanden: TExcelPartnerVorhanden);
+var
+  Feld: TExcelEhefeld;
+begin
+  Write(ADatei, #9 + ALesen(exeVerbindung)); Flush(ADatei);
+  if APartnerVorhanden then
+  begin
+    Write(ADatei, #9 + ALesen(exePartnerName) + ' ' +
+      ALesen(exePartnerVornamen) + ' (' + ALesen(exePartnerNummer) + ')');
+    Flush(ADatei);
+  end;
+  for Feld := exeHtag to exeSchort do
+  begin
+    Write(ADatei, #9 + ALesen(Feld));
+    Flush(ADatei);
+  end;
+end;
 
 procedure SchreibeExcelPersonenfelder(var ADatei: TextFile;
   ALesen: TExcelPersonenfeldLesen);
