@@ -8063,6 +8063,15 @@ var
   fk: AnsiString;               {005A64AA [ebp-4] Kinder-Liste im Table5-Lauf}
   uk: AnsiString;               {005A71AC [ebp-0C] Kinder-Liste im Post-Loop}
   n6, ep6, fn6: AnsiString;     {00576EB0-Temps: 6-stellige Nummer, Epnum, StrToInt(Fn)}
+
+  function PaarVerbindung(const AVerbindung: string): string;
+  begin
+    if SameText(Trim(AVerbindung), EheVerbindungVerlobung) then
+      Result := GedcomPaarVerlobung
+    else
+      Result := UpperCase(Copy(AVerbindung, 1, 1));
+  end;
+
 begin
   { 005A634C: gedausx - baut Table32 (Paar-Tabelle) auf:
     pro Person (Table1) und pro Ehe (Table5) wird - falls nicht schon ueber
@@ -8163,7 +8172,7 @@ begin
             tblPaareSchq.AsString :=
               tblEhenSchqu.AsString;                //005A68CB..68EE [300]
             tblPaareVb.AsString :=                  //005A68F4..6944 [2EC]
-              UpperCase(Copy(tblEhenVerbind.AsString, 1, 1));
+              PaarVerbindung(tblEhenVerbind.AsString);
             tblPaareFn.AsString := IntToStr(zaehler);   //005A694A..6968 [2D0]
             tblPaareIndj.AsString :=
               tblEhenIndj.AsString;                 //005A696E..6991 [2F0]
@@ -8245,7 +8254,7 @@ begin
             tblPaareSchq.AsString :=
               tblEhenSchqu.AsString;                //005A6F5E..6F81 [300]
             tblPaareVb.AsString :=                  //005A6F87..6FD7 [2EC]
-              UpperCase(Copy(tblEhenVerbind.AsString, 1, 1));
+              PaarVerbindung(tblEhenVerbind.AsString);
             tblPaareFn.AsString := IntToStr(zaehler);   //005A6FDD..6FFB [2D0]
             tblPaareIndj.AsString :=
               tblEhenIndj.AsString;                 //005A7001..7024 [2F0]

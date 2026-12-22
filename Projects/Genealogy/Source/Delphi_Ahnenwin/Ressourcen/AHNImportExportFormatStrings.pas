@@ -122,6 +122,7 @@ const
   IEGedcomVerheiratet = '1 _STAT MARRIED';
   IEGedcomNichtVerheiratet = '1 _STAT NOT MARRIED';
   IEGedcomNichtVerheiratetNotiz = '2 NOTE not marr';
+  IEGedcomVerlobung = '1 ENGA';
   IEGedcomHeirat = '1 MARR';
   IEGedcomScheidung = '1 DIV';
   IEGedcomHeiratKirchlich = '2 TYPE RELI';

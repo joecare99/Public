@@ -44,6 +44,7 @@ procedure SchreibeGedcomPaarEreignisse(ADaten: TDataModule2;
   end;
 
 begin
+  SchreibeGedcomPaarVerlobung(ADatei, APaar.Verbindung);
   if SchreibeGedcomPaarEreigniskopf(ADatei, APaar, APaar.Kirche, gfeKirche) then
   begin
     SchreibeHeiratsdetails(APaar.Kirche);

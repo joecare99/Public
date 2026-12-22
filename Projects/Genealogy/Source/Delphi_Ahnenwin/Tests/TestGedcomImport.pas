@@ -31,7 +31,8 @@ implementation
 uses
   Windows, Messages, SysUtils, Classes, Variants, Dialogs, DB, Forms, GoldenKontext,
   AHNImportExport, AHNHauptfenster, AHNDatenmodul, AHNVirtuelleFelder,
-  AHNGedcomBaum, AHNGedcomModell, AHNGedcomBDEImport;
+  AHNGedcomBaum, AHNGedcomModell, AHNGedcomBDEImport, AHNHelpers,
+  AHNGedcomExportVertrag, AHNGedcomExportSchreiber, AHNGedcomExportDienst;
 
 type
   TTestOeffnenDialog = class(TOpenDialog)
@@ -518,12 +519,72 @@ var
   Basis, VorherEhen, I: Integer;
   AlterMaster: TDataSource;
   AlterIndex: string;
+  AdoptionsVerweise: AnsiString;
 
   procedure PruefeVerbindung(AVon, ANach: Integer; const AWert: string);
   begin
     Check(DataModule2.tblEhen.Locate('Nummer;Epnum',
       VarArrayOf([Basis + AVon, Basis + ANach]), []), 'Familienverbindung');
     CheckEquals(AWert, DataModule2.tblEhenVerbind.AsString);
+  end;
+
+  procedure PruefeExport(AVater, AMutter: Integer; AVerlobung: Boolean);
+  var
+    Paar: TGedcomExportPaar;
+    Datei: TextFile;
+    Zeilen: TStringList;
+    ExportDokument: TGedcomDokument;
+    ExportModell: TGedcomModell;
+    Familie: TGedcomFamilie;
+    Ortsliste: AnsiString;
+    ExportPfad: string;
+    J, Verlobungen: Integer;
+  begin
+    Check(DataModule2.tblPaare.Locate('Fv;Fm',
+      VarArrayOf([string(Zahl6(Basis + AVater)),
+        string(Zahl6(Basis + AMutter))]), []), 'Exportpaar vorhanden');
+    Paar := DataModule2.LeseGedcomExportPaar;
+    ExportPfad := TempDatenPfad + 'familienverlobung-export.ged';
+    Ortsliste := '';
+    AssignFile(Datei, ExportPfad);
+    Rewrite(Datei);
+    try
+      WriteLn(Datei, '0 HEAD');
+      WriteLn(Datei, '1 CHAR ANSI');
+      SchreibeGedcomPaarFamilienkopf(Datei, Paar);
+      SchreibeGedcomPaarEreignisse(DataModule2, Datei, Paar, Ortsliste, False);
+      WriteLn(Datei, '0 TRLR');
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen := TStringList.Create;
+    ExportDokument := TGedcomDokument.Create;
+    ExportModell := nil;
+    try
+      Zeilen.LoadFromFile(ExportPfad);
+      if AVerlobung then
+      begin
+        Check(Zeilen.IndexOf('1 ENGA') >= 0, 'Verlobung exportiert');
+        Check(Zeilen.IndexOf('1 MARR') < 0, 'keine Heirat erfunden');
+      end
+      else
+        Check(Zeilen.IndexOf('1 ENGA') < 0, 'keine Verlobung erfunden');
+      ExportDokument.LadeDatei(ExportPfad);
+      ExportModell := TGedcomModell.Create(ExportDokument);
+      Familie := ExportModell.Familie('@F' + string(Paar.Nummer) + '@');
+      Check(Familie <> nil, 'Exportfamilie lesbar');
+      Verlobungen := 0;
+      for J := 0 to Familie.Ereignisse.Count - 1 do
+        if TGedcomEreignis(Familie.Ereignisse[J]).Tag = 'ENGA' then
+          Inc(Verlobungen);
+      if AVerlobung then CheckEquals(1, Verlobungen)
+      else CheckEquals(0, Verlobungen);
+    finally
+      ExportModell.Free;
+      ExportDokument.Free;
+      Zeilen.Free;
+      if FileExists(ExportPfad) then DeleteFile(PChar(ExportPfad));
+    end;
   end;
 
 begin
@@ -537,10 +598,12 @@ begin
   AlterIndex := DataModule2.tblEhen.IndexName;
   try
     Gedcom.Text := '0 HEAD'#13#10'1 CHAR ANSI'#13#10 +
-      '0 @I1@ INDI'#13#10'1 NAME Eins /Test/'#13#10 +
-      '0 @I2@ INDI'#13#10'1 NAME Zwei /Test/'#13#10 +
-      '0 @I3@ INDI'#13#10'1 NAME Drei /Test/'#13#10 +
-      '0 @I4@ INDI'#13#10'1 NAME Vier /Test/'#13#10 +
+      '0 @I1@ INDI'#13#10'1 NAME Eins /Test/'#13#10'1 SEX M'#13#10 +
+      '0 @I2@ INDI'#13#10'1 NAME Zwei /Test/'#13#10'1 SEX F'#13#10 +
+      '0 @I3@ INDI'#13#10'1 NAME Drei /Test/'#13#10'1 SEX M'#13#10 +
+      '0 @I4@ INDI'#13#10'1 NAME Vier /Test/'#13#10'1 SEX F'#13#10 +
+      '0 @I5@ INDI'#13#10'1 NAME Fuenf /Test/'#13#10'1 SEX F'#13#10 +
+      '0 @I6@ INDI'#13#10'1 NAME Sechs /Test/'#13#10'1 SEX M'#13#10 +
       '0 @F1@ FAM'#13#10'1 HUSB @I1@'#13#10'1 WIFE @I2@'#13#10 +
       '1 ENGA'#13#10'2 DATE 12 MAY 1900'#13#10'2 PLAC Verlobungsort'#13#10 +
       '0 @F2@ FAM'#13#10'1 HUSB @I3@'#13#10'1 WIFE @I4@'#13#10 +
@@ -550,7 +613,9 @@ begin
       '1 ENGA'#13#10'2 DATE 1903'#13#10 +
       '1 MARR'#13#10'2 TYPE CIVIL'#13#10'2 DATE 1904'#13#10 +
       '0 @F4@ FAM'#13#10'1 HUSB @I4@'#13#10'1 WIFE @UNBEKANNT@'#13#10 +
-      '1 ENGA'#13#10'2 DATE 1910'#13#10'0 TRLR'#13#10;
+      '1 ENGA'#13#10'2 DATE 1910'#13#10 +
+      '0 @F5@ FAM'#13#10'1 HUSB @I6@'#13#10'1 WIFE @I5@'#13#10 +
+      '1 ENGA'#13#10'0 TRLR'#13#10;
     Gedcom.SaveToFile(Pfad);
     DataModule2.tblPersonen.CheckBrowseMode;
     DataModule2.tblPersonen.IndexName := '';
@@ -561,7 +626,7 @@ begin
     Dokument.LadeDatei(Pfad);
     Modell := TGedcomModell.Create(Dokument);
     Ergebnis := ImportiereGedcomModell(Dokument, Modell);
-    CheckEquals(VorherEhen + 6, DataModule2.tblEhen.RecordCount);
+    CheckEquals(VorherEhen + 8, DataModule2.tblEhen.RecordCount);
     PruefeVerbindung(1, 2, 'Verlobung');
     CheckEquals('', DataModule2.tblEhenSajahr.AsString,
       'Verlobungsdatum wird nicht als Heiratsdatum ausgegeben');
@@ -581,6 +646,20 @@ begin
     Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
     Check(Pos('GEDCOM ENGA DATE 1910', DataModule2.tblPersonenKommentar.AsString) > 0,
       'Verlobungsdatum bei einzelnem Partner erhalten');
+    PruefeVerbindung(3, 4, 'Eheschliessung');
+    DataModule2.tblEhen.Edit;
+    DataModule2.tblEhenVerbind.AsString := 'Verwandtschaft';
+    DataModule2.tblEhen.Post;
+    PruefeVerbindung(4, 3, 'Eheschliessung');
+    DataModule2.tblEhen.Edit;
+    DataModule2.tblEhenVerbind.AsString := 'Verwandtschaft';
+    DataModule2.tblEhen.Post;
+    DataModule2.tblEhen.MasterSource := AlterMaster;
+    AdoptionsVerweise := '';
+    DataModule2.ErstelleGedcomPaare(AdoptionsVerweise, nil);
+    PruefeExport(1, 2, True);
+    PruefeExport(6, 5, True);
+    PruefeExport(3, 4, False);
   finally
     DataModule2.tblEhen.MasterSource := nil;
     DataModule2.tblEhen.IndexName := AlterIndex;

@@ -67,6 +67,8 @@ function SchreibeGedcomPaarEreigniskopf(var ADatei: TextFile;
   AArt: TGedcomFamilienEreignisArt): Boolean;
 procedure SchreibeGedcomPaarEheStatus(var ADatei: TextFile;
   const AVerbindung: AnsiString);
+procedure SchreibeGedcomPaarVerlobung(var ADatei: TextFile;
+  const AVerbindung: AnsiString);
 procedure SchreibeGedcomPaarEheNotiz(var ADatei: TextFile;
   const APaar: TGedcomExportPaar);
 procedure SchreibeGedcomEreignisOrt(var ADatei: TextFile;
@@ -77,7 +79,7 @@ procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
 implementation
 
 uses SysUtils, StrUtils, AHNHelpers, AHNZeichenHelfer, AHNImportExportFormatStrings,
-  AHNGedcomExportModell;
+  AHNGedcomExportModell, AHNEheDaten;
 
 function SchreibeGedcomPaarEreigniskopf(var ADatei: TextFile;
   const APaar: TGedcomExportPaar; const AEreignis: TGedcomPaarEreignis;
@@ -114,6 +116,13 @@ begin
   if Pos('A', AVerbindung) > 0 then WriteLn(ADatei, IEGedcomNichtVerheiratet);
 end;
 
+procedure SchreibeGedcomPaarVerlobung(var ADatei: TextFile;
+  const AVerbindung: AnsiString);
+begin
+  if Trim(AVerbindung) = GedcomPaarVerlobung then
+    WriteLn(ADatei, IEGedcomVerlobung);
+end;
+
 procedure SchreibeGedcomPaarEheNotiz(var ADatei: TextFile;
   const APaar: TGedcomExportPaar);
 begin
@@ -125,6 +134,8 @@ end;
 procedure SchreibeGedcomEheStatus(var ADatei: TextFile;
   const AVerbindung: AnsiString);
 begin
+  if SameText(Trim(AVerbindung), EheVerbindungVerlobung) then
+    WriteLn(ADatei, IEGedcomVerlobung);
   if Pos('Ehes', AVerbindung) > 0 then WriteLn(ADatei, IEGedcomVerheiratet);
   if Pos('and', AVerbindung) > 0 then WriteLn(ADatei, IEGedcomNichtVerheiratet);
 end;

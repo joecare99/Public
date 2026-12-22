@@ -56,6 +56,7 @@ type
     procedure TestGedcomPersonEreignisZusatzfelder;
     procedure TestGedcomVorfahrenFamilienereignis;
     procedure TestGedcomPaarEreigniskopf;
+    procedure TestGedcomVerlobungsstatus;
     procedure TestOFBFilter;
     procedure TestOFBPersonSortierwert;
     procedure TestOFBEheSortierwertUndHeimatkennung;
@@ -68,6 +69,38 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomVerlobungsstatus;
+var
+  Dateiname: array[0..MAX_PATH - 1] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+begin
+  Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+    'ahn', 0, Dateiname) <> 0);
+  try
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeGedcomEheStatus(Datei, ' Verlobung ');
+      SchreibeGedcomEheStatus(Datei, 'Verwandtschaft');
+      SchreibeGedcomPaarVerlobung(Datei, GedcomPaarVerlobung);
+      SchreibeGedcomPaarVerlobung(Datei, 'V');
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen := TStringList.Create;
+    try
+      Zeilen.LoadFromFile(Dateiname);
+      CheckEquals('1 ENGA'#13#10'1 _STAT NOT MARRIED'#13#10 +
+        '1 ENGA'#13#10, Zeilen.Text);
+    finally
+      Zeilen.Free;
+    end;
+  finally
+    SysUtils.DeleteFile(Dateiname);
+  end;
+end;
 
 procedure THelperTests.TestAdoptionKandidatenOhneDatasets;
 var
