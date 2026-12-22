@@ -367,9 +367,88 @@ type
     class function WochentagName(const ADatum: AnsiString): AnsiString; static;
   end;
 
+function StandardPlausibilitaetsRegeln: TPlausibilitaetsRegeln;
+
 implementation
 
 uses SysUtils, DateUtils, StrUtils, AHNHelpers;
+
+procedure PlausGrunddaten(ANummer: Integer;
+  const ADaten: TPlausibilitaetsGrunddaten; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  TPlausibilitaetsModel.PruefeGrunddaten(ANummer, ADaten, AAnzahl, AZeile);
+end;
+
+procedure PlausLebensdaten(ANummer: Integer;
+  const ADaten: TPlausibilitaetsLebensdaten; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  TPlausibilitaetsModel.PruefeLebensdaten(ANummer, ADaten, AAnzahl, AZeile);
+end;
+
+procedure PlausElternteil(ANummer: Integer; AVater: Boolean;
+  const ADaten: TPlausibilitaetsElternteil; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  TPlausibilitaetsModel.PruefeElternteil(ANummer, AVater, ADaten, AAnzahl, AZeile);
+end;
+
+procedure PlausEhe(ANummer: Integer; const ADaten: TPlausibilitaetsEhe;
+  var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  TPlausibilitaetsModel.PruefeEhe(ANummer, ADaten, AAnzahl, AZeile);
+end;
+
+procedure PlausPartner(ANummer: Integer;
+  const AGeschlecht, APartnergeschlecht: string; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  TPlausibilitaetsModel.PruefePartnergeschlecht(ANummer, AGeschlecht,
+    APartnergeschlecht, AAnzahl, AZeile);
+end;
+
+procedure PlausElterngeburt(ANummer, AKindjahr: Integer; AVater: Boolean;
+  const AElternjahr: string; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  TPlausibilitaetsModel.PruefeElterngeburt(ANummer, AKindjahr, AVater,
+    AElternjahr, AAnzahl, AZeile);
+end;
+
+function PlausMonatszahl(const AJahr, AMonat: string): Integer;
+begin
+  Result := TPlausibilitaetsModel.Monatszahl(AJahr, AMonat);
+end;
+
+procedure PlausElternsterbemonat(ANummer, AKindmonate, AElternmonate: Integer;
+  AVater: Boolean; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  TPlausibilitaetsModel.PruefeElternsterbemonat(ANummer, AKindmonate,
+    AElternmonate, AVater, AAnzahl, AZeile);
+end;
+
+procedure PlausElternsterbejahr(ANummer, AElternjahr: Integer; AVater: Boolean;
+  const AKindjahr: string; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  TPlausibilitaetsModel.PruefeElternsterbejahr(ANummer, AElternjahr, AVater,
+    AKindjahr, AAnzahl, AZeile);
+end;
+
+function StandardPlausibilitaetsRegeln: TPlausibilitaetsRegeln;
+begin
+  Result.Grunddaten := PlausGrunddaten;
+  Result.Lebensdaten := PlausLebensdaten;
+  Result.Elternteil := PlausElternteil;
+  Result.Ehe := PlausEhe;
+  Result.Partner := PlausPartner;
+  Result.Elterngeburt := PlausElterngeburt;
+  Result.Monatszahl := PlausMonatszahl;
+  Result.Elternsterbemonat := PlausElternsterbemonat;
+  Result.Elternsterbejahr := PlausElternsterbejahr;
+end;
 
 class function TAHNWinModel.ErsetzeErstesNamenskomma(const AText: string): string;
 var

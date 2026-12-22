@@ -75,7 +75,7 @@ uses
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag,
   AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
-  AHNOFBArbeitsmodell;
+  AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -391,6 +391,14 @@ function ProbeOFBHeimat(const AKommentar: AnsiString;
 begin
   Result := Pos('Ohne Kennung', AKommentar) > 0;
   AWert := 'TEST';
+end;
+
+procedure ProbePlausPartner(ANummer: Integer;
+  const AGeschlecht, APartnergeschlecht: string; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  if (AGeschlecht = 'w') and (APartnergeschlecht = 'W') then
+    Inc(AAnzahl, 100);
 end;
 
 procedure TGoldenTests.TestGedcomPaarpruefung;
@@ -3560,6 +3568,7 @@ var
   berufDialog: TForm36;
   hofDialog: TForm39;
   geschlechtGemeldet: array[1..8] of Boolean;
+  plausRegeln: TPlausibilitaetsRegeln;
   gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet,
     excelEhenOffen, excelPersonenOffen, excelOrteOffen, excelGefiltert,
     nachnamenOffen, ortsdateiOffen, nameEingefuegt, reserveOffen,
@@ -5093,8 +5102,16 @@ begin
       'Richtiger Partner fuer Plausibilitaetspruefung');
     anzahl := 0;
     DataModule2.PruefePlausibilitaetsPartner(Basis + 2, anzahl,
-      Form1.BearbeitenFrame.FuegePlausibilitaetszeileHinzu);
+      Form1.BearbeitenFrame.FuegePlausibilitaetszeileHinzu,
+      StandardPlausibilitaetsRegeln);
     Check(anzahl > 0, 'Partnerpruefung meldet gleiches Geschlecht');
+    Check(DataModule2.tblPersonen.FindKey([Basis + 2]));
+    plausRegeln := StandardPlausibilitaetsRegeln;
+    plausRegeln.Partner := ProbePlausPartner;
+    anzahl := 0;
+    DataModule2.PruefePlausibilitaetsPartner(Basis + 2, anzahl,
+      Form1.BearbeitenFrame.FuegePlausibilitaetszeileHinzu, plausRegeln);
+    CheckEquals(100, anzahl, 'Partnerpruefung verwendet die uebergebene Regel');
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
     Form1.anzeigen;
     automation.FMeldungen := 0;
@@ -5444,7 +5461,8 @@ begin
     try
       Check(DataModule2.tblPersonen.FindKey([Basis + 2]));
       anzahl := 0;
-      DataModule2.PruefeElternLebenszeit(Basis + 2, True, anzahl, plausErgebnis.Melden);
+      DataModule2.PruefeElternLebenszeit(Basis + 2, True, anzahl,
+        plausErgebnis.Melden, StandardPlausibilitaetsRegeln);
       CheckEquals(3, anzahl);
       CheckEquals(IntToStr(Basis + 2) + ':Kind vor Vater geboren;' +
         IntToStr(Basis + 2) + ':Kind vor Vater geboren;' +
@@ -5454,7 +5472,8 @@ begin
       plausErgebnis.Meldungen := '';
       plausErgebnis.Anzahl := 0;
       anzahl := 0;
-      DataModule2.PruefeElternLebenszeit(Basis + 2, False, anzahl, plausErgebnis.Melden);
+      DataModule2.PruefeElternLebenszeit(Basis + 2, False, anzahl,
+        plausErgebnis.Melden, StandardPlausibilitaetsRegeln);
       CheckEquals(1, anzahl);
       CheckEquals(IntToStr(Basis + 2) + ':Mutter bei Geb.d.Kindes tot;',
         plausErgebnis.Meldungen);
@@ -5467,7 +5486,8 @@ begin
       Check(DataModule2.tblPersonen.FindKey([Basis + 2]));
       plausErgebnis.Meldungen := '';
       anzahl := 0;
-      DataModule2.PruefeElternLebenszeit(Basis + 2, False, anzahl, plausErgebnis.Melden);
+      DataModule2.PruefeElternLebenszeit(Basis + 2, False, anzahl,
+        plausErgebnis.Melden, StandardPlausibilitaetsRegeln);
       CheckEquals(0, anzahl);
       CheckEquals('', plausErgebnis.Meldungen);
       CheckEquals(Basis + 3, DataModule2.tblPersonenNummer.AsInteger,
@@ -5490,7 +5510,8 @@ begin
         plausErgebnis.Anzahl := 0;
         anzahl := 0;
         DataModule2.PruefeAllePersonen(vorher, anzahl,
-          plausErgebnis.Fortschritt, plausErgebnis.Melden);
+          plausErgebnis.Fortschritt, plausErgebnis.Melden,
+          StandardPlausibilitaetsRegeln);
         Check(Pos(IntToStr(Basis + 2) + ':Schreibfehler in Datum o.' +
           #228 + '.;', plausErgebnis.Meldungen) > 0,
           'Datumsfehler wird fuer die aktuelle Person gemeldet');

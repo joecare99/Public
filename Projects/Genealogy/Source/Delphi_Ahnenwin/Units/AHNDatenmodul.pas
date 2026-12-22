@@ -1133,13 +1133,16 @@ type
       TPlausibilitaetsElternteil;
     function LesePlausibilitaetsEhe: TPlausibilitaetsEhe;
     procedure PruefePlausibilitaetsPartner(ANummer: Integer;
-      var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
+      var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger;
+      const ARegeln: TPlausibilitaetsRegeln);
     procedure PruefeElternLebenszeit(ANummer: Integer; AVater: Boolean;
-      var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
+      var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger;
+      const ARegeln: TPlausibilitaetsRegeln);
     procedure BereitePlausibilitaetslaufVor;
     procedure PruefeAllePersonen(AGesamt: Integer; var AAnzahl: Integer;
       AFortschritt: TPlausibilitaetsFortschritt;
-      AZeile: TPlausibilitaetszeileEmpfaenger);
+      AZeile: TPlausibilitaetszeileEmpfaenger;
+      const ARegeln: TPlausibilitaetsRegeln);
     procedure LeseElterngeschwister(AVater, AMutter: Integer;
       ASammlung: TElterngeschwisterModel);
     function LeseVerwandtenPerson: TVerwandtenPerson;
@@ -2824,7 +2827,8 @@ end;
 
 procedure TDataModule2.PruefeAllePersonen(AGesamt: Integer; var AAnzahl: Integer;
   AFortschritt: TPlausibilitaetsFortschritt;
-  AZeile: TPlausibilitaetszeileEmpfaenger);
+  AZeile: TPlausibilitaetszeileEmpfaenger;
+  const ARegeln: TPlausibilitaetsRegeln);
 var
   Bearbeitet, Aktuell, Bezug: Integer;
 begin
@@ -2835,26 +2839,26 @@ begin
     try
       Inc(Bearbeitet);
       AFortschritt(Bearbeitet, AGesamt);
-      TPlausibilitaetsModel.PruefeGrunddaten(Aktuell,
+      ARegeln.Grunddaten(Aktuell,
         LesePlausibilitaetsGrunddaten, AAnzahl, AZeile);
-      TPlausibilitaetsModel.PruefeElternteil(Aktuell, True,
+      ARegeln.Elternteil(Aktuell, True,
         LesePlausibilitaetsElternteil(True), AAnzahl, AZeile);
-      TPlausibilitaetsModel.PruefeElternteil(Aktuell, False,
+      ARegeln.Elternteil(Aktuell, False,
         LesePlausibilitaetsElternteil(False), AAnzahl, AZeile);
-      PruefePlausibilitaetsPartner(Aktuell, AAnzahl, AZeile);
+      PruefePlausibilitaetsPartner(Aktuell, AAnzahl, AZeile, ARegeln);
       tblPersonen.FindKey([Aktuell]);
-      TPlausibilitaetsModel.PruefeLebensdaten(Aktuell,
+      ARegeln.Lebensdaten(Aktuell,
         LesePlausibilitaetsLebensdaten, AAnzahl, AZeile);
       Bezug := tblPersonenNummer.AsInteger;
-      PruefeElternLebenszeit(Bezug, True, AAnzahl, AZeile);
+      PruefeElternLebenszeit(Bezug, True, AAnzahl, AZeile, ARegeln);
       tblPersonen.FindKey([Aktuell]);
       Bezug := tblPersonenNummer.AsInteger;
-      PruefeElternLebenszeit(Bezug, False, AAnzahl, AZeile);
+      PruefeElternLebenszeit(Bezug, False, AAnzahl, AZeile, ARegeln);
       tblPersonen.FindKey([Bezug]);
       if tblEhen2.FindKey([tblPersonenNummer.AsInteger]) then
         while (not tblEhen2.Eof) and (tblEhen2Nummer.AsInteger = Aktuell) do
         begin
-          TPlausibilitaetsModel.PruefeEhe(Bezug,
+          ARegeln.Ehe(Bezug,
             LesePlausibilitaetsEhe, AAnzahl, AZeile);
           tblEhen2.Next;
         end;
@@ -2869,7 +2873,8 @@ begin
 end;
 
 procedure TDataModule2.PruefeElternLebenszeit(ANummer: Integer; AVater: Boolean;
-  var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
+  var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger;
+  const ARegeln: TPlausibilitaetsRegeln);
 var
   Elternnummer, Kindjahr, Elternmonate, Kindmonate, Sterbejahr: Integer;
 
@@ -2884,7 +2889,7 @@ var
 
   procedure GeburtPruefen;
   begin
-    TPlausibilitaetsModel.PruefeElterngeburt(ANummer, Kindjahr, AVater,
+    ARegeln.Elterngeburt(ANummer, Kindjahr, AVater,
       tblPersonenGebjahr.AsString, AAnzahl, AZeile);
   end;
 
@@ -2894,7 +2899,7 @@ var
       try
         Sterbejahr := StrToInt(Trim(tblPersonenStjahr.AsString));
         tblPersonen.FindKey([ANummer]);
-        TPlausibilitaetsModel.PruefeElternsterbejahr(ANummer, Sterbejahr, AVater,
+        ARegeln.Elternsterbejahr(ANummer, Sterbejahr, AVater,
           tblPersonenGebjahr.AsString, AAnzahl, AZeile);
       except
       end;
@@ -2915,12 +2920,12 @@ begin
       if Trim(tblPersonenStmonat.AsString) <> '' then
       begin
         try
-          Elternmonate := TPlausibilitaetsModel.Monatszahl(
+          Elternmonate := ARegeln.Monatszahl(
             tblPersonenStjahr.AsString, tblPersonenStmonat.AsString);
           tblPersonen.FindKey([ANummer]);
-          Kindmonate := TPlausibilitaetsModel.Monatszahl(
+          Kindmonate := ARegeln.Monatszahl(
             tblPersonenGebjahr.AsString, tblPersonenGebmonat.AsString);
-          TPlausibilitaetsModel.PruefeElternsterbemonat(ANummer, Kindmonate,
+          ARegeln.Elternsterbemonat(ANummer, Kindmonate,
             Elternmonate, AVater, AAnzahl, AZeile);
         except
         end;
@@ -4575,7 +4580,8 @@ begin
 end;
 
 procedure TDataModule2.PruefePlausibilitaetsPartner(ANummer: Integer;
-  var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
+  var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger;
+  const ARegeln: TPlausibilitaetsRegeln);
 var
   Geschlecht: string;
 begin
@@ -4587,7 +4593,7 @@ begin
     while True do
     begin
       tblPersonen.FindKey([tblEhenEpnum.AsInteger]);
-      TPlausibilitaetsModel.PruefePartnergeschlecht(ANummer, Geschlecht,
+      ARegeln.Partner(ANummer, Geschlecht,
         tblPersonenGeschlecht.AsString, AAnzahl, AZeile);
       tblEhen.Next;
       if tblEhen.Eof or (tblEhenNummer.AsInteger <> ANummer) then Break;

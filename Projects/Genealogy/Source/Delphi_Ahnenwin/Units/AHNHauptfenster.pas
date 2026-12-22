@@ -4099,7 +4099,8 @@ begin
       BearbeitenFrame.grdListe.Cells[1, 0] := ' ';                //005D9A11
       BearbeitenFrame.grdListe.Cells[1, 1] := ' ';                //005D9A30
       DataModule2.PruefeAllePersonen(total, errCnt,
-        ZeigePlausibilitaetsfortschritt, ZeigePlausibilitaetszeile);
+        ZeigePlausibilitaetsfortschritt, ZeigePlausibilitaetszeile,
+        StandardPlausibilitaetsRegeln);
       //005DC2D3-005DC2F2: Fortschritts-Labels ausblenden.
       BearbeitenFrame.lblWert18.Visible := False;                                         //005DC2E0
       BearbeitenFrame.lblWert19.Visible := False;                                         //005DC2F2

@@ -110,7 +110,8 @@ die Abfragen der Adoptionsauswahl stehen unveraendert in `AHNDatenSchema`.
 Die Fehlermeldung des Plausibilitaetslaufs liegt in
 `AHNDatenmodulUIStrings`; die bisherige Zeichenfolge bleibt erhalten.
 Die vom Datenmodul fuer die Plausibilitaetspruefung gelesenen Daten und
-Rueckrufe stehen modellunabhaengig in `AHNPlausibilitaetsVertrag`.
+Rueckrufe stehen modellunabhaengig in `AHNPlausibilitaetsVertrag`; der Host
+uebergibt dem Datenlauf die konkreten Pruefregeln aus dem Fachmodell.
 Die Adoptionsauswahl trennt Dataset-Lesen und -Schreiben
 (`AHNAdoptionDatenzugriff`) von der Kandidatenbewertung
 (`AHNAdoptionKandidaten`). Der Hauptfenster-Host uebergibt die reine
