@@ -3,10 +3,11 @@ unit TestViewModel;
 interface
 
 uses
-  TestFramework, SysUtils, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM,
+  TestFramework, SysUtils, Classes, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM,
   AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter,
   AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag,
-  AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat;
+  AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat,
+  AHNVerwandtschaftsTextModell;
 
 type
   TViewModelTests = class(TTestCase)
@@ -60,6 +61,7 @@ type
     procedure TestNachfahrenlayoutUnabhaengigesRaster;
     procedure TestVorfahrenNormalisierungUnabhaengigesRaster;
     procedure TestRasterVerschieben;
+    procedure TestGrafikPersonentexte;
     procedure TestGrafikFormatierung;
   end;
 
@@ -72,6 +74,53 @@ type
   end;
 
 implementation
+
+procedure TForm13ViewModelTests.TestGrafikPersonentexte;
+var
+  Person: TGrafikPerson;
+  Verbindungen: TGrafikVerbindungen;
+  Optionen: TGrafikTextOptionen;
+  Zeilen: TStringList;
+begin
+  Person.Name := 'Muster';
+  Person.Vornamen := 'Anna';
+  Person.Religion := 'ev';
+  Person.Beruf := 'Lehrerin';
+  Person.Hausname := 'Hof';
+  Person.Geburt.Tag := '01';
+  Person.Geburt.Monat := '02';
+  Person.Geburt.Jahr := '1900';
+  Person.Geburt.Ort := 'Ort';
+  Person.Taufe.Jahr := '1901';
+  SetLength(Verbindungen, 1);
+  Verbindungen[0].Art := 'Ehe';
+  Verbindungen[0].Standesamt.Jahr := '1920';
+  Verbindungen[0].Standesamt.Ort := 'Stadt';
+  FillChar(Optionen, SizeOf(Optionen), 0);
+  Optionen.Religion := True;
+  Optionen.Beruf := True;
+  Optionen.Hausname := True;
+  Optionen.Nachfahren := True;
+  Optionen.MitVerbindungen := True;
+  Zeilen := TStringList.Create;
+  try
+    ErzeugeGrafiktexte(Person, Verbindungen, Optionen, Zeilen);
+    CheckEquals(5, Zeilen.Count);
+    CheckEquals('Muster ' + #1 + '(ev)' + #2 + ' Anna', Zeilen[0]);
+    CheckEquals('Lehrerin Hof', Zeilen[1]);
+    CheckEquals('* 01.02.1900 Ort', Zeilen[2]);
+    CheckEquals('--------', Zeilen[3]);
+    Check(Pos('(S)', Zeilen[4]) > 0);
+    Check(Pos('Stadt', Zeilen[4]) > 0);
+    Optionen.MitVerbindungen := False;
+    Optionen.Religion := False;
+    ErzeugeGrafiktexte(Person, Verbindungen, Optionen, Zeilen);
+    CheckEquals(3, Zeilen.Count);
+    CheckEquals('Muster Anna', Zeilen[0]);
+  finally
+    Zeilen.Free;
+  end;
+end;
 
 procedure TForm13ViewModelTests.TestRasterVerschieben;
 var

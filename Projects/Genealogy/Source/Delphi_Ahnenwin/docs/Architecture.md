@@ -16,6 +16,10 @@ im Formular und sind noch nicht auf die angestrebte Architektur umgestellt.
 Die historischen Nummern-, Grossschreibungs- und Datumsformatierungen
 liegen separat in `Formatierung\AHNVerwandtschaftsFormat.pas`; ihre
 Darstellung und ANSI-Zeichenbehandlung bleiben unveraendert.
+Grafik-Personentexte werden aus Records in
+`Models\AHNVerwandtschaftsTextModell.pas` aufbereitet. Die BDE-Abbildung
+steht in `Daten\AHNVerwandtschaftsTextDaten.pas`, die Verbindung beider
+Schritte in `Dienste\AHNVerwandtschaftsTextDienst.pas`.
 
 Beim Verlassen des Ehe-Tabs wird das Dataset der Frame-DataSource gespeichert;
 Post-Fehler werden nicht unterdrueckt. Bei regulaerer BDE-Bindung werden

@@ -71,7 +71,7 @@ uses
   Windows, Messages, SysUtils, Classes, Forms, Controls, ComCtrls, Dialogs, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, DBCtrls, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
   AHNListenParameter, AHNGedcomSchreiben, AHNGlobals,
-  AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNNamensliste,
+  AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNVerwandtschaftsTextDienst, AHNNamensliste,
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML, AHNNamenstageVertrag,
@@ -8098,6 +8098,7 @@ var
   altSkala: Extended;
   altCanvas: TCanvas;
   arbeitsnamen, manifestVorherGrafik, manifestNachGrafik: TStringList;
+  grafikTexte: TStringList;
   backupPfad, unterschied, pdfInhalt: string;
   tabellen: array of TTable;
   tabellenAktiv: array of Boolean;
@@ -8175,6 +8176,22 @@ begin
     DataModule2.tblEhen4Nummer.AsInteger := Basis + 4;
     DataModule2.tblEhen4Epnum.AsInteger := Basis + 8;
     DataModule2.tblEhen4.Post;
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 1]),
+      'Grafiktext: Ausgangsperson gefunden');
+    grafikTexte := TStringList.Create;
+    try
+      ErstelleGrafiktexte(DataModule2, Basis + 2, 'Nachgr1',
+        False, False, False, grafikTexte);
+      CheckEquals(5, grafikTexte.Count);
+      CheckEquals('GrafikTest1 ', grafikTexte[0]);
+      CheckEquals('--------', grafikTexte[1]);
+      CheckEquals('o -o  ', grafikTexte[2]);
+      ErstelleGrafiktexte(DataModule2, 0, 'Nachgr1',
+        False, False, False, grafikTexte);
+      CheckEquals(1, grafikTexte.Count);
+    finally
+      grafikTexte.Free;
+    end;
     DataModule2.tblPersonen.Refresh;
     DataModule2.tblPersonen.IndexName := '';
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));

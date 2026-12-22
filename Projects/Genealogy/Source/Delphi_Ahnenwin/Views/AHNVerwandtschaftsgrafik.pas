@@ -58,7 +58,6 @@ type
     procedure Verwandtschaft1Click(Sender: TObject); //0057249C
     procedure btnRechtsGrossClick(Sender: TObject); //005730D4
     procedure Vorf_erm1(AGens, AShift: Integer); //00563CF8, AGens in EDX, AShift in ECX
-    procedure memein(AValue: Integer); //00566220, AValue in EDX
     procedure zerleg(AVal1: Integer; AVal2: Integer; ACanvas: TCanvas); //005675D8, IDR lists a function; result unused at 0056932E
     procedure FormCreate(Sender: TObject); //00570740
     procedure Vorf_erm; //00567A30
@@ -92,7 +91,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -208,7 +207,8 @@ begin
       ChartAAnsi(102 * zeile + 18 + startIndex)^ := '';
     end;
     DataModule2.tblPersonen7.FindKey([ChartAFlat(102 * zeile + 3)]);       //0056CE72-95
-    memein(ChartAFlat(102 * zeile + 11));                             //0056CE9A
+    ErstelleGrafiktexte(DataModule2, ChartAFlat(102 * zeile + 11), gModus,
+      gIntWert126 = 1, gIntWert124 = 1, gIntWert125 = 1, memNotizen.Lines);                             //0056CE9A
     FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf2);                 //0056CEAC-B9
     textHilf2 := textHilf2 + '*';                                           //0056CEBE-C6
     if Pos(textHilf2, markierteListe) = 0 then begin                            //0056CECB-CED8
@@ -978,7 +978,8 @@ begin
       ChartAAnsi(102 * zeile + 18 + startIndex)^ := '';
     end;
     DataModule2.tblPersonen7.FindKey([ChartAFlat(102 * zeile + 3)]);       //0056C3A4-CA
-    memein(ChartAFlat(102 * zeile + 11));                             //0056C3CF-D9
+    ErstelleGrafiktexte(DataModule2, ChartAFlat(102 * zeile + 11), gModus,
+      gIntWert126 = 1, gIntWert124 = 1, gIntWert125 = 1, memNotizen.Lines);                             //0056C3CF-D9
     zerleg(gIntWert1311, gIntWert135, gObjTextWert13);            //0056C3DE-F4
     for startIndex := 0 to 19 do begin                                      //0056C3F9-24
       ChartAAnsi(102 * zeile + 18 + startIndex)^ := ChartSlotAnsi(startIndex)^;
@@ -2248,236 +2249,6 @@ begin
     btnSymmetrie.Visible := True;
 end;
 
-procedure TForm13.memein(AValue: Integer);
-var
-  conn: ShortString;
-  berufText, text1, text2, zeile: AnsiString;
-begin
-  { 00566220: fills memNotizen with the current Table17 person'text1 data lines
-    and (for chart modes) the marriage records of the person with the
-    spouse whose number equals AValue, walking Table18 by index 'num'.
-    EBP aliases as in the listing; field offsets mapped in Unit2. }
-  memNotizen.Clear;                                      //0056624C-54
-  berufText := '';                                      //005662CC-D4 [ebp-14]
-  if gIntWert126 = 1 then
-    text1 := TForm13ViewModel.NameMitBekenntnis(
-      DataModule2.tblPersonen7Name.AsString,
-      DataModule2.tblPersonen7Religion.AsString,
-      DataModule2.tblPersonen7Vornamen.AsString)
-  else
-    text1 := DataModule2.tblPersonen7Name.AsString + ' ' +
-      DataModule2.tblPersonen7Vornamen.AsString;
-  memNotizen.Lines.Add(text1);                               //0056632F-43
-  if gIntWert124 = 1 then                         //00566346-4D
-  begin
-    text2 := DataModule2.tblPersonen7Beruf.AsString;        //0056634F-5F
-    if Trim(text2) <> '' then                          //00566362-7A
-      berufText := DataModule2.tblPersonen7Beruf.AsString;   //0056637C-89
-  end;
-  if gIntWert125 = 1 then                         //0056638C-93
-  begin
-    text2 := DataModule2.tblPersonen7Hausname.AsString;     //00566395-A5
-    if Trim(text2) <> '' then                          //005663A8-C0
-    begin
-      if berufText = '' then                            //005663C2-C6
-        berufText := DataModule2.tblPersonen7Hausname.AsString  //005663C8-D5
-      else
-        berufText := berufText + ' ' +                      //005663DA-4E (Cat3)
-          DataModule2.tblPersonen7Hausname.AsString;
-    end;
-  end;
-  if Length(berufText) > 0 then                         //00566408-0C
-    memNotizen.Lines.Add(berufText);                         //0056640E-1F
-  if (Trim(DataModule2.tblPersonen7Gebjahr.AsString) <> '') or  //00566422-4D
-     (Trim(DataModule2.tblPersonen7Gebort.AsString) <> '') then
-  begin
-    zeile := '* ' +                                  //00566480-E5 CatN 5
-      DataModule2.tblPersonen7Gebtag.AsString + '.' +
-      DataModule2.tblPersonen7Gebmonat.AsString + '.' +
-      DataModule2.tblPersonen7Gebjahr.AsString;
-    FormatiereGrafikDatum(zeile, text1);                          //005664F6
-    zeile := text1 + ' ' +                               //005664FB-52 CatN 4
-      DataModule2.tblPersonen7Gebort.AsString;
-    memNotizen.Lines.Add(zeile);                          //00566535-43
-  end
-  else if (Trim(DataModule2.tblPersonen7Taufjahr.AsString) <> '') or  //00566546-71
-          (Trim(DataModule2.tblPersonen7Taufort.AsString) <> '') then
-  begin
-    zeile := '~ ' +                                  //005665A4-59 CatN 5
-      DataModule2.tblPersonen7Tauftag.AsString + '.' +
-      DataModule2.tblPersonen7Taufmonat.AsString + '.' +
-      DataModule2.tblPersonen7Taufjahr.AsString;
-    FormatiereGrafikDatum(zeile, text1);                          //0056661A
-    zeile := text1 + ' ' +                               //0056661F-25
-      DataModule2.tblPersonen7Taufort.AsString;
-    memNotizen.Lines.Add(zeile);                          //00566659-67
-  end;
-  if (Trim(DataModule2.tblPersonen7Stjahr.AsString) <> '') or  //0056666A-95
-     (Trim(DataModule2.tblPersonen7Stort.AsString) <> '') then
-  begin
-    zeile := '+ ' +                                  //005666C8-2D CatN 5
-      DataModule2.tblPersonen7Sttag.AsString + '.' +
-      DataModule2.tblPersonen7Stmonat.AsString + '.' +
-      DataModule2.tblPersonen7Stjahr.AsString;
-    FormatiereGrafikDatum(zeile, text1);                          //0056673E
-    zeile := text1 + ' ' +                               //00566743-49
-      DataModule2.tblPersonen7Stort.AsString;
-    memNotizen.Lines.Add(zeile);                          //0056677D-B
-  end
-  else if (Trim(DataModule2.tblPersonen7Begjahr.AsString) <> '') or  //00566793-BE
-          (Trim(DataModule2.tblPersonen7Begort.AsString) <> '') then
-  begin
-    zeile := '# ' +                                  //005667F1-56 CatN 5
-      DataModule2.tblPersonen7Begtag.AsString + '.' +
-      DataModule2.tblPersonen7Begmonat.AsString + '.' +
-      DataModule2.tblPersonen7Begjahr.AsString;
-    FormatiereGrafikDatum(zeile, text1);                          //00566867
-    zeile := text1 + ' ' +                               //0056686C-72
-      DataModule2.tblPersonen7Begort.AsString;
-    memNotizen.Lines.Add(zeile);                          //005668A6-B4
-  end;                                              //005668B7
-  if Pos('Vorgr', gModus) > 0 then           //005668B7-05
-  begin
-    if AValue > 0 then                              //0056690B-0F
-    begin
-      DataModule2.tblEhen4.IndexName := 'num';       //00566915-22
-      DataModule2.tblEhen4.First;                    //0056692F
-      if DataModule2.tblEhen4.FindKey([              //00566934-5E
-            DataModule2.tblPersonen7Nummer.AsInteger]) then
-      begin
-        memNotizen.Lines.Add('--------');                //0056696B-7C
-        while (not DataModule2.tblEhen4.Eof) and     //00566DEA-99 head/rec
-              (DataModule2.tblEhen4Nummer.AsInteger =
-               DataModule2.tblPersonen7Nummer.AsInteger) do
-        begin
-          conn := 'o-o';                            //0056699D6 (005669D6)
-          if Pos('Ehe',                             //005669A0-BE
-                 DataModule2.tblEhen4Verbind.AsString) > 0 then
-            conn := 'oo';                           //005669C7-D3
-          if conn = 'oo' then                      //005669DD-EF AStrCmp
-          begin
-            if (Trim(DataModule2.tblEhen4Sajahr.AsString) <> '') or  //005669F5-53
-               (Trim(DataModule2.tblEhen4Saort.AsString) <> '') then
-            begin
-              zeile := conn + ' ' +                 //00566A53-C5 CatN 5
-                DataModule2.tblEhen4Satag.AsString + '.' +
-                DataModule2.tblEhen4Samonat.AsString + '.' +
-                DataModule2.tblEhen4Sajahr.AsString;
-              FormatiereGrafikDatum(zeile, text1);                //00566AFB
-              zeile := text1 + ' ' +                    //00566B00-BA
-                DataModule2.tblEhen4Saort.AsString;
-              memNotizen.Lines.Add(zeile);               //00566B3A-B
-            end
-            else if (Trim(DataModule2.tblEhen4Hjahr.AsString) <> '') or  //00566B50-8C
-                    (Trim(DataModule2.tblEhen4Hort.AsString) <> '') then
-            begin
-              zeile := conn + ' ' +                 //00566BAE-5 CatN 5
-                DataModule2.tblEhen4Htag.AsString + '.' +
-                DataModule2.tblEhen4Hmonat.AsString + '.' +
-                DataModule2.tblEhen4Hjahr.AsString;
-              FormatiereGrafikDatum(zeile, text1);                //00566C56
-              zeile := text1 + ' ' +                    //00566C5B-C1
-                DataModule2.tblEhen4Hort.AsString;
-              memNotizen.Lines.Add(zeile);               //00566C95-A3
-            end
-            else
-              memNotizen.Lines.Add(conn);               //00566CA8-FE
-          end;                                     //00566CCD
-          if conn = 'o-o' then                     //00566CCD-DF AStrCmp
-          begin
-            zeile := conn + ' ' +                   //00566CE5-C7 CatN 5
-              DataModule2.tblEhen4Htag.AsString + '.' +
-              DataModule2.tblEhen4Hmonat.AsString + '.' +
-              DataModule2.tblEhen4Hjahr.AsString;
-            FormatiereGrafikDatum(zeile, text1);                  //00566D8D
-            zeile := text1 + ' ' +                      //00566D92-8
-              DataModule2.tblEhen4Hort.AsString;
-            memNotizen.Lines.Add(zeile);                 //00566DCC-DA
-          end;
-          DataModule2.tblEhen4.Next;                //00566DDD-E5
-        end;                                       //00566E1F
-      end;
-    end;
-  end;                                               //00566E1F
-  if Pos('Nachgr', gModus) > 0 then           //00566E1F-33
-  begin
-    if AValue > 0 then                               //00566E39-3D
-    begin
-      DataModule2.tblEhen4.IndexName := 'num';        //00566E43-50
-      DataModule2.tblEhen4.First;                     //00566E5D
-      if DataModule2.tblEhen4.FindKey([               //00566E62-8C
-           DataModule2.tblPersonen7Nummer.AsInteger]) then
-      begin
-        memNotizen.Lines.Add('--------');                 //00566E99-AA
-        while (not DataModule2.tblEhen4.Eof) and      //0056743E-4D head
-              (DataModule2.tblEhen4Nummer.AsInteger =
-               DataModule2.tblPersonen7Nummer.AsInteger) do
-        begin
-          conn := 'o-o';                             //00566ECA-F4
-          if Pos('Ehe',
-                 DataModule2.tblEhen4Verbind.AsString) > 0 then
-            conn := 'oo';                            //00566EF5-FE
-          if conn = 'oo' then                       //00566F0B-1D
-          begin
-            if (Trim(DataModule2.tblEhen4Sajahr.AsString) <> '') or  //00566F23-81
-               (Trim(DataModule2.tblEhen4Saort.AsString) <> '') then
-            begin
-              zeile := conn + ' (S) ' +              //00566F81-79 CatN 5
-                DataModule2.tblEhen4Satag.AsString + '.' +
-                DataModule2.tblEhen4Samonat.AsString + '.' +
-                DataModule2.tblEhen4Sajahr.AsString;
-              FormatiereGrafikDatum(zeile, text1);                //00567029
-              zeile := text1 + ' ' +                    //0056702E-FA
-                DataModule2.tblEhen4Saort.AsString;
-              memNotizen.Lines.Add(zeile);               //00567068-76
-            end
-            else if (Trim(DataModule2.tblEhen4Hjahr.AsString) <> '') or  //0056707E-D6
-                    (Trim(DataModule2.tblEhen4Hort.AsString) <> '') then
-            begin
-              if DataModule2.tblEhen4Htag.AsString = 'HK' then  //005670DC-FF
-              begin
-                zeile := conn + ' ' +               //00567202-9 CatN 5
-                  DataModule2.tblEhen4Htag.AsString + '.' +
-                  DataModule2.tblEhen4Hmonat.AsString + '.' +
-                  DataModule2.tblEhen4Hjahr.AsString;
-                FormatiereGrafikDatum(zeile, text1);              //005672AA
-                zeile := text1 + ' ' +                  //005672AF-B5
-                  DataModule2.tblEhen4Hort.AsString;
-                memNotizen.Lines.Add(zeile);             //005672E9-F7
-              end
-              else
-              begin
-                zeile := conn + ' (K) ' +           //00567105-AD CatN 5
-                  DataModule2.tblEhen4Htag.AsString + '.' +
-                  DataModule2.tblEhen4Hmonat.AsString + '.' +
-                  DataModule2.tblEhen4Hjahr.AsString;
-                FormatiereGrafikDatum(zeile, text1);              //005671AD
-                zeile := text1 + ' ' +                  //005671B2-B8
-                  DataModule2.tblEhen4Hort.AsString;
-                memNotizen.Lines.Add(zeile);             //005671EC-FA
-              end;
-            end
-            else
-              memNotizen.Lines.Add(conn);               //005672FC-31
-          end;                                     //00567321
-          if conn = 'o-o' then                     //00567321-33
-          begin
-            zeile := conn + ' ' +                   //00567339-F7 CatN 5
-              DataModule2.tblEhen4Htag.AsString + '.' +
-              DataModule2.tblEhen4Hmonat.AsString + '.' +
-              DataModule2.tblEhen4Hjahr.AsString;
-            FormatiereGrafikDatum(zeile, text1);                  //005673E1
-            zeile := text1 + ' ' +                      //005673E6-EC
-              DataModule2.tblEhen4Hort.AsString;
-            memNotizen.Lines.Add(zeile);                 //00567420-2E
-          end;
-          DataModule2.tblEhen4.Next;                //00567431-39
-        end;                                       //00567473
-      end;
-    end;
-  end;
-end;
-
 procedure TForm13.zerleg(AVal1: Integer; AVal2: Integer; ACanvas: TCanvas);
 var
   slotIndex, textRest, maxBreite, randAbstand, i, textBreite: Integer;
@@ -3051,7 +2822,8 @@ begin
     end;
     textX := gChartRasterA[row][3];                 //00570FB1-F5 [ebp-14]
     DataModule2.tblPersonen7.FindKey([textX]);           //00570FC3-D5
-    memein(gChartRasterA[row - 1][3]);              //00570FDA-E4
+    ErstelleGrafiktexte(DataModule2, gChartRasterA[row - 1][3], gModus,
+      gIntWert126 = 1, gIntWert124 = 1, gIntWert125 = 1, memNotizen.Lines);              //00570FDA-E4
     zerleg(gIntWert1311, gIntWert135,            //00570FE9-FFE
       gObjTextWert13);
     ChartAAnsi(102 * row + 18)^ :=                  //00571003-10
@@ -3654,7 +3426,8 @@ begin
     end;
     textX := gChartRasterA[row][3];                 //005692E1-EC
     DataModule2.tblPersonen7.FindKey([textX]);           //005692F3-305
-    memein(gChartRasterA[row - 1][3]);              //0056930A-14
+    ErstelleGrafiktexte(DataModule2, gChartRasterA[row - 1][3], gModus,
+      gIntWert126 = 1, gIntWert124 = 1, gIntWert125 = 1, memNotizen.Lines);              //0056930A-14
     zerleg(gIntWert1311, gIntWert135,            //00569319-2E
       gObjTextWert13);
     ChartAAnsi(102 * row + 18)^ :=                  //00569333-40
