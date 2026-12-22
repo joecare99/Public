@@ -113,6 +113,7 @@ type
     function LeseVorfahrenEhequelle: string;
     function LeseSpitzVorfahrenEheWert(
       AWert: TSpitzVorfahrenEheWert): AnsiString;
+    function LeseTaufortFuerKorrektur: string;
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
@@ -1084,7 +1085,8 @@ type
       AWiederhergestellt: TPersonenWiederhergestellt): Integer;
     procedure BereiteListenaktualisierungVor;
     procedure LeereListenEingabefeld(AFeld: TListenEingabefeld);
-    procedure KorrigiereTauforte(AStart: TNotifyEvent);
+    procedure KorrigiereTauforte(AStart: TNotifyEvent;
+      ARegel: TTaufortKorrektur);
     procedure SchreibeExcelPersonenfelder(var ADatei: TextFile);
     procedure SchreibeExcelEhen(var ADatei: TextFile);
     procedure BereiteExcelTabellenVor;
@@ -5917,19 +5919,28 @@ begin
   Write(ADatei, #9 + tblPersonenAlter.AsString); Flush(ADatei);
 end;
 
-procedure TDataModule2.KorrigiereTauforte(AStart: TNotifyEvent);
+function TDataModule2.LeseTaufortFuerKorrektur: string;
 begin
+  Result := tblPersonenTaufort.AsString;
+end;
+
+procedure TDataModule2.KorrigiereTauforte(AStart: TNotifyEvent;
+  ARegel: TTaufortKorrektur);
+var
+  NeuerOrt: string;
+begin
+  if not Assigned(ARegel) then
+    raise Exception.Create(DMTaufortkorrekturFehlt);
   tblPersonen.Open;
   tblPersonen.First;
   if Assigned(AStart) then AStart(Self);
   tblPersonen.DisableControls;
   while not tblPersonen.Eof do
   begin
-    if (Trim(tblPersonenTaufort.AsString) = 'Arzbach') or
-       (Trim(tblPersonenTaufort.AsString) = 'Wackersberg') then
+    if ARegel(LeseTaufortFuerKorrektur, NeuerOrt) then
     begin
       tblPersonen.Edit;
-      tblPersonenTaufort.AsString := 'T' + #$F6 + 'lz';
+      tblPersonenTaufort.AsString := NeuerOrt;
       tblPersonen.Post;
     end;
     tblPersonen.Next;

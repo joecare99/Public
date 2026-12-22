@@ -64,6 +64,9 @@ Feldinstanzen und duerfen nicht auf persistente Felder einer anderen Tabelle
 umgebogen werden.
 Technische Fehlermeldungen fuer fehlende Scan-Formatierer und Auswahlregeln
 stehen getrennt von Anzeigezeichen in `AHNDatenmodulTechnischeStrings`.
+Die historische Taufort-Korrekturregel liegt in `AHNOrtskorrektur`; der
+Datenzugriff uebernimmt weiterhin Tabellenlauf, Edit und Post. Der lesende
+Vertrag bewahrt den zweiten Feldzugriff bei fehlendem erstem Treffer.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,

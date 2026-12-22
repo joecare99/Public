@@ -13,6 +13,9 @@ type
   end;
   TPersonenalterBerechnen = function(const ADaten: TPersonenAltersdaten): string of object;
   TPersonenalterSpeichern = procedure(ABerechnen: TPersonenalterBerechnen) of object;
+  TTaufortLesen = function: string of object;
+  TTaufortKorrektur = function(ALesen: TTaufortLesen;
+    out ANeuerOrt: string): Boolean;
   TPersonenEntwurfDaten = record
     Vater, Mutter: Integer;
     Name, Vornamen, Geschlecht, Religion, Beruf: string;

@@ -78,6 +78,7 @@ uses
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag, AHNPersonenlisteDruckVM, AHNDatumsAnzeigeVM,
   AHNSpitzbasisVertrag, AHNSpitzbasisDruckVM, AHNSpitzbasisAuswahl,
+  AHNOrtskorrektur,
   AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
   AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag, AHNVorfahrenVertrag,
   AHNListenFortschrittVertrag;
@@ -2992,7 +2993,7 @@ begin
     DataModule2.tblPersonen.Filtered := True;
     DataModule2.tblPersonen.Refresh;
     DataModule2.tblPersonen.IndexName := '';
-    DataModule2.KorrigiereTauforte(Probe.Start);
+    DataModule2.KorrigiereTauforte(Probe.Start, TaufortKorrigieren);
     CheckEquals(1, Probe.Gestartet);
     Check(DataModule2.tblPersonen.Eof, 'Der Lauf endet nach dem letzten Satz');
     for I := 1 to 4 do

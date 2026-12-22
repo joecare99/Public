@@ -4,7 +4,7 @@ interface
 
 uses
   Classes, SysUtils, DB, DBClient, TestFramework, AHNOrtVorschlaege,
-  AHNOrtScan, AHNWinModel;
+  AHNOrtScan, AHNWinModel, AHNOrtskorrektur;
 
 type
   TOrtVorschlaegeTests = class(TTestCase)
@@ -22,9 +22,53 @@ type
     procedure TestScanInTeilSchritten;
     procedure TestEingabemodellBeruecksichtigtKontext;
     procedure TestEingabemodellVergisstQuellen;
+    procedure TestTaufortkorrekturLiestBedingtAktuelleWerte;
   end;
 
 implementation
+
+type
+  TTaufortProbe = class
+    Wert: string;
+    Anzahl: Integer;
+    NachErstemLesen: string;
+    function Lesen: string;
+  end;
+
+function TTaufortProbe.Lesen: string;
+begin
+  Result := Wert;
+  Inc(Anzahl);
+  if (Anzahl = 1) and (NachErstemLesen <> '') then
+    Wert := NachErstemLesen;
+end;
+
+procedure TOrtVorschlaegeTests.TestTaufortkorrekturLiestBedingtAktuelleWerte;
+var
+  Probe: TTaufortProbe;
+  Ort: string;
+begin
+  Probe := TTaufortProbe.Create;
+  try
+    Probe.Wert := ' Arzbach ';
+    Check(TaufortKorrigieren(Probe.Lesen, Ort));
+    CheckEquals('T' + #$F6 + 'lz', Ort);
+    CheckEquals(1, Probe.Anzahl);
+    Probe.Anzahl := 0;
+    Probe.Wert := 'Anders';
+    Probe.NachErstemLesen := ' Wackersberg ';
+    Check(TaufortKorrigieren(Probe.Lesen, Ort));
+    CheckEquals(2, Probe.Anzahl);
+    CheckEquals('T' + #$F6 + 'lz', Ort);
+    Probe.Anzahl := 0;
+    Probe.Wert := 'arzbach';
+    Probe.NachErstemLesen := '';
+    Check(not TaufortKorrigieren(Probe.Lesen, Ort));
+    CheckEquals(2, Probe.Anzahl);
+  finally
+    Probe.Free;
+  end;
+end;
 
 procedure TOrtVorschlaegeTests.TestEingabemodellBeruecksichtigtKontext;
 var

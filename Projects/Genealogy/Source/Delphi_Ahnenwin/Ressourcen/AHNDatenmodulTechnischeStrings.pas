@@ -18,6 +18,7 @@ resourcestring
   DMEinzelpersonenFormatierungFehlt = 'Die Einzelpersonen-Formatierung fehlt.';
   DMVorfahrenEhequelleErmittlungFehlt = 'Die Vorfahren-Ehequellenermittlung fehlt.';
   DMSpitzVorfahrenEheformatFehlt = 'Die Spitzvorfahren-Eheformatierung fehlt.';
+  DMTaufortkorrekturFehlt = 'Die Taufort-Korrekturregel fehlt.';
 
 implementation
 
