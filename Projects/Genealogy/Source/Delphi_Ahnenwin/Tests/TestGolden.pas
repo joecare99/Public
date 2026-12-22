@@ -6187,10 +6187,10 @@ begin
     DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
     Check(not DataModule2.tblGedcomQuellenTitel.FindKey(['TestQuelle930000']));
     try
-      for quelle := qefPerson to qefScheidung do
+      for quelle := qefPerson to qefBestattung do
       begin
-        DataModule2.BeginneQuellenEingabe;
-        Check(DataModule2.BereiteQuellenEingabeVor(quelle, ' TestQuelle930000 '));
+        Check(DataModule2.BereitePersonenQuellenEingabeVor(
+          DataModule2.tblPersonen, quelle, ' TestQuelle930000 ', True));
         CheckEquals(' TestQuelle930000', quellenfelder[quelle].AsString);
       end;
       DataModule2.RegistriereQuellenEingabe(' TestQuelle930000 ');
@@ -6198,11 +6198,11 @@ begin
       Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert12);
       CheckEquals(' TestQuelle930000', DataModule2.tblPersonenQuelleg.AsString,
         'Quellenfeld im Formular schreibt das Geburtsquellenfeld');
-      DataModule2.BeginneQuellenEingabe;
-      CheckFalse(DataModule2.BereiteQuellenEingabeVor(qefKeines,
-        ' TestQuelle930000 '), 'Titel wird nicht doppelt registriert');
-      DataModule2.BeginneQuellenEingabe;
-      CheckFalse(DataModule2.BereiteQuellenEingabeVor(qefKeines, '   '),
+      CheckFalse(DataModule2.BereitePersonenQuellenEingabeVor(
+        DataModule2.tblPersonen, qefKeines, ' TestQuelle930000 ', True),
+        'Ungueltiges Quellenfeld wird nicht registriert');
+      CheckFalse(DataModule2.BereitePersonenQuellenEingabeVor(
+        DataModule2.tblPersonen, qefPerson, '   ', True),
         'Leerer Titel wird nicht registriert');
       for quelle := qefHeirat to qefScheidung do
       begin

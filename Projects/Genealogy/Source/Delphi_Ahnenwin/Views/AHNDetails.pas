@@ -137,6 +137,7 @@ type
     procedure BindePersonenDaten(ADataSet: TDataSet);
     procedure ZeigePersonenquellen(const AQuelle, AQuelleGeburt,
       AQuelleTaufe, AQuelleSterben, AQuelleBeerdigung: string);
+    procedure AktualisierePersonenquellen;
     procedure SetzePersonenWochentagAbfrage(
       AAbfrage: TPersonenWochentagAbfrage);
     procedure SetzeBerufRegistrieren(ARegistrieren: TBerufRegistrieren);
@@ -168,7 +169,7 @@ type
 
 implementation
 
-uses AHNHelpers;
+uses AHNHelpers, AHNDatenSchema;
 
 {$R ..\Forms\Details.dfm}
 
@@ -544,6 +545,25 @@ begin
   FEheortVerlassen(Sender);
 end;
 
+procedure TDetailsFrame.AktualisierePersonenquellen;
+  function Quellenwert(const AFeldname: string): string;
+  var
+    Feld: TField;
+    Quelle: TDataSource;
+  begin
+    Result := '';
+    Quelle := dbeVornamen.DataSource;
+    if not Assigned(Quelle) or not Assigned(Quelle.DataSet) or
+      not Quelle.DataSet.Active or Quelle.DataSet.IsEmpty then Exit;
+    Feld := Quelle.DataSet.FindField(AFeldname);
+    if Assigned(Feld) then Result := Feld.AsString;
+  end;
+begin
+  ZeigePersonenquellen(Quellenwert(DSFeldPersonenquelle),
+    Quellenwert(DSFeldGeburtsquelle), Quellenwert(DSFeldTaufquelle),
+    Quellenwert(DSFeldSterbequelle), Quellenwert(DSFeldBestattungsquelle));
+end;
+
 procedure TDetailsFrame.SetzeGebundeneFelder(AQuelle: TDataSource);
 begin
   lblUID.DataSource := AQuelle;
@@ -576,6 +596,7 @@ begin
   dbeVornamen.DataSource := AQuelle;
   dbeRufname.DataSource := AQuelle;
   dbeTitel.DataSource := AQuelle;
+  AktualisierePersonenquellen;
 end;
 
 end.

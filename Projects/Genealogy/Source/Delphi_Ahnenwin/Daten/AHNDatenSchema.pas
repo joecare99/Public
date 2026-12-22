@@ -37,6 +37,11 @@ const
   DSFeldVater = 'Vater';
   DSFeldMutter = 'Mutter';
   DSFeldGeschlecht = 'Geschlecht';
+  DSFeldPersonenquelle = 'Quelle';
+  DSFeldGeburtsquelle = 'Quelleg';
+  DSFeldTaufquelle = 'Quellet';
+  DSFeldSterbequelle = 'Quelles';
+  DSFeldBestattungsquelle = 'Quelleb';
   DSFeldEhepartner = 'Epnum';
   DSFeldEheDatensatz = 'Numr';
   DSFeldVerbindung = 'Verbind';

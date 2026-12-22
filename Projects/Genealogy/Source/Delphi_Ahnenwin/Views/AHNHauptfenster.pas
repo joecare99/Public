@@ -2586,8 +2586,10 @@ begin
   end
   else
   begin
-    DataModule2.BeginneQuellenEingabe;
-    if not DataModule2.BereiteQuellenEingabeVor(Quelle, val) then Exit;
+    if not Assigned(DetailsFrame.dbeVornamen.DataSource) then Exit;
+    if not DataModule2.BereitePersonenQuellenEingabeVor(
+      DetailsFrame.dbeVornamen.DataSource.DataSet, Quelle, val,
+      not DetailsFrame.PersonenEntwurfAktiv) then Exit;
   end;
   val := Trim(val);
   DetailsFrame.cmbWert11.Items.Add(val);
@@ -4788,8 +4790,8 @@ begin
   { The data of the person is shown in the fields of the form. }
   DataModule2.LesePersonenAnzeigeKopf(Kopf);
   BearbeitenFrame.ZeigePersonenname(Kopf.Name);
-  DetailsFrame.ZeigePersonenquellen(Kopf.Quelle, Kopf.QuelleGeburt,
-    Kopf.QuelleTaufe, Kopf.QuelleSterben, Kopf.QuelleBeerdigung);
+  if not DetailsFrame.PersonenEntwurfAktiv then
+    DetailsFrame.AktualisierePersonenquellen;
 end;
 
 procedure TForm1.ZeigeFamilienbezuege;

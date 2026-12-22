@@ -1099,9 +1099,9 @@ type
     procedure BereiteExcelTabellenVor;
     function ErsetzeNamenskommas(AUmwandeln: TPersonennameUmwandeln): Integer;
     procedure StellePersonNachExcelWieder(ANummer: Integer);
-    procedure BeginneQuellenEingabe;
-    function BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
-      const AWert: string): Boolean;
+    function BereitePersonenQuellenEingabeVor(ADaten: TDataSet;
+      AFeld: TQuellenEingabefeld; const AWert: string;
+      ASpeichern: Boolean): Boolean;
     function BereiteEheQuellenEingabeVor(ADaten: TDataSet;
       AFeld: TQuellenEingabefeld; const AWert: string): Boolean;
     procedure RegistriereQuellenEingabe(const AWert: string);
@@ -5720,12 +5720,6 @@ begin
   tblPersonen.FindKey([ANummer]);
 end;
 
-procedure TDataModule2.BeginneQuellenEingabe;
-begin
-  tblPersonen.Edit;
-  tblEhen.Edit;
-end;
-
 procedure TDataModule2.SchliesseBearbeitungMitQuellenAb(
   var AGemerktePerson: Integer);
 begin
@@ -5787,22 +5781,25 @@ begin
   end;
 end;
 
-function TDataModule2.BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
-  const AWert: string): Boolean;
+function TDataModule2.BereitePersonenQuellenEingabeVor(ADaten: TDataSet;
+  AFeld: TQuellenEingabefeld; const AWert: string; ASpeichern: Boolean): Boolean;
 var
-  Titel: string;
+  Titel, Feldname: string;
 begin
+  Result := False;
+  if not Assigned(ADaten) or not ADaten.Active then Exit;
   case AFeld of
-    qefPerson: tblPersonenQuelle.AsString := AWert;
-    qefGeburt: tblPersonenQuelleg.AsString := AWert;
-    qefTaufe: tblPersonenQuellet.AsString := AWert;
-    qefTod: tblPersonenQuelles.AsString := AWert;
-    qefBestattung: tblPersonenQuelleb.AsString := AWert;
-    qefHeirat: tblEhenHqu.AsString := AWert;
-    qefStandesamt: tblEhenSaqu.AsString := AWert;
-    qefScheidung: tblEhenSchqu.AsString := AWert;
+    qefPerson: Feldname := DSFeldPersonenquelle;
+    qefGeburt: Feldname := DSFeldGeburtsquelle;
+    qefTaufe: Feldname := DSFeldTaufquelle;
+    qefTod: Feldname := DSFeldSterbequelle;
+    qefBestattung: Feldname := DSFeldBestattungsquelle;
+  else
+    Exit;
   end;
-  tblPersonen.Post;
+  ADaten.Edit;
+  ADaten.FieldByName(Feldname).AsString := AWert;
+  if ASpeichern then ADaten.Post;
   tblGedcomQuellenTitel.Open;
   tblGedcomQuellenTitel.IndexName := DSIndexTitel;
   Titel := Trim(AWert);

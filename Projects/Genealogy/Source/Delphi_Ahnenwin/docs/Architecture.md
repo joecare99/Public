@@ -26,6 +26,13 @@ Auch die Partnerauswahl positioniert dieses Dataset und speichert dessen
 offene Bearbeitung vor dem Wechsel. Die Wochentage werden aus den gebundenen
 Datumsfeldern des Frames statt aus dem globalen Ehe-Dataset gelesen.
 
+Die fuenf Personenquellen im Details-Tab lesen und schreiben das aktuell
+gebundene Personen-Dataset. Im Personenentwurf bleiben die Werte im offenen
+Entwurf und werden beim Verwerfen nicht auf die Bezugsperson uebertragen.
+Die Quellenanzeige folgt dem Wechsel zwischen Entwurf und Personen-Dataset.
+Neue Quellentitel werden weiterhin schon beim Feld-Exit global registriert
+und beim Verwerfen des Personenentwurfs nicht zurueckgenommen.
+
 Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
 das Datenmodul speichert ueber das tatsaechlich ans Control gebundene Feld
 und dessen Dataset. Dasselbe gilt fuer die drei Eheorts-Exits; nur passende

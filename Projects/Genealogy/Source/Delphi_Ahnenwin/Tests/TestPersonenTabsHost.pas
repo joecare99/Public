@@ -71,6 +71,8 @@ type
     procedure TestPersonenFramesVerwendenLokaleDataSources;
     procedure TestFramesBesitzenUnabhaengigePersonenDatenquellen;
     procedure TestDetailsEntwurfSchaltetBindingsFluechtigUndZurueck;
+    procedure TestPersonenquellenVerwendenEntwurfsdaten;
+    procedure TestPersonenquellenVerwendenDetailsDatenquelle;
     procedure TestReligionVerlassenUndBearbeiten;
     procedure TestReligionImPersonenentwurf;
     procedure TestReligionFokuswechsel;
@@ -4431,6 +4433,102 @@ begin
     Form1.DetailsFrame.dscDetailsPerson);
   PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeRufname,
     Form1.DetailsFrame.dscDetailsPerson);
+end;
+
+procedure TPersonenTabsHostTests.TestPersonenquellenVerwendenDetailsDatenquelle;
+var
+  Daten: TClientDataSet;
+  Alt: TDataSet;
+  Original: string;
+  Status: TDataSetState;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Alt := Form1.DetailsFrame.dscDetailsPerson.DataSet;
+  Original := DataModule2.tblPersonenQuelleg.AsString;
+  Status := DataModule2.tblPersonen.State;
+  try
+    Daten.FieldDefs.Assign(Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldDefs);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Quelleg').AsString := 'Lokaler Wert';
+    Daten.Post;
+    Form1.DetailsFrame.BindePersonenDaten(Daten);
+    CheckEquals('Lokaler Wert', Form1.DetailsFrame.cmbWert12.Text);
+    Form1.DetailsFrame.cmbWert12.Text := '';
+    Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert12);
+    CheckEquals('', Daten.FieldByName('Quelleg').AsString);
+    Check(Daten.State = dsBrowse, 'Lokales Dataset wurde gespeichert');
+    CheckEquals(Original, DataModule2.tblPersonenQuelleg.AsString);
+    Check(DataModule2.tblPersonen.State = Status);
+  finally
+    Form1.DetailsFrame.BindePersonenDaten(Alt);
+    Daten.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestPersonenquellenVerwendenEntwurfsdaten;
+const
+  Titel = 'ProbeQuelle19000042';
+  Feldnamen: array[0..4] of string =
+    ('Quelle', 'Quelleg', 'Quellet', 'Quelles', 'Quelleb');
+var
+  Felder: array[0..4] of TComboBox;
+  Vorher: array[0..4] of string;
+  PersonStatus, EheStatus: TDataSetState;
+  Auftrag: TNeuePersonAuftrag;
+  I: Integer;
+begin
+  DataModule2.tblGedcomQuellenTitel.Open;
+  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+  Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Titel]));
+  DataModule2.tblGedcomQuellenTitel.Append;
+  DataModule2.tblGedcomQuellenTitelTitel.AsString := Titel;
+  DataModule2.tblGedcomQuellenTitel.Post;
+  Felder[0] := Form1.DetailsFrame.cmbWert11;
+  Felder[1] := Form1.DetailsFrame.cmbWert12;
+  Felder[2] := Form1.DetailsFrame.cmbWert13;
+  Felder[3] := Form1.DetailsFrame.cmbWert14;
+  Felder[4] := Form1.DetailsFrame.cmbWert15;
+  for I := Low(Felder) to High(Felder) do
+    Vorher[I] := DataModule2.tblPersonen.FieldByName(Feldnamen[I]).AsString;
+  PersonStatus := DataModule2.tblPersonen.State;
+  EheStatus := DataModule2.tblEhen.State;
+  try
+    Form1.DetailsFrame.BeginnePersonenEntwurf(
+      DataModule2.tblPersonenNummer.AsInteger, npbVater,
+      DataModule2.tblPersonenGeschlecht.AsString,
+      DataModule2.tblPersonenVater.AsInteger, DataModule2.tblPersonenMutter.AsInteger);
+    for I := Low(Felder) to High(Felder) do
+    begin
+      CheckEquals('', Felder[I].Text, 'Entwurf zeigt keine Quelle der Bezugsperson');
+      Felder[I].Text := Titel;
+      Form1.SchreibeQuellenfeld(Felder[I]);
+      CheckEquals(Titel,
+        Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName(Feldnamen[I]).AsString);
+      CheckEquals(Vorher[I], DataModule2.tblPersonen.FieldByName(Feldnamen[I]).AsString);
+    end;
+    Check(Form1.DetailsFrame.PersonenEntwurf.Dataset.State = dsInsert,
+      'Quellen-Exit postet den Entwurf nicht');
+    Check(DataModule2.tblPersonen.State = PersonStatus);
+    Check(DataModule2.tblEhen.State = EheStatus);
+    Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString := 'Probe';
+    Auftrag := Form1.DetailsFrame.ErzeugeBestaetigungsAuftrag;
+    try
+      for I := Low(Felder) to High(Felder) do
+        CheckEquals(Titel, Auftrag.Feldwert(Feldnamen[I]));
+    finally
+      Auftrag.Free;
+    end;
+    Form1.DetailsFrame.VerwerfePersonenEntwurf;
+    for I := Low(Felder) to High(Felder) do
+      CheckEquals(Vorher[I], Felder[I].Text, 'Quellenanzeige nach Verwerfen');
+  finally
+    if Form1.DetailsFrame.PersonenEntwurfAktiv then
+      Form1.DetailsFrame.VerwerfePersonenEntwurf;
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    if DataModule2.tblGedcomQuellenTitel.FindKey([Titel]) then
+      DataModule2.tblGedcomQuellenTitel.Delete;
+  end;
 end;
 
 procedure TPersonenTabsHostTests.TestDetailsEntwurfSchaltetBindingsFluechtigUndZurueck;
