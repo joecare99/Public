@@ -6,6 +6,11 @@ uses AHNSpitzbasisVertrag, AHNSpitzbasisDruckDienst;
 
 procedure SpitzbasisLebensdatenFormatieren(
   const AZugriff: TSpitzbasisLebensdatenZugriff);
+function SpitzbasisHinweisFormatieren(AArt: TSpitzbasisHinweisArt;
+  const AVerbindung: string): string;
+procedure SpitzbasisKopfFormatieren(const AZugriff: TSpitzbasisKopfZugriff;
+  AProbandenAhnen: Boolean; const AHinweis: string);
+function SpitzbasisFormatierung: TSpitzbasisFormatierung;
 
 type
   TSpitzbasisDruckViewModel = class
@@ -19,6 +24,39 @@ type
 implementation
 
 uses SysUtils, AHNHelpers, AHNLebensdatenUIStrings;
+
+function SpitzbasisHinweisFormatieren(AArt: TSpitzbasisHinweisArt;
+  const AVerbindung: string): string;
+begin
+  if AArt = sbhNachfahren then
+    Result := SpitzbasisNachfahren
+  else if Pos('Ehes', AVerbindung) > 0 then
+    Result := SpitzbasisEhe
+  else
+    Result := SpitzbasisAndereVerbindung;
+end;
+
+procedure SpitzbasisKopfFormatieren(const AZugriff: TSpitzbasisKopfZugriff;
+  AProbandenAhnen: Boolean; const AHinweis: string);
+var
+  TextName: string;
+begin
+  AZugriff.SchreibeNummer(Format('%6s', [IntToStr(AZugriff.LeseNummer)]));
+  if AProbandenAhnen then
+    TextName := '[' + FloatToStr(AZugriff.LeseKek) + '] ' +
+      AZugriff.LeseWert(sbName) + ' ' + AZugriff.LeseWert(sbVornamen) + ' ' + AHinweis
+  else
+    TextName := AZugriff.LeseWert(sbName) + ' ' +
+      AZugriff.LeseWert(sbVornamen) + ' ' + AHinweis;
+  AZugriff.SchreibeText(TextName);
+end;
+
+function SpitzbasisFormatierung: TSpitzbasisFormatierung;
+begin
+  Result.Hinweis := SpitzbasisHinweisFormatieren;
+  Result.Kopf := SpitzbasisKopfFormatieren;
+  Result.Lebensdaten := SpitzbasisLebensdatenFormatieren;
+end;
 
 procedure SpitzbasisLebensdatenFormatieren(
   const AZugriff: TSpitzbasisLebensdatenZugriff);

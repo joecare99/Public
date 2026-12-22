@@ -40,6 +40,10 @@ Die Lebensdatenzeilen des Spitz-/Basisahnen-Scans entstehen im
 Ausgabeschritte lesen das BDE-Feld erneut, damit dessen Leerzeichen- und
 Ereignisverhalten erhalten bleibt. Gemeinsame Anzeigezeichen stehen in
 `AHNLebensdatenUIStrings`.
+Auch Nummer, Name, Probanden-Kek und Verbindungs-/Nachfahrenhinweise werden im
+ViewModel formatiert. Der Scan sucht Beziehungen und Nachfahren weiterhin im
+Datenmodul; Nummer und Name werden erst nach dem bisherigen Append und
+Nummern-Schreibschritt aus den aktuellen Feldern gelesen.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,

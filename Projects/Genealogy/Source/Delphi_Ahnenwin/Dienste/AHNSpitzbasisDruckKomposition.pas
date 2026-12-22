@@ -73,7 +73,7 @@ procedure TSpitzbasisDatenPort.Scanne(AArt: TSpitzbasisArt;
   AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt);
 begin
   DataModule2.ScanneSpitzbasis(AArt, AGesamt, AFortschritt,
-    SpitzbasisLebensdatenFormatieren);
+    SpitzbasisFormatierung);
 end;
 
 procedure TSpitzbasisDatenPort.StelleScanIndizesZurueck;

@@ -1799,7 +1799,7 @@ begin
     try
       CheckEquals(3, Gesamt);
       Daten.ScanneSpitzbasis(sbaAlleSpitzenAhnen, Gesamt, nil,
-        SpitzbasisLebensdatenFormatieren);
+        SpitzbasisFormatierung);
       CheckEquals(1, Daten.tblAlphabetListe.RecordCount);
       Daten.tblAlphabetListe.First;
       CheckEquals('11', Trim(Daten.tblAlphabetListeKn.AsString));
@@ -1810,10 +1810,33 @@ begin
       Daten.SchliesseSpitzbasisScan(True);
     end;
 
+    Daten.tblVorfahren.EmptyTable;
+    Daten.tblVorfahren.Open;
+    Daten.tblVorfahren.Append;
+    Daten.tblVorfahrenPp.AsInteger := 11;
+    Daten.tblVorfahrenLfdn.AsInteger := 1;
+    Daten.tblVorfahrenNummer.AsInteger := 11;
+    Daten.tblVorfahrenKek.AsFloat := 2;
+    Daten.tblVorfahren.Post;
+    Daten.BereiteSpitzbasisScanVor(True, 0, Gesamt);
+    try
+      CheckEquals(1, Gesamt);
+      Daten.ScanneSpitzbasis(sbaProbandenSpitzenAhnen, Gesamt, nil,
+        SpitzbasisFormatierung);
+      CheckEquals(1, Daten.tblAlphabetListe.RecordCount);
+      Daten.tblAlphabetListe.First;
+      CheckEquals('11', Trim(Daten.tblAlphabetListeKn.AsString));
+      CheckEquals('[2] Alpha Anna , oo * 1.2.1900 Bonn + 3.4.1980 Koeln',
+        Daten.tblAlphabetListeNamvorn.AsString);
+    finally
+      Daten.StelleSpitzbasisScanIndizesZurueck;
+      Daten.SchliesseSpitzbasisScan(True);
+    end;
+
     Daten.BereiteSpitzbasisScanVor(False, 0, Gesamt);
     try
       Daten.ScanneSpitzbasis(sbaBasisAhnen, Gesamt, nil,
-        SpitzbasisLebensdatenFormatieren);
+        SpitzbasisFormatierung);
       CheckEquals(1, Daten.tblAlphabetListe.RecordCount);
       Daten.tblAlphabetListe.First;
       CheckEquals('12', Trim(Daten.tblAlphabetListeKn.AsString));

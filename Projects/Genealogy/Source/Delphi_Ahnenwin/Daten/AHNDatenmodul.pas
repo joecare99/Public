@@ -102,7 +102,10 @@ type
     function LeseFamilienblattPerson7: TFamilienblattAdoptivPerson;
     function LeseEinzelpersonenWert(AWert: TEinzelpersonenWert): string;
     function LeseSpitzbasisWert(AWert: TSpitzbasisWert): string;
+    function LeseSpitzbasisNummer: Integer;
+    function LeseSpitzbasisKek: Double;
     function LeseSpitzbasisText: string;
+    procedure SchreibeSpitzbasisNummer(const AText: string);
     procedure SchreibeSpitzbasisText(const AText: string);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -1016,7 +1019,7 @@ type
       AJahresfilter: Integer; out AGesamt: Integer);
     procedure ScanneSpitzbasis(AArt: TSpitzbasisArt;
       AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt;
-      ALebensdatenFormatieren: TSpitzbasisLebensdatenFormatieren);
+      const AFormatierung: TSpitzbasisFormatierung);
     procedure StelleSpitzbasisScanIndizesZurueck;
     procedure SchliesseSpitzbasisScan(AScanErfolgreich: Boolean);
     procedure OeffneSpitzbasisBerichtsdaten(AArt: TSpitzbasisArt);
@@ -7163,9 +7166,26 @@ begin
     sbBegort: Result := tblPersonen6Begort.AsString;
     sbBegtag: Result := tblPersonen6Begtag.AsString;
     sbBegmonat: Result := tblPersonen6Begmonat.AsString;
+    sbName: Result := tblPersonen6Name.AsString;
+    sbVornamen: Result := tblPersonen6Vornamen.AsString;
   else
     Result := '';
   end;
+end;
+
+function TDataModule2.LeseSpitzbasisNummer: Integer;
+begin
+  Result := tblPersonen6Nummer.AsInteger;
+end;
+
+function TDataModule2.LeseSpitzbasisKek: Double;
+begin
+  Result := tblVorfahrenKek.AsFloat;
+end;
+
+procedure TDataModule2.SchreibeSpitzbasisNummer(const AText: string);
+begin
+  tblAlphabetListeKn.AsString := AText;
 end;
 
 function TDataModule2.LeseSpitzbasisText: string;
@@ -7180,20 +7200,27 @@ end;
 
 procedure TDataModule2.ScanneSpitzbasis(AArt: TSpitzbasisArt;
   AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt;
-  ALebensdatenFormatieren: TSpitzbasisLebensdatenFormatieren);
+  const AFormatierung: TSpitzbasisFormatierung);
 var
   datensatz: TDataSet;
   counter, geburtsJahr, sterbeJahr: Integer;
-  trenner, textName: string;
+  trenner: string;
   spitzenAhnen, probandenAhnen: Boolean;
   Zugriff: TSpitzbasisLebensdatenZugriff;
+  KopfZugriff: TSpitzbasisKopfZugriff;
 
 begin
-  if not Assigned(ALebensdatenFormatieren) then
+  if not Assigned(AFormatierung.Lebensdaten) or
+    not Assigned(AFormatierung.Kopf) or not Assigned(AFormatierung.Hinweis) then
     raise Exception.Create('Die Spitzbasis-Formatierung fehlt.');
   Zugriff.LeseWert := LeseSpitzbasisWert;
   Zugriff.LeseText := LeseSpitzbasisText;
   Zugriff.SchreibeText := SchreibeSpitzbasisText;
+  KopfZugriff.LeseWert := LeseSpitzbasisWert;
+  KopfZugriff.LeseNummer := LeseSpitzbasisNummer;
+  KopfZugriff.LeseKek := LeseSpitzbasisKek;
+  KopfZugriff.SchreibeNummer := SchreibeSpitzbasisNummer;
+  KopfZugriff.SchreibeText := SchreibeSpitzbasisText;
   spitzenAhnen := AArt <> sbaBasisAhnen;
   probandenAhnen := AArt = sbaProbandenSpitzenAhnen;
   if probandenAhnen then
@@ -7218,21 +7245,13 @@ begin
       begin
         trenner := '';
         if tblEhen4.FindKey([tblPersonen6Nummer.AsInteger]) then
-          if Pos('Ehes', tblEhen4Verbind.AsString) > 0 then
-            trenner := ', oo'
-          else
-            trenner := ', o-o';
+          trenner := AFormatierung.Hinweis(sbhVerbindung,
+            tblEhen4Verbind.AsString);
 
         tblAlphabetListe.Append;
-        tblAlphabetListeKn.AsString := Format('%6s', [IntToStr(tblPersonen6Nummer.AsInteger)]);
-        if probandenAhnen then
-          textName := '[' + FloatToStr(tblVorfahrenKek.AsFloat) + '] ' +
-            tblPersonen6Name.AsString + ' ' + tblPersonen6Vornamen.AsString + ' ' + trenner
-        else
-          textName := tblPersonen6Name.AsString + ' ' + tblPersonen6Vornamen.AsString + ' ' + trenner;
-        tblAlphabetListeNamvorn.AsString := textName;
+        AFormatierung.Kopf(KopfZugriff, probandenAhnen, trenner);
         tblAlphabetListeKmt.AsString := tblPersonen6Lebensort.AsString;
-        ALebensdatenFormatieren(Zugriff);
+        AFormatierung.Lebensdaten(Zugriff);
         tblAlphabetListe.Post;
       end;
     end
@@ -7251,13 +7270,11 @@ begin
           tblPersonen5.IndexName := DSIndexMutter;
         if (tblPersonen5.IndexName <> '') and
           tblPersonen5.FindKey([tblPersonen6Nummer.AsInteger]) then
-          trenner := '(Nachfahren)';
+          trenner := AFormatierung.Hinweis(sbhNachfahren, '');
         tblAlphabetListe.Append;
-        tblAlphabetListeKn.AsString := Format('%6s', [IntToStr(tblPersonen6Nummer.AsInteger)]);
-        tblAlphabetListeNamvorn.AsString := tblPersonen6Name.AsString + ' ' +
-          tblPersonen6Vornamen.AsString + ' ' + trenner;
+        AFormatierung.Kopf(KopfZugriff, False, trenner);
         tblAlphabetListeKmt.AsString := tblPersonen6Lebensort.AsString;
-        ALebensdatenFormatieren(Zugriff);
+        AFormatierung.Lebensdaten(Zugriff);
         tblAlphabetListe.Post;
       end;
     end;

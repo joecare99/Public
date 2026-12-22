@@ -9,7 +9,7 @@ type
   TSpitzbasisWert = (sbGebjahr, sbGebort, sbGebtag, sbGebmonat,
     sbTaufjahr, sbTaufort, sbTauftag, sbTaufmonat,
     sbStjahr, sbStort, sbSttag, sbStmonat,
-    sbBegjahr, sbBegort, sbBegtag, sbBegmonat);
+    sbBegjahr, sbBegort, sbBegtag, sbBegmonat, sbName, sbVornamen);
   TSpitzbasisWertLesen = function(AWert: TSpitzbasisWert): string of object;
   TSpitzbasisTextLesen = function: string of object;
   TSpitzbasisTextSchreiben = procedure(const AText: string) of object;
@@ -20,6 +20,25 @@ type
   end;
   TSpitzbasisLebensdatenFormatieren = procedure(
     const AZugriff: TSpitzbasisLebensdatenZugriff);
+  TSpitzbasisNummerLesen = function: Integer of object;
+  TSpitzbasisKekLesen = function: Double of object;
+  TSpitzbasisKopfZugriff = record
+    LeseWert: TSpitzbasisWertLesen;
+    LeseNummer: TSpitzbasisNummerLesen;
+    LeseKek: TSpitzbasisKekLesen;
+    SchreibeNummer: TSpitzbasisTextSchreiben;
+    SchreibeText: TSpitzbasisTextSchreiben;
+  end;
+  TSpitzbasisHinweisArt = (sbhVerbindung, sbhNachfahren);
+  TSpitzbasisHinweisFormatieren = function(AArt: TSpitzbasisHinweisArt;
+    const AVerbindung: string): string;
+  TSpitzbasisKopfFormatieren = procedure(const AZugriff: TSpitzbasisKopfZugriff;
+    AProbandenAhnen: Boolean; const AHinweis: string);
+  TSpitzbasisFormatierung = record
+    Hinweis: TSpitzbasisHinweisFormatieren;
+    Kopf: TSpitzbasisKopfFormatieren;
+    Lebensdaten: TSpitzbasisLebensdatenFormatieren;
+  end;
 
   ISpitzbasisFortschritt = interface
     ['{A9FDC315-6A2B-48F0-B89E-348BB75D95B2}']

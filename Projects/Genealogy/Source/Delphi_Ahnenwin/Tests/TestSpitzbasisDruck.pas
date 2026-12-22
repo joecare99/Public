@@ -13,9 +13,17 @@ type
     Werte: array[TSpitzbasisWert] of string;
     Text: string;
     Schreibanzahl: Integer;
+    Nummer: Integer;
+    NummerText: string;
+    Kek: Double;
+    KekLeseanzahl: Integer;
+    SetzeNameNachNummer: Boolean;
     SetzeSterbejahrNachErstemSchreiben: Boolean;
     function LeseWert(AWert: TSpitzbasisWert): string;
+    function LeseNummer: Integer;
+    function LeseKek: Double;
     function LeseText: string;
+    procedure SchreibeNummer(const AText: string);
     procedure SchreibeText(const AText: string);
   end;
 
@@ -74,11 +82,63 @@ type
     procedure FehlendeProbandendatenBeendenOhneBericht;
     procedure ScanfehlerRaeumtScanUndFortschrittAuf;
     procedure LebensdatenFormatierenNutztRueckfallUndAktuelleFelder;
+    procedure KopfFormatierenNutztAktuelleFelderUndHinweise;
   end;
 
 function TSpitzbasisLebensdatenProbe.LeseWert(AWert: TSpitzbasisWert): string;
 begin
   Result := Werte[AWert];
+end;
+
+function TSpitzbasisLebensdatenProbe.LeseNummer: Integer;
+begin
+  Result := Nummer;
+end;
+
+function TSpitzbasisLebensdatenProbe.LeseKek: Double;
+begin
+  Inc(KekLeseanzahl);
+  Result := Kek;
+end;
+
+procedure TSpitzbasisLebensdatenProbe.SchreibeNummer(const AText: string);
+begin
+  NummerText := AText;
+  if SetzeNameNachNummer then
+    Werte[sbName] := 'Aktuell';
+end;
+
+procedure TSpitzbasisDruckTests.KopfFormatierenNutztAktuelleFelderUndHinweise;
+var
+  Probe: TSpitzbasisLebensdatenProbe;
+  Zugriff: TSpitzbasisKopfZugriff;
+begin
+  CheckEquals(', oo', SpitzbasisHinweisFormatieren(sbhVerbindung, 'Eheschliessung'));
+  CheckEquals(', o-o', SpitzbasisHinweisFormatieren(sbhVerbindung, 'Ehe'));
+  CheckEquals(', o-o', SpitzbasisHinweisFormatieren(sbhVerbindung, 'eheschliessung'));
+  CheckEquals('(Nachfahren)', SpitzbasisHinweisFormatieren(sbhNachfahren, ''));
+  Probe := TSpitzbasisLebensdatenProbe.Create;
+  try
+    Zugriff.LeseWert := Probe.LeseWert;
+    Zugriff.LeseNummer := Probe.LeseNummer;
+    Zugriff.LeseKek := Probe.LeseKek;
+    Zugriff.SchreibeNummer := Probe.SchreibeNummer;
+    Zugriff.SchreibeText := Probe.SchreibeText;
+    Probe.Nummer := 12;
+    Probe.Kek := 0.125;
+    Probe.Werte[sbName] := 'Alt';
+    Probe.Werte[sbVornamen] := 'Anna';
+    Probe.SetzeNameNachNummer := True;
+    SpitzbasisKopfFormatieren(Zugriff, False, '(Nachfahren)');
+    CheckEquals('    12', Probe.NummerText);
+    CheckEquals('Aktuell Anna (Nachfahren)', Probe.Text);
+    CheckEquals(0, Probe.KekLeseanzahl);
+    SpitzbasisKopfFormatieren(Zugriff, True, ', oo');
+    CheckEquals('[' + FloatToStr(Probe.Kek) + '] Aktuell Anna , oo', Probe.Text);
+    CheckEquals(1, Probe.KekLeseanzahl);
+  finally
+    Probe.Free;
+  end;
 end;
 
 function TSpitzbasisLebensdatenProbe.LeseText: string;

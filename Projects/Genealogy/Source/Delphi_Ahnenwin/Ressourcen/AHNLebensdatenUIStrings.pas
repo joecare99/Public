@@ -7,6 +7,9 @@ resourcestring
   LebensdatenTaufe = ' ~ ';
   LebensdatenTod = ' + ';
   LebensdatenBestattung = ' # ';
+  SpitzbasisEhe = ', oo';
+  SpitzbasisAndereVerbindung = ', o-o';
+  SpitzbasisNachfahren = '(Nachfahren)';
 
 implementation
 
