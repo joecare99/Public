@@ -50,6 +50,18 @@ type
   TVorfahrenVorschauFormat = function(const ANummer, AText: string): string;
   TVorfahrenGruppenFormat = function(const AName: AnsiString): AnsiString;
   TVorfahrenDuplikatPruefung = function(ANummer: Integer): Boolean of object;
+  TVorfahrenGrenzePruefen = function(AKek: Extended): Boolean of object;
+  TVorfahrenElternteilMerken = procedure(ANummer: Integer) of object;
+  TVorfahrenLaufFortsetzen = function(AKek: Extended): Boolean of object;
+  TVorfahrenGenerationLesen = function(AKek: Extended): Integer of object;
+  TVorfahrenPersonenanzahlLesen = function: Integer of object;
+  TVorfahrenlaufRegeln = record
+    InnerhalbGrenze: TVorfahrenGrenzePruefen;
+    MerkeElternteil: TVorfahrenElternteilMerken;
+    Weiter: TVorfahrenLaufFortsetzen;
+    Generation: TVorfahrenGenerationLesen;
+    PersonenAnzahl: TVorfahrenPersonenanzahlLesen;
+  end;
 
 implementation
 

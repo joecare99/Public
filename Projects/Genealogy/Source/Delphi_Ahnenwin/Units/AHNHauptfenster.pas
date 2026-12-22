@@ -3111,6 +3111,7 @@ procedure TForm1.Vorlist(Sender: TObject);
 var
   startNummer, potenzGrenze, generationenAnzahl, potenzBasis: Integer; //[ebp-30]/[-14]/[-10]/ebx
   personenAnzahl: Integer;
+  Vorfahrenlauf: TVorfahrenlaufModel;
   listenArt: Integer;                          //[ebp-38] ComboBox1.ItemIndex
   meldungText, eingabeText: AnsiString;
   AusgabeOptionen: TVorfahrenAusgabeOptionen;
@@ -3183,11 +3184,18 @@ begin
         ShowMessage('Bitte eine positive Generationenzahl eingeben.');
         Exit;
       end;
-      if not DataModule2.ErzeugeVorfahrenlauf(startNummer, potenzBasis,
-        potenzGrenze, generationenAnzahl, personenAnzahl) then
-      begin
-        ShowMessage('Die ausgewaehlte Startperson wurde nicht gefunden.');
-        Exit;
+      Vorfahrenlauf := TVorfahrenlaufModel.Create(potenzBasis, potenzGrenze,
+        startNummer);
+      try
+        if not DataModule2.ErzeugeVorfahrenlauf(startNummer, potenzBasis,
+          generationenAnzahl, personenAnzahl,
+          ErzeugeVorfahrenlaufRegeln(Vorfahrenlauf)) then
+        begin
+          ShowMessage('Die ausgewaehlte Startperson wurde nicht gefunden.');
+          Exit;
+        end;
+      finally
+        Vorfahrenlauf.Free;
       end;
       DataModule2.BereiteVorfahrenausgabeVor;
       Screen.Cursor := crDefault;                           //006086EF

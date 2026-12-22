@@ -5,7 +5,7 @@ interface
 uses
   TestFramework, SysUtils, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM,
   AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter,
-  AHNFamilienVerknuepfungVertrag;
+  AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag;
 
 type
   TViewModelTests = class(TTestCase)
@@ -30,6 +30,7 @@ type
     procedure TestFamilienVerknuepfungModel;
     procedure TestFamilienVerknuepfungRegeln;
     procedure TestFamilienKreispruefung;
+    procedure TestVorfahrenlaufRegeln;
     procedure TestBerufsfilter;
   end;
 
@@ -169,6 +170,24 @@ begin
   CheckEquals('Vater', Regeln.Elternfeld(fvKind, ' m '));
   CheckEquals('Mutter', Regeln.WaehleElternfeld(fvKind, 10, 20, 0, 0, ''));
   Check(Regeln.FuehrtZuKreis(1, 4, LeseTestEltern));
+end;
+
+procedure TViewModelTests.TestVorfahrenlaufRegeln;
+var
+  Lauf: TVorfahrenlaufModel;
+  Regeln: TVorfahrenlaufRegeln;
+begin
+  Lauf := TVorfahrenlaufModel.Create(1, 3, 1);
+  try
+    Regeln := ErzeugeVorfahrenlaufRegeln(Lauf);
+    Check(Regeln.InnerhalbGrenze(1));
+    Regeln.MerkeElternteil(2);
+    Check(Regeln.Weiter(2));
+    CheckEquals(1, Regeln.Generation(2));
+    CheckEquals(2, Regeln.PersonenAnzahl);
+  finally
+    Lauf.Free;
+  end;
 end;
 
 procedure TViewModelTests.TestErgebnislistenModelUndViewModel;

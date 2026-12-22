@@ -160,6 +160,9 @@ das Datenmodul fuegt weiterhin die Gruppenzeilen im bestehenden Index ein.
 Die Familienverknuepfung erhaelt ihre Auswahl-, Elternfeld- und Kreisregeln
 ebenfalls ueber einen eigenen Basisvertrag; Tabellenzugriff und Transaktion
 bleiben im Datenmodul.
+Auch der Vorfahrenlauf injiziert seine fachlichen Grenz-, Generationen- und
+Personenzahlregeln. Das Datenmodul behaelt den BDE-Scan und das Schreiben der
+Laufzeilen; der Hauptfenster-Host besitzt die Modellinstanz.
 Das Datenmodul hat
 weiterhin zahlreiche Index- und
 Formatliterale sowie Abhaengigkeiten auf `AHNWinModel` und spezialisierte

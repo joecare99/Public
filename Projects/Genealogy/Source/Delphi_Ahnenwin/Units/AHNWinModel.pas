@@ -324,6 +324,8 @@ function VorfahrenGenerationsAktion(AKek: Double; ABasis, AGrenze,
 function VorfahrenNeueNamensgruppe(const AName: string;
   var ALetzterName: string): Boolean;
 function StandardFamilienVerknuepfungRegeln: TFamilienVerknuepfungRegeln;
+function ErzeugeVorfahrenlaufRegeln(
+  ALauf: TVorfahrenlaufModel): TVorfahrenlaufRegeln;
 function PartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
 function PartnersucheVorname(const ASuche, AVorname: string): Boolean;
 function ErsetzeErstesNamenskomma(const AText: string): string;
@@ -580,6 +582,16 @@ begin
   Result.Elternfeld := LeseFamilienElternfeld;
   Result.WaehleElternfeld := WaehleFamilienElternfeld;
   Result.FuehrtZuKreis := PruefeFamilienKreis;
+end;
+
+function ErzeugeVorfahrenlaufRegeln(
+  ALauf: TVorfahrenlaufModel): TVorfahrenlaufRegeln;
+begin
+  Result.InnerhalbGrenze := ALauf.InnerhalbGrenze;
+  Result.MerkeElternteil := ALauf.MerkeElternteil;
+  Result.Weiter := ALauf.Weiter;
+  Result.Generation := ALauf.Generation;
+  Result.PersonenAnzahl := ALauf.PersonenAnzahl;
 end;
 
 function TSpitzVorfahrenlaufModel.BeginneZeile(AKekr: Double): Boolean;
