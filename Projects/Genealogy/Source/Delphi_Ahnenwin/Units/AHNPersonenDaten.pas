@@ -29,6 +29,29 @@ type
   end;
   TPartnersucheEmpfaenger = procedure(const ADaten: TPartnersucheDaten) of object;
 
+  TElternPersonDaten = record
+    Gefunden: Boolean;
+    Nummer: Integer;
+    Name, Vornamen, Geschlecht: string;
+  end;
+  TPersonenElternDaten = record
+    Vater, Mutter, Adoptivvater, Adoptivmutter: TElternPersonDaten;
+    AdoptivvaterNummer, AdoptivmutterNummer: Integer;
+  end;
+  TPersonenKindDaten = record
+    Nummer, Vater, Mutter: Integer;
+    Name, Vornamen, Gebjahr, Taufjahr, Stjahr, Begjahr: string;
+  end;
+  TPersonenKinder = array of TPersonenKindDaten;
+  TPersonenPartnerNummern = array of Integer;
+  TPersonenVerbindung = record
+    Nummer: Integer;
+    Name, Vornamen, Gebjahr, Taufjahr: string;
+    Sttag, Stmonat, Stjahr, Begtag, Begmonat, Begjahr: string;
+    Verbindungsart, Trennungsjahr, Heiratsjahr: string;
+  end;
+  TPersonenVerbindungen = array of TPersonenVerbindung;
+
 implementation
 
 end.

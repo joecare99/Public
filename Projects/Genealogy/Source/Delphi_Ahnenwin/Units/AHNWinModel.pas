@@ -2,7 +2,7 @@ unit AHNWinModel;
 
 interface
 
-uses Classes, AHNPersonenlisteVertrag;
+uses Classes, AHNPersonenlisteVertrag, AHNPersonenDaten;
 
 type
   TVorfahrentitelDaten = record
@@ -266,17 +266,6 @@ type
   TPersonenEintragVornamenVerlassen =
     procedure(const AVornamen: string) of object;
 
-  TElternPersonDaten = record
-    Gefunden: Boolean;
-    Nummer: Integer;
-    Name, Vornamen, Geschlecht: string;
-  end;
-
-  TPersonenElternDaten = record
-    Vater, Mutter, Adoptivvater, Adoptivmutter: TElternPersonDaten;
-    AdoptivvaterNummer, AdoptivmutterNummer: Integer;
-  end;
-
   TElternModel = class
   private
     FDaten: TPersonenElternDaten;
@@ -300,13 +289,6 @@ type
     Nummer: Integer;
     Spalte: array[0..5] of string;
   end;
-
-  TPersonenKindDaten = record
-    Nummer, Vater, Mutter: Integer;
-    Name, Vornamen, Gebjahr, Taufjahr, Stjahr, Begjahr: string;
-  end;
-  TPersonenKinder = array of TPersonenKindDaten;
-  TPersonenPartnerNummern = array of Integer;
 
   TKindHerkunft = (khPrimaer, khZusatz, khAdoptiv);
   TKindEintrag = record
@@ -337,14 +319,6 @@ type
     property ZusatzKinder: Boolean read FZusatzKinder;
     property HatAdoptiv: Boolean read FHatAdoptiv;
   end;
-
-  TPersonenVerbindung = record
-    Nummer: Integer;
-    Name, Vornamen, Gebjahr, Taufjahr: string;
-    Sttag, Stmonat, Stjahr, Begtag, Begmonat, Begjahr: string;
-    Verbindungsart, Trennungsjahr, Heiratsjahr: string;
-  end;
-  TPersonenVerbindungen = array of TPersonenVerbindung;
 
   TErgebniszeilenArt = (ezaBeziehung, ezaPlausibilitaet);
   TErgebniszeile = record
