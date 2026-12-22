@@ -22,6 +22,22 @@ type
   TGeschachteltePersonFormatieren = function(
     const APerson: TGeschachteltePerson; const AEinrueckung, APartnerMarke,
     APartnerDatum: string; APartner: Boolean): string;
+  TGeschachteltePartnerDaten = record
+    Nummer: Integer;
+    Satag, Samonat, Sajahr, Saort: string;
+    Htag, Hmonat, Hjahr, Verbindung: string;
+  end;
+  TPartnerketteErgaenzen = function(const AKette: string;
+    const APartner: TGeschachteltePartnerDaten): string;
+  TPartnerketteAnzahl = function(const AKette: string): Integer;
+  TPartnerketteNummer = function(const AKette: string; AIndex: Integer): Integer;
+  TPartnerketteText = function(const AKette: string; AIndex: Integer): string;
+  TGeschachteltePartnerRegeln = record
+    Ergaenzen: TPartnerketteErgaenzen;
+    Anzahl: TPartnerketteAnzahl;
+    Nummer: TPartnerketteNummer;
+    Marke, Datum: TPartnerketteText;
+  end;
 
 implementation
 

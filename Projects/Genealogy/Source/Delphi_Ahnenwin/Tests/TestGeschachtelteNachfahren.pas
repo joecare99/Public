@@ -61,6 +61,8 @@ type
     procedure StartpersonVerwendetTaufeUndFehlendeJahre;
     procedure PersonenzeilenBewahrenDatumswahlUndPartnerabstand;
     procedure GeburtsortHatVorrangAuchOhneGeburtsdatum;
+    procedure PartnerketteBewahrtDatumswahlUndHistorischeNummer;
+    procedure PartnerketteBewahrtUeberlangeFelder;
   end;
 
 function TGeschachtelteDatenProbe.PersonenAnzahl: Integer;
@@ -286,6 +288,56 @@ begin
   Person.Taufjahr := '1800';
   CheckEquals('TEST   * ',
     FormatiereGeschachteltePerson(Person, '', '', '', False));
+end;
+
+procedure TGeschachtelteNachfahrenTests.PartnerketteBewahrtDatumswahlUndHistorischeNummer;
+var
+  Regeln: TGeschachteltePartnerRegeln;
+  Partner: TGeschachteltePartnerDaten;
+  Kette: string;
+begin
+  Regeln := GeschachteltePartnerRegeln;
+  Partner.Nummer := 1000042;
+  Partner.Htag := '1';
+  Partner.Hmonat := '2';
+  Partner.Hjahr := '1900';
+  Partner.Verbindung := 'Eheschliessung';
+  Kette := Regeln.Ergaenzen('', Partner);
+  CheckEquals('000042 1. 2.1900E', Kette);
+  CheckEquals(1, Regeln.Anzahl(Kette));
+  CheckEquals(42, Regeln.Nummer(Kette, 1));
+  CheckEquals(' 1. 2.1900', Regeln.Datum(Kette, 1));
+  CheckEquals('oo', Regeln.Marke(Kette, 1));
+  Partner.Nummer := 5;
+  Partner.Saort := 'Ort';
+  Partner.Satag := '03';
+  Partner.Samonat := '04';
+  Partner.Sajahr := '1901';
+  Partner.Verbindung := 'andere Beziehung';
+  Kette := Regeln.Ergaenzen(Kette, Partner);
+  CheckEquals(2, Regeln.Anzahl(Kette));
+  CheckEquals(5, Regeln.Nummer(Kette, 2));
+  CheckEquals('03.04.1901', Regeln.Datum(Kette, 2));
+  CheckEquals('o-o', Regeln.Marke(Kette, 2));
+end;
+
+procedure TGeschachtelteNachfahrenTests.PartnerketteBewahrtUeberlangeFelder;
+var
+  Regeln: TGeschachteltePartnerRegeln;
+  Partner: TGeschachteltePartnerDaten;
+  Kette: string;
+begin
+  Regeln := GeschachteltePartnerRegeln;
+  Partner.Nummer := 7;
+  Partner.Htag := '123';
+  Partner.Hmonat := '04';
+  Partner.Hjahr := '1900';
+  Partner.Verbindung := 'Ehes';
+  Kette := Regeln.Ergaenzen('', Partner);
+  CheckEquals('000007123.04.1900E', Kette);
+  CheckEquals(1, Regeln.Anzahl(Kette));
+  CheckEquals('123.04.190', Regeln.Datum(Kette, 1));
+  CheckEquals('o-o', Regeln.Marke(Kette, 1));
 end;
 
 initialization

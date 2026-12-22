@@ -182,8 +182,10 @@ Fuer den geschachtelten Nachfahrenbericht liefert das Datenmodul die Daten
 der Startperson und der weiteren Personen an Format-Callbacks; die Start-,
 Personen- und Partnerzeilen sowie Berichtstitel entstehen in
 `AHNGeschachtelteNachfahrenFormat`. Die Datensaetze und Callbacks liegen im
-ansichtsunabhaengigen `AHNGeschachtelteNachfahrenDaten`; der Nachfahrenscan
-und die interne Partnerkette verbleiben vorerst im Datenmodul.
+ansichtsunabhaengigen `AHNGeschachtelteNachfahrenDaten`; die Erzeugung und
+Auswertung der historischen Partnerkette wird als Regel uebergeben. Auch
+die Sechsstellenregel und das Verhalten bei ueberlangen Feldern bleiben
+erhalten. Der Nachfahrenscan selbst verbleibt vorerst im Datenmodul.
 Die Fortschrittsrueckmeldung und Vorfahrenlaufregeln liegen in Basisvertraegen;
 auch die verbleibenden Listen-, Familien-, Sicherungs- und Verwandtschaftstypen
 liegen nun in ihren jeweiligen Basisvertraegen.

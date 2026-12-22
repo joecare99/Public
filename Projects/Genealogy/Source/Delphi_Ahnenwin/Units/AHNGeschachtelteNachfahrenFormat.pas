@@ -10,6 +10,7 @@ procedure FormatiereGeschachtelteStartperson(
 function FormatiereGeschachteltePerson(const APerson: TGeschachteltePerson;
   const AEinrueckung, APartnerMarke, APartnerDatum: string;
   APartner: Boolean): string;
+function GeschachteltePartnerRegeln: TGeschachteltePartnerRegeln;
 
 implementation
 
@@ -86,6 +87,50 @@ begin
     Praefix := Praefix + APartnerDatum + ' : ';
   end;
   Result := Praefix + Name + ' ' + APerson.Vornamen + ' ' + Datum;
+end;
+
+function ErgaenzePartnerkette(const AKette: string;
+  const APartner: TGeschachteltePartnerDaten): string;
+begin
+  Result := AKette + Zahl6(APartner.Nummer);
+  if (APartner.Sajahr <> '') or (APartner.Saort <> '') then
+    Result := Result + Format('%2s', [APartner.Satag]) + '.' +
+      Format('%2s', [APartner.Samonat]) + '.' + Format('%4s', [APartner.Sajahr])
+  else
+    Result := Result + Format('%2s', [APartner.Htag]) + '.' +
+      Format('%2s', [APartner.Hmonat]) + '.' + Format('%4s', [APartner.Hjahr]);
+  if Pos('Ehes', APartner.Verbindung) > 0 then Result := Result + 'E'
+  else Result := Result + ' ';
+end;
+
+function AnzahlPartnerkette(const AKette: string): Integer;
+begin
+  Result := Round(Length(AKette) / 17);
+end;
+
+function NummerPartnerkette(const AKette: string; AIndex: Integer): Integer;
+begin
+  Result := StrToInt(Copy(AKette, (AIndex - 1) * 17 + 1, 6));
+end;
+
+function MarkePartnerkette(const AKette: string; AIndex: Integer): string;
+begin
+  if Copy(AKette, (AIndex - 1) * 17 + 17, 1) = 'E' then Result := 'oo'
+  else Result := 'o-o';
+end;
+
+function DatumPartnerkette(const AKette: string; AIndex: Integer): string;
+begin
+  Result := Copy(AKette, (AIndex - 1) * 17 + 7, 10);
+end;
+
+function GeschachteltePartnerRegeln: TGeschachteltePartnerRegeln;
+begin
+  Result.Ergaenzen := ErgaenzePartnerkette;
+  Result.Anzahl := AnzahlPartnerkette;
+  Result.Nummer := NummerPartnerkette;
+  Result.Marke := MarkePartnerkette;
+  Result.Datum := DatumPartnerkette;
 end;
 
 end.

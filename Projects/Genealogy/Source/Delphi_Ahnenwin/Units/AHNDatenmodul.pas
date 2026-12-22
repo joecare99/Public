@@ -1013,6 +1013,7 @@ type
       const AGeschlecht: string; AZeilen: TStrings;
       AStartpersonFormatieren: TGeschachtelteStartpersonFormatieren;
       APersonFormatieren: TGeschachteltePersonFormatieren;
+      const APartnerRegeln: TGeschachteltePartnerRegeln;
       out ATitel, AUntertitel: string);
     procedure BereiteSpitzbasisScanVor(AProbandenAhnen: Boolean;
       AJahresfilter: Integer; out AGesamt: Integer);
@@ -7069,6 +7070,7 @@ procedure TDataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
   const AGeschlecht: string; AZeilen: TStrings;
   AStartpersonFormatieren: TGeschachtelteStartpersonFormatieren;
   APersonFormatieren: TGeschachteltePersonFormatieren;
+  const APartnerRegeln: TGeschachteltePartnerRegeln;
   out ATitel, AUntertitel: string);
 var
   vaterIstElternteil: Boolean;
@@ -7076,6 +7078,8 @@ var
   startperson: TGeschachtelteStartperson;
 
   function Partnerliste(ANummer: Integer): string;
+  var
+    Partner: TGeschachteltePartnerDaten;
   begin
     Result := '';
     tblEhen4.IndexName := DSIndexNummer;
@@ -7086,41 +7090,19 @@ var
         Break;
       if tblEhen4Epnum.AsInteger > 0 then
       begin
-        if (tblEhen4Sajahr.AsString <> '') or (tblEhen4Saort.AsString <> '') then
-          Result := Result + AHNHelpers.Zahl6(tblEhen4Epnum.AsInteger) +
-            Format('%2s', [tblEhen4Satag.AsString]) + '.' +
-            Format('%2s', [tblEhen4Samonat.AsString]) + '.' +
-            Format('%4s', [tblEhen4Sajahr.AsString])
-        else
-          Result := Result + AHNHelpers.Zahl6(tblEhen4Epnum.AsInteger) +
-            Format('%2s', [tblEhen4Htag.AsString]) + '.' +
-            Format('%2s', [tblEhen4Hmonat.AsString]) + '.' +
-            Format('%4s', [tblEhen4Hjahr.AsString]);
-        if Pos('Ehes', tblEhen4Verbind.AsString) > 0 then
-          Result := Result + 'E'
-        else
-          Result := Result + ' ';
+        Partner.Nummer := tblEhen4Epnum.AsInteger;
+        Partner.Satag := tblEhen4Satag.AsString;
+        Partner.Samonat := tblEhen4Samonat.AsString;
+        Partner.Sajahr := tblEhen4Sajahr.AsString;
+        Partner.Saort := tblEhen4Saort.AsString;
+        Partner.Htag := tblEhen4Htag.AsString;
+        Partner.Hmonat := tblEhen4Hmonat.AsString;
+        Partner.Hjahr := tblEhen4Hjahr.AsString;
+        Partner.Verbindung := tblEhen4Verbind.AsString;
+        Result := APartnerRegeln.Ergaenzen(Result, Partner);
       end;
       tblEhen4.Next;
     end;
-  end;
-
-  function NummerAusPartnerkette(const AKette: string; AIndex: Integer): Integer;
-  begin
-    Result := StrToInt(Copy(AKette, (AIndex - 1) * 17 + 1, 6));
-  end;
-
-  function PartnerMarke(const AKette: string; AIndex: Integer): string;
-  begin
-    if Copy(AKette, (AIndex - 1) * 17 + 17, 1) = 'E' then
-      Result := 'oo'
-    else
-      Result := 'o-o';
-  end;
-
-  function Datumsteil(const AKette: string; AIndex: Integer): string;
-  begin
-    Result := Copy(AKette, (AIndex - 1) * 17 + 7, 10);
   end;
 
   function LeseAktuellePerson: TGeschachteltePerson;
@@ -7156,7 +7138,8 @@ var
     tblPersonen7.IndexName := '';
     if tblPersonen7.FindKey([ANummer]) then
       AZeilen.Add(APersonFormatieren(LeseAktuellePerson, AEinschub,
-        PartnerMarke(AKette, AIndex), Datumsteil(AKette, AIndex), True));
+        APartnerRegeln.Marke(AKette, AIndex),
+        APartnerRegeln.Datum(AKette, AIndex), True));
   end;
 
   procedure SetzeTable17KinderIndex(const AGeschlecht: string);
@@ -7291,10 +7274,10 @@ var
           Continue;
 
         partnerKetteKind := Partnerliste(kindNummer);
-        anzahlPartner := Round(Length(partnerKetteKind) / 17);
+        anzahlPartner := APartnerRegeln.Anzahl(partnerKetteKind);
         for j := 1 to anzahlPartner do
         begin
-          partnerNummer := NummerAusPartnerkette(partnerKetteKind, j);
+          partnerNummer := APartnerRegeln.Nummer(partnerKetteKind, j);
           ZeilePartner(partnerNummer, partnerKetteKind, j,
             PartnerEinrueckung(AEbene + 1));
           VerarbeitePaar(kindNummer, partnerNummer, AEbene + 1);
@@ -7311,10 +7294,10 @@ var
     i, anzahlPartner, partnerNummer: Integer;
   begin
     partnerKetteStart := Partnerliste(AStartNummer);
-    anzahlPartner := Round(Length(partnerKetteStart) / 17);
+    anzahlPartner := APartnerRegeln.Anzahl(partnerKetteStart);
     for i := 1 to anzahlPartner do
     begin
-      partnerNummer := NummerAusPartnerkette(partnerKetteStart, i);
+      partnerNummer := APartnerRegeln.Nummer(partnerKetteStart, i);
       ZeilePartner(partnerNummer, partnerKetteStart, i, '');
       VerarbeitePaar(AStartNummer, partnerNummer, 0);
     end;
