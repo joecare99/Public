@@ -7,7 +7,7 @@ uses
   AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter,
   AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag,
   AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat,
-  AHNVerwandtschaftsTextModell, AHNGrafikTextumbruch;
+  AHNVerwandtschaftsTextModell, AHNGrafikTextumbruch, AHNVerwandtschaftsLinien;
 
 type
   TViewModelTests = class(TTestCase)
@@ -52,7 +52,9 @@ type
 
   TForm13ViewModelTests = class(TTestCase)
   private
+    FLinien: TStringList;
     function MesseGrafiktext(const AText: AnsiString; AFett: Boolean): Integer;
+    procedure MerkeGrafiklinie(X1, Y1, X2, Y2: Integer);
   published
     procedure TestPowerIndex;
     procedure TestFlatIndex;
@@ -65,6 +67,7 @@ type
     procedure TestRasterVerschieben;
     procedure TestGrafikPersonentexte;
     procedure TestGrafikTextumbruch;
+    procedure TestNachfahrenLinien;
     procedure TestGrafikFormatierung;
   end;
 
@@ -77,6 +80,46 @@ type
   end;
 
 implementation
+
+procedure TForm13ViewModelTests.MerkeGrafiklinie(X1, Y1, X2, Y2: Integer);
+begin
+  FLinien.Add(Format('%d,%d-%d,%d', [X1, Y1, X2, Y2]));
+end;
+
+procedure TForm13ViewModelTests.TestNachfahrenLinien;
+var
+  Raster: ^TChartRows;
+begin
+  New(Raster);
+  FLinien := TStringList.Create;
+  try
+    FillChar(Raster^, SizeOf(Raster^), 0);
+    Raster^[1][3] := 10;
+    Raster^[1][5] := 1;
+    Raster^[2][0] := 100;
+    Raster^[2][3] := 20;
+    Raster^[2][5] := 1;
+    Raster^[2][10] := 1;
+    Raster^[2][11] := 10;
+    Raster^[3][0] := 50;
+    Raster^[3][1] := 100;
+    Raster^[3][3] := 30;
+    Raster^[3][5] := 2;
+    Raster^[3][7] := 1;
+    Raster^[3][8] := 2;
+    ErzeugeNachfahrenLinien(Raster^, 4, 40, 20, 40, 40, True,
+      MerkeGrafiklinie);
+    CheckEquals(4, FLinien.Count);
+    CheckEquals('40,10-100,10', FLinien[0]);
+    CheckEquals('70,10-70,80', FLinien[1]);
+    CheckEquals('70,80-70,80', FLinien[2]);
+    CheckEquals('70,80-70,100', FLinien[3]);
+  finally
+    FLinien.Free;
+    FLinien := nil;
+    Dispose(Raster);
+  end;
+end;
 
 function TForm13ViewModelTests.MesseGrafiktext(const AText: AnsiString;
   AFett: Boolean): Integer;

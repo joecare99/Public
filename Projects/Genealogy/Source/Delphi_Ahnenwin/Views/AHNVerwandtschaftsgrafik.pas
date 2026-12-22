@@ -90,7 +90,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -396,168 +396,6 @@ begin
   Screen.Cursor := crDefault;                                       //0056D5F2
 end;
 
-procedure ZeichneNachfahrenVerbindungen(ACanvas: TCanvas; Vertikal: Boolean);
-var
-  zeile, vater, mutter, partner, haupt, hoehe: Integer;
-  anzahlPartner, rangPartner, vorgaenger, letzterPartner: array of Integer;
-
-  function Gueltig(AZeile: Integer): Boolean;
-  begin
-    Result := (AZeile > 0) and (AZeile < gIntWert1315) and
-      (gChartRasterB[AZeile][3] > 0);
-  end;
-
-  procedure Linie(X1, Y1, X2, Y2: Integer);
-  begin
-    ACanvas.MoveTo(Round(X1 * gNumWert132), Round(Y1 * gNumWert132));
-    ACanvas.LineTo(Round(X2 * gNumWert132), Round(Y2 * gNumWert132));
-  end;
-
-  function VorherigerPartner(APartner: Integer): Integer;
-  begin
-    Result := vorgaenger[APartner];
-  end;
-
-  function Partnerspur(APartner: Integer): Integer;
-  var
-    haupt, abstand: Integer;
-  begin
-    haupt := gChartRasterB[APartner][10];
-    { Earlier branches leave on the outside of later partnership lines. }
-    if Vertikal then
-    begin
-      abstand := Min((anzahlPartner[haupt] - rangPartner[APartner] - 1) * 4,
-        Max(0, hoehe div 2 - 4));
-      Result := gChartRasterB[APartner][1] + hoehe div 2 + abstand;
-    end
-    else
-    begin
-      abstand := Min((anzahlPartner[haupt] - rangPartner[APartner] - 1) * 4,
-        Max(0, gIntWert1311 div 2 - 4));
-      Result := gChartRasterB[APartner][0] + gIntWert1311 div 2 + abstand;
-    end;
-  end;
-
-  procedure Paarlinie(AHaupt, APartner: Integer);
-  var
-    vorher, aktuell, spur: Integer;
-  begin
-    spur := Partnerspur(APartner);
-    aktuell := APartner;
-    while aktuell <> AHaupt do
-    begin
-      vorher := VorherigerPartner(aktuell);
-      if not Gueltig(vorher) or (vorher >= aktuell) then Break;
-      if Vertikal then
-        Linie(gChartRasterB[vorher][0] + gIntWert1311, spur,
-          gChartRasterB[aktuell][0], spur)
-      else
-        Linie(spur, gChartRasterB[vorher][1] + hoehe,
-          spur, gChartRasterB[aktuell][1]);
-      aktuell := vorher;
-    end;
-  end;
-
-  procedure Kindlinie(AElter, AKind, APaar: Integer);
-  var
-    x1, y1, x2, y2, achse: Integer;
-  begin
-    if Vertikal then
-    begin
-      if APaar > 0 then
-      begin
-        x1 := (gChartRasterB[VorherigerPartner(APaar)][0] +
-          gIntWert1311 + gChartRasterB[APaar][0]) div 2;
-        y1 := Partnerspur(APaar);
-      end
-      else
-      begin
-        x1 := gChartRasterB[AElter][0] + gIntWert1311 div 2;
-        y1 := gChartRasterB[AElter][1] + hoehe;
-      end;
-      x2 := gChartRasterB[AKind][0] + gIntWert1311 div 2;
-      y2 := gChartRasterB[AKind][1];
-      achse := (gChartRasterB[AKind][1] -
-        gChartYAbstand div 2);
-      Linie(x1, y1, x1, achse);
-      Linie(x1, achse, x2, achse);
-      Linie(x2, achse, x2, y2);
-    end
-    else
-    begin
-      if APaar > 0 then
-      begin
-        x1 := Partnerspur(APaar);
-        y1 := (gChartRasterB[VorherigerPartner(APaar)][1] +
-          hoehe + gChartRasterB[APaar][1]) div 2;
-      end
-      else
-      begin
-        x1 := gChartRasterB[AElter][0] + gIntWert1311;
-        y1 := gChartRasterB[AElter][1] + hoehe div 2;
-      end;
-      x2 := gChartRasterB[AKind][0];
-      y2 := gChartRasterB[AKind][1] + hoehe div 2;
-      achse := gChartRasterB[AKind][0] - gChartXAbstand div 2;
-      Linie(x1, y1, achse, y1);
-      Linie(achse, y1, achse, y2);
-      Linie(achse, y2, x2, y2);
-    end;
-  end;
-
-begin
-  hoehe := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316;
-  ACanvas.Pen.Color := clBlack;
-  SetLength(anzahlPartner, gIntWert1315);
-  SetLength(rangPartner, gIntWert1315);
-  SetLength(vorgaenger, gIntWert1315);
-  SetLength(letzterPartner, gIntWert1315);
-  for zeile := 1 to gIntWert1315 - 1 do
-  begin
-    haupt := gChartRasterB[zeile][10];
-    if (gChartRasterB[zeile][11] > 0) and Gueltig(haupt) and
-       (gChartRasterB[haupt][5] = gChartRasterB[zeile][5]) then
-    begin
-      vorgaenger[zeile] := letzterPartner[haupt];
-      if vorgaenger[zeile] = 0 then vorgaenger[zeile] := haupt;
-      rangPartner[zeile] := anzahlPartner[haupt];
-      Inc(anzahlPartner[haupt]);
-      letzterPartner[haupt] := zeile;
-    end;
-  end;
-  for zeile := 1 to gIntWert1315 - 1 do
-  begin
-    haupt := gChartRasterB[zeile][10];
-    if (gChartRasterB[zeile][11] > 0) and Gueltig(haupt) and
-       (gChartRasterB[haupt][5] = gChartRasterB[zeile][5]) then
-      Paarlinie(haupt, zeile);
-  end;
-  for zeile := 1 to gIntWert1315 - 1 do
-  begin
-    vater := gChartRasterB[zeile][7];
-    mutter := gChartRasterB[zeile][8];
-    if not Gueltig(vater) then vater := 0;
-    if not Gueltig(mutter) then mutter := 0;
-    partner := 0;
-    if (vater > 0) and (mutter > 0) then
-    begin
-      if (gChartRasterB[vater][11] > 0) and
-         (gChartRasterB[vater][10] = mutter) then
-        partner := vater
-      else if (gChartRasterB[mutter][11] > 0) and
-              (gChartRasterB[mutter][10] = vater) then
-        partner := mutter;
-    end;
-    if partner > 0 then
-      Kindlinie(0, zeile, partner)
-    else
-    begin
-      if vater > 0 then Kindlinie(vater, zeile, 0);
-      if (mutter > 0) and (mutter <> vater) then Kindlinie(mutter, zeile, 0);
-    end;
-  end;
-end;
-
 procedure TForm13.nz1(ACanvas: TCanvas); //0056D6B4
 { Draws the "Nachfahren" chart variant 1 from the grid-B working copy.
   Listing: esi = $197665C = gChartRasterB[1]; every  [esi + 408*zeile + X]
@@ -621,7 +459,9 @@ begin
     Round(gNumWert132 * 5) - gIntWert1320, schonVerarbeitet);
   gIntWert138 := 0;                                               //0056DA31-33
   gIntWert136 := 0;                                               //0056DA38-3A
-  ZeichneNachfahrenVerbindungen(ACanvas, False);
+  ZeichneNachfahrenVerbindungen(ACanvas, gChartRasterB, gIntWert1315,
+    gIntWert1311, gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316,
+    gChartXAbstand, gChartYAbstand, gNumWert132, False);
   { Extrema, boxes, person text, 20 names, photo. }
   zeile := 1;                                                         //0056DF12
   while gChartRasterB[zeile][2] > 0 do begin                          //0056DF17-E9AB loop
@@ -793,7 +633,9 @@ begin
     Round(gNumWert132 * 5) - gIntWert1320, schonVerarbeitet);
   gIntWert138 := 0;                                               //0056EE8D-8F
   gIntWert136 := 0;                                               //0056EE94-96
-  ZeichneNachfahrenVerbindungen(ACanvas, True);
+  ZeichneNachfahrenVerbindungen(ACanvas, gChartRasterB, gIntWert1315,
+    gIntWert1311, gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316,
+    gChartXAbstand, gChartYAbstand, gNumWert132, True);
   { Extrema, boxes, person text, 20 names, photo. }
   zeile := 1;                                                         //0056F0E3
   ACanvas.Pen.Color := 0;                                           //0056F0E8-F0

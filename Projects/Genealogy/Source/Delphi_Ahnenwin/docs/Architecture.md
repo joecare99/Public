@@ -24,6 +24,9 @@ Der Zeilenumbruch ist als Modellfunktion mit injizierter Textmessung
 ausgefuehrt; ein Canvas-Adapter misst fuer die jeweilige Ausgabe. Zu
 schmale Breiten laufen nicht mehr endlos, und nur vorhandene Textslots
 werden beschrieben.
+Die Nachfahren-Verbindungslinien berechnet
+`Models\AHNVerwandtschaftsLinien.pas` ohne Zeichenflaeche; ein Canvas-Adapter
+in `Dienste` setzt die Linien auf der jeweiligen Ausgabe um.
 
 Beim Verlassen des Ehe-Tabs wird das Dataset der Frame-DataSource gespeichert;
 Post-Fehler werden nicht unterdrueckt. Bei regulaerer BDE-Bindung werden
