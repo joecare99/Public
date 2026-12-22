@@ -124,8 +124,9 @@ Die Adoptionsauswahl trennt Dataset-Lesen und -Schreiben
 Bewertungsfunktion ueber `AHNAdoptionVertrag`; Feldreferenzen gelten nur fuer
 den jeweiligen Ladevorgang, da das Ziel-ClientDataSet neu erstellt wird.
 Der Scan uebergibt nur Beziehungen bekannter Elternteile an das Modell, um
-nicht die gesamte Ehetabelle im Speicher vorzuhalten. Anzeigetexte stehen
-getrennt in `AHNAdoptionUIStrings`.
+nicht die gesamte Ehetabelle im Speicher vorzuhalten. Der Host uebergibt die
+Aufbereitung der Kandidatenanzeige aus `AHNAdoptionAnzeige`; ihre Texte
+stehen in `AHNAdoptionUIStrings`, die der Datenzugriff nicht mehr benoetigt.
 
 Der `FindField`-Zugriff ermittelt das Kommentarfeld; einer der fuenf
 indizierten Zugriffe gehoert zur generischen Snapshot-Feldschleife. Die vier

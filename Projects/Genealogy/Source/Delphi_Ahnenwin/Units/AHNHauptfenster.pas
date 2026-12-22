@@ -761,7 +761,8 @@ uses
   AHNSpitzbasisVertrag, AHNSpitzbasisDruckKomposition, AHNListenText, AHNExcelExport, AHNFamilienblattHTML, AHNFamilienblattVertrag,
   AHNGeschachtelteNachfahrenKomposition,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
-    AHNFokoFeldauswahl, AHNFrameGrafik, AHNAdoptionKandidaten;
+    AHNFokoFeldauswahl, AHNFrameGrafik, AHNAdoptionKandidaten,
+    AHNAdoptionAnzeige;
 {$R ..\Forms\Hauptfenster.DFM}
 
 { The method bodies of this unit are reconstructed from the IDR
@@ -1635,7 +1636,7 @@ begin
     try
       DataModule2.LadeAdoptiveltern(FAdoptionszustand.Person,
         BearbeitenFrame.chkAdoptionZeitfilter.Checked, True,
-        BerechneAdoptionKandidaten);
+        BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
     except
       AdoptionAbbrechen;
       raise;
@@ -1649,7 +1650,7 @@ procedure TForm1.AdoptivelternAnzeigen(const AArt: string);
 begin
   DataModule2.LadeAdoptiveltern(FAdoptionszustand.Person,
     BearbeitenFrame.chkAdoptionZeitfilter.Checked, False,
-    BerechneAdoptionKandidaten);
+    BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
   if AArt = 'V' then
     BearbeitenFrame.lblWert81.Caption := 'Adoptiv-Vater';
   if AArt = 'M' then

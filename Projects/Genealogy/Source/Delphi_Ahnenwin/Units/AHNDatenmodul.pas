@@ -1086,7 +1086,8 @@ type
     procedure StellePersonNachIDAktualisierungWieder(ANummer: Integer);
     procedure LadeAdoptiveltern(APerson: Integer;
       AZeitfilter, AAuswahlBehalten: Boolean;
-      ABerechnen: TAdoptionKandidatenBerechnen);
+      ABerechnen: TAdoptionKandidatenBerechnen;
+      AFormatieren: TAdoptionKandidatFormatieren);
     procedure BereitePersonentabelleVor;
     procedure OeffnePersonentabelle;
     procedure InitialisierePersonentabelle(var ANaechsteNummer: Integer);
@@ -5529,7 +5530,8 @@ end;
 
 procedure TDataModule2.LadeAdoptiveltern(APerson: Integer;
   AZeitfilter, AAuswahlBehalten: Boolean;
-  ABerechnen: TAdoptionKandidatenBerechnen);
+  ABerechnen: TAdoptionKandidatenBerechnen;
+  AFormatieren: TAdoptionKandidatFormatieren);
 var
   Ehen: TQuery;
   Auswahl: Integer;
@@ -5552,7 +5554,7 @@ begin
     dscAdoptiveltern.DataSet := nil;
     BaueAdoptionKandidaten(qryAdoptiveltern, Ehen, cdsAdoptiveltern,
       APerson, tblPersonenVater.AsInteger, tblPersonenMutter.AsInteger,
-      tblPersonenTaufpat.AsString, AZeitfilter, ABerechnen);
+      tblPersonenTaufpat.AsString, AZeitfilter, ABerechnen, AFormatieren);
   finally
     Ehen.Free;
     qryAdoptiveltern.Close;

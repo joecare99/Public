@@ -10,7 +10,7 @@ uses
   AHNDatenmodul, AHNGlobals, AHNPersonenNummern, AHNBearbeiten, AHNDetails, AHNEhe, AHNAdresse,
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
   AHNVirtuelleFelder, AHNWinModel, AHNEheSignale, AHNEheDaten, AHNPersonenDaten,
-  AHNAdoptionDatenzugriff, AHNAdoptionVertrag,
+  AHNAdoptionDatenzugriff, AHNAdoptionVertrag, AHNAdoptionAnzeige,
   AHNFamilienVerknuepfungVertrag;
 
 type
@@ -1228,6 +1228,13 @@ begin
   Result[0].Reihenfolge := 0;
 end;
 
+procedure ProbeAdoptionAnzeige(const AKandidat: TAdoptionsKandidat;
+  out APerson, ABeziehung: string);
+begin
+  APerson := 'Test ' + IntToStr(AKandidat.Person.Nummer);
+  ABeziehung := 'Testbeziehung';
+end;
+
 procedure TPersonenTabsHostTests.TestAdoptionKandidatenReihenfolge;
 var
   Personen, Ehen, Ziel: TClientDataSet;
@@ -1291,7 +1298,8 @@ begin
     Ehen.FieldByName('Epnum').AsInteger := 9;
     Ehen.Post;
     BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2,
-      'Gina Pate; Eva Doppelt', True, BerechneAdoptionKandidaten);
+      'Gina Pate; Eva Doppelt', True, BerechneAdoptionKandidaten,
+      FormatiereAdoptionKandidat);
     CheckEquals(8, Ziel.RecordCount);
     Ziel.First;
     CheckEquals(4, Ziel.FieldByName('Nummer').AsInteger);
@@ -1312,14 +1320,18 @@ begin
     Check(Ziel.Locate('Nummer', 2, []), 'Biologische Eltern bleiben waehlbar');
     CheckEquals('', Ziel.FieldByName('Beziehung').AsString);
     BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Probe', True,
-      ProbeAdoptionKandidaten);
+      ProbeAdoptionKandidaten, FormatiereAdoptionKandidat);
     CheckEquals(1, Ziel.RecordCount);
     CheckEquals(7, Ziel.FieldByName('Nummer').AsInteger);
     CheckEquals('Andere Ada * 1900, + 1970',
       Ziel.FieldByName('Person').AsString);
     CheckEquals('Pate (Name)', Ziel.FieldByName('Beziehung').AsString);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Probe', True,
+      ProbeAdoptionKandidaten, ProbeAdoptionAnzeige);
+    CheckEquals('Test 7', Ziel.FieldByName('Person').AsString);
+    CheckEquals('Testbeziehung', Ziel.FieldByName('Beziehung').AsString);
     BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 0, 0, 'Pate, Gina', True,
-      BerechneAdoptionKandidaten);
+      BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
     Check(Ziel.Locate('Nummer', 6, []));
     CheckEquals('Pate (Name)', Ziel.FieldByName('Beziehung').AsString);
     Check(Ziel.Locate('Nummer', 4, []));
@@ -1334,7 +1346,7 @@ begin
     Jahre(9, '', 'ca');
     Jahre(2, '2020', '1900');
     BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', True,
-      BerechneAdoptionKandidaten);
+      BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
     CheckEquals(6, Ziel.RecordCount);
     Check(not Ziel.Locate('Nummer', 4, []), 'Partner erst nach dem Zeitraum geboren');
     Check(not Ziel.Locate('Nummer', 5, []), 'Tante vor dem Zeitraum verstorben');
@@ -1344,7 +1356,7 @@ begin
     Check(Ziel.Locate('Nummer', 9, []), 'Unklares Sterbejahr bleibt waehlbar');
     Check(Ziel.Locate('Nummer', 2, []), 'Widerspruechliche Jahre bleiben waehlbar');
     BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', False,
-      BerechneAdoptionKandidaten);
+      BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
     CheckEquals(8, Ziel.RecordCount, 'Ohne Filter sind alle anderen Personen waehlbar');
     Ziel.First;
     CheckEquals(4, Ziel.FieldByName('Nummer').AsInteger);
@@ -1355,12 +1367,12 @@ begin
     Check(not Ziel.Locate('Nummer', 1, []), 'Selbstzuordnung bleibt ausgeschlossen');
     Jahre(1, 'v198', '');
     BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, '', True,
-      BerechneAdoptionKandidaten);
+      BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
     CheckEquals(8, Ziel.RecordCount, 'Unbekanntes Geburtsjahr filtert nicht');
     Personen.EmptyDataSet;
     Ehen.EmptyDataSet;
     BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, '', True,
-      BerechneAdoptionKandidaten);
+      BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
     CheckEquals(0, Ziel.RecordCount);
     Check(Ziel.Active);
   finally

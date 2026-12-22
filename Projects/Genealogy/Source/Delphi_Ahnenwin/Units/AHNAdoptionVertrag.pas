@@ -23,6 +23,8 @@ type
   TAdoptionKandidatenBerechnen = function(const APersonen: TAdoptionsPersonen;
     const AEhen: TAdoptionsEhen; APerson, AVater, AMutter: Integer;
     const APaten: string; AZeitfilter: Boolean): TAdoptionsKandidaten;
+  TAdoptionKandidatFormatieren = procedure(const AKandidat: TAdoptionsKandidat;
+    out APerson, ABeziehung: string);
 
 implementation
 

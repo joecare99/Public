@@ -7,16 +7,16 @@ uses DB, DBClient, AHNAdoptionVertrag;
 procedure BaueAdoptionKandidaten(APersonen, AEhen: TDataSet;
   AZiel: TClientDataSet; APerson, AVater, AMutter: Integer;
   const APaten: string; AZeitfilter: Boolean;
-  ABerechnen: TAdoptionKandidatenBerechnen);
+  ABerechnen: TAdoptionKandidatenBerechnen;
+  AFormatieren: TAdoptionKandidatFormatieren);
 
 implementation
-
-uses SysUtils, AHNAdoptionUIStrings;
 
 procedure BaueAdoptionKandidaten(APersonen, AEhen: TDataSet;
   AZiel: TClientDataSet; APerson, AVater, AMutter: Integer;
   const APaten: string; AZeitfilter: Boolean;
-  ABerechnen: TAdoptionKandidatenBerechnen);
+  ABerechnen: TAdoptionKandidatenBerechnen;
+  AFormatieren: TAdoptionKandidatFormatieren);
 var
   Personen: TAdoptionsPersonen;
   Ehen: TAdoptionsEhen;
@@ -113,17 +113,7 @@ begin
   end;
   for I := 0 to High(Kandidaten) do
   begin
-    case Kandidaten[I].Beziehung of
-      abPartner: Beziehung := AdoptionPartner;
-      abElterngeschwister: Beziehung := AdoptionElterngeschwister;
-      abPate: Beziehung := AdoptionPate;
-    else
-      Beziehung := '';
-    end;
-    Anzeige := Trim(Kandidaten[I].Person.Name + ' ' +
-      Kandidaten[I].Person.Vornamen) + AdoptionGeburtszeichen +
-      Kandidaten[I].Person.Gebjahr + AdoptionSterbezeichen +
-      Kandidaten[I].Person.Stjahr;
+    AFormatieren(Kandidaten[I], Anzeige, Beziehung);
     AZiel.Append;
     ZielNummer.AsInteger := Kandidaten[I].Person.Nummer;
     ZielPerson.AsString := Anzeige;
