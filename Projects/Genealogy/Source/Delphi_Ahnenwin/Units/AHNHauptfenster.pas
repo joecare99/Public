@@ -6925,7 +6925,8 @@ begin
   cat1 := '"' + szelle2 + ' ' + szelle1 + '"';
   BearbeitenFrame.grdListe.Cells[1, 0] := cat1;
   BearbeitenFrame.grdListe.RowCount := 2;
-  DataModule2.DurchlaufePartnersuche(szelle1, szelle2, ZeigePartnerSuchtreffer);
+  DataModule2.DurchlaufePartnersuche(szelle1, szelle2, ZeigePartnerSuchtreffer,
+    PartnersucheMann, PartnersucheVorname);
   if (Trim(szelle1) <> '') and (Trim(szelle2) <> '') then
   begin
     BearbeitenFrame.grdListe.Show;

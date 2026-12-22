@@ -137,7 +137,8 @@ zu untersuchen.
 Der Personenentwurf wird durch das ViewModel aus der vorhandenen Stringliste
 in `TPersonenEntwurfDaten` ueberfuehrt und typisiert an das Datenmodul
 uebergeben. Auch der Ergebnis-Record und Callback der Partnersuche liegen in
-`AHNPersonenDaten` statt im Anwendungsmodell. Dasselbe gilt fuer die vom
+`AHNPersonenDaten` statt im Anwendungsmodell; ihre Suchregeln werden dem
+Datenlauf vom Host uebergeben. Dasselbe gilt fuer die vom
 Datenmodul gelesenen Eltern-, Kinder- und Verbindungsdatensaetze; deren
 Aufbereitung bleibt im Modell beziehungsweise ViewModel. Fuer die konkreten
 Ehequellen und Spiegelwerte nutzen Datenmodul und Aufrufer die unabhaengige

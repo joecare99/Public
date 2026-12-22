@@ -29,6 +29,9 @@ type
     Name, Vornamen, Gebjahr, Taufjahr, SaJahr, Verbindung, HJahr: string;
   end;
   TPartnersucheEmpfaenger = procedure(const ADaten: TPartnersucheDaten) of object;
+  TPartnersucheMannPruefen = function(const ASuche, AName,
+    AGeschlecht: string): Boolean;
+  TPartnersucheVornamePruefen = function(const ASuche, AVorname: string): Boolean;
 
   TElternPersonDaten = record
     Gefunden: Boolean;

@@ -401,6 +401,16 @@ begin
     Inc(AAnzahl, 100);
 end;
 
+function KeinPartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
+begin
+  Result := False;
+end;
+
+function KeinPartnersucheVorname(const ASuche, AVorname: string): Boolean;
+begin
+  Result := False;
+end;
+
 procedure TGoldenTests.TestGedcomPaarpruefung;
 var
   Daten: TDataModule2;
@@ -3982,7 +3992,8 @@ begin
       DataModule2.tblPersonen7.Post;
       nameEingefuegt := True;
       DataModule2.BereitePartnersucheVor;
-      DataModule2.DurchlaufePartnersuche('nachtest1', 'ann', partnerProbe.Empfangen);
+      DataModule2.DurchlaufePartnersuche('nachtest1', 'ann', partnerProbe.Empfangen,
+        PartnersucheMann, PartnersucheVorname);
       CheckEquals(1, partnerProbe.Anzahl, 'Partnersuche findet passenden Vornamen');
       CheckEquals(Basis + 6, partnerProbe.Letzte.Nummer);
       CheckEquals('NachTest6', partnerProbe.Letzte.Name);
@@ -3990,8 +4001,14 @@ begin
       CheckEquals('1880', partnerProbe.Letzte.Gebjahr);
       CheckEquals('Ehes', partnerProbe.Letzte.Verbindung);
       CheckEquals('1910', partnerProbe.Letzte.HJahr);
-      DataModule2.DurchlaufePartnersuche('nachtest1', 'fehlt', partnerProbe.Empfangen);
+      DataModule2.DurchlaufePartnersuche('nachtest1', 'fehlt', partnerProbe.Empfangen,
+        PartnersucheMann, PartnersucheVorname);
       CheckEquals(1, partnerProbe.Anzahl, 'Unpassender Vorname erzeugt keinen Treffer');
+      DataModule2.DurchlaufePartnersuche('nachtest1', 'ann', partnerProbe.Empfangen,
+        KeinPartnersucheMann, PartnersucheVorname);
+      DataModule2.DurchlaufePartnersuche('nachtest1', 'ann', partnerProbe.Empfangen,
+        PartnersucheMann, KeinPartnersucheVorname);
+      CheckEquals(1, partnerProbe.Anzahl, 'Die uebergebenen Suchregeln entscheiden');
       DataModule2.SchliessePartnersucheAb(Basis + 1);
       Check(DataModule2.tblEhen3.MasterSource = nil, 'Partnersuche loest Masterbindung');
       CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger,

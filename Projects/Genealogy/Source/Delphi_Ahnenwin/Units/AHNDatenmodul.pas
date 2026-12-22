@@ -907,7 +907,9 @@ type
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
-      AEmpfaenger: TPartnersucheEmpfaenger);
+      AEmpfaenger: TPartnersucheEmpfaenger;
+      AMannPruefen: TPartnersucheMannPruefen;
+      AVornamePruefen: TPartnersucheVornamePruefen);
     procedure SchliessePartnersucheAb(ANummer: Integer);
     procedure LoeschePersonMitBeziehungen(ANummer: Integer;
       const AGeschlecht: string);
@@ -4266,21 +4268,23 @@ begin
 end;
 
 procedure TDataModule2.DurchlaufePartnersuche(const AName, AVorname: string;
-  AEmpfaenger: TPartnersucheEmpfaenger);
+  AEmpfaenger: TPartnersucheEmpfaenger;
+  AMannPruefen: TPartnersucheMannPruefen;
+  AVornamePruefen: TPartnersucheVornamePruefen);
 var
   Daten: TPartnersucheDaten;
 begin
   tblPersonen6.First;
   while not tblPersonen6.Eof do
   begin
-    if TAHNWinModel.PasstPartnersucheMann(AName, tblPersonen6Name.AsString,
+    if AMannPruefen(AName, tblPersonen6Name.AsString,
       tblPersonen6Geschlecht.AsString) and (tblEhen3.RecordCount > 0) then
     begin
       tblEhen3.First;
       while not tblEhen3.Eof do
       begin
         tblPersonen7.FindKey([tblEhen3Epnum.AsInteger]);
-        if TAHNWinModel.PasstPartnersucheVorname(AVorname,
+        if AVornamePruefen(AVorname,
           tblPersonen7Vornamen.AsString) then
         begin
           Daten.Nummer := tblPersonen7Nummer.AsInteger;

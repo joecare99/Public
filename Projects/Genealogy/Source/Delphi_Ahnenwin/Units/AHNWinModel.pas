@@ -326,6 +326,8 @@ type
   end;
 
 function StandardPlausibilitaetsRegeln: TPlausibilitaetsRegeln;
+function PartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
+function PartnersucheVorname(const ASuche, AVorname: string): Boolean;
 
 implementation
 
@@ -450,12 +452,22 @@ end;
 class function TAHNWinModel.PasstPartnersucheMann(const ASuche, AName,
   AGeschlecht: string): Boolean;
 begin
+  Result := PartnersucheMann(ASuche, AName, AGeschlecht);
+end;
+
+function PartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
+begin
   Result := (Pos(UpperCase(ASuche), UpperCase(AName)) > 0) and
     (AGeschlecht = 'M');
 end;
 
 class function TAHNWinModel.PasstPartnersucheVorname(const ASuche,
   AVorname: string): Boolean;
+begin
+  Result := PartnersucheVorname(ASuche, AVorname);
+end;
+
+function PartnersucheVorname(const ASuche, AVorname: string): Boolean;
 begin
   Result := Pos(UpperCase(ASuche), UpperCase(AVorname)) > 0;
 end;
