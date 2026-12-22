@@ -88,7 +88,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -850,57 +850,6 @@ var
   spaltenWert, colx, ardy, rowMark, hauptZeile: Integer;
   chain, nextChain, markers: AnsiString;
   textHilf, textHilf2: AnsiString;
-  kindNummerText: AnsiString;
-
-  procedure DirekteKinderHinzufuegen(AParentNummer: Integer;
-    var AChain: AnsiString);
-  var
-    geschlecht, kinderIndex: AnsiString;
-    kindNummer: Integer;
-  begin
-    { The original follows children inside each MRG partner block. Preserve
-      that path, but also collect the direct father/mother foreign-key links:
-      a person can have recorded children without a corresponding MRG row. }
-    DataModule2.tblPersonen7.IndexName := '';
-    if not DataModule2.tblPersonen7.FindKey([AParentNummer]) then
-      Exit;
-    geschlecht := UpperCase(DataModule2.tblPersonen7Geschlecht.AsString);
-    if geschlecht = 'M' then
-      kinderIndex := 'vat'
-    else if geschlecht = 'W' then
-      kinderIndex := 'mut'
-    else
-      Exit;
-
-    DataModule2.tblPersonen7.IndexName := kinderIndex;
-    if not DataModule2.tblPersonen7.FindKey([AParentNummer]) then
-    begin
-      DataModule2.tblPersonen7.IndexName := '';
-      Exit;
-    end;
-    while not DataModule2.tblPersonen7.Eof do
-    begin
-      if (geschlecht = 'M') and
-         (DataModule2.tblPersonen7Vater.AsInteger <> AParentNummer) then
-        Break;
-      if (geschlecht = 'W') and
-         (DataModule2.tblPersonen7Mutter.AsInteger <> AParentNummer) then
-        Break;
-
-      kindNummer := DataModule2.tblPersonen7Nummer.AsInteger;
-      FormatiereGrafikNummer(kindNummer, kindNummerText);
-      if (kindNummer > 0) and (Pos(kindNummerText, AChain) = 0) then
-        AChain := AChain + kindNummerText;
-      DataModule2.tblPersonen7.Next;
-    end;
-    { Keep the table on the parent before the caller's spouse check and the
-      second BFS phase. The original spouse walk restored this cursor via a
-      VCL virtual that is absent from the recovered DMT, so an additional
-      child scan must restore explicitly as well. }
-    DataModule2.tblPersonen7.IndexName := '';
-    DataModule2.tblPersonen7.FindKey([AParentNummer]);
-  end;
-
 
 begin
   { 0056A970: Nachfahren-Ermittlung. Fills chart grid A and the x/y
@@ -1120,7 +1069,7 @@ begin
           end;  // while Table18
         end;    // FindKey([personenNummer])
         if gIntWert1310 < gIntWert132 then
-          DirekteKinderHinzufuegen(personenNummer, nextChain);
+          ErgaenzeDirekteGrafikkinder(DataModule2, personenNummer, nextChain);
         Inc(blockIndex);                                               //0056B44B
         Dec(zaehler);                                                    //0056B44E
       end;
@@ -1305,7 +1254,7 @@ begin
           end;  // while Table18
         end;    // FindKey([personenNummer])
         if gIntWert1310 < gIntWert132 then
-          DirekteKinderHinzufuegen(personenNummer, nextChain);
+          ErgaenzeDirekteGrafikkinder(DataModule2, personenNummer, nextChain);
         Inc(blockIndex);                                               //0056BE1B
         Dec(zaehler);                                                    //0056BE1E
       end;

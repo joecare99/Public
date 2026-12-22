@@ -71,7 +71,7 @@ uses
   Windows, Messages, SysUtils, Classes, Forms, Controls, ComCtrls, Dialogs, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, DBCtrls, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
   AHNListenParameter, AHNGedcomSchreiben, AHNGlobals,
-  AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNVerwandtschaftsTextDienst, AHNVerwandtschaftsPruefDienst, AHNNamensliste,
+  AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNVerwandtschaftsTextDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsKinderDienst, AHNNamensliste,
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML, AHNNamenstageVertrag,
@@ -8105,6 +8105,7 @@ var
   altCanvas: TCanvas;
   arbeitsnamen, manifestVorherGrafik, manifestNachGrafik: TStringList;
   grafikTexte: TStringList;
+  kinderKette: AnsiString;
   backupPfad, unterschied, pdfInhalt: string;
   tabellen: array of TTable;
   tabellenAktiv: array of Boolean;
@@ -8186,6 +8187,27 @@ begin
       'Halbgeschwister haben einen gemeinsamen Vorfahren');
     Check(not SindBlutsverwandt(DataModule2, Basis + 4, Basis + 8),
       'Personen ohne gemeinsamen Vorfahren');
+    kinderKette := '910004';
+    ErgaenzeDirekteGrafikkinder(DataModule2, Basis + 1, kinderKette);
+    CheckEquals(24, Length(kinderKette), 'Kinder werden nicht doppelt ergaenzt');
+    Check(Pos('910004', kinderKette) > 0);
+    Check(Pos('910005', kinderKette) > 0);
+    Check(Pos('910006', kinderKette) > 0);
+    Check(Pos('910010', kinderKette) > 0);
+    CheckEquals(Basis + 1, DataModule2.tblPersonen7Nummer.AsInteger,
+      'Personen-Cursor wird auf den Vater zurueckgesetzt');
+    CheckEquals('', DataModule2.tblPersonen7.IndexName);
+    kinderKette := '';
+    ErgaenzeDirekteGrafikkinder(DataModule2, Basis + 4, kinderKette);
+    CheckEquals(12, Length(kinderKette));
+    Check(Pos('910007', kinderKette) > 0);
+    Check(Pos('910009', kinderKette) > 0);
+    CheckEquals(Basis + 4, DataModule2.tblPersonen7Nummer.AsInteger,
+      'Personen-Cursor wird auf die Mutter zurueckgesetzt');
+    kinderKette := 'vorhanden';
+    ErgaenzeDirekteGrafikkinder(DataModule2, Basis + 6, kinderKette);
+    CheckEquals('vorhanden', string(kinderKette));
+    CheckEquals('', DataModule2.tblPersonen7.IndexName);
     Check(DataModule2.tblPersonen7.FindKey([Basis + 1]),
       'Grafiktext: Ausgangsperson gefunden');
     grafikTexte := TStringList.Create;
