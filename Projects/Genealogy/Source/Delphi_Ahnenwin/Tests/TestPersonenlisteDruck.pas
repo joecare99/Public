@@ -8,6 +8,13 @@ uses SysUtils, TestFramework, AHNPersonenlisteVertrag,
   AHNPersonenlisteDruckDienst, AHNPersonenlisteDruckVM;
 
 type
+  TEinzelpersonenWertProbe = class
+  public
+    Werte: array[TEinzelpersonenWert] of string;
+    Zugriffe: array[TEinzelpersonenWert] of Integer;
+    function Lesen(AWert: TEinzelpersonenWert): string;
+  end;
+
   TPersonenlistenDatenProbe = class(TInterfacedObject, IPersonenlistenDaten)
   public
     Ablauf: string;
@@ -63,7 +70,60 @@ type
     procedure KeineTrefferOeffnenKeinenBericht;
     procedure KeinePersonenStartenKeinenScan;
     procedure OptionenFormatierenBewahrtReihenfolgeUndLeerzeichen;
+    procedure EinzelpersonenFormatierungBevorzugtGeburtUndTod;
+    procedure EinzelpersonenFormatierungNutztErsatzdaten;
   end;
+
+function TEinzelpersonenWertProbe.Lesen(AWert: TEinzelpersonenWert): string;
+begin
+  Inc(Zugriffe[AWert]);
+  Result := Werte[AWert];
+end;
+
+procedure TPersonenlistenDruckTests.EinzelpersonenFormatierungBevorzugtGeburtUndTod;
+var
+  Probe: TEinzelpersonenWertProbe;
+begin
+  Probe := TEinzelpersonenWertProbe.Create;
+  try
+    Probe.Werte[epName] := 'Muster';
+    Probe.Werte[epVornamen] := 'Max';
+    Probe.Werte[epBeruf] := 'Beruf';
+    Probe.Werte[epGeburtstag] := '1';
+    Probe.Werte[epGeburtsmonat] := '2';
+    Probe.Werte[epGeburtsjahr] := '1900';
+    Probe.Werte[epGeburtsort] := 'Bonn';
+    Probe.Werte[epTaufjahr] := '1901';
+    Probe.Werte[epSterbetag] := '3';
+    Probe.Werte[epSterbemonat] := '4';
+    Probe.Werte[epSterbejahr] := '1980';
+    Probe.Werte[epSterbeort] := 'Koeln';
+    Probe.Werte[epBestattungsjahr] := '1981';
+    CheckEquals('MUSTER Max, Beruf  * 1.2.1900 Bonn3.4.1980 Koeln',
+      EinzelpersonenText(Probe.Lesen));
+    CheckEquals(0, Probe.Zugriffe[epTaufjahr]);
+    CheckEquals(0, Probe.Zugriffe[epBestattungsjahr]);
+    CheckEquals(2, Probe.Zugriffe[epGeburtsjahr]);
+  finally
+    Probe.Free;
+  end;
+end;
+
+procedure TPersonenlistenDruckTests.EinzelpersonenFormatierungNutztErsatzdaten;
+var
+  Probe: TEinzelpersonenWertProbe;
+begin
+  Probe := TEinzelpersonenWertProbe.Create;
+  try
+    Probe.Werte[epName] := 'Test';
+    CheckEquals('TEST ,  ', EinzelpersonenText(Probe.Lesen));
+    Probe.Werte[epTaufort] := 'Taufort';
+    Probe.Werte[epBestattungsort] := 'Friedhof';
+    CheckEquals('TEST ,   ~  Taufort Friedhof', EinzelpersonenText(Probe.Lesen));
+  finally
+    Probe.Free;
+  end;
+end;
 
 procedure TPersonenlistenDruckTests.OptionenFormatierenBewahrtReihenfolgeUndLeerzeichen;
 var

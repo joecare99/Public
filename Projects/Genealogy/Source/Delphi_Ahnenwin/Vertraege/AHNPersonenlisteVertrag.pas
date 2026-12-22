@@ -59,6 +59,13 @@ type
   TPersonenlistenOptionenFormatieren = function(
     const AWerte: TPersonenlistenOptionswerte;
     AOptionen: TPersonenlistenOptionen): string;
+  TEinzelpersonenWert = (epName, epVornamen, epBeruf, epGeburtsjahr,
+    epGeburtsort, epGeburtstag, epGeburtsmonat, epTaufjahr, epTaufort,
+    epTauftag, epTaufmonat, epSterbejahr, epSterbeort, epSterbetag,
+    epSterbemonat, epBestattungsjahr, epBestattungsort, epBestattungstag,
+    epBestattungsmonat);
+  TEinzelpersonenWertLesen = function(AWert: TEinzelpersonenWert): string of object;
+  TEinzelpersonenFormatieren = function(ALesen: TEinzelpersonenWertLesen): string;
 
   IPersonenlistenFortschritt = interface
     ['{44B2BA14-1A34-4C80-BE14-3A60DCCB2E91}']

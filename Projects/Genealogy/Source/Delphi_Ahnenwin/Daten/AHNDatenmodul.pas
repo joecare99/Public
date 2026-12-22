@@ -100,6 +100,7 @@ type
       var AZustand: TSpitzbasisTabellenZustand);
     function PersonenSnapshot(DataSet: TDataSet): string;
     function LeseFamilienblattPerson7: TFamilienblattAdoptivPerson;
+    function LeseEinzelpersonenWert(AWert: TEinzelpersonenWert): string;
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
@@ -1024,6 +1025,7 @@ type
       AOptionen: TPersonenlistenOptionen;
       const AFortschritt: IPersonenlistenFortschritt;
       AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+      AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
       out ARasterZeilen: TPersonenlistenRaster);
     procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
     function BerichtZeilenAnzahl: Integer;
@@ -9151,6 +9153,7 @@ procedure TDataModule2.ScannePersonenliste(
   AOptionen: TPersonenlistenOptionen;
   const AFortschritt: IPersonenlistenFortschritt;
   AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+  AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
   out ARasterZeilen: TPersonenlistenRaster);
 var
   laufNummer, personenAnzahl: Integer;
@@ -9189,42 +9192,6 @@ var
     ARasterZeilen[High(ARasterZeilen)].Nummer := ANummer;
   end;
 
-  function DatumUndOrte: string;
-  var
-    rohDatum, teilDatum: string;
-  begin
-    Result := '';
-    if (tblPersonen7Gebjahr.AsString <> '') or (tblPersonen7Gebort.AsString <> '') then
-    begin
-      rohDatum := tblPersonen7Gebtag.AsString + '.' + tblPersonen7Gebmonat.AsString + '.' +
-        tblPersonen7Gebjahr.AsString;
-      teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
-      Result := ' * ' + teilDatum + ' ' + tblPersonen7Gebort.AsString;
-    end
-    else if (tblPersonen7Taufjahr.AsString <> '') or (tblPersonen7Taufort.AsString <> '') then
-    begin
-      rohDatum := tblPersonen7Tauftag.AsString + '.' + tblPersonen7Taufmonat.AsString + '.' +
-        tblPersonen7Taufjahr.AsString;
-      teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
-      Result := ' ~ ' + teilDatum + ' ' + tblPersonen7Taufort.AsString;
-    end;
-
-    if (tblPersonen7Stjahr.AsString <> '') or (tblPersonen7Stort.AsString <> '') then
-    begin
-      rohDatum := tblPersonen7Sttag.AsString + '.' + tblPersonen7Stmonat.AsString + '.' +
-        tblPersonen7Stjahr.AsString;
-      teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
-      Result := Result + teilDatum + ' ' + tblPersonen7Stort.AsString;
-    end
-    else if (tblPersonen7Begjahr.AsString <> '') or (tblPersonen7Begort.AsString <> '') then
-    begin
-      rohDatum := tblPersonen7Begtag.AsString + '.' + tblPersonen7Begmonat.AsString + '.' +
-        tblPersonen7Begjahr.AsString;
-      teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
-      Result := Result + teilDatum + ' ' + tblPersonen7Begort.AsString;
-    end;
-  end;
-
   procedure FortschrittAktualisieren;
   begin
     if Assigned(AFortschritt) then
@@ -9236,6 +9203,9 @@ begin
   if (APersonenlistenArt = plaMehrfachEintraege) and
     not Assigned(AOptionenFormatieren) then
     raise Exception.Create('Die Personenlisten-Formatierung fehlt.');
+  if (APersonenlistenArt = plaEinzelpersonen) and
+    not Assigned(AEinzelpersonFormatieren) then
+    raise Exception.Create('Die Einzelpersonen-Formatierung fehlt.');
   SetLength(ARasterZeilen, 0);
   laufNummer := 1;
   text2 := '';
@@ -9266,9 +9236,8 @@ begin
           tblPersonen7.IndexName := '';
           tblPersonen7.FindKey([tblPersonenNummer.AsInteger]);
           if Trim(tblPersonen7Kistat.AsString) = '' then
-            FuegeRasterzeileHinzu(AHNHelpers.UmlautObercase(tblPersonen7Name.AsString) +
-              ' ' + tblPersonen7Vornamen.AsString + ', ' + tblPersonen7Beruf.AsString +
-              ' ' + DatumUndOrte, tblPersonen7Nummer.AsInteger);
+            FuegeRasterzeileHinzu(AEinzelpersonFormatieren(LeseEinzelpersonenWert),
+              tblPersonen7Nummer.AsInteger);
         end;
       finally
         tblPersonen.DisableControls;
@@ -9316,6 +9285,33 @@ begin
       end;
       tblPersonen.Next;
     end;
+  end;
+end;
+
+function TDataModule2.LeseEinzelpersonenWert(AWert: TEinzelpersonenWert): string;
+begin
+  case AWert of
+    epName: Result := tblPersonen7Name.AsString;
+    epVornamen: Result := tblPersonen7Vornamen.AsString;
+    epBeruf: Result := tblPersonen7Beruf.AsString;
+    epGeburtsjahr: Result := tblPersonen7Gebjahr.AsString;
+    epGeburtsort: Result := tblPersonen7Gebort.AsString;
+    epGeburtstag: Result := tblPersonen7Gebtag.AsString;
+    epGeburtsmonat: Result := tblPersonen7Gebmonat.AsString;
+    epTaufjahr: Result := tblPersonen7Taufjahr.AsString;
+    epTaufort: Result := tblPersonen7Taufort.AsString;
+    epTauftag: Result := tblPersonen7Tauftag.AsString;
+    epTaufmonat: Result := tblPersonen7Taufmonat.AsString;
+    epSterbejahr: Result := tblPersonen7Stjahr.AsString;
+    epSterbeort: Result := tblPersonen7Stort.AsString;
+    epSterbetag: Result := tblPersonen7Sttag.AsString;
+    epSterbemonat: Result := tblPersonen7Stmonat.AsString;
+    epBestattungsjahr: Result := tblPersonen7Begjahr.AsString;
+    epBestattungsort: Result := tblPersonen7Begort.AsString;
+    epBestattungstag: Result := tblPersonen7Begtag.AsString;
+    epBestattungsmonat: Result := tblPersonen7Begmonat.AsString;
+  else
+    Result := '';
   end;
 end;
 

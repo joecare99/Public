@@ -19,7 +19,9 @@ Fuer den Mehrfacheintraege-Scan liest das Datenmodul nur ausgewaehlte
 Personenfelder in einen Optionswerte-Vertrag und ruft die uebergebene
 Formatierung auf. Das Personenlisten-ViewModel formatiert die Werte; die
 Kennzeichen stehen getrennt als UI-Ressourcen. Duplikatvergleich und weitere
-Personenlisten-Darstellung verbleiben vorerst im Datenmodul.
+Mehrfacheintrags-Darstellung verbleiben vorerst im Datenmodul.
+Auch die Einzelpersonen-Zeile formatiert das ViewModel; ein lesender Callback
+liefert die Felder bei Bedarf und bewahrt so die bisherige bedingte Lesefolge.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,

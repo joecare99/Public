@@ -6,6 +6,7 @@ uses AHNPersonenlisteVertrag, AHNPersonenlisteDruckDienst;
 
 function PersonenlistenOptionenText(const AWerte: TPersonenlistenOptionswerte;
   AOptionen: TPersonenlistenOptionen): string;
+function EinzelpersonenText(ALesen: TEinzelpersonenWertLesen): string;
 
 type
   TPersonenlisteDruckViewModel = class
@@ -18,7 +19,44 @@ type
 
 implementation
 
-uses SysUtils, AHNPersonenlisteUIStrings;
+uses SysUtils, AHNPersonenlisteUIStrings, AHNHelpers;
+
+function EinzelpersonenText(ALesen: TEinzelpersonenWertLesen): string;
+var
+  Datum, Orte: string;
+begin
+  Result := UmlautObercase(ALesen(epName)) + ' ' + ALesen(epVornamen) +
+    ', ' + ALesen(epBeruf) + ' ';
+  Orte := '';
+  if (ALesen(epGeburtsjahr) <> '') or (ALesen(epGeburtsort) <> '') then
+  begin
+    Datum := ALesen(epGeburtstag) + '.' + ALesen(epGeburtsmonat) + '.' +
+      ALesen(epGeburtsjahr);
+    Orte := PersonenlisteGeburt + DatumNormalisiertUnit1(Datum) + ' ' +
+      ALesen(epGeburtsort);
+  end
+  else if (ALesen(epTaufjahr) <> '') or (ALesen(epTaufort) <> '') then
+  begin
+    Datum := ALesen(epTauftag) + '.' + ALesen(epTaufmonat) + '.' +
+      ALesen(epTaufjahr);
+    Orte := PersonenlisteTaufe + DatumNormalisiertUnit1(Datum) + ' ' +
+      ALesen(epTaufort);
+  end;
+  if (ALesen(epSterbejahr) <> '') or (ALesen(epSterbeort) <> '') then
+  begin
+    Datum := ALesen(epSterbetag) + '.' + ALesen(epSterbemonat) + '.' +
+      ALesen(epSterbejahr);
+    Orte := Orte + DatumNormalisiertUnit1(Datum) + ' ' + ALesen(epSterbeort);
+  end
+  else if (ALesen(epBestattungsjahr) <> '') or
+    (ALesen(epBestattungsort) <> '') then
+  begin
+    Datum := ALesen(epBestattungstag) + '.' + ALesen(epBestattungsmonat) + '.' +
+      ALesen(epBestattungsjahr);
+    Orte := Orte + DatumNormalisiertUnit1(Datum) + ' ' + ALesen(epBestattungsort);
+  end;
+  Result := Result + Orte;
+end;
 
 function PersonenlistenOptionenText(const AWerte: TPersonenlistenOptionswerte;
   AOptionen: TPersonenlistenOptionen): string;

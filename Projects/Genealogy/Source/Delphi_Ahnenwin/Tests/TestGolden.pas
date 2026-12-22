@@ -50,6 +50,7 @@ type
     procedure TestGedcomElternBeziehung;
     procedure TestGedcomExportJahresfilter;
     procedure TestGedcomPaaraufbau;
+    procedure TestEinzelpersonenScan;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -1554,7 +1555,7 @@ begin
     TestDaten.tblAusgabeZeilen.Open;
     TestDaten.tblPersonen.IndexName := 'namgeb';
     TestDaten.ScannePersonenliste(plaMehrfachEintraege,
-      [ploGeburtsjahr], nil, PersonenlistenOptionenText, Raster);
+      [ploGeburtsjahr], nil, PersonenlistenOptionenText, EinzelpersonenText, Raster);
     CheckEquals(2, TestDaten.tblAusgabeZeilen.RecordCount);
     TestDaten.tblAusgabeZeilen.First;
     CheckEquals('(11) MUSTERMANN Max * 1900',
@@ -1566,6 +1567,57 @@ begin
     FilterDienst.Free;
     Fortschritt.Free;
     TestDaten.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestEinzelpersonenScan;
+var
+  Daten: TDataModule2;
+  Ordner: string;
+  Raster: TPersonenlistenRaster;
+  Nummer: Integer;
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'einzelpersonen_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  Daten := TDataModule2.Create(nil);
+  try
+    Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    Daten.tblPersonen.EmptyTable;
+    Daten.tblEhen.EmptyTable;
+    Daten.tblPersonen.Open;
+    Daten.tblEhen.Open;
+    Daten.tblPersonen.Append;
+    Daten.tblPersonenNummer.AsInteger := 11;
+    Daten.tblPersonenName.AsString := 'Muster';
+    Daten.tblPersonenVornamen.AsString := 'Max';
+    Daten.tblPersonenBeruf.AsString := 'Beruf';
+    Daten.tblPersonenGeschlecht.AsString := 'M';
+    Daten.tblPersonenGebtag.AsString := '1';
+    Daten.tblPersonenGebmonat.AsString := '2';
+    Daten.tblPersonenGebjahr.AsString := '1900';
+    Daten.tblPersonenGebort.AsString := 'Bonn';
+    Daten.tblPersonenSttag.AsString := '3';
+    Daten.tblPersonenStmonat.AsString := '4';
+    Daten.tblPersonenStjahr.AsString := '1980';
+    Daten.tblPersonenStort.AsString := 'Koeln';
+    Daten.tblPersonen.Post;
+    Nummer := Daten.BereitePersonenlistenScanVor;
+    try
+      Daten.ScannePersonenliste(plaEinzelpersonen, [], nil,
+        PersonenlistenOptionenText, EinzelpersonenText, Raster);
+      CheckEquals(1, Length(Raster));
+      CheckEquals(11, Raster[0].Nummer);
+      CheckEquals('MUSTER Max, Beruf  * 1.2.1900 Bonn3.4.1980 Koeln',
+        Raster[0].Name);
+    finally
+      Daten.SchliessePersonenlistenScan(Nummer);
+    end;
+    CheckFalse(Daten.tblPersonen.ControlsDisabled);
+    CheckFalse(Daten.tblEhen.ControlsDisabled);
+    CheckEquals(11, Daten.tblPersonenNummer.AsInteger);
+  finally
+    Daten.Free;
   end;
 end;
 
