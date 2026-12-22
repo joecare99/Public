@@ -13,7 +13,8 @@ unit TestBild;
 interface
 
 uses
-  TestFramework, SysUtils, Classes, Windows, AHNBildService, AHNAnzeigeVM;
+  TestFramework, SysUtils, Classes, Windows, Graphics, JPEG,
+  AHNBildService, AHNAnzeigeVM;
 
 type
   TBildTests = class(TTestCase)
@@ -36,6 +37,8 @@ type
     procedure TestArchivName;
     procedure TestLoescheBild;
     procedure TestListeDateienOhneVerzeichniswechsel;
+    procedure TestBilderUebernehmen;
+    procedure TestEinzelBmpUebernehmen;
     procedure TestBildArtVorrangJpg;
     procedure TestBildArtNurBmp;
     procedure TestVmBildVorhanden;
@@ -208,6 +211,64 @@ begin
   finally
     Daten.Free;
     RemoveDir(Unterordner);
+  end;
+end;
+
+procedure TBildTests.TestBilderUebernehmen;
+var
+  Bitmap: TBitmap;
+  Jpg: TJPEGImage;
+  Text: TStringList;
+begin
+  Bitmap := TBitmap.Create;
+  Text := TStringList.Create;
+  Jpg := TJPEGImage.Create;
+  try
+    Bitmap.Width := 3;
+    Bitmap.Height := 2;
+    Bitmap.SaveToFile(FOrdner + 'foto.bmp');
+    Text.Text := 'kopiert';
+    Text.SaveToFile(FOrdner + 'original.JPG');
+    Text.SaveToFile(FOrdner + 'ignoriert.txt');
+    TBildService.UebernehmeBilder(FOrdner, FVerzeichnis);
+    Check(FileExists(FVerzeichnis + 'fotoba.jpg'));
+    Jpg.LoadFromFile(FVerzeichnis + 'fotoba.jpg');
+    CheckEquals(3, Jpg.Width);
+    CheckEquals(2, Jpg.Height);
+    Text.LoadFromFile(FVerzeichnis + 'original.jpg');
+    CheckEquals('kopiert', Trim(Text.Text));
+    CheckFalse(FileExists(FVerzeichnis + 'ignoriert.txt'));
+    TBildService.UebernehmeBilder(FOrdner, FOrdner);
+    Text.LoadFromFile(FOrdner + 'original.JPG');
+    CheckEquals('kopiert', Trim(Text.Text), 'Quelle und Ziel gleich');
+  finally
+    Jpg.Free;
+    Text.Free;
+    Bitmap.Free;
+    SysUtils.DeleteFile(FVerzeichnis + 'fotoba.jpg');
+    SysUtils.DeleteFile(FVerzeichnis + 'original.jpg');
+  end;
+end;
+
+procedure TBildTests.TestEinzelBmpUebernehmen;
+var
+  Bitmap: TBitmap;
+  Jpg: TJPEGImage;
+begin
+  Bitmap := TBitmap.Create;
+  Jpg := TJPEGImage.Create;
+  try
+    Bitmap.Width := 4;
+    Bitmap.Height := 3;
+    Bitmap.SaveToFile(FOrdner + 'ABC123.BMP');
+    TBildService.UebernehmeEinzelBmp(UpperCase(FOrdner + 'ABC123.BMP'), FOrdner);
+    Check(FileExists(FOrdner + '123.BMPjpg'), 'historischer Zielname');
+    Jpg.LoadFromFile(FOrdner + '123.BMPjpg');
+    CheckEquals(4, Jpg.Width);
+    CheckEquals(3, Jpg.Height);
+  finally
+    Jpg.Free;
+    Bitmap.Free;
   end;
 end;
 

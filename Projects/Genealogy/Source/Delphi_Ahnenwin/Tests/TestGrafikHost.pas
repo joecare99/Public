@@ -33,7 +33,7 @@ implementation
 uses
   Windows, Classes, SysUtils, Dialogs, StdCtrls, ExtCtrls, AHNDatenmodul, AHNHauptfenster, AHNGlobals,
   AHNBearbeiten, AHNBrowserOstern, AHNFamilienblattParameter, AHNFokoVergleichParameter,
-  AHNDruckvorschau, AHNSicherung, GoldenKontext;
+  AHNDruckvorschau, AHNSicherung, GoldenKontext, AHNHelpers;
 
 type
   TTestSpeicherDialog = class(TSaveDialog)
@@ -515,7 +515,7 @@ begin
       'Kind ohne zugeordnete Ehe der Eltern');
     DataModule2.tblPersonen2.IndexName := '';
     Check(DataModule2.tblPersonen2.FindKey([1]));
-    Form1.ucase(DataModule2.tblPersonen2Name.AsString, grossName);
+    grossName := UmlautObercase(DataModule2.tblPersonen2Name.AsString);
     kindName := string(grossName) + ' ' + DataModule2.tblPersonen2Vornamen.AsString;
     DataModule2.BereiteFamilienblattQuellenVor;
     DataModule2.tblEhen3.Close;
@@ -528,7 +528,7 @@ begin
     DruckvorschauForm.Hide;
 
     Check(DataModule2.tblPersonen2.FindKey([2]), 'Testpartner vorhanden');
-    Form1.ucase(DataModule2.tblPersonen2Name.AsString, grossName);
+    grossName := UmlautObercase(DataModule2.tblPersonen2Name.AsString);
     partnerName := string(grossName) + ' ' + DataModule2.tblPersonen2Vornamen.AsString;
     DataModule2.tblEhen3.Open;
     DataModule2.tblEhen3.Append;
@@ -903,7 +903,7 @@ begin
   SetLength(alteSprungnummern, Form1.BearbeitenFrame.grdKinder.RowCount);
   for I := 0 to High(alteZellen) do
   begin
-    Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, nummer);
+    Form1.KinderZustand.Sprungdaten.Nummer(I, nummer);
     alteSprungnummern[I] := nummer;
     SetLength(alteZellen[I], Form1.BearbeitenFrame.grdKinder.ColCount);
     for J := 0 to High(alteZellen[I]) do
@@ -924,13 +924,13 @@ begin
     for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
       for J := 0 to Form1.BearbeitenFrame.grdKinder.ColCount - 1 do
         Form1.BearbeitenFrame.grdKinder.Cells[J, I] := '';
-    Form1.BearbeitenFrame.KinderSprungdaten.Leeren;
-    Form1.BearbeitenFrame.KinderSprungdaten.Setze(0, 1);
+    Form1.KinderZustand.Sprungdaten.Leeren;
+    Form1.KinderZustand.Sprungdaten.Setze(0, 1);
     Form1.BearbeitenFrame.grdKinder.Cells[1, 0] := 'falsche Anzeige';
     DataModule2.tblPersonen6.Open;
     DataModule2.tblPersonen6.IndexName := '';
     Check(DataModule2.tblPersonen6.FindKey([1]), 'Testkind vorhanden');
-    Form1.ucase(DataModule2.tblPersonen6Name.AsString, grossName);
+    grossName := UmlautObercase(DataModule2.tblPersonen6Name.AsString);
     kindName := string(grossName) + ' ' + DataModule2.tblPersonen6Vornamen.AsString;
 
     ErzeugeHtml;
@@ -951,9 +951,9 @@ begin
       if Form17.Components[I] is TCheckBox then
         TCheckBox(Form17.Components[I]).Checked := alteOptionen[I];
     Form1.BearbeitenFrame.grdKinder.RowCount := alteZeilenzahl;
-    Form1.BearbeitenFrame.KinderSprungdaten.Leeren;
+    Form1.KinderZustand.Sprungdaten.Leeren;
     for I := 0 to High(alteSprungnummern) do
-      Form1.BearbeitenFrame.KinderSprungdaten.Setze(I, alteSprungnummern[I]);
+      Form1.KinderZustand.Sprungdaten.Setze(I, alteSprungnummern[I]);
     for I := 0 to High(alteZellen) do
       for J := 0 to High(alteZellen[I]) do
         Form1.BearbeitenFrame.grdKinder.Cells[J, I] := alteZellen[I][J];
@@ -1025,7 +1025,7 @@ begin
     end;
     Check(personNr > 0, 'Fixture benoetigt eine aufloesbare Partnerschaft');
     if personNr = 0 then Exit;
-    Form1.ucase(DataModule2.tblPersonen7Name.AsString, grossName);
+    grossName := UmlautObercase(DataModule2.tblPersonen7Name.AsString);
     partnerName := string(grossName) + ' ' +
       DataModule2.tblPersonen7Vornamen.AsString;
     Check(partnerNr > 0);

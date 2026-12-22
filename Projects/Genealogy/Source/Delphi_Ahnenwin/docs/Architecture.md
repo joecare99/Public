@@ -2,6 +2,300 @@
 
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
+Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
+das Datenmodul fuehrt nur den uebergebenen Speicherauftrag aus. Die vier
+historischen Verbindungswerte stehen gemeinsam im Vertrag `AHNEheDaten`,
+da sie auch persistent und beim Import verwendet werden. Die beiden
+Teilstringregeln bleiben gross-/kleinschreibungsabhaengig und werden weiterhin
+nacheinander auf dem jeweils aktuellen Feldwert ausgefuehrt. Ein Treffer
+loest auch bei bereits kanonischem Wert `Edit` und `Post` aus, ein Nichttreffer
+beendet keinen offenen Edit.
+
+Der Vorfahren-Doppelverweis wird im Anzeige-ViewModel formatiert; sein
+Textpraefix liegt in `AHNVorfahrenUIStrings`. Das Datenmodul schreibt nur
+noch den uebergebenen Text in die zwei Ausgabefelder.
+Die Entscheidung zur Ehequellensuche liegt ebenfalls im Anzeige-ViewModel;
+das Datenmodul stellt Suche und Titellesen bereit. Auch das historische Lesen
+der bereits positionierten Quelle bei Scheidung ohne Suchlauf bleibt erhalten.
+Der Spitzvorfahrenlauf uebergibt fuer Standesamtsbeschreibungen einen
+feldweisen Lesezugriff an das Anzeige-ViewModel; Tabellenposition, Schreiben
+und Post bleiben im Datenmodul. Bedingte und wiederholte Feldlesungen werden
+beibehalten.
+
+Fuer den Mehrfacheintraege-Scan liest das Datenmodul nur ausgewaehlte
+Personenfelder in einen Optionswerte-Vertrag und ruft die uebergebene
+Formatierung auf. Das Personenlisten-ViewModel formatiert die Werte; die
+Kennzeichen stehen getrennt als UI-Ressourcen. Duplikatvergleich und weitere
+Mehrfacheintrags-Darstellung liegen im Personenlisten-ViewModel; das
+Datenmodul stellt dazu die aktuellen Felder und die einzelnen
+Append-/Schreib-/Post-Operationen bereit. Der Verarbeitungsschritt wird
+wie zuvor fuer jeden fehlerhaften Datensatz isoliert.
+Auch die Einzelpersonen-Zeile formatiert das ViewModel; ein lesender Callback
+liefert die Felder bei Bedarf und bewahrt so die bisherige bedingte Lesefolge.
+
+Die Wochentagsanzeige berechnet `AHNDatumsAnzeigeVM` aus rohen Datumsbestandteilen.
+Das Datenmodul liefert fuer Personen- und Ehedaten ausschliesslich die
+angeforderten Felder; die Frames erhalten das ViewModel als Anzeige-Abfrage.
+Auch die Altersberechnung liegt dort: Das Datenmodul beginnt weiterhin den
+Editier- und Ladevorgang, liest dann die Datumswerte und speichert das vom
+ViewModel berechnete Ergebnis mit dem bisherigen Post-/Finally-Ablauf.
+Das Lebensstatus-Exit bleibt im Bearbeiten-Frame und beauftragt dort eine
+senderfreie Datenaktualisierung; das Refresh selbst bleibt unveraendert.
+
+Die Lebensdatenzeilen des Spitz-/Basisahnen-Scans entstehen im
+`AHNSpitzbasisDruckVM`. Der Datenzugriff bleibt feldweise und die zwei
+Ausgabeschritte lesen das BDE-Feld erneut, damit dessen Leerzeichen- und
+Ereignisverhalten erhalten bleibt. Gemeinsame Anzeigezeichen stehen in
+`AHNLebensdatenUIStrings`.
+Auch Nummer, Name, Probanden-Kek und Verbindungs-/Nachfahrenhinweise werden im
+ViewModel formatiert. Der Scan sucht Beziehungen und Nachfahren weiterhin im
+Datenmodul; Nummer und Name werden erst nach dem bisherigen Append und
+Nummern-Schreibschritt aus den aktuellen Feldern gelesen.
+Die Auswahlregeln fuer elternlose Spitzenahnen und das Mindestalter der
+Basisahnen liegen in `AHNSpitzbasisAuswahl`. Ein lesender Vertrag bewahrt
+Kurzschlussauswertung und wiederholte Feldzugriffe; die Ehe- und
+Nachfahrensuche verbleibt beim Datenzugriff.
+Die nicht mehr benoetigten direkten `Controls`- und `Grids`-Abhaengigkeiten
+des Datenmoduls sind entfernt; der Ortsscan verwendet weiterhin `TTimer`.
+Feldnamen fuer dynamische Tabellen und Datensaetze sind im technischen
+Schema `AHNDatenSchema` zentralisiert. Die dynamischen Feldzugriffe bleiben
+erhalten: Arbeitskopien und zur Laufzeit erzeugte Datensaetze besitzen eigene
+Feldinstanzen und duerfen nicht auf persistente Felder einer anderen Tabelle
+umgebogen werden.
+Technische Fehlermeldungen fuer fehlende Scan-Formatierer und Auswahlregeln
+stehen getrennt von Anzeigezeichen in `AHNDatenmodulTechnischeStrings`.
+Die historische Taufort-Korrekturregel liegt in `AHNOrtskorrektur`; der
+Datenzugriff uebernimmt weiterhin Tabellenlauf, Edit und Post. Der lesende
+Vertrag bewahrt den zweiten Feldzugriff bei fehlendem erstem Treffer.
+Die Vornamen-Exitaktionen gehen ueber `AHNPersonenNummernVM`: Dort werden
+Entwurf und leere Eingabe behandelt; das Datenmodul fuehrt ausschliesslich
+die jeweilige Nummern- und Reservierungsaktion aus. Die historisch
+unterschiedlichen Reserve-Fallbacks beider Frames bleiben unveraendert.
+Die Unterscheidung zwischen keiner Vergabe, Reserve und neuer Nummer liegt in
+`AHNPersonenNummern`; die Reserve wird nach `Edit` weiterhin erneut gelesen,
+bevor sie geschrieben und geloescht wird.
+Der Excel-Personenblock wird in `AHNExcelExport` geschrieben; das Datenmodul
+stellt die Felder ueber `AHNExcelVertrag` einzeln bereit. Feldreihenfolge und
+Flush nach jedem Feld bleiben unveraendert, auch bei wiederholten Ehezeilen.
+Auch die Ehefelder und der Partnertext werden dort formatiert; die bedingte
+Partnersuche sowie die Cursorbewegung bleiben im Datenmodul.
+Den Excel-Ausgabelauf steuert `AHNExcelExport` ueber den lesenden
+`TExcelDatenzugriff`; das Datenmodul positioniert nur die Tabellen.
+Die ID-Ersetzen-/Ergaenzen-Regeln liegen in `AHNPersonenNummern`. Der
+feldweise Vertrag bewahrt die bedingten und wiederholten Feldlesungen nach
+`Edit`; Tabellenlauf und `Post` bleiben im Datenmodul.
+Die Auswahl der zu schreibenden Adoptiveltern liegt im Adoptionsmodell; das
+Datenmodul positioniert, schreibt die angeforderten Felder und postet.
+
+Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
+heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,
+`Daten`, `Dienste`, `Formatierung`, `Ressourcen`, `Infrastruktur` und `Helfer`.
+Die Zuordnung ist eine organisatorische Einordnung und behauptet keine bereits
+vollstaendig getrennten Abhaengigkeiten. Die DFM-Dateien bleiben in `Forms`;
+alle Quellordner liegen weiterhin eine Ebene darunter. `quellpfade.cmd` liefert
+die gemeinsamen Compiler-Suchpfade fuer Build, Tests und Hilfsprogramme.
+Beim Umzug bestanden der Anwendungsbuild und die DUnit-/Golden-/BDE-Tests.
+Der Streamcheck meldete drei bereits im unveraenderten Ausgangsstand
+reproduzierte Abweichungen fuer Ehe-, Bearbeiten- und Details-Frame.
+Nicht versionierte alte Hilfsskripte mit `Units`-Pfaden wurden nicht geaendert
+und muessen vor ihrer weiteren Verwendung gesondert angepasst werden.
+
+Die Optionsfelder des Mehrfacheintraege-Scans und der GEDCOM-Personenkommentar
+werden ueber die vorhandenen persistenten Felder derselben Personentabelle
+gelesen; die Auswahl zwischen zwei identischen Kommentarzugriffen ist entfallen.
+Der Geschwisterscan erhaelt das zur Vater- oder Mutterrolle gehoerende
+persistente Feld der benutzten Tabelle statt eines dynamischen Feldnamens.
+Der geschachtelte Nachfahrenscan waehlt die Vater- und Mutterfelder ebenfalls
+typisiert und getrennt fuer die beiden verwendeten Tabelleninstanzen aus.
+Biologische Kinder liest das Datenmodul ueber die vorhandenen Felder von
+`tblPersonen4`; fuer unabhaengige temporaere Tabellen wird der generische
+Leser weiterhin getrennt verwendet.
+Adressdaten und Rueckrufe stehen im unabhaengigen `AHNAdressenVertrag`;
+Datenmodul und Exportformatierer verwenden diesen Vertrag jeweils direkt.
+Auch die OFB-Lebenslinien uebergeben Personendaten und Rueckrufe ueber
+`AHNOFBLebensvertrag` statt einer Abhaengigkeit vom Formatierer.
+Die OFB-Filterentscheidung liegt in `AHNOFBFilterDienst`; das Datenmodul
+stellt Personendaten und die positionierte Ehefolge bereit und erhaelt fuer
+seine Arbeitstabellenscans eine Filterfunktion.
+Der Registerdienst wertet Eingabezeilen und Trennzeichen aus; das Datenmodul
+stellt nur noch die Schreibschritte fuer die Registertabelle bereit.
+Berufs-, Hofnamen- und Namensverwaltung lesen Listen und Suchtreffer ueber
+das Datenmodul; der gemeinsame Listenfilter bewahrt die historische
+Suchrichtung und exakte Grossschreibung. Die Trefferansicht im Bearbeiten-Frame
+erhaelt Personendaten statt direkter Feldzugriffe. Der Scan stellt Position und
+Control-Sperre auch bei Fehlern wieder her. Das Ergaenzen eines leeren
+Nachnamens bleibt mit den bisherigen Tabellenoperationen im Datenmodul.
+Orts- und Quellenlisten erhalten ihre Werte ebenfalls vom Datenmodul; das
+Positionieren eines ausgewaehlten Ortes bleibt bei dessen bisherigem Index.
+Auch die OFB-Auswahl erhaelt Namen, Orte und Hofnamen aus dem Datenmodul,
+ohne die vorhandenen Tabellenindizes umzuschalten.
+Die OFB-Arbeitsdatenscans erhalten Sortier- und Heimatkennungsregeln ueber
+`AHNOFBArbeitsvertrag`; das Fachmodell wird im Import-/Exportablauf gebunden,
+nicht mehr vom Datenmodul referenziert.
+Quellenbearbeitung und transaktionale Umbenennung samt Personen- und
+Eheverweisen liegen im Datenmodul. Das Dialogformular aktualisiert nach
+erfolgreichem Speichern nur die Auswahlfelder der Oberflaeche.
+Die FOKO-Bearbeitung uebergibt Sortierung, Loeschung und die Pruefung
+fehlender Postleitzahlen an das Datenmodul; Indexnamen bleiben Schemawerte.
+Fuer den FOKO-Textexport liefert das Datenmodul typisierte Zeilen;
+`AHNFokoText` bewahrt die bisherige Tabulator- und Feldverkettung. Der Scan
+setzt Position und Controls auch bei einem Schreibfehler zurueck.
+Auch die Umbenennung von Berufen und Hofnamen verwendet das Datenmodul:
+Listenindex, vorhandene Zielwerte, leere Werte und die Aktualisierung der
+Personentabellen bleiben erhalten; bei Scanfehlern werden Controls wieder
+freigegeben und eine unveraenderte Datensatzposition wiederhergestellt.
+Die Nachnamenumbenennung liegt ebenfalls im Datenmodul. Sie sammelt die
+Treffer des BDE-Namensindex vor dem Schreiben anhand ihrer Personennummern,
+damit unveraenderte Namen oder reine Gross-/Kleinschreibungswechsel nicht
+erneut denselben Indexeintrag bearbeiten.
+Die Auswahl und Paar-Deduplizierung beim GEDCOM-Vorfahrenexport werden
+dem Datenmodul als Funktionen uebergeben; es benoetigt das spezialisierte
+Familienmodell nicht mehr unmittelbar.
+Die GEDCOM-Exportprojektionen stehen in `AHNGedcomExportVertrag`;
+das Datenmodul haengt nicht mehr vom Vornamen-Formatierungsmodell ab.
+Personen-, Ehe- und Ereignisprojektionen des Familienblatts liegen in
+`AHNFamilienblattVertrag`; das Datenmodul braucht den HTML-Schreiber nicht.
+Der Namenstag-Datenvertrag ist ebenfalls vom HTML-Schreiber getrennt.
+Meldungen der Datenmodul-Exceptions sind nach Benutzerhinweisen und
+technischen Diagnosen in getrennten String-Units zusammengefasst.
+Die zentrale OFB-Ortsverzeichnis-Ueberschrift bewahrt die bisher im
+Ausgabefeld verwendete UTF-8-Bytefolge. Ueberschrift und Zeilenformatierung
+werden dem Datenmodul uebergeben, das nicht mehr vom Ortsformatierer abhaengt.
+Haeufige BDE-Indexnamen werden als technische Schemawerte in
+`AHNDatenSchema` gesammelt, statt im Exportformat oder mehrfach im
+Datenmodul zu stehen; alle nichtleeren direkten `IndexName`-Zuweisungen
+verwenden dort diese Werte. Ihre Gross- und Kleinschreibung bleibt unveraendert.
+Der gespeicherte Verbindungswert `Eheschliessung` ist als Datenwert
+ebenfalls zentralisiert; gleichlautende Oberflaechen- und Ausgabetexte bleiben
+davon getrennt. Das gilt auch fuer den gespeicherten Wert `andere Beziehung`,
+fuer den das Datenmodul keine Import-/Export-Formatstrings mehr benoetigt.
+Die historisch byteorientierte Grossschreibung `UCaseOSB` liegt in der
+unabhaengigen `AHNZeichenHelfer`-Unit. Das Datenmodul und andere Ausgaben
+muessen dafuer nicht den OSB-Import einbinden.
+Die bisher globalen Personennummern-Zaehler und die Ruecksprungnummer liegen
+in der unabhaengigen Basis-Unit `AHNPersonenNummern`. Das Datenmodul benoetigt
+dadurch `AHNGlobals` nicht mehr; der gemeinsame Zustand bleibt vorerst bestehen.
+Der reine Jahresfilter-Helfer liegt in `AHNHelpers` und ist nicht mehr an
+`AHNGlobals` gebunden.
+Die Alters- und Wochentagsberechnungen liegen ebenfalls in den allgemeinen
+Helfern; `AHNWinModel` delegiert dorthin statt umgekehrt. Bestehende
+Modellaufrufe bleiben kompatibel.
+
+### Offene Datenmodul-Inventur
+
+Im Datenmodul verbleiben 37 `FieldByName`-Aufrufe, ein `FindField` und
+fuenf indizierte `Fields`-Zugriffe. Ein grosser Teil betrifft unabhaengig
+erzeugte Personen-, Ehe- oder Adoptionstabellen beziehungsweise generische
+Datensatzleser; persistente Felder einer anderen Tabelleninstanz duerfen
+diese nicht ersetzen. Die Familienverknuepfung, das Trennen von Beziehungen,
+das Entfernen biologischer Eltern und die Leseoperationen fuer weitere und
+adoptierte Kinder verwenden solche unabhaengigen temporaeren Tabellen.
+Die rekursive Elternabfrage und der Scan weiterer Kinder loesen haeufig
+benoetigte Felder an ihrer jeweils eigenen temporaeren Tabelleninstanz auf;
+die Referenzen leben nur, solange diese Instanz offen ist.
+Das gilt auch fuer den Scan der Adoptionstabelle.
+Auch die Familienverknuepfung und das Trennen von Beziehungen binden ihre
+Eltern- und Ehefelder an die jeweils geoeffnete temporaere Tabelle.
+Bei der Quellenumbenennung werden Feldnamen auf unabhaengigen Arbeitskopien
+verwendet; die Referenzen werden einmalig an die jeweilige Arbeitskopie
+gebunden und nicht fuer andere Tabelleninstanzen wiederverwendet.
+`LeseKindAusDatensatz` liest die jeweils uebergebene Instanz. Der einmalige
+Zugriff auf die Adoptionsauswahl bleibt dynamisch: ihr ClientDataSet wird beim
+Neuladen geschlossen und seine Felddefinitionen werden neu erstellt; eine
+zwischengespeicherte Feldreferenz waere deshalb nicht stabil.
+Die Feldindex-Ausdruecke fuer Eltern und Kinder, der Hofnamenfilter sowie
+die Abfragen der Adoptionsauswahl stehen unveraendert in `AHNDatenSchema`.
+Die Fehlermeldung des Plausibilitaetslaufs liegt in
+`AHNDatenmodulUIStrings`; die bisherige Zeichenfolge bleibt erhalten.
+Technische Fehlertexte des asynchronen Ortsscans und der Ortsvorschlaege liegen
+getrennt davon in `AHNOrtTechnischeStrings`.
+Die Abschnittsmarken des Sicherungsformats sind in `AHNSicherungFormat`
+zentralisiert; Lese- und Schreibseite verwenden dieselben Werte.
+Die vom Datenmodul fuer die Plausibilitaetspruefung gelesenen Daten und
+Rueckrufe stehen modellunabhaengig in `AHNPlausibilitaetsVertrag`; der Host
+uebergibt dem Datenlauf die konkreten Pruefregeln aus dem Fachmodell.
+Die Datensaetze und Format-Callbacks der Vorfahrenausgabe liegen in
+`AHNVorfahrenVertrag` statt im allgemeinen Anwendungsmodell.
+Die Adoptionsauswahl trennt Dataset-Lesen und -Schreiben
+(`AHNAdoptionDatenzugriff`) von der Kandidatenbewertung
+(`AHNAdoptionKandidaten`). Der Hauptfenster-Host uebergibt die reine
+Bewertungsfunktion ueber `AHNAdoptionVertrag`; Feldreferenzen gelten nur fuer
+den jeweiligen Ladevorgang, da das Ziel-ClientDataSet neu erstellt wird.
+Der Scan uebergibt nur Beziehungen bekannter Elternteile an das Modell, um
+nicht die gesamte Ehetabelle im Speicher vorzuhalten. Der Host uebergibt die
+Aufbereitung der Kandidatenanzeige aus `AHNAdoptionAnzeige`; ihre Texte
+stehen in `AHNAdoptionUIStrings`, die der Datenzugriff nicht mehr benoetigt.
+
+Der `FindField`-Zugriff ermittelt das Kommentarfeld; einer der fuenf
+indizierten Zugriffe gehoert zur generischen Snapshot-Feldschleife. Die vier
+anderen schreiben beim Import feldpositionsabhaengig in Orts- und
+Quellentabellen. Diese vier Zugriffe bewahren vorerst die vorhandene
+Datei-/Feldreihenfolge und muessen bei der Auslagerung des Importablaufs
+gesondert geprueft werden. Die uebrigen Feldnamen-Zugriffe wurden gegen die
+persistent deklarierten Felder im DFM geprueft: Sie betreffen unabhaengige
+temporaere Tabellen, ein generisches `TDataSet`, das beim `BeforePost`-Ereignis
+mehrerer Personentabellen uebergeben wird, oder das dynamisch aufgebaute
+ClientDataSet. Die Feldreferenzen muessen daher an der jeweiligen Instanz
+aufgeloest werden; eine Ersetzung durch Komponentenfelder einer anderen
+Instanz waere nicht gleichwertig. Die dynamische Elternrolle waehlt zudem
+zwischen `Vater`, `Mutter` und einem regelbestimmten Feld. Der verbleibende
+`FindField`-Zugriff erhaelt die ausdrueckliche Fehlermeldung, falls das
+Kommentarfeld im uebergebenen Dataset fehlt. Fuer die aktuelle DFM-Struktur
+bleibt keine einfache, semantisch gleichwertige Ersetzung der verbliebenen
+Zugriffe durch vorhandene persistente Feldkomponenten.
+
+Der Personenentwurf wird durch das ViewModel aus der vorhandenen Stringliste
+in `TPersonenEntwurfDaten` ueberfuehrt und typisiert an das Datenmodul
+uebergeben. Auch der Ergebnis-Record und Callback der Partnersuche liegen in
+`AHNPersonenDaten` statt im Anwendungsmodell; ihre Suchregeln werden dem
+Datenlauf vom Host uebergeben. Dasselbe gilt fuer die vom
+Datenmodul gelesenen Eltern-, Kinder- und Verbindungsdatensaetze; deren
+Aufbereitung bleibt im Modell beziehungsweise ViewModel. Fuer die konkreten
+Ehequellen und Spiegelwerte nutzen Datenmodul und Aufrufer die unabhaengige
+Vertragsunit `AHNEheDaten`. Die Datumsauswahl fuer Personen und Ehen liegt
+ebenfalls in den jeweiligen Datenvertraegen. Bezugsdaten und
+Beziehungsaenderungen des Personenentwurfs stehen in `AHNPersonenDaten`;
+der ViewModel-Plan und die transaktionale Datenmodulabbildung bleiben getrennt.
+Auch die Elternzuordnung eines Suchtreffers wird vom Host als Modellregel
+uebergeben; das Datenmodul aktualisiert nur die betroffenen Felder.
+Dasselbe gilt fuer die Namenskomma-Umwandlung beim Excel-Export.
+Der Elterngeschwisterscan meldet Rohdaten ueber einen Callback, statt ein
+konkretes Sammlungsmodell vorauszusetzen.
+Die Vorfahrenausgabe uebergibt auch die Duplikatpruefung als Modellregel;
+das Datenmodul verwaltet weiterhin Index und Position bei der Suche.
+Die Regel fuer Generationsgrenzen und Ueberschriften wird ebenfalls injiziert;
+das historische Schreiben der Leerzeile vor der Grenzpruefung bleibt erhalten.
+Auch die Erkennung alphabetischer Namensgruppen kommt aus dem Modell;
+das Datenmodul fuegt weiterhin die Gruppenzeilen im bestehenden Index ein.
+Die Familienverknuepfung erhaelt ihre Auswahl-, Elternfeld- und Kreisregeln
+ebenfalls ueber einen eigenen Basisvertrag; Tabellenzugriff und Transaktion
+bleiben im Datenmodul.
+Auch der Vorfahrenlauf injiziert seine fachlichen Grenz-, Generationen- und
+Personenzahlregeln. Das Datenmodul behaelt den BDE-Scan und das Schreiben der
+Laufzeilen; der Hauptfenster-Host besitzt die Modellinstanz.
+Der Spitzvorfahrenlauf uebergibt ebenfalls nur typisierte Zustands- und
+Regelcallbacks; das Datenmodul referenziert dabei kein konkretes Laufmodell.
+Die Verwandtschaftssuche liefert Ketteneintraege ebenfalls ueber einen
+Personendaten-Callback statt eine konkrete Sammlung zu erwarten.
+Fuer den geschachtelten Nachfahrenbericht liefert das Datenmodul die Daten
+der Startperson und der weiteren Personen an Format-Callbacks; die Start-,
+Personen- und Partnerzeilen sowie Berichtstitel entstehen in
+`AHNGeschachtelteNachfahrenFormat`. Die Datensaetze und Callbacks liegen im
+ansichtsunabhaengigen `AHNGeschachtelteNachfahrenDaten`; die Erzeugung und
+Auswertung der historischen Partnerkette wird als Regel uebergeben. Auch
+die Sechsstellenregel und das Verhalten bei ueberlangen Feldern bleiben
+erhalten. Die Einrueckung der Generationen wird ebenfalls formatiert statt
+im Datenmodul festgelegt. `AHNGeschachtelteNachfahrenScan` fuehrt den Scan
+an den vorhandenen Tabellen und persistenten Feldern des Datenmoduls durch;
+das Datenmodul haengt nicht vom Scan oder der Formatierung ab.
+Die Fortschrittsrueckmeldung und Vorfahrenlaufregeln liegen in Basisvertraegen;
+auch die verbleibenden Listen-, Familien-, Sicherungs- und Verwandtschaftstypen
+liegen nun in ihren jeweiligen Basisvertraegen.
+Zahlreiche Index- und Formatliterale, weitere Abhaengigkeiten sowie direkte
+Tabellenzugriffe ausserhalb des Datenmoduls bestehen weiterhin. Die
+Abhaengigkeits- und Stringinventur und deren Umstellung sind daher noch nicht
+abgeschlossen.
+
 `AHNHauptfenster` soll Oberflächenereignisse und Anzeige koordinieren.
 Fachlogik wandert schrittweise in `TAHNWinModel`, Datenbankzugriffe in
 `TDataModule2`. Als erster Schritt liegt die bisherige Altersberechnung im
@@ -16,7 +310,9 @@ die interne Aktualisierung verändert den Änderungszeitpunkt nicht.
 `AHNHelpers.AltersText` bleibt als kompatibler Aufruf erhalten.
 Die Datums-Exits des Bearbeiten-, Details- und Ehe-Tabs liegen in ihren
 Frames. Wochentagsabfragen laufen ueber injizierte Datenmodul-Methoden;
-Datumsmeldungen zeigt der jeweilige Frame. Im Details-Frame aktualisieren die
+Datumsmeldungen zeigt der jeweilige Frame. Beide Personen-Frames und der
+Ehe-Frame aktualisieren ihre Wochentagsanzeigen selbst; die Legacy-Wrapper
+`wt33..wt39` sind aus dem Hauptfenster entfernt. Im Details-Frame aktualisieren die
 semantisch benannten Labels den Wochentag der Personendaten. Die temporaeren
 Ehe-Datumsfelder pruefen nur ihre Eingabe, statt beim Verlassen den Wochentag
 des aktuellen Ehe-Datensatzes zu aktualisieren. Die Geschlechtspruefung liegt
@@ -36,6 +332,264 @@ die laufende Auswahlsitzung wird bei Bedarf ueber einen Host-Callback beendet.
 Die Normalisierung der Verbindungsart im Ehe-Tab wird vom Ehe-Frame aus
 direkt an das Datenmodul delegiert; der bisherige Hauptfenster-Handler ist
 entfallen. Die Speicherung und der Edit-Zustand bleiben unveraendert.
+Die Rasterinitialisierung und Spaltenbreiten der Bearbeiten- und Ehe-Gitter
+liegen in den jeweiligen Frames; das Hauptfenster koordiniert nur die
+Initialisierung.
+Ergebniszeilen fuer nicht verknuepfte Beziehungen und Plausibilitaetspruefung
+werden im `TErgebnislistenModel` gesammelt und im
+`TErgebnislisteViewModel` fuer das Gitter aufbereitet. Der Bearbeiten-Frame
+zeigt sie an und verwaltet die Sprungbindung; `gitterZeile` ist entfallen.
+Der Personenanzeigekopf wird im Datenmodul gelesen; Bearbeiten- und
+Details-Frame setzen jeweils ihre eigenen Namens- und Quellenfelder.
+Elternbeziehungen werden im Datenmodul aus den Datensaetzen gelesen, vom
+Anzeige-ViewModel in Zeilen und Rollen vorbereitet und im Bearbeiten-Frame
+einschliesslich Positionierung, Sichtbarkeit und Sprungbindung dargestellt.
+Das Elternmodel haelt den Neutralstatus fuer Anzeige und Familienmenues;
+der Frame verwendet ihn nur fuer die Darstellung.
+Die Verbindungsdaten werden im Datenmodul gelesen und im Anzeige-ViewModel
+aufbereitet; das Bearbeiten-Frame setzt Zeilen, Anzahl und Sprungbindungen.
+Auch die Kinderlistenanzeige und ihre Sprung-/Beziehungsbindungen liegen im
+Bearbeiten-Frame. Biologische, zusaetzliche und adoptierte Kinder werden im
+Datenmodul gelesen und ihre Rasterzeilen im Anzeige-ViewModel aufbereitet;
+das `TKindSammlung`-Model fuehrt Beziehungen zusammen und markiert Adoptionen.
+Das Hauptfenster koordiniert Datenabruf, Model, ViewModel und Frame.
+Das Speichern geaenderter Kinder- und Verbindungsreihenfolgen liegt im
+Datenmodul; der Frame und das Hauptfenster behandeln die Rasterinteraktion.
+Das Datenmodul speichert oder entfernt auch den aktuellen Personensatz;
+die Meldung eines doppelten Index bleibt im Hauptfenster.
+Beim Bestaetigen eines Personenentwurfs schreibt das Datenmodul die
+Entwurfsfelder und den Beziehungsplan und verwaltet die Nummernreserve;
+die Transaktion wird dort ebenfalls koordiniert. Die Aktualisierung der
+Ansicht erfolgt an der bisherigen Stelle ueber einen Rueckruf.
+Der gemeinsame Kinderbeziehungszustand mit Sprungnummern und Zusatzkindern
+wird vom Hauptfenster gehalten und dem Frame zur Darstellung bereitgestellt;
+Grafik und Familienblatt greifen nicht ueber den Frame darauf zu.
+Die historische roemische Nummerierung liegt in `AHNHelpers`; Grafik und
+Listen verwenden sie ohne Zugriff auf das Hauptfenster.
+Auch Grossschreibung und Tiny-Tafel-Soundex liegen in `AHNHelpers`;
+Listen und Berichtspfade verwenden die reinen Funktionen direkt.
+Die Aktualisierung der Namens-, Orts-, Berufs-, Hof- und Quellentabellen
+liegt im Datenmodul; das Hauptfenster aktualisiert die sichtbaren Listen.
+Auch die Registrierung der drei Eheorte beim Verlassen des Details-Tabs
+erfolgt im Datenmodul; die historische Suche mit zehn Zeichen bleibt erhalten.
+Das Indexdatum beim Verlassen des Details-Tabs wird dort aus Geburts- oder,
+bei fehlendem Geburtsjahr, Taufdatum geschrieben.
+Die Ehewerte liest der Details-Frame; Quellen kommen aus dem Ehe-Frame.
+Das Datenmodul entfernt ungueltige Ehezeilen und schreibt beide Richtungen.
+Die historische Elternzuordnung beim Verlassen des Details-Tabs und die
+abschliessende Positionierung erfolgen ebenfalls im Datenmodul; der Frame
+bestimmt die Rolle aus der angezeigten Beschriftung.
+Namenlose Datensaetze entfernt das Datenmodul weiterhin beim Details-Exit.
+Auch die Tabellen-Vorbereitung vor dem Einfuegen eines Elternteils liegt dort.
+Auch die Massenbearbeitung von Personen-IDs erfolgt im Datenmodul; Dialoge
+und Fortschrittsanzeige bleiben im Hauptfenster.
+Das Datenmodul laedt die Kandidatendaten fuer die Adoptionsauswahl;
+Filterbedienung und Darstellung verbleiben in der Oberflaeche.
+Die Starttabellen und ihre Indizes werden im Datenmodul geoeffnet;
+die Fehlermeldung bei fehlender Personentabelle bleibt im Hauptfenster.
+Namens- und Quellenauswahllisten werden beim Start datenmodulseitig gelesen;
+die Controls werden durch Rueckrufe im Hauptfenster befuellt.
+Die Suche nach nicht verknuepften Beziehungen liest Datensaetze im Datenmodul;
+das Model bewahrt die historische Deduplizierung, das ViewModel vermittelt
+die Ergebniszeilen an die Ansicht.
+Die Geschwistersuche liest und positioniert ihre Tabellen im Datenmodul;
+das bestehende Geschwister-ViewModel bereitet die gemeldeten Rohzeilen auf.
+Fuer Vettern- und Basenlisten liest das Datenmodul die Geschwister der Eltern;
+das Model sammelt deren Nummern mit der historischen Deduplizierungsregel.
+Die BDE-Sitzung und Alias-Konfiguration liegen im Datenmodul; der Startdienst
+bereitet den Bilderordner vor und liest Dateidaten fuer die Versionsanzeige.
+Beim Ordnen von Ehen und Kindern schreibt das Datenmodul die Tabellen und
+meldet Fortschritt; das Model bestimmt Nummerierung und Indexjahr.
+Die beiden Namens-Exitpfade vergeben fehlende Personennummern ueber das
+Datenmodul, einschliesslich der Wiederverwendung reservierter Nummern.
+Adoptionsdatensaetze werden im Datenmodul angelegt, geaendert oder entfernt;
+der fachliche Auswahlzustand und seine Regeln liegen im Model. UI-Ereignis-
+sperren und Rueckmeldung verbleiben in der Oberflaeche.
+Die Plausibilitaetspruefung der Personen-Grund- und Lebensdaten verwendet
+neutrale Werte aus dem Datenmodul und Fachregeln im Model. Dasselbe gilt
+fuer Selbstverweis und Geschlecht von Eltern, den Geschlechtsvergleich der
+Partner, die Lebenszeitvergleiche zwischen Eltern und Kind sowie die Orts-
+und Jahresregeln pro Ehe. Der Datenzugriff behaelt dabei die historischen
+Cursorbewegungen und Fehlergrenzen bei und durchlaeuft die Personen; das
+Hauptfenster zeigt Fortschritt und Ergebniszeilen an.
+Das Leeren von Personen- und Ehe-Listenfeldern beim Leerzeichen erfolgt
+ebenfalls im Datenmodul; die Tastenerkennung bleibt im Hauptfenster.
+Quelleneingaben werden dort gespeichert und auf neue Titel geprueft;
+das Formular ergaenzt die Auswahllisten vor dem Eintrag in die Titeltabelle.
+Das Datenmodul speichert Personenorte samt historischer Nummernvergabe und
+Ortsregistrierung; das Formular ermittelt nur das verlassene Eingabefeld.
+Das Leeren von Geburts-, Tauf-, Sterbe- und Bestattungsort bei Leerzeichen
+nutzt ebenfalls die Feldzuordnung und den Edit/Post-Ablauf des Datenmoduls.
+Lokale Weiterleitungen fuer Datumsnormalisierung und Zahlenformatierung wurden
+entfernt; die verbliebenen Aufrufer nutzen die Funktionen aus `AHNHelpers`.
+Die bestehende Taufort-Massenkorrektur laeuft im Datenmodul; das Hauptfenster
+schaltet den Wartecursor zum bisherigen Zeitpunkt ueber einen Callback ein.
+Die Kinderanzeige laesst biologische, zusaetzliche und adoptierte Kinder im
+Fachmodel zusammenfuehren; das Anzeige-ViewModel liefert Rasterzeilen und
+Beziehungsmerkmale, das Hauptfenster aktualisiert die Controls.
+Der Textdatei-Export von Namen-, Orts-, Berufs-, Quellen- und Hofnamenlisten
+liegt in `AHNListenText`; Auswahl und Speicherdialog bleiben im Hauptfenster.
+Auch die Ausgabe der tabulatorgetrennten Suchergebniszeilen nutzt den Dienst;
+das Formular liest weiterhin die sichtbaren Rasterzellen.
+Die 44 Personenfelder des Excel-Exports werden im Datenmodul geschrieben und
+bei mehreren Ehen mit derselben Feldreihenfolge erneut ausgegeben.
+Auch die Ehesuche, die Partner-Cursor und das Schreiben der Ehefelder liegen dort.
+Der Exportkopf steht im Dienst `AHNExcelExport`; das Datenmodul fuehrt den
+Personenlauf und meldet den Fortschritt an das Hauptfenster.
+Auch die Korrektur von Namenskommas durchlaeuft Personen im Datenmodul;
+das Modell ersetzt jeweils nur das erste Komma pro Feld.
+Die Nachnamensdirekteingabe und die Positionierung der Ortsdatei verwenden
+ebenfalls Datenmodulmethoden; Dialoge und Fokus bleiben im Hauptfenster.
+Die direkte Quelleneingabe registriert Titel und speichert Personen- oder
+Ehefelder im Datenmodul; ihr historischer Zaehler fuer neue Titel bleibt erhalten.
+Die direkte Ortseingabe registriert Orte und schreibt das ausgewaehlte
+Personen-, Ehe- oder Adressfeld ebenfalls im Datenmodul.
+Beim Verlassen des Bearbeiten-Tabs merkt das Datenmodul die Person und
+normalisiert leere Quellenfelder vor dem Speichern.
+Das Datenmodul prueft und erzeugt die beidseitige Partnerverbindung aus
+einem Suchtreffer; vorhandene Verbindungen meldet das Hauptfenster. Der
+Suchlauf stoppt am Tabellenende, statt dort endlos weiterzulaufen.
+Die Zuordnung von Suchtreffern zu Kindern und Eltern verwendet die bisherigen
+Geschlechtsregeln im Modell; Tabellenpositionierung und Schreibzugriffe liegen
+im Datenmodul.
+Die Auswahl einer Verbindung positioniert den Ehedatensatz und liefert dessen
+Quellen aus dem Datenmodul; der Ehe-Frame aktualisiert weiterhin die Anzeige.
+Beim Verlassen des Ehe-Tabs liest der Frame die aktuellen Eingabewerte erst,
+wenn das Datenmodul den passenden Rueckdatensatz zum Spiegeln gefunden hat.
+Das Entfernen einer Partnerverbindung fuehrt das Datenmodul in beiden
+Richtungen aus; die Bestaetigung bleibt im Hauptfenster.
+Index, Filter, Aktualisierung und Cursorpositionierung der Auswahl- und
+Suchtabellen laufen im Datenmodul; das Formular steuert weiterhin die Ansicht.
+Die Cursor- und Nummernvorbereitung nach DOS- und OS-Import erfolgt ebenfalls
+im Datenmodul; die importartspezifische Reihenfolge bleibt erhalten.
+Der Hofnamenfilter sucht und setzt beide BDE-Filter im Datenmodul; das
+Hauptfenster verwaltet weiterhin Dialog, Cursorwiederherstellung und Anzeige.
+Die Partnersuche durchlaeuft Personen und Ehen im Datenmodul, verwendet
+Suchregeln im Modell und bereitet Trefferzeilen im Anzeige-ViewModel auf.
+Das Loeschen einer Person, ihrer Eheverweise und Elternbezuege sowie die
+Nummernreserve liegen im Datenmodul; die Bestaetigung bleibt im Formular.
+Beim Starten des Bearbeitungsmodus und beim Programmende verantwortet das
+Datenmodul die BDE-Edit-, Post- und Close-Operationen.
+Personen-, Eltern-, Familien- und Geschwisterspruenge positioniert das
+Datenmodul; Seitenauswahl und Aktualisierung bleiben im Formular.
+Bei der Kindersuche liest das Datenmodul den aktuellen Namen und den
+ausgewaehlten Partner; der Suchdialog bleibt im Formular.
+Ehezeilen des HTML-Familienblatts erhalten Rohdaten aus dem Datenmodul und
+werden im Dienst `AHNFamilienblattHTML` ohne UI-Abhaengigkeit geschrieben.
+Der nicht aufgerufene fruehere Ehezeilen-Helfer wurde entfernt.
+Die gesondert formatierte Ehe der Eltern wird ebenfalls datenmodulseitig
+gelesen und im HTML-Dienst ausgegeben; die historische Auswahl der ersten
+Ehezeile des Vaters bleibt erhalten.
+Adoptiveltern werden fuer das Familienblatt im Datenmodul gelesen und
+anschliessend durch den HTML-Dienst formatiert.
+Der Familienblatt-Personenkopf wird dort ebenfalls unabhaengig von Controls
+formatiert; die Optionen stammen weiterhin aus dem Berichtsdialog.
+Lebensdaten, Taufpaten und Lebensort der Startperson werden ebenso getrennt
+gelesen und unter Beibehaltung der Ausgabeoptionen als HTML geschrieben.
+Quellen, Schreibweisen und Kommentare werden ebenfalls getrennt gelesen und
+ausgegeben; die Aufbereitung virtueller Felder ist gemeinsam nutzbar.
+Auch die anders formatierte Kopfzeile von Verwandten wird aus Rohdaten der
+Personentabelle im HTML-Dienst erzeugt.
+Die Lebensdaten der Verwandten werden dort mit ihren eigenen historischen
+Leerwertregeln geschrieben; Ortspositionierungen erfolgen weiterhin an den
+bisherigen Stellen ueber das Datenmodul.
+Den Ehezeilen-Praefix fuer Verwandte bereitet der HTML-Dienst aus
+datenmodulseitig gelesenen Ehefeldern auf.
+Partner, deren Eltern und Lebensdaten dieser Ehezeilen werden ebenfalls im
+Datenmodul gelesen und im HTML-Dienst formatiert.
+Der Ehezeilenlauf der Verwandten wird vom HTML-Dienst koordiniert; das
+Datenmodul verwaltet Tabellenpositionen und liefert die jeweilige Zeile.
+Adoptiveltern und adoptierte Kinder von Verwandten werden im Datenmodul
+ermittelt und getrennt als HTML ausgegeben; Zeilenzaehlung bleibt am Aufruf.
+Auch der Verwandtenkommentar wird im Datenmodul gelesen und im HTML-Dienst
+ausgegeben; das Memo bleibt fuer den bisherigen Zeilenumbruch erhalten.
+Das Datenmodul positioniert ausserdem Vater und Mutter der Startperson fuer
+deren anschliessende Darstellung.
+Der HTML-Dienst schreibt zudem den Dokumentrahmen; Dateilebenszyklus und
+Oeffnen der Vorschau verbleiben im Hauptfenster.
+Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
+Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
+Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
+laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
+Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;
+das Model fuehrt die historischen Kekule-Grenzen, Zaehler und Personenzahlen.
+Die Auswahl und Ergebnismeldung verbleiben im Hauptfenster.
+Vettern- und Basenlisten beziehen ihre Cousin-Ketten aus dem Datenmodul;
+das Model bewahrt dabei Nummernformat, Reihenfolge und Deduplizierung.
+Gleiches gilt fuer Neffen und Nichten, einschliesslich der historischen
+Vaterfeld-Bedingung bei der Suche ueber den Mutterindex.
+Die dafuer benoetigten Verwandtenketten werden ebenfalls im Datenmodul
+ermittelt; Unterschiede zwischen Vettern- und Basensuche bleiben erhalten.
+Tanten, Onkel und deren Partner liest das Datenmodul; das Anzeige-ViewModel
+formatiert die Personenzeilen fuer das Raster.
+Die Ausgabe der Nichten, Neffen und Cousins verwendet dieselbe Aufbereitung;
+Filter und Datensatzsuche erfolgen im Datenmodul.
+Die beiden Menuebefehle teilen sich die UI-Koordination ihrer Rasteransicht.
+Der Vorfahren-Untertitel wird im Anzeige-ViewModel aus den vom Datenmodul
+gelesenen Lebensdaten und den UI-Eingaben aufgebaut; die historische
+Zeichensetzung bleibt erhalten.
+Der separate Spitzenahnenlauf verwendet fuer Generationsgrenze,
+Nummernreservierung und Deduplizierung `TSpitzVorfahrenlaufModel`.
+Fehlende Personensaetze reservieren wie bisher eine Laufnummer; die
+historische Sechsstellenkollision bleibt bestehen.
+Die BDE-Arbeit dieses Laufs liegt im Datenmodul; der Fortschritt wird
+ueber Callbacks an das Hauptfenster gemeldet.
+Bei der Vorfahrenlistenausgabe fuehrt `TVorfahrenDuplikateModel` die
+Ahnenschwund-Erkennung; die zugehoerige Indexsuche und Wiederherstellung
+der aktuellen Tabellenzeile liegen im Datenmodul.
+Alphabetische Vorfahrenzeilen werden aus Datenrecords im Anzeige-ViewModel
+formatiert; das Datenmodul liest und schreibt die zugehoerigen Tabellen.
+Die Generationsgrenzen der chronologischen Ausgabe liegen im Model; das
+Datenmodul schreibt die daraus folgenden Leer- und Ueberschriftszeilen.
+Auch das Anhaengen der alphabetischen Zusatzliste erfolgt im Datenmodul;
+das Formular entscheidet anhand der Dialogoption, ob sie gewuenscht ist.
+Die Vorschauzeilen werden ueber das Datenmodul gelesen und im Anzeige-ViewModel
+mit der Nummer kombiniert; das Formular zeigt die Vorschau oder die Leermeldung.
+Die Namenserkennung fuer alphabetische Gruppenkopfe liegt im Model, deren
+Tabellensortierung und Einfuegen der Zeilen im Datenmodul.
+Ehezeilen der chronologischen Vorfahrenliste werden aus Datenrecords im
+Anzeige-ViewModel zusammengesetzt; Tabellen- und Quellencursor bleiben im
+Datenmodul, einschliesslich der historischen Quellenauswahl bei Scheidungen.
+Personenkopf, Sortierschluessel und Untertitel der Vorfahrenausgabe bereitet
+das Anzeige-ViewModel aus einem Datenrecord und den gewaehlten Optionen auf.
+`TVorfahrenAusgabeViewModel` koordiniert diese Ausgabeschritte und haelt deren
+Laufpuffer; das Datenmodul fuehrt die Tabelleniteration und Quellencursor.
+Auch die Startperson und die Cursorvorbereitung fuer die Vorschau werden ueber
+das Datenmodul bezogen, ohne direkten Tabellenzugriff des Vorfahren-Dialogs.
+Lebensereignisse und ihre Quellenzusatze werden ebenfalls im Anzeige-ViewModel
+formatiert; das Datenmodul liest die Felder und speichert die fertige Zeile.
+Die historischen Datums- und Quellenpuffer sowie die Quellenoption bleiben erhalten.
+Das Datenmodul uebernimmt auch die Quellen-Cursorsuche fuer den Personenkopf
+und den Zwischenstand der Ausgabezeile; das Formular steuert die Anzeigeoption.
+Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
+Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
+Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.
+Die .hej-Personen und Nachtabellen werden vom Datenmodul geschrieben; das
+Hauptfenster meldet den Fortschritt und liefert die umbrochenen Kommentarzeilen.
+Auch das Einlesen der .hej-Datensaetze und ihrer Nachtabellen liegt im
+Datenmodul; Dateiauswahl und Fortschrittsanzeige bleiben im Hauptfenster.
+Die Namenstags-HTML-Ausgabe formatiert ein eigener Dienst anhand neutraler
+Datensaetze; deren Ermittlung liegt im Datenmodul.
+Den Bezug fuer Personenentwuerfe liest das Datenmodul; die Validierung des
+Bestaetigungsauftrags liegt beim Entwurfs-ViewModel.
+Die Bildsuche und Auswahl laufen ueber Bildservice und Anzeige-ViewModel;
+der Bearbeiten-Frame leert, laedt und skaliert das Bild fuer seine Controls.
+Die Uebernahme eines Bildverzeichnisses einschliesslich BMP-Konvertierung
+und JPEG-Kopien erledigt der Bildservice; die Dateiauswahl bleibt im Formular.
+Auch die Einzel-BMP-Konvertierung liegt dort und behaelt den historischen
+Zieldateinamen unveraendert bei.
+Die Aktivierungsregeln der Familienmenues liegen in `TFamilienMenueModel`,
+ihre rollengerechten Beschriftungen im `TFamilienMenueViewModel`; das
+Hauptfenster liest Eingabedaten und uebertraegt die Ergebnisse auf Menues.
+Dynamische Familienaktionen werden dedupliziert im
+`TFamilienAktionenModel` gesammelt und im ViewModel fuer die Menueanzeige
+aufbereitet; das Hauptfenster erzeugt daraus die nativen Menueeintraege.
+Das Verknuepfen und transaktionale Trennen von Familienbeziehungen liegt
+derzeit im Datenmodul. Das Model prueft Auswahl, freie Elternstellen und
+Beziehungszyklen ueber eine vom Datenmodul bereitgestellte Elternabfrage.
+Die laufende Auswahl von Beziehungstyp und Bezugsperson gehoert zum
+`TFamilienAuswahlModel`.
+das Hauptfenster behandelt weiterhin Bestaetigung und Anzeigeaktualisierung.
 Der Ehe-Frame behandelt die Orts-Exits; das Datenmodul speichert Eheorte und
 registriert gemeinsame Ortsvorschlaege und Orte. Der gemeinsame Eingabezustand
 liegt im VCL-freien `TOrtEingabeModel`, die Control- und Timersteuerung in
@@ -1785,3 +2339,177 @@ Adressdokumentation erhalten.
 - **Tests:** `Tests\TestFpPdf.pas` verifies PDF output with text, a line, rectangle, ellipse, multiple pages and separately embedded image data. The initial `tests.cmd` run passed **293 DUnit tests and 49 golden tests**; `build.cmd` succeeded.
 - **Visual verification:** The earlier visual audit applied to the previous renderer and does not validate this Enhanced-Metafile pipeline. Re-render and inspect representative output before making visual-fidelity claims. No byte-for-byte or visual parity with the licensed WPPDF original is claimed; its DLL is unavailable.
 - **Existing fpPDF license notice:** `Compat\fpPDF\LIZENZ-HINWEIS.txt` records the FPC 3.2.2 `fcl-pdf` source and LGPL terms. Keep that notice and the ported source together when distributing the application.
+
+### Import/Export: ersetzter GEDCOM-Import
+
+Die im Projekt nicht aufgerufenen historischen GEDCOM-Importablaeufe
+`gedein_5_legacy`, `gedein`, `gedein_neu` und `gedein2` wurden entfernt.
+Der angebotene Einstieg `gedein_5` verwendet weiterhin den zweistufigen
+GEDCOM-Import. Die ausschliesslich von den entfernten Importen verwendeten
+Formularmethoden, Ehe- und Datums-Hilfsketten sind ebenfalls entfernt;
+weiterhin genutzte Formatierungshelfer bleiben erhalten.
+Die nicht aufgerufene zweite OFB-Implementierung `ofb3` und weitere
+ungenutzte Hilfsmethoden sind entfernt; das angebotene OFB nutzt `ofb2`.
+Die Oberflaechentexte des zweistufigen GEDCOM-Imports und der GEDCOM-
+Dateifilter liegen in `AHNImportExportUIStrings`; die DFM-Texte bleiben
+eine separate Ressource. Texte und Dialogreihenfolge bleiben unveraendert.
+Der OFB-Ueberschriftendialog verwendet ebenfalls UI-Konstanten; die Texte
+fuer unbekannte Eltern im OFB-Bericht und ihre Suchmarker liegen getrennt
+in `AHNImportExportFormatStrings`.
+Die Nummern- und Namenssuche des Import-/Export-Auswahldialogs nutzt die
+vorhandenen Suchoperationen des Datenmoduls statt direkter Tabellenzugriffe.
+Die Aufbereitung der Namensbestandteile erfolgt im bestehenden Auswahl-VM.
+`AHNGedcomImportAblauf` besitzt Dokument und Modell und koordiniert das
+Einlesen und den BDE-Import; der Dialog behaelt die Entscheidung bei
+Zeichenverlust und die Anzeige des Protokolls.
+Die bisher lokale OFB-Datumsnormalisierung liegt als reine Hilfsroutine in
+`AHNHelpers`; ihre vom Unit1-Format abweichenden Regeln bleiben erhalten.
+`AHNOFBVorschauDaten` sammelt die Druckzeilen und stellt das Lesezeichen
+wieder her; Vorschaufenster und Darstellungsoptionen bleiben in der UI.
+OFB-Ortsabkuerzungen werden im Datenmodul gelesen und in `AHNOFBOrte`
+formatiert; der verwendete Tabellenindex steht getrennt von UI-Texten in
+`AHNImportExportFormatStrings`.
+Beim Adressenexport liest das Datenmodul die Adresse lebender Personen;
+`AHNAdressenExport` formatiert die tabgetrennten Zeilen. Dialog und
+Fortschritt bleiben im Formular.
+Der optionale Jahresfilter und der Personenindex fuer den Adressenexport
+werden ebenfalls im Datenmodul vorbereitet.
+Den Personenlauf und den Fortschrittscallback steuert das Datenmodul;
+`TAdressenExportSchreiber` schreibt Kopf und Zeilen in die vom Formular
+geoeffnete Datei und zaehlt erfolgreich geschriebene Adressen.
+Namens- und Ortsregister werden im Datenmodul aufgebaut und fuer die
+Vorschau ausgelesen. `AHNRegisterModell` entscheidet ueber das Gruppieren
+und die unterschiedliche Behandlung leerer Namenszusaetze und von `NN`.
+Das Formular steuert weiterhin die Vorschau.
+OFB-Grossschreibung und GEDCOM-Datumsformatierung verwenden direkt die
+vorhandenen Formathelfer statt formularlokaler Weiterleitungen.
+Auch die sechsstelligen OFB-/GEDCOM-Referenzen nutzen zentrale, separat
+getestete Formathelfer fuer Nullen bzw. rechtsbuendige Leerzeichen.
+Der OFB-Lebenslinienverweis wird im Datenmodul ueber den bisherigen
+Personenindex nachgeschlagen; dessen vorheriger Index wird wieder gesetzt.
+Die Bildung von OFB-Namensregistereintraegen liegt in `AHNOFBRegister`;
+die Kombination von Vornamen- und Jahresoption bleibt unveraendert.
+`AHNOFBLebenslinien` verarbeitet Lebenslinien mit expliziten Optionen,
+Listen und Daten-Callbacks; das Datenmodul liefert Personensnapshots und
+Verweise.
+`AHNOFBLebenslinienVM` uebertraegt vorerst die vorhandenen globalen Optionen
+und bindet die Daten-Callbacks; das Formular ruft den Ablauf direkt auf.
+Der Vorfahren-Familienaufbau fuer den GEDCOM-Export durchlaeuft Personen,
+Ehen und Kinder im Datenmodul; Auswahl und Ergebnislisten werden explizit
+uebergeben. `AHNGedcomFamilienModell` enthaelt die historischen Regeln fuer
+Auswahl und Paar-Dubletten, waehrend Reihenfolge, Indexwechsel und
+Rueckpositionierung unveraendert bleiben. BDE-Tests charakterisieren
+alleinerziehende Eltern und nicht ausgewaehlte Kinder; Paarbeziehungen sind
+durch Modelltests abgedeckt.
+Auch die Ergaenzung fehlender Elternbeziehungen beim Export wird im
+Datenmodul ausgefuehrt; der Fortschritt bleibt im Formular. Vorhandene
+Hinverbindungen werden unveraendert nicht nachtraeglich gespiegelt.
+Der optionale GEDCOM-Jahresfilter wird fuer beide Personentabellen im
+Datenmodul gesetzt; die gelbe Kennzeichnung bleibt in der Oberflaeche.
+Kopf- und Absenderausgabe beider GEDCOM-Exportvarianten liegen im gemeinsamen
+`AHNGedcomExportSchreiber`. Das Formular liest die Eingabefelder;
+Format-Tags und die getrennten ANSI-/UTF-8-Ausgaben bleiben unveraendert.
+Personenstammdaten liest das Datenmodul als `TGedcomExportPerson`;
+`AHNGedcomExportModell` und der Schreiber bereiten Namen und Personenfelder
+fuer beide Exportvarianten auf. Unterschiedliche historische Rufzeichen-
+Positionen und nicht nach UTF-8 konvertierte Felder bleiben erhalten.
+Der Schreiber uebernimmt auch Schreibweisen- und Lebendstatus-Notizen;
+die unterschiedlichen historischen Regeln fuer Notizmarker bleiben bestehen.
+Kommentarzeilen liest das Datenmodul weiterhin in das bisher verwendete
+Memo; der Schreiber gibt sie aus. Auch die unterschiedlichen Notizmarker
+und der historische Zeilenzaehler des Gesamtexports bleiben erhalten.
+Quellenbemerkungen schreibt ebenfalls der GEDCOM-Schreiber: Die bisherige
+245-Zeichen-Aufteilung mit gerundeter Fortsetzungszahl bleibt bytegleich;
+im Vorfahrenexport bleibt auch die Wiederverwendung des Zaehler-Slots erhalten.
+Das Datenmodul liefert die Quellenfelder als Snapshot; der Schreiber formatiert
+den Quellenblock. Satznummer und Quellen-ID sowie die historisch abweichende
+Leerzeichenbehandlung im Zeitraum bleiben je Exportvariante getrennt.
+Auch Ortsfelder werden als Snapshot an den GEDCOM-Schreiber uebergeben;
+die unterschiedlichen MAP-/GOV-Zeilen und nicht konvertierten Felder bleiben
+erhalten. Die bisherige, nicht implementierte Ortspositionierung innerhalb
+der Referenzliste wird dabei bewusst nicht veraendert.
+Der Wohnsitzblock verwendet denselben Personensnapshot; unterschiedliche
+Leerzeichen und die abweichende Behandlung einzelner Kontaktfelder ohne
+Wohnort oder erste Adresszeile bleiben je Exportvariante bestehen.
+Partner- und Kinderverweise des Vorfahrenexports formatiert der Schreiber
+aus den vorhandenen Paar- und Kinderlisten; deren Reihenfolge und Mehrfach-
+eintraege werden beibehalten.
+Die Familienkoepfe werden ebenfalls dort geschrieben; der Gesamtexport
+uebernimmt die Paarfelder aus einem Datenmodul-Snapshot, waehrend der
+Vorfahrenexport seine kodierten Paarlisten weiter unveraendert verwendet.
+Die Paarindizes fuer Partner- und Elternverweise des Gesamtexports durchlaeuft
+das Datenmodul; ein Schreiber-Callback gibt jeden Treffer unmittelbar aus.
+Reihenfolge und doppelte FAMC-Zeilen bei zwei bekannten Eltern bleiben erhalten.
+Geburts-, Tauf-, Sterbe- und Bestattungskopf lesen ihre Datums- und Ortsfelder
+ueber das Datenmodul; der Schreiber entscheidet ueber Kopf und Datumszeile.
+Die darauf folgenden, variantenabhaengigen Orts- und Quellenabfragen bleiben
+in ihrer bisherigen Reihenfolge.
+Ortsangaben der vier Personenereignisse koordiniert ein Exportdienst:
+Die zwei historischen Suchvorgaenge bleiben erhalten, ebenso Ausgabe und
+Deduplizierung der Ortsverweise. Derselbe Dienst verarbeitet im
+Vorfahrenexport auch die Orte der drei Familienereignisse; Zeugen und
+Quellen bleiben wie bisher an ihre jeweiligen Bedingungen gebunden.
+Im Gesamtexport werden bei den Heiratsorten Ortszeile und Verweis nur bei
+erfolgreicher Suche geschrieben; beim Scheidungsort erfolgt die Ortsausgabe
+wie zuvor auch nach erfolgloser Suche. Beide Suchvarianten liegen im Dienst.
+Personenquellen liest der Personensnapshot; Suche und Referenzausgabe sind
+zwischen Datenmodul und GEDCOM-Dienst aufgeteilt. Die Vorfahrenvariante
+sammelt Satznummern weiterhin auch mehrfach und sucht Ereignisquellen auch
+mit leerem Titel; im Gesamtexport bleibt die jeweilige Leerpruefung erhalten.
+Auch die Quellen der drei Familienereignisse werden aus Ehe- bzw. Paar-Snapshot
+und dem gemeinsamen Suchdienst ausgegeben; die bisherigen unterschiedlichen
+Leerpruefungen und Ortsabhaengigkeiten bleiben bestehen.
+Die Positionierung auf die zum Vorfahrenpaar gehoerende Ehe erfolgt im
+Datenmodul; der historische Sonderfall einer einzelnen Ehe sowie die
+mitverwendete Anzahl und die Tabellenpositionen bleiben unveraendert.
+Familienereignisse des Vorfahrenexports liest ein Ehe-Snapshot; ein
+GEDCOM-Dienst koordiniert Status, Ereigniskoepfe, Orte, Zeugen, Quellen
+und den Hinweis auf nicht verheiratete Partner. Insbesondere bleiben Zeugen
+und Heiratsquellen an einen Ortswert gebunden, die Scheidungsquelle nicht.
+Auch die Paarereignisse des Gesamtexports werden aus einem Daten-Snapshot im
+GEDCOM-Dienst ausgegeben; dessen abweichende Orts- und Quellenbedingungen
+sowie die besondere Behandlung des Datumsplatzhalters bleiben erhalten.
+Fuer das OFB liegen Filterlisten und Trefferregeln im Filtermodell. Das
+Datenmodul bewertet die aktuelle Person und durchlaeuft bei Bedarf ihre Ehen;
+die historische Ueberschreibung des Ortstreffers bei mehreren Ehen bleibt
+ebenso erhalten wie die vorrangige Hofnamenfilterung.
+Das Anlegen der OFB-Arbeitszeilen liegt im Datenmodul; das Arbeitsmodell
+berechnet die Sortierschluessel einschliesslich Taufdatum-Rueckfall und
+des abweichenden Vornamensschluessels fuer Frauen ohne Ehe.
+Auch die erste Ehe-Sortierung und die Kennung aus dem sichtbaren Kommentar
+werden im Arbeitsmodell bestimmt; die unterschiedlichen Rueckfaelle fuer
+Maenner und Frauen sowie das bedingte Leeren der Kennung bleiben bestehen.
+Die geschlechtsspezifischen Durchlaeufe zum Aufbau der OFB-Arbeitstabelle
+liegen im Datenmodul und verwenden explizite Filter- und Sortieroptionen.
+Das Datenmodul markiert, nummeriert und bereinigt anschliessend die
+OFB-Arbeitssaetze und uebertraegt ihre Elternverweise; der bisherige
+Index- und Bookmark-Ablauf bleibt dabei erhalten.
+Die Namensregistereintraege fuer Erwachsene und Kinder entstehen im
+OFB-Registermodell; ihre unterschiedlichen historischen Pruefungen des
+Geburtsjahres bleiben erhalten.
+Das OFB-Ortsverzeichnis wird durch das Datenmodul aus den verwendeten
+Ortsverweisen aufgebaut; die Zeilenformatierung liegt im Ortsmodell.
+Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
+GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
+Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:
+Beim Gesamtexport steht sie nur innerhalb eines Sterbeereignisses, beim
+Vorfahrenexport auch ohne dessen Kopf.
+Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
+in der jeweils aktiven Indexreihenfolge.
+Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im
+Datenmodul aufgebaut; Adoptionsverweise werden explizit zurueckgegeben und
+die Fortschrittsanzeige per Callback aktualisiert. Ein BDE-Test auf einer
+separaten Fixture-Kopie deckt Ehen, Alleinerziehende und Adoptionen ab.
+Der OSB-Kopierablauf verarbeitet Personen und bis zu vier Ehen in
+`AHNOSBKopie`; die Fortschrittsanzeige wird per Callback vom Formular
+aktualisiert. Quelldatei und abschliessende Anzeige bleiben unveraendert.
+Auch die zwei Kopierphasen des AHNEN-DOS-Imports liegen im Kopierdienst;
+Fortschritt und Kommentarmeldungen werden als Callbacks an die UI gegeben.
+`AHNAhnenDOSDaten` erstellt die Paradox-Hilfstabelle unveraendert im
+explizit uebergebenen Datenverzeichnis mit dem bestehenden Arbeitsindex.
+`AHNAltImportDaten` oeffnet die OSB- und AHNEN-DOS-Quelldateien und setzt
+deren Tabellenzeiger wie bisher; der OSB-Fortschritt nutzt die Nummer des
+letzten Datensatzes.
+Quellenindex, vorhandener Personenoffset und abschliessende Positionierung
+der Personentabelle liegen bei beiden Altimporten im Datenmodul. Bei einer
+leeren Personentabelle bleibt der bisherige Offset unveraendert.

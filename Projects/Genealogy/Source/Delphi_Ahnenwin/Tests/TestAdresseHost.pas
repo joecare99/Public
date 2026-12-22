@@ -13,6 +13,7 @@ type
     procedure TestFrameDfmUndDatenbindung;
     procedure TestTabEintrittSetztTitel;
     procedure TestOrtExitErreichtAdressfeld;
+    procedure TestEreignisortLeertNurBeiLeerzeichen;
     procedure TestOrtEingabeMitDbExit;
     procedure TestUnveraenderterOrtPostetKeineAndereAenderung;
     procedure TestListeAustauschenAendertKeinenDatensatz;
@@ -23,6 +24,8 @@ type
     procedure TestEheentwurfSchreibtNichtInBestehendeEhe;
     procedure TestEheortExitBeachtetAenderungUndAndereFelder;
     procedure TestEheortSpeichertUndRegistriertOrt;
+    procedure TestPersonenortSpeichertUndRegistriertOrt;
+    procedure TestPersonennameSpeichertUndSynchronisiert;
     procedure TestEntwurfsortLoestKeinenPostBeimNamensExitAus;
   end;
 
@@ -31,7 +34,7 @@ implementation
 uses
   SysUtils, Classes, Windows, Messages, Controls, DBCtrls, ExtCtrls, Forms,
   AHNAdresse, AHNAdresseVM, AHNDatenmodul, AHNHauptfenster, AHNOrtVorschlaege,
-  AHNQuelleBearbeiten, AHNQuellenliste, AHNGlobals, AHNPersonenEntwurfVM,
+  AHNQuelleBearbeiten, AHNQuellenliste, AHNGlobals, AHNPersonenNummern, AHNPersonenEntwurfVM,
   AHNOrtEingabe;
 
 type
@@ -107,6 +110,66 @@ end;
 procedure TAdresseHostTests.StoppePosting(ADataSet: TDataSet);
 begin
   raise EAdressPostingProbe.Create('Adressort vor Post pruefen');
+end;
+
+procedure TAdresseHostTests.TestEreignisortLeertNurBeiLeerzeichen;
+var
+  Tabelle: TDataSet;
+  Vorher: TDataSetNotifyEvent;
+  Handler: array[0..7] of TKeyPressEvent;
+  Felder: array[0..3] of TField;
+  I, J, AlterSatz: Integer;
+  Taste: Char;
+  Erreicht: Boolean;
+begin
+  Tabelle := DataModule2.tblPersonen;
+  if Tabelle.State in [dsEdit, dsInsert] then Tabelle.Cancel;
+  AlterSatz := DataModule2.tblPersonenNummer.AsInteger;
+  Vorher := Tabelle.BeforePost;
+  Handler[0] := Form1.DBLookupComboBox4KeyPress;
+  Handler[1] := Form1.DBLookupComboBox5KeyPress;
+  Handler[2] := Form1.DBLookupComboBox6KeyPress;
+  Handler[3] := Form1.DBLookupComboBox7KeyPress;
+  Handler[4] := Form1.DBLookupComboBox8KeyPress;
+  Handler[5] := Form1.DBLookupComboBox9KeyPress;
+  Handler[6] := Form1.DBLookupComboBox10KeyPress;
+  Handler[7] := Form1.DBLookupComboBox11KeyPress;
+  Felder[0] := DataModule2.tblPersonenGebort;
+  Felder[1] := DataModule2.tblPersonenTaufort;
+  Felder[2] := DataModule2.tblPersonenStort;
+  Felder[3] := DataModule2.tblPersonenBegort;
+  try
+    Check(Tabelle.Locate('Nummer', 1, []));
+    Tabelle.BeforePost := StoppePosting;
+    for I := 0 to 7 do
+    begin
+      Tabelle.Edit;
+      for J := 0 to 3 do Felder[J].AsString := 'Probe' + IntToStr(J);
+      Taste := 'x';
+      Handler[I](nil, Taste);
+      CheckEquals('x', Taste);
+      Check(Tabelle.State = dsEdit);
+      for J := 0 to 3 do CheckEquals('Probe' + IntToStr(J), Felder[J].AsString);
+      Taste := ' ';
+      Erreicht := False;
+      try
+        Handler[I](nil, Taste);
+      except
+        on E: EAdressPostingProbe do Erreicht := True;
+      end;
+      Check(Erreicht, 'Leerzeichen loest Post aus');
+      CheckEquals(' ', Taste);
+      for J := 0 to 3 do
+        if J = I mod 4 then CheckEquals('', Felder[J].AsString)
+        else CheckEquals('Probe' + IntToStr(J), Felder[J].AsString);
+      Tabelle.Cancel;
+    end;
+  finally
+    if Tabelle.State in [dsEdit, dsInsert] then Tabelle.Cancel;
+    Tabelle.BeforePost := Vorher;
+    Tabelle.Locate('Nummer', AlterSatz, []);
+    Form1.anzeigen;
+  end;
 end;
 
 procedure TAdresseHostTests.TestOrtseingabeLoestControlVerbindungen;
@@ -643,6 +706,113 @@ begin
     Form1.anzeigen;
     DataModule2.StarteOrtsvorschlaege;
     Vorschlag.Free;
+  end;
+end;
+
+procedure TAdresseHostTests.TestPersonenortSpeichertUndRegistriertOrt;
+const
+  TestOrt = 'ZZ_Personenort_Ref';
+var
+  AlterSatz, Hoechste: Integer;
+  AlterOrt: Variant;
+  AlterIndex: string;
+  OrteOffen: Boolean;
+  Vorher: TDataSetNotifyEvent;
+  Combo: TDBComboBox;
+begin
+  if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+    DataModule2.tblPersonen.Cancel;
+  AlterSatz := DataModule2.tblPersonenNummer.AsInteger;
+  OrteOffen := DataModule2.tblOrte.Active;
+  DataModule2.tblOrte.Open;
+  AlterIndex := DataModule2.tblOrte.IndexName;
+  DataModule2.tblOrte.IndexName := 'ort_';
+  Check(not DataModule2.tblOrte.FindKey([TestOrt]));
+  Vorher := DataModule2.tblPersonen.BeforePost;
+  Hoechste := gIntWert120;
+  try
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
+    AlterOrt := DataModule2.tblPersonenGebort.Value;
+    try
+      DataModule2.tblPersonen.BeforePost := StoppePosting;
+      DataModule2.SpeicherePersonenort(nil, TestOrt, False, Hoechste);
+      DataModule2.SpeicherePersonenort(DataModule2.tblEhenHort, TestOrt, False, Hoechste);
+      DataModule2.SpeicherePersonenort(DataModule2.tblPersonenGebort,
+        DataModule2.tblPersonenGebort.AsString, True, Hoechste);
+      DataModule2.tblPersonen.BeforePost := Vorher;
+      Combo := Form1.BearbeitenFrame.cmbWert6;
+      Combo.Perform(CM_ENTER, 0, 0);
+      Combo.Text := TestOrt;
+      Form1.AktualisierePersonennameOderOrt(Combo);
+      CheckEquals(TestOrt, DataModule2.tblPersonenGebort.AsString);
+      Check(DataModule2.tblPersonen.State = dsBrowse, 'Personenort ist gespeichert');
+      Check(DataModule2.tblOrte.FindKey([TestOrt]), 'Ort wurde registriert');
+    finally
+      DataModule2.tblPersonen.BeforePost := Vorher;
+      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+        DataModule2.tblPersonen.Cancel;
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenGebort.Value := AlterOrt;
+      DataModule2.tblPersonen.Post;
+    end;
+  finally
+    DataModule2.tblOrte.IndexName := 'ort_';
+    if DataModule2.tblOrte.FindKey([TestOrt]) then DataModule2.tblOrte.Delete;
+    DataModule2.tblOrte.IndexName := AlterIndex;
+    if not OrteOffen then DataModule2.tblOrte.Close;
+    DataModule2.tblPersonen.Locate('Nummer', AlterSatz, []);
+    Form1.anzeigen;
+    DataModule2.StarteOrtsvorschlaege;
+  end;
+end;
+
+procedure TAdresseHostTests.TestPersonennameSpeichertUndSynchronisiert;
+const
+  TestName = 'ZZ_Namenstest_Ref';
+var
+  AlterSatz, Index: Integer;
+  AlterName: Variant;
+  AlterIndex: string;
+  NamenOffen: Boolean;
+begin
+  if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+    DataModule2.tblPersonen.Cancel;
+  AlterSatz := DataModule2.tblPersonenNummer.AsInteger;
+  NamenOffen := DataModule2.tblNachnamen.Active;
+  DataModule2.tblNachnamen.Open;
+  AlterIndex := DataModule2.tblNachnamen.IndexName;
+  DataModule2.tblNachnamen.IndexName := '';
+  Check(not DataModule2.tblNachnamen.FindKey([TestName]));
+  try
+    Check(DataModule2.tblPersonen.FindKey([1]));
+    AlterName := DataModule2.tblPersonenName.Value;
+    try
+      Check(not DataModule2.tblNummernReserve.FindKey([1]));
+      Form1.BearbeitenFrame.cmbWert4.Text := TestName;
+      Form1.DetailsFrame.cmbWert10.Text := 'Abweichend';
+      Form1.AktualisierePersonennameOderOrt(Form1.BearbeitenFrame.cmbWert4);
+      CheckEquals(TestName, DataModule2.tblPersonenName.AsString);
+      Check(DataModule2.tblPersonen.State = dsBrowse, 'Name ist gespeichert');
+      CheckEquals(TestName, Form1.DetailsFrame.cmbWert10.Text);
+      Check(DataModule2.tblNachnamen.FindKey([TestName]), 'Name ist registriert');
+    finally
+      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+        DataModule2.tblPersonen.Cancel;
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenName.Value := AlterName;
+      DataModule2.tblPersonen.Post;
+    end;
+  finally
+    DataModule2.tblNachnamen.IndexName := '';
+    if DataModule2.tblNachnamen.FindKey([TestName]) then DataModule2.tblNachnamen.Delete;
+    DataModule2.tblNachnamen.IndexName := AlterIndex;
+    if not NamenOffen then DataModule2.tblNachnamen.Close;
+    Index := Form1.BearbeitenFrame.cmbWert4.Items.IndexOf(TestName);
+    if Index >= 0 then Form1.BearbeitenFrame.cmbWert4.Items.Delete(Index);
+    Index := Form1.DetailsFrame.cmbWert10.Items.IndexOf(TestName);
+    if Index >= 0 then Form1.DetailsFrame.cmbWert10.Items.Delete(Index);
+    DataModule2.tblPersonen.FindKey([AlterSatz]);
+    Form1.anzeigen;
   end;
 end;
 

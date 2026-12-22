@@ -1,11 +1,10 @@
 unit TestWochentag;
 
-{ Regressionstest fuer die Wochentags-Berechnung des Hauptformulars
+{ Regressionstest fuer die Wochentags-Berechnung des Modells
   (sub_005D7C50). Der fachliche Kern wird vor der Auslagerung an
   AHNHelpers.WochentagName festgehalten: deutsches Datum "Tag.Monat.Jahr",
   StrToDate und die Abbildung DayOfWeek 1..7 auf 'So'..'Sa'; ein nicht
-  lesbares Datum ergibt ''. Die sieben wrappers wt33..wt39 bleiben im Host
-  und besitzen weiterhin Lesezugriff und Label-Sichtbarkeit.
+  lesbares Datum ergibt ''. Die Frames aktualisieren ihre eigenen Labels.
 
   Das Datumsformat wird im Test ausdruecklich auf das deutsche Format
   gestellt, damit die Erwartungen unabhaengig von der Systemlocale gelten. }
@@ -13,13 +12,23 @@ unit TestWochentag;
 interface
 
 uses
-  TestFramework, SysUtils, AHNHelpers, AHNWinModel;
+  TestFramework, SysUtils, AHNHelpers, AHNWinModel, AHNDatumsDaten,
+  AHNPersonenDaten, AHNEheDaten, AHNDatumsAnzeigeVM;
 
 type
   TWochentagTests = class(TTestCase)
   private
     FAlterShortDateFormat: string;
     FAlterDateSeparator: Char;
+    FPersonenDatum: TAHNPersonenDatum;
+    FEheDatum: TAHNEheDatum;
+    FAlter: string;
+    FAlterSpeicherungen: Integer;
+    procedure LesePersonenDatum(ADatum: TAHNPersonenDatum;
+      out ATeile: TAHNDatumsTeile);
+    procedure LeseEheDatum(ADatum: TAHNEheDatum;
+      out ATeile: TAHNDatumsTeile);
+    procedure SpeichereAlter(ABerechnen: TPersonenalterBerechnen);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -33,9 +42,75 @@ type
     procedure TestSamstagJahrtausendwende;
     procedure TestFreitagVorJahrtausendwende;
     procedure TestSchaltjahr;
+    procedure TestDatumsAnzeigeVerwendetDieAngeforderteDatenart;
+    procedure TestAltersanzeigeBeauftragtDieBerechnung;
   end;
 
 implementation
+
+procedure TWochentagTests.LesePersonenDatum(ADatum: TAHNPersonenDatum;
+  out ATeile: TAHNDatumsTeile);
+begin
+  FPersonenDatum := ADatum;
+  ATeile.Tag := '01';
+  ATeile.Monat := '01';
+  ATeile.Jahr := '2001';
+end;
+
+procedure TWochentagTests.LeseEheDatum(ADatum: TAHNEheDatum;
+  out ATeile: TAHNDatumsTeile);
+begin
+  FEheDatum := ADatum;
+  ATeile.Tag := '31';
+  ATeile.Monat := '02';
+  ATeile.Jahr := '2001';
+end;
+
+procedure TWochentagTests.TestDatumsAnzeigeVerwendetDieAngeforderteDatenart;
+var
+  Anzeige: TDatumsAnzeigeViewModel;
+begin
+  Anzeige := TDatumsAnzeigeViewModel.Create(LesePersonenDatum, LeseEheDatum, nil);
+  try
+    CheckEquals('Mo', Anzeige.PersonenWochentag(apdBeerdigung));
+    Check(FPersonenDatum = apdBeerdigung);
+    CheckEquals('', Anzeige.EheWochentag(aedTrennung));
+    Check(FEheDatum = aedTrennung);
+  finally
+    Anzeige.Free;
+  end;
+end;
+
+procedure TWochentagTests.SpeichereAlter(ABerechnen: TPersonenalterBerechnen);
+var
+  Daten: TPersonenAltersdaten;
+begin
+  Inc(FAlterSpeicherungen);
+  Daten.Geburt.Tag := '21';
+  Daten.Geburt.Monat := '01';
+  Daten.Geburt.Jahr := '1971';
+  Daten.Tod.Tag := '03';
+  Daten.Tod.Monat := '03';
+  Daten.Tod.Jahr := '2069';
+  FAlter := ABerechnen(Daten);
+end;
+
+procedure TWochentagTests.TestAltersanzeigeBeauftragtDieBerechnung;
+var
+  Anzeige: TDatumsAnzeigeViewModel;
+begin
+  Anzeige := TDatumsAnzeigeViewModel.Create(LesePersonenDatum, LeseEheDatum,
+    SpeichereAlter);
+  try
+    Anzeige.PersonenalterFeldVerlassen(nil);
+    CheckEquals('13 T1 M 98 J ', FAlter);
+    CheckEquals(1, FAlterSpeicherungen);
+    Anzeige.AktualisierePersonenalter;
+    CheckEquals(2, FAlterSpeicherungen);
+  finally
+    Anzeige.Free;
+  end;
+end;
 
 procedure TWochentagTests.SetUp;
 begin

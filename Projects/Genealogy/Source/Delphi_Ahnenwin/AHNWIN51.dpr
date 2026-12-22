@@ -9,7 +9,9 @@ program AHNWIN51;
   Source\Projects_AhnenWin\.
 
   Structure:
-    Units\                active application units
+    Views\, ViewModels\   user interface and presentation
+    Daten\, Models\       data access and domain models
+    Vertraege\, Dienste\  contracts and orchestration
     Forms\                active application DFM resources
     old\Forms\            replaced QuickReport and legacy dialog resources
     Compat\WPPDF\         WPPDFDelphi compatibility stubs
@@ -32,45 +34,45 @@ uses
     silently dropped. The original binary links the unit as well (it is
     present in the decompilation as jpeg.pas). }
   JPEG,
-  AHNHauptfenster  in 'Units\AHNHauptfenster.pas',
-  AHNBearbeiten in 'Units\AHNBearbeiten.pas',
-  AHNDetails in 'Units\AHNDetails.pas',
-  AHNBilderGalerie in 'Units\AHNBilderGalerie.pas',
-  AHNDatenmodul  in 'Units\AHNDatenmodul.pas',
-  AHNImportExport  in 'Units\AHNImportExport.pas',
-  AHNKindEinfuegen in 'Units\AHNKindEinfuegen.pas',
-  AHNGregorianischerKalender  in 'Units\AHNGregorianischerKalender.pas',
-  AHNRevolutionskalender  in 'Units\AHNRevolutionskalender.pas',
-  AHNSplash  in 'Units\AHNSplash.pas',
-  AHNUeber  in 'Units\AHNUeber.pas',
-  AHNBrowserOstern in 'Units\AHNBrowserOstern.pas',
-  AHNFamiliengrafik in 'Units\AHNFamiliengrafik.pas',
-  AHNGrafikoptionen in 'Units\AHNGrafikoptionen.pas',
-  AHNVerwandtschaftsgrafik in 'Units\AHNVerwandtschaftsgrafik.pas',
-  AHNOrtsliste in 'Units\AHNOrtsliste.pas',
-  AHNDruckvorschau in 'Units\AHNDruckvorschau.pas',
-  AHNFamilienblattParameter in 'Units\AHNFamilienblattParameter.pas',
-  AHNGlobaleSuche in 'Units\AHNGlobaleSuche.pas',
-  AHNListenParameter in 'Units\AHNListenParameter.pas',
-  AHNFokoErstellen in 'Units\AHNFokoErstellen.pas',
-  AHNFokoBearbeiten in 'Units\AHNFokoBearbeiten.pas',
-  AHNTinyTafelParameter in 'Units\AHNTinyTafelParameter.pas',
-  AHNOFBParameter in 'Units\AHNOFBParameter.pas',
-  AHNGedcomSchreiben in 'Units\AHNGedcomSchreiben.pas',
-  AHNGedcomParameter in 'Units\AHNGedcomParameter.pas',
-  AHNNamensliste in 'Units\AHNNamensliste.pas',
-  AHNQuellenliste in 'Units\AHNQuellenliste.pas',
-  AHNQuelleBearbeiten in 'Units\AHNQuelleBearbeiten.pas',
-  AHNFokoFeldauswahl in 'Units\AHNFokoFeldauswahl.pas',
-  AHNFamilienblattBilder in 'Units\AHNFamilienblattBilder.pas',
-  AHNOrtBearbeiten in 'Units\AHNOrtBearbeiten.pas',
-  AHNNamenUmbenennen in 'Units\AHNNamenUmbenennen.pas',
-  AHNFokoVergleichParameter in 'Units\AHNFokoVergleichParameter.pas',
-  AHNBerufsliste in 'Units\AHNBerufsliste.pas',
-  AHNBerufUmbenennen in 'Units\AHNBerufUmbenennen.pas',
-  AHNFokoAbkuerzungen in 'Units\AHNFokoAbkuerzungen.pas',
-  AHNHofnamenliste in 'Units\AHNHofnamenliste.pas',
-  AHNHofnamenUmbenennen in 'Units\AHNHofnamenUmbenennen.pas';
+  AHNHauptfenster  in 'Views\AHNHauptfenster.pas',
+  AHNBearbeiten in 'Views\AHNBearbeiten.pas',
+  AHNDetails in 'Views\AHNDetails.pas',
+  AHNBilderGalerie in 'Views\AHNBilderGalerie.pas',
+  AHNDatenmodul  in 'Daten\AHNDatenmodul.pas',
+  AHNImportExport  in 'Views\AHNImportExport.pas',
+  AHNKindEinfuegen in 'Views\AHNKindEinfuegen.pas',
+  AHNGregorianischerKalender  in 'Views\AHNGregorianischerKalender.pas',
+  AHNRevolutionskalender  in 'Views\AHNRevolutionskalender.pas',
+  AHNSplash  in 'Views\AHNSplash.pas',
+  AHNUeber  in 'Views\AHNUeber.pas',
+  AHNBrowserOstern in 'Views\AHNBrowserOstern.pas',
+  AHNFamiliengrafik in 'Views\AHNFamiliengrafik.pas',
+  AHNGrafikoptionen in 'Views\AHNGrafikoptionen.pas',
+  AHNVerwandtschaftsgrafik in 'Views\AHNVerwandtschaftsgrafik.pas',
+  AHNOrtsliste in 'Views\AHNOrtsliste.pas',
+  AHNDruckvorschau in 'Views\AHNDruckvorschau.pas',
+  AHNFamilienblattParameter in 'Views\AHNFamilienblattParameter.pas',
+  AHNGlobaleSuche in 'Views\AHNGlobaleSuche.pas',
+  AHNListenParameter in 'Views\AHNListenParameter.pas',
+  AHNFokoErstellen in 'Views\AHNFokoErstellen.pas',
+  AHNFokoBearbeiten in 'Views\AHNFokoBearbeiten.pas',
+  AHNTinyTafelParameter in 'Views\AHNTinyTafelParameter.pas',
+  AHNOFBParameter in 'Views\AHNOFBParameter.pas',
+  AHNGedcomSchreiben in 'Views\AHNGedcomSchreiben.pas',
+  AHNGedcomParameter in 'Views\AHNGedcomParameter.pas',
+  AHNNamensliste in 'Views\AHNNamensliste.pas',
+  AHNQuellenliste in 'Views\AHNQuellenliste.pas',
+  AHNQuelleBearbeiten in 'Views\AHNQuelleBearbeiten.pas',
+  AHNFokoFeldauswahl in 'Views\AHNFokoFeldauswahl.pas',
+  AHNFamilienblattBilder in 'Views\AHNFamilienblattBilder.pas',
+  AHNOrtBearbeiten in 'Views\AHNOrtBearbeiten.pas',
+  AHNNamenUmbenennen in 'Views\AHNNamenUmbenennen.pas',
+  AHNFokoVergleichParameter in 'Views\AHNFokoVergleichParameter.pas',
+  AHNBerufsliste in 'Views\AHNBerufsliste.pas',
+  AHNBerufUmbenennen in 'Views\AHNBerufUmbenennen.pas',
+  AHNFokoAbkuerzungen in 'Views\AHNFokoAbkuerzungen.pas',
+  AHNHofnamenliste in 'Views\AHNHofnamenliste.pas',
+  AHNHofnamenUmbenennen in 'Views\AHNHofnamenUmbenennen.pas';
 
 {$R *.res}
 

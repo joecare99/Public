@@ -8,7 +8,7 @@ interface
 
 uses
   TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls,
-  Grids, DB, DBCtrls, AHNEhe, AHNEheVM, AHNEheSignale, AHNWinModel;
+  Grids, DB, DBClient, DBCtrls, AHNEhe, AHNEheVM, AHNEheSignale, AHNWinModel, AHNEheDaten;
 
 type
   TEheFrameTests = class(TTestCase)
@@ -23,6 +23,7 @@ type
     procedure TestFrameDfmUndControlAnzahl;
     procedure TestLokaleDfmDatenbindungen;
     procedure TestVerbindungsEintraege;
+    procedure TestVerbindungsartSpeicherauftrag;
     procedure TestOriginalCaptions;
     procedure TestSetzeTitel;
     procedure TestSetzeZeilen;
@@ -37,6 +38,13 @@ type
 implementation
 
 type
+  TEheVerbindungProbe = class
+    Anzahl: Integer;
+    Wert: string;
+    NachErstemAuftrag: TDataSet;
+    procedure Speichern(const AWert: string);
+  end;
+
   TEheortProbe = class
     Anzahl: Integer;
     LetzteCombo: TObject;
@@ -59,6 +67,18 @@ type
     procedure VerbindungAuswaehlen(APartnerNummer: Integer);
     procedure EheFeldVerlassen(AAktion: TEheAktion);
   end;
+
+procedure TEheVerbindungProbe.Speichern(const AWert: string);
+begin
+  Inc(Anzahl);
+  Wert := AWert;
+  if (Anzahl = 1) and Assigned(NachErstemAuftrag) then
+  begin
+    NachErstemAuftrag.Edit;
+    NachErstemAuftrag.FieldByName('Verbind').AsString := 'andere Bez';
+    NachErstemAuftrag.Post;
+  end;
+end;
 
 function TEheortProbe.Abschliessen(Sender: TObject): Boolean;
 begin
@@ -156,6 +176,50 @@ begin
   CheckEquals(4, FFrame.dbcVerbind.Items.Count);
   CheckEquals('Eheschliessung', FFrame.dbcVerbind.Items[0]);
   CheckEquals('andere Beziehung', FFrame.dbcVerbind.Items[3]);
+end;
+
+procedure TEheFrameTests.TestVerbindungsartSpeicherauftrag;
+var
+  Daten: TClientDataSet;
+  Quelle: TDataSource;
+  Probe: TEheVerbindungProbe;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Quelle := TDataSource.Create(nil);
+  Probe := TEheVerbindungProbe.Create;
+  try
+    Daten.FieldDefs.Add('Verbind', ftString, 40);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Verbind').AsString := 'Eheschl';
+    Daten.Post;
+    Quelle.DataSet := Daten;
+    FFrame.dbcVerbind.DataSource := Quelle;
+    FFrame.SetzeVerbindungsartSpeichern(Probe.Speichern);
+    FFrame.VerbindExit(FFrame.dbcVerbind);
+    CheckEquals(1, Probe.Anzahl);
+    CheckEquals('Eheschliessung', Probe.Wert);
+    CheckEquals('Eheschl', Daten.FieldByName('Verbind').AsString,
+      'Der Frame schreibt nicht selbst in das Dataset');
+    Daten.Edit;
+    Daten.FieldByName('Verbind').AsString := 'Verlobung';
+    FFrame.VerbindExit(FFrame.dbcVerbind);
+    CheckEquals(1, Probe.Anzahl, 'Ohne Treffer kein Speicherauftrag');
+    Check(Daten.State = dsEdit, 'Ein offener Edit bleibt erhalten');
+    Daten.FieldByName('Verbind').AsString := 'Eheschl';
+    Daten.Post;
+    Probe.Anzahl := 0;
+    Probe.NachErstemAuftrag := Daten;
+    FFrame.VerbindExit(FFrame.dbcVerbind);
+    CheckEquals(2, Probe.Anzahl, 'Nach dem ersten Auftrag wird erneut gelesen');
+    CheckEquals('andere Beziehung', Probe.Wert);
+  finally
+    FFrame.SetzeVerbindungsartSpeichern(nil);
+    FFrame.dbcVerbind.DataSource := FFrame.dscEhe;
+    Probe.Free;
+    Quelle.Free;
+    Daten.Free;
+  end;
 end;
 
 procedure TEheFrameTests.TestOriginalCaptions;

@@ -6,10 +6,12 @@ unit TestPersonenTabsHost;
 interface
 
 uses
-  Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, TestFramework, AHNHauptfenster,
-  AHNDatenmodul, AHNGlobals, AHNBearbeiten, AHNDetails, AHNEhe, AHNAdresse,
+  Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, Graphics, JPEG, TestFramework, AHNHauptfenster,
+  AHNDatenmodul, AHNGlobals, AHNPersonenNummern, AHNBearbeiten, AHNDetails, AHNEhe, AHNAdresse,
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
-  AHNVirtuelleFelder, AHNWinModel;
+  AHNVirtuelleFelder, AHNWinModel, AHNEheSignale, AHNEheDaten, AHNPersonenDaten,
+  AHNAdoptionDatenzugriff, AHNAdoptionVertrag, AHNAdoptionAnzeige,
+  AHNFamilienVerknuepfungVertrag;
 
 type
   TPersonenTabsHostTests = class(TTestCase)
@@ -43,6 +45,7 @@ type
     procedure TestDetailsVerbindungsartEreignisseGehoerenDemFrame;
     procedure TestDetailsQuellenfeldereignisseGehoerenDemFrame;
     procedure TestDetailsEheortExitsGehoerenDemFrame;
+    procedure TestDetailsLiestEheEntwurfswerte;
     procedure TestPersonennameOrtExitsGehoerenDenFrames;
     procedure TestOrtsfelderBetretenGehoertDenFrames;
     procedure TestNummerAenderungGehoertDemBearbeitenFrame;
@@ -97,9 +100,73 @@ type
     procedure TestTinyTafelFortschritt;
     procedure TestOSBLeseFortschritt;
     procedure TestAhnenDOSStartanzeige;
+    procedure TestBearbeitenFrameSpaltenbreiten;
+    procedure TestBearbeitenRasterInitialisierungImFrame;
+    procedure TestErgebniszeilenImBearbeitenFrame;
+    procedure TestVerbindungszeilenImBearbeitenFrame;
+    procedure TestPersonenkopfWirdInSeinenFramesAngezeigt;
+    procedure TestPersonenbildDarstellungGehoertDemFrame;
   end;
 
 implementation
+
+procedure TPersonenTabsHostTests.TestDetailsLiestEheEntwurfswerte;
+var
+  Frame: TDetailsFrame;
+  Werte, Alt: TEheSpiegelwerte;
+begin
+  Frame := Form1.DetailsFrame;
+  Frame.LeseEheEntwurfswerte(Alt);
+  try
+    Frame.cmbWert5.Text := 'Verlobung';
+    Frame.edtWert4.Text := '1';
+    Frame.edtWert5.Text := '2';
+    Frame.edtWert6.Text := '1901';
+    Frame.cmbWert1.Text := 'Kirchort';
+    Frame.edtWert30.Text := 'Kirchzeuge';
+    Frame.edtWert8.Text := '3';
+    Frame.edtWert9.Text := '4';
+    Frame.edtWert10.Text := '1902';
+    Frame.cmbWert2.Text := 'Standesort';
+    Frame.edtWert31.Text := 'Standeszeuge';
+    Frame.edtWert15.Text := '5';
+    Frame.edtWert14.Text := '6';
+    Frame.edtWert13.Text := '1903';
+    Frame.cmbWert3.Text := 'Trennort';
+    Frame.LeseEheEntwurfswerte(Werte);
+    CheckEquals('Verlobung', Werte.Verbindung);
+    CheckEquals('1', Werte.HTag);
+    CheckEquals('2', Werte.HMonat);
+    CheckEquals('1901', Werte.HJahr);
+    CheckEquals('Kirchort', Werte.HOrt);
+    CheckEquals('Kirchzeuge', Werte.HTrauzeugen);
+    CheckEquals('3', Werte.SaTag);
+    CheckEquals('4', Werte.SaMonat);
+    CheckEquals('1902', Werte.SaJahr);
+    CheckEquals('Standesort', Werte.SaOrt);
+    CheckEquals('Standeszeuge', Werte.SaTrauzeugen);
+    CheckEquals('5', Werte.SchTag);
+    CheckEquals('6', Werte.SchMonat);
+    CheckEquals('1903', Werte.SchJahr);
+    CheckEquals('Trennort', Werte.SchOrt);
+  finally
+    Frame.cmbWert5.Text := Alt.Verbindung;
+    Frame.edtWert4.Text := Alt.HTag;
+    Frame.edtWert5.Text := Alt.HMonat;
+    Frame.edtWert6.Text := Alt.HJahr;
+    Frame.cmbWert1.Text := Alt.HOrt;
+    Frame.edtWert30.Text := Alt.HTrauzeugen;
+    Frame.edtWert8.Text := Alt.SaTag;
+    Frame.edtWert9.Text := Alt.SaMonat;
+    Frame.edtWert10.Text := Alt.SaJahr;
+    Frame.cmbWert2.Text := Alt.SaOrt;
+    Frame.edtWert31.Text := Alt.SaTrauzeugen;
+    Frame.edtWert15.Text := Alt.SchTag;
+    Frame.edtWert14.Text := Alt.SchMonat;
+    Frame.edtWert13.Text := Alt.SchJahr;
+    Frame.cmbWert3.Text := Alt.SchOrt;
+  end;
+end;
 
 type
   TDatumTestControl = class(TWinControl)
@@ -142,6 +209,7 @@ type
     ID: string;
     function Wochentag(ADatum: TAHNPersonenDatum): string;
     procedure Alter(Sender: TObject);
+    procedure LebensstatusAktualisieren;
     procedure UebernehmeID(const AID: string);
   end;
 
@@ -184,6 +252,11 @@ end;
 procedure TDatumAktionenProbe.Alter(Sender: TObject);
 begin
   Ablauf := Ablauf + 'A';
+end;
+
+procedure TDatumAktionenProbe.LebensstatusAktualisieren;
+begin
+  Ablauf := Ablauf + 'L';
 end;
 
 procedure TDatumAktionenProbe.UebernehmeID(const AID: string);
@@ -270,9 +343,13 @@ begin
     CheckEquals('Mo', Frame.lblWochentagTaufe.Caption);
     CheckEquals('Mo', Frame.lblWochentagTod.Caption);
     CheckEquals('Mo', Frame.lblWochentagBeerdigung.Caption);
+    Probe.Ablauf := '';
+    Frame.AktualisiereWochentage;
+    CheckEquals('WWWW', Probe.Ablauf);
+    CheckEquals(Ord(apdBeerdigung), Ord(Probe.LetztesDatum));
   finally
-    Frame.SetzeDatumAktionen(DataModule2.PersonenWochentag,
-      DataModule2.PersonenalterFeldVerlassen, DataModule2.UebernehmePersonenID);
+    Frame.SetzeDatumAktionen(Form1.DatumsAnzeige.PersonenWochentag,
+      Form1.DatumsAnzeige.PersonenalterFeldVerlassen, DataModule2.UebernehmePersonenID);
     for I := Low(Felder) to High(Felder) do
       if Felder[I] is TDBEdit then
         TDBEdit(Felder[I]).DataSource := AlteQuellen[I]
@@ -377,7 +454,7 @@ begin
     CheckEquals('Mo', Frame.lblWochentagTod.Caption);
     CheckEquals('Mo', Frame.lblWochentagBeerdigung.Caption);
   finally
-    Frame.SetzePersonenWochentagAbfrage(DataModule2.PersonenWochentag);
+    Frame.SetzePersonenWochentagAbfrage(Form1.DatumsAnzeige.PersonenWochentag);
     for I := Low(Felder) to High(Felder) do
       if Felder[I] is TDBEdit then
         TDBEdit(Felder[I]).DataSource := AlteQuellen[I]
@@ -771,11 +848,22 @@ end;
 procedure TPersonenTabsHostTests.TestLebensstatusExitGehoertDemBearbeitenFrame;
 var
   Ereignis: TNotifyEvent;
+  Probe: TDatumAktionenProbe;
 begin
   Ereignis := Form1.BearbeitenFrame.dbcLebt.OnExit;
   Check(Assigned(Ereignis));
   Check(TMethod(Ereignis).Data = Form1.BearbeitenFrame,
     'Lebensstatus-Exit muss dem BearbeitenFrame gehoeren');
+  Probe := TDatumAktionenProbe.Create;
+  try
+    Form1.BearbeitenFrame.SetzeLebensstatusAktualisieren(Probe.LebensstatusAktualisieren);
+    Ereignis(Form1.BearbeitenFrame.dbcLebt);
+    CheckEquals('L', Probe.Ablauf);
+  finally
+    Form1.BearbeitenFrame.SetzeLebensstatusAktualisieren(
+      DataModule2.AktualisierePersonenLebensstatus);
+    Probe.Free;
+  end;
 end;
 
 procedure TPersonenTabsHostTests.TestAdoptionPanelExitGehoertDemBearbeitenFrame;
@@ -1140,6 +1228,30 @@ begin
   raise Exception.Create('Adoption-Ladefehler');
 end;
 
+function ProbeAdoptionKandidaten(const APersonen: TAdoptionsPersonen;
+  const AEhen: TAdoptionsEhen; APerson, AVater, AMutter: Integer;
+  const APaten: string; AZeitfilter: Boolean): TAdoptionsKandidaten;
+begin
+  SetLength(Result, 0);
+  if (Length(APersonen) = 0) or (Length(AEhen) <> 2) or
+     (APerson <> 1) or (AVater <> 3) or (AMutter <> 2) or
+     (APaten <> 'Probe') or not AZeitfilter then Exit;
+  SetLength(Result, 1);
+  Result[0].Person := APersonen[0];
+  Result[0].Person.Gebjahr := '1900';
+  Result[0].Person.Stjahr := '1970';
+  Result[0].Beziehung := abPate;
+  Result[0].Rang := 1;
+  Result[0].Reihenfolge := 0;
+end;
+
+procedure ProbeAdoptionAnzeige(const AKandidat: TAdoptionsKandidat;
+  out APerson, ABeziehung: string);
+begin
+  APerson := 'Test ' + IntToStr(AKandidat.Person.Nummer);
+  ABeziehung := 'Testbeziehung';
+end;
+
 procedure TPersonenTabsHostTests.TestAdoptionKandidatenReihenfolge;
 var
   Personen, Ehen, Ziel: TClientDataSet;
@@ -1198,8 +1310,13 @@ begin
     Ehen.FieldByName('Nummer').AsInteger := 2;
     Ehen.FieldByName('Epnum').AsInteger := 4;
     Ehen.Post;
+    Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := 8;
+    Ehen.FieldByName('Epnum').AsInteger := 9;
+    Ehen.Post;
     BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2,
-      'Gina Pate; Eva Doppelt', True);
+      'Gina Pate; Eva Doppelt', True, BerechneAdoptionKandidaten,
+      FormatiereAdoptionKandidat);
     CheckEquals(8, Ziel.RecordCount);
     Ziel.First;
     CheckEquals(4, Ziel.FieldByName('Nummer').AsInteger);
@@ -1219,7 +1336,19 @@ begin
     CheckEquals('', Ziel.FieldByName('Beziehung').AsString);
     Check(Ziel.Locate('Nummer', 2, []), 'Biologische Eltern bleiben waehlbar');
     CheckEquals('', Ziel.FieldByName('Beziehung').AsString);
-    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 0, 0, 'Pate, Gina', True);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Probe', True,
+      ProbeAdoptionKandidaten, FormatiereAdoptionKandidat);
+    CheckEquals(1, Ziel.RecordCount);
+    CheckEquals(7, Ziel.FieldByName('Nummer').AsInteger);
+    CheckEquals('Andere Ada * 1900, + 1970',
+      Ziel.FieldByName('Person').AsString);
+    CheckEquals('Pate (Name)', Ziel.FieldByName('Beziehung').AsString);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Probe', True,
+      ProbeAdoptionKandidaten, ProbeAdoptionAnzeige);
+    CheckEquals('Test 7', Ziel.FieldByName('Person').AsString);
+    CheckEquals('Testbeziehung', Ziel.FieldByName('Beziehung').AsString);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 0, 0, 'Pate, Gina', True,
+      BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
     Check(Ziel.Locate('Nummer', 6, []));
     CheckEquals('Pate (Name)', Ziel.FieldByName('Beziehung').AsString);
     Check(Ziel.Locate('Nummer', 4, []));
@@ -1233,7 +1362,8 @@ begin
     Jahre(8, 'v190', '');
     Jahre(9, '', 'ca');
     Jahre(2, '2020', '1900');
-    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', True);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', True,
+      BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
     CheckEquals(6, Ziel.RecordCount);
     Check(not Ziel.Locate('Nummer', 4, []), 'Partner erst nach dem Zeitraum geboren');
     Check(not Ziel.Locate('Nummer', 5, []), 'Tante vor dem Zeitraum verstorben');
@@ -1242,7 +1372,8 @@ begin
     Check(Ziel.Locate('Nummer', 8, []), 'Unklares Geburtsjahr bleibt waehlbar');
     Check(Ziel.Locate('Nummer', 9, []), 'Unklares Sterbejahr bleibt waehlbar');
     Check(Ziel.Locate('Nummer', 2, []), 'Widerspruechliche Jahre bleiben waehlbar');
-    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', False);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', False,
+      BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
     CheckEquals(8, Ziel.RecordCount, 'Ohne Filter sind alle anderen Personen waehlbar');
     Ziel.First;
     CheckEquals(4, Ziel.FieldByName('Nummer').AsInteger);
@@ -1252,8 +1383,15 @@ begin
     CheckEquals('Onkel/Tante', Ziel.FieldByName('Beziehung').AsString);
     Check(not Ziel.Locate('Nummer', 1, []), 'Selbstzuordnung bleibt ausgeschlossen');
     Jahre(1, 'v198', '');
-    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, '', True);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, '', True,
+      BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
     CheckEquals(8, Ziel.RecordCount, 'Unbekanntes Geburtsjahr filtert nicht');
+    Personen.EmptyDataSet;
+    Ehen.EmptyDataSet;
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, '', True,
+      BerechneAdoptionKandidaten, FormatiereAdoptionKandidat);
+    CheckEquals(0, Ziel.RecordCount);
+    Check(Ziel.Active);
   finally
     Ziel.Free;
     Ehen.Free;
@@ -1452,11 +1590,11 @@ begin
     Form1.kinderanz;
     Zeile := -1;
     for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
-      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and (Nr = Kind) then
+      if Form1.KinderZustand.Sprungdaten.Nummer(I, Nr) and (Nr = Kind) then
         Zeile := I;
     Check(Zeile >= 0, 'Adoptivkind sichtbar');
-    Check(kbAdoptiert in Form1.BearbeitenFrame.KindBeziehungen.Beziehungen(Zeile));
-    Check(not (kbBiologisch in Form1.BearbeitenFrame.KindBeziehungen.Beziehungen(Zeile)));
+    Check(kbAdoptiert in Form1.KinderZustand.Beziehungen.Beziehungen(Zeile));
+    Check(not (kbBiologisch in Form1.KinderZustand.Beziehungen.Beziehungen(Zeile)));
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
     for I := 0 to Form1.mniGeheZu.Count - 1 do
@@ -1466,14 +1604,14 @@ begin
     gJahresFilter := 1999;
     Form1.kinderanz;
     for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
-      Check(not Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) or (Nr <> Kind),
+      Check(not Form1.KinderZustand.Sprungdaten.Nummer(I, Nr) or (Nr <> Kind),
         'Jahresfilter gilt auch fuer Adoptivkinder');
     gJahresFilter := 0;
     DataModule2.tblPersonen4.Filtered := False;
     Form1.kinderanz;
     Zeile := -1;
     for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
-      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and (Nr = Kind) then Zeile := I;
+      if Form1.KinderZustand.Sprungdaten.Nummer(I, Nr) and (Nr = Kind) then Zeile := I;
     Check(Zeile >= 0);
     Form1.BearbeitenFrame.grdKinder.Row := Zeile;
     Form1.Kinderentfernen1Click(nil);
@@ -1486,9 +1624,9 @@ begin
     CheckEquals(AdoptivM, DataModule2.tblPersonenNummer.AsInteger);
     Zeile := -1;
     for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
-      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and (Nr = Kind) then Zeile := I;
+      if Form1.KinderZustand.Sprungdaten.Nummer(I, Nr) and (Nr = Kind) then Zeile := I;
     Check(Zeile >= 0, 'Adoptivkind auch bei diversem Adoptivelternteil sichtbar');
-    Check(kbAdoptiert in Form1.BearbeitenFrame.KindBeziehungen.Beziehungen(Zeile));
+    Check(kbAdoptiert in Form1.KinderZustand.Beziehungen.Beziehungen(Zeile));
 
     Check(DataModule2.tblAdoptionen.FindKey([Kind]));
     DataModule2.tblAdoptionen.Edit;
@@ -1517,14 +1655,14 @@ begin
     Form1.kinderanz;
     Zeile := -1;
     for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
-      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and (Nr = Kind) then
+      if Form1.KinderZustand.Sprungdaten.Nummer(I, Nr) and (Nr = Kind) then
       begin
         Check(Zeile < 0, 'Doppelte Beziehungen nur eine Zeile');
         Zeile := I;
       end;
     Check(Zeile >= 0);
-    Check(kbBiologisch in Form1.BearbeitenFrame.KindBeziehungen.Beziehungen(Zeile));
-    Check(kbAdoptiert in Form1.BearbeitenFrame.KindBeziehungen.Beziehungen(Zeile));
+    Check(kbBiologisch in Form1.KinderZustand.Beziehungen.Beziehungen(Zeile));
+    Check(kbAdoptiert in Form1.KinderZustand.Beziehungen.Beziehungen(Zeile));
   finally
     DataModule2.tblAdoptionen.IndexName := '';
     if DataModule2.tblAdoptionen.FindKey([Kind]) then DataModule2.tblAdoptionen.Delete;
@@ -1552,7 +1690,7 @@ const
   Kind2 = 1900000206;
   Partner2 = 1900000207;
 var
-  Alt, I, Eingefuegt: Integer;
+  Alt, I, Eingefuegt, Nr0, Nr1: Integer;
   Fehler: Boolean;
   Ehen: TTable;
   Taste: Word;
@@ -1678,6 +1816,25 @@ begin
     DataModule2.tblPersonen7Mutter.AsInteger := Vater;
     DataModule2.tblPersonen7.Post;
     Form1.anzeigen;
+    Check(Form1.KinderZustand.Sprungdaten.Nummer(0, Nr0));
+    Check(Form1.KinderZustand.Sprungdaten.Nummer(1, Nr1));
+    Form1.StringGrid2RowMoved(nil, 0, 1);
+    Check(Form1.KinderZustand.Sprungdaten.Nummer(0, I));
+    CheckEquals(Nr1, I, 'Kinderreihenfolge nach Verschieben');
+    Check(DataModule2.tblPersonen7.FindKey([Nr1]));
+    CheckEquals('0000', DataModule2.tblPersonen7Indj.AsString);
+    Check(DataModule2.tblPersonen7.FindKey([Nr0]));
+    CheckEquals('0001', DataModule2.tblPersonen7Indj.AsString);
+    Check(Form1.BearbeitenFrame.VerbindungsSprungdaten.Nummer(0, Nr0));
+    Check(Form1.BearbeitenFrame.VerbindungsSprungdaten.Nummer(1, Nr1));
+    Form1.StringGrid1RowMoved(nil, 0, 1);
+    Check(Form1.BearbeitenFrame.VerbindungsSprungdaten.Nummer(0, I));
+    CheckEquals(Nr1, I, 'Verbindungsreihenfolge nach Verschieben');
+    Check(DataModule2.tblEhen.Locate('Epnum', Nr1, []));
+    CheckEquals('0000', DataModule2.tblEhenIndj.AsString);
+    Check(DataModule2.tblEhen.Locate('Epnum', Nr0, []));
+    CheckEquals('0001', DataModule2.tblEhenIndj.AsString);
+    Form1.anzeigen;
     Form1.Datensatz1Click(nil);
     CheckEquals(6, Form1.mniGeheZu.Count);
     CheckEquals(6, Form1.mniTrennen.Count);
@@ -1757,7 +1914,7 @@ begin
     CheckEquals(2, I, 'Andere Partnerverbindung bleibt erhalten');
     Fehler := False;
     try
-      Form1.TrenneFamilienbeziehung(Bezug, Kind, fmKindBiologisch);
+      DataModule2.TrenneFamilienbeziehung(Bezug, Kind, fmKindBiologisch);
     except
       on E: Exception do Fehler := True;
     end;
@@ -1766,8 +1923,8 @@ begin
     Form1.Datensatz1Click(nil);
     Check(FamilienEintrag(Form1.mniGeheZu, fmKindBiologisch, Kind2) <> nil);
     Check(FamilienEintrag(Form1.mniGeheZu, fmPartner, Partner2) <> nil);
-    Form1.TrenneFamilienbeziehung(Bezug, Kind2, fmKindBiologisch);
-    Form1.TrenneFamilienbeziehung(Bezug, Partner2, fmPartner);
+    DataModule2.TrenneFamilienbeziehung(Bezug, Kind2, fmKindBiologisch);
+    DataModule2.TrenneFamilienbeziehung(Bezug, Partner2, fmPartner);
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
     Check(not Form1.mniTrennen.Enabled);
@@ -1856,6 +2013,14 @@ begin
     end;
     DataModule2.tblPersonen.Refresh;
     DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Kind1]));
+    Form1.anzeigen;
+    Check(Form1.KinderZustand.Beziehungen.ZusatzKinder);
+    CheckEquals('1 Kind', Form1.BearbeitenFrame.lblWert7.Caption,
+      'Auch ein nur ueber das andere Elternfeld gefundenes Kind wird gezaehlt');
+    Check(Form1.KinderZustand.Sprungdaten.Nummer(0, Nr));
+    CheckEquals(KindVoll, Nr);
+    Check(not (goRowMoving in Form1.BearbeitenFrame.grdKinder.Options));
     Check(DataModule2.tblPersonen.FindKey([Divers]));
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
@@ -1885,7 +2050,7 @@ begin
     Form1.anzeigen;
     Treffer := 0;
     for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
-      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and
+      if Form1.KinderZustand.Sprungdaten.Nummer(I, Nr) and
          ((Nr = Kind1) or (Nr = Kind2)) then Inc(Treffer);
     CheckEquals(2, Treffer, 'Kinder aus beiden Bezugspersonen-Feldern sichtbar');
     Form1.NeueFamilienpersonClick(Form1.mniNeuKind);
@@ -1933,7 +2098,7 @@ begin
     Check(Form1.BearbeitenFrame.edtName.Top < Form1.BearbeitenFrame.edtVorname.Top);
     Zeile := -1;
     for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
-      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and (Nr = Kind2) then Zeile := I;
+      if Form1.KinderZustand.Sprungdaten.Nummer(I, Nr) and (Nr = Kind2) then Zeile := I;
     Check(Zeile >= 0);
     Form1.BearbeitenFrame.grdKinder.Row := Zeile;
     Form1.StringGrid2DblClick(nil);
@@ -2456,6 +2621,8 @@ begin
     CheckEquals('', DataModule2.tblPersonenKistat.AsString);
     Check(not DataModule2.tblAdoptionen.FindKey([Person]),
       'Bewusstes Leeren entfernt die Zuordnung');
+    Check(not DataModule2.LoescheAdoption(Person),
+      'Erneutes Entfernen meldet keine vorhandene Zuordnung');
   finally
     Host.ActiveControl := nil;
     Combo.OnDrawItem := FReligionZeichner;
@@ -2740,7 +2907,7 @@ end;
 procedure TPersonenTabsHostTests.TestVornamenExitVergibtFehlendeNummer;
 var
   I, J, Vorher, AlteMaxNummer, ReserveNummer, ErwarteteNummer: Integer;
-  AlterIndex, AlterFilter: string;
+  AlterIndex, AlterFilter, AlterBearbeitenName, AlterDetailsName: string;
   AltSchen, AltNeu, WarGefiltert: Boolean;
   Reserven: TStringList;
 begin
@@ -2748,6 +2915,8 @@ begin
   AlteMaxNummer := gIntWert120;
   AltSchen := Form1.schen1.Enabled;
   AltNeu := Form1.neu1.Enabled;
+  AlterBearbeitenName := Form1.BearbeitenFrame.cmbWert4.Text;
+  AlterDetailsName := Form1.DetailsFrame.cmbWert10.Text;
   Reserven := TStringList.Create;
   DataModule2.tblNummernReserve.Open;
   AlterIndex := DataModule2.tblNummernReserve.IndexName;
@@ -2763,9 +2932,9 @@ begin
   end;
   try
     Check(not DataModule2.tblPersonen.FindKey([0]), 'Nummer 0 muss frei sein');
-    for I := 0 to 2 do
+    for I := 0 to 4 do
     begin
-      if I < 2 then
+      if (I < 2) or (I = 3) then
       begin
         ReserveNummer := 900000 + I;
         Check(not DataModule2.tblNummernReserve.FindKey([ReserveNummer]));
@@ -2810,6 +2979,24 @@ begin
           Check(Form1.neu1.Enabled,
             'Vornameneingabe aktiviert das Neumenue');
         end
+        else if I = 3 then
+        begin
+          Form1.BearbeitenFrame.cmbWert4.Text := '';
+          Form1.DBLookupComboBox16Exit;
+          CheckEquals(0, DataModule2.tblPersonenNummer.AsInteger,
+            'Leerer Name vergibt keine Nummer');
+          Form1.BearbeitenFrame.cmbWert4.Text := 'Test';
+          Form1.DBLookupComboBox16Exit;
+        end
+        else if I = 4 then
+        begin
+          Form1.DetailsFrame.cmbWert10.Text := '';
+          Form1.DBLookupComboBox17Exit;
+          CheckEquals(0, DataModule2.tblPersonenNummer.AsInteger,
+            'Leerer Name vergibt keine Nummer');
+          Form1.DetailsFrame.cmbWert10.Text := 'Test';
+          Form1.DBLookupComboBox17Exit;
+        end
         else
         begin
           if I = 1 then
@@ -2830,7 +3017,7 @@ begin
         end;
         CheckEquals(ErwarteteNummer,
           DataModule2.tblPersonenNummer.AsInteger);
-        if I = 2 then
+        if (I = 2) or (I = 4) then
           CheckEquals(ErwarteteNummer, gIntWert120);
         DataModule2.tblPersonen.CheckBrowseMode;
         Check(DataModule2.tblPersonen.FindKey([ReserveNummer]));
@@ -2865,6 +3052,8 @@ begin
     gIntWert120 := AlteMaxNummer;
     Form1.schen1.Enabled := AltSchen;
     Form1.neu1.Enabled := AltNeu;
+    Form1.BearbeitenFrame.cmbWert4.Text := AlterBearbeitenName;
+    Form1.DetailsFrame.cmbWert10.Text := AlterDetailsName;
     Reserven.Free;
   end;
 end;
@@ -2937,8 +3126,8 @@ begin
   try
     Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
     Form1.anzeigen;
-    Form1.BearbeitenFrame.KinderSprungdaten.Leeren;
-    Form1.BearbeitenFrame.KinderSprungdaten.Setze(0, 2);
+    Form1.KinderZustand.Sprungdaten.Leeren;
+    Form1.KinderZustand.Sprungdaten.Setze(0, 2);
     Form1.BearbeitenFrame.grdKinder.Row := 0;
     Form1.BearbeitenFrame.grdKinder.Cells[1, 0] := 'falsche Anzeige';
     Form1.StringGrid2DblClick(nil);
@@ -3566,6 +3755,321 @@ begin
   Check(Form1.BearbeitenFrame.grdKinder.PopupMenu = Form1.mnuKindeinf252gen);
   Check(Form1.BearbeitenFrame.edtName.PopupMenu = Form1.mnuVatereinf252gen);
   Check(Form1.BearbeitenFrame.edtVorname.PopupMenu = Form1.mnuMuttereinf252gen);
+end;
+
+procedure TPersonenTabsHostTests.TestBearbeitenFrameSpaltenbreiten;
+var
+  Frame: TBearbeitenFrame;
+  VerbindungenBreite, KinderBreite, ListeBreite: Integer;
+begin
+  Frame := Form1.BearbeitenFrame;
+  VerbindungenBreite := Frame.grdVerbindungen.Width;
+  KinderBreite := Frame.grdKinder.Width;
+  ListeBreite := Frame.grdListe.Width;
+  try
+    Frame.grdVerbindungen.Width := 200;
+    Frame.grdKinder.Width := 200;
+    Frame.grdListe.Width := 200;
+    Frame.AktualisiereSpaltenbreiten;
+    CheckEquals(26, Frame.grdVerbindungen.ColWidths[1]);
+    CheckEquals(90, Frame.grdVerbindungen.ColWidths[2]);
+    CheckEquals(22, Frame.grdVerbindungen.ColWidths[3]);
+    CheckEquals(22, Frame.grdVerbindungen.ColWidths[4]);
+    CheckEquals(28, Frame.grdVerbindungen.ColWidths[5]);
+    CheckEquals(26, Frame.grdKinder.ColWidths[1]);
+    CheckEquals(90, Frame.grdKinder.ColWidths[2]);
+    CheckEquals(22, Frame.grdKinder.ColWidths[3]);
+    CheckEquals(22, Frame.grdKinder.ColWidths[4]);
+    CheckEquals(28, Frame.grdKinder.ColWidths[5]);
+    CheckEquals(26, Frame.grdListe.ColWidths[0]);
+    CheckEquals(106, Frame.grdListe.ColWidths[1]);
+    CheckEquals(24, Frame.grdListe.ColWidths[2]);
+    CheckEquals(32, Frame.grdListe.ColWidths[3]);
+  finally
+    Frame.grdVerbindungen.Width := VerbindungenBreite;
+    Frame.grdKinder.Width := KinderBreite;
+    Frame.grdListe.Width := ListeBreite;
+    Frame.AktualisiereSpaltenbreiten;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestErgebniszeilenImBearbeitenFrame;
+type
+  TZelle = record
+    Text: string;
+    Objekt: TObject;
+  end;
+var
+  Frame: TBearbeitenFrame;
+  Zellen: array of array of TZelle;
+  Sprungnummern, Zeilenhoehen: array of Integer;
+  Auswahl: TGridRect;
+  Nummer, I, J: Integer;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Auswahl := Frame.grdListe.Selection;
+  SetLength(Zellen, Frame.grdListe.RowCount, Frame.grdListe.ColCount);
+  SetLength(Sprungnummern, Frame.grdListe.RowCount);
+  SetLength(Zeilenhoehen, Frame.grdListe.RowCount);
+  for I := 0 to Frame.grdListe.RowCount - 1 do
+  begin
+    Frame.ListenSprungnummer(I, Sprungnummern[I]);
+    Zeilenhoehen[I] := Frame.grdListe.RowHeights[I];
+    for J := 0 to Frame.grdListe.ColCount - 1 do
+    begin
+      Zellen[I, J].Text := Frame.grdListe.Cells[J, I];
+      Zellen[I, J].Objekt := Frame.grdListe.Objects[J, I];
+    end;
+  end;
+  try
+    Frame.VerwerfeListenSprungdaten;
+    Frame.grdListe.RowCount := 1;
+    Frame.grdListe.Cells[0, 0] := 'Kopf';
+    CheckEquals(1, Frame.FuegeBeziehungszeileHinzu(42, 'Muster', 'Anna'));
+    CheckEquals(2, Frame.FuegePlausibilitaetszeileHinzu(17, 'Fehler'));
+    CheckEquals(3, Frame.grdListe.RowCount);
+    CheckEquals('Kopf', Frame.grdListe.Cells[0, 0]);
+    CheckEquals('Muster Anna', Frame.grdListe.Cells[0, 1]);
+    CheckEquals('42', Frame.grdListe.Cells[1, 1]);
+    CheckEquals('17', Frame.grdListe.Cells[0, 2]);
+    CheckEquals('Fehler', Frame.grdListe.Cells[1, 2]);
+    Check(not Frame.ListenSprungnummer(0, Nummer));
+    Check(Frame.ListenSprungnummer(1, Nummer));
+    CheckEquals(42, Nummer);
+    Check(Frame.ListenSprungnummer(2, Nummer));
+    CheckEquals(17, Nummer);
+    Frame.VerwerfeListenSprungdaten;
+    Frame.grdListe.RowCount := 1;
+    CheckEquals(1, Frame.FuegePlausibilitaetszeileHinzu(0, 'Ohne Person'));
+    Check(not Frame.ListenSprungnummer(1, Nummer));
+    Check(not Frame.ListenSprungnummer(2, Nummer));
+  finally
+    Frame.VerwerfeListenSprungdaten;
+    Frame.grdListe.RowCount := Length(Zellen);
+    for I := 0 to High(Zellen) do
+    begin
+      Frame.grdListe.RowHeights[I] := Zeilenhoehen[I];
+      Frame.SetzeListenSprungnummer(I, Sprungnummern[I]);
+      for J := 0 to High(Zellen[I]) do
+      begin
+        Frame.grdListe.Cells[J, I] := Zellen[I, J].Text;
+        Frame.grdListe.Objects[J, I] := Zellen[I, J].Objekt;
+      end;
+    end;
+    Frame.grdListe.Selection := Auswahl;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestPersonenkopfWirdInSeinenFramesAngezeigt;
+var
+  Bearbeiten: TBearbeitenFrame;
+  Details: TDetailsFrame;
+  AlterName: string;
+  AlteQuellen: array[0..4] of string;
+begin
+  Bearbeiten := Form1.BearbeitenFrame;
+  Details := Form1.DetailsFrame;
+  AlterName := Bearbeiten.cmbWert4.Text;
+  AlteQuellen[0] := Details.cmbWert11.Text;
+  AlteQuellen[1] := Details.cmbWert12.Text;
+  AlteQuellen[2] := Details.cmbWert13.Text;
+  AlteQuellen[3] := Details.cmbWert14.Text;
+  AlteQuellen[4] := Details.cmbWert15.Text;
+  try
+    Bearbeiten.ZeigePersonenname('Familienname');
+    Details.ZeigePersonenquellen('Allgemein', 'Geburt', 'Taufe',
+      'Sterben', 'Bestattung');
+    CheckEquals('Familienname', Bearbeiten.cmbWert4.Text);
+    CheckEquals('Allgemein', Details.cmbWert11.Text);
+    CheckEquals('Geburt', Details.cmbWert12.Text);
+    CheckEquals('Taufe', Details.cmbWert13.Text);
+    CheckEquals('Sterben', Details.cmbWert14.Text);
+    CheckEquals('Bestattung', Details.cmbWert15.Text);
+  finally
+    Bearbeiten.ZeigePersonenname(AlterName);
+    Details.ZeigePersonenquellen(AlteQuellen[0], AlteQuellen[1],
+      AlteQuellen[2], AlteQuellen[3], AlteQuellen[4]);
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestVerbindungszeilenImBearbeitenFrame;
+var
+  Frame: TBearbeitenFrame;
+  Zeilen: TEheZeilen;
+  AlteZellen: array of array of string;
+  AlteSprungnummern: array of Integer;
+  AlteSprungnummernGueltig: array of Boolean;
+  AlteAnzahl, AlteSpalten, I, J, Nummer: Integer;
+  AlterText: string;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlteAnzahl := Frame.grdVerbindungen.RowCount;
+  AlteSpalten := Frame.grdVerbindungen.ColCount;
+  AlterText := Frame.lblWert6.Caption;
+  SetLength(AlteZellen, AlteAnzahl);
+  SetLength(AlteSprungnummern, AlteAnzahl);
+  SetLength(AlteSprungnummernGueltig, AlteAnzahl);
+  for I := 0 to AlteAnzahl - 1 do
+  begin
+    SetLength(AlteZellen[I], AlteSpalten);
+    AlteSprungnummernGueltig[I] :=
+      Frame.VerbindungsSprungdaten.Nummer(I, AlteSprungnummern[I]);
+    for J := 0 to AlteSpalten - 1 do
+      AlteZellen[I, J] := Frame.grdVerbindungen.Cells[J, I];
+  end;
+  try
+    SetLength(Zeilen, 2);
+    Zeilen[0].Nummer := 42;
+    Zeilen[0].Spalte[0] := '';
+    Zeilen[0].Spalte[1] := '    42';
+    Zeilen[0].Spalte[2] := 'Muster Anna';
+    Zeilen[0].Spalte[3] := '* 1900';
+    Zeilen[0].Spalte[4] := '+ 1980';
+    Zeilen[0].Spalte[5] := 'ooK1920';
+    Zeilen[1].Nummer := 84;
+    Zeilen[1].Spalte[0] := '';
+    Zeilen[1].Spalte[1] := '    84';
+    Zeilen[1].Spalte[2] := 'Beispiel Eva';
+    Zeilen[1].Spalte[3] := '~ 1902';
+    Zeilen[1].Spalte[4] := '# 1990';
+    Zeilen[1].Spalte[5] := 'o-oS1940';
+
+    Frame.ZeigeVerbindungen(Zeilen, '2 Verbindungen');
+
+    CheckEquals('2 Verbindungen', Frame.lblWert6.Caption);
+    CheckEquals(2, Frame.grdVerbindungen.RowCount);
+    CheckEquals('Muster Anna', Frame.grdVerbindungen.Cells[2, 0]);
+    CheckEquals('ooK1920', Frame.grdVerbindungen.Cells[5, 0]);
+    CheckEquals('Beispiel Eva', Frame.grdVerbindungen.Cells[2, 1]);
+    Check(Frame.VerbindungsSprungdaten.Nummer(0, Nummer));
+    CheckEquals(42, Nummer);
+    Check(Frame.VerbindungsSprungdaten.Nummer(1, Nummer));
+    CheckEquals(84, Nummer);
+
+    SetLength(Zeilen, 0);
+    Frame.ZeigeVerbindungen(Zeilen, 'Keine Verbindungen');
+    CheckEquals(1, Frame.grdVerbindungen.RowCount);
+    CheckEquals('', Frame.grdVerbindungen.Cells[2, 0]);
+    Check(not Frame.VerbindungsSprungdaten.Nummer(0, Nummer));
+  finally
+    Frame.VerbindungsSprungdaten.Leeren;
+    Frame.grdVerbindungen.RowCount := AlteAnzahl;
+    Frame.lblWert6.Caption := AlterText;
+    for I := 0 to AlteAnzahl - 1 do
+    begin
+      if AlteSprungnummernGueltig[I] then
+        Frame.VerbindungsSprungdaten.Setze(I, AlteSprungnummern[I]);
+      for J := 0 to AlteSpalten - 1 do
+        Frame.grdVerbindungen.Cells[J, I] := AlteZellen[I, J];
+    end;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestPersonenbildDarstellungGehoertDemFrame;
+var
+  Frame: TBearbeitenFrame;
+  BildPfad: string;
+  Bitmap: TBitmap;
+  JPEGBild: TJPEGImage;
+  GesichertesBild: TPicture;
+  AlteBreite, NeuerJpegBreite: Integer;
+  AlteUpDownSichtbarkeit: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  BildPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHNWin_BearbeitenBild_' + IntToStr(GetTickCount);
+  Bitmap := TBitmap.Create;
+  JPEGBild := TJPEGImage.Create;
+  GesichertesBild := TPicture.Create;
+  AlteBreite := Frame.imgPersonenbild.Width;
+  AlteUpDownSichtbarkeit := Frame.updWert1.Visible;
+  GesichertesBild.Assign(Frame.imgPersonenbild.Picture);
+  try
+    Bitmap.Width := 4;
+    Bitmap.Height := 2;
+    Bitmap.Canvas.Brush.Color := clBlue;
+    Bitmap.Canvas.FillRect(Rect(0, 0, Bitmap.Width, Bitmap.Height));
+    Bitmap.SaveToFile(BildPfad + '.bmp');
+    JPEGBild.Assign(Bitmap);
+    JPEGBild.SaveToFile(BildPfad + '.jpg');
+
+    Frame.LeerePersonenbild;
+    Check(Frame.imgPersonenbild.Picture.Graphic = nil);
+    Check(not Frame.updWert1.Visible);
+
+    Frame.ZeigeJpegPersonenbild(BildPfad + '.jpg');
+    Check(Frame.imgPersonenbild.Picture.Graphic is TJPEGImage);
+    Check(Frame.updWert1.Visible);
+    NeuerJpegBreite := Round(Frame.imgPersonenbild.Height *
+      Frame.imgPersonenbild.Picture.Graphic.Width /
+      Frame.imgPersonenbild.Picture.Graphic.Height);
+    CheckEquals(NeuerJpegBreite, Frame.imgPersonenbild.Width);
+
+    Frame.imgPersonenbild.Width := 137;
+    Frame.ZeigeBitmapPersonenbild(BildPfad + '.bmp');
+    Check(Frame.imgPersonenbild.Picture.Graphic is TBitmap);
+    Check(Frame.updWert1.Visible);
+    CheckEquals(137, Frame.imgPersonenbild.Width);
+  finally
+    Frame.imgPersonenbild.Picture.Assign(GesichertesBild);
+    Frame.imgPersonenbild.Width := AlteBreite;
+    Frame.updWert1.Visible := AlteUpDownSichtbarkeit;
+    Bitmap.Free;
+    JPEGBild.Free;
+    GesichertesBild.Free;
+    SysUtils.DeleteFile(BildPfad + '.bmp');
+    SysUtils.DeleteFile(BildPfad + '.jpg');
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestBearbeitenRasterInitialisierungImFrame;
+var
+  Frame: TBearbeitenFrame;
+  Breiten: array[0..15] of Integer;
+  VerbindungenHoehe, KinderHoehe, ListeHoehe, I: Integer;
+begin
+  Frame := Form1.BearbeitenFrame;
+  VerbindungenHoehe := Frame.grdVerbindungen.DefaultRowHeight;
+  KinderHoehe := Frame.grdKinder.DefaultRowHeight;
+  ListeHoehe := Frame.grdListe.DefaultRowHeight;
+  for I := 0 to 5 do
+  begin
+    Breiten[I] := Frame.grdVerbindungen.ColWidths[I];
+    Breiten[I + 6] := Frame.grdKinder.ColWidths[I];
+  end;
+  for I := 0 to 3 do
+    Breiten[I + 12] := Frame.grdListe.ColWidths[I];
+  try
+    for I := 0 to 5 do
+    begin
+      Frame.grdVerbindungen.ColWidths[I] := 20;
+      Frame.grdKinder.ColWidths[I] := 20;
+    end;
+    for I := 0 to 3 do
+      Frame.grdListe.ColWidths[I] := 20;
+    Frame.InitialisiereRasterdarstellung(17, 1.5);
+    CheckEquals(17, Frame.grdVerbindungen.DefaultRowHeight);
+    CheckEquals(17, Frame.grdKinder.DefaultRowHeight);
+    CheckEquals(17, Frame.grdListe.DefaultRowHeight);
+    for I := 0 to 5 do
+    begin
+      CheckEquals(30, Frame.grdVerbindungen.ColWidths[I]);
+      CheckEquals(30, Frame.grdKinder.ColWidths[I]);
+    end;
+    for I := 0 to 3 do
+      CheckEquals(30, Frame.grdListe.ColWidths[I]);
+  finally
+    Frame.grdVerbindungen.DefaultRowHeight := VerbindungenHoehe;
+    Frame.grdKinder.DefaultRowHeight := KinderHoehe;
+    Frame.grdListe.DefaultRowHeight := ListeHoehe;
+    for I := 0 to 5 do
+    begin
+      Frame.grdVerbindungen.ColWidths[I] := Breiten[I];
+      Frame.grdKinder.ColWidths[I] := Breiten[I + 6];
+    end;
+    for I := 0 to 3 do
+      Frame.grdListe.ColWidths[I] := Breiten[I + 12];
+  end;
 end;
 
 procedure TPersonenTabsHostTests.TestPropertyBeschriftung;

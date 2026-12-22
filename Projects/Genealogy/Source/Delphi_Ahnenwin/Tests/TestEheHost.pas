@@ -21,8 +21,10 @@ type
     procedure TestZeilenKetteRepariertGitter;
     procedure TestAktionKetteZumHost;
     procedure TestFeldExitVertragZumLegacyDispatcher;
-    procedure TestVerbindungsartExitNormalisiertImDatenmodul;
+    procedure TestVerbindungsartExitNormalisiertUndSpeichert;
     procedure TestWochentagsabfrageImFrame;
+    procedure TestPartnerSpaltenbreitenImFrame;
+    procedure TestPartnerRasterInitialisierungImFrame;
     procedure TestPartnerAuswahlAmBdeDatensatz;
     procedure TestBearbeitenSpeichernUndVerwerfen;
   end;
@@ -30,7 +32,8 @@ type
 implementation
 
 uses
-  AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, DB, AHNWinModel;
+  AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, DB, AHNWinModel,
+  AHNEheDaten, AHNHelpers;
 
 procedure TEheHostTests.TestFrameDfmUndDatenbindung;
 var
@@ -153,7 +156,7 @@ begin
   Check(Assigned(frame), 'Frame bleibt fuer den gesamten Aufruf aktiv');
 end;
 
-procedure TEheHostTests.TestVerbindungsartExitNormalisiertImDatenmodul;
+procedure TEheHostTests.TestVerbindungsartExitNormalisiertUndSpeichert;
 var
   frame: TEheFrame;
   vorher: Integer;
@@ -175,6 +178,17 @@ begin
       frame.dbcVerbind.OnExit(frame.dbcVerbind);
       CheckEquals('Eheschliessung', DataModule2.tblEhenVerbind.AsString);
       Check(DataModule2.tblEhen.State = dsBrowse, 'Normalisierung speichert');
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenVerbind.AsString := 'Eheschliessung';
+      frame.dbcVerbind.OnExit(frame.dbcVerbind);
+      Check(DataModule2.tblEhen.State = dsBrowse,
+        'Auch ein bereits normalisierter Treffer wird gespeichert');
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenVerbind.AsString := 'EHESCHL';
+      frame.dbcVerbind.OnExit(frame.dbcVerbind);
+      CheckEquals('EHESCHL', DataModule2.tblEhenVerbind.AsString);
+      Check(DataModule2.tblEhen.State = dsEdit,
+        'Gross-/Kleinschreibung bleibt unveraendert');
       DataModule2.tblEhen.Edit;
       DataModule2.tblEhenVerbind.AsString := 'andere Bez';
       frame.dbcVerbind.OnExit(frame.dbcVerbind);
@@ -203,14 +217,69 @@ var
 begin
   frame := Form1.EheFrame;
   frame.AktualisiereWochentag(aedKirchlich);
-  CheckEquals(DataModule2.EheWochentag(aedKirchlich),
+  CheckEquals(Form1.DatumsAnzeige.EheWochentag(aedKirchlich),
     frame.lblWochentagKirchlich.Caption);
   frame.AktualisiereWochentag(aedStandesamt);
-  CheckEquals(DataModule2.EheWochentag(aedStandesamt),
+  CheckEquals(Form1.DatumsAnzeige.EheWochentag(aedStandesamt),
     frame.lblWochentagStandesamt.Caption);
   frame.AktualisiereWochentag(aedTrennung);
-  CheckEquals(DataModule2.EheWochentag(aedTrennung),
+  CheckEquals(Form1.DatumsAnzeige.EheWochentag(aedTrennung),
     frame.lblWochentagTrennung.Caption);
+  frame.AktualisiereWochentage;
+  CheckEquals(WochentagName(DataModule2.tblEhenHtag.AsString + '.' +
+    DataModule2.tblEhenHmonat.AsString + '.' + DataModule2.tblEhenHjahr.AsString),
+    frame.lblWochentagKirchlich.Caption);
+  CheckEquals(WochentagName(DataModule2.tblEhenSatag.AsString + '.' +
+    DataModule2.tblEhenSamonat.AsString + '.' + DataModule2.tblEhenSajahr.AsString),
+    frame.lblWochentagStandesamt.Caption);
+  CheckEquals(WochentagName(DataModule2.tblEhenSchtag.AsString + '.' +
+    DataModule2.tblEhenSchmonat.AsString + '.' + DataModule2.tblEhenSchjahr.AsString),
+    frame.lblWochentagTrennung.Caption);
+end;
+
+procedure TEheHostTests.TestPartnerSpaltenbreitenImFrame;
+var
+  Frame: TEheFrame;
+  Breite: Integer;
+begin
+  Frame := Form1.EheFrame;
+  Breite := Frame.grdPartner.Width;
+  try
+    Frame.grdPartner.Width := 200;
+    Frame.AktualisierePartnerSpaltenbreiten;
+    CheckEquals(26, Frame.grdPartner.ColWidths[0]);
+    CheckEquals(90, Frame.grdPartner.ColWidths[1]);
+    CheckEquals(24, Frame.grdPartner.ColWidths[2]);
+    CheckEquals(24, Frame.grdPartner.ColWidths[3]);
+    CheckEquals(30, Frame.grdPartner.ColWidths[4]);
+  finally
+    Frame.grdPartner.Width := Breite;
+    Frame.AktualisierePartnerSpaltenbreiten;
+  end;
+end;
+
+procedure TEheHostTests.TestPartnerRasterInitialisierungImFrame;
+var
+  Frame: TEheFrame;
+  Breiten: array[0..4] of Integer;
+  Zeilenhoehe, I: Integer;
+begin
+  Frame := Form1.EheFrame;
+  Zeilenhoehe := Frame.grdPartner.DefaultRowHeight;
+  for I := 0 to 4 do
+    Breiten[I] := Frame.grdPartner.ColWidths[I];
+  try
+    for I := 0 to 4 do
+      Frame.grdPartner.ColWidths[I] := 20;
+    Frame.InitialisierePartnerRaster(17, 1.5);
+    CheckEquals(17, Frame.grdPartner.DefaultRowHeight);
+    for I := 0 to 4 do
+      CheckEquals(30, Frame.grdPartner.ColWidths[I]);
+  finally
+    Frame.grdPartner.DefaultRowHeight := Zeilenhoehe;
+    for I := 0 to 4 do
+      Frame.grdPartner.ColWidths[I] := Breiten[I];
+  end;
 end;
 
 procedure TEheHostTests.TestPartnerAuswahlAmBdeDatensatz;
@@ -241,6 +310,12 @@ begin
     CheckEquals(1, DataModule2.tblEhenNummer.AsInteger);
     CheckEquals(2, DataModule2.tblEhenEpnum.AsInteger);
     CheckEquals(DataModule2.tblEhenHort.AsString, frame.cmbWert20.Text);
+    CheckEquals(DataModule2.tblEhenHqu.AsString, frame.cmbWert23.Text);
+    frame.cmbWert23.Text := 'Unveraendert';
+    Form1.VerbindungAuswaehlen(-1);
+    CheckEquals('Unveraendert', frame.cmbWert23.Text,
+      'Unbekannter Partner veraendert die Quellenanzeige nicht');
+    Form1.VerbindungAuswaehlen(2);
     CheckEquals(DataModule2.tblEhenHqu.AsString, frame.cmbWert23.Text);
     Check(DataModule2.tblPersonen.Locate('Nummer', 2, []), 'Person 2 in M12');
     zeilen[0].Nummer := 1;

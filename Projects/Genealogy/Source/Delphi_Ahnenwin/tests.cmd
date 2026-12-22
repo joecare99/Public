@@ -15,8 +15,9 @@ set "DCU=%OUT%\units"
 set "DCUG=%OUTG%\units"
 set "TESTDEBUG="
 if /I "%~1"=="-coverage-maps" set "TESTDEBUG=-GD -$D+ -$O-"
-set "U=%ROOT%Tests;%ROOT%ViewModels;%ROOT%Units;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCU%;%LIB%"
-set "UG=%ROOT%Tests;%ROOT%ViewModels;%ROOT%Units;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCUG%;%LIB%"
+call "%ROOT%quellpfade.cmd"
+set "U=%ROOT%Tests;%AHN_QUELLEN%;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCU%;%LIB%"
+set "UG=%ROOT%Tests;%AHN_QUELLEN%;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCUG%;%LIB%"
 
 if not exist "%DCC%" (
   echo [tests] FATAL: dcc32 not found
@@ -40,7 +41,7 @@ if errorlevel 1 goto :fail
 
 echo [tests] running freshly compiled suite ...
 "%OUT%\AHNTests.exe"
-if errorlevel 1 goto :fail
+if not "%errorlevel%"=="0" goto :fail
 
 echo [tests] compiling AHNGoldenTests.dpr from source ...
 cd /d "%OUTG%"
@@ -55,7 +56,7 @@ if errorlevel 1 goto :fail
 echo [tests] running W2 golden integration test ...
 cd /d "%OUTG%"
 "%OUTG%\AHNGoldenTests.exe"
-if errorlevel 1 goto :fail
+if not "%errorlevel%"=="0" goto :fail
 
 echo [tests] SUCCESS
 exit /b 0

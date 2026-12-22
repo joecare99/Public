@@ -3,12 +3,16 @@ unit TestViewModel;
 interface
 
 uses
-  TestFramework, SysUtils, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM;
+  TestFramework, SysUtils, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM,
+  AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter,
+  AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag;
 
 type
   TViewModelTests = class(TTestCase)
   private
     FVM: TForm19ViewModel;
+    function LeseTestEltern(ANummer: Integer;
+      out AVater, AMutter: Integer): Boolean;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -20,6 +24,15 @@ type
     procedure TestNamensZeileVersalien;
     procedure TestListenArtAlphabetisch;
     procedure TestListenArtChronologisch;
+    procedure TestErgebnislistenModelUndViewModel;
+    procedure TestFamilienmenueModellUndViewModel;
+    procedure TestFamilienaktionenModelUndViewModel;
+    procedure TestFamilienVerknuepfungModel;
+    procedure TestFamilienVerknuepfungRegeln;
+    procedure TestFamilienKreispruefung;
+    procedure TestVorfahrenlaufRegeln;
+    procedure TestSpitzVorfahrenlaufRegeln;
+    procedure TestBerufsfilter;
   end;
 
   TForm11ViewModelTests = class(TTestCase)
@@ -54,6 +67,305 @@ type
   end;
 
 implementation
+
+procedure TViewModelTests.TestBerufsfilter;
+var
+  Filter: TListenfilter;
+begin
+  Filter := TListenfilter.Create('OBERMEIER', False);
+  try
+    Check(Filter.Passt('Meier'), 'Teiltreffer');
+    Check(not Filter.Passt(''), 'Leeres Feld');
+  finally
+    Filter.Free;
+  end;
+  Filter := TListenfilter.Create('MEIER', False);
+  try
+    Check(not Filter.Passt('Obermeier'), 'Suchrichtung');
+  finally
+    Filter.Free;
+  end;
+  Filter := TListenfilter.Create('Meier', True);
+  try
+    Check(Filter.Passt('Meier'), 'Exakter Treffer');
+    Check(not Filter.Passt('meier'), 'Exakte Grossschreibung');
+  finally
+    Filter.Free;
+  end;
+  Filter := TListenfilter.Create('M' + #$DC + 'LLER', False);
+  try
+    Check(Filter.Passt('m' + #$FC + 'ller'), 'Umlaut');
+  finally
+    Filter.Free;
+  end;
+end;
+
+function TViewModelTests.LeseTestEltern(ANummer: Integer;
+  out AVater, AMutter: Integer): Boolean;
+begin
+  AVater := 0;
+  AMutter := 0;
+  Result := True;
+  case ANummer of
+    1: begin AVater := 2; AMutter := 3; end;
+    2: AVater := 4;
+    3: AMutter := 5;
+    5: AVater := 3;
+    4: ;
+  else
+    Result := False;
+  end;
+end;
+
+procedure TViewModelTests.TestFamilienKreispruefung;
+begin
+  Check(TFamilienVerknuepfungModel.FuehrtZuKreis(1, 4, LeseTestEltern));
+  Check(TFamilienVerknuepfungModel.FuehrtZuKreis(1, 5, LeseTestEltern));
+  Check(TFamilienVerknuepfungModel.FuehrtZuKreis(1, 1, LeseTestEltern));
+  Check(not TFamilienVerknuepfungModel.FuehrtZuKreis(1, 6, LeseTestEltern));
+  Check(not TFamilienVerknuepfungModel.FuehrtZuKreis(9, 6, LeseTestEltern));
+end;
+
+procedure TViewModelTests.TestFamilienVerknuepfungModel;
+var
+  Fehler: Boolean;
+begin
+  CheckEquals('Vater', TFamilienVerknuepfungModel.Elternfeld(fvKind, ' m '));
+  CheckEquals('', TFamilienVerknuepfungModel.Elternfeld(fvKind, 'd'));
+  CheckEquals('Mutter', TFamilienVerknuepfungModel.WaehleElternfeld(
+    fvKind, 10, 20, 0, 0, ''));
+  CheckEquals('Vater', TFamilienVerknuepfungModel.WaehleElternfeld(
+    fvKind, 10, 20, 0, 30, ''));
+  Fehler := False;
+  try
+    TFamilienVerknuepfungModel.WaehleElternfeld(fvKind, 10, 20, 30, 40, '');
+  except
+    on E: Exception do
+      Fehler := Pos('Elternstelle ist bereits belegt', E.Message) > 0;
+  end;
+  Check(Fehler, 'Belegte Elternstelle wird nicht ueberschrieben');
+  Fehler := False;
+  try
+    TFamilienVerknuepfungModel.WaehleElternfeld(fvKind, 10, 20, 10, 0, '');
+  except
+    on E: Exception do
+      Fehler := Pos('bereits als Bezugsperson', E.Message) > 0;
+  end;
+  Check(Fehler, 'Doppelte Bezugsperson wird abgelehnt');
+  Fehler := False;
+  try
+    TFamilienVerknuepfungModel.Elternfeld(fvKind, '');
+  except
+    on E: Exception do
+      Fehler := Pos('Geschlecht', E.Message) > 0;
+  end;
+  Check(Fehler, 'Unbekanntes Geschlecht wird abgelehnt');
+end;
+
+procedure TViewModelTests.TestFamilienVerknuepfungRegeln;
+var
+  Regeln: TFamilienVerknuepfungRegeln;
+begin
+  Regeln := StandardFamilienVerknuepfungRegeln;
+  Regeln.PruefeAuswahl(fvKind, 10, 20);
+  CheckEquals('Vater', Regeln.Elternfeld(fvKind, ' m '));
+  CheckEquals('Mutter', Regeln.WaehleElternfeld(fvKind, 10, 20, 0, 0, ''));
+  Check(Regeln.FuehrtZuKreis(1, 4, LeseTestEltern));
+end;
+
+procedure TViewModelTests.TestVorfahrenlaufRegeln;
+var
+  Lauf: TVorfahrenlaufModel;
+  Regeln: TVorfahrenlaufRegeln;
+begin
+  Lauf := TVorfahrenlaufModel.Create(1, 3, 1);
+  try
+    Regeln := ErzeugeVorfahrenlaufRegeln(Lauf);
+    Check(Regeln.InnerhalbGrenze(1));
+    Regeln.MerkeElternteil(2);
+    Check(Regeln.Weiter(2));
+    CheckEquals(1, Regeln.Generation(2));
+    CheckEquals(2, Regeln.PersonenAnzahl);
+  finally
+    Lauf.Free;
+  end;
+end;
+
+procedure TViewModelTests.TestSpitzVorfahrenlaufRegeln;
+var
+  Lauf: TSpitzVorfahrenlaufModel;
+  Regeln: TSpitzVorfahrenlaufRegeln;
+begin
+  Lauf := TSpitzVorfahrenlaufModel.Create(2);
+  try
+    Regeln := ErzeugeSpitzVorfahrenlaufRegeln(Lauf);
+    CheckEquals(1, Regeln.Laufnummer);
+    CheckEquals(1, Regeln.Personen);
+    CheckEquals(1, Regeln.Suchindex);
+    Check(Regeln.BeginneZeile(1));
+    Check(Regeln.ReserviereElternteil(7));
+    Regeln.MerkeElternteil(7);
+    CheckEquals(2, Regeln.Laufnummer);
+    CheckEquals(2, Regeln.Personen);
+    Check(Regeln.NeueHoechsteGeneration);
+    CheckEquals(1, Regeln.Generation);
+  finally
+    Lauf.Free;
+  end;
+end;
+
+procedure TViewModelTests.TestErgebnislistenModelUndViewModel;
+var
+  Model: TErgebnislistenModel;
+  VM: TErgebnislisteViewModel;
+  Roh: TErgebniszeile;
+  Zeile: TErgebnisRasterzeile;
+  Index: Integer;
+begin
+  Model := TErgebnislistenModel.Create;
+  VM := TErgebnislisteViewModel.Create;
+  try
+    Index := Model.FuegeBeziehungHinzu(42, 'Muster', 'Anna');
+    CheckEquals(0, Index);
+    Roh := Model.Zeile(Index);
+    Check(Roh.Art = ezaBeziehung);
+    CheckEquals(42, Roh.Nummer);
+    CheckEquals('Muster', Roh.Name);
+    CheckEquals('Anna', Roh.Vornamen);
+    Index := Model.FuegePlausibilitaetHinzu(42, 'Fehler');
+    Roh := Model.Zeile(Index);
+    Check(Roh.Art = ezaPlausibilitaet);
+    CheckEquals('Fehler', Roh.Meldung);
+    Model.Leeren;
+    CheckEquals(0, Model.FuegeBeziehungHinzu(7, '', ''));
+
+    Zeile := VM.FuegeBeziehungHinzu(42, 'Muster', 'Anna');
+    CheckEquals(1, Zeile.Index);
+    CheckEquals(42, Zeile.Nummer);
+    CheckEquals('Muster Anna', Zeile.Spalte0);
+    CheckEquals('42', Zeile.Spalte1);
+    Zeile := VM.FuegePlausibilitaetHinzu(42, 'Fehler');
+    CheckEquals(2, Zeile.Index);
+    CheckEquals('42', Zeile.Spalte0);
+    CheckEquals('Fehler', Zeile.Spalte1);
+    VM.Leeren;
+    Zeile := VM.FuegeBeziehungHinzu(0, '', '');
+    CheckEquals(1, Zeile.Index);
+    CheckEquals(' ', Zeile.Spalte0);
+    CheckEquals('0', Zeile.Spalte1);
+  finally
+    VM.Free;
+    Model.Free;
+  end;
+end;
+
+procedure TViewModelTests.TestFamilienmenueModellUndViewModel;
+var
+  Eingabe: TFamilienMenueEingabe;
+  Zustand: TFamilienMenueZustand;
+  Anzeige: TFamilienMenueAnzeige;
+begin
+  Eingabe.DatensatzAktiv := False;
+  Eingabe.PersonenEntwurfAktiv := False;
+  Eingabe.NeutraleEltern := False;
+  Eingabe.KindSprungziel := False;
+  Eingabe.KindAdoptiert := False;
+  Eingabe.VerbindungsSprungziel := False;
+  Eingabe.PersonNummer := 0;
+  Eingabe.VaterNummer := 0;
+  Eingabe.MutterNummer := 0;
+  Eingabe.Geschlecht := '';
+  Zustand := TFamilienMenueModel.Berechne(Eingabe);
+  Check(Zustand.NeuAllgemein);
+  Check(not Zustand.NeuVater);
+  Check(not Zustand.NeuKind);
+  Check(not Zustand.Verbinden);
+
+  Eingabe.DatensatzAktiv := True;
+  Eingabe.PersonNummer := 42;
+  Eingabe.Geschlecht := ' m ';
+  Eingabe.KindSprungziel := True;
+  Eingabe.VerbindungsSprungziel := True;
+  Zustand := TFamilienMenueModel.Berechne(Eingabe);
+  Check(Zustand.NeuVater);
+  Check(Zustand.NeuMutter);
+  Check(Zustand.NeuKind);
+  Check(not Zustand.NeuGeschwister);
+  Check(Zustand.KindEntfernen);
+  Check(Zustand.PartnerEntfernen);
+
+  Eingabe.VaterNummer := 7;
+  Eingabe.MutterNummer := 8;
+  Eingabe.KindAdoptiert := True;
+  Eingabe.Geschlecht := 'D';
+  Zustand := TFamilienMenueModel.Berechne(Eingabe);
+  Check(not Zustand.NeuVater);
+  Check(not Zustand.NeuMutter);
+  Check(Zustand.NeuGeschwister);
+  Check(Zustand.VaterEntfernen);
+  Check(Zustand.MutterEntfernen);
+  Check(not Zustand.KindEntfernen);
+
+  Eingabe.Geschlecht := 'X';
+  Check(not TFamilienMenueModel.Berechne(Eingabe).NeuKind);
+  Eingabe.PersonenEntwurfAktiv := True;
+  Zustand := TFamilienMenueModel.Berechne(Eingabe);
+  Check(not Zustand.NeuAllgemein);
+  Check(not Zustand.Verbinden);
+
+  Eingabe.PersonenEntwurfAktiv := False;
+  Eingabe.NeutraleEltern := False;
+  Anzeige := TFamilienMenueViewModel.BereiteVor(Eingabe);
+  CheckEquals('Neuer Vater', Anzeige.VaterNeu);
+  CheckEquals('Mutter w' + #228 + 'hlen', Anzeige.MutterWaehlen);
+  Eingabe.NeutraleEltern := True;
+  Anzeige := TFamilienMenueViewModel.BereiteVor(Eingabe);
+  CheckEquals('Neue Bezugsperson 2', Anzeige.VaterNeu);
+  CheckEquals('Bezugsperson 1 entfernen', Anzeige.MutterEntfernen);
+end;
+
+procedure TViewModelTests.TestFamilienaktionenModelUndViewModel;
+var
+  Model: TFamilienAktionenModel;
+  Aktion: TFamilienMenueAktion;
+  Anzeige: TFamilienMenueAktionAnzeige;
+begin
+  Model := TFamilienAktionenModel.Create;
+  try
+    Model.Paar(10, 20, fmVater, 'V', 'M & N');
+    CheckEquals(2, Model.Anzahl);
+    Aktion := Model.Aktion(0);
+    Check(Aktion.Trennen);
+    CheckEquals(10, Aktion.Bezug);
+    CheckEquals(20, Aktion.Ziel);
+    Check(Aktion.Art = fmVater);
+    Aktion := Model.Aktion(1);
+    Check(not Aktion.Trennen);
+
+    Model.Paar(10, 20, fmVater, 'V', 'anderer Text');
+    Model.Paar(10, 0, fmMutter, 'M', 'Ohne Nummer');
+    CheckEquals(2, Model.Anzahl);
+    Model.Paar(10, 20, fmMutter, 'Bezugsperson 1', 'Name');
+    CheckEquals(4, Model.Anzahl);
+    Model.Leeren;
+    CheckEquals(0, Model.Anzahl);
+  finally
+    Model.Free;
+  end;
+
+  Aktion.Bezug := 10;
+  Aktion.Ziel := 20;
+  Aktion.Art := fmPartner;
+  Aktion.Trennen := True;
+  Aktion.Praefix := 'P';
+  Aktion.Name := 'A & B';
+  Anzeige := TFamilienMenueViewModel.BereiteAktionVor(Aktion);
+  CheckEquals(10, Anzeige.Bezug);
+  CheckEquals(20, Anzeige.Ziel);
+  Check(Anzeige.Trennen);
+  Check(Anzeige.Art = fmPartner);
+  CheckEquals('P: A && B (20)', Anzeige.Caption);
+end;
 
 procedure TViewModelTests.SetUp;
 begin
