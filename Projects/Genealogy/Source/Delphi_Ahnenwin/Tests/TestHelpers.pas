@@ -8,7 +8,8 @@ uses
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNGedcomFamilienModell, AHNGedcomExportSchreiber, AHNGedcomExportModell,
   AHNGedcomExportVertrag,
-  AHNOFBFilterModell, AHNOFBArbeitsmodell, AHNOFBArbeitsvertrag;
+  AHNOFBFilterModell, AHNOFBArbeitsmodell, AHNOFBArbeitsvertrag,
+  AHNAdoptionVertrag, AHNAdoptionKandidaten;
 
 type
   THelperTests = class(TTestCase)
@@ -58,6 +59,7 @@ type
     procedure TestOFBFilter;
     procedure TestOFBPersonSortierwert;
     procedure TestOFBEheSortierwertUndHeimatkennung;
+    procedure TestAdoptionKandidatenOhneDatasets;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -66,6 +68,33 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestAdoptionKandidatenOhneDatasets;
+var
+  Personen: TAdoptionsPersonen;
+  Ehen: TAdoptionsEhen;
+  Kandidaten: TAdoptionsKandidaten;
+begin
+  SetLength(Personen, 3);
+  Personen[0].Nummer := 1;
+  Personen[0].Gebjahr := '1980';
+  Personen[1].Nummer := 3;
+  Personen[1].Stjahr := '1979';
+  Personen[2].Nummer := 2;
+  SetLength(Ehen, 1);
+  Ehen[0].Nummer := 2;
+  Ehen[0].Partner := 3;
+  Kandidaten := BerechneAdoptionKandidaten(Personen, Ehen, 1, 0, 2, '', False);
+  CheckEquals(2, Length(Kandidaten));
+  CheckEquals(3, Kandidaten[0].Person.Nummer);
+  Check(Kandidaten[0].Beziehung = abPartner);
+  CheckEquals(0, Kandidaten[0].Rang);
+  CheckEquals(1, Kandidaten[0].Reihenfolge);
+  Kandidaten := BerechneAdoptionKandidaten(Personen, Ehen, 1, 0, 2, '', True);
+  CheckEquals(1, Length(Kandidaten));
+  CheckEquals(2, Kandidaten[0].Person.Nummer);
+  Check(Kandidaten[0].Beziehung = abKeine);
+end;
 
 procedure THelperTests.TestOFBEheSortierwertUndHeimatkennung;
 var

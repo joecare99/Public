@@ -18,7 +18,7 @@ uses
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
   AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,
-  AHNOFBArbeitsvertrag;
+  AHNOFBArbeitsvertrag, AHNAdoptionVertrag;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -1084,7 +1084,8 @@ type
       AFortschritt: TListenFortschritt);
     procedure StellePersonNachIDAktualisierungWieder(ANummer: Integer);
     procedure LadeAdoptiveltern(APerson: Integer;
-      AZeitfilter, AAuswahlBehalten: Boolean);
+      AZeitfilter, AAuswahlBehalten: Boolean;
+      ABerechnen: TAdoptionKandidatenBerechnen);
     procedure BereitePersonentabelleVor;
     procedure OeffnePersonentabelle;
     procedure InitialisierePersonentabelle(var ANaechsteNummer: Integer);
@@ -1232,7 +1233,7 @@ var
 
 implementation
 
-uses AHNPersonenNummern, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
+uses AHNPersonenNummern, AHNVirtuelleFelder, AHNAdoptionDatenzugriff, StrUtils,
   AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNZeichenHelfer;
@@ -5520,7 +5521,8 @@ begin
 end;
 
 procedure TDataModule2.LadeAdoptiveltern(APerson: Integer;
-  AZeitfilter, AAuswahlBehalten: Boolean);
+  AZeitfilter, AAuswahlBehalten: Boolean;
+  ABerechnen: TAdoptionKandidatenBerechnen);
 var
   Ehen: TQuery;
   Auswahl: Integer;
@@ -5543,7 +5545,7 @@ begin
     dscAdoptiveltern.DataSet := nil;
     BaueAdoptionKandidaten(qryAdoptiveltern, Ehen, cdsAdoptiveltern,
       APerson, tblPersonenVater.AsInteger, tblPersonenMutter.AsInteger,
-      tblPersonenTaufpat.AsString, AZeitfilter);
+      tblPersonenTaufpat.AsString, AZeitfilter, ABerechnen);
   finally
     Ehen.Free;
     qryAdoptiveltern.Close;

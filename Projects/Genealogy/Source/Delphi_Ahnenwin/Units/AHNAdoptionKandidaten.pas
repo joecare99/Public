@@ -2,24 +2,20 @@ unit AHNAdoptionKandidaten;
 
 interface
 
-uses
-  Classes, DB, DBClient;
+uses AHNAdoptionVertrag;
 
-procedure BaueAdoptionKandidaten(APersonen, AEhen: TDataSet;
-  AZiel: TClientDataSet; APerson, AVater, AMutter: Integer;
-  const APaten: string; AZeitfilter: Boolean);
+function BerechneAdoptionKandidaten(const APersonen: TAdoptionsPersonen;
+  const AEhen: TAdoptionsEhen; APerson, AVater, AMutter: Integer;
+  const APaten: string; AZeitfilter: Boolean): TAdoptionsKandidaten;
 
 implementation
 
 uses
-  SysUtils;
+  SysUtils, Classes;
 
 type
-  TPerson = record
-    Nummer, Vater, Mutter: Integer;
-    Name, Vornamen, Gebjahr, Stjahr: string;
-  end;
-  TPersonen = array of TPerson;
+  TPerson = TAdoptionsPerson;
+  TPersonen = TAdoptionsPersonen;
 
 function NamenGleich(const AText: string; const APerson: TPerson): Boolean;
 var
@@ -101,115 +97,88 @@ begin
   if HatStjahr and (Stjahr < AKindGebjahr) then Result := False;
 end;
 
-procedure BaueAdoptionKandidaten(APersonen, AEhen: TDataSet;
-  AZiel: TClientDataSet; APerson, AVater, AMutter: Integer;
-  const APaten: string; AZeitfilter: Boolean);
+function BerechneAdoptionKandidaten(const APersonen: TAdoptionsPersonen;
+  const AEhen: TAdoptionsEhen; APerson, AVater, AMutter: Integer;
+  const APaten: string; AZeitfilter: Boolean): TAdoptionsKandidaten;
 var
-  Personen: TPersonen;
   Partner: TStringList;
   I, Anzahl, Rang, Nr, Gegen, KindGebjahr: Integer;
   Eltern: array[0..1] of TPerson;
   HatEltern: array[0..1] of Boolean;
-  Beziehung, Anzeige: string;
+  Beziehung: TAdoptionsBeziehung;
 begin
   Anzahl := 0;
+  SetLength(Result, 0);
   KindGebjahr := 0;
-  SetLength(Personen, 0);
   FillChar(Eltern, SizeOf(Eltern), 0);
   FillChar(HatEltern, SizeOf(HatEltern), 0);
-  APersonen.First;
-  while not APersonen.Eof do
+  for I := 0 to High(APersonen) do
   begin
-    if Anzahl = Length(Personen) then
-      SetLength(Personen, Anzahl + 128);
-    with Personen[Anzahl] do
+    with APersonen[I] do
     begin
-      Nummer := APersonen.FieldByName('Nummer').AsInteger;
-      Vater := APersonen.FieldByName('Vater').AsInteger;
-      Mutter := APersonen.FieldByName('Mutter').AsInteger;
-      Name := APersonen.FieldByName('Name').AsString;
-      Vornamen := APersonen.FieldByName('Vornamen').AsString;
-      Gebjahr := APersonen.FieldByName('Gebjahr').AsString;
-      Stjahr := APersonen.FieldByName('Stjahr').AsString;
       if Nummer = APerson then
         if not EindeutigesJahr(Gebjahr, KindGebjahr) then
           KindGebjahr := 0;
       if (Nummer > 0) and (Nummer = AVater) then
       begin
-        Eltern[0] := Personen[Anzahl];
+        Eltern[0] := APersonen[I];
         HatEltern[0] := True;
       end;
       if (Nummer > 0) and (Nummer = AMutter) then
       begin
-        Eltern[1] := Personen[Anzahl];
+        Eltern[1] := APersonen[I];
         HatEltern[1] := True;
       end;
     end;
-    Inc(Anzahl);
-    APersonen.Next;
   end;
-  SetLength(Personen, Anzahl);
 
   Partner := TStringList.Create;
   try
     Partner.Sorted := True;
     Partner.Duplicates := dupIgnore;
-    AEhen.First;
-    while not AEhen.Eof do
+    for I := 0 to High(AEhen) do
     begin
-      Nr := AEhen.FieldByName('Nummer').AsInteger;
-      Gegen := AEhen.FieldByName('Epnum').AsInteger;
+      Nr := AEhen[I].Nummer;
+      Gegen := AEhen[I].Partner;
       if (Nr > 0) and ((Nr = AVater) or (Nr = AMutter)) and (Gegen > 0) then
         Partner.Add(IntToStr(Gegen));
       if (Gegen > 0) and ((Gegen = AVater) or (Gegen = AMutter)) and (Nr > 0) then
         Partner.Add(IntToStr(Nr));
-      AEhen.Next;
     end;
 
-    AZiel.Close;
-    AZiel.FieldDefs.Clear;
-    AZiel.FieldDefs.Add('Nummer', ftInteger);
-    AZiel.FieldDefs.Add('Person', ftString, 120);
-    AZiel.FieldDefs.Add('Beziehung', ftString, 20);
-    AZiel.FieldDefs.Add('Rang', ftInteger);
-    AZiel.FieldDefs.Add('Reihenfolge', ftInteger);
-    AZiel.CreateDataSet;
-    for I := 0 to High(Personen) do
-      if (Personen[I].Nummer > 0) and (Personen[I].Nummer <> APerson) and
-         (not AZeitfilter or LebteImAdoptionszeitraum(Personen[I], KindGebjahr)) then
+    for I := 0 to High(APersonen) do
+      if (APersonen[I].Nummer > 0) and (APersonen[I].Nummer <> APerson) and
+         (not AZeitfilter or LebteImAdoptionszeitraum(APersonen[I], KindGebjahr)) then
       begin
         Rang := 2;
-        Beziehung := '';
-        if Partner.IndexOf(IntToStr(Personen[I].Nummer)) >= 0 then
+        Beziehung := abKeine;
+        if Partner.IndexOf(IntToStr(APersonen[I].Nummer)) >= 0 then
         begin
           Rang := 0;
-          Beziehung := 'Ehe/Partner';
+          Beziehung := abPartner;
         end
-        else if (Personen[I].Nummer <> AVater) and
-          (Personen[I].Nummer <> AMutter) and
-          ((HatEltern[0] and GemeinsamesElternteil(Personen[I], Eltern[0])) or
-           (HatEltern[1] and GemeinsamesElternteil(Personen[I], Eltern[1]))) then
+        else if (APersonen[I].Nummer <> AVater) and
+          (APersonen[I].Nummer <> AMutter) and
+          ((HatEltern[0] and GemeinsamesElternteil(APersonen[I], Eltern[0])) or
+           (HatEltern[1] and GemeinsamesElternteil(APersonen[I], Eltern[1]))) then
         begin
           Rang := 1;
-          Beziehung := 'Onkel/Tante';
+          Beziehung := abElterngeschwister;
         end
-        else if EindeutigerPate(APaten, Personen[I], Personen) then
+        else if EindeutigerPate(APaten, APersonen[I], APersonen) then
         begin
           Rang := 1;
-          Beziehung := 'Pate (Name)';
+          Beziehung := abPate;
         end;
-        Anzeige := Trim(Personen[I].Name + ' ' + Personen[I].Vornamen) +
-          ' * ' + Personen[I].Gebjahr + ', + ' + Personen[I].Stjahr;
-        AZiel.Append;
-        AZiel.FieldByName('Nummer').AsInteger := Personen[I].Nummer;
-        AZiel.FieldByName('Person').AsString := Anzeige;
-        AZiel.FieldByName('Beziehung').AsString := Beziehung;
-        AZiel.FieldByName('Rang').AsInteger := Rang;
-        AZiel.FieldByName('Reihenfolge').AsInteger := I;
-        AZiel.Post;
+        if Anzahl = Length(Result) then
+          SetLength(Result, Anzahl + 128);
+        Result[Anzahl].Person := APersonen[I];
+        Result[Anzahl].Beziehung := Beziehung;
+        Result[Anzahl].Rang := Rang;
+        Result[Anzahl].Reihenfolge := I;
+        Inc(Anzahl);
       end;
-    AZiel.IndexFieldNames := 'Rang;Reihenfolge';
-    AZiel.First;
+    SetLength(Result, Anzahl);
   finally
     Partner.Free;
   end;

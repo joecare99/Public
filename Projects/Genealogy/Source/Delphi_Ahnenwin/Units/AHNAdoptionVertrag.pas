@@ -1,0 +1,28 @@
+unit AHNAdoptionVertrag;
+
+interface
+
+type
+  TAdoptionsPerson = record
+    Nummer, Vater, Mutter: Integer;
+    Name, Vornamen, Gebjahr, Stjahr: string;
+  end;
+  TAdoptionsPersonen = array of TAdoptionsPerson;
+  TAdoptionsEhe = record
+    Nummer, Partner: Integer;
+  end;
+  TAdoptionsEhen = array of TAdoptionsEhe;
+  TAdoptionsBeziehung = (abKeine, abPartner, abElterngeschwister, abPate);
+  TAdoptionsKandidat = record
+    Person: TAdoptionsPerson;
+    Beziehung: TAdoptionsBeziehung;
+    Rang, Reihenfolge: Integer;
+  end;
+  TAdoptionsKandidaten = array of TAdoptionsKandidat;
+  TAdoptionKandidatenBerechnen = function(const APersonen: TAdoptionsPersonen;
+    const AEhen: TAdoptionsEhen; APerson, AVater, AMutter: Integer;
+    const APaten: string; AZeitfilter: Boolean): TAdoptionsKandidaten;
+
+implementation
+
+end.

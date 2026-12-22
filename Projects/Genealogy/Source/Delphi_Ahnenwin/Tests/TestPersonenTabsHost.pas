@@ -9,7 +9,8 @@ uses
   Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, Graphics, JPEG, TestFramework, AHNHauptfenster,
   AHNDatenmodul, AHNGlobals, AHNPersonenNummern, AHNBearbeiten, AHNDetails, AHNEhe, AHNAdresse,
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
-  AHNVirtuelleFelder, AHNWinModel, AHNEheSignale, AHNEheDaten, AHNPersonenDaten;
+  AHNVirtuelleFelder, AHNWinModel, AHNEheSignale, AHNEheDaten, AHNPersonenDaten,
+  AHNAdoptionDatenzugriff, AHNAdoptionVertrag;
 
 type
   TPersonenTabsHostTests = class(TTestCase)
@@ -1209,6 +1210,23 @@ begin
   raise Exception.Create('Adoption-Ladefehler');
 end;
 
+function ProbeAdoptionKandidaten(const APersonen: TAdoptionsPersonen;
+  const AEhen: TAdoptionsEhen; APerson, AVater, AMutter: Integer;
+  const APaten: string; AZeitfilter: Boolean): TAdoptionsKandidaten;
+begin
+  SetLength(Result, 0);
+  if (Length(APersonen) = 0) or (Length(AEhen) <> 2) or
+     (APerson <> 1) or (AVater <> 3) or (AMutter <> 2) or
+     (APaten <> 'Probe') or not AZeitfilter then Exit;
+  SetLength(Result, 1);
+  Result[0].Person := APersonen[0];
+  Result[0].Person.Gebjahr := '1900';
+  Result[0].Person.Stjahr := '1970';
+  Result[0].Beziehung := abPate;
+  Result[0].Rang := 1;
+  Result[0].Reihenfolge := 0;
+end;
+
 procedure TPersonenTabsHostTests.TestAdoptionKandidatenReihenfolge;
 var
   Personen, Ehen, Ziel: TClientDataSet;
@@ -1268,7 +1286,7 @@ begin
     Ehen.FieldByName('Epnum').AsInteger := 4;
     Ehen.Post;
     BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2,
-      'Gina Pate; Eva Doppelt', True);
+      'Gina Pate; Eva Doppelt', True, BerechneAdoptionKandidaten);
     CheckEquals(8, Ziel.RecordCount);
     Ziel.First;
     CheckEquals(4, Ziel.FieldByName('Nummer').AsInteger);
@@ -1288,7 +1306,15 @@ begin
     CheckEquals('', Ziel.FieldByName('Beziehung').AsString);
     Check(Ziel.Locate('Nummer', 2, []), 'Biologische Eltern bleiben waehlbar');
     CheckEquals('', Ziel.FieldByName('Beziehung').AsString);
-    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 0, 0, 'Pate, Gina', True);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Probe', True,
+      ProbeAdoptionKandidaten);
+    CheckEquals(1, Ziel.RecordCount);
+    CheckEquals(7, Ziel.FieldByName('Nummer').AsInteger);
+    CheckEquals('Andere Ada * 1900, + 1970',
+      Ziel.FieldByName('Person').AsString);
+    CheckEquals('Pate (Name)', Ziel.FieldByName('Beziehung').AsString);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 0, 0, 'Pate, Gina', True,
+      BerechneAdoptionKandidaten);
     Check(Ziel.Locate('Nummer', 6, []));
     CheckEquals('Pate (Name)', Ziel.FieldByName('Beziehung').AsString);
     Check(Ziel.Locate('Nummer', 4, []));
@@ -1302,7 +1328,8 @@ begin
     Jahre(8, 'v190', '');
     Jahre(9, '', 'ca');
     Jahre(2, '2020', '1900');
-    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', True);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', True,
+      BerechneAdoptionKandidaten);
     CheckEquals(6, Ziel.RecordCount);
     Check(not Ziel.Locate('Nummer', 4, []), 'Partner erst nach dem Zeitraum geboren');
     Check(not Ziel.Locate('Nummer', 5, []), 'Tante vor dem Zeitraum verstorben');
@@ -1311,7 +1338,8 @@ begin
     Check(Ziel.Locate('Nummer', 8, []), 'Unklares Geburtsjahr bleibt waehlbar');
     Check(Ziel.Locate('Nummer', 9, []), 'Unklares Sterbejahr bleibt waehlbar');
     Check(Ziel.Locate('Nummer', 2, []), 'Widerspruechliche Jahre bleiben waehlbar');
-    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', False);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', False,
+      BerechneAdoptionKandidaten);
     CheckEquals(8, Ziel.RecordCount, 'Ohne Filter sind alle anderen Personen waehlbar');
     Ziel.First;
     CheckEquals(4, Ziel.FieldByName('Nummer').AsInteger);
@@ -1321,8 +1349,15 @@ begin
     CheckEquals('Onkel/Tante', Ziel.FieldByName('Beziehung').AsString);
     Check(not Ziel.Locate('Nummer', 1, []), 'Selbstzuordnung bleibt ausgeschlossen');
     Jahre(1, 'v198', '');
-    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, '', True);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, '', True,
+      BerechneAdoptionKandidaten);
     CheckEquals(8, Ziel.RecordCount, 'Unbekanntes Geburtsjahr filtert nicht');
+    Personen.EmptyDataSet;
+    Ehen.EmptyDataSet;
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, '', True,
+      BerechneAdoptionKandidaten);
+    CheckEquals(0, Ziel.RecordCount);
+    Check(Ziel.Active);
   finally
     Ziel.Free;
     Ehen.Free;

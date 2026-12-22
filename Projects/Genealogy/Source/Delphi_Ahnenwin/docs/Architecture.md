@@ -107,6 +107,12 @@ Neuladen geschlossen und seine Felddefinitionen werden neu erstellt; eine
 zwischengespeicherte Feldreferenz waere deshalb nicht stabil.
 Die Feldindex-Ausdruecke fuer Eltern und Kinder, der Hofnamenfilter sowie
 die Abfragen der Adoptionsauswahl stehen unveraendert in `AHNDatenSchema`.
+Die Adoptionsauswahl trennt Dataset-Lesen und -Schreiben
+(`AHNAdoptionDatenzugriff`) von der Kandidatenbewertung
+(`AHNAdoptionKandidaten`). Der Hauptfenster-Host uebergibt die reine
+Bewertungsfunktion ueber `AHNAdoptionVertrag`; Feldreferenzen gelten nur fuer
+den jeweiligen Ladevorgang, da das Ziel-ClientDataSet neu erstellt wird.
+Anzeigetexte stehen getrennt in `AHNAdoptionUIStrings`.
 
 Der `FindField`-Zugriff prueft ein optionales Kommentarfeld; einer der fuenf
 indizierten Zugriffe gehoert zur generischen Snapshot-Feldschleife. Die vier
