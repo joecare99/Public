@@ -71,7 +71,8 @@ procedure TGeschachtelteNachfahrenDatenPort.ErzeugeListe(
   out ATitel, AUntertitel: string);
 begin
   DataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer, AGeschlecht,
-    AZeilen, FormatiereGeschachtelteStartperson, ATitel, AUntertitel);
+    AZeilen, FormatiereGeschachtelteStartperson,
+    FormatiereGeschachteltePerson, ATitel, AUntertitel);
 end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.BereiteListenKontextVor;

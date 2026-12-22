@@ -58,6 +58,8 @@ type
     procedure OhneJahresfilterWirdFilterSchrittUebersprungen;
     procedure StartpersonFormatiertGeburtUndTod;
     procedure StartpersonVerwendetTaufeUndFehlendeJahre;
+    procedure PersonenzeilenBewahrenDatumswahlUndPartnerabstand;
+    procedure GeburtsortHatVorrangAuchOhneGeburtsdatum;
   end;
 
 function TGeschachtelteDatenProbe.PersonenAnzahl: Integer;
@@ -247,6 +249,42 @@ begin
   FormatiereGeschachtelteStartperson(Person, Zeile, Titel, Untertitel);
   CheckEquals('TEST Max,   ', Zeile);
   CheckEquals('TEST Max,    ( - )', Untertitel);
+end;
+
+procedure TGeschachtelteNachfahrenTests.PersonenzeilenBewahrenDatumswahlUndPartnerabstand;
+var
+  Person: TGeschachteltePerson;
+begin
+  Person.Name := 'Max';
+  Person.Vornamen := 'Emil';
+  Person.Tauftag := '05';
+  Person.Taufmonat := '06';
+  Person.Taufjahr := '1800';
+  Person.Begtag := '19';
+  Person.Begmonat := '07';
+  Person.Begjahr := '1860';
+  CheckEquals('- - MAX Emil  ~ 05.06.180019.07.1860',
+    FormatiereGeschachteltePerson(Person, '- - ', '', '', False));
+  CheckEquals('oo01.02.1900 : MAX Emil  ~ 05.06.180019.07.1860',
+    FormatiereGeschachteltePerson(Person, '', 'oo', '01.02.1900', True));
+  CheckEquals('   o-o 01.02.1900 : MAX Emil  ~ 05.06.180019.07.1860',
+    FormatiereGeschachteltePerson(Person, '   ', 'o-o', '01.02.1900', True));
+  Person.Sttag := '18';
+  Person.Stmonat := '07';
+  Person.Stjahr := '1860';
+  CheckEquals('MAX Emil  ~ 05.06.180018.07.1860',
+    FormatiereGeschachteltePerson(Person, '', '', '', False));
+end;
+
+procedure TGeschachtelteNachfahrenTests.GeburtsortHatVorrangAuchOhneGeburtsdatum;
+var
+  Person: TGeschachteltePerson;
+begin
+  Person.Name := 'Test';
+  Person.Gebort := 'Ort';
+  Person.Taufjahr := '1800';
+  CheckEquals('TEST   * ',
+    FormatiereGeschachteltePerson(Person, '', '', '', False));
 end;
 
 initialization

@@ -7,6 +7,9 @@ uses AHNGeschachtelteNachfahrenVertrag;
 procedure FormatiereGeschachtelteStartperson(
   const APerson: TGeschachtelteStartperson; out AZeile, ATitel,
   AUntertitel: string);
+function FormatiereGeschachteltePerson(const APerson: TGeschachteltePerson;
+  const AEinrueckung, APartnerMarke, APartnerDatum: string;
+  APartner: Boolean): string;
 
 implementation
 
@@ -53,6 +56,36 @@ begin
     Untertitel := Untertitel + ')';
   ATitel := NachfahrenTitel;
   AUntertitel := Untertitel;
+end;
+
+function FormatiereGeschachteltePerson(const APerson: TGeschachteltePerson;
+  const AEinrueckung, APartnerMarke, APartnerDatum: string;
+  APartner: Boolean): string;
+var
+  Datum, Name, Praefix: string;
+begin
+  Datum := '';
+  if (APerson.Gebjahr <> '') or (APerson.Gebort <> '') then
+    Datum := ' * ' + DatumNormalisiertUnit1(APerson.Gebtag + '.' +
+      APerson.Gebmonat + '.' + APerson.Gebjahr)
+  else if (APerson.Taufjahr <> '') or (APerson.Taufort <> '') then
+    Datum := ' ~ ' + DatumNormalisiertUnit1(APerson.Tauftag + '.' +
+      APerson.Taufmonat + '.' + APerson.Taufjahr);
+  if (APerson.Stjahr <> '') or (APerson.Stort <> '') then
+    Datum := Datum + DatumNormalisiertUnit1(APerson.Sttag + '.' +
+      APerson.Stmonat + '.' + APerson.Stjahr)
+  else if (APerson.Begjahr <> '') or (APerson.Begort <> '') then
+    Datum := Datum + DatumNormalisiertUnit1(APerson.Begtag + '.' +
+      APerson.Begmonat + '.' + APerson.Begjahr);
+  Name := UmlautObercase(APerson.Name);
+  Praefix := AEinrueckung;
+  if APartner then
+  begin
+    Praefix := Praefix + APartnerMarke;
+    if AEinrueckung <> '' then Praefix := Praefix + ' ';
+    Praefix := Praefix + APartnerDatum + ' : ';
+  end;
+  Result := Praefix + Name + ' ' + APerson.Vornamen + ' ' + Datum;
 end;
 
 end.

@@ -14,6 +14,16 @@ type
   TGeschachtelteStartpersonFormatieren = procedure(
     const APerson: TGeschachtelteStartperson; out AZeile, ATitel,
     AUntertitel: string);
+  TGeschachteltePerson = record
+    Name, Vornamen: string;
+    Gebtag, Gebmonat, Gebjahr, Gebort: string;
+    Tauftag, Taufmonat, Taufjahr, Taufort: string;
+    Sttag, Stmonat, Stjahr, Stort: string;
+    Begtag, Begmonat, Begjahr, Begort: string;
+  end;
+  TGeschachteltePersonFormatieren = function(
+    const APerson: TGeschachteltePerson; const AEinrueckung, APartnerMarke,
+    APartnerDatum: string; APartner: Boolean): string;
 
   IGeschachtelteNachfahrenDaten = interface
     ['{E3E9AE91-7CC8-4203-9B08-3D994D487C3D}']

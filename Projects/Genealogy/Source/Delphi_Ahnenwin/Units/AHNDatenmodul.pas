@@ -1012,6 +1012,7 @@ type
     procedure ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
       const AGeschlecht: string; AZeilen: TStrings;
       AStartpersonFormatieren: TGeschachtelteStartpersonFormatieren;
+      APersonFormatieren: TGeschachteltePersonFormatieren;
       out ATitel, AUntertitel: string);
     procedure BereiteSpitzbasisScanVor(AProbandenAhnen: Boolean;
       AJahresfilter: Integer; out AGesamt: Integer);
@@ -7067,10 +7068,11 @@ end;
 procedure TDataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
   const AGeschlecht: string; AZeilen: TStrings;
   AStartpersonFormatieren: TGeschachtelteStartpersonFormatieren;
+  APersonFormatieren: TGeschachteltePersonFormatieren;
   out ATitel, AUntertitel: string);
 var
   vaterIstElternteil: Boolean;
-  datum, textName, zeilenText: string;
+  zeilenText: string;
   startperson: TGeschachtelteStartperson;
 
   function Partnerliste(ANummer: Integer): string;
@@ -7121,74 +7123,40 @@ var
     Result := Copy(AKette, (AIndex - 1) * 17 + 7, 10);
   end;
 
-  function Personendatum: string;
-  var
-    s, d: string;
+  function LeseAktuellePerson: TGeschachteltePerson;
   begin
-    s := '';
-    if (tblPersonen7Gebjahr.AsString <> '') or (tblPersonen7Gebort.AsString <> '') then
-    begin
-      d := AHNHelpers.DatumNormalisiertUnit1(tblPersonen7Gebtag.AsString + '.' +
-        tblPersonen7Gebmonat.AsString + '.' + tblPersonen7Gebjahr.AsString);
-      s := s + ' * ' + d;
-    end
-    else if (tblPersonen7Taufjahr.AsString <> '') or
-            (tblPersonen7Taufort.AsString <> '') then
-    begin
-      d := AHNHelpers.DatumNormalisiertUnit1(tblPersonen7Tauftag.AsString + '.' +
-        tblPersonen7Taufmonat.AsString + '.' + tblPersonen7Taufjahr.AsString);
-      s := s + ' ~ ' + d;
-    end;
-    if (tblPersonen7Stjahr.AsString <> '') or (tblPersonen7Stort.AsString <> '') then
-    begin
-      d := AHNHelpers.DatumNormalisiertUnit1(tblPersonen7Sttag.AsString + '.' +
-        tblPersonen7Stmonat.AsString + '.' + tblPersonen7Stjahr.AsString);
-      s := s + d;
-    end
-    else if (tblPersonen7Begjahr.AsString <> '') or
-            (tblPersonen7Begort.AsString <> '') then
-    begin
-      d := AHNHelpers.DatumNormalisiertUnit1(tblPersonen7Begtag.AsString + '.' +
-        tblPersonen7Begmonat.AsString + '.' + tblPersonen7Begjahr.AsString);
-      s := s + d;
-    end;
-    Result := s;
-  end;
-
-  procedure SchreibeAktuellePerson(const AEinschub: string);
-  begin
-    textName := AHNHelpers.UmlautObercase(tblPersonen7Name.AsString);
-    datum := Personendatum;
-    zeilenText := AEinschub + textName + ' ' + tblPersonen7Vornamen.AsString +
-      ' ' + datum;
-    AZeilen.Add(zeilenText);
+    Result.Name := tblPersonen7Name.AsString;
+    Result.Vornamen := tblPersonen7Vornamen.AsString;
+    Result.Gebtag := tblPersonen7Gebtag.AsString;
+    Result.Gebmonat := tblPersonen7Gebmonat.AsString;
+    Result.Gebjahr := tblPersonen7Gebjahr.AsString;
+    Result.Gebort := tblPersonen7Gebort.AsString;
+    Result.Tauftag := tblPersonen7Tauftag.AsString;
+    Result.Taufmonat := tblPersonen7Taufmonat.AsString;
+    Result.Taufjahr := tblPersonen7Taufjahr.AsString;
+    Result.Taufort := tblPersonen7Taufort.AsString;
+    Result.Sttag := tblPersonen7Sttag.AsString;
+    Result.Stmonat := tblPersonen7Stmonat.AsString;
+    Result.Stjahr := tblPersonen7Stjahr.AsString;
+    Result.Stort := tblPersonen7Stort.AsString;
+    Result.Begtag := tblPersonen7Begtag.AsString;
+    Result.Begmonat := tblPersonen7Begmonat.AsString;
+    Result.Begjahr := tblPersonen7Begjahr.AsString;
+    Result.Begort := tblPersonen7Begort.AsString;
   end;
 
   procedure ZeileAktuellePerson(const AEinschub: string);
   begin
-    SchreibeAktuellePerson(AEinschub);
+    AZeilen.Add(APersonFormatieren(LeseAktuellePerson, AEinschub, '', '', False));
   end;
 
   procedure ZeilePartner(ANummer: Integer; const AKette: string;
     AIndex: Integer; const AEinschub: string);
-  var
-    eheMarke, datumFeld: string;
   begin
     tblPersonen7.IndexName := '';
     if tblPersonen7.FindKey([ANummer]) then
-    begin
-      eheMarke := PartnerMarke(AKette, AIndex);
-      datumFeld := Datumsteil(AKette, AIndex);
-      textName := AHNHelpers.UmlautObercase(tblPersonen7Name.AsString);
-      datum := Personendatum;
-      if AEinschub = '' then
-        zeilenText := eheMarke + datumFeld + ' : ' + textName + ' ' +
-          tblPersonen7Vornamen.AsString + ' ' + datum
-      else
-        zeilenText := AEinschub + eheMarke + ' ' + datumFeld + ' : ' +
-          textName + ' ' + tblPersonen7Vornamen.AsString + ' ' + datum;
-      AZeilen.Add(zeilenText);
-    end;
+      AZeilen.Add(APersonFormatieren(LeseAktuellePerson, AEinschub,
+        PartnerMarke(AKette, AIndex), Datumsteil(AKette, AIndex), True));
   end;
 
   procedure SetzeTable17KinderIndex(const AGeschlecht: string);
