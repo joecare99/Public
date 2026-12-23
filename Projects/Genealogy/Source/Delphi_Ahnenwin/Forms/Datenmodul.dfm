@@ -1546,28 +1546,29 @@ object DataModule2: TDataModule2
     Left = 680
     Top = 96
   end
-  object tblNamenstage: TTable
-    TableName = 'chnt.db'
+  object cdsNamenstage: TClientDataSet
+    Aggregates = <>
+    Params = <>
     Left = 344
     Top = 96
-    object tblNamenstageFELD001: TStringField
+    object cdsNamenstageName: TStringField
       FieldName = 'FELD001'
       Size = 25
     end
-    object tblNamenstageFELD002: TStringField
+    object cdsNamenstageTag: TStringField
       FieldName = 'FELD002'
       Size = 2
     end
-    object tblNamenstageFELD003: TStringField
+    object cdsNamenstageMonat: TStringField
       FieldName = 'FELD003'
       Size = 2
     end
-    object tblNamenstageNr: TIntegerField
+    object cdsNamenstageNr: TIntegerField
       FieldName = 'Nr'
     end
   end
   object dscNamenstage: TDataSource
-    DataSet = tblNamenstage
+    DataSet = cdsNamenstage
     Left = 304
     Top = 96
   end

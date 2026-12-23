@@ -28,6 +28,9 @@ if not exist "%OUTG%" mkdir "%OUTG%"
 if not exist "%DCU%" mkdir "%DCU%"
 if not exist "%DCUG%" mkdir "%DCUG%"
 
+call "%ROOT%ressourcen.cmd"
+if errorlevel 1 goto :fail
+
 cd /d "%OUT%"
 echo [tests] compiling test units from source ...
 for %%T in (TestOrtVorschlaege TestHelpers TestDatum TestWochentag TestZahl25 TestEheVM TestEheFrame TestFrameGrafik TestEheHost TestAuswahl TestAuswahlVM TestViewModel TestAnzeige TestBild TestStart TestKonfiguration TestDialogDienst TestSicherung TestBilderGalerie TestBilderGalerieVM TestGeschwister TestText TestVirtuelleFelder TestSuche TestAdresse TestPersonenEntwurf GoldenKontext TestGolden TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestAuswahlHost TestKomponentenNamen TestKalender TestFamilienblatt TestAhnenDOSKopie TestGedcomBaum TestGedcomModell TestGedcomEheKopie TestGedcomPhase3EheKopie TestGedcomTextRecordKopie TestGedcomPersonStartKopie TestGedcomPersonContactKopie TestGedcomPersonAddressKopie TestGedcomPersonSourceKopie TestGedcomPersonEreignisQuelleKopie TestGedcomExtendedLocationKopie TestGedcomSourceTitleRecordKopie TestGedcomNoteRecordKopie TestGedcomPlaceRecordKopie TestOSBPersonKopie TestOSBEhenKopie TestListenvorschau TestGlobaleSucheDruck TestQuellenlisteDruck TestOrtslisteDruck TestPersonenlisteDruck TestFamilienblattDruck TestSpitzbasisDruck TestGeschachtelteNachfahren TestSmoke TestFpPdf) do (

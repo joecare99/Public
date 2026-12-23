@@ -15,6 +15,34 @@ Fenstertiteln bleiben die Ressourcenwerte unveraendert.
 Die Controls der beiden Dialoge sind nach ihrer Rolle statt ihrem aktuellen
 Text benannt, etwa `lblAutor` und `lblProgrammname`.
 
+## Namenstage als Programmressource
+
+Die Namenstage sind mandantenunabhaengig. `Ressourcen\Namenstage.tsv`
+enthaelt den aus der bisherigen `chnt.db` uebernommenen Bestand als UTF-8
+ohne BOM: je Zeile Nummer, Name, Tag und Monat, getrennt durch Tabulatoren.
+Die Nummern beginnen bei 1 und muessen fortlaufend sein; Tag und Monat
+bleiben zweistellige Zeichenfolgen. Die Datei wird ueber
+`AHNNamenstage.rc` als RCDATA in das Programm eingebettet, nicht separat
+ausgeliefert. Nach Aenderungen erzeugt `ressourcen.cmd` die versionierte
+`AHNNamenstage.res` mit BRCC32 neu; Build-, Test- und Formularpruefskripte
+rufen diesen Schritt automatisch auf.
+
+`AHNNamenstageDaten` befuellt beim Erzeugen des Datenmoduls
+`cdsNamenstage` und indexiert nach Nummer. Ein spaeter geschlossenes Dataset
+wird bei der naechsten Vorbereitung erneut aus der Ressource geladen.
+Die Datenquelle und HTML-Ausgabe bleiben erhalten, benoetigen aber keine
+`chnt.db` im Mandanten mehr. `MidasLib` ist statisch eingebunden; die uebrige
+Anwendung benoetigt weiterhin ihre bestehende BDE-Installation. Wie andere
+ANSI-Ausgaben des Delphi-9-Programms haengt die Darstellung von der Windows-
+Codepage ab. Der Smoketest prueft das Laden ohne Mandantendatei und nach
+erneutem Oeffnen, der Golden-Test vergleicht alle Eintraege mit einer
+isolierten Kopie der bisherigen Tabelle.
+Build und Testsuiten bestanden mit 615 Unit-, 199 Golden- und 10 GEDCOM-
+Tests; die statischen Bindungspruefungen melden keine Abweichungen. Der
+StreamCheck prueft das initialisierte Dataset erfolgreich, meldet jedoch
+drei bestehende, hiervon unabhaengige Abweichungen bei `TEheFrame`,
+`TBearbeitenFrame` und `TDetailsFrame` (veraltete Kontrollannahmen).
+
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
 Die Familienanordnung der Verwandtschaftsgrafik liegt in

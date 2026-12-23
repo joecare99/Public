@@ -42,6 +42,7 @@ type
     procedure TestSicherungsPersonenMitKommentar;
     procedure TestTaufortkorrektur;
     procedure TestNamenstageHTML;
+    procedure TestNamenstageOriginalbestand;
     procedure TestDetailsEheorteRegistrieren;
     procedure TestDetailsElternteilGebundenesDataset;
     procedure TestDetailsEheGebundenesDataset;
@@ -3596,6 +3597,38 @@ begin
   end;
 end;
 
+procedure TGoldenTests.TestNamenstageOriginalbestand;
+var
+  Original: TTable;
+  Nummer: Integer;
+  Daten: TNamenstag;
+begin
+  Original := TTable.Create(nil);
+  try
+    Original.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Original.TableName := 'chnt.db';
+    Original.ReadOnly := True;
+    Original.Open;
+    CheckEquals(168, Original.RecordCount);
+    CheckEquals(Original.RecordCount, DataModule2.BereiteNamenstageVor);
+    Original.First;
+    while not Original.Eof do
+    begin
+      Nummer := Original.FieldByName('Nr').AsInteger;
+      Daten := DataModule2.LeseNamenstag(Nummer);
+      CheckEquals(Original.FieldByName('FELD001').AsString, Daten.Name,
+        'Name ' + IntToStr(Nummer));
+      CheckEquals(Original.FieldByName('FELD002').AsString, Daten.Tag,
+        'Tag ' + IntToStr(Nummer));
+      CheckEquals(Original.FieldByName('FELD003').AsString, Daten.Monat,
+        'Monat ' + IntToStr(Nummer));
+      Original.Next;
+    end;
+  finally
+    Original.Free;
+  end;
+end;
+
 procedure TGoldenTests.TestNamenstageHTML;
 var
   Test: TNamenstageTest;
@@ -3633,9 +3666,9 @@ begin
     if DataModule2.BereiteNamenstageVor > 0 then
     begin
       Daten := DataModule2.LeseNamenstag(1);
-      CheckEquals(DataModule2.tblNamenstageFELD001.AsString, Daten.Name);
-      CheckEquals(DataModule2.tblNamenstageFELD002.AsString, Daten.Tag);
-      CheckEquals(DataModule2.tblNamenstageFELD003.AsString, Daten.Monat);
+      CheckEquals(DataModule2.cdsNamenstageName.AsString, Daten.Name);
+      CheckEquals(DataModule2.cdsNamenstageTag.AsString, Daten.Tag);
+      CheckEquals(DataModule2.cdsNamenstageMonat.AsString, Daten.Monat);
     end;
   finally
     if FileExists(Pfad) then SysUtils.DeleteFile(Pfad);

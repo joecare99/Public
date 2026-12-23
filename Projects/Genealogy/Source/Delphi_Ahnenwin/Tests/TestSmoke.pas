@@ -10,6 +10,7 @@ type
   TSmokeTests = class(TTestCase)
   published
     procedure TestDataModule;
+    procedure TestNamenstageOhneMandant;
     procedure TestRenamedForm19Components;
     procedure TestVorfahrenDialogLayout;
     procedure TestVorfahrenListenartVorbereiten;
@@ -22,6 +23,44 @@ type
   end;
 
 implementation
+
+uses Windows, GoldenKontext;
+
+procedure TSmokeTests.TestNamenstageOhneMandant;
+var
+  dm: TDataModule2;
+  Vorher, Verzeichnis: string;
+  Puffer: array[0..MAX_PATH] of Char;
+begin
+  Vorher := GetCurrentDir;
+  GetTempPath(SizeOf(Puffer), Puffer);
+  Verzeichnis := NeuerGoldenOrdner(string(Puffer) + 'AHNNamenstage_' +
+    IntToStr(GetCurrentProcessId) + '_');
+  try
+    Check(SetCurrentDir(Verzeichnis));
+    Check(not FileExists('chnt.db'));
+    dm := TDataModule2.Create(nil);
+    try
+      Check(dm.cdsNamenstage.Active);
+      Check(dm.dscNamenstage.DataSet = dm.cdsNamenstage);
+      CheckEquals(168, dm.BereiteNamenstageVor);
+      CheckEquals('Achatius, Achaz', dm.LeseNamenstag(1).Name);
+      CheckEquals('Bartholom' + #228 + 'us', dm.LeseNamenstag(25).Name);
+      CheckEquals('Lichtme' + #223, dm.LeseNamenstag(98).Name);
+      CheckEquals('Zeno', dm.LeseNamenstag(168).Name);
+      Check(not dm.cdsNamenstage.FindKey([169]));
+      dm.cdsNamenstage.Close;
+      CheckEquals(168, dm.BereiteNamenstageVor);
+      CheckEquals('Bartholom' + #228 + 'us', dm.LeseNamenstag(25).Name);
+      Check(not FileExists('chnt.db'));
+    finally
+      dm.Free;
+    end;
+  finally
+    SetCurrentDir(Vorher);
+    RemoveDir(ExcludeTrailingPathDelimiter(Verzeichnis));
+  end;
+end;
 
 procedure TSmokeTests.TestDataModule;
 var

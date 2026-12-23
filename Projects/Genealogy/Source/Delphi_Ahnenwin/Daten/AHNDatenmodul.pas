@@ -159,12 +159,12 @@ type
     tblEhen2: TTable; //A4
     dscEhen2: TDataSource; //A8
     qryWert1: TQuery; //AC
-    tblNamenstage: TTable; //B0
+    cdsNamenstage: TClientDataSet; //B0
     dscNamenstage: TDataSource; //B4
-    tblNamenstageFELD001: TStringField; //B8
-    tblNamenstageFELD002: TStringField; //BC
-    tblNamenstageFELD003: TStringField; //C0
-    tblNamenstageNr: TIntegerField; //C4
+    cdsNamenstageName: TStringField; //B8
+    cdsNamenstageTag: TStringField; //BC
+    cdsNamenstageMonat: TStringField; //C0
+    cdsNamenstageNr: TIntegerField; //C4
     tblNachnamen: TTable; //C8
     tblOrte: TTable; //CC
     dscNachnamen: TDataSource; //D0
@@ -1265,6 +1265,7 @@ type
       ABezug, ANummer: Integer;
       const ARegeln: TFamilienVerknuepfungRegeln);
     procedure SetzeTabellenDatenbank(const AName: AnsiString);
+    constructor Create(AOwner: TComponent); override;
     class procedure SetzeBdeSitzungsverzeichnis(const AVerzeichnis: string); static;
     class procedure InitialisiereBdeAlias(const AVerzeichnis: string); static;
     class procedure InitialisiereTabellenpasswort; static;
@@ -1284,7 +1285,7 @@ uses AHNHelpers, AHNPersonenNummern, AHNVirtuelleFelder,
   AHNAdoptionDatenzugriff, StrUtils,
   AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
-  AHNZeichenHelfer, AHNSicherungFormat;
+  AHNZeichenHelfer, AHNSicherungFormat, AHNNamenstageDaten;
 
 {$R ..\Forms\Datenmodul.DFM}
 
@@ -1295,6 +1296,12 @@ begin
   AFeld.DataSet.Edit;
   AFeld.AsString := AWert;
   SpeichereEheFallsNoetig(AFeld.DataSet);
+end;
+
+constructor TDataModule2.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  LadeNamenstage(cdsNamenstage);
 end;
 
 destructor TDataModule2.Destroy;
@@ -1534,7 +1541,6 @@ begin
   tblPersonen5.DatabaseName := AName;
   tblPersonen6.DatabaseName := AName;
   tblEhen2.DatabaseName := AName;
-  tblNamenstage.DatabaseName := AName;
   tblNachnamen.DatabaseName := AName;
   tblOrte.DatabaseName := AName;
   tblAusgabeZeilen.DatabaseName := AName;
@@ -2133,17 +2139,19 @@ end;
 
 function TDataModule2.BereiteNamenstageVor: Integer;
 begin
-  tblNamenstage.Open;
-  tblNamenstage.First;
-  Result := tblNamenstage.RecordCount;
+  if not cdsNamenstage.Active then
+    LadeNamenstage(cdsNamenstage);
+  cdsNamenstage.First;
+  Result := cdsNamenstage.RecordCount;
 end;
 
 function TDataModule2.LeseNamenstag(ANummer: Integer): TNamenstag;
 begin
-  tblNamenstage.FindKey([ANummer]);
-  Result.Name := tblNamenstageFELD001.AsString;
-  Result.Tag := tblNamenstageFELD002.AsString;
-  Result.Monat := tblNamenstageFELD003.AsString;
+  if not cdsNamenstage.FindKey([ANummer]) then
+    raise Exception.CreateFmt('Namenstag %d nicht gefunden', [ANummer]);
+  Result.Name := cdsNamenstageName.AsString;
+  Result.Tag := cdsNamenstageTag.AsString;
+  Result.Monat := cdsNamenstageMonat.AsString;
 end;
 
 procedure TDataModule2.LeseSicherungsDatei(var ADatei: TextFile;
@@ -5195,8 +5203,8 @@ begin
   tblPersonen6.IndexName := '';
   tblEhen2.Open;
   tblEhen2.IndexName := '';
-  tblNamenstage.Open;
-  tblNamenstage.IndexName := '';
+  if not cdsNamenstage.Active then
+    LadeNamenstage(cdsNamenstage);
 end;
 
 procedure TDataModule2.OeffneStartNamensliste;

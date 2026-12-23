@@ -878,8 +878,8 @@ end;
 
 procedure TKomponentenNamenTests.TestFachlicheTabellennamen;
 const
-  erwartet: array[0..12] of string = (
-    'tblPersonen', 'tblEhen', 'tblOrte', 'tblNachnamen', 'tblNamenstage',
+  erwartet: array[0..11] of string = (
+    'tblPersonen', 'tblEhen', 'tblOrte', 'tblNachnamen',
     'tblAusgabeZeilen', 'tblNummernReserve', 'tblWeiterePersonen',
     'tblVorfahren', 'tblAdoptionen', 'tblPaare', 'tblGedcomQuellen',
     'tblBerufe');
@@ -925,14 +925,14 @@ begin
       else if (Copy(cls, 1, 1) = 'T') and (Pos('Field', cls) > 0) then
       begin
         Inc(felder);
-        Check(Copy(name, 1, 3) = 'tbl',
-          Format('Feld %s hat keinen tbl-Praefix', [name]));
+        Check((Copy(name, 1, 3) = 'tbl') or (Copy(name, 1, 3) = 'cds'),
+          Format('Feld %s hat keinen Dataset-Praefix', [name]));
         Check(Pos('Wert', name) = 0,
           Format('Feld %s trägt noch den Platzhalter "Wert"', [name]));
       end;
     end;
-    CheckEquals(38, tabellen, '38 fachlich benannte BDE-Tabellen');
-    CheckEquals(39, quellen, '38 Tabellen- und eine Adoptiveltern-DataSource');
+    CheckEquals(37, tabellen, '37 fachlich benannte BDE-Tabellen');
+    CheckEquals(39, quellen, 'Datenquellen einschliesslich Namenstage');
     Check(felder > 0, 'Feldkomponenten wurden mitbenannt');
     for i := 0 to High(erwartet) do
       Check(namen.IndexOf(erwartet[i]) >= 0,

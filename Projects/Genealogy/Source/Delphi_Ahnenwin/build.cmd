@@ -39,6 +39,9 @@ if /I "%1"=="-clean" (
   exit /b 0
 )
 
+call "%ROOT%ressourcen.cmd"
+if errorlevel 1 exit /b 1
+
 if /I "%1"=="-unit" (
   set "UNITNAME=Unit%2"
   if "%2"=="4" set "UNITNAME=AHNKindEinfuegen"
