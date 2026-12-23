@@ -2,7 +2,7 @@ unit AHNVorfahrenGrafikDaten;
 
 interface
 
-uses AHNDatenmodul, AHNVorfahrenGrafikQuelle;
+uses AHNDatenmodul, AHNVorfahrenGrafikQuelle, AHNGrafikPersonenQuelle;
 
 type
   TBDEVorfahrenGrafikQuelle = class(TVorfahrenGrafikQuelle)
@@ -13,7 +13,7 @@ type
     constructor Create(ADaten: TDataModule2; const ADatenpfad: AnsiString);
     procedure Oeffne; override;
     procedure Positioniere(ANummer: Integer); override;
-    function AktuellePerson: TVorfahrenGrafikPerson; override;
+    function AktuellePerson: TGrafikPersonStammdaten; override;
     function Bildpfad(ANummer: Integer): AnsiString; override;
   end;
 
@@ -42,7 +42,7 @@ begin
   FDaten.tblPersonen7.FindKey([ANummer]);
 end;
 
-function TBDEVorfahrenGrafikQuelle.AktuellePerson: TVorfahrenGrafikPerson;
+function TBDEVorfahrenGrafikQuelle.AktuellePerson: TGrafikPersonStammdaten;
 begin
   Result.Nummer := FDaten.tblPersonen7Nummer.AsInteger;
   Result.Vater := FDaten.tblPersonen7Vater.AsInteger;

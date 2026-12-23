@@ -11,16 +11,33 @@ uses
   AHNVerwandtschaftsPruefung, AHNVerwandtschaftsRaster,
   AHNGrafikPersonenQuelle, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen,
   AHNGrafikTextQuelle, AHNGrafikTextVorbereitung, AHNVorfahrenGrafikQuelle,
-  AHNVorfahrenGrafikModell;
+  AHNVorfahrenGrafikModell, AHNNachfahrenGrafikQuelle, AHNNachfahrenGrafikModell;
 
 type
+  TTestNachfahrenGrafikQuelle = class(TNachfahrenGrafikQuelle)
+  public
+    Aktuell, Verbindung: Integer;
+    function PruefeStart(ANummer, AJahresfilter: Integer): Boolean; override;
+    procedure Standardindex; override;
+    function Positioniere(ANummer: Integer): Boolean; override;
+    function AktuellePerson: TGrafikPersonStammdaten; override;
+    function StarteVerbindungen(ANummer: Integer): Boolean; override;
+    function VerbindungAktiv(ANummer: Integer): Boolean; override;
+    function Partnernummer: Integer; override;
+    procedure NaechsteVerbindung; override;
+    function KinderZuPartner(ANummer: Integer;
+      const APartnerGeschlecht: AnsiString): TGrafikKinder; override;
+    function DirekteKinder(ANummer: Integer): TGrafikKindListe; override;
+    function Bildpfad(ANummer: Integer): AnsiString; override;
+  end;
+
   TTestVorfahrenGrafikQuelle = class(TVorfahrenGrafikQuelle)
   public
     Aktuell: Integer;
     Aufrufe: TStringList;
     procedure Oeffne; override;
     procedure Positioniere(ANummer: Integer); override;
-    function AktuellePerson: TVorfahrenGrafikPerson; override;
+    function AktuellePerson: TGrafikPersonStammdaten; override;
     function Bildpfad(ANummer: Integer): AnsiString; override;
   end;
 
@@ -119,6 +136,7 @@ type
     procedure TestVorfahrenKoordinaten;
     procedure TestVorfahrenErmittlungNormalisieren;
     procedure TestVorfahrenGrafikErmitteln;
+    procedure TestNachfahrenGrafikErmitteln;
     procedure TestNachfahrenReferenzen;
     procedure TestNachfahrenElternzeilen;
     procedure TestNachfahrenPersonZeichnen;
@@ -144,6 +162,146 @@ implementation
 
 uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
 
+function TTestNachfahrenGrafikQuelle.PruefeStart(ANummer, AJahresfilter: Integer): Boolean;
+begin
+  Result := ANummer = 1;
+end;
+
+procedure TTestNachfahrenGrafikQuelle.Standardindex;
+begin
+end;
+
+function TTestNachfahrenGrafikQuelle.Positioniere(ANummer: Integer): Boolean;
+begin
+  Result := (ANummer >= 1) and (ANummer <= 7);
+  if Result then Aktuell := ANummer;
+end;
+
+function TTestNachfahrenGrafikQuelle.AktuellePerson: TGrafikPersonStammdaten;
+begin
+  Result.Nummer := Aktuell;
+  Result.Vater := 0;
+  Result.Mutter := 0;
+  if Aktuell >= 4 then Result.Vater := 1;
+  if Aktuell = 4 then Result.Mutter := 2;
+  if Aktuell = 6 then Result.Mutter := 3;
+  Result.ID := 'P' + IntToStr(Aktuell);
+  if (Aktuell = 2) or (Aktuell = 3) then Result.Geschlecht := 'w'
+  else Result.Geschlecht := 'm';
+end;
+
+function TTestNachfahrenGrafikQuelle.StarteVerbindungen(ANummer: Integer): Boolean;
+begin
+  Verbindung := 0;
+  Result := ANummer = 1;
+end;
+
+function TTestNachfahrenGrafikQuelle.VerbindungAktiv(ANummer: Integer): Boolean;
+begin
+  Result := (ANummer = 1) and (Verbindung < 3);
+end;
+
+function TTestNachfahrenGrafikQuelle.Partnernummer: Integer;
+begin
+  case Verbindung of
+    0: Result := 2;
+    1: Result := 3;
+  else
+    Result := 99;
+  end;
+end;
+
+procedure TTestNachfahrenGrafikQuelle.NaechsteVerbindung;
+begin
+  Inc(Verbindung);
+end;
+
+function TTestNachfahrenGrafikQuelle.KinderZuPartner(ANummer: Integer;
+  const APartnerGeschlecht: AnsiString): TGrafikKinder;
+begin
+  SetLength(Result, 2);
+  if Aktuell = 2 then
+  begin
+    Result[0].Nummer := 4;
+    Result[0].AndererElternteil := 2;
+    Result[1].Nummer := 5;
+    Result[1].AndererElternteil := 0;
+  end
+  else
+  begin
+    Result[0].Nummer := 5;
+    Result[0].AndererElternteil := 0;
+    Result[1].Nummer := 6;
+    Result[1].AndererElternteil := 3;
+  end;
+end;
+
+function TTestNachfahrenGrafikQuelle.DirekteKinder(ANummer: Integer): TGrafikKindListe;
+var
+  I: Integer;
+begin
+  if ANummer = 1 then
+  begin
+    SetLength(Result, 4);
+    for I := 0 to 3 do Result[I] := I + 4;
+  end
+  else SetLength(Result, 0);
+end;
+
+function TTestNachfahrenGrafikQuelle.Bildpfad(ANummer: Integer): AnsiString;
+begin
+  if ANummer = 2 then Result := 'B2.jpg' else Result := '';
+end;
+
+procedure TForm13ViewModelTests.TestNachfahrenGrafikErmitteln;
+var
+  RasterA, RasterB: ^TChartRows;
+  Quelle: TTestNachfahrenGrafikQuelle;
+  Slots: array[0..19] of AnsiString;
+  Optionen: TNachfahrenGrafikOptionen;
+  Ergebnis: TNachfahrenGrafikErgebnis;
+begin
+  New(RasterA);
+  New(RasterB);
+  FillChar(RasterA^, SizeOf(RasterA^), 0);
+  FillChar(RasterB^, SizeOf(RasterB^), 0);
+  Quelle := TTestNachfahrenGrafikQuelle.Create;
+  try
+    InitialisiereNachfahrenRaster(RasterA^, RasterB^);
+    Optionen.Proband := 1;
+    Optionen.Generationen := 2;
+    Optionen.Modus := 'Nachgr1';
+    Optionen.MitBild := True;
+    ErmittleNachfahrenGrafik(RasterA^, Slots, Quelle, Optionen, Ergebnis);
+    CheckEquals(8, Ergebnis.NaechsteZeile);
+    CheckEquals(5, Ergebnis.MaxSpalte);
+    CheckEquals(3, Ergebnis.Generation);
+    CheckEquals(1, RasterA^[1][3]);
+    CheckEquals(2, RasterA^[2][3]);
+    CheckEquals(3, RasterA^[3][3]);
+    CheckEquals(4, RasterA^[4][3]);
+    CheckEquals(7, RasterA^[7][3]);
+    CheckEquals(1, RasterA^[2][10]);
+    CheckEquals(1, RasterA^[2][11]);
+    CheckEquals(2, RasterA^[3][12]);
+    CheckEquals(1, RasterA^[4][7]);
+    CheckEquals(2, RasterA^[4][8]);
+    CheckEquals(3, RasterA^[6][8]);
+    CheckEquals('B2.jpg', string(PShortString(PAnsiChar(RasterA) + 2 * 408 + 322)^));
+    CheckEquals(2, RasterA^[4][0]);
+    CheckEquals(1, RasterA^[4][1]);
+    InitialisiereNachfahrenRaster(RasterA^, RasterB^);
+    Optionen.Modus := 'Nachgr2';
+    ErmittleNachfahrenGrafik(RasterA^, Slots, Quelle, Optionen, Ergebnis);
+    CheckEquals(1, RasterA^[4][0]);
+    CheckEquals(2, RasterA^[4][1]);
+  finally
+    Quelle.Free;
+    Dispose(RasterB);
+    Dispose(RasterA);
+  end;
+end;
+
 procedure TTestVorfahrenGrafikQuelle.Oeffne;
 begin
   Aktuell := 1;
@@ -156,7 +314,7 @@ begin
   if (ANummer >= 1) and (ANummer <= 4) then Aktuell := ANummer;
 end;
 
-function TTestVorfahrenGrafikQuelle.AktuellePerson: TVorfahrenGrafikPerson;
+function TTestVorfahrenGrafikQuelle.AktuellePerson: TGrafikPersonStammdaten;
 begin
   Result.Nummer := Aktuell;
   Result.Vater := 0;

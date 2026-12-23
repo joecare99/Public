@@ -89,7 +89,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -317,22 +317,11 @@ end;
 
 procedure TForm13.Nach_erm;
 var
-  startNr, zeilenIndex, zaehler, blockIndex, personenNummer, personIndex, startIndex: Integer;
-  spaltenWert, colx, ardy, rowMark, hauptZeile: Integer;
-  chain, nextChain: AnsiString;
-  textHilf, textHilf2: AnsiString;
+  Quelle: TBDENachfahrenGrafikQuelle;
+  Optionen: TNachfahrenGrafikOptionen;
+  Ergebnis: TNachfahrenGrafikErgebnis;
 
 begin
-  { 0056A970: Nachfahren-Ermittlung. Fills chart grid A and the x/y
-    column arrays gArrWert13/gArrWert132 per person; the flat
-    dword layout of grid A is reached via ChartAFlat/SetChartAFlat,
-    the in-row ShortStrings via ChartAShort(zeilenIndex, 152/193/322/...)
-    and the AnsiString aux slots via ChartAAnsi/ChartSlotAnsi.
-    The assembly dumps 48 zero dwords onto the stack. }
-  chain := '';
-  nextChain := '';
-
-  { 0056A99D-AA12: scale/margin setup }
   Screen.Cursor := crHourGlass;                                     //0056A9A4
   gNumWert132 := 0;                                               //0056A9AD-BF
   gIntWert1321 := 0;
@@ -348,25 +337,17 @@ begin
 
   { 0056AB24-AD64: locate the starting person; the filter on
     Geburt/taufjahr is only applied when more than the merely present }
-  startNr := DataModule2.tblPersonenNummer.AsInteger;                     //0056AB24-31
-  gIntReserve133 := startNr;                                         //root title for vz1/vz2
+  Optionen.Proband := DataModule2.tblPersonenNummer.AsInteger;
+  gIntReserve133 := Optionen.Proband;
   gIntWert132 := StrToInt(Form12.SpinEdit1.Text);                  //0056AB34-51
   if gJahresFilter > 1 then                                         //0056AB56-5E
-  begin
-    DataModule2.tblPersonen7.Filter := jahrFilterText(gJahresFilter);    //0056AB60-99
-    DataModule2.tblPersonen7.Filtered := True;                            //0056ABAE-B8
     Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;                                    //0056ABC0-D2
-  end;
-  DataModule2.tblPersonen7.FindKey([startNr]);                            //0056ABD7-F3
-  if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) = 'M' then    //0056ABF3-2F
-    DataModule2.tblPersonen7.IndexName := 'vat';                          //0056AC1D-2A
-  if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) = 'W' then    //0056AC2F-6B
-    DataModule2.tblPersonen7.IndexName := 'mut';                          //0056AC59-66
-  DataModule2.tblPersonen7.FindKey([startNr]);                            //0056AC6B-87
-  if not DataModule2.tblPersonen7.FindKey([startNr]) then                 //0056AC75-89
+  Quelle := TBDENachfahrenGrafikQuelle.Create(DataModule2, gDatenPfad);
+  try
+  if not Quelle.PruefeStart(Optionen.Proband, gJahresFilter) then
   begin
     ShowMessage('Keine Nachfahren gefunden.');                       //0056AC8B-90
-    Exit;  //0056AC95: finally does NOT restore the cursor here
+    Exit;
   end;
   pntGrafik.Canvas.Font.Name := 'Arial';                             //0056AC9A-B1
   pntGrafik.Canvas.Font.Size := Round(gGrafikSkala * 9);            //0056ACB6-DB (5C02C: 9)
@@ -375,197 +356,19 @@ begin
   gIntWert1314 := Round(gGrafikSkala * 20);                        //0056AD22-33
   gChartXAbstand := Round(gGrafikSkala * 20);                        //0056AD38-49
   gChartYAbstand := Round(gGrafikSkala * 30);                        //0056AD4E-5F
-  { Phase 2 (0056B481-BE58): breadth fill of grid A row zeilenIndex: person
-    rows then one marriage row per spouse of personenNummer. }
-  zeilenIndex := 1;                                                          //0056B481
-  colx := 1;                                                         //0056B486
-  ardy := 1;                                                         //0056B48D
-  gIntWert1310 := 1;                                                //0056B494
-  DataModule2.tblPersonen7.IndexName := '';                               //0056B49E-A8
-  DataModule2.tblPersonen7.FindKey([startNr]);                            //0056B4AD-C4
-  FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, chain);          //0056B4C9-D9
-  nextChain := '';                                                   //0056B4DE-E1
-  while gIntWert1310 <= gIntWert132 do                            //0056B4E6-F1
-  begin
-    zaehler := Length(chain) div 6;                                      //0056B4F7-09
-    if zaehler > 0 then
-    begin
-      blockIndex := 1;                                                 //0056B512
-      while zaehler > 0 do                                               //0056BE1E-21
-      begin
-        personenNummer := StrToInt(Copy(chain, 6 * (blockIndex - 1) + 1, 6));    //0056B519-44
-        hauptZeile := zeilenIndex;
-        DataModule2.tblPersonen7.FindKey([personenNummer]);                         //0056B547-63
-        SetChartAFlat(102 * zeilenIndex + 2, zeilenIndex);                           //0056B563-66
-        SetChartAFlat(102 * zeilenIndex + 3, DataModule2.tblPersonen7Nummer.AsInteger); //0056B56D-7A
-        SetChartAFlat(102 * zeilenIndex + 7, DataModule2.tblPersonen7Vater.AsInteger); //0056B581-8E
-        SetChartAFlat(102 * zeilenIndex + 8, DataModule2.tblPersonen7Mutter.AsInteger); //0056B595-A2
-        ChartAShort(zeilenIndex, 152)^ := Copy(DataModule2.tblPersonen7IDNR.AsString, 1, 40); //0056B5A9-E1
-        if gSuchZaehler = 1 then                                    //0056B5E6
-        begin
-          textHilf := gDatenPfad + '\bilder\b' + IntToStr(ChartAFlat(102 * zeilenIndex + 3)) + 'a.jpg'; //0056B5F3-27
-          if FileExists(textHilf) then                                   //0056B62C-37
-          begin
-            textHilf := gDatenPfad + '\bilder\b' + IntToStr(ChartAFlat(102 * zeilenIndex + 3)) + 'a.jpg'; //0056B63B-B6F (recomputed)
-            ChartAShort(zeilenIndex, 322)^ := Copy(textHilf, 1, 50);             //0056B674-99
-          end;
-        end;
-        if zeilenIndex = 1 then                                              //0056B69E-A1
-        begin
-          SetChartAFlat(102 * zeilenIndex + 7, 0);                           //0056B6A3-A5
-          SetChartAFlat(102 * zeilenIndex + 8, 0);                           //0056B6AC-AE
-        end;
-        ChartAShort(zeilenIndex, 193)^ := Copy(UpperCase(DataModule2.tblPersonen7Geschlecht.AsString), 1, 40); //0056B6B5-6D9
-        if gModus = 'Nachgr1' then                            //0056B703-14
-        begin
-          SetChartAFlat(102 * zeilenIndex + 0, (gIntWert1310 - 1) + ardy);  //0056B716-1F
-          SetChartAFlat(102 * zeilenIndex + 1, colx);                        //0056B726-29
-        end;
-        if gModus = 'Nachgr2' then                            //0056B730-41
-        begin
-          SetChartAFlat(102 * zeilenIndex + 0, colx);                        //0056B743-46
-          SetChartAFlat(102 * zeilenIndex + 1, (gIntWert1310 - 1) + ardy);  //0056B74D-56
-        end;
-        for startIndex := 0 to 19 do                                         //0056B75D-76
-          ChartSlotAnsi(startIndex)^ := '';
-        SetChartAFlat(102 * zeilenIndex + 5, gIntWert1310);                 //0056B778-81
-        Inc(zeilenIndex);                                                    //0056B788
-        Inc(colx);                                                   //0056B789
-        if colx > gIntWert136 then                                 //0056B78C-95
-          gIntWert136 := colx;                                     //0056B797
-        DataModule2.tblEhen4.IndexName := 'num';                      //0056B79F-AC
-        if DataModule2.tblEhen4.FindKey([personenNummer]) then                  //0056B7B1-CF
-        begin
-          personIndex := 0;                                                 //0056B7D5-D7
-          while (not DataModule2.tblEhen4.Eof) and                    //0056BDF4-E03
-                (DataModule2.tblEhen4Nummer.AsInteger = personenNummer) do      //0056BE05-15
-          begin
-            Inc(personIndex);                                               //0056B7DF
-            FormatiereGrafikNummer(DataModule2.tblEhen4Epnum.AsInteger, textHilf);  //0056B7E2-F5
-            chain := chain + textHilf;                                   //0056B7FA-03
-            DataModule2.tblPersonen7.IndexName := '';                     //0056B81B-25
-            if not DataModule2.tblPersonen7.FindKey([DataModule2.tblEhen4Epnum.AsInteger]) then
-            begin
-              DataModule2.tblEhen4.Next;
-              Continue;
-            end;
-            SetChartAFlat(102 * zeilenIndex + 2, zeilenIndex);                       //0056B850-53
-            SetChartAFlat(102 * zeilenIndex + 3, DataModule2.tblPersonen7Nummer.AsInteger); //0056B85A-67
-            ChartAShort(zeilenIndex, 193)^ := Copy(UpperCase(DataModule2.tblPersonen7Geschlecht.AsString), 1, 40); //0056B86E-87D
-            SetChartAFlat(102 * zeilenIndex + 7, 0);                         //0056B8BC-BE
-            SetChartAFlat(102 * zeilenIndex + 8, 0);                         //0056B8C5-C7
-            ChartAShort(zeilenIndex, 152)^ := Copy(DataModule2.tblPersonen7IDNR.AsString, 1, 40); //0056B8CE-F06
-            SetChartAFlat(102 * zeilenIndex + 10, hauptZeile);
-            ChartAShort(zeilenIndex, 320)^ := '*';
-            SetChartAFlat(102 * zeilenIndex + 11, DataModule2.tblEhen4Nummer.AsInteger); //0056B919-26
-            SetChartAFlat(102 * zeilenIndex + 12, personIndex);                     //0056B92D-30
-            if gModus = 'Nachgr1' then                        //0056B937-48
-            begin
-              SetChartAFlat(102 * zeilenIndex + 0, (gIntWert1310 - 1) + ardy); //0056B94A-53
-              SetChartAFlat(102 * zeilenIndex + 1, colx);                    //0056B95A-5D
-            end;
-            if gModus = 'Nachgr2' then                        //0056B964-75
-            begin
-              SetChartAFlat(102 * zeilenIndex + 0, colx);                    //0056B977-7A
-              SetChartAFlat(102 * zeilenIndex + 1, (gIntWert1310 - 1) + ardy); //0056B981-8A
-            end;
-            if gSuchZaehler = 1 then                                //0056B991-98
-            begin
-              textHilf := gDatenPfad + '\bilder\b' + IntToStr(ChartAFlat(102 * zeilenIndex + 3)) + 'a.jpg'; //0056B99E-2D
-              if FileExists(textHilf) then                               //0056B9D7-E2
-              begin
-                textHilf := gDatenPfad + '\bilder\b' + IntToStr(ChartAFlat(102 * zeilenIndex + 3)) + 'a.jpg'; //0056B9E6-A0F (recomputed)
-                ChartAShort(zeilenIndex, 322)^ := Copy(textHilf, 1, 50);         //0056BA1F-44
-              end;
-            end;
-            for startIndex := 0 to 19 do                                     //0056BA49-64
-              ChartSlotAnsi(startIndex)^ := '';
-            { 0056BA66-B82: DEAD block - guarded by cmp [ebp-0C],0 which
-              is never 0 here (20 from the slot-clear loop); skipped. }
-            for startIndex := 1 to 19 do                                     //0056BA85-ACC
-            begin
-              textHilf := Trim(ChartSlotAnsi(startIndex)^);                      //0056BA91-9E
-              if textHilf <> '' then
-                ChartAAnsi(102 * zeilenIndex + 17)^ := ChartAAnsi(102 * zeilenIndex + 17)^ + #13#10 + ChartSlotAnsi(startIndex)^; //0056BAA7-C7
-            end;
-            SetChartAFlat(102 * zeilenIndex + 5, gIntWert1310);             //0056BAD4-DD
-            Inc(zeilenIndex);                                                //0056BAE4
-            Inc(colx);                                               //0056BAE5
-            if colx > gIntWert136 then                             //0056BAE8-96
-              gIntWert136 := colx;                                 //0056BAF3
-            // 0056BB03: v1A0 GotoBookmark(marke) = no-op
-            if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) = 'M' then //0056BB21-50
-            begin
-              DataModule2.tblPersonen7.IndexName := 'vat';                 //0056BB5B
-              if DataModule2.tblPersonen7.FindKey([personenNummer]) then             //0056BB6D
-                while (not DataModule2.tblPersonen7.Eof) and               //0056BC3F-5B
-                      (DataModule2.tblPersonen7Vater.AsInteger = personenNummer) do  //0056BC5D-6D
-                begin
-                  rowMark := DataModule2.tblPersonen7Mutter.AsInteger;      //0056BB96-A3
-                  if rowMark = 0 then                                  //0056BBA5
-                  begin
-                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BBA7-E4
-                    if Pos(textHilf, nextChain) = 0 then                   //0056BBC5
-                    begin
-                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056BBD1-E4
-                      nextChain := nextChain + textHilf2;                  //0056BBE9-F2
-                    end;
-                  end
-                  else if rowMark = DataModule2.tblEhen4Epnum.AsInteger then //0056BBF9-17
-                  begin
-                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BC19
-                    nextChain := nextChain + textHilf;                     //0056BC26-3A
-                  end;
-                  DataModule2.tblPersonen7.Next;                            //0056BC3F
-                end;
-            end
-            else if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) = 'W' then //0056BC73-A2
-            begin
-              DataModule2.tblPersonen7.IndexName := 'mut';                 //0056BCAD
-              if DataModule2.tblPersonen7.FindKey([personenNummer]) then             //0056BCC9
-                while (not DataModule2.tblPersonen7.Eof) and               //0056BD82-8D
-                      (DataModule2.tblPersonen7Mutter.AsInteger = personenNummer) do //0056BDAF-BF
-                begin
-                  rowMark := DataModule2.tblPersonen7Vater.AsInteger;       //0056BCE8-F2
-                  if rowMark = 0 then                                  //0056BCF5
-                  begin
-                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BCF9-D03
-                    if Pos(textHilf, nextChain) = 0 then                   //0056BD11-1F
-                    begin
-                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056BD23-36
-                      nextChain := nextChain + textHilf2;                  //0056BD3B-44
-                    end;
-                  end
-                  else if rowMark = DataModule2.tblEhen4Epnum.AsInteger then //0056BD4B-67
-                  begin
-                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056BD6B
-                    nextChain := nextChain + textHilf;                     //0056BD78-8C
-                  end;
-                  DataModule2.tblPersonen7.Next;                            //0056BD91
-                end;
-            end;
-            DataModule2.tblPersonen7.IndexName := '';                      //0056BDC5
-            // 0056BDE1: v1A0 GotoBookmark(marke) = no-op
-            DataModule2.tblEhen4.Next;                                 //0056BDE7
-          end;  // while Table18
-        end;    // FindKey([personenNummer])
-        if gIntWert1310 < gIntWert132 then
-          ErgaenzeDirekteGrafikkinder(DataModule2, personenNummer, nextChain);
-        Inc(blockIndex);                                               //0056BE1B
-        Dec(zaehler);                                                    //0056BE1E
-      end;
-    end;
-    chain := nextChain;                                              //0056BE27-2D
-    nextChain := '';                                                 //0056BE32-35
-    Inc(gIntWert1310);                                              //0056BE3A
-    colx := 1;                                                       //0056BE40
-    gIntWert1315 := zeilenIndex;                                            //0056BE47
-  end;                                                               //0056BE4D-58
-
-  LoeseNachfahrenElternzeilenAuf(gChartRasterA, gIntWert1315);
+  Optionen.Generationen := gIntWert132;
+  Optionen.Modus := gModus;
+  Optionen.MitBild := gSuchZaehler = 1;
+  ErmittleNachfahrenGrafik(gChartRasterA, gChartTextSlots, Quelle, Optionen, Ergebnis);
+  gIntWert1310 := Ergebnis.Generation;
+  gIntWert1315 := Ergebnis.NaechsteZeile;
+  gIntWert136 := Ergebnis.MaxSpalte;
+  finally
+    Quelle.Free;
+    Screen.Cursor := crDefault;
+  end;
 
   { Phase 3 (0056BE5E-BF24): tail bookkeeping }
-  Screen.Cursor := crDefault;                                        //0056BE5E-67
   gIntWert139 := SchliesseNachfahrenRasterAb(gChartRasterA,
     gArrWert13, gArrWert132);
   ShowMessage(IntToStr(gIntWert139) + ' Generationen / ' +        //0056BEC3-F0

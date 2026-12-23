@@ -3,6 +3,11 @@ unit AHNGrafikPersonenQuelle;
 interface
 
 type
+  TGrafikPersonStammdaten = record
+    Nummer, Vater, Mutter: Integer;
+    ID, Geschlecht: AnsiString;
+  end;
+
   TGrafikPersonenQuelle = class
   public
     procedure Positioniere(ANummer: Integer); virtual; abstract;

@@ -54,6 +54,10 @@ auf explizit uebergebenen Rastern und beruecksichtigt beide Ansichtsmodi.
 Die Vorfahren-Ermittlung verwendet eine abstrakte Personen- und Bildquelle;
 der BDE- und Dateizugriff liegt im Datenadapter. Das Modell liefert Anzahl
 und Generationen zurueck, das Formular zeigt die Meldung an.
+Auch die Nachfahren-Ermittlung verarbeitet Personen, Partner und Kinder
+ueber eine abstrakte Quelle; BDE-Indizes, Jahresfilter und Bilddateien
+liegen im Datenadapter. Das Raster haelt eine Abschlusszeile frei und
+meldet eine Ueberschreitung statt hinter das Raster zu schreiben.
 Auch die Zuordnung von Eltern- und Partnernummern zu Rasterzeilen liegt
 dort; historische Verarbeitungsmarker verhindern erneute Zuordnungen.
 Die separate Aufloesung von Elternzeilen beruecksichtigt eindeutige Paare

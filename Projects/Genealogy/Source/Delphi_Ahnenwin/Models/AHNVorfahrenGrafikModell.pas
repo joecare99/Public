@@ -23,7 +23,7 @@ procedure ErmittleVorfahrenGrafik(var ARasterA, ARasterB: TChartRows;
 
 implementation
 
-uses SysUtils, Math, AHNVerwandtschaftsFormat;
+uses SysUtils, Math, AHNVerwandtschaftsFormat, AHNGrafikPersonenQuelle;
 
 procedure LeereZeile(var ARaster: TChartRows; AZeile: Integer);
 begin
@@ -46,7 +46,7 @@ var
   I, Zeile, Spalte, Nummer, Vater, Mutter, Ebene: Integer;
   Kette, Gesehen, NummerText, VaterText, MutterText, Pfad, Geschlecht: AnsiString;
   Summe, VorherigeSumme, Wert: Extended;
-  Person: TVorfahrenGrafikPerson;
+  Person: TGrafikPersonStammdaten;
 begin
   for I := 1 to High(ARasterA) do
   begin
