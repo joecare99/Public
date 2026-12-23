@@ -68,9 +68,11 @@ Nachfahrenpfads, damit unveraenderte Altwerte nicht ueberschrieben werden.
 `TGrafikDatenQuelle` kapselt Datenvorbereitung, Personensuche,
 Verwandtschaftspruefung und Erzeugung der spezialisierten Quellen.
 `AHNGrafikQuellenDaten` implementiert diesen Vertrag mit dem explizit
-uebergebenen Datenmodul. Das Formular verwendet standardmaessig diesen
-Adapter; `SetzeGrafikDaten` erlaubt den Austausch und uebertraegt dem
-Formular die Verantwortung fuer dessen Freigabe. Ein `nil` setzt die
+uebergebenen Datenmodul. `AHNGrafikKomposition` bindet fuer die
+Standardquelle das vorhandene globale Datenmodul ein; das Formular kennt
+weder dessen Typ noch die BDE-Implementierung. `SetzeGrafikDaten` erlaubt
+den Austausch und uebertraegt dem Formular die Verantwortung fuer dessen
+Freigabe. Ein `nil` setzt die
 Standardquelle fuer den naechsten Zugriff zurueck.
 Die Layoutvorbereitung selbst arbeitet ueber `AHNGrafikLayoutSitzung` mit
 explizitem Zustand, Canvas und injizierter Textquelle. Auch deren historische

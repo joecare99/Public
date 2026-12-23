@@ -29,6 +29,8 @@ var
   Optionen: TNachfahrenGrafikOptionen;
   Ergebnis: TNachfahrenSitzungErgebnis;
 begin
+  AZustand.Erfolgreich := False;
+  AZustand.Gefunden := False;
   AZustand.Layout.Zeichnen.Skala := 0;
   AZustand.Layout.TextAnzahl := 0;
   AZustand.Layout.Zeichnen.Masse.Textzeilen := 0;
@@ -65,6 +67,8 @@ var
   Optionen: TVorfahrenGrafikOptionen;
   Ergebnis: TVorfahrenSitzungErgebnis;
 begin
+  AZustand.Erfolgreich := False;
+  AZustand.Gefunden := False;
   AZustand.Layout.Zeichnen.MaxX := 0;
   AZustand.Layout.Zeichnen.MaxY := 0;
   AZustand.Layout.Zeichnen.Masse.BoxBreite := BerechneGrafikStartbreite(

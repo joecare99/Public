@@ -61,6 +61,7 @@ type
   TTestVorfahrenGrafikQuelle = class(TVorfahrenGrafikQuelle)
   public
     Aktuell: Integer;
+    FehlerBeiOeffnen: Boolean;
     Aufrufe: TStringList;
     procedure Oeffne; override;
     procedure Positioniere(ANummer: Integer); override;
@@ -787,6 +788,7 @@ end;
 
 procedure TTestVorfahrenGrafikQuelle.Oeffne;
 begin
+  if FehlerBeiOeffnen then raise Exception.Create('Testfehler Grafikquelle');
   Aktuell := 1;
   Aufrufe.Add('Open');
 end;
@@ -1422,6 +1424,15 @@ begin
     CheckEquals(4, Zustand.Verschiedene);
     CheckEquals(120, Zustand.Layout.Zeichnen.Masse.BoxBreite);
     CheckEquals(VorherigeBreite, gIntWert1311);
+    Check(Zustand.Erfolgreich);
+    VorQuelle.FehlerBeiOeffnen := True;
+    try
+      ErmittleVorfahrenInSitzung(VorQuelle, True, Zustand);
+      Fail('Ein Quellenfehler muss weitergereicht werden');
+    except
+      on E: Exception do CheckEquals('Testfehler Grafikquelle', E.Message);
+    end;
+    CheckFalse(Zustand.Erfolgreich);
   finally
     Bild.Free;
     VorQuelle.Aufrufe.Free;

@@ -19,6 +19,7 @@ procedure SchreibeGrafikBitmapAltzustand(const AMasse: TGrafikBitmapMasse);
 function LeseGrafikSpiegelAltzustand: TGrafikSpiegelZustand;
 procedure SchreibeGrafikSpiegelAltzustand(const AZustand: TGrafikSpiegelZustand);
 procedure InitialisiereGrafikAltzustand;
+procedure BereiteGrafikAltzustandVor;
 procedure StarteGrafikAltzustand;
 
 implementation
@@ -176,14 +177,18 @@ begin
   gIntWert1322 := 0;
 end;
 
+procedure BereiteGrafikAltzustandVor;
+begin
+  gIntWert1325 := 0;
+  gNumWert132 := 1.0;
+  gStrWert13 := 'Arial';
+end;
+
 procedure StarteGrafikAltzustand;
 var
   Werte: TGrafikInitialwerte;
 begin
   Werte := BerechneGrafikInitialwerte;
-  gIntWert1325 := 0;
-  gNumWert132 := 1.0;
-  gStrWert13 := 'Arial';
   gIntWert133 := 0;
   gIntWert134 := 0;
   gGrafikSkala := Werte.Skala;

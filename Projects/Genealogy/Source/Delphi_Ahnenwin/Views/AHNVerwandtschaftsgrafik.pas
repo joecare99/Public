@@ -100,11 +100,11 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNGrafikTextQuelle,
+  AHNGrafikoptionen, AHNGlobals, AHNGrafikTextQuelle,
   AHNGrafikLayoutSitzung, AHNGrafikErmittlungSitzung,
   AHNVerwandtschaftsPruefung, AHNVerwandtschaftsRaster,
   AHNGrafikPersonenQuelle, AHNGrafikZeichnenSitzung, AHNGrafikAltzustand,
-  AHNGrafikQuellenDaten,
+  AHNGrafikKomposition,
   AHNVorfahrenGrafikQuelle,
   AHNGrafikSpiegelSitzung, AHNVorfahrenSpiegelQuelle,
   AHNNachfahrenSpiegelQuelle,
@@ -135,7 +135,7 @@ end;
 function TForm13.GrafikDaten: TGrafikDatenQuelle;
 begin
   if FGrafikDaten = nil then
-    FGrafikDaten := TBDEGrafikDatenQuelle.Create(DataModule2);
+    FGrafikDaten := ErzeugeGrafikDatenAusGlobalemDatenmodul;
   Result := FGrafikDaten;
 end;
 
@@ -458,6 +458,7 @@ procedure TForm13.FormShow(Sender: TObject);
 begin
   //00570294: Tabellen oeffnen, Skaliermasse setzen und je nach
   //Aufrufmodus (gModus) das Bild vorbereiten.
+  BereiteGrafikAltzustandVor;
   FGrafikBereit := False;
   btnSymmetrie.Visible := False;
   GrafikDaten.BereiteVor(Form1.AngezeigtePersonNummer);
