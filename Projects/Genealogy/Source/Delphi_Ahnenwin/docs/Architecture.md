@@ -11,8 +11,9 @@ arbeiten dort mit einem explizit uebergebenen Raster. Ihre historische
 flache Indexarithmetik bleibt aus Kompatibilitaetsgruenden erhalten.
 Verschiebe-, Abstands- und Symmetrieberechnungen erhalten Raster und
 Darstellungsmasse explizit; sie lesen keine Formulare oder globalen Werte.
-Einzelne historische Ermittlungspfade sowie Teile der Koordination und
-Ausgabe liegen weiterhin im Formular und sind noch nicht umgestellt.
+Das Formular vermittelt weiterhin den historischen Grafikzustand aus
+`AHNGlobals` an diese Schichten und verwaltet Vorschau, Dialoge und Export.
+Die oeffentlichen Altmethoden bleiben als Delegationen erhalten.
 Die historischen Nummern-, Grossschreibungs- und Datumsformatierungen
 liegen separat in `Formatierung\AHNVerwandtschaftsFormat.pas`; ihre
 Darstellung und ANSI-Zeichenbehandlung bleiben unveraendert.

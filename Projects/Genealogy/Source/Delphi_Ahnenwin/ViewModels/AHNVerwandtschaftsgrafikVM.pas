@@ -10,7 +10,7 @@ unit AHNVerwandtschaftsgrafikVM;
 interface
 
 uses
-  SysUtils, Classes, Math, AHNViewModel, AHNGlobals, AHNHelpers;
+  Math, AHNViewModel;
 
 type
   TForm13ViewModel = class(TViewModelBase)

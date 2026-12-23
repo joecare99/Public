@@ -13,7 +13,7 @@ unit AHNVerwandtschaftsgrafik;
 interface
 
 uses
-  SysUtils, StrUtils, Classes, ExtCtrls, Buttons, Dialogs, StdCtrls, Forms, Controls, Grids, DB, Graphics, AHNDialogDienst;
+  SysUtils, Classes, ExtCtrls, Buttons, Dialogs, StdCtrls, Forms, Controls, Graphics;
 
 type
   TForm13 = class(TForm)
@@ -93,7 +93,17 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNGrafikLayoutVorbereitung, AHNGrafikErmittlungDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung, AHNVerwandtschaftAnzeigeDaten, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNGrafikSitzungDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNVerwandtschaftsTextDienst,
+  AHNGrafikLayoutVorbereitung, AHNGrafikErmittlungDienst,
+  AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung,
+  AHNVerwandtschaftAnzeigeDaten, AHNVerwandtschaftsRaster,
+  AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten,
+  AHNGrafikSitzungDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten,
+  AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten,
+  AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten,
+  AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten,
+  AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst,
+  Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
