@@ -11,8 +11,8 @@ arbeiten dort mit einem explizit uebergebenen Raster. Ihre historische
 flache Indexarithmetik bleibt aus Kompatibilitaetsgruenden erhalten.
 Verschiebe-, Abstands- und Symmetrieberechnungen erhalten Raster und
 Darstellungsmasse explizit; sie lesen keine Formulare oder globalen Werte.
-Die uebrige Grafikermittlung, Zeichenlogik und Ausgabe liegen weiterhin
-im Formular und sind noch nicht auf die angestrebte Architektur umgestellt.
+Einzelne historische Ermittlungspfade sowie Teile der Koordination und
+Ausgabe liegen weiterhin im Formular und sind noch nicht umgestellt.
 Die historischen Nummern-, Grossschreibungs- und Datumsformatierungen
 liegen separat in `Formatierung\AHNVerwandtschaftsFormat.pas`; ihre
 Darstellung und ANSI-Zeichenbehandlung bleiben unveraendert.
@@ -54,6 +54,12 @@ auf explizit uebergebenen Rastern und beruecksichtigt beide Ansichtsmodi.
 Die Vorfahren-Ermittlung verwendet eine abstrakte Personen- und Bildquelle;
 der BDE- und Dateizugriff liegt im Datenadapter. Das Modell liefert Anzahl
 und Generationen zurueck, das Formular zeigt die Meldung an.
+Auch der separat erhaltene historische Vorfahrenspiegel `Vorf_erm1` verwendet
+ein formularfreies Modell und eine injizierte Personen- und Verbindungsquelle;
+der BDE-Zugriff liegt in `Daten\AHNVorfahrenSpiegelDaten.pas`. Die oeffentliche
+Formularmethode delegiert und steuert nur Mauszeiger und Symmetrieschaltflaeche.
+Das Modell begrenzt Rasterzugriffe und stellt die Ausgangsperson auch bei
+Fehlern wieder her; es vermeidet den frueheren Schreibzugriff vor Rasterbeginn.
 Auch die Nachfahren-Ermittlung verarbeitet Personen, Partner und Kinder
 ueber eine abstrakte Quelle; BDE-Indizes, Jahresfilter und Bilddateien
 liegen im Datenadapter. Das Raster haelt eine Abschlusszeile frei und

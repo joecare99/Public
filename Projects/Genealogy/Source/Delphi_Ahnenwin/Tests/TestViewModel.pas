@@ -11,9 +11,20 @@ uses
   AHNVerwandtschaftsPruefung, AHNVerwandtschaftsRaster,
   AHNGrafikPersonenQuelle, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen,
   AHNGrafikTextQuelle, AHNGrafikTextVorbereitung, AHNVorfahrenGrafikQuelle,
-  AHNVorfahrenGrafikModell, AHNNachfahrenGrafikQuelle, AHNNachfahrenGrafikModell;
+  AHNVorfahrenGrafikModell, AHNNachfahrenGrafikQuelle, AHNNachfahrenGrafikModell,
+  AHNVorfahrenSpiegelQuelle, AHNVorfahrenSpiegelModell;
 
 type
+  TTestVorfahrenSpiegelQuelle = class(TVorfahrenSpiegelQuelle)
+  public
+    Aktuell, FehlerBei: Integer;
+    procedure Oeffne(ANummer: Integer); override;
+    function LesePerson(ANummer: Integer): TSpiegelPerson; override;
+    function LeseVerbindung(ANummer, APartner: Integer;
+      out AVerbindung: TSpiegelVerbindung): Boolean; override;
+    procedure Positioniere(ANummer: Integer); override;
+  end;
+
   TTestNachfahrenGrafikQuelle = class(TNachfahrenGrafikQuelle)
   public
     Aktuell, Verbindung: Integer;
@@ -136,6 +147,8 @@ type
     procedure TestVorfahrenKoordinaten;
     procedure TestVorfahrenErmittlungNormalisieren;
     procedure TestVorfahrenGrafikErmitteln;
+    procedure TestVorfahrenSpiegel;
+    procedure TestVorfahrenSpiegelStelltPositionWiederHer;
     procedure TestNachfahrenGrafikErmitteln;
     procedure TestNachfahrenReferenzen;
     procedure TestNachfahrenElternzeilen;
@@ -161,6 +174,103 @@ type
 implementation
 
 uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+
+procedure TTestVorfahrenSpiegelQuelle.Oeffne(ANummer: Integer);
+begin
+  Aktuell := ANummer;
+end;
+
+procedure TTestVorfahrenSpiegelQuelle.Positioniere(ANummer: Integer);
+begin
+  Aktuell := ANummer;
+end;
+
+function TTestVorfahrenSpiegelQuelle.LesePerson(ANummer: Integer): TSpiegelPerson;
+begin
+  Aktuell := ANummer;
+  if ANummer = FehlerBei then raise Exception.Create('Testfehler');
+  Result.Nummer := ANummer;
+  Result.Vater := 0;
+  Result.Mutter := 0;
+  if ANummer = 1 then
+  begin
+    Result.Vater := 2;
+    Result.Mutter := 3;
+  end;
+  if ANummer = 2 then Result.Vater := 4;
+  if ANummer = 3 then Result.Geschlecht := ' w '
+  else Result.Geschlecht := 'm';
+  Result.ID := 'P' + IntToStr(ANummer);
+  Result.Religion := 'ev';
+end;
+
+function TTestVorfahrenSpiegelQuelle.LeseVerbindung(ANummer, APartner: Integer;
+  out AVerbindung: TSpiegelVerbindung): Boolean;
+begin
+  Result := (ANummer = 3) and (APartner = 2);
+  if Result then
+  begin
+    AVerbindung.Art := 'Ehes';
+    AVerbindung.SaTag := '12';
+    AVerbindung.SaMonat := '03';
+    AVerbindung.SaJahr := '1900';
+    AVerbindung.SaOrt := 'Bonn';
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenSpiegel;
+type
+  PPersonRecs = ^TPersonRecs;
+var
+  Quelle: TTestVorfahrenSpiegelQuelle;
+  Spiegel: PPersonRecs;
+begin
+  Quelle := TTestVorfahrenSpiegelQuelle.Create;
+  GetMem(Spiegel, SizeOf(TPersonRecs));
+  try
+    FillChar(Spiegel^, SizeOf(TPersonRecs), 0);
+    Check(ErmittleVorfahrenspiegel(Quelle, Spiegel^, 1, 4, 2));
+    CheckEquals(1, Quelle.Aktuell);
+    CheckEquals(1, PInteger(@Spiegel^[0][0])^);
+    CheckEquals(2, PInteger(@Spiegel^[1][0])^);
+    CheckEquals(3, PInteger(@Spiegel^[2][0])^);
+    CheckEquals(4, PInteger(@Spiegel^[3][0])^);
+    CheckEquals(4, PInteger(@Spiegel^[1][$10])^);
+    CheckEquals(5, PInteger(@Spiegel^[2][$10])^);
+    CheckEquals('W', string(PShortString(@Spiegel^[2][$137])^));
+    CheckEquals('P3', string(PShortString(@Spiegel^[2][$10E])^));
+    CheckEquals('ev', string(PShortString(@Spiegel^[2][$160])^));
+    CheckEquals('ooS 12.03.1900 Bonn',
+      string(PShortString(@Spiegel^[1][$189])^));
+  finally
+    FreeMem(Spiegel);
+    Quelle.Free;
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenSpiegelStelltPositionWiederHer;
+type
+  PPersonRecs = ^TPersonRecs;
+var
+  Quelle: TTestVorfahrenSpiegelQuelle;
+  Spiegel: PPersonRecs;
+begin
+  Quelle := TTestVorfahrenSpiegelQuelle.Create;
+  GetMem(Spiegel, SizeOf(TPersonRecs));
+  try
+    Quelle.FehlerBei := 2;
+    try
+      ErmittleVorfahrenspiegel(Quelle, Spiegel^, 1, 4, 1);
+      Fail('Die Ausnahme der Datenquelle muss weitergereicht werden.');
+    except
+      on E: Exception do CheckEquals('Testfehler', E.Message);
+    end;
+    CheckEquals(1, Quelle.Aktuell);
+  finally
+    FreeMem(Spiegel);
+    Quelle.Free;
+  end;
+end;
 
 function TTestNachfahrenGrafikQuelle.PruefeStart(ANummer, AJahresfilter: Integer): Boolean;
 begin

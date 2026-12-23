@@ -7024,6 +7024,15 @@ var
       Form12.SpinEdit2.Value := 1;
       Form12.SpinEdit1.Value := 2;
       Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      Form13.Vorf_erm1(3, 2);
+      CheckEquals(personen[0], PInteger(@gPersonenSpiegel[0][0])^,
+        'Historischer Vorfahrenspiegel beginnt bei der ausgewaehlten Person');
+      CheckEquals(personen[1], PInteger(@gPersonenSpiegel[1][0])^,
+        'Historischer Vorfahrenspiegel enthaelt den Vater');
+      CheckEquals(personen[2], PInteger(@gPersonenSpiegel[2][0])^,
+        'Historischer Vorfahrenspiegel enthaelt die Mutter');
+      CheckEquals(personen[0], DataModule2.tblPersonenNummer.AsInteger,
+        'Historischer Vorfahrenspiegel stellt die Person wieder her');
       gObjTextWert13 := Form13.pntGrafik.Canvas;
       spitzAutomation.FTimer.Enabled := True;
       try

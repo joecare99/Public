@@ -17,7 +17,7 @@ interface
 
 uses
   SysUtils, Classes, DB, DBTables, DBCommon, Controls, Graphics, Forms,
-  AHNVerwandtschaftsLayout;
+  AHNVerwandtschaftsLayout, AHNVorfahrenSpiegelQuelle;
 
 type
   { The chart layout arrays of Unit13 (Phase A). Both grids hold one
@@ -39,8 +39,8 @@ type
     (the Len byte is compared with 'W' = female marker), +$10E and
     +$160 further ShortString[28]; +$204/+206 are word fields of the
     previous record in negative-offset form ([ebx-$A]/[ebx-$8]). }
-  TPersonRec = array[0..531] of Byte; // 532 bytes = $214
-  TPersonRecs = array[0..79999] of TPersonRec;
+  TPersonRec = AHNVorfahrenSpiegelQuelle.TPersonRec;
+  TPersonRecs = AHNVorfahrenSpiegelQuelle.TPersonRecs;
 
   { nachf_neu BFS node grid (base 01044CE8). Every row is $94 = 148
     bytes, 10000 rows; the IDR labels touching this grid map as:

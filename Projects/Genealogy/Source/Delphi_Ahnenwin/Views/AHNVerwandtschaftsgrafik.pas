@@ -89,7 +89,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -476,205 +476,19 @@ end;
 
 procedure TForm13.Vorf_erm1(AGens, AShift: Integer);
 var
-  StartNum: Integer;    //00563D38 [ebp-10]
-  GenLimit: Integer;    //00563D12 [ebp-8] (EDX)
-  SlotShift: Integer;   //00563D0F [ebp-0C] (ECX)
-  MaxSlot: Integer;     //00563E1F [ebp-14]
-  TermFlag: Integer;    //00563D3D [ebp-18]
-  ParentCount: Integer; //00563D40 [ebp-1C]
-  Partner: AnsiString;  //00563E17 [ebp-20]
-  IterLeft: Integer;    //00563E5F [ebp-24]
-  line, dRes, sVerbind: AnsiString;  //[ebp-15C/-158, -188, -144]
-  sv: ShortString;      //00563EF0 [ebp-12C] LStrToString-Puffer
-  p, q: PByte;          //00563E67 ebx / 00563D4C
-  zeilenIndex: Integer;         //00563E62 Zeilenindex
-  n, v, j, t, prevNum: Integer;
+  Quelle: TBDEVorfahrenSpiegelQuelle;
+  Symmetrie: Boolean;
 begin
-  { 00563CF8: Vorfahrenspiegel: BFS ueber den TPersonRec-Spiegel
-    (gPersonenSpiegel, Zeile r = 61F30C + $214*(r-1) = 61F0F8 + $214*r).
-    Ausgangszeile 1 = Table1-Datensatz StartNum; Vater einer Zeile r
-    landet in Zeile 2*r (+0-Ebene 61F0F8-Pool), Mutter in Zeile 2*r+1
-    (61F30C-Pool). Pro Zeile: FindKey Table1, Name/Geschlecht (trim+
-    uppercase, max. $28), IDNR/Religion in die Zeile, HeckTeil
-    Table10 (Index 'num'): nur wenn Epnum = Nummer der Vorzeile; per
-    Table10Verbind 'Ehes'->'ooS '/'oo ' (Sa/H-Datum) bzw. 'and'->
-    'o-o ' (H-Datum); Partnerzelle [Zeile r-1]+$189 nur Geschlecht
-    'W'. danach Slot-Loop j = 0..$28 (Round(j^2)) und Vater/Mutter-
-    Expansionsmorph. AShift ([ebp-0C]) skaliert die Slotbasis
-    Round(MaxSlot^2)*AShift + zeilenIndex - Round(MaxSlot^2). Deviations:
-    init-Loop [q-$10]/[q-8] (Zeile 0 Schwanz +$204/+$20C, vor der
-    1-basierten recon-Spiegelfamilie) nur fuer t > 1; Partner-/Epnum-
-    Vorzeilenzugriff fuer zeilenIndex = 1 uebersprungen; Strcat-Varianten
-    via Delphikat; GetText + UpperCase/Trim zusammengefasst. }
-  GenLimit := AGens;                                     //00563D12
-  SlotShift := AShift;                                   //00563D0F
-  StartNum := DataModule2.tblPersonenNummer.AsInteger;        //00563D26-38
-  TermFlag := 0;                                         //00563D3B-3D
-  ParentCount := 1;                                      //00563D40
-  q := PByte(@gPersonenSpiegel);                            //00563D4C
-  t := $13880;                                           //00563D47
-  repeat
-    PInteger(q)^ := 0;                                   //00563D53
-    if t > 1 then                                        //00563D57 Deviation
-    begin
-      PInteger(PAnsiChar(q) - $10)^ := 0;                //00563D57
-      PInteger(PAnsiChar(q) - 8)^ := 0;                  //00563D5C
-    end;
-    (PAnsiChar(q) + $137)^ := #0;                        //00563D5F
-    PInteger(PAnsiChar(q) + $C)^ := 0;                   //00563D68
-    PInteger(PAnsiChar(q) + 8)^ := 0;                    //00563D6D
-    PInteger(PAnsiChar(q) + $10)^ := 0;                  //00563D72
-    PInteger(PAnsiChar(q) + $14)^ := 0;                  //00563D77
-    PInteger(PAnsiChar(q) + 4)^ := 0;                    //00563D7C
-    (PAnsiChar(q) + $189)^ := #0;                        //00563D7F
-    Inc(q, $214);                                        //00563D86
-    Dec(t);                                              //00563D8C
-  until t = 0;
-  DataModule2.tblPersonen.Open;                               //00563D8F-59
-  DataModule2.tblPersonen.IndexName := '';                    //00563DA8
-  DataModule2.tblPersonen.FindKey([StartNum]);                //00563DC8
-  DataModule2.tblEhen2.Open;                              //00563DDA
-  DataModule2.tblEhen2.IndexName := 'num';                //00563DF1
-  PInteger(PAnsiChar(AncestorRec(1)) + 8)^ := 1;         //00563DF6 [61F314]
-  SetAncestorNum(1, DataModule2.tblPersonenNummer.AsInteger); //00563E00-12
-  Partner := '';                                         //00563E17
-  MaxSlot := -1;                                         //00563E1F
-  Screen.Cursor := crHourGlass;                          //00563E26-31
-  IterLeft := Round(Power(2.0, GenLimit)) - 1;           //00563E36-56
-  if IterLeft > 0 then                                   //00563E57-59
-  begin
-    zeilenIndex := 1;                                            //00563E62
-    repeat
-      p := AncestorRec(zeilenIndex);                             //00563E67
-      n := PInteger(p)^;                                 //00563E6C
-      if n > 0 then
-      begin
-        DataModule2.tblPersonen.FindKey([n]);                 //00563E7D-8C
-        n := DataModule2.tblPersonenNummer.AsInteger;         //00563E91-A3
-        PInteger(p)^ := n;                               //00563EA3
-        sv := Trim(UpperCase(DataModule2.tblPersonenGeschlecht.AsString)); //00563EA5-EF
-        if Length(sv) > $28 then SetLength(sv, $28);     //00563F03
-        PShortString(PAnsiChar(p) + $137)^ := sv;        //00563EFB
-        sv := DataModule2.tblPersonenIDNR.AsString;           //00563F08-44
-        if Length(sv) > $28 then SetLength(sv, $28);
-        PShortString(PAnsiChar(p) + $10E)^ := sv;        //00563F3C
-        sv := DataModule2.tblPersonenReligion.AsString;       //00563F49-85
-        if Length(sv) > $28 then SetLength(sv, $28);
-        PShortString(PAnsiChar(p) + $160)^ := sv;        //00563F7D
-        PInteger(PAnsiChar(p) + 8)^ := zeilenIndex;      //00563F8A
-        v := DataModule2.tblPersonenVater.AsInteger;          //00563F8D-F9
-        if v > 0 then                                    //00563FA1
-          PInteger(PAnsiChar(p) + 4)^ := 1               //00563FB9
-        else if DataModule2.tblPersonenMutter.AsInteger > 0 then  //00563FB7
-          PInteger(PAnsiChar(p) + 4)^ := 1;
-      end
-      else
-      begin
-        PInteger(p)^ := 0;                               //00563FC2-64
-        PInteger(PAnsiChar(p) + 8)^ := zeilenIndex;      //00563FC6
-      end;
-      DataModule2.tblEhen2.First;                         //00563FC9-D6
-      if PShortString(PAnsiChar(p) + $137)^ = 'W' then   //00563FDB-F0
-      begin
-        if DataModule2.tblEhen2.FindKey([n]) then         //00563FF6-18
-        begin
-          prevNum := 0;                                  //Deviation, zeilenIndex = 1
-          if zeilenIndex > 1 then
-            prevNum := PInteger(PAnsiChar(p) - $214)^;   //00564035 [ebx-$214]
-          while (not DataModule2.tblEhen2.Eof) and        //0056439E-9C
-                (DataModule2.tblEhen2Nummer.AsInteger = n) do
-          begin
-            if DataModule2.tblEhen2Epnum.AsInteger = prevNum then  //00564023-3B
-            begin
-              sVerbind := DataModule2.tblEhen2Verbind.AsString;    //00564041-59
-              if Pos('Ehes', sVerbind) > 0 then           //00564064-6B
-              begin
-                if (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') or  //00564071-A1
-                   (Trim(DataModule2.tblEhen2Saort.AsString) <> '') then //005640BB-D3
-                begin
-                  line := DataModule2.tblEhen2Satag.AsString + '.' +     //005640D9-48
-                          DataModule2.tblEhen2Samonat.AsString + '.' +
-                          DataModule2.tblEhen2Sajahr.AsString;
-                  FormatiereGrafikDatum(line, dRes);              //00564159
-                  Partner := 'ooS ' + dRes;              //0056416C
-                  Partner := Partner + ' ' +             //00564171-9F
-                    DataModule2.tblEhen2Saort.AsString;
-                end
-                else
-                begin
-                  line := DataModule2.tblEhen2Htag.AsString + '.' +      //005641A9-18
-                          DataModule2.tblEhen2Hmonat.AsString + '.' +
-                          DataModule2.tblEhen2Hjahr.AsString;
-                  FormatiereGrafikDatum(line, dRes);              //00564229
-                  Partner := 'oo ' + dRes;               //00564237
-                  Partner := Partner + ' ' +             //00564241-6F
-                    DataModule2.tblEhen2Hort.AsString;
-                end;
-              end
-              else if Pos('and', sVerbind) > 0 then      //00564291-A3
-              begin
-                line := DataModule2.tblEhen2Htag.AsString + '.' +         //005642A9-18
-                        DataModule2.tblEhen2Hmonat.AsString + '.' +
-                        DataModule2.tblEhen2Hjahr.AsString;
-                FormatiereGrafikDatum(line, dRes);                //00564329
-                Partner := 'o-o ' + dRes;                //00564337
-                Partner := Partner + ' ' +               //00564341-6F
-                  DataModule2.tblEhen2Hort.AsString;
-              end;
-              Break;                                     //005643B8
-            end;
-            DataModule2.tblEhen2.Next;                    //00564376-83
-          end;
-          if Trim(Partner) <> '' then                    //005643CF-E4
-            if zeilenIndex > 1 then                              //Deviation, zeilenIndex = 1
-            begin
-              sv := Partner;                             //005643E6-F4
-              if Length(sv) > $28 then SetLength(sv, $28);
-              PShortString(PAnsiChar(p) - $8B)^ := sv;   //005643FF Zeile zeilenIndex-1, +$189
-            end;
-        end;
-      end;
-      Partner := '';                                     //0056440C-14
-      for j := 0 to $28 do                               //00564414-7D
-        if (zeilenIndex >= Round(Power(2.0, j))) and (j > MaxSlot) then  //00564416-5A
-        begin
-          PInteger(PAnsiChar(p) + $C)^ := j + 1;         //0056445C
-          MaxSlot := j;                                  //00564462
-          if ParentCount = 0 then                        //00564465-69
-            TermFlag := 1                                //0056446B
-          else
-            ParentCount := 0;                            //00564474-76
-        end;
-      if TermFlag = 1 then Break;                        //0056447F-83
-      j := Round(Power(2.0, MaxSlot));                   //00564489-A9
-      v := j * SlotShift + (zeilenIndex - Round(Power(2.0, MaxSlot)));   //005644AB-D3
-      PInteger(PAnsiChar(p) + $10)^ := v;                //005644D5
-      PInteger(PAnsiChar(p) + $14)^ := zeilenIndex;      //005644D8
-      if n > 0 then                                      //005644F7-FA
-      begin
-        v := DataModule2.tblPersonenVater.AsInteger;          //005644FC-0E
-        if v > 0 then
-        begin
-          PInteger(AncestorRec(2 * zeilenIndex))^ := v;  //00564524
-          Inc(ParentCount);                              //0056452B
-        end;
-        v := DataModule2.tblPersonenMutter.AsInteger;         //0056452E-42
-        if v > 0 then
-        begin
-          PInteger(AncestorRec(2 * zeilenIndex + 1))^ := v; //00564556
-          Inc(ParentCount);                              //0056455D
-        end;
-      end;
-      Inc(zeilenIndex);                                          //00564560
-      Dec(IterLeft);                                     //00564567
-    until IterLeft = 0;                                  //0056456A
+  Quelle := TBDEVorfahrenSpiegelQuelle.Create(DataModule2);
+  Screen.Cursor := crHourGlass;
+  try
+    Symmetrie := ErmittleVorfahrenspiegel(Quelle, gPersonenSpiegel,
+      DataModule2.tblPersonenNummer.AsInteger, AGens, AShift);
+  finally
+    Screen.Cursor := crDefault;
+    Quelle.Free;
   end;
-  if MaxSlot + 1 < GenLimit then                         //00564570-77
-    GenLimit := MaxSlot;                                 //00564579-7C
-  DataModule2.tblPersonen.FindKey([StartNum]);                //0056457F-98
-  Screen.Cursor := crDefault;                            //0056459D-A6
-  if GenLimit > 3 then                                   //005645AB-B1
-    btnSymmetrie.Visible := True;
+  if Symmetrie then btnSymmetrie.Visible := True;
 end;
 
 procedure TForm13.FormCreate(Sender: TObject);
