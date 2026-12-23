@@ -33,7 +33,7 @@ implementation
 uses
   Windows, Classes, SysUtils, Dialogs, StdCtrls, ExtCtrls, AHNDatenmodul, AHNHauptfenster, AHNGlobals,
   AHNBearbeiten, AHNBrowserOstern, AHNFamilienblattParameter, AHNFokoVergleichParameter,
-  AHNDruckvorschau, AHNSicherung, GoldenKontext, AHNHelpers;
+  AHNDruckvorschau, AHNSicherung, GoldenKontext, AHNHelpers, AHNGrafikSitzungDaten;
 
 type
   TTestSpeicherDialog = class(TSaveDialog)
@@ -1129,6 +1129,15 @@ begin
       'aus1Click behaelt den aktuellen Datensatzzeiger bei');
     Check(SameText(DataModule2.tblPersonenVornamen.AsString, 'Jack'),
       'der wiederhergestellte Zeiger steht auf Jack Care');
+    BereiteGrafikdatenVor(DataModule2, 1);
+    CheckEquals(1, AktuelleGrafikperson(DataModule2));
+    Check(DataModule2.tblPersonen7.Active and DataModule2.tblEhen4.Active);
+    BereiteGrafikdatenVor(DataModule2, 0);
+    CheckEquals(1, AktuelleGrafikperson(DataModule2),
+      'Ohne angezeigte Person bleibt der aktuelle Datensatz erhalten');
+    BereiteGrafikdatenVor(DataModule2, 7);
+    CheckEquals(7, AktuelleGrafikperson(DataModule2));
+    DataModule2.tblPersonen7.Close;
   finally
     DataModule2.tblPersonen.Filtered := False;
     DataModule2.tblPersonen.Filter := originalFilter;

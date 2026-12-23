@@ -71,6 +71,9 @@ explizit, bewahrt die historischen Partner- und Kindreferenzen und liefert
 die Statistik zur Anzeige. Die Quelle stellt den Personencursor und die
 Dataset-Benachrichtigungen auch bei Fehlern wieder her. Eine Abschlusszeile
 bleibt frei; Generationen und Knotenzahl werden vor Ueberschreitungen begrenzt.
+Das Oeffnen der Grafik-Datasets und die Auswahl der angezeigten Startperson
+liegen in `Daten\AHNGrafikSitzungDaten.pas`; das Formular uebergibt nur die
+angezeigte Person und greift nicht mehr selbst auf Tabellenfelder zu.
 Die JPEG-Bitmapmasse werden aus dem uebergebenen Raster im Modell berechnet.
 Der Export verwaltet Bitmap und JPEG lokal und stellt den bisherigen Canvas
 bei Erfolg, Abbruch und Fehler wieder her.

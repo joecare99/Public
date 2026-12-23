@@ -90,7 +90,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung, AHNVerwandtschaftAnzeigeDaten, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung, AHNVerwandtschaftAnzeigeDaten, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNGrafikSitzungDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -285,7 +285,7 @@ begin
 
   { 0056AB24-AD64: locate the starting person; the filter on
     Geburt/taufjahr is only applied when more than the merely present }
-  Optionen.Proband := DataModule2.tblPersonenNummer.AsInteger;
+  Optionen.Proband := AktuelleGrafikperson(DataModule2);
   gIntReserve133 := Optionen.Proband;
   gIntWert132 := StrToInt(Form12.SpinEdit1.Text);                  //0056AB34-51
   if gJahresFilter > 1 then                                         //0056AB56-5E
@@ -419,7 +419,7 @@ begin
   Screen.Cursor := crHourGlass;
   try
     Symmetrie := ErmittleVorfahrenspiegel(Quelle, gPersonenSpiegel,
-      DataModule2.tblPersonenNummer.AsInteger, AGens, AShift);
+      AktuelleGrafikperson(DataModule2), AGens, AShift);
   finally
     Screen.Cursor := crDefault;
     Quelle.Free;
@@ -469,7 +469,7 @@ begin
   try
   if gSuchZaehler = 1 then                              //00567A71-78
     Inc(gIntWert1311, $A);                              //00567A7A
-  Optionen.Proband := DataModule2.tblPersonenNummer.AsInteger;
+  Optionen.Proband := AktuelleGrafikperson(DataModule2);
   gIntReserve133 := Optionen.Proband;
   gIntWert132 := StrToInt(Form12.SpinEdit1.Text);      //00567B46-63
   gNumWert13 := StrToInt(Form12.SpinEdit2.Text);      //00567B68-91
@@ -545,16 +545,7 @@ begin
   gStrWert13 := 'Arial';
   FGrafikBereit := False;
   btnSymmetrie.Visible := False;
-  DataModule2.tblPersonen7.Open;
-  DataModule2.tblPersonen7.IndexName := '';
-  DataModule2.tblEhen4.Open;
-  { Relationships are built from Table1/Table17 using the current table
-    cursor. Re-select the displayed record after options/filter handling so
-    every chart mode starts from the same person. }
-  if (Form1.AngezeigtePersonNummer > 0) and
-     (Form1.AngezeigtePersonNummer <> DataModule2.tblPersonenNummer.AsInteger) then
-    DataModule2.tblPersonen.FindKey([Form1.AngezeigtePersonNummer]);
-  DataModule2.tblPersonenNummer.Value; //05702F3: Feldzugriff ohne Verwertung des Ergebnisses
+  BereiteGrafikdatenVor(DataModule2, Form1.AngezeigtePersonNummer);
   gIntWert133 := 0;
   gIntWert134 := 0;
   gGrafikSkala := 0.63; //Listing 7AE147AE/0A147AE14/3FFE](Extended)
@@ -865,7 +856,7 @@ begin
   Quelle := TBDENachfahrenSpiegelQuelle.Create(DataModule2);
   try
     ErmittleNachfahrenspiegel(Quelle, gObjWert13, gStrTextWert13,
-      DataModule2.tblPersonenNummer.AsInteger, AGen, Generationen, Personen);
+      AktuelleGrafikperson(DataModule2), AGen, Generationen, Personen);
   finally
     Quelle.Free;
   end;
