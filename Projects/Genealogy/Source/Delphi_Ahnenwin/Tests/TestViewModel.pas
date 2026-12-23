@@ -167,6 +167,7 @@ type
     procedure TestNachfahrenSpiegelSchliesstBeiFehler;
     procedure TestGrafikVorbereitungMasse;
     procedure TestGrafikVorbereitungDruckcanvas;
+    procedure TestGrafikBitmapMasse;
     procedure TestNachfahrenGrafikErmitteln;
     procedure TestNachfahrenReferenzen;
     procedure TestNachfahrenElternzeilen;
@@ -193,6 +194,44 @@ type
 implementation
 
 uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+
+procedure TForm13ViewModelTests.TestGrafikBitmapMasse;
+type
+  PChartRows = ^TChartRows;
+var
+  Raster: PChartRows;
+  Masse: TGrafikRasterMasse;
+  Ergebnis: TGrafikBitmapMasse;
+begin
+  GetMem(Raster, SizeOf(TChartRows));
+  try
+    FillChar(Raster^, SizeOf(TChartRows), 0);
+    Raster^[1][0] := 2;
+    Raster^[1][1] := 4;
+    Raster^[1][2] := 1;
+    Raster^[2][0] := 3;
+    Raster^[2][1] := 1;
+    Raster^[2][2] := 1;
+    Masse.BoxBreite := 100;
+    Masse.AbstandX := 20;
+    Masse.AbstandY := 10;
+    Masse.Textzeilen := 3;
+    Masse.Zeilenhoehe := 12;
+    Masse.Einzug := 4;
+    Masse.RandX := 6;
+    Masse.RandY := 8;
+    Ergebnis := BerechneGrafikBitmapMasse(Raster^, Masse);
+    CheckEquals(3, Ergebnis.MaximumX);
+    CheckEquals(4, Ergebnis.MaximumY);
+    CheckEquals(368, Ergebnis.Breite);
+    CheckEquals(254, Ergebnis.Hoehe);
+    Raster^[2][2] := 0;
+    Ergebnis := BerechneGrafikBitmapMasse(Raster^, Masse);
+    CheckEquals(2, Ergebnis.MaximumX);
+  finally
+    FreeMem(Raster);
+  end;
+end;
 
 procedure TForm13ViewModelTests.TestVerwandtschaftsPersonFormat;
 var

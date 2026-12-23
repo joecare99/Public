@@ -71,6 +71,9 @@ explizit, bewahrt die historischen Partner- und Kindreferenzen und liefert
 die Statistik zur Anzeige. Die Quelle stellt den Personencursor und die
 Dataset-Benachrichtigungen auch bei Fehlern wieder her. Eine Abschlusszeile
 bleibt frei; Generationen und Knotenzahl werden vor Ueberschreitungen begrenzt.
+Die JPEG-Bitmapmasse werden aus dem uebergebenen Raster im Modell berechnet.
+Der Export verwaltet Bitmap und JPEG lokal und stellt den bisherigen Canvas
+bei Erfolg, Abbruch und Fehler wieder her.
 Auch die Nachfahren-Ermittlung verarbeitet Personen, Partner und Kinder
 ueber eine abstrakte Quelle; BDE-Indizes, Jahresfilter und Bilddateien
 liegen im Datenadapter. Das Raster haelt eine Abschlusszeile frei und

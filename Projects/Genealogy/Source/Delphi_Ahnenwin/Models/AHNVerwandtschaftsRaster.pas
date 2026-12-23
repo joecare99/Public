@@ -9,7 +9,12 @@ type
     BoxBreite, Textzeilen, Zeilenhoehe, AbstandX, AbstandY: Integer;
     Einzug, RandX, RandY, ScrollX, ScrollY: Integer;
   end;
+  TGrafikBitmapMasse = record
+    MaximumX, MaximumY, Breite, Hoehe: Integer;
+  end;
 
+function BerechneGrafikBitmapMasse(const ARaster: TChartRows;
+  const AMasse: TGrafikRasterMasse): TGrafikBitmapMasse;
 procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile: Integer; const AMasse: TGrafikRasterMasse;
   var AMaxX: Integer);
@@ -45,6 +50,30 @@ procedure OrdneNachfahrenPartnerZu(var ARaster: TChartRows; AZeile: Integer);
 implementation
 
 uses SysUtils, AHNVerwandtschaftsFormat;
+
+function BerechneGrafikBitmapMasse(const ARaster: TChartRows;
+  const AMasse: TGrafikRasterMasse): TGrafikBitmapMasse;
+var
+  Zeile: Integer;
+begin
+  Result.MaximumX := 0;
+  Result.MaximumY := 0;
+  Zeile := 1;
+  while Zeile <= High(ARaster) do
+  begin
+    if ARaster[Zeile][2] <= 0 then Break;
+    if ARaster[Zeile][0] > Result.MaximumX then
+      Result.MaximumX := ARaster[Zeile][0];
+    if ARaster[Zeile][1] > Result.MaximumY then
+      Result.MaximumY := ARaster[Zeile][1];
+    Inc(Zeile);
+  end;
+  Result.Breite := (AMasse.BoxBreite + AMasse.AbstandX) *
+    Result.MaximumX + AMasse.RandY;
+  Result.Hoehe := (AMasse.Textzeilen * AMasse.Zeilenhoehe +
+    AMasse.Zeilenhoehe + AMasse.Einzug + AMasse.AbstandY) *
+    Result.MaximumY + AMasse.RandX;
+end;
 
 function RasterText(var ARaster: TChartRows; AZeile, ASpalte: Integer): PAnsiString;
 begin

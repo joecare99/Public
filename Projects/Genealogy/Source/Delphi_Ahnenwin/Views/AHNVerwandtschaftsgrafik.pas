@@ -875,72 +875,72 @@ end;
 
 procedure TForm13.btnJPGClick(Sender: TObject);
 var
-  Jpeg: TJPEGImage;     //00570928 [ebp-8]
-  row: Integer;         //005708BA eax
-  bitmapBreite, bitmapHoehe: Integer;        //005708CD ebx / 005708E4 edx
-  fn: AnsiString;       //00570B22 [ebp-14]
+  Jpeg: TJPEGImage;
+  Bitmap: TBitmap;
+  AlterCanvas: TCanvas;
+  RasterMasse: TGrafikRasterMasse;
+  BitmapMasse: TGrafikBitmapMasse;
+  Dateiname: AnsiString;
 begin
-  { 00570890: Graphik als JPEG-Datei speichern. Max-Ausdehnung der
-    Zeilen ermitteln, grosses Bitmap erzeugen, Graphik einzeichnen,
-    JPEG davon ableiten und nach SaveDialog speichern. }
-  gIntWert1317 := 0;                                    //005708BE-D3
-  gIntWert1318 := 0;                                    //005708C3-E7
-  row := 1;                                              //005708BA
-  while ChartAFlat(102 * row + 2) > 0 do                 //005708CB-0F
-  begin
-    bitmapBreite := ChartAFlat(102 * row);                          //005708CD-DD
-    if bitmapBreite > gIntWert1317 then
-      gIntWert1317 := bitmapBreite;                                //005708D4-E2
-    bitmapHoehe := ChartAFlat(102 * row + 1);                      //005708E4-0F
-    if bitmapHoehe > gIntWert1318 then
-      gIntWert1318 := bitmapHoehe;                                //005708EB-FD
-    Inc(row);                                            //00570903
-  end;
-  Jpeg := TJPEGImage.Create;                             //00570911-68
-  gObjWert132 := TBitmap.Create;                       //00570920-B2
-  gObjWert132.Width := (gIntWert1311 + gChartXAbstand) *
-    gIntWert1317 + gIntWert1313;                        //00570931-4D
-  gObjWert132.Height := (gIntWert1322 * gIntWert135 +
-    gIntWert135 + gIntWert1316 + gChartYAbstand) *
-    gIntWert1318 + gIntWert1314;                        //00570950-83
-  gObjWert132.Canvas.Font.Size := Round(gGrafikSkala * 7); //00570986-A8
-  gObjTextWert13 := gObjWert132.Canvas;                 //005709AD-B7
-  if gModus = 'Vorgr1' then                       //005709BC-D4
-  begin
-    vr1;                                                 //005709CF-D9
-    vz1(gObjWert132.Canvas);                           //005709D9-E7
-  end;
-  if gModus = 'Vorgr2' then                       //005709EC-1C
-  begin
-    Vr2;                                                 //005709FF-17
-    vz2(gObjWert132.Canvas);                           //00570A09-28
-  end;
-  if gModus = 'Nachgr1' then                      //00570A1C-2D
-  begin
-    nr1;                                                 //00570A2F-47
-    nz1(gObjWert132.Canvas);                           //00570A39-58
-  end;
-  if gModus = 'Nachgr2' then                      //00570A4C-5D
-  begin
-    nr2;                                                 //00570A5F-77
-    nz2(gObjWert132.Canvas);                           //00570A69-88
-  end;
-  try                                                    //00570A7C-CF
-    Jpeg.Performance := jpBestSpeed;                     //00570A8A-8F
-    Jpeg.CompressionQuality := 90;                       //00570A94-B1 (byte $5A)
-    Jpeg.Assign(gObjWert132);                          //00570A9B-19
-    dlgSpeichern.FileName := '';                          //00570AA9-B2
-    dlgSpeichern.DefaultExt := 'jpg';                     //00570AB7-C5
-    dlgSpeichern.Filter := 'Grafik-Dateien (*.jpg)|*.jpg'; //00570ACA-E1
-    dlgSpeichern.Options := [ofOverwritePrompt];          //00570ADD-EA (0x2)
-    if dlgSpeichern.Execute then                          //00570AEB-F4
+  RasterMasse.BoxBreite := gIntWert1311;
+  RasterMasse.Textzeilen := gIntWert1322;
+  RasterMasse.Zeilenhoehe := gIntWert135;
+  RasterMasse.AbstandX := gChartXAbstand;
+  RasterMasse.AbstandY := gChartYAbstand;
+  RasterMasse.Einzug := gIntWert1316;
+  RasterMasse.RandX := gIntWert1314;
+  RasterMasse.RandY := gIntWert1313;
+  BitmapMasse := BerechneGrafikBitmapMasse(gChartRasterA, RasterMasse);
+  gIntWert1317 := BitmapMasse.MaximumX;
+  gIntWert1318 := BitmapMasse.MaximumY;
+  AlterCanvas := gObjTextWert13;
+  Bitmap := TBitmap.Create;
+  try
+    Bitmap.Width := BitmapMasse.Breite;
+    Bitmap.Height := BitmapMasse.Hoehe;
+    Bitmap.Canvas.Font.Size := Round(gGrafikSkala * 7);
+    gObjTextWert13 := Bitmap.Canvas;
+    if gModus = 'Vorgr1' then
     begin
-      fn := Trim(dlgSpeichern.FileName);                  //00570AF6-14
-      if fn > '.jpg' then                                //00570B12-1C (LStrCmp + jbe)
-        Jpeg.SaveToFile(dlgSpeichern.FileName);           //00570B1E-34
+      vr1;
+      vz1(Bitmap.Canvas);
+    end
+    else if gModus = 'Vorgr2' then
+    begin
+      Vr2;
+      vz2(Bitmap.Canvas);
+    end
+    else if gModus = 'Nachgr1' then
+    begin
+      nr1;
+      nz1(Bitmap.Canvas);
+    end
+    else if gModus = 'Nachgr2' then
+    begin
+      nr2;
+      nz2(Bitmap.Canvas);
     end;
-  finally                                                //00570B37-4C
-    Jpeg.Free;                                           //00570B44-47
+    Jpeg := TJPEGImage.Create;
+    try
+      Jpeg.Performance := jpBestSpeed;
+      Jpeg.CompressionQuality := 90;
+      Jpeg.Assign(Bitmap);
+      dlgSpeichern.FileName := '';
+      dlgSpeichern.DefaultExt := 'jpg';
+      dlgSpeichern.Filter := 'Grafik-Dateien (*.jpg)|*.jpg';
+      dlgSpeichern.Options := [ofOverwritePrompt];
+      if dlgSpeichern.Execute then
+      begin
+        Dateiname := Trim(dlgSpeichern.FileName);
+        if Dateiname > '.jpg' then Jpeg.SaveToFile(dlgSpeichern.FileName);
+      end;
+    finally
+      Jpeg.Free;
+    end;
+  finally
+    gObjTextWert13 := AlterCanvas;
+    Bitmap.Free;
+    pntGrafik.Invalidate;
   end;
 end;
 

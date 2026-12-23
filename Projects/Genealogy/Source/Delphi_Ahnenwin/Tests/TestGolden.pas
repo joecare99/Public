@@ -127,6 +127,11 @@ type
   TTestSpeicherDialog = class(TSaveDialog)
     function Execute(ParentWnd: HWND): Boolean; override;
   end;
+  TTestGrafikSpeicherDialog = class(TSaveDialog)
+  public
+    FehlerAusloesen: Boolean;
+    function Execute(ParentWnd: HWND): Boolean; override;
+  end;
 
   TAusgabeTabellenSperre = class
     Anzahl: Integer;
@@ -4023,6 +4028,12 @@ begin
   Result := True;
 end;
 
+function TTestGrafikSpeicherDialog.Execute(ParentWnd: HWND): Boolean;
+begin
+  if FehlerAusloesen then raise Exception.Create('Testfehler Grafikdialog');
+  Result := False;
+end;
+
 constructor TFokoAutomation.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
@@ -6979,6 +6990,9 @@ var
     spiegelGenerationen, spiegelPersonen: Integer;
     spiegelKindGefunden: Boolean;
     anzeigePerson: TVerwandtschaftAnzeigePerson;
+    grafikDialog: TTestGrafikSpeicherDialog;
+    alterGrafikDialog: TSaveDialog;
+    grafikCanvas: TCanvas;
 
     procedure PruefeAbstaende(const AVariante: string);
     var
@@ -7099,6 +7113,26 @@ var
       Check(Pos('%PDF-', GrafikPDFUeberHandler(True)) > 0,
         'Vertikale Vorfahrengrafik als PDF');
       Form13.memNotizen.Lines.Text := 'unveraendert';
+      Form13.Vr2;
+      grafikDialog := TTestGrafikSpeicherDialog.Create(nil);
+      alterGrafikDialog := Form13.dlgSpeichern;
+      grafikCanvas := gObjTextWert13;
+      try
+        Form13.dlgSpeichern := grafikDialog;
+        Form13.btnJPGClick(nil);
+        Check(gObjTextWert13 = grafikCanvas, 'JPEG-Abbruch stellt den Canvas wieder her');
+        grafikDialog.FehlerAusloesen := True;
+        try
+          Form13.btnJPGClick(nil);
+          Fail('Ein Fehler im JPEG-Dialog muss weitergereicht werden.');
+        except
+          on E: Exception do CheckEquals('Testfehler Grafikdialog', E.Message);
+        end;
+        Check(gObjTextWert13 = grafikCanvas, 'JPEG-Fehler stellt den Canvas wieder her');
+      finally
+        Form13.dlgSpeichern := alterGrafikDialog;
+        grafikDialog.Free;
+      end;
       Form13.Vr2;
       CheckEquals('unveraendert', Form13.memNotizen.Lines[0],
         'Vorfahrenaufbereitung verwendet keinen Memo-Puffer');
