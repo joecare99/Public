@@ -63,8 +63,13 @@ injizierten Personenquelle und einem expliziten Zustandsrecord. Die sichtbare
 Kompatibilitaetsgrenze `AHNGrafikAltzustand` bildet dazu die historischen
 globalen Werte und Raster ab und schreibt die Zeichenergebnisse zurueck;
 der Sitzungsdienst selbst verwendet weder globale Werte noch ein Formular.
-`AHNGrafikQuellenDaten` erzeugt die konkreten BDE-Quellen hinter deren
-abstrakten Schnittstellen.
+`TGrafikDatenQuelle` kapselt Datenvorbereitung, Personensuche,
+Verwandtschaftspruefung und Erzeugung der spezialisierten Quellen.
+`AHNGrafikQuellenDaten` implementiert diesen Vertrag mit dem explizit
+uebergebenen Datenmodul. Das Formular verwendet standardmaessig diesen
+Adapter; `SetzeGrafikDaten` erlaubt den Austausch und uebertraegt dem
+Formular die Verantwortung fuer dessen Freigabe. Ein `nil` setzt die
+Standardquelle fuer den naechsten Zugriff zurueck.
 Die Layoutvorbereitung selbst arbeitet ueber `AHNGrafikLayoutSitzung` mit
 explizitem Zustand, Canvas und injizierter Textquelle. Auch deren historische
 Zustandsabbildung ist in `AHNGrafikAltzustand` gekapselt; das Formular setzt

@@ -2,55 +2,106 @@ unit AHNGrafikQuellenDaten;
 
 interface
 
-uses AHNDatenmodul, AHNGrafikTextQuelle, AHNGrafikPersonenQuelle,
+uses AHNDatenmodul, AHNGrafikDatenQuelle, AHNGrafikTextQuelle, AHNGrafikPersonenQuelle,
   AHNVorfahrenGrafikQuelle, AHNNachfahrenGrafikQuelle,
-  AHNVorfahrenSpiegelQuelle, AHNNachfahrenSpiegelQuelle;
+  AHNVorfahrenSpiegelQuelle, AHNNachfahrenSpiegelQuelle, AHNVerwandtschaftsPruefung;
 
-function NeueGrafikTextQuelle(ADaten: TDataModule2): TGrafikTextQuelle;
-function NeueGrafikPersonenQuelle(ADaten: TDataModule2): TGrafikPersonenQuelle;
-function NeueVorfahrenGrafikQuelle(ADaten: TDataModule2;
-  const ADatenpfad: AnsiString): TVorfahrenGrafikQuelle;
-function NeueNachfahrenGrafikQuelle(ADaten: TDataModule2;
-  const ADatenpfad: AnsiString): TNachfahrenGrafikQuelle;
-function NeueVorfahrenSpiegelQuelle(ADaten: TDataModule2): TVorfahrenSpiegelQuelle;
-function NeueNachfahrenSpiegelQuelle(ADaten: TDataModule2): TNachfahrenSpiegelQuelle;
+type
+  TBDEGrafikDatenQuelle = class(TGrafikDatenQuelle)
+  private
+    FDaten: TDataModule2;
+  public
+    constructor Create(ADaten: TDataModule2);
+    procedure BereiteVor(AAngezeigtePerson: Integer); override;
+    function AktuellePerson: Integer; override;
+    function AktuelleVerwandtschaftsperson: TVerwandtschaftAnzeigePerson; override;
+    function SucheVerwandtschaftsperson(ANummer: Integer;
+      out APerson: TVerwandtschaftAnzeigePerson): Boolean; override;
+    function PersonenAnzahl: Integer; override;
+    function SindBlutsverwandt(AErste, AZweite: Integer): Boolean; override;
+    function NeueTextQuelle: TGrafikTextQuelle; override;
+    function NeuePersonenQuelle: TGrafikPersonenQuelle; override;
+    function NeueVorfahrenQuelle(const ADatenpfad: AnsiString): TVorfahrenGrafikQuelle; override;
+    function NeueNachfahrenQuelle(const ADatenpfad: AnsiString): TNachfahrenGrafikQuelle; override;
+    function NeueVorfahrenSpiegelQuelle: TVorfahrenSpiegelQuelle; override;
+    function NeueNachfahrenSpiegelQuelle: TNachfahrenSpiegelQuelle; override;
+  end;
 
 implementation
 
 uses AHNVerwandtschaftsTextDienst, AHNGrafikPersonenDaten,
   AHNVorfahrenGrafikDaten, AHNNachfahrenGrafikDaten,
-  AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelDaten;
+  AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelDaten,
+  AHNGrafikSitzungDaten, AHNVerwandtschaftAnzeigeDaten,
+  AHNVerwandtschaftsPruefDienst;
 
-function NeueGrafikTextQuelle(ADaten: TDataModule2): TGrafikTextQuelle;
+constructor TBDEGrafikDatenQuelle.Create(ADaten: TDataModule2);
 begin
-  Result := TBDEGrafikTextQuelle.Create(ADaten);
+  inherited Create;
+  FDaten := ADaten;
 end;
 
-function NeueGrafikPersonenQuelle(ADaten: TDataModule2): TGrafikPersonenQuelle;
+procedure TBDEGrafikDatenQuelle.BereiteVor(AAngezeigtePerson: Integer);
 begin
-  Result := TBDEGrafikPersonenQuelle.Create(ADaten);
+  BereiteGrafikdatenVor(FDaten, AAngezeigtePerson);
 end;
 
-function NeueVorfahrenGrafikQuelle(ADaten: TDataModule2;
+function TBDEGrafikDatenQuelle.AktuellePerson: Integer;
+begin
+  Result := AktuelleGrafikperson(FDaten);
+end;
+
+function TBDEGrafikDatenQuelle.AktuelleVerwandtschaftsperson: TVerwandtschaftAnzeigePerson;
+begin
+  Result := AHNVerwandtschaftAnzeigeDaten.AktuelleVerwandtschaftsperson(FDaten);
+end;
+
+function TBDEGrafikDatenQuelle.SucheVerwandtschaftsperson(ANummer: Integer;
+  out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+begin
+  Result := AHNVerwandtschaftAnzeigeDaten.SucheVerwandtschaftsperson(FDaten, ANummer, APerson);
+end;
+
+function TBDEGrafikDatenQuelle.PersonenAnzahl: Integer;
+begin
+  Result := VerwandtschaftspersonenAnzahl(FDaten);
+end;
+
+function TBDEGrafikDatenQuelle.SindBlutsverwandt(AErste, AZweite: Integer): Boolean;
+begin
+  Result := AHNVerwandtschaftsPruefDienst.SindBlutsverwandt(FDaten, AErste, AZweite);
+end;
+
+function TBDEGrafikDatenQuelle.NeueTextQuelle: TGrafikTextQuelle;
+begin
+  Result := TBDEGrafikTextQuelle.Create(FDaten);
+end;
+
+function TBDEGrafikDatenQuelle.NeuePersonenQuelle: TGrafikPersonenQuelle;
+begin
+  Result := TBDEGrafikPersonenQuelle.Create(FDaten);
+end;
+
+function TBDEGrafikDatenQuelle.NeueVorfahrenQuelle(
   const ADatenpfad: AnsiString): TVorfahrenGrafikQuelle;
 begin
-  Result := TBDEVorfahrenGrafikQuelle.Create(ADaten, ADatenpfad);
+  Result := TBDEVorfahrenGrafikQuelle.Create(FDaten, ADatenpfad);
 end;
 
-function NeueNachfahrenGrafikQuelle(ADaten: TDataModule2;
+function TBDEGrafikDatenQuelle.NeueNachfahrenQuelle(
   const ADatenpfad: AnsiString): TNachfahrenGrafikQuelle;
 begin
-  Result := TBDENachfahrenGrafikQuelle.Create(ADaten, ADatenpfad);
+  Result := TBDENachfahrenGrafikQuelle.Create(FDaten, ADatenpfad);
 end;
 
-function NeueVorfahrenSpiegelQuelle(ADaten: TDataModule2): TVorfahrenSpiegelQuelle;
+function TBDEGrafikDatenQuelle.NeueVorfahrenSpiegelQuelle: TVorfahrenSpiegelQuelle;
 begin
-  Result := TBDEVorfahrenSpiegelQuelle.Create(ADaten);
+  Result := TBDEVorfahrenSpiegelQuelle.Create(FDaten);
 end;
 
-function NeueNachfahrenSpiegelQuelle(ADaten: TDataModule2): TNachfahrenSpiegelQuelle;
+function TBDEGrafikDatenQuelle.NeueNachfahrenSpiegelQuelle: TNachfahrenSpiegelQuelle;
 begin
-  Result := TBDENachfahrenSpiegelQuelle.Create(ADaten);
+  Result := TBDENachfahrenSpiegelQuelle.Create(FDaten);
 end;
 
 end.

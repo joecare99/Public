@@ -13,7 +13,8 @@ unit AHNVerwandtschaftsgrafik;
 interface
 
 uses
-  SysUtils, Classes, ExtCtrls, Buttons, Dialogs, StdCtrls, Forms, Controls, Graphics;
+  SysUtils, Classes, ExtCtrls, Buttons, Dialogs, StdCtrls, Forms, Controls, Graphics,
+  AHNGrafikDatenQuelle;
 
 type
   TForm13 = class(TForm)
@@ -79,12 +80,17 @@ type
     procedure btnLinksKleinClick(Sender: TObject); //00572404
   private
     FGrafikBereit: Boolean;
+    FGrafikDaten: TGrafikDatenQuelle;
+    function GrafikDaten: TGrafikDatenQuelle;
     procedure ZeigeGrafikvorschau;
     procedure ZeichneNachfahren(ACanvas: TCanvas; AVertikal: Boolean);
     procedure ZeichneVorfahren(ACanvas: TCanvas; AVertikal: Boolean);
     procedure ZeichneGrafikCanvas(ACanvas: TCanvas; AVorfahren, AVertikal: Boolean);
     procedure BereiteGrafikLayout(AVorfahren, AVertikal: Boolean);
     function ZeichneGrafik(ACanvas: TCanvas): Boolean;
+  public
+    destructor Destroy; override;
+    procedure SetzeGrafikDaten(AQuelle: TGrafikDatenQuelle);
   end;
 
 var
@@ -95,10 +101,9 @@ implementation
 uses
   AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNGrafikTextQuelle,
   AHNGrafikLayoutSitzung, AHNGrafikErmittlungSitzung,
-  AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung,
-  AHNVerwandtschaftAnzeigeDaten, AHNVerwandtschaftsRaster,
+  AHNVerwandtschaftsPruefung, AHNVerwandtschaftsRaster,
   AHNGrafikPersonenQuelle, AHNGrafikZeichnenSitzung, AHNGrafikAltzustand,
-  AHNGrafikSitzungDaten, AHNGrafikQuellenDaten,
+  AHNGrafikQuellenDaten,
   AHNVorfahrenGrafikQuelle,
   AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelQuelle,
   AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelQuelle,
@@ -113,6 +118,26 @@ uses
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
+destructor TForm13.Destroy;
+begin
+  FGrafikDaten.Free;
+  inherited Destroy;
+end;
+
+procedure TForm13.SetzeGrafikDaten(AQuelle: TGrafikDatenQuelle);
+begin
+  if FGrafikDaten = AQuelle then Exit;
+  FGrafikDaten.Free;
+  FGrafikDaten := AQuelle;
+end;
+
+function TForm13.GrafikDaten: TGrafikDatenQuelle;
+begin
+  if FGrafikDaten = nil then
+    FGrafikDaten := TBDEGrafikDatenQuelle.Create(DataModule2);
+  Result := FGrafikDaten;
+end;
+
 procedure TForm13.BereiteGrafikLayout(AVorfahren, AVertikal: Boolean);
 var
   Quelle: TGrafikTextQuelle;
@@ -122,7 +147,7 @@ begin
   Screen.Cursor := crHourGlass;
   try
     Zustand := LeseGrafikLayoutAltzustand;
-    Quelle := NeueGrafikTextQuelle(DataModule2);
+    Quelle := GrafikDaten.NeueTextQuelle;
     try
       BereiteGrafikSitzungVor(gObjTextWert13, pntGrafik.Canvas, Printer.Canvas,
         Quelle, AVorfahren, AVertikal, pntGrafik.Canvas = gObjTextWert13,
@@ -184,7 +209,7 @@ begin
       Zustand.Masse.ScrollY := scrHorizontal.Position;
     end;
     try
-      Quelle := NeueGrafikPersonenQuelle(DataModule2);
+      Quelle := GrafikDaten.NeuePersonenQuelle;
       try
         ZeichneGrafikSitzung(ACanvas, Quelle, AVorfahren, AVertikal, Vorschau,
           Zustand, ScrollGrenzen);
@@ -226,11 +251,11 @@ begin
   Screen.Cursor := crHourGlass;
   try
     Zustand := LeseGrafikErmittlungAltzustand;
-    Zustand.Layout.Zeichnen.Proband := AktuelleGrafikperson(DataModule2);
+    Zustand.Layout.Zeichnen.Proband := GrafikDaten.AktuellePerson;
     Zustand.WunschGenerationen := StrToInt(Form12.SpinEdit1.Text);
     if Zustand.Jahresfilter > 1 then
       Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;
-    Quelle := NeueNachfahrenGrafikQuelle(DataModule2, gDatenPfad);
+    Quelle := GrafikDaten.NeueNachfahrenQuelle(gDatenPfad);
     try
       try
         ErmittleNachfahrenInSitzung(pntGrafik.Canvas, Quelle, Zustand);
@@ -259,9 +284,9 @@ begin
     into an extra stack slot, which is ignored by the body. }
   Form1.pagWert1.ActivePage := Form1.tabBearbeiten;   //005729F0
   Form1.aus1.Click;                                   //005729F7-1E
-  if VerwandtschaftspersonenAnzahl(DataModule2) >= 2 then
+  if GrafikDaten.PersonenAnzahl >= 2 then
   begin
-    if SindBlutsverwandt(DataModule2, ARoot, AOther) then
+    if GrafikDaten.SindBlutsverwandt(ARoot, AOther) then
       gIntWert1326 := 1;
   end
   else
@@ -295,13 +320,13 @@ begin
     message. The final verdict is stored in gIntWert1326. }
   Form1.pagWert1.ActivePage := Form1.tabBearbeiten;   //005724C8-E2
   Form1.aus1.Click;                                    //005724E7-F6
-  Person := AktuelleVerwandtschaftsperson(DataModule2);
+  Person := GrafikDaten.AktuelleVerwandtschaftsperson;
   curNum := Person.Nummer;
   s := FormatiereVerwandtschaftsperson(Person);
   ziel := gIntWert14;
   if ziel = 0 then
     Exit;
-  if not SucheVerwandtschaftsperson(DataModule2, ziel, Person) then
+  if not GrafikDaten.SucheVerwandtschaftsperson(ziel, Person) then
   begin
     ShowMessage('Datensatz-Nummer nicht vorhanden');
     Exit;
@@ -315,7 +340,7 @@ begin
   Screen.Cursor := crHourGlass;
   try
     Proband1Click(curNum, ziel);
-    if not SucheVerwandtschaftsperson(DataModule2, ziel, Person) then Exit;
+    if not GrafikDaten.SucheVerwandtschaftsperson(ziel, Person) then Exit;
     s2 := FormatiereVerwandtschaftsperson(Person);
   finally
     Screen.Cursor := crDefault;
@@ -344,11 +369,11 @@ var
   Quelle: TVorfahrenSpiegelQuelle;
   Symmetrie: Boolean;
 begin
-  Quelle := NeueVorfahrenSpiegelQuelle(DataModule2);
+  Quelle := GrafikDaten.NeueVorfahrenSpiegelQuelle;
   Screen.Cursor := crHourGlass;
   try
     Symmetrie := ErmittleVorfahrenspiegel(Quelle, gPersonenSpiegel,
-      AktuelleGrafikperson(DataModule2), AGens, AShift);
+      GrafikDaten.AktuellePerson, AGens, AShift);
   finally
     Screen.Cursor := crDefault;
     Quelle.Free;
@@ -380,11 +405,11 @@ begin
   Screen.Cursor := crHourGlass;
   try
     Zustand := LeseGrafikErmittlungAltzustand;
-    Zustand.Layout.Zeichnen.Proband := AktuelleGrafikperson(DataModule2);
+    Zustand.Layout.Zeichnen.Proband := GrafikDaten.AktuellePerson;
     Zustand.WunschGenerationen := StrToInt(Form12.SpinEdit1.Text);
     Zustand.Verschiebung := StrToInt(Form12.SpinEdit2.Text);
     AnzeigeAktualisieren := Printer.Canvas <> gObjTextWert13;
-    Quelle := NeueVorfahrenGrafikQuelle(DataModule2, gDatenPfad);
+    Quelle := GrafikDaten.NeueVorfahrenQuelle(gDatenPfad);
     try
       try
         ErmittleVorfahrenInSitzung(Quelle, AnzeigeAktualisieren, Zustand);
@@ -441,7 +466,7 @@ begin
   gStrWert13 := 'Arial';
   FGrafikBereit := False;
   btnSymmetrie.Visible := False;
-  BereiteGrafikdatenVor(DataModule2, Form1.AngezeigtePersonNummer);
+  GrafikDaten.BereiteVor(Form1.AngezeigtePersonNummer);
   gIntWert133 := 0;
   gIntWert134 := 0;
   gGrafikSkala := 0.63; //Listing 7AE147AE/0A147AE14/3FFE](Extended)
@@ -606,10 +631,10 @@ var
 begin
   gIntWert132 := AGen;
   gChartZeilenHoehe := 80;
-  Quelle := NeueNachfahrenSpiegelQuelle(DataModule2);
+  Quelle := GrafikDaten.NeueNachfahrenSpiegelQuelle;
   try
     ErmittleNachfahrenspiegel(Quelle, gObjWert13, gStrTextWert13,
-      AktuelleGrafikperson(DataModule2), AGen, Generationen, Personen);
+      GrafikDaten.AktuellePerson, AGen, Generationen, Personen);
   finally
     Quelle.Free;
   end;

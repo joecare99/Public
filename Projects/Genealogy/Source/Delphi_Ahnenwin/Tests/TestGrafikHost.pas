@@ -26,6 +26,7 @@ type
     procedure TestMehrfacheintraegeOeffnenVorschau;
     procedure TestQuellenlisteOeffnetVorschau;
     procedure TestSicherungEnthaeltVerborgenePersonenfelder;
+    procedure TestGrafikdatenquelleKannEingesetztWerden;
   end;
 
 implementation
@@ -33,12 +34,64 @@ implementation
 uses
   Windows, Classes, SysUtils, Dialogs, StdCtrls, ExtCtrls, AHNDatenmodul, AHNHauptfenster, AHNGlobals,
   AHNBearbeiten, AHNBrowserOstern, AHNFamilienblattParameter, AHNFokoVergleichParameter,
-  AHNDruckvorschau, AHNSicherung, GoldenKontext, AHNHelpers, AHNGrafikSitzungDaten;
+  AHNDruckvorschau, AHNSicherung, GoldenKontext, AHNHelpers, AHNGrafikSitzungDaten,
+  AHNVerwandtschaftsgrafik, AHNGrafikQuellenDaten, AHNVorfahrenSpiegelQuelle;
 
 type
   TTestSpeicherDialog = class(TSaveDialog)
     function Execute(ParentWnd: HWND): Boolean; override;
   end;
+  TTestGrafikDatenQuelle = class(TBDEGrafikDatenQuelle)
+  public
+    PersonAbgefragt, QuelleAbgefragt: Boolean;
+    Freigaben: PInteger;
+    destructor Destroy; override;
+    function AktuellePerson: Integer; override;
+    function NeueVorfahrenSpiegelQuelle: TVorfahrenSpiegelQuelle; override;
+  end;
+
+destructor TTestGrafikDatenQuelle.Destroy;
+begin
+  Inc(Freigaben^);
+  inherited Destroy;
+end;
+
+function TTestGrafikDatenQuelle.AktuellePerson: Integer;
+begin
+  PersonAbgefragt := True;
+  Result := 7;
+end;
+
+function TTestGrafikDatenQuelle.NeueVorfahrenSpiegelQuelle: TVorfahrenSpiegelQuelle;
+begin
+  QuelleAbgefragt := True;
+  Result := nil;
+end;
+
+procedure TGrafikHostTests.TestGrafikdatenquelleKannEingesetztWerden;
+var
+  Quelle: TTestGrafikDatenQuelle;
+  Freigaben: Integer;
+begin
+  Freigaben := 0;
+  Quelle := TTestGrafikDatenQuelle.Create(nil);
+  Quelle.Freigaben := @Freigaben;
+  Form13.SetzeGrafikDaten(Quelle);
+  try
+    try
+      Form13.Vorf_erm1(-1, 0);
+      Fail('Ungueltige Generationenzahl muss abgewiesen werden');
+    except
+      on E: Exception do
+        CheckEquals('Ungueltige Generationenzahl fuer den Vorfahrenspiegel.', E.Message);
+    end;
+    Check(Quelle.QuelleAbgefragt);
+    Check(Quelle.PersonAbgefragt);
+  finally
+    Form13.SetzeGrafikDaten(nil);
+  end;
+  CheckEquals(1, Freigaben);
+end;
 
 function TTestSpeicherDialog.Execute(ParentWnd: HWND): Boolean;
 begin
