@@ -14,7 +14,8 @@ uses
   AHNVorfahrenGrafikModell, AHNNachfahrenGrafikQuelle, AHNNachfahrenGrafikModell,
   AHNVorfahrenSpiegelQuelle, AHNVorfahrenSpiegelModell,
   AHNNachfahrenSpiegelQuelle, AHNNachfahrenSpiegelModell,
-  AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, AHNGrafikErmittlungDienst;
+  AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, AHNGrafikErmittlungDienst,
+  AHNGrafikZeichnenSitzung;
 
 type
   TTestNachfahrenSpiegelQuelle = class(TNachfahrenSpiegelQuelle)
@@ -175,6 +176,7 @@ type
     procedure TestNachfahrenPersonZeichnen;
     procedure TestNachfahrenPersonFoto;
     procedure TestNachfahrenGrafikEngine;
+    procedure TestGrafikZeichnenSitzung;
     procedure TestVorfahrenPersonenZeichnen;
     procedure TestVorfahrenGrafikEngine;
     procedure TestVorfahrenTextVorbereitung;
@@ -1197,6 +1199,73 @@ begin
     CheckEquals('DS: 10 ID: A', string(GrafikNachfahrenKennung(10, 'A', True, True)));
     CheckEquals('ID: A', string(GrafikNachfahrenKennung(10, 'A', False, True)));
     CheckEquals('DS: 10', string(GrafikNachfahrenKennung(10, '', True, True)));
+  finally
+    PAnsiString(PAnsiChar(Original) + 408 + 72)^ := '';
+    PAnsiString(PAnsiChar(Ziel) + 408 + 72)^ := '';
+    Bild.Free;
+    Quelle.Positionen.Free;
+    Quelle.Free;
+    Dispose(Ziel);
+    Dispose(Original);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestGrafikZeichnenSitzung;
+var
+  Original, Ziel: PChartRows;
+  Quelle: TTestGrafikPersonenQuelle;
+  Bild: TBitmap;
+  Zustand: TGrafikZeichnenZustand;
+  Grenzen: TGrafikScrollGrenzen;
+  Modus: Integer;
+begin
+  New(Original);
+  New(Ziel);
+  FillChar(Original^, SizeOf(Original^), 0);
+  FillChar(Ziel^, SizeOf(Ziel^), 0);
+  Quelle := TTestGrafikPersonenQuelle.Create;
+  Quelle.Positionen := TStringList.Create;
+  Bild := TBitmap.Create;
+  try
+    Bild.Width := 300;
+    Bild.Height := 200;
+    FillChar(Zustand, SizeOf(Zustand), 0);
+    Zustand.RasterA := Original;
+    Zustand.RasterB := Ziel;
+    Zustand.Masse.BoxBreite := 80;
+    Zustand.Masse.Textzeilen := 2;
+    Zustand.Masse.Zeilenhoehe := 10;
+    Zustand.Masse.AbstandX := 20;
+    Zustand.Masse.AbstandY := 20;
+    Zustand.Masse.RandX := 10;
+    Zustand.Masse.RandY := 10;
+    Zustand.GrafikSkala := 1;
+    Zustand.Skala := 1;
+    Zustand.Proband := 7;
+    Zustand.Generationen := 2;
+    Zustand.Anzahl := 3;
+    Original^[1][0] := 1;
+    Original^[1][1] := 1;
+    Original^[1][2] := 1;
+    Original^[1][3] := 10;
+    Original^[1][5] := 1;
+    Original^[2][2] := 1;
+    PAnsiString(PAnsiChar(Original) + 408 + 72)^ := 'Muster';
+    for Modus := 0 to 3 do
+    begin
+      Quelle.Positionen.Clear;
+      ZeichneGrafikSitzung(Bild.Canvas, Quelle, Modus < 2,
+        Odd(Modus), True, Zustand, Grenzen);
+      if Modus < 2 then
+        CheckEquals('7,10,0', StringReplace(Trim(Quelle.Positionen.Text),
+          #13#10, ',', [rfReplaceAll]))
+      else
+        CheckEquals('10,0,10,10', StringReplace(Trim(Quelle.Positionen.Text),
+          #13#10, ',', [rfReplaceAll]));
+      if Modus = 0 then CheckEquals(210, Grenzen.X)
+      else CheckEquals((Zustand.MaxX + 1) * 100 + 10, Grenzen.X);
+      CheckEquals(Zustand.MaxY * 50 + 10, Grenzen.Y);
+    end;
   finally
     PAnsiString(PAnsiChar(Original) + 408 + 72)^ := '';
     PAnsiString(PAnsiChar(Ziel) + 408 + 72)^ := '';

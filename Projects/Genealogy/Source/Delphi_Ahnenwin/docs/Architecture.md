@@ -58,6 +58,14 @@ fuer alle vier Grafikmodi mit expliziten Datenquellen, Rastern und Optionen.
 Die vier bisherigen Formularmethoden delegieren an diesen Dienst.
 Vorschau, Metadatei und JPEG verwenden denselben formularseitigen
 Zeichen-Dispatcher; die Vorfahrenrichtungen teilen einen Canvas-Adapter.
+`AHNGrafikZeichnenSitzung` verbindet die vier Zeichnungsvarianten mit einer
+injizierten Personenquelle und einem expliziten Zustandsrecord. Die sichtbare
+Kompatibilitaetsgrenze `AHNGrafikAltzustand` bildet dazu die historischen
+globalen Werte und Raster ab und schreibt die Zeichenergebnisse zurueck;
+der Sitzungsdienst selbst verwendet weder globale Werte noch ein Formular.
+`AHNGrafikQuellenDaten` erzeugt die konkreten BDE-Quellen hinter deren
+abstrakten Schnittstellen. Die weitere Layout- und Ermittlungsuebergabe im
+Formular verwendet vorerst weiterhin den historischen Globalzustand.
 Die Kopie und Skalierung einzelner Nachfahren-Rasterzeilen erfolgt mit
 expliziten Massen in `Models\AHNVerwandtschaftsRaster.pas`; dort werden auch
 Vorfahren-Rasterzeilen fuer beide Ausrichtungen vorbereitet.

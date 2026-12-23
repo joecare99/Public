@@ -82,6 +82,7 @@ type
     procedure ZeigeGrafikvorschau;
     procedure ZeichneNachfahren(ACanvas: TCanvas; AVertikal: Boolean);
     procedure ZeichneVorfahren(ACanvas: TCanvas; AVertikal: Boolean);
+    procedure ZeichneGrafikCanvas(ACanvas: TCanvas; AVorfahren, AVertikal: Boolean);
     procedure BereiteGrafikCanvasVor(AVorfahren, AVertikal: Boolean);
     procedure BereiteGrafikLayout(AVorfahren, AVertikal: Boolean);
     function ZeichneGrafik(ACanvas: TCanvas): Boolean;
@@ -93,15 +94,16 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNVerwandtschaftsTextDienst,
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNGrafikTextQuelle,
   AHNGrafikLayoutVorbereitung, AHNGrafikErmittlungDienst,
   AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung,
   AHNVerwandtschaftAnzeigeDaten, AHNVerwandtschaftsRaster,
-  AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten,
-  AHNGrafikSitzungDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten,
-  AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten,
-  AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten,
-  AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten,
+  AHNGrafikPersonenQuelle, AHNGrafikZeichnenSitzung, AHNGrafikAltzustand,
+  AHNGrafikSitzungDaten, AHNGrafikQuellenDaten,
+  AHNVorfahrenGrafikModell, AHNVorfahrenGrafikQuelle,
+  AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelQuelle,
+  AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelQuelle,
+  AHNNachfahrenGrafikModell, AHNNachfahrenGrafikQuelle,
   AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst,
   Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
@@ -144,7 +146,7 @@ end;
 
 procedure TForm13.BereiteGrafikLayout(AVorfahren, AVertikal: Boolean);
 var
-  Quelle: TBDEGrafikTextQuelle;
+  Quelle: TGrafikTextQuelle;
   Optionen: TGrafikLayoutOptionen;
   Schritt: Integer;
 begin
@@ -164,7 +166,7 @@ begin
     Optionen.Generationen := gIntWert139;
     Optionen.Anzahl := gIntWert1315;
     Optionen.Zeilenhoehe := gIntWert135;
-    Quelle := TBDEGrafikTextQuelle.Create(DataModule2);
+    Quelle := NeueGrafikTextQuelle(DataModule2);
     try
       if AVorfahren then
       begin
@@ -207,48 +209,43 @@ begin
 end;
 
 procedure TForm13.ZeichneNachfahren(ACanvas: TCanvas; AVertikal: Boolean);
+begin
+  ZeichneGrafikCanvas(ACanvas, False, AVertikal);
+end;
+
+procedure TForm13.ZeichneGrafikCanvas(ACanvas: TCanvas;
+  AVorfahren, AVertikal: Boolean);
 var
-  Optionen: TNachfahrenZeichenOptionen;
-  Quelle: TBDEGrafikPersonenQuelle;
+  Quelle: TGrafikPersonenQuelle;
+  Zustand: TGrafikZeichnenZustand;
   ScrollGrenzen: TGrafikScrollGrenzen;
+  Vorschau: Boolean;
 begin
   Screen.Cursor := crHourGlass;
   try
+    Zustand := LeseGrafikZeichnenAltzustand;
+    Vorschau := pntGrafik.Canvas = ACanvas;
     pntGrafik.Canvas.Brush.Color := clWhite;
-    pntGrafik.Canvas.FillRect(Rect(0, 0, pntGrafik.Width, pntGrafik.Height));
-    gIntWert1319 := 0;
-    gIntWert1320 := 0;
-    if pntGrafik.Canvas = ACanvas then
+    if not AVorfahren or AVertikal or Vorschau then
+      pntGrafik.Canvas.FillRect(Rect(0, 0, pntGrafik.Width, pntGrafik.Height));
+    Zustand.Masse.ScrollX := 0;
+    Zustand.Masse.ScrollY := 0;
+    if Vorschau then
     begin
-      gIntWert1319 := scrVertikal.Position;
-      gIntWert1320 := scrHorizontal.Position;
+      Zustand.Masse.ScrollX := scrVertikal.Position;
+      Zustand.Masse.ScrollY := scrHorizontal.Position;
     end;
-    Optionen.RasterMasse.BoxBreite := gIntWert1311;
-    Optionen.RasterMasse.Textzeilen := gIntWert1322;
-    Optionen.RasterMasse.Zeilenhoehe := gIntWert135;
-    Optionen.RasterMasse.AbstandX := gChartXAbstand;
-    Optionen.RasterMasse.AbstandY := gChartYAbstand;
-    Optionen.RasterMasse.Einzug := gIntWert1316;
-    Optionen.RasterMasse.RandX := gIntWert1314;
-    Optionen.RasterMasse.RandY := gIntWert1313;
-    Optionen.RasterMasse.ScrollX := gIntWert1319;
-    Optionen.RasterMasse.ScrollY := gIntWert1320;
-    Optionen.GrafikSkala := gGrafikSkala;
-    Optionen.Skala := gNumWert132;
-    Optionen.Anzahl := gIntWert1315;
-    Optionen.MitNummer := gIntWert122 = 1;
-    Optionen.MitID := gIntWert123 = 1;
-    Optionen.MitBild := gSuchZaehler = 1;
-    Optionen.Vertikal := AVertikal;
-    Quelle := TBDEGrafikPersonenQuelle.Create(DataModule2);
     try
-      ZeichneNachfahrenGrafik(ACanvas, gChartRasterA, gChartRasterB, Quelle,
-        Optionen, gIntWert137, gIntWert136, gIntWert138);
+      Quelle := NeueGrafikPersonenQuelle(DataModule2);
+      try
+        ZeichneGrafikSitzung(ACanvas, Quelle, AVorfahren, AVertikal, Vorschau,
+          Zustand, ScrollGrenzen);
+      finally
+        Quelle.Free;
+      end;
     finally
-      Quelle.Free;
+      SchreibeGrafikZeichnenAltzustand(Zustand);
     end;
-    ScrollGrenzen := BerechneGrafikScrollGrenzen(Optionen.RasterMasse,
-      gIntWert136 + 1, gIntWert138);
     scrVertikal.Max := ScrollGrenzen.X;
     scrHorizontal.Max := ScrollGrenzen.Y;
   finally
@@ -275,7 +272,7 @@ end;
 
 procedure TForm13.Nach_erm;
 var
-  Quelle: TBDENachfahrenGrafikQuelle;
+  Quelle: TNachfahrenGrafikQuelle;
   Optionen: TNachfahrenGrafikOptionen;
   Ergebnis: TNachfahrenSitzungErgebnis;
 
@@ -294,7 +291,7 @@ begin
   gIntWert132 := StrToInt(Form12.SpinEdit1.Text);                  //0056AB34-51
   if gJahresFilter > 1 then                                         //0056AB56-5E
     Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;                                    //0056ABC0-D2
-  Quelle := TBDENachfahrenGrafikQuelle.Create(DataModule2, gDatenPfad);
+  Quelle := NeueNachfahrenGrafikQuelle(DataModule2, gDatenPfad);
   try
   Optionen.Generationen := gIntWert132;
   Optionen.Modus := gModus;
@@ -415,10 +412,10 @@ end;
 
 procedure TForm13.Vorf_erm1(AGens, AShift: Integer);
 var
-  Quelle: TBDEVorfahrenSpiegelQuelle;
+  Quelle: TVorfahrenSpiegelQuelle;
   Symmetrie: Boolean;
 begin
-  Quelle := TBDEVorfahrenSpiegelQuelle.Create(DataModule2);
+  Quelle := NeueVorfahrenSpiegelQuelle(DataModule2);
   Screen.Cursor := crHourGlass;
   try
     Symmetrie := ErmittleVorfahrenspiegel(Quelle, gPersonenSpiegel,
@@ -447,7 +444,7 @@ end;
 
 procedure TForm13.Vorf_erm;
 var
-  Quelle: TBDEVorfahrenGrafikQuelle;
+  Quelle: TVorfahrenGrafikQuelle;
   Optionen: TVorfahrenGrafikOptionen;
   Ergebnis: TVorfahrenSitzungErgebnis;
 begin
@@ -479,7 +476,7 @@ begin
   Optionen.Verschiebung := gNumWert13;
   Optionen.Modus := gModus;
   Optionen.MitBild := gSuchZaehler = 1;
-  Quelle := TBDEVorfahrenGrafikQuelle.Create(DataModule2, gDatenPfad);
+  Quelle := NeueVorfahrenGrafikQuelle(DataModule2, gDatenPfad);
   try
     ErmittleVorfahrenSitzung(gChartRasterA, gChartRasterB, gObjWert133,
       Quelle, Optionen, Printer.Canvas <> gObjTextWert13, gIntWert139, Ergebnis);
@@ -678,59 +675,8 @@ begin
 end;
 
 procedure TForm13.ZeichneVorfahren(ACanvas: TCanvas; AVertikal: Boolean);
-var
-  Optionen: TVorfahrenZeichenOptionen;
-  Quelle: TBDEGrafikPersonenQuelle;
-  ScrollGrenzen: TGrafikScrollGrenzen;
-  Spalten: Integer;
 begin
-  Screen.Cursor := crHourGlass;
-  try
-    gIntWert1319 := 0;
-    gIntWert1320 := 0;
-    if ACanvas = pntGrafik.Canvas then
-    begin
-      gIntWert1319 := scrVertikal.Position;
-      gIntWert1320 := scrHorizontal.Position;
-    end;
-    pntGrafik.Canvas.Brush.Color := clWhite;
-    if AVertikal or (ACanvas = pntGrafik.Canvas) then
-      pntGrafik.Canvas.FillRect(Rect(0, 0, pntGrafik.Width, pntGrafik.Height));
-    Optionen.Personen.RasterMasse.BoxBreite := gIntWert1311;
-    Optionen.Personen.RasterMasse.Textzeilen := gIntWert1322;
-    Optionen.Personen.RasterMasse.Zeilenhoehe := gIntWert135;
-    Optionen.Personen.RasterMasse.AbstandX := gChartXAbstand;
-    Optionen.Personen.RasterMasse.AbstandY := gChartYAbstand;
-    Optionen.Personen.RasterMasse.Einzug := gIntWert1316;
-    Optionen.Personen.RasterMasse.RandX := gIntWert1314;
-    Optionen.Personen.RasterMasse.RandY := gIntWert1313;
-    Optionen.Personen.RasterMasse.ScrollX := gIntWert1319;
-    Optionen.Personen.RasterMasse.ScrollY := gIntWert1320;
-    Optionen.Personen.GrafikSkala := gGrafikSkala;
-    Optionen.Personen.Skala := gNumWert132;
-    Optionen.Personen.MitKekule := gIntWert12 = 1;
-    Optionen.Personen.MitNummer := gIntWert122 = 1;
-    Optionen.Personen.MitID := gIntWert123 = 1;
-    Optionen.Personen.MitBild := gSuchZaehler = 1;
-    Optionen.Personen.Vertikal := AVertikal;
-    Optionen.Proband := gIntReserve133;
-    Optionen.Generationen := gIntWert139;
-    Optionen.Vorschau := ACanvas = pntGrafik.Canvas;
-    Quelle := TBDEGrafikPersonenQuelle.Create(DataModule2);
-    try
-      ZeichneVorfahrenGrafik(ACanvas, gChartRasterA, gChartRasterB, Quelle,
-        Optionen, gIntWert136, gIntWert138);
-    finally
-      Quelle.Free;
-    end;
-    if AVertikal then Spalten := gIntWert136 + 1 else Spalten := gIntWert139;
-    ScrollGrenzen := BerechneGrafikScrollGrenzen(Optionen.Personen.RasterMasse,
-      Spalten, gIntWert138);
-    scrVertikal.Max := ScrollGrenzen.X;
-    scrHorizontal.Max := ScrollGrenzen.Y;
-  finally
-    Screen.Cursor := crDefault;
-  end;
+  ZeichneGrafikCanvas(ACanvas, True, AVertikal);
 end;
 
 procedure TForm13.vz1(AValue: TCanvas);
@@ -750,12 +696,12 @@ end;
 
 procedure TForm13.nachf_neu(AGen: Integer);
 var
-  Quelle: TBDENachfahrenSpiegelQuelle;
+  Quelle: TNachfahrenSpiegelQuelle;
   Generationen, Personen: Integer;
 begin
   gIntWert132 := AGen;
   gChartZeilenHoehe := 80;
-  Quelle := TBDENachfahrenSpiegelQuelle.Create(DataModule2);
+  Quelle := NeueNachfahrenSpiegelQuelle(DataModule2);
   try
     ErmittleNachfahrenspiegel(Quelle, gObjWert13, gStrTextWert13,
       AktuelleGrafikperson(DataModule2), AGen, Generationen, Personen);
