@@ -319,7 +319,7 @@ procedure TForm13.Nach_erm;
 var
   startNr, zeilenIndex, zaehler, blockIndex, personenNummer, personIndex, startIndex: Integer;
   spaltenWert, colx, ardy, rowMark, hauptZeile: Integer;
-  chain, nextChain, markers: AnsiString;
+  chain, nextChain: AnsiString;
   textHilf, textHilf2: AnsiString;
 
 begin
@@ -328,9 +328,7 @@ begin
     dword layout of grid A is reached via ChartAFlat/SetChartAFlat,
     the in-row ShortStrings via ChartAShort(zeilenIndex, 152/193/322/...)
     and the AnsiString aux slots via ChartAAnsi/ChartSlotAnsi.
-    The assembly dumps 48 zero dwords onto the stack; all locals
-    therefore start with '' / nil (markers, chain, nextChain). }
-  markers := '';
+    The assembly dumps 48 zero dwords onto the stack. }
   chain := '';
   nextChain := '';
 
@@ -411,145 +409,6 @@ begin
   gIntWert1314 := Round(gGrafikSkala * 20);                        //0056AD22-33
   gChartXAbstand := Round(gGrafikSkala * 20);                        //0056AD38-49
   gChartYAbstand := Round(gGrafikSkala * 30);                        //0056AD4E-5F
-  gIntWert1310 := 1;                                                //0056AD6C
-  DataModule2.tblPersonen7.IndexName := '';                               //0056AD76-80
-  DataModule2.tblPersonen7.FindKey([startNr]);                            //0056AD85-9C
-  FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, chain);          //0056ADA1-B1
-
-  { Phase 1 (0056ADB6-B47B): BFS over marriage chunks, collects the
-    marked numbers that will be filled in phase 2 into nextChain. }
-  while gIntWert1310 <= gIntWert132 do                            //0056ADB6-C1
-  begin
-    zaehler := Length(chain) div 6;                                      //0056ADC7-DD
-    if zaehler > 0 then                                                  //0056ADD9
-    begin
-      blockIndex := 1;                                                 //0056ADE2
-      while zaehler > 0 do                                               //0056B44E-51
-      begin
-        personenNummer := StrToInt(Copy(chain, 6 * (blockIndex - 1) + 1, 6));    //0056ADE9-E0E
-        FormatiereGrafikNummer(personenNummer, textHilf);                                    //0056AE11-17
-        textHilf := textHilf + '*';                                          //0056AE1C-24
-        if Pos(textHilf, markers) = 0 then                               //0056AE29-36
-        begin
-          FormatiereGrafikNummer(personenNummer, textHilf2);                                 //0056AE3B-41
-          markers := markers + textHilf2 + '*';                          //0056AE3E-56
-        end;
-        DataModule2.tblEhen4.IndexName := 'num';                      //0056AE5B-68
-        if DataModule2.tblEhen4.FindKey([personenNummer]) then                  //0056AE6D-8B
-        begin
-          while (not DataModule2.tblEhen4.Eof) and                    //0056BE03-12
-                (DataModule2.tblEhen4Nummer.AsInteger = personenNummer) do      //0056BE05-15
-          begin
-            FormatiereGrafikNummer(DataModule2.tblEhen4Epnum.AsInteger, textHilf);  //0056AE96-A9
-            chain := chain + textHilf;                                   //0056AEAE-B7
-            FormatiereGrafikNummer(DataModule2.tblEhen4Epnum.AsInteger, textHilf);  //0056AEBC-F
-            textHilf := textHilf + '*';                                      //0056AED4-DF
-            if Pos(textHilf, markers) = 0 then                           //0056AEE4-F4
-            begin
-              FormatiereGrafikNummer(DataModule2.tblEhen4Epnum.AsInteger, textHilf2); //0056AEF6-F0C
-              markers := markers + textHilf2 + '*';                      //0056AEF9-24
-            end;
-            DataModule2.tblPersonen7.IndexName := '';                       //0056AF3C-46
-            DataModule2.tblPersonen7.FindKey([DataModule2.tblEhen4Epnum.AsInteger]); //0056AF4B-6C
-            // 0056AF7E: v1A0 GotoBookmark = bare ret (no-op)
-            if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) = 'M' then //0056AF97-C6
-            begin
-              DataModule2.tblPersonen7.IndexName := 'vat';                  //0056AFD9
-              if DataModule2.tblPersonen7.FindKey([personenNummer]) then              //0056AFE3
-                while (not DataModule2.tblPersonen7.Eof) and                //0056B19F-AE
-                      (DataModule2.tblPersonen7Vater.AsInteger = personenNummer) do   //0056B1B0-C0
-                begin
-                  rowMark := DataModule2.tblPersonen7Mutter.AsInteger;      //0056B00C-19
-                  if rowMark = DataModule2.tblEhen4Epnum.AsInteger then //0056B01B-2A
-                  begin
-                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B030-43
-                    nextChain := nextChain + textHilf;                     //0056B048-51
-                    if gIntWert1310 < gIntWert132 then              //0056B056-61
-                    begin
-                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B067-7A
-                      textHilf := textHilf + '*';                              //0056B07F-8A
-                      if Pos(textHilf, markers) = 0 then                   //0056B08F-9F
-                      begin
-                        FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B0A5-B5
-                        markers := markers + textHilf2 + '*';              //0056B0A8-D3
-                      end;
-                    end;
-                  end
-                  else if rowMark = 0 then                             //0056B0DD-EC
-                  begin
-                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B0F2-FC
-                    nextChain := nextChain + textHilf;                     //0056B10A-13
-                    if gIntWert1310 < gIntWert132 then              //0056B118-23
-                    begin
-                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B125-2F
-                      textHilf := textHilf + '*';                              //0056B13D-43
-                      if Pos(textHilf, markers) = 0 then                   //0056B14D-5D
-                      begin
-                        FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B15F-6F
-                        markers := markers + textHilf2 + '*';              //0056B162-8D
-                      end;
-                    end;
-                  end;
-                  DataModule2.tblPersonen7.Next;                            //0056B192
-                end;
-            end
-            else if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) = 'W' then //0056B1C6-F5
-            begin
-              DataModule2.tblPersonen7.IndexName := 'mut';                  //0056B200
-              if DataModule2.tblPersonen7.FindKey([personenNummer]) then              //0056B212
-                while (not DataModule2.tblPersonen7.Eof) and                //0056B3C1-DD
-                      (DataModule2.tblPersonen7Mutter.AsInteger = personenNummer) do  //0056B3DF-94
-                begin
-                  rowMark := DataModule2.tblPersonen7Vater.AsInteger;       //0056B23B-45
-                  if rowMark = DataModule2.tblEhen4Epnum.AsInteger then //0056B248-59
-                  begin
-                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B25F-6C
-                    nextChain := nextChain + textHilf;                     //0056B277-80
-                    if gIntWert1310 < gIntWert132 then              //0056B285-90
-                    begin
-                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B296-A3
-                      textHilf := textHilf + '*';                              //0056B2AE-B9
-                      if Pos(textHilf, markers) = 0 then                   //0056B2BE-CE
-                      begin
-                        FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B2D4-E4
-                        markers := markers + textHilf2 + '*';              //0056B2D7-FA
-                      end;
-                    end;
-                  end
-                  else if rowMark = 0 then                             //0056B30C-1B
-                  begin
-                    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B321-2E
-                    nextChain := nextChain + textHilf;                     //0056B339-42
-                    if gIntWert1310 < gIntWert132 then              //0056B347-52
-                    begin
-                      FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf); //0056B354-5E
-                      textHilf := textHilf + '*';                              //0056B361-72
-                      if Pos(textHilf, markers) = 0 then                   //0056B37C-8C
-                      begin
-                        FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, textHilf2); //0056B38E-9E
-                        markers := markers + textHilf2 + '*';              //0056B391-B8
-                      end;
-                    end;
-                  end;
-                  DataModule2.tblPersonen7.Next;                            //0056B3C1
-                end;
-            end;
-            DataModule2.tblPersonen7.IndexName := '';                       //0056B3F5-FF
-            // 0056B40F: v1A0 GotoBookmark(marke) = no-op
-            DataModule2.tblEhen4.Next;                                  //0056B417-1F
-          end;  // while Table18
-        end;    // FindKey([personenNummer])
-        if gIntWert1310 < gIntWert132 then
-          ErgaenzeDirekteGrafikkinder(DataModule2, personenNummer, nextChain);
-        Inc(blockIndex);                                               //0056B44B
-        Dec(zaehler);                                                    //0056B44E
-      end;
-    end;
-    chain := nextChain;                                              //0056B457-5D
-    nextChain := '';                                                 //0056B462-65
-    Inc(gIntWert1310);                                              //0056B46A
-  end;                                                               //0056B470-7B
-
   { Phase 2 (0056B481-BE58): breadth fill of grid A row zeilenIndex: person
     rows then one marriage row per spouse of personenNummer. }
   zeilenIndex := 1;                                                          //0056B481
