@@ -15,7 +15,7 @@ uses
   AHNVorfahrenSpiegelQuelle, AHNVorfahrenSpiegelModell,
   AHNNachfahrenSpiegelQuelle, AHNNachfahrenSpiegelModell,
   AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, AHNGrafikErmittlungDienst,
-  AHNGrafikZeichnenSitzung;
+  AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung;
 
 type
   TTestNachfahrenSpiegelQuelle = class(TNachfahrenSpiegelQuelle)
@@ -177,6 +177,7 @@ type
     procedure TestNachfahrenPersonFoto;
     procedure TestNachfahrenGrafikEngine;
     procedure TestGrafikZeichnenSitzung;
+    procedure TestGrafikLayoutSitzung;
     procedure TestVorfahrenPersonenZeichnen;
     procedure TestVorfahrenGrafikEngine;
     procedure TestVorfahrenTextVorbereitung;
@@ -1274,6 +1275,71 @@ begin
     Quelle.Free;
     Dispose(Ziel);
     Dispose(Original);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestGrafikLayoutSitzung;
+var
+  Raster: PChartRows;
+  Koordinaten: PGrafikVorfahrenKoordinaten;
+  Slots: TGrafikTextSlots;
+  Quelle: TTestGrafikTextQuelle;
+  Vorschau, Ausgabe, Druck: TBitmap;
+  Zustand: TGrafikLayoutZustand;
+  I, VorherigeBreite: Integer;
+begin
+  New(Raster);
+  New(Koordinaten);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  FillChar(Koordinaten^, SizeOf(Koordinaten^), 0);
+  FillChar(Zustand, SizeOf(Zustand), 0);
+  Quelle := TTestGrafikTextQuelle.Create;
+  Quelle.Aufrufe := TStringList.Create;
+  Vorschau := TBitmap.Create;
+  Ausgabe := TBitmap.Create;
+  Druck := TBitmap.Create;
+  try
+    Zustand.Zeichnen.RasterA := Raster;
+    Zustand.Zeichnen.GrafikSkala := 1;
+    Zustand.Zeichnen.Generationen := 2;
+    Zustand.Zeichnen.Anzahl := 2;
+    Zustand.VorfahrenKoordinaten := Koordinaten;
+    Zustand.TextSlots := @Slots;
+    Zustand.Modus := 'Vorgr';
+    Zustand.Schrift := 'Arial';
+    Zustand.Religion := True;
+    Zustand.Hausname := True;
+    Zustand.Zusatzbreite := 20;
+    Raster^[1][2] := 1;
+    Raster^[1][3] := 10;
+    Raster^[1][5] := 1;
+    Koordinaten^[2] := 1;
+    VorherigeBreite := gIntWert1311;
+    BereiteGrafikSitzungVor(Vorschau.Canvas, Vorschau.Canvas, Druck.Canvas,
+      Quelle, True, True, True, 23, 31, Zustand);
+    CheckEquals('10:0:Vorgr:101', Trim(Quelle.Aufrufe.Text));
+    CheckEquals(23, Zustand.Zeichnen.Masse.ScrollX);
+    CheckEquals(31, Zustand.Zeichnen.Masse.ScrollY);
+    CheckEquals('', string(PAnsiString(PAnsiChar(Raster) + 408 + 72 + 14 * 4)^));
+    CheckEquals(VorherigeBreite, gIntWert1311);
+    Quelle.Aufrufe.Clear;
+    BereiteGrafikSitzungVor(Ausgabe.Canvas, Vorschau.Canvas, Druck.Canvas,
+      Quelle, True, False, False, 23, 31, Zustand);
+    CheckEquals('10:0:Vorgr:101', Trim(Quelle.Aufrufe.Text));
+    CheckEquals(0, Zustand.Zeichnen.Masse.ScrollX);
+    CheckEquals(0, Zustand.Zeichnen.Masse.ScrollY);
+    CheckEquals('Z14', string(PAnsiString(PAnsiChar(Raster) + 408 + 72 + 14 * 4)^));
+    CheckEquals(VorherigeBreite, gIntWert1311);
+  finally
+    for I := 0 to 19 do
+      PAnsiString(PAnsiChar(Raster) + 408 + 72 + 4 * I)^ := '';
+    Druck.Free;
+    Ausgabe.Free;
+    Vorschau.Free;
+    Quelle.Aufrufe.Free;
+    Quelle.Free;
+    Dispose(Koordinaten);
+    Dispose(Raster);
   end;
 end;
 

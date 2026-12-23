@@ -83,7 +83,6 @@ type
     procedure ZeichneNachfahren(ACanvas: TCanvas; AVertikal: Boolean);
     procedure ZeichneVorfahren(ACanvas: TCanvas; AVertikal: Boolean);
     procedure ZeichneGrafikCanvas(ACanvas: TCanvas; AVorfahren, AVertikal: Boolean);
-    procedure BereiteGrafikCanvasVor(AVorfahren, AVertikal: Boolean);
     procedure BereiteGrafikLayout(AVorfahren, AVertikal: Boolean);
     function ZeichneGrafik(ACanvas: TCanvas): Boolean;
   end;
@@ -95,7 +94,7 @@ implementation
 
 uses
   AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNGrafikTextQuelle,
-  AHNGrafikLayoutVorbereitung, AHNGrafikErmittlungDienst,
+  AHNGrafikLayoutSitzung, AHNGrafikErmittlungDienst,
   AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung,
   AHNVerwandtschaftAnzeigeDaten, AHNVerwandtschaftsRaster,
   AHNGrafikPersonenQuelle, AHNGrafikZeichnenSitzung, AHNGrafikAltzustand,
@@ -104,7 +103,7 @@ uses
   AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelQuelle,
   AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelQuelle,
   AHNNachfahrenGrafikModell, AHNNachfahrenGrafikQuelle,
-  AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst,
+  AHNGrafikVorbereitungModell,
   Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
@@ -114,73 +113,22 @@ uses
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
-procedure TForm13.BereiteGrafikCanvasVor(AVorfahren, AVertikal: Boolean);
-var
-  Optionen: TGrafikVorbereitungOptionen;
-  Masse: TGrafikVorbereitungMasse;
-begin
-  Optionen.Skala := gGrafikSkala;
-  Optionen.Zusatzbreite := gIntWert1312;
-  Optionen.Vorfahren := AVorfahren;
-  Optionen.Vertikal := AVertikal;
-  Optionen.Vorschau := pntGrafik.Canvas = gObjTextWert13;
-  Optionen.MitBild := gSuchZaehler = 1;
-  gIntWert1319 := 0;
-  gIntWert1320 := 0;
-  if Optionen.Vorschau then
-  begin
-    gIntWert1319 := scrVertikal.Position;
-    gIntWert1320 := scrHorizontal.Position;
-  end;
-  gIntWert1316 := 0;
-  gIntWert1322 := 0;
-  BereiteGrafikCanvas(gObjTextWert13, pntGrafik.Canvas, Printer.Canvas,
-    Optionen, Masse, gIntWert135);
-  gIntWert1313 := Masse.SchrittX;
-  gIntWert1314 := Masse.SchrittY;
-  gChartXAbstand := Masse.AbstandX;
-  gChartYAbstand := Masse.AbstandY;
-  gIntWert1311 := Masse.Kastenbreite;
-  gNumWert132 := Masse.Faktor;
-end;
-
 procedure TForm13.BereiteGrafikLayout(AVorfahren, AVertikal: Boolean);
 var
   Quelle: TGrafikTextQuelle;
-  Optionen: TGrafikLayoutOptionen;
+  Zustand: TGrafikLayoutZustand;
   Schritt: Integer;
 begin
   Screen.Cursor := crHourGlass;
   try
-    BereiteGrafikCanvasVor(AVorfahren, AVertikal);
-    Optionen.Text.Modus := gModus;
-    Optionen.Text.Schrift := gStrWert13;
-    Optionen.Text.Religion := gIntWert126 = 1;
-    Optionen.Text.Beruf := gIntWert124 = 1;
-    Optionen.Text.Hausname := gIntWert125 = 1;
-    Optionen.Text.Breite := gIntWert1311;
-    Optionen.Text.Skala := gNumWert132;
-    Optionen.Text.Folgezeilen := 0;
-    Optionen.Vertikal := AVertikal;
-    Optionen.MitBild := gSuchZaehler = 1;
-    Optionen.Generationen := gIntWert139;
-    Optionen.Anzahl := gIntWert1315;
-    Optionen.Zeilenhoehe := gIntWert135;
+    Zustand := LeseGrafikLayoutAltzustand;
     Quelle := NeueGrafikTextQuelle(DataModule2);
     try
-      if AVorfahren then
-      begin
-        if AVertikal then Optionen.Text.Folgezeilen := 13
-        else Optionen.Text.Folgezeilen := 19;
-        BereiteVorfahrenLayoutVor(gChartRasterA, gObjWert133, Quelle,
-          gObjTextWert13, Optionen, gChartTextSlots, gIntWert1321,
-          gIntWert1322, gIntWert1316, gIntWert137);
-      end
-      else
-        BereiteNachfahrenLayoutVor(gChartRasterA, gArrWert13, gArrWert132,
-          Quelle, gObjTextWert13, Optionen, gChartTextSlots, gIntWert1321,
-          gIntWert1322, gIntWert1316, gIntWert137, gIntWert138);
+      BereiteGrafikSitzungVor(gObjTextWert13, pntGrafik.Canvas, Printer.Canvas,
+        Quelle, AVorfahren, AVertikal, pntGrafik.Canvas = gObjTextWert13,
+        scrVertikal.Position, scrHorizontal.Position, Zustand);
     finally
+      SchreibeGrafikLayoutAltzustand(Zustand);
       Quelle.Free;
     end;
     scrVertikal.LargeChange := pntGrafik.Width - 5;

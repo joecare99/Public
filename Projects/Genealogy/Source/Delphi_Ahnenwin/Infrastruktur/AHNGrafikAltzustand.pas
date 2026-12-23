@@ -2,10 +2,12 @@ unit AHNGrafikAltzustand;
 
 interface
 
-uses AHNGrafikZeichnenSitzung;
+uses AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung;
 
 function LeseGrafikZeichnenAltzustand: TGrafikZeichnenZustand;
 procedure SchreibeGrafikZeichnenAltzustand(const AZustand: TGrafikZeichnenZustand);
+function LeseGrafikLayoutAltzustand: TGrafikLayoutZustand;
+procedure SchreibeGrafikLayoutAltzustand(const AZustand: TGrafikLayoutZustand);
 
 implementation
 
@@ -46,6 +48,37 @@ begin
   gIntWert137 := AZustand.RasterMaximum;
   gIntWert136 := AZustand.MaxX;
   gIntWert138 := AZustand.MaxY;
+end;
+
+function LeseGrafikLayoutAltzustand: TGrafikLayoutZustand;
+begin
+  Result.Zeichnen := LeseGrafikZeichnenAltzustand;
+  Result.QuellX := @gArrWert13;
+  Result.QuellY := @gArrWert132;
+  Result.VorfahrenKoordinaten := @gObjWert133;
+  Result.TextSlots := @gChartTextSlots;
+  Result.Modus := gModus;
+  Result.Schrift := gStrWert13;
+  Result.Religion := gIntWert126 = 1;
+  Result.Beruf := gIntWert124 = 1;
+  Result.Hausname := gIntWert125 = 1;
+  Result.Zusatzbreite := gIntWert1312;
+  Result.TextAnzahl := gIntWert1321;
+end;
+
+procedure SchreibeGrafikLayoutAltzustand(const AZustand: TGrafikLayoutZustand);
+begin
+  SchreibeGrafikZeichnenAltzustand(AZustand.Zeichnen);
+  gIntWert1313 := AZustand.Zeichnen.Masse.RandY;
+  gIntWert1314 := AZustand.Zeichnen.Masse.RandX;
+  gChartXAbstand := AZustand.Zeichnen.Masse.AbstandX;
+  gChartYAbstand := AZustand.Zeichnen.Masse.AbstandY;
+  gIntWert1311 := AZustand.Zeichnen.Masse.BoxBreite;
+  gIntWert1316 := AZustand.Zeichnen.Masse.Einzug;
+  gIntWert1322 := AZustand.Zeichnen.Masse.Textzeilen;
+  gIntWert135 := AZustand.Zeichnen.Masse.Zeilenhoehe;
+  gNumWert132 := AZustand.Zeichnen.Skala;
+  gIntWert1321 := AZustand.TextAnzahl;
 end;
 
 end.
