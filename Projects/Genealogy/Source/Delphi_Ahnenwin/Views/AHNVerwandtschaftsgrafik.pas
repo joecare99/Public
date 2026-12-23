@@ -89,7 +89,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -1074,18 +1074,9 @@ end;
 
 procedure TForm13.Vorf_erm;
 var
-  kette24: AnsiString;    //[ebp-24] 6-Zeichen-Codeketten (root + Vater/Mutter)
-  kette28: AnsiString;    //[ebp-28] '*'-Kette der gefunden (订PersNum2Str)
-  nameText, textPuffer, textPuffer2, nummer6Text, pfadText: AnsiString; //[-138][-150/-154/-158/-15C/-140][-178]
-  geschlechtText, puffer158, puffer15C, puffer154: AnsiString; //[-188/184/18C], [-158], [-15C], [-154]
-  summeGeneration: Extended;         //[ebp-10..8] tbyte-Ebene (Summe Generation)
-  wertVorGeneration: Extended;         //[ebp-20..18] tbyte (vor Generation)
-  berechneterWert: Extended;      //[ebp-168]
-  pufferZeigerA, pufferZeigerB, pufferZeigerC: PAnsiChar; //00567A86 ebx / 00567A92 spaltenIndex / 00567A8B [ebp-2C]
-  personenNummer: Integer;        //00567B44 ebx
-  personenWert, wertVater, wertMutter: Integer;
-  zeilenIndex, spaltenIndex, zwischenWert, temporaerWert: Integer;
-  sv: ShortString;      //[-138] LStrToString-Puffer
+  Quelle: TBDEVorfahrenGrafikQuelle;
+  Optionen: TVorfahrenGrafikOptionen;
+  Ergebnis: TVorfahrenGrafikErgebnis;
 begin
   { 00567A30: chart-Aufbau 'Vorgr1'/'Vorgr2': binary-BFS in den drei
     Chart-Gittern A (gChartRasterA, $198-Stride), B (019764C4) und
@@ -1105,174 +1096,44 @@ begin
   gIntWert136 := 0;                                    //00567A53-5A
   gIntWert138 := 0;                                    //00567A5C
   Screen.Cursor := crHourGlass;                          //00567A61-6C
+  try
   if gSuchZaehler = 1 then                              //00567A71-78
     Inc(gIntWert1311, $A);                              //00567A7A
-  pufferZeigerA := PAnsiChar(@gChartRasterA) + $1A0;                //00567A81-86
-  pufferZeigerC := PAnsiChar(@gObjWert133[0]);                     //00567A8B-8B
-  pufferZeigerB := PAnsiChar(@gChartRasterB) + $1A0;                //00567A92
-  for temporaerWert := 0 to 9999 do                               //00567A81-2C
-  begin
-    PInteger(pufferZeigerA)^ := 0;                                  //00567A99 [ebx]
-    PInteger(pufferZeigerC)^ := 0;                                  //00567AA0 [eax]
-    PInteger(pufferZeigerC + 4)^ := 0;
-    PInteger(pufferZeigerC + 8)^ := 0;
-    PInteger(pufferZeigerB)^ := 0;                                  //00567AA4 [spaltenIndex]
-    PInteger(pufferZeigerA + 4)^ := 0;                              //00567AA8 [ebx+4]
-    PInteger(pufferZeigerB + 4)^ := 0;                              //00567AAD [spaltenIndex+4]
-    (pufferZeigerA + $13A)^ := #0;                                  //00567AB0
-    (pufferZeigerB + $13A)^ := #0;                                  //00567AB7
-    (pufferZeigerA + $90)^ := #0;                                   //00567ABE
-    (pufferZeigerB + $90)^ := #0;                                   //00567AC5
-    PInteger(pufferZeigerA + $20)^ := 0;                            //00567ACD [ebx+20]
-    PInteger(pufferZeigerB + $20)^ := 0;                            //00567AD3 [spaltenIndex+20]
-    PInteger(pufferZeigerA - 8)^ := 0;                              //00567AD8 [ebx-8]
-    PInteger(pufferZeigerB - 8)^ := 0;                              //00567AE5 [spaltenIndex-8]
-    PInteger(pufferZeigerA - 4)^ := 0;                              //00567AEA [ebx-4]
-    PInteger(pufferZeigerB - 4)^ := 0;                              //00567AF7 [spaltenIndex-4]
-    PInteger(pufferZeigerA + $14)^ := 0;                            //00567AFC [ebx+14]
-    PInteger(pufferZeigerB + $14)^ := 0;                            //00567B01 [spaltenIndex+14]
-    PInteger(pufferZeigerA + $18)^ := 0;                            //00567B06 [ebx+18]
-    PInteger(pufferZeigerB + $18)^ := 0;                            //00567B0B [spaltenIndex+18]
-    PInteger(pufferZeigerA + $0C)^ := 0;                            //00567B10 [ebx+0C]
-    PInteger(pufferZeigerB + $0C)^ := 0;                            //00567B15 [spaltenIndex+0C]
-    Inc(pufferZeigerB, $198);                                       //00567B18
-    Inc(pufferZeigerC, $198);                                       //00567B1E
-    Inc(pufferZeigerA, $198);                                       //00567B25
-  end;
-  personenNummer := DataModule2.tblPersonenNummer.AsInteger;            //00567B32-44
-  gIntReserve133 := personenNummer;                               //root title for vz1/vz2
-  DataModule2.tblPersonen7.Open;
-  DataModule2.tblPersonen7.IndexName := '';
+  Optionen.Proband := DataModule2.tblPersonenNummer.AsInteger;
+  gIntReserve133 := Optionen.Proband;
   gIntWert132 := StrToInt(Form12.SpinEdit1.Text);      //00567B46-63
   gNumWert13 := StrToInt(Form12.SpinEdit2.Text);      //00567B68-91
-  DataModule2.tblPersonen7.IndexName := '';                   //00567B92-A1
-  DataModule2.tblPersonen7.First;                             //00567BA6-B3
-  gIntWert1310 := 1;                                    //00567BB8-C2
-  FormatiereGrafikNummer(personenNummer, kette24);                             //00567BC2-C7
-  summeGeneration := 0;                                               //00567BCC-E0 (tbyte)
-  wertVorGeneration := 0;                                               //00567BDA-E0 (tbyte)
-  zeilenIndex := 1;                                              //00567BE4
-  spaltenIndex := 0;                                              //00567BE9
-  gIntWert1315 := 0;                                    //00567BED
-  kette28 := '';                                           //00567BF2-F5
-  while (zeilenIndex < 10000) and
-        (Power(2.0, gIntWert132) > zeilenIndex) do               //005681A0-C9
-  begin
-    sv := DataModule2.tblPersonen7IDNR.AsString;              //00567BFF-C2 [9D0]
-    if Length(sv) > 28 then SetLength(sv, 28);           //00567C3F PStrNCpy 28
-    ChartAShort(zeilenIndex, $98)^ := sv;                        //00567C2D-3F
-    nummer6Text := Copy(kette24, 6 * (zeilenIndex - 1) + 1, 6);            //00567C44-5E
-    personenWert := StrToInt(nummer6Text);                                  //00567C63-69
-    if personenWert = 0 then                                        //00567C6E-70
-    begin
-      kette24 := kette24 + '000000000000';                   //00567C72-7F
-      SetChartAFlat(102 * zeilenIndex + 3, 0);                    //00567C81 [11AE1D0]
-      SetChartAFlat(102 * zeilenIndex + 7, 0);                    //00567C8A [11AE1E0]
-      SetChartAFlat(102 * zeilenIndex + 8, 0);                    //00567C93 [11AE1E4]
-    end
-    else
-    begin
-      textPuffer := Copy(kette24, 6 * (zeilenIndex - 1) + 1, 6);         //00567C9F-B9 [-14C]
-      personenWert := StrToInt(textPuffer);                               //00567CBE-C4
-      DataModule2.tblPersonen7.FindKey([personenWert]);                  //00567CD6-EB
-      personenWert := DataModule2.tblPersonen7Nummer.AsInteger;          //00567CF0
-      FormatiereGrafikNummer(personenWert, textPuffer);                             //00567CFF-D08?? [-150]
-      textPuffer := textPuffer + '*';                                //00567D0D-18
-      if Pos(textPuffer, kette28) = 0 then                       //00567D1D-2D
-      begin
-        FormatiereGrafikNummer(personenWert, puffer154);                        //00567D44-4A [-154]
-        kette28 := kette28 + puffer154 + '*';                  //00567D4F-62 CatN3
-      end;
-      Inc(gIntWert1315);                                //00567D67
-      wertVater := DataModule2.tblPersonen7Vater.AsInteger;          //00567D70-7F [948]
-      FormatiereGrafikNummer(wertVater, puffer158);                         //00567D82-88 [-158]
-      wertMutter := DataModule2.tblPersonen7Mutter.AsInteger;         //00567D93-A2 [94C]
-      FormatiereGrafikNummer(wertMutter, puffer15C);                         //00567DA5-B [-15C]
-      kette24 := kette24 + puffer158 + puffer15C;                //00567DB0-BE CatN3
-      SetChartAFlat(102 * zeilenIndex + 7, 0);                    //00567DC3-C5 [11AE1E0]
-      if wertVater > 0 then                                     //00567DD9-DE
-        SetChartAFlat(102 * zeilenIndex + 7, zeilenIndex * 2);            //00567DE2-96
-      SetChartAFlat(102 * zeilenIndex + 8, 0);                    //00567DED-F0 [11AE1E4]
-      if wertMutter > 0 then                                     //00567E05-A
-        SetChartAFlat(102 * zeilenIndex + 8, zeilenIndex * 2 + 1);        //00567E0C-11
-      SetChartAFlat(102 * zeilenIndex + 3, personenWert);                    //00567E2A [11AE1D0]
-      Inc(spaltenIndex);                                          //00567E31
-      if gModus = 'Vorgr1' then                   //00567E32-43
-      begin
-        SetChartAFlat(102 * zeilenIndex + 1, spaltenIndex);                //00567E45 [11AE1C8]
-        gObjWert133[102 * (zeilenIndex - 1) + 1] := spaltenIndex; //00567E4C [1592348]
-        SetChartAFlat(102 * zeilenIndex, gIntWert1310 + 2);               //00567E53-5B [11AE1C4]
-        gObjWert133[102 * (zeilenIndex - 1)] := gIntWert1310 + 2; //00567E62 [1592344]
-      end;
-      if gModus = 'Vorgr2' then                    //00567E69-7A
-      begin
-        SetChartAFlat(102 * zeilenIndex, spaltenIndex);                     //00567E7C [11AE1C4]
-        gObjWert133[102 * (zeilenIndex - 1)] := spaltenIndex;     //00567E83 [1592344]
-        SetChartAFlat(102 * zeilenIndex + 1, gIntWert132 - gIntWert1310 + 1);  //00567E8A-96 [11AE1C8]
-        gObjWert133[102 * (zeilenIndex - 1) + 1] := gIntWert132 - gIntWert1310 + 1; //00567E9D [1592348]
-      end;
-      berechneterWert := wertVater + summeGeneration;                                   //00567EB6-C1 [-168]
-      summeGeneration := wertMutter + berechneterWert;                                   //00567EDA-63 [-10]
-    end;
-    if gSuchZaehler = 1 then                             //00567EF2-F9
-    begin
-      pfadText := gDatenPfad + '\bilder\b' + IntToStr(personenWert) + 'a.jpg';  //00567EFF-33
-      if FileExists(pfadText) then                           //00567F38-45
-      begin
-        sv := pfadText;                                      //00567F80-FA
-        if Length(sv) > 80 then SetLength(sv, 80);        //00567FA5 PStrNCpy $50
-        ChartAShort(zeilenIndex, $142)^ := sv;                    //00567F9C-A5
-      end;
-    end;
-    SetChartAFlat(102 * zeilenIndex + 5, gIntWert1310);           //00567FAA-F6 [11AE1D8]
-    SetChartAFlat(102 * zeilenIndex + 2, zeilenIndex);                     //00567FB6 [11AE1CC]
-    gObjWert133[102 * (zeilenIndex - 1) + 2] := zeilenIndex;     //00567FBD [159234C]
-    sv := DataModule2.tblPersonen7IDNR.AsString;               //00567FC4-ED
-    if Length(sv) > 28 then SetLength(sv, 28);            //00568001 28
-    ChartAShort(zeilenIndex, $98)^ := sv;                         //00567FF2
-    berechneterWert := gNumWert13 * Power(2.0, gIntWert1310 - 1);         //00568006-32 [-168]
-    personenWert := zeilenIndex mod Round(Power(2.0, gIntWert1310 - 1));             //00568039-71
-    PExtended(PAnsiChar(@gChartRasterA) + 408 * zeilenIndex + $38)^ := personenWert + berechneterWert;  //0056807D-8B
-    geschlechtText := DataModule2.tblPersonen7Geschlecht.AsString;    //00568093-B7 [958]
-    if UpperCase(geschlechtText) = 'M' then                      //005680BC-CC
-      PWord(PAnsiChar(@gChartRasterA) + 408 * zeilenIndex + $C1)^ := $4D01;  //005680CE
-    geschlechtText := DataModule2.tblPersonen7Geschlecht.AsString;    //005680D8-FC
-    if UpperCase(geschlechtText) = 'W' then                      //005680F6-111
-      PWord(PAnsiChar(@gChartRasterA) + 408 * zeilenIndex + $C1)^ := $5701;  //00568113
-    zwischenWert := 1;                                            //0056811D
-    repeat
-      if Power(2.0, zwischenWert) - 1.0 = zeilenIndex then                //00568122-51
-      begin
-        wertVorGeneration := summeGeneration;                                         //00568153-63 (tbyte)
-        if summeGeneration > 0 then                                    //00568167-73
-        begin
-          summeGeneration := 0;                                        //00568175-7D
-          spaltenIndex := 0;                                       //00568181
-          Inc(gIntWert1310);                             //00568183
-        end;
-        Break;                                            //00568189
-      end;
-      Inc(zwischenWert);                                          //0056818B
-    until zwischenWert = $15;                                     //0056818C-8F
-    if wertVorGeneration = 0 then Break;                                 //00568191-9D
-    Inc(zeilenIndex);                                             //0056819F
+  Optionen.Generationen := gIntWert132;
+  Optionen.Verschiebung := gNumWert13;
+  Optionen.Modus := gModus;
+  Optionen.MitBild := gSuchZaehler = 1;
+  Quelle := TBDEVorfahrenGrafikQuelle.Create(DataModule2, gDatenPfad);
+  try
+    ErmittleVorfahrenGrafik(gChartRasterA, gChartRasterB, gObjWert133,
+      Quelle, Optionen, Ergebnis);
+  finally
+    Quelle.Free;
   end;
+  gIntWert1310 := Ergebnis.Generation;
+  gIntWert1315 := Ergebnis.Anzahl;
   if Printer.Canvas <> gObjTextWert13 then                 //005681CF-DF
   begin
-    if wertVorGeneration > 0 then                                        //005681E5-1
+    if Ergebnis.LetzteGenerationHatEltern then
       ShowMessage(IntToStr(gIntWert1310 - 1) + ' Generationen / ' +
-        IntToStr(Round(Length(kette28) / 7)) + ' Personen gefunden')  //005681F3-56
+        IntToStr(Ergebnis.Verschiedene) + ' Personen gefunden')
     else
       ShowMessage(IntToStr(gIntWert1310) + ' Generationen / ' +
-        IntToStr(Round(Length(kette28) / 7)) + ' Personen gefunden');  //00568268-C4
-    if wertVorGeneration > 0 then                                        //0056825B-66
+        IntToStr(Ergebnis.Verschiedene) + ' Personen gefunden');
+    if Ergebnis.LetzteGenerationHatEltern then
       gIntWert139 := gIntWert1310 - 1                  //00568261 wait: [-28]...
     else
       gIntWert139 := gIntWert1310;                     //005682CF-D4
   end;
   NormalisiereVorfahrenErmittlung(gChartRasterA, gObjWert133, gModus,
     gIntWert1310, gIntWert139, gIntWert132, gIntWert138);
-  Screen.Cursor := crDefault;                             //005683CE-DC
+  finally
+    Screen.Cursor := crDefault;
+  end;
   gObjTextWert13 := pntGrafik.Canvas;                      //005683DC-F0
   pntGrafik.Refresh;                                      //005683F0-F9
 end;

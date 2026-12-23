@@ -10,9 +10,20 @@ uses
   AHNVerwandtschaftsTextModell, AHNGrafikTextumbruch, AHNVerwandtschaftsLinien,
   AHNVerwandtschaftsPruefung, AHNVerwandtschaftsRaster,
   AHNGrafikPersonenQuelle, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen,
-  AHNGrafikTextQuelle, AHNGrafikTextVorbereitung;
+  AHNGrafikTextQuelle, AHNGrafikTextVorbereitung, AHNVorfahrenGrafikQuelle,
+  AHNVorfahrenGrafikModell;
 
 type
+  TTestVorfahrenGrafikQuelle = class(TVorfahrenGrafikQuelle)
+  public
+    Aktuell: Integer;
+    Aufrufe: TStringList;
+    procedure Oeffne; override;
+    procedure Positioniere(ANummer: Integer); override;
+    function AktuellePerson: TVorfahrenGrafikPerson; override;
+    function Bildpfad(ANummer: Integer): AnsiString; override;
+  end;
+
   TTestGrafikTextQuelle = class(TGrafikTextQuelle)
   public
     Aufrufe: TStringList;
@@ -106,6 +117,7 @@ type
     procedure TestVorfahrenRasterGrenzen;
     procedure TestVorfahrenKoordinaten;
     procedure TestVorfahrenErmittlungNormalisieren;
+    procedure TestVorfahrenGrafikErmitteln;
     procedure TestNachfahrenReferenzen;
     procedure TestNachfahrenElternzeilen;
     procedure TestNachfahrenPersonZeichnen;
@@ -130,6 +142,96 @@ type
 implementation
 
 uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+
+procedure TTestVorfahrenGrafikQuelle.Oeffne;
+begin
+  Aktuell := 1;
+  Aufrufe.Add('Open');
+end;
+
+procedure TTestVorfahrenGrafikQuelle.Positioniere(ANummer: Integer);
+begin
+  Aufrufe.Add(IntToStr(ANummer));
+  if (ANummer >= 1) and (ANummer <= 4) then Aktuell := ANummer;
+end;
+
+function TTestVorfahrenGrafikQuelle.AktuellePerson: TVorfahrenGrafikPerson;
+begin
+  Result.Nummer := Aktuell;
+  Result.Vater := 0;
+  Result.Mutter := 0;
+  case Aktuell of
+    1: begin Result.Vater := 2; Result.Mutter := 3; end;
+    2, 3: Result.Vater := 4;
+  end;
+  Result.ID := 'P' + IntToStr(Aktuell);
+  if Aktuell = 3 then Result.Geschlecht := 'w'
+  else Result.Geschlecht := 'm';
+end;
+
+function TTestVorfahrenGrafikQuelle.Bildpfad(ANummer: Integer): AnsiString;
+begin
+  if ANummer = 4 then Result := 'B4.jpg' else Result := '';
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenGrafikErmitteln;
+var
+  RasterA, RasterB: ^TChartRows;
+  Quelle: TTestVorfahrenGrafikQuelle;
+  Koordinaten: array of Integer;
+  Optionen: TVorfahrenGrafikOptionen;
+  Ergebnis: TVorfahrenGrafikErgebnis;
+begin
+  New(RasterA);
+  New(RasterB);
+  FillChar(RasterA^, SizeOf(RasterA^), 0);
+  FillChar(RasterB^, SizeOf(RasterB^), 0);
+  SetLength(Koordinaten, 102 * 10000);
+  Quelle := TTestVorfahrenGrafikQuelle.Create;
+  Quelle.Aufrufe := TStringList.Create;
+  try
+    Optionen.Proband := 1;
+    Optionen.Generationen := 4;
+    Optionen.Verschiebung := 1;
+    Optionen.Modus := 'Vorgr1';
+    Optionen.MitBild := True;
+    ErmittleVorfahrenGrafik(RasterA^, RasterB^, Koordinaten, Quelle, Optionen, Ergebnis);
+    CheckEquals('Open,1,2,3,4,4', StringReplace(
+      Trim(Quelle.Aufrufe.Text), #13#10, ',', [rfReplaceAll]));
+    CheckEquals(3, Ergebnis.Generation);
+    CheckEquals(5, Ergebnis.Anzahl);
+    CheckEquals(4, Ergebnis.Verschiedene);
+    Check(not Ergebnis.LetzteGenerationHatEltern);
+    CheckEquals(2, RasterA^[1][7]);
+    CheckEquals(3, RasterA^[1][8]);
+    CheckEquals(4, RasterA^[2][7]);
+    CheckEquals(0, RasterA^[2][8]);
+    CheckEquals(4, RasterA^[4][3]);
+    CheckEquals(0, RasterA^[5][3]);
+    CheckEquals(4, RasterA^[6][3]);
+    CheckEquals(3, RasterA^[1][0]);
+    CheckEquals(1, RasterA^[1][1]);
+    CheckEquals('P3', string(PShortString(PAnsiChar(RasterA) + 3 * 408 + 152)^));
+    CheckEquals('W', string(PShortString(PAnsiChar(RasterA) + 3 * 408 + 193)^));
+    CheckEquals('B4.jpg', string(PShortString(PAnsiChar(RasterA) + 4 * 408 + 322)^));
+    CheckEquals(3, Koordinaten[0]);
+    Optionen.Modus := 'Vorgr2';
+    Optionen.Generationen := 2;
+    Quelle.Aufrufe.Clear;
+    ErmittleVorfahrenGrafik(RasterA^, RasterB^, Koordinaten, Quelle, Optionen, Ergebnis);
+    CheckEquals(3, Ergebnis.Anzahl);
+    Check(Ergebnis.LetzteGenerationHatEltern);
+    CheckEquals(1, RasterA^[1][0]);
+    CheckEquals(2, RasterA^[1][1]);
+    CheckEquals(0, RasterA^[4][2]);
+    CheckEquals('', string(PShortString(PAnsiChar(RasterA) + 4 * 408 + 322)^));
+  finally
+    Quelle.Aufrufe.Free;
+    Quelle.Free;
+    Dispose(RasterB);
+    Dispose(RasterA);
+  end;
+end;
 
 procedure TTestGrafikTextQuelle.Standardindex;
 begin

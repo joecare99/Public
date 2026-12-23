@@ -51,6 +51,9 @@ Rastergrenze; der fruehere 10000. Zugriff schrieb hinter das 10000-zeilige
 Raster, dessen Index 0 unbenutzt ist.
 Die Nachkorrektur der ermittelten Vorfahrenkoordinaten arbeitet ebenfalls
 auf explizit uebergebenen Rastern und beruecksichtigt beide Ansichtsmodi.
+Die Vorfahren-Ermittlung verwendet eine abstrakte Personen- und Bildquelle;
+der BDE- und Dateizugriff liegt im Datenadapter. Das Modell liefert Anzahl
+und Generationen zurueck, das Formular zeigt die Meldung an.
 Auch die Zuordnung von Eltern- und Partnernummern zu Rasterzeilen liegt
 dort; historische Verarbeitungsmarker verhindern erneute Zuordnungen.
 Die separate Aufloesung von Elternzeilen beruecksichtigt eindeutige Paare
