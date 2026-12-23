@@ -29,13 +29,13 @@ uses
 type
   TForm9 = class(TForm)
   published
-    lblAHNENWIN51: TLabel; //2F0
+    lblProgrammname: TLabel; //2F0
     imgPersonenbild: TImage; //2F4
-    lblWert2: TLabel; //2F8
-    lblDrHeribertReitmeier: TLabel; //2FC
-    lblPerlacherStr122e: TLabel; //300
-    lblD81539M252nchen: TLabel; //304
-    lblEmailReitmeierHeriberttonlin: TLabel; //308
+    lblCopyright: TLabel; //2F8
+    lblAutor: TLabel; //2FC
+    lblStrasse: TLabel; //300
+    lblOrt: TLabel; //304
+    lblEmail: TLabel; //308
     imgGalerie: TImage; //30C
     lblWert9: TLabel; //310
     lblWert10: TLabel; //314
@@ -99,7 +99,7 @@ end;
 // 005C6C60
 procedure TForm9.FormActivate(Sender: TObject);
 begin
-  lblWert2.Caption := ProgrammCopyright;
+  lblCopyright.Caption := ProgrammCopyright;
 
   { The date of the output and the date of the last change are taken from
     the two global doubles at $02536924 and $0253691C. A value of 0 means
@@ -127,12 +127,12 @@ end;
 procedure TForm9.FormCreate(Sender: TObject);
 begin
   Caption := ProgrammName;
-  lblAHNENWIN51.Caption := ProgrammName;
-  lblWert2.Caption := ProgrammCopyright;
-  lblDrHeribertReitmeier.Caption := Format(ProgrammAutorTitel, [ProgrammAutor]);
-  lblPerlacherStr122e.Caption := ProgrammStrasse;
-  lblD81539M252nchen.Caption := ProgrammOrt;
-  lblEmailReitmeierHeriberttonlin.Caption := ProgrammEmail;
+  lblProgrammname.Caption := ProgrammName;
+  lblCopyright.Caption := ProgrammCopyright;
+  lblAutor.Caption := Format(ProgrammAutorTitel, [ProgrammAutor]);
+  lblStrasse.Caption := ProgrammStrasse;
+  lblOrt.Caption := ProgrammOrt;
+  lblEmail.Caption := ProgrammEmail;
   { The client width and height of the form are remembered in the two
     global integers at $02536884 and $02536888 - the listing reads them
     from the form and stores them in the globals. }

@@ -759,7 +759,7 @@ implementation
 
 uses
   AHNGlobals, AHNPersonenNummern, AHNHelpers, AHNAnzeigeVM, AHNVorfahrenAusgabeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, AHNOrtskorrektur, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
-  AHNFamilienMenueVM, AHNDatenSchema, AHNDatenmodulUIStrings,
+  AHNFamilienMenueVM, AHNDatenSchema, AHNDatenmodulUIStrings, AHNProgrammUIStrings,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
@@ -4298,16 +4298,16 @@ begin
     GetVersionEx(OsVersion);
     if OsVersion.dwMajorVersion >= 6 then
     begin
-      Application.Title := 'AHNENWIN 5.1';
+      Application.Title := ProgrammName;
       Application.HelpFile := gDatenPfad + 'AHNWIN50.chm';
     end
     else
     begin
-      Application.Title := 'AHNENWIN 5.1';
+      Application.Title := ProgrammName;
       Application.HelpFile := gDatenPfad + 'AHNWIN51.HLP';
     end;
   except
-    Application.Title := 'AHNENWIN 5.1';
+    Application.Title := ProgrammName;
     Application.HelpFile := gDatenPfad + ' ';
   end;
 end;
@@ -4432,7 +4432,7 @@ begin
               #13#10 + 'Alternativ kann das Verzeichnis angegeben werden:' +
               #13#10 + '  AHNWIN51.exe <Verzeichnis>' + #13#10 + #13#10 +
               E.Message),
-        'AHNENWIN 5.1', MB_OK or MB_ICONERROR);
+        PChar(ProgrammName), MB_OK or MB_ICONERROR);
       Halt(1);
     end;
   end;
@@ -4549,6 +4549,7 @@ begin
   FRegisterFensterProc := pagWert1.WindowProc;
   pagWert1.WindowProc := RegisterFensterNachricht;
   InitialisiereDatenpfadUndBdeSitzung;   { BDE/Datenanbindung }
+  Caption := ProgrammName;
   InitialisiereTitelUndHilfe;            { UI }
   InitialisiereBildschirmUndBilderordner;{ UI }
   InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
@@ -4629,7 +4630,7 @@ begin
     Dateien.Free;
   end;
 
-  if MessageDlg('AHNENWIN 5.1 beenden ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+  if MessageDlg(ProgrammName + ' beenden ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
     DataModule2.StoppeOrtsvorschlaege;
     VerwirfAktivenPersonenEntwurf;

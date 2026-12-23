@@ -2,7 +2,7 @@ object Form1: TForm1
   Left = 192
   Top = 92
   BorderStyle = bsSingle
-  Caption = 'AHNENWIN 5.1'
+  Caption = ''
   ClientHeight = 546
   ClientWidth = 792
   Color = clBtnFace

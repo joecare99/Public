@@ -75,7 +75,7 @@ procedure SplashZeigen;
 implementation
 
 uses
-  SysUtils, Classes, IniFiles, Windows, Forms, AHNSplash;
+  SysUtils, Classes, IniFiles, Windows, Forms, AHNSplash, AHNProgrammUIStrings;
 
 var
   gDatenVerzeichnis: string;
@@ -195,7 +195,7 @@ end;
 
 function DatenVerzeichnisFehler(const Pfad: string): string;
 begin
-  Result := 'AHNENWIN 5.1: no data file AWD.DB in ' + Pfad;
+  Result := ProgrammName + ': no data file AWD.DB in ' + Pfad;
 end;
 
 function DatenpfadVorbereiten: string;

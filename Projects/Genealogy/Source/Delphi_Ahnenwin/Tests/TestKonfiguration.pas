@@ -3,7 +3,8 @@ unit TestKonfiguration;
 interface
 
 uses
-  TestFramework, SysUtils, Classes, Windows, AHNKonfiguration;
+  TestFramework, SysUtils, Classes, Windows, AHNKonfiguration,
+  AHNProgrammUIStrings;
 
 type
   TKonfigurationTests = class(TTestCase)
@@ -74,7 +75,7 @@ var
   Titel: string;
 begin
   SchreibeDatensatz('Gespeicherter Fenstertitel');
-  Titel := LadeFenstertitel(FDatei, 'DFM-Fallback');
+  Titel := LadeFenstertitel(FDatei, ProgrammName);
   CheckEquals('Gespeicherter Fenstertitel', Titel);
   CheckEquals(Int64(33), Dateigroesse);
 end;
@@ -86,8 +87,8 @@ var
 begin
   Datei := TFileStream.Create(FDatei, fmCreate);
   Datei.Free;
-  Titel := LadeFenstertitel(FDatei, 'AHNENWIN 5.1');
-  CheckEquals('AHNENWIN 5.1', Titel);
+  Titel := LadeFenstertitel(FDatei, ProgrammName);
+  CheckEquals(ProgrammName, Titel);
   CheckEquals(Int64(0), Dateigroesse);
 end;
 
@@ -102,8 +103,8 @@ begin
   finally
     Datei.Free;
   end;
-  Titel := LadeFenstertitel(FDatei, 'AHNENWIN 5.1');
-  CheckEquals('AHNENWIN 5.1', Titel);
+  Titel := LadeFenstertitel(FDatei, ProgrammName);
+  CheckEquals(ProgrammName, Titel);
 end;
 
 procedure TKonfigurationTests.TestFehlendeDateiWirdMit33ByteDefaultAngelegt;

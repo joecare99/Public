@@ -9,7 +9,7 @@ procedure SchreibeNamenstageHTML(const AZiel, ADatenpfad: string;
 
 implementation
 
-uses SysUtils;
+uses SysUtils, AHNProgrammUIStrings, AHNProgrammAusgabe;
 
 procedure SchreibeNamenstageHTML(const AZiel, ADatenpfad: string;
   AVorbereiten: TNamenstageVorbereiten; ALesen: TNamenstagLesen);
@@ -24,7 +24,7 @@ begin
     WriteLn(Datei, '<?xml version="1.0" encoding="ISO-8859-1"?>');
     WriteLn(Datei, '<?xml-StyleSheet type="text/css" href="' +
       ADatenpfad + 'style.css" ?>');
-    WriteLn(Datei, '<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->');
+    WriteLn(Datei, ProgrammHTMLKommentar);
     WriteLn(Datei, '<tbcnt>');
     WriteLn(Datei, '<ues>Christliche Namenstage</ues>');
     WriteLn(Datei, '<strich></strich>');
@@ -48,7 +48,7 @@ begin
       Inc(DrittelB);
     end;
     WriteLn(Datei, '<HR></HR>');
-    WriteLn(Datei, 'AHNENWIN 5.1 / ' + DateToStr(Now));
+    WriteLn(Datei, ProgrammName + ' / ' + DateToStr(Now));
     WriteLn(Datei, '</tbcnt>');
   finally
     CloseFile(Datei);

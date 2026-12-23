@@ -46,7 +46,7 @@ type
 
 implementation
 
-uses SysUtils;
+uses SysUtils, AHNProgrammUIStrings;
 
 const
   RAND = 51;
@@ -394,7 +394,7 @@ begin
   ACanvas.Font.Color := clGray;
   ACanvas.TextOut(versatzX + Round(RAND * faktor), fussOben,
     'Seite ' + IntToStr(AIndex + 1) + ' von ' +
-    IntToStr(FSeitenAnzahl) + '   AHNENWIN 5.1');
+    IntToStr(FSeitenAnzahl) + '   ' + ProgrammName);
 end;
 
 end.

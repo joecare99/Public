@@ -79,7 +79,8 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNViewModel, AHNBrowserOsternVM, AHNHauptfenster, AHNFamilienblattBilder;
+  AHNGlobals, AHNHelpers, AHNViewModel, AHNBrowserOsternVM, AHNHauptfenster,
+  AHNFamilienblattBilder, AHNProgrammAusgabe;
 
 {$R ..\Forms\BrowserOstern.DFM}
 
@@ -284,7 +285,7 @@ begin
   Rewrite(Datei);
   WriteLn(Datei, '<?xml version="1.0" encoding="ISO-8859-1"?>');
   WriteLn(Datei, '<?xml-StyleSheet type="text/css" href="style.css" ?>');
-  WriteLn(Datei, '<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->');
+  WriteLn(Datei, ProgrammHTMLKommentar);
   WriteLn(Datei, '<tb>');
 
   Jahr := AJahr;

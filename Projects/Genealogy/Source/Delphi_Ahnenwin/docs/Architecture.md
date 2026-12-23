@@ -5,6 +5,12 @@ Die Texte des Splash- und Ueber-Dialogs stehen in
 werden vor der Anzeige gesetzt. E-Mail und Copyright sind auf beiden
 Oberflaechen vereinheitlicht; die Copyright-Zeile zeigt das Zeichen statt
 des zuvor im Ueber-Dialog angezeigten Texts `#169`.
+Dieselbe Programmbezeichnung wird beim Start und in Berichten verwendet;
+HTML-Ausgaben uebernehmen die eingestellten Ressourcenwerte. Ein gespeicherter
+Fenstertitel aus `par.cfg` hat weiterhin Vorrang. Protokollkennungen wie
+der feste Tiny-Tafel-Eintrag bleiben von lokalisierten Texten unabhaengig.
+Die Controls der beiden Dialoge sind nach ihrer Rolle statt ihrem aktuellen
+Text benannt, etwa `lblAutor` und `lblProgrammname`.
 
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
@@ -1824,8 +1830,10 @@ Original-Binary zu verlieren:
 | `qrt` | TQRDBText | `qrtZeile` |
 
 Regeln:
-- Der Semantikteil kommt aus dem DFM-`Caption` (bereinigt, ohne Sonderzeichen),
-  aus der Verwendung im Code oder - falls beides fehlt - aus der Rolle im Form.
+- Der Semantikteil beschreibt Aufgabe und Bedeutung des Controls, nicht den
+  konkreten, uebersetzbaren oder veraenderlichen Inhalt. Beispielsweise heisst
+  das Autorenlabel `lblAutor`, nicht nach der aktuell angezeigten Person.
+  Vorhandene Namen werden bei passenden Arbeiten schrittweise angepasst.
 - Nummerierte Namen ohne Caption behalten ihre Ordnungszahl nur als letztes
   Segment (`edtWert1`, `edtWert2`), nie als alleinigen Namen (`edt1`).
 - Tabellenfelder folgen `fld<Entitaet><Feld>`, z.B. `fldPersonNummer` statt

@@ -18,13 +18,13 @@ uses
 type
   TForm8 = class(TForm)
   published
-    lblAHNENWIN51: TLabel; //2F0
-    lblDrHeribertReitmeier: TLabel; //2F4
-    lblPerlacherStr122e: TLabel; //2F8
-    lblD81539M252nchen: TLabel; //2FC
-    lblEmailReitmeierHeriberttonlin: TLabel; //300
+    lblProgrammname: TLabel; //2F0
+    lblAutor: TLabel; //2F4
+    lblStrasse: TLabel; //2F8
+    lblOrt: TLabel; //2FC
+    lblEmail: TLabel; //300
     imgGalerie: TImage; //304
-    lblWert2: TLabel; //308
+    lblCopyright: TLabel; //308
     tmrWert1: TTimer; //30C
     imgPersonenbild: TImage; //310
   public
@@ -44,12 +44,12 @@ constructor TForm8.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   Caption := ProgrammBegruessung;
-  lblAHNENWIN51.Caption := ProgrammName;
-  lblDrHeribertReitmeier.Caption := Format(ProgrammAutorTitel, [ProgrammAutor]);
-  lblPerlacherStr122e.Caption := ProgrammStrasse;
-  lblD81539M252nchen.Caption := ProgrammOrt;
-  lblEmailReitmeierHeriberttonlin.Caption := ProgrammEmail;
-  lblWert2.Caption := ProgrammCopyright;
+  lblProgrammname.Caption := ProgrammName;
+  lblAutor.Caption := Format(ProgrammAutorTitel, [ProgrammAutor]);
+  lblStrasse.Caption := ProgrammStrasse;
+  lblOrt.Caption := ProgrammOrt;
+  lblEmail.Caption := ProgrammEmail;
+  lblCopyright.Caption := ProgrammCopyright;
 end;
 
 end.

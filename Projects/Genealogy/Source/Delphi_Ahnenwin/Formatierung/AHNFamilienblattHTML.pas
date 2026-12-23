@@ -47,7 +47,8 @@ function SchreibeFamilienblattAdoptivkinder(var ADatei: TextFile;
 
 implementation
 
-uses SysUtils, AHNHelpers, AHNVirtuelleFelder;
+uses SysUtils, AHNHelpers, AHNVirtuelleFelder, AHNProgrammUIStrings,
+  AHNProgrammAusgabe;
 
 function FamilienblattAdoptivName(const APerson: TFamilienblattAdoptivPerson): string;
 begin
@@ -247,7 +248,7 @@ begin
   WriteLn(ADatei, '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN//">');
   WriteLn(ADatei, '<link rel="stylesheet" href="' + ADatenpfad +
     'style.css" type="text/css">');
-  WriteLn(ADatei, '<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->');
+  WriteLn(ADatei, ProgrammHTMLKommentar);
   WriteLn(ADatei, '<HTML>');
   WriteLn(ADatei, '<BODY>');
   WriteLn(ADatei, '<B>Familienblatt</B><HR>');
@@ -258,7 +259,7 @@ procedure SchreibeFamilienblattDokumentFuss(var ADatei: TextFile;
 begin
   WriteLn(ADatei, '<BR><BR><BR>');
   WriteLn(ADatei, '<HR>');
-  WriteLn(ADatei, 'AHNENWIN 5.1 / ' + ADatum);
+  WriteLn(ADatei, ProgrammName + ' / ' + ADatum);
   WriteLn(ADatei, '</BODY>');
   WriteLn(ADatei, '</HTML>');
 end;

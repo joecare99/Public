@@ -20,7 +20,7 @@ object Form9: TForm9
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object lblAHNENWIN51: TLabel
+  object lblProgrammname: TLabel
     Left = 24
     Top = 64
     Width = 146
@@ -2992,7 +2992,7 @@ object Form9: TForm9
       0000}
     Stretch = True
   end
-  object lblWert2: TLabel
+  object lblCopyright: TLabel
     Left = 26
     Top = 121
     Width = 20
@@ -3005,7 +3005,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object lblDrHeribertReitmeier: TLabel
+  object lblAutor: TLabel
     Left = 26
     Top = 149
     Width = 124
@@ -3018,7 +3018,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object lblPerlacherStr122e: TLabel
+  object lblStrasse: TLabel
     Left = 26
     Top = 173
     Width = 115
@@ -3031,7 +3031,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object lblD81539M252nchen: TLabel
+  object lblOrt: TLabel
     Left = 26
     Top = 197
     Width = 105
@@ -3044,7 +3044,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object lblEmailReitmeierHeriberttonlin: TLabel
+  object lblEmail: TLabel
     Left = 26
     Top = 245
     Width = 215

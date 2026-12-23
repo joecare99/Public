@@ -15,7 +15,7 @@ object Form8: TForm8
   Position = poMainFormCenter
   PixelsPerInch = 96
   TextHeight = 13
-  object lblAHNENWIN51: TLabel
+  object lblProgrammname: TLabel
     Left = 83
     Top = 30
     Width = 168
@@ -28,7 +28,7 @@ object Form8: TForm8
     Font.Style = []
     ParentFont = False
   end
-  object lblDrHeribertReitmeier: TLabel
+  object lblAutor: TLabel
     Left = 37
     Top = 131
     Width = 124
@@ -41,7 +41,7 @@ object Form8: TForm8
     Font.Style = []
     ParentFont = False
   end
-  object lblPerlacherStr122e: TLabel
+  object lblStrasse: TLabel
     Left = 37
     Top = 155
     Width = 115
@@ -54,7 +54,7 @@ object Form8: TForm8
     Font.Style = []
     ParentFont = False
   end
-  object lblD81539M252nchen: TLabel
+  object lblOrt: TLabel
     Left = 37
     Top = 179
     Width = 105
@@ -67,7 +67,7 @@ object Form8: TForm8
     Font.Style = []
     ParentFont = False
   end
-  object lblEmailReitmeierHeriberttonlin: TLabel
+  object lblEmail: TLabel
     Left = 37
     Top = 227
     Width = 219
@@ -114,7 +114,7 @@ object Form8: TForm8
       00000000}
     Stretch = True
   end
-  object lblWert2: TLabel
+  object lblCopyright: TLabel
     Left = 37
     Top = 107
     Width = 74

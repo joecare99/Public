@@ -14,7 +14,8 @@ unit TestFamilienblatt;
 interface
 
 uses
-  TestFramework, Classes, SysUtils, Windows, AHNFamilienblattHTML, AHNFamilienblattVertrag;
+  TestFramework, Classes, SysUtils, Windows, AHNFamilienblattHTML, AHNFamilienblattVertrag,
+  AHNProgrammUIStrings;
 
 type
   TFamilienblattTests = class(TTestCase)
@@ -321,13 +322,14 @@ begin
     CheckEquals(11, Zeilen.Count);
     CheckEquals('<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN//">', Zeilen[0]);
     CheckEquals('<link rel="stylesheet" href="C:\Daten\style.css" type="text/css">', Zeilen[1]);
-    CheckEquals('<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->', Zeilen[2]);
+    CheckEquals('<!--Converted from ' + ProgrammName + ' (2013) by ' +
+      ProgrammAutor + '-->', Zeilen[2]);
     CheckEquals('<HTML>', Zeilen[3]);
     CheckEquals('<BODY>', Zeilen[4]);
     CheckEquals('<B>Familienblatt</B><HR>', Zeilen[5]);
     CheckEquals('<BR><BR><BR>', Zeilen[6]);
     CheckEquals('<HR>', Zeilen[7]);
-    CheckEquals('AHNENWIN 5.1 / 01.02.2003', Zeilen[8]);
+    CheckEquals(ProgrammName + ' / 01.02.2003', Zeilen[8]);
     CheckEquals('</BODY>', Zeilen[9]);
     CheckEquals('</HTML>', Zeilen[10]);
   finally

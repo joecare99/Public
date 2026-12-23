@@ -37,7 +37,7 @@ uses
   AHNBearbeiten, AHNBrowserOstern, AHNFamilienblattParameter, AHNFokoVergleichParameter,
   AHNDruckvorschau, AHNSicherung, GoldenKontext, AHNHelpers, AHNGrafikSitzungDaten,
   AHNVerwandtschaftsgrafik, AHNGrafikQuellenDaten, AHNVorfahrenSpiegelQuelle,
-  AHNSplash, AHNUeber;
+  AHNSplash, AHNUeber, AHNProgrammUIStrings;
 
 type
   TTestSpeicherDialog = class(TSaveDialog)
@@ -63,28 +63,28 @@ begin
     Splash := TForm8.Create(nil);
     try
       CheckEquals('Hallo, Gr' + #252 + #223 + ' Gott', Splash.Caption);
-      CheckEquals('AHNENWIN 5.1', Splash.lblAHNENWIN51.Caption);
-      CheckEquals('Dr. Heribert Reitmeier', Splash.lblDrHeribertReitmeier.Caption);
-      CheckEquals('Perlacher Str. 122 e', Splash.lblPerlacherStr122e.Caption);
-      CheckEquals('D-81539 M' + #252 + 'nchen', Splash.lblD81539M252nchen.Caption);
+      CheckEquals(ProgrammName, Splash.lblProgrammname.Caption);
+      CheckEquals(Format(ProgrammAutorTitel, [ProgrammAutor]), Splash.lblAutor.Caption);
+      CheckEquals('Perlacher Str. 122 e', Splash.lblStrasse.Caption);
+      CheckEquals('D-81539 M' + #252 + 'nchen', Splash.lblOrt.Caption);
       CheckEquals('E-Mail: Reitmeier.Heribert@t-online.de',
-        Splash.lblEmailReitmeierHeriberttonlin.Caption);
-      CheckEquals(#169 + ' 1998-2014', Splash.lblWert2.Caption);
+        Splash.lblEmail.Caption);
+      CheckEquals(ProgrammCopyright, Splash.lblCopyright.Caption);
     finally
       Splash.Free;
     end;
     Ueber := TForm9.Create(nil);
     try
-      CheckEquals('AHNENWIN 5.1', Ueber.Caption);
-      CheckEquals('AHNENWIN 5.1', Ueber.lblAHNENWIN51.Caption);
-      CheckEquals('Dr. Heribert Reitmeier', Ueber.lblDrHeribertReitmeier.Caption);
-      CheckEquals('Perlacher Str. 122 e', Ueber.lblPerlacherStr122e.Caption);
-      CheckEquals('D-81539 M' + #252 + 'nchen', Ueber.lblD81539M252nchen.Caption);
+      CheckEquals(ProgrammName, Ueber.Caption);
+      CheckEquals(ProgrammName, Ueber.lblProgrammname.Caption);
+      CheckEquals(Format(ProgrammAutorTitel, [ProgrammAutor]), Ueber.lblAutor.Caption);
+      CheckEquals('Perlacher Str. 122 e', Ueber.lblStrasse.Caption);
+      CheckEquals('D-81539 M' + #252 + 'nchen', Ueber.lblOrt.Caption);
       CheckEquals('E-Mail: Reitmeier.Heribert@t-online.de',
-        Ueber.lblEmailReitmeierHeriberttonlin.Caption);
-      CheckEquals(#169 + ' 1998-2014', Ueber.lblWert2.Caption);
+        Ueber.lblEmail.Caption);
+      CheckEquals(ProgrammCopyright, Ueber.lblCopyright.Caption);
       Ueber.FormActivate(nil);
-      CheckEquals(#169 + ' 1998-2014', Ueber.lblWert2.Caption);
+      CheckEquals(ProgrammCopyright, Ueber.lblCopyright.Caption);
     finally
       Ueber.Free;
     end;
