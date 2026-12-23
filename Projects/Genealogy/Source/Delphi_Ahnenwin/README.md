@@ -9,6 +9,12 @@ The reconstruction targets **Delphi 9 (RAD Studio 3.0)** with **BDE 5.2**,
 because that is the only installed combination that provides the BDE
 (`DBTables`) that the original program uses.
 
+For the minimal application-only installer and its prerequisites, see
+`Installer\Installation.txt`. After `build.cmd`, build the ZIP with
+`powershell -NoProfile -File Installer\PaketErstellen.ps1`. It does not
+include or install BDE or an empty database; a clean Windows installation
+therefore still requires those separately.
+
 ```
 Delphi_Ahnenwin\
   AHNWIN51.dpr              the project file

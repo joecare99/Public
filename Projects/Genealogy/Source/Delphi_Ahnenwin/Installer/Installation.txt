@@ -1,0 +1,30 @@
+AHNENWIN - minimale Installation
+
+Voraussetzungen:
+- Windows mit Unterstuetzung fuer 32-Bit-Programme.
+- Bereits ordnungsgemaess installierte und konfigurierte 32-Bit-BDE mit
+  Paradox-Treiber. Die BDE ist NICHT in diesem Paket enthalten.
+- Vollstaendiger, beschreibbarer AHNENWIN-Datenbestand einschliesslich
+  AWD.DB, aller zugehoerigen Tabellen und Indizes sowie benoetigter
+  Hilfsdateien. Ein GEDCOM allein ersetzt diesen Datenbestand nicht.
+
+ZIP vollstaendig entpacken und AhnenWinSetup.exe starten. Den vorhandenen
+Datenordner auswaehlen. Das Programm wird nach
+%LOCALAPPDATA%\Programs\AhnenWin installiert; ein bereits existierender
+Installationsordner wird nicht ueberschrieben. Start: AHNWIN51.exe in
+diesem Ordner. Der Installer kopiert oder veraendert keine Benutzerdaten.
+Es werden keine Verknuepfungen oder Deinstallationsroutine angelegt; zum
+Entfernen kann der Installationsordner geloescht werden. Der separat
+ausgewaehlte Datenordner muss dabei erhalten bleiben.
+
+Die Pruefung auf AWD.DB beweist nicht, dass der Datenbestand vollstaendig
+oder beschreibbar ist. Eine Datensicherung vor dem ersten Start wird
+empfohlen. Dieser Installer richtet weder die BDE noch einen leeren
+Datenbestand ein und wurde nicht auf einem frischen Windows abgenommen.
+Die BDE muss separat mit einem dafuer zugelassenen Installationsprogramm
+installiert werden. Nicht einfach BDE-Dateien kopieren oder eine bestehende
+BDE-Konfiguration ueberschreiben.
+
+Einzelne Zusatzfunktionen koennen weitere Originalressourcen benoetigen,
+darunter foko.abk neben der EXE und Hilfe-/CSS-Dateien im Datenordner.
+Diese Dateien sind nicht im Paket enthalten.
