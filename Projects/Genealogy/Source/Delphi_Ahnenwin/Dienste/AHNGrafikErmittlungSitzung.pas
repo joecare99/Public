@@ -10,7 +10,7 @@ type
     Layout: TGrafikLayoutZustand;
     WunschGenerationen, Generation, Jahresfilter, Verschiedene: Integer;
     Verschiebung: Extended;
-    Gefunden: Boolean;
+    Gefunden, Erfolgreich: Boolean;
   end;
 
 procedure ErmittleNachfahrenInSitzung(ACanvas: TCanvas;
@@ -48,6 +48,7 @@ begin
   AZustand.Layout.Zeichnen.Masse.AbstandX := Ergebnis.AbstandX;
   AZustand.Layout.Zeichnen.Masse.AbstandY := Ergebnis.AbstandY;
   AZustand.Gefunden := Ergebnis.Gefunden;
+  AZustand.Erfolgreich := True;
   if not Ergebnis.Gefunden then Exit;
   AZustand.Layout.Zeichnen.Masse.Zeilenhoehe := Ergebnis.Zeilenhoehe;
   AZustand.Layout.Zeichnen.Masse.RandY := Ergebnis.SchrittX;
@@ -82,6 +83,7 @@ begin
   AZustand.Layout.Zeichnen.Generationen := Ergebnis.AnzeigeGenerationen;
   AZustand.Layout.Zeichnen.MaxY := Ergebnis.MaxY;
   AZustand.Verschiedene := Ergebnis.Grafik.Verschiedene;
+  AZustand.Erfolgreich := True;
 end;
 
 end.

@@ -3,14 +3,18 @@ unit AHNGrafikAltzustand;
 interface
 
 uses AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung,
-  AHNGrafikErmittlungSitzung;
+  AHNGrafikErmittlungSitzung, AHNVerwandtschaftsRaster;
 
 function LeseGrafikZeichnenAltzustand: TGrafikZeichnenZustand;
-procedure SchreibeGrafikZeichnenAltzustand(const AZustand: TGrafikZeichnenZustand);
+procedure SchreibeGrafikZeichnenAltzustand(const AZustand: TGrafikZeichnenZustand;
+  AVorfahren: Boolean);
 function LeseGrafikLayoutAltzustand: TGrafikLayoutZustand;
-procedure SchreibeGrafikLayoutAltzustand(const AZustand: TGrafikLayoutZustand);
+procedure SchreibeGrafikLayoutAltzustand(const AZustand: TGrafikLayoutZustand;
+  AVorfahren: Boolean);
 function LeseGrafikErmittlungAltzustand: TGrafikErmittlungZustand;
-procedure SchreibeGrafikErmittlungAltzustand(const AZustand: TGrafikErmittlungZustand);
+procedure SchreibeGrafikErmittlungAltzustand(const AZustand: TGrafikErmittlungZustand;
+  AVorfahren: Boolean);
+procedure SchreibeGrafikBitmapAltzustand(const AMasse: TGrafikBitmapMasse);
 
 implementation
 
@@ -44,11 +48,12 @@ begin
   Result.MitBild := gSuchZaehler = 1;
 end;
 
-procedure SchreibeGrafikZeichnenAltzustand(const AZustand: TGrafikZeichnenZustand);
+procedure SchreibeGrafikZeichnenAltzustand(const AZustand: TGrafikZeichnenZustand;
+  AVorfahren: Boolean);
 begin
   gIntWert1319 := AZustand.Masse.ScrollX;
   gIntWert1320 := AZustand.Masse.ScrollY;
-  gIntWert137 := AZustand.RasterMaximum;
+  if not AVorfahren then gIntWert137 := AZustand.RasterMaximum;
   gIntWert136 := AZustand.MaxX;
   gIntWert138 := AZustand.MaxY;
 end;
@@ -69,9 +74,13 @@ begin
   Result.TextAnzahl := gIntWert1321;
 end;
 
-procedure SchreibeGrafikLayoutAltzustand(const AZustand: TGrafikLayoutZustand);
+procedure SchreibeGrafikLayoutAltzustand(const AZustand: TGrafikLayoutZustand;
+  AVorfahren: Boolean);
 begin
-  SchreibeGrafikZeichnenAltzustand(AZustand.Zeichnen);
+  gIntWert1319 := AZustand.Zeichnen.Masse.ScrollX;
+  gIntWert1320 := AZustand.Zeichnen.Masse.ScrollY;
+  gIntWert137 := AZustand.Zeichnen.RasterMaximum;
+  if not AVorfahren then gIntWert138 := AZustand.Zeichnen.MaxY;
   gIntWert1313 := AZustand.Zeichnen.Masse.RandY;
   gIntWert1314 := AZustand.Zeichnen.Masse.RandX;
   gChartXAbstand := AZustand.Zeichnen.Masse.AbstandX;
@@ -93,27 +102,48 @@ begin
   Result.Verschiebung := gNumWert13;
   Result.Verschiedene := 0;
   Result.Gefunden := False;
+  Result.Erfolgreich := False;
 end;
 
-procedure SchreibeGrafikErmittlungAltzustand(const AZustand: TGrafikErmittlungZustand);
+procedure SchreibeGrafikErmittlungAltzustand(const AZustand: TGrafikErmittlungZustand;
+  AVorfahren: Boolean);
 begin
   gIntReserve133 := AZustand.Layout.Zeichnen.Proband;
   gIntWert132 := AZustand.WunschGenerationen;
-  gIntWert1310 := AZustand.Generation;
-  gNumWert13 := AZustand.Verschiebung;
-  gNumWert132 := AZustand.Layout.Zeichnen.Skala;
-  gIntWert1321 := AZustand.Layout.TextAnzahl;
-  gIntWert1322 := AZustand.Layout.Zeichnen.Masse.Textzeilen;
-  gIntWert1315 := AZustand.Layout.Zeichnen.Anzahl;
+  if not AVorfahren or AZustand.Erfolgreich then
+    gIntWert1315 := AZustand.Layout.Zeichnen.Anzahl;
   gIntWert136 := AZustand.Layout.Zeichnen.MaxX;
-  gIntWert138 := AZustand.Layout.Zeichnen.MaxY;
-  gIntWert139 := AZustand.Layout.Zeichnen.Generationen;
   gIntWert1311 := AZustand.Layout.Zeichnen.Masse.BoxBreite;
-  gIntWert135 := AZustand.Layout.Zeichnen.Masse.Zeilenhoehe;
-  gIntWert1313 := AZustand.Layout.Zeichnen.Masse.RandY;
-  gIntWert1314 := AZustand.Layout.Zeichnen.Masse.RandX;
-  gChartXAbstand := AZustand.Layout.Zeichnen.Masse.AbstandX;
-  gChartYAbstand := AZustand.Layout.Zeichnen.Masse.AbstandY;
+  if AVorfahren then
+  begin
+    gNumWert13 := AZustand.Verschiebung;
+    gIntWert138 := AZustand.Layout.Zeichnen.MaxY;
+  end
+  else
+  begin
+    gNumWert132 := AZustand.Layout.Zeichnen.Skala;
+    gIntWert1321 := AZustand.Layout.TextAnzahl;
+    gIntWert1322 := AZustand.Layout.Zeichnen.Masse.Textzeilen;
+    gChartXAbstand := AZustand.Layout.Zeichnen.Masse.AbstandX;
+    gChartYAbstand := AZustand.Layout.Zeichnen.Masse.AbstandY;
+    if AZustand.Gefunden then
+    begin
+      gIntWert135 := AZustand.Layout.Zeichnen.Masse.Zeilenhoehe;
+      gIntWert1313 := AZustand.Layout.Zeichnen.Masse.RandY;
+      gIntWert1314 := AZustand.Layout.Zeichnen.Masse.RandX;
+    end;
+  end;
+  if AZustand.Erfolgreich and (AVorfahren or AZustand.Gefunden) then
+  begin
+    gIntWert1310 := AZustand.Generation;
+    gIntWert139 := AZustand.Layout.Zeichnen.Generationen;
+  end;
+end;
+
+procedure SchreibeGrafikBitmapAltzustand(const AMasse: TGrafikBitmapMasse);
+begin
+  gIntWert1317 := AMasse.MaximumX;
+  gIntWert1318 := AMasse.MaximumY;
 end;
 
 end.

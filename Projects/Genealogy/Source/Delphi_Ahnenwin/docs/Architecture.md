@@ -63,6 +63,8 @@ injizierten Personenquelle und einem expliziten Zustandsrecord. Die sichtbare
 Kompatibilitaetsgrenze `AHNGrafikAltzustand` bildet dazu die historischen
 globalen Werte und Raster ab und schreibt die Zeichenergebnisse zurueck;
 der Sitzungsdienst selbst verwendet weder globale Werte noch ein Formular.
+Die Rueckgabe aktualisiert nur die Werte des jeweiligen Vor- oder
+Nachfahrenpfads, damit unveraenderte Altwerte nicht ueberschrieben werden.
 `TGrafikDatenQuelle` kapselt Datenvorbereitung, Personensuche,
 Verwandtschaftspruefung und Erzeugung der spezialisierten Quellen.
 `AHNGrafikQuellenDaten` implementiert diesen Vertrag mit dem explizit

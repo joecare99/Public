@@ -153,7 +153,7 @@ begin
         Quelle, AVorfahren, AVertikal, pntGrafik.Canvas = gObjTextWert13,
         scrVertikal.Position, scrHorizontal.Position, Zustand);
     finally
-      SchreibeGrafikLayoutAltzustand(Zustand);
+      SchreibeGrafikLayoutAltzustand(Zustand, AVorfahren);
       Quelle.Free;
     end;
     scrVertikal.LargeChange := pntGrafik.Width - 5;
@@ -217,7 +217,7 @@ begin
         Quelle.Free;
       end;
     finally
-      SchreibeGrafikZeichnenAltzustand(Zustand);
+      SchreibeGrafikZeichnenAltzustand(Zustand, AVorfahren);
     end;
     scrVertikal.Max := ScrollGrenzen.X;
     scrHorizontal.Max := ScrollGrenzen.Y;
@@ -260,7 +260,7 @@ begin
       try
         ErmittleNachfahrenInSitzung(pntGrafik.Canvas, Quelle, Zustand);
       finally
-        SchreibeGrafikErmittlungAltzustand(Zustand);
+        SchreibeGrafikErmittlungAltzustand(Zustand, False);
       end;
     finally
       Quelle.Free;
@@ -414,7 +414,7 @@ begin
       try
         ErmittleVorfahrenInSitzung(Quelle, AnzeigeAktualisieren, Zustand);
       finally
-        SchreibeGrafikErmittlungAltzustand(Zustand);
+        SchreibeGrafikErmittlungAltzustand(Zustand, True);
       end;
     finally
       Quelle.Free;
@@ -647,21 +647,13 @@ var
   Jpeg: TJPEGImage;
   Bitmap: TBitmap;
   AlterCanvas: TCanvas;
-  RasterMasse: TGrafikRasterMasse;
+  Zustand: TGrafikZeichnenZustand;
   BitmapMasse: TGrafikBitmapMasse;
   Dateiname: AnsiString;
 begin
-  RasterMasse.BoxBreite := gIntWert1311;
-  RasterMasse.Textzeilen := gIntWert1322;
-  RasterMasse.Zeilenhoehe := gIntWert135;
-  RasterMasse.AbstandX := gChartXAbstand;
-  RasterMasse.AbstandY := gChartYAbstand;
-  RasterMasse.Einzug := gIntWert1316;
-  RasterMasse.RandX := gIntWert1314;
-  RasterMasse.RandY := gIntWert1313;
-  BitmapMasse := BerechneGrafikBitmapMasse(gChartRasterA, RasterMasse);
-  gIntWert1317 := BitmapMasse.MaximumX;
-  gIntWert1318 := BitmapMasse.MaximumY;
+  Zustand := LeseGrafikZeichnenAltzustand;
+  BitmapMasse := BerechneGrafikBitmapMasse(Zustand.RasterA^, Zustand.Masse);
+  SchreibeGrafikBitmapAltzustand(BitmapMasse);
   AlterCanvas := gObjTextWert13;
   Bitmap := TBitmap.Create;
   try

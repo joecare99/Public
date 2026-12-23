@@ -15,7 +15,8 @@ uses
   AHNVorfahrenSpiegelQuelle, AHNVorfahrenSpiegelModell,
   AHNNachfahrenSpiegelQuelle, AHNNachfahrenSpiegelModell,
   AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, AHNGrafikErmittlungDienst,
-  AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung, AHNGrafikErmittlungSitzung;
+  AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung, AHNGrafikErmittlungSitzung,
+  AHNGrafikAltzustand;
 
 type
   TTestNachfahrenSpiegelQuelle = class(TNachfahrenSpiegelQuelle)
@@ -179,6 +180,7 @@ type
     procedure TestGrafikZeichnenSitzung;
     procedure TestGrafikLayoutSitzung;
     procedure TestGrafikErmittlungSitzung;
+    procedure TestGrafikAltzustandSchreibtNurErgebnisse;
     procedure TestVorfahrenPersonenZeichnen;
     procedure TestVorfahrenGrafikEngine;
     procedure TestVorfahrenTextVorbereitung;
@@ -1410,6 +1412,45 @@ begin
     Dispose(Koordinaten);
     Dispose(RasterB);
     Dispose(RasterA);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestGrafikAltzustandSchreibtNurErgebnisse;
+var
+  Layout: TGrafikLayoutZustand;
+  Zeichnen: TGrafikZeichnenZustand;
+  Ermittlung: TGrafikErmittlungZustand;
+  Alt136, Alt137, Alt138: Integer;
+  AltVerschiebung: Extended;
+begin
+  Alt136 := gIntWert136;
+  Alt137 := gIntWert137;
+  Alt138 := gIntWert138;
+  AltVerschiebung := gNumWert13;
+  try
+    Layout := LeseGrafikLayoutAltzustand;
+    Layout.Zeichnen.MaxX := Alt136 + 10;
+    Layout.Zeichnen.MaxY := Alt138 + 20;
+    Layout.Zeichnen.RasterMaximum := Alt137 + 30;
+    SchreibeGrafikLayoutAltzustand(Layout, True);
+    CheckEquals(Alt136, gIntWert136);
+    CheckEquals(Alt138, gIntWert138);
+    CheckEquals(Alt137 + 30, gIntWert137);
+    Zeichnen := LeseGrafikZeichnenAltzustand;
+    Zeichnen.RasterMaximum := Alt137 + 40;
+    SchreibeGrafikZeichnenAltzustand(Zeichnen, True);
+    CheckEquals(Alt137 + 30, gIntWert137);
+    Ermittlung := LeseGrafikErmittlungAltzustand;
+    Ermittlung.Verschiebung := AltVerschiebung + 1;
+    Ermittlung.Layout.Zeichnen.MaxY := Alt138 + 50;
+    SchreibeGrafikErmittlungAltzustand(Ermittlung, False);
+    Check(gNumWert13 = AltVerschiebung);
+    CheckEquals(Alt138, gIntWert138);
+  finally
+    gIntWert136 := Alt136;
+    gIntWert137 := Alt137;
+    gIntWert138 := Alt138;
+    gNumWert13 := AltVerschiebung;
   end;
 end;
 
