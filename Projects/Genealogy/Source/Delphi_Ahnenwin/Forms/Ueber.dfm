@@ -3,7 +3,7 @@ object Form9: TForm9
   Top = 153
   AutoScroll = False
   BorderIcons = []
-  Caption = 'AHNENWIN 5.1'
+  Caption = ''
   ClientHeight = 333
   ClientWidth = 440
   Color = clBtnFace
@@ -25,7 +25,7 @@ object Form9: TForm9
     Top = 64
     Width = 146
     Height = 24
-    Caption = 'AHNENWIN 5.1'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -21
@@ -2997,7 +2997,7 @@ object Form9: TForm9
     Top = 121
     Width = 20
     Height = 16
-    Caption = '.....'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -3010,7 +3010,7 @@ object Form9: TForm9
     Top = 149
     Width = 124
     Height = 16
-    Caption = 'Dr. Heribert Reitmeier'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -3023,7 +3023,7 @@ object Form9: TForm9
     Top = 173
     Width = 115
     Height = 16
-    Caption = 'Perlacher Str. 122 e'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -3036,7 +3036,7 @@ object Form9: TForm9
     Top = 197
     Width = 105
     Height = 16
-    Caption = 'D-81539 M'#252'nchen'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -3049,7 +3049,7 @@ object Form9: TForm9
     Top = 245
     Width = 215
     Height = 16
-    Caption = 'e-mail Reitmeier.Heribert@t-online.de'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13

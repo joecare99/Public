@@ -27,6 +27,7 @@ type
     procedure TestQuellenlisteOeffnetVorschau;
     procedure TestSicherungEnthaeltVerborgenePersonenfelder;
     procedure TestGrafikdatenquelleKannEingesetztWerden;
+    procedure TestSplashUndUeberTexte;
   end;
 
 implementation
@@ -35,7 +36,8 @@ uses
   Windows, Classes, SysUtils, Dialogs, StdCtrls, ExtCtrls, AHNDatenmodul, AHNHauptfenster, AHNGlobals,
   AHNBearbeiten, AHNBrowserOstern, AHNFamilienblattParameter, AHNFokoVergleichParameter,
   AHNDruckvorschau, AHNSicherung, GoldenKontext, AHNHelpers, AHNGrafikSitzungDaten,
-  AHNVerwandtschaftsgrafik, AHNGrafikQuellenDaten, AHNVorfahrenSpiegelQuelle;
+  AHNVerwandtschaftsgrafik, AHNGrafikQuellenDaten, AHNVorfahrenSpiegelQuelle,
+  AHNSplash, AHNUeber;
 
 type
   TTestSpeicherDialog = class(TSaveDialog)
@@ -49,6 +51,45 @@ type
     function AktuellePerson: Integer; override;
     function NeueVorfahrenSpiegelQuelle: TVorfahrenSpiegelQuelle; override;
   end;
+
+procedure TGrafikHostTests.TestSplashUndUeberTexte;
+var
+  Splash: TForm8;
+  Ueber: TForm9;
+  I: Integer;
+begin
+  for I := 1 to 2 do
+  begin
+    Splash := TForm8.Create(nil);
+    try
+      CheckEquals('Hallo, Gr' + #252 + #223 + ' Gott', Splash.Caption);
+      CheckEquals('AHNENWIN 5.1', Splash.lblAHNENWIN51.Caption);
+      CheckEquals('Dr. Heribert Reitmeier', Splash.lblDrHeribertReitmeier.Caption);
+      CheckEquals('Perlacher Str. 122 e', Splash.lblPerlacherStr122e.Caption);
+      CheckEquals('D-81539 M' + #252 + 'nchen', Splash.lblD81539M252nchen.Caption);
+      CheckEquals('E-Mail: Reitmeier.Heribert@t-online.de',
+        Splash.lblEmailReitmeierHeriberttonlin.Caption);
+      CheckEquals(#169 + ' 1998-2014', Splash.lblWert2.Caption);
+    finally
+      Splash.Free;
+    end;
+    Ueber := TForm9.Create(nil);
+    try
+      CheckEquals('AHNENWIN 5.1', Ueber.Caption);
+      CheckEquals('AHNENWIN 5.1', Ueber.lblAHNENWIN51.Caption);
+      CheckEquals('Dr. Heribert Reitmeier', Ueber.lblDrHeribertReitmeier.Caption);
+      CheckEquals('Perlacher Str. 122 e', Ueber.lblPerlacherStr122e.Caption);
+      CheckEquals('D-81539 M' + #252 + 'nchen', Ueber.lblD81539M252nchen.Caption);
+      CheckEquals('E-Mail: Reitmeier.Heribert@t-online.de',
+        Ueber.lblEmailReitmeierHeriberttonlin.Caption);
+      CheckEquals(#169 + ' 1998-2014', Ueber.lblWert2.Caption);
+      Ueber.FormActivate(nil);
+      CheckEquals(#169 + ' 1998-2014', Ueber.lblWert2.Caption);
+    finally
+      Ueber.Free;
+    end;
+  end;
+end;
 
 destructor TTestGrafikDatenQuelle.Destroy;
 begin

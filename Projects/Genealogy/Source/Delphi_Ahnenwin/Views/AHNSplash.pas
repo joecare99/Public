@@ -27,6 +27,8 @@ type
     lblWert2: TLabel; //308
     tmrWert1: TTimer; //30C
     imgPersonenbild: TImage; //310
+  public
+    constructor Create(AOwner: TComponent); override;
   end;
 
 var
@@ -34,7 +36,20 @@ var
 
 implementation
 
+uses AHNProgrammUIStrings;
+
 {$R ..\Forms\Splash.DFM}
 
+constructor TForm8.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Caption := ProgrammBegruessung;
+  lblAHNENWIN51.Caption := ProgrammName;
+  lblDrHeribertReitmeier.Caption := Format(ProgrammAutorTitel, [ProgrammAutor]);
+  lblPerlacherStr122e.Caption := ProgrammStrasse;
+  lblD81539M252nchen.Caption := ProgrammOrt;
+  lblEmailReitmeierHeriberttonlin.Caption := ProgrammEmail;
+  lblWert2.Caption := ProgrammCopyright;
+end;
 
 end.

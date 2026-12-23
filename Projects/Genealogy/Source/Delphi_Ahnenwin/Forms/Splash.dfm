@@ -4,7 +4,7 @@ object Form8: TForm8
   Width = 517
   Height = 308
   BorderIcons = [biSystemMenu]
-  Caption = 'Hallo, Gr'#252#223' Gott'
+  Caption = ''
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
@@ -20,7 +20,7 @@ object Form8: TForm8
     Top = 30
     Width = 168
     Height = 27
-    Caption = 'AHNENWIN 5.1'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -24
@@ -33,7 +33,7 @@ object Form8: TForm8
     Top = 131
     Width = 124
     Height = 16
-    Caption = 'Dr. Heribert Reitmeier'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -46,7 +46,7 @@ object Form8: TForm8
     Top = 155
     Width = 115
     Height = 16
-    Caption = 'Perlacher Str. 122 e'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -59,7 +59,7 @@ object Form8: TForm8
     Top = 179
     Width = 105
     Height = 16
-    Caption = 'D-81539 M'#252'nchen'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -72,7 +72,7 @@ object Form8: TForm8
     Top = 227
     Width = 219
     Height = 16
-    Caption = 'e-mail: Reitmeier.Heribert@t-online.de'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -119,7 +119,7 @@ object Form8: TForm8
     Top = 107
     Width = 74
     Height = 16
-    Caption = #169' 1998-2014'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13

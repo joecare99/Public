@@ -58,7 +58,7 @@ var
 implementation
 
 uses
-  AHNGlobals;
+  AHNGlobals, AHNProgrammUIStrings;
 
 {$R ..\Forms\Ueber.DFM}
 
@@ -99,10 +99,7 @@ end;
 // 005C6C60
 procedure TForm9.FormActivate(Sender: TObject);
 begin
-  { The copyright line. The string of the original binary starts with the
-    byte $A9, which is the copyright sign in the code page 1252 that the
-    program uses. }
-  lblWert2.Caption := '#169 1998-2014';
+  lblWert2.Caption := ProgrammCopyright;
 
   { The date of the output and the date of the last change are taken from
     the two global doubles at $02536924 and $0253691C. A value of 0 means
@@ -129,6 +126,13 @@ end;
 // 005C6D80
 procedure TForm9.FormCreate(Sender: TObject);
 begin
+  Caption := ProgrammName;
+  lblAHNENWIN51.Caption := ProgrammName;
+  lblWert2.Caption := ProgrammCopyright;
+  lblDrHeribertReitmeier.Caption := Format(ProgrammAutorTitel, [ProgrammAutor]);
+  lblPerlacherStr122e.Caption := ProgrammStrasse;
+  lblD81539M252nchen.Caption := ProgrammOrt;
+  lblEmailReitmeierHeriberttonlin.Caption := ProgrammEmail;
   { The client width and height of the form are remembered in the two
     global integers at $02536884 and $02536888 - the listing reads them
     from the form and stores them in the globals. }

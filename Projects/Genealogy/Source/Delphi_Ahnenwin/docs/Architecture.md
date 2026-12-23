@@ -1,5 +1,11 @@
 # AHNENWIN 5.1 - Namens- und Architekturkonvention (ab 2026-11-30)
 
+Die Texte des Splash- und Ueber-Dialogs stehen in
+`Ressourcen\AHNProgrammUIStrings.pas` als Delphi-`resourcestring`s und
+werden vor der Anzeige gesetzt. E-Mail und Copyright sind auf beiden
+Oberflaechen vereinheitlicht; die Copyright-Zeile zeigt das Zeichen statt
+des zuvor im Ueber-Dialog angezeigten Texts `#169`.
+
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
 Die Familienanordnung der Verwandtschaftsgrafik liegt in
