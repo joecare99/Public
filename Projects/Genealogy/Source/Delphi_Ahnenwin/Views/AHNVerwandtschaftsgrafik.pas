@@ -187,6 +187,7 @@ procedure TForm13.ZeichneNachfahren(ACanvas: TCanvas; AVertikal: Boolean);
 var
   Optionen: TNachfahrenZeichenOptionen;
   Quelle: TBDEGrafikPersonenQuelle;
+  ScrollGrenzen: TGrafikScrollGrenzen;
 begin
   Screen.Cursor := crHourGlass;
   try
@@ -223,9 +224,10 @@ begin
     finally
       Quelle.Free;
     end;
-    scrVertikal.Max := (gIntWert136 + 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314;
-    scrHorizontal.Max := (gIntWert1322 * gIntWert135 + gChartYAbstand +
-      gIntWert135 + gIntWert1316) * gIntWert138 + gIntWert1313;
+    ScrollGrenzen := BerechneGrafikScrollGrenzen(Optionen.RasterMasse,
+      gIntWert136 + 1, gIntWert138);
+    scrVertikal.Max := ScrollGrenzen.X;
+    scrHorizontal.Max := ScrollGrenzen.Y;
   finally
     Screen.Cursor := crDefault;
   end;
@@ -754,6 +756,7 @@ procedure TForm13.vz1(AValue: TCanvas); //005711D4
   gIntWert136 = plain max of B5. EBP aliases: [ebp-8] = AValue. }
 var
   RasterMasse: TGrafikRasterMasse;
+  ScrollGrenzen: TGrafikScrollGrenzen;
 begin
   { 005711D4: draws the ancestor chart columns ("Vorfahren", variant 1)
     into AValue using the grid-B copy of grid A. }
@@ -784,8 +787,9 @@ begin
   RasterMasse.ScrollX := gIntWert1319;
   RasterMasse.ScrollY := gIntWert1320;
   ZeichneVorfahrenAuf(AValue, RasterMasse, False, AValue = pntGrafik.Canvas);
-  scrVertikal.Max := gIntWert139 * (gIntWert1311 + gChartXAbstand) + gIntWert1314;
-  scrHorizontal.Max := (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316) * gIntWert138 + gIntWert1313; //005722AE-:E3
+  ScrollGrenzen := BerechneGrafikScrollGrenzen(RasterMasse, gIntWert139, gIntWert138);
+  scrVertikal.Max := ScrollGrenzen.X;
+  scrHorizontal.Max := ScrollGrenzen.Y;
   Screen.Cursor := crDefault;                                       //005722E8-FE
 end;
 
@@ -799,6 +803,7 @@ procedure TForm13.vz2(AValue: TCanvas); //00569504
   EBP alias: [ebp-8] = AValue (EDX), [ebp-4] = Self. }
 var
   RasterMasse: TGrafikRasterMasse;
+  ScrollGrenzen: TGrafikScrollGrenzen;
 begin
   { 00569504: draws the ancestor chart into AValue, working entirely on
     a copy of grid A in grid B (every B[row][k] below is gChartRasterB). }
@@ -822,8 +827,9 @@ begin
   RasterMasse.ScrollX := gIntWert1319;
   RasterMasse.ScrollY := gIntWert1320;
   ZeichneVorfahrenAuf(AValue, RasterMasse, True, AValue = pntGrafik.Canvas);
-  scrVertikal.Max := (gIntWert136 + 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314; //0056A7EF-:13
-  scrHorizontal.Max := (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316) * gIntWert138 + gIntWert1313; //0056A818-44
+  ScrollGrenzen := BerechneGrafikScrollGrenzen(RasterMasse, gIntWert136 + 1, gIntWert138);
+  scrVertikal.Max := ScrollGrenzen.X;
+  scrHorizontal.Max := ScrollGrenzen.Y;
   Screen.Cursor := crDefault;                                       //0056A852-68
 end;
 

@@ -202,6 +202,7 @@ var
   Raster: PChartRows;
   Masse: TGrafikRasterMasse;
   Ergebnis: TGrafikBitmapMasse;
+  ScrollGrenzen: TGrafikScrollGrenzen;
 begin
   GetMem(Raster, SizeOf(TChartRows));
   try
@@ -225,6 +226,9 @@ begin
     CheckEquals(4, Ergebnis.MaximumY);
     CheckEquals(368, Ergebnis.Breite);
     CheckEquals(254, Ergebnis.Hoehe);
+    ScrollGrenzen := BerechneGrafikScrollGrenzen(Masse, 3, 4);
+    CheckEquals(366, ScrollGrenzen.X);
+    CheckEquals(256, ScrollGrenzen.Y);
     Raster^[2][2] := 0;
     Ergebnis := BerechneGrafikBitmapMasse(Raster^, Masse);
     CheckEquals(2, Ergebnis.MaximumX);

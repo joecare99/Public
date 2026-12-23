@@ -12,9 +12,14 @@ type
   TGrafikBitmapMasse = record
     MaximumX, MaximumY, Breite, Hoehe: Integer;
   end;
+  TGrafikScrollGrenzen = record
+    X, Y: Integer;
+  end;
 
 function BerechneGrafikBitmapMasse(const ARaster: TChartRows;
   const AMasse: TGrafikRasterMasse): TGrafikBitmapMasse;
+function BerechneGrafikScrollGrenzen(const AMasse: TGrafikRasterMasse;
+  ASpalten, AZeilen: Integer): TGrafikScrollGrenzen;
 procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile: Integer; const AMasse: TGrafikRasterMasse;
   var AMaxX: Integer);
@@ -50,6 +55,14 @@ procedure OrdneNachfahrenPartnerZu(var ARaster: TChartRows; AZeile: Integer);
 implementation
 
 uses SysUtils, AHNVerwandtschaftsFormat;
+
+function BerechneGrafikScrollGrenzen(const AMasse: TGrafikRasterMasse;
+  ASpalten, AZeilen: Integer): TGrafikScrollGrenzen;
+begin
+  Result.X := ASpalten * (AMasse.BoxBreite + AMasse.AbstandX) + AMasse.RandX;
+  Result.Y := (AMasse.Textzeilen * AMasse.Zeilenhoehe + AMasse.AbstandY +
+    AMasse.Zeilenhoehe + AMasse.Einzug) * AZeilen + AMasse.RandY;
+end;
 
 function BerechneGrafikBitmapMasse(const ARaster: TChartRows;
   const AMasse: TGrafikRasterMasse): TGrafikBitmapMasse;

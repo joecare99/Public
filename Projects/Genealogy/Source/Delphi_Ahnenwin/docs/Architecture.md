@@ -77,6 +77,8 @@ angezeigte Person und greift nicht mehr selbst auf Tabellenfelder zu.
 Die JPEG-Bitmapmasse werden aus dem uebergebenen Raster im Modell berechnet.
 Der Export verwaltet Bitmap und JPEG lokal und stellt den bisherigen Canvas
 bei Erfolg, Abbruch und Fehler wieder her.
+Auch die Grenzen der Vorschau-Scrollbalken werden im Rastermodell aus
+expliziten Massen und Grafikausdehnungen berechnet.
 Auch die Nachfahren-Ermittlung verarbeitet Personen, Partner und Kinder
 ueber eine abstrakte Quelle; BDE-Indizes, Jahresfilter und Bilddateien
 liegen im Datenadapter. Das Raster haelt eine Abschlusszeile frei und
