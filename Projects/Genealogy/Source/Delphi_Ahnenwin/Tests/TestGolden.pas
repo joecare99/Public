@@ -130,6 +130,7 @@ type
   TTestGrafikSpeicherDialog = class(TSaveDialog)
   public
     FehlerAusloesen: Boolean;
+    TestPfad: string;
     function Execute(ParentWnd: HWND): Boolean; override;
   end;
 
@@ -4031,7 +4032,8 @@ end;
 function TTestGrafikSpeicherDialog.Execute(ParentWnd: HWND): Boolean;
 begin
   if FehlerAusloesen then raise Exception.Create('Testfehler Grafikdialog');
-  Result := False;
+  Result := TestPfad <> '';
+  if Result then FileName := TestPfad;
 end;
 
 constructor TFokoAutomation.Create(AOwner: TComponent);
@@ -6993,6 +6995,9 @@ var
     grafikDialog: TTestGrafikSpeicherDialog;
     alterGrafikDialog: TSaveDialog;
     grafikCanvas: TCanvas;
+    grafikTestPfad: string;
+    grafikDatei: TFileStream;
+    grafikSignatur: array[0..1] of Byte;
 
     procedure PruefeAbstaende(const AVariante: string);
     var
@@ -7114,6 +7119,9 @@ var
         'Vertikale Vorfahrengrafik als PDF');
       Form13.memNotizen.Lines.Text := 'unveraendert';
       Form13.Vr2;
+      grafikTestPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+        'AHN_Grafik_JPEG_' + IntToStr(GetCurrentProcessId) + '.jpg';
+      Check(not FileExists(grafikTestPfad), 'JPEG-Testdatei darf noch nicht existieren');
       grafikDialog := TTestGrafikSpeicherDialog.Create(nil);
       alterGrafikDialog := Form13.dlgSpeichern;
       grafikCanvas := gObjTextWert13;
@@ -7129,9 +7137,23 @@ var
           on E: Exception do CheckEquals('Testfehler Grafikdialog', E.Message);
         end;
         Check(gObjTextWert13 = grafikCanvas, 'JPEG-Fehler stellt den Canvas wieder her');
+        grafikDialog.FehlerAusloesen := False;
+        grafikDialog.TestPfad := grafikTestPfad;
+        Form13.btnJPGClick(nil);
+        Check(gObjTextWert13 = grafikCanvas, 'JPEG-Export stellt den Canvas wieder her');
+        Check(FileExists(grafikTestPfad), 'JPEG-Datei wurde gespeichert');
+        grafikDatei := TFileStream.Create(grafikTestPfad, fmOpenRead or fmShareDenyWrite);
+        try
+          grafikDatei.ReadBuffer(grafikSignatur, SizeOf(grafikSignatur));
+          CheckEquals($FF, grafikSignatur[0]);
+          CheckEquals($D8, grafikSignatur[1]);
+        finally
+          grafikDatei.Free;
+        end;
       finally
         Form13.dlgSpeichern := alterGrafikDialog;
         grafikDialog.Free;
+        if FileExists(grafikTestPfad) then DeleteFile(grafikTestPfad);
       end;
       Form13.Vr2;
       CheckEquals('unveraendert', Form13.memNotizen.Lines[0],
