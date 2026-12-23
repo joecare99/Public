@@ -9,7 +9,7 @@ uses
   AHNGedcomFamilienModell, AHNGedcomExportSchreiber, AHNGedcomExportModell,
   AHNGedcomExportVertrag,
   AHNOFBFilterModell, AHNOFBArbeitsmodell, AHNOFBArbeitsvertrag,
-  AHNAdoptionVertrag, AHNAdoptionKandidaten;
+  AHNAdoptionVertrag, AHNAdoptionKandidaten, AHNZeichenHelfer;
 
 type
   THelperTests = class(TTestCase)
@@ -64,11 +64,19 @@ type
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
+    procedure TestTastenkurzzeichenMaskieren;
     procedure TestAltersTextCa;
     procedure TestAltersTextGenau;
   end;
 
 implementation
+
+procedure THelperTests.TestTastenkurzzeichenMaskieren;
+begin
+  CheckEquals('', MaskiereTastenkurzzeichen(''));
+  CheckEquals('Ohne Sonderzeichen', MaskiereTastenkurzzeichen('Ohne Sonderzeichen'));
+  CheckEquals('&&A && B&&&&C&&', MaskiereTastenkurzzeichen('&A & B&&C&'));
+end;
 
 procedure THelperTests.TestGedcomVerlobungsstatus;
 var

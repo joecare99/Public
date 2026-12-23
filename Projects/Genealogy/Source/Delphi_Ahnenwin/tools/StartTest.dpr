@@ -8,7 +8,7 @@ program StartTest;
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, Classes, Forms, Controls, DBTables, AHNGlobals,
+  SysUtils, Classes, Forms, Controls, DBTables, AHNGlobals, AHNProgrammUIStrings,
   AHNStart in '..\Infrastruktur\AHNStart.pas',
   AHNHauptfenster  in '..\Views\AHNHauptfenster.pas',
   AHNDatenmodul  in '..\Daten\AHNDatenmodul.pas',
@@ -60,7 +60,7 @@ end;
 begin
   SetCurrentDir(DatenVerzeichnisSetzen);
   Application.Initialize;
-  Application.Title := 'AHNENWIN 5.1';
+  Application.Title := ProgrammName;
 
   try
     Step1('Form8 (Splash)');

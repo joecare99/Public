@@ -28,6 +28,8 @@ type
     procedure TestSicherungEnthaeltVerborgenePersonenfelder;
     procedure TestGrafikdatenquelleKannEingesetztWerden;
     procedure TestSplashUndUeberTexte;
+    procedure TestProgrammInfoMenue;
+    procedure TestTinyTafelProgrammname;
   end;
 
 implementation
@@ -37,7 +39,7 @@ uses
   AHNBearbeiten, AHNBrowserOstern, AHNFamilienblattParameter, AHNFokoVergleichParameter,
   AHNDruckvorschau, AHNSicherung, GoldenKontext, AHNHelpers, AHNGrafikSitzungDaten,
   AHNVerwandtschaftsgrafik, AHNGrafikQuellenDaten, AHNVorfahrenSpiegelQuelle,
-  AHNSplash, AHNUeber, AHNProgrammUIStrings;
+  AHNSplash, AHNUeber, AHNTinyTafelParameter, AHNProgrammUIStrings;
 
 type
   TTestSpeicherDialog = class(TSaveDialog)
@@ -63,31 +65,66 @@ begin
     Splash := TForm8.Create(nil);
     try
       CheckEquals('Hallo, Gr' + #252 + #223 + ' Gott', Splash.Caption);
-      CheckEquals(ProgrammName, Splash.lblProgrammname.Caption);
-      CheckEquals(Format(ProgrammAutorTitel, [ProgrammAutor]), Splash.lblAutor.Caption);
-      CheckEquals('Perlacher Str. 122 e', Splash.lblStrasse.Caption);
-      CheckEquals('D-81539 M' + #252 + 'nchen', Splash.lblOrt.Caption);
-      CheckEquals('E-Mail: Reitmeier.Heribert@t-online.de',
-        Splash.lblEmail.Caption);
-      CheckEquals(ProgrammCopyright, Splash.lblCopyright.Caption);
+      CheckEquals(StringReplace(ProgrammName, '&', '&&', [rfReplaceAll]),
+        Splash.lblProgrammname.Caption);
+      CheckEquals(StringReplace(Format(ProgrammAutorTitel, [ProgrammAutor]),
+        '&', '&&', [rfReplaceAll]), Splash.lblAutor.Caption);
+      CheckEquals(StringReplace(ProgrammStrasse, '&', '&&', [rfReplaceAll]), Splash.lblStrasse.Caption);
+      CheckEquals(StringReplace(ProgrammOrt, '&', '&&', [rfReplaceAll]), Splash.lblOrt.Caption);
+      CheckEquals(StringReplace(ProgrammEmail, '&', '&&', [rfReplaceAll]), Splash.lblEmail.Caption);
+      CheckEquals(StringReplace(ProgrammCopyright, '&', '&&', [rfReplaceAll]), Splash.lblCopyright.Caption);
     finally
       Splash.Free;
     end;
     Ueber := TForm9.Create(nil);
     try
       CheckEquals(ProgrammName, Ueber.Caption);
-      CheckEquals(ProgrammName, Ueber.lblProgrammname.Caption);
-      CheckEquals(Format(ProgrammAutorTitel, [ProgrammAutor]), Ueber.lblAutor.Caption);
-      CheckEquals('Perlacher Str. 122 e', Ueber.lblStrasse.Caption);
-      CheckEquals('D-81539 M' + #252 + 'nchen', Ueber.lblOrt.Caption);
-      CheckEquals('E-Mail: Reitmeier.Heribert@t-online.de',
-        Ueber.lblEmail.Caption);
-      CheckEquals(ProgrammCopyright, Ueber.lblCopyright.Caption);
+      CheckEquals(StringReplace(ProgrammName, '&', '&&', [rfReplaceAll]),
+        Ueber.lblProgrammname.Caption);
+      CheckEquals(StringReplace(Format(ProgrammAutorTitel, [ProgrammAutor]),
+        '&', '&&', [rfReplaceAll]), Ueber.lblAutor.Caption);
+      CheckEquals(StringReplace(ProgrammStrasse, '&', '&&', [rfReplaceAll]), Ueber.lblStrasse.Caption);
+      CheckEquals(StringReplace(ProgrammOrt, '&', '&&', [rfReplaceAll]), Ueber.lblOrt.Caption);
+      CheckEquals(StringReplace(ProgrammEmail, '&', '&&', [rfReplaceAll]), Ueber.lblEmail.Caption);
+      CheckEquals(StringReplace(ProgrammCopyright, '&', '&&', [rfReplaceAll]), Ueber.lblCopyright.Caption);
       Ueber.FormActivate(nil);
-      CheckEquals(ProgrammCopyright, Ueber.lblCopyright.Caption);
+      CheckEquals(StringReplace(ProgrammCopyright, '&', '&&', [rfReplaceAll]),
+        Ueber.lblCopyright.Caption);
     finally
       Ueber.Free;
     end;
+  end;
+end;
+
+procedure TGrafikHostTests.TestProgrammInfoMenue;
+begin
+  Check(SetupFehler = '', 'Golden-Setup muss erfolgreich sein: ' + SetupFehler);
+  CheckEquals(Format(ProgrammUeberMenue,
+    [StringReplace(ProgrammName, '&', '&&', [rfReplaceAll])]),
+    Form1.mnuProgrammInfo.Caption);
+end;
+
+procedure TGrafikHostTests.TestTinyTafelProgrammname;
+var
+  AlterPersonenIndex: string;
+  PersonenOffen, EhenOffen, AusgabeOffen: Boolean;
+begin
+  Check(SetupFehler = '', 'Golden-Setup muss erfolgreich sein: ' + SetupFehler);
+  PersonenOffen := DataModule2.tblPersonen6.Active;
+  EhenOffen := DataModule2.tblEhen3.Active;
+  AusgabeOffen := DataModule2.tblAusgabeZeilen.Active;
+  AlterPersonenIndex := DataModule2.tblPersonen6.IndexName;
+  try
+    Form22.sbtFertigClick(nil);
+    Check(DruckvorschauForm.ListenVorschauAktiv);
+    Check(DruckvorschauForm.ListenZeilen.IndexOf('F ' + ProgrammName) >= 0,
+      'Tiny-Tafel-Vorschau enthaelt den aktuellen Programmnamen');
+  finally
+    if DruckvorschauForm.Visible then DruckvorschauForm.Hide;
+    DataModule2.tblPersonen6.IndexName := AlterPersonenIndex;
+    if not PersonenOffen then DataModule2.tblPersonen6.Close;
+    if not EhenOffen then DataModule2.tblEhen3.Close;
+    if not AusgabeOffen then DataModule2.tblAusgabeZeilen.Close;
   end;
 end;
 

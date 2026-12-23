@@ -23,7 +23,7 @@ program DlgTest;
 
 uses
   SysUtils, Classes, Forms, DBTables, ExtCtrls,
-  AHNStart,
+  AHNStart, AHNProgrammUIStrings,
   { The JPEG unit registers the JPEG graphic format at run time. A graphic
     that is stored in a DFM as "Picture.Data" is loaded through
     TBitmap.LoadFromStream, which dispatches over the registered graphic
@@ -104,7 +104,7 @@ begin
   Session.NetFileDir := DatenVerzeichnis;
 
   Application.Initialize;
-  Application.Title := 'AHNENWIN 5.1';
+  Application.Title := ProgrammName;
 
   { The splash screen is created and shown before the main form; the main
     form closes it again in its OnCreate.

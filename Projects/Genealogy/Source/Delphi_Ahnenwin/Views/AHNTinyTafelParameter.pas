@@ -62,7 +62,7 @@ implementation
 
 uses
   AHNHauptfenster, AHNDatenmodul, AHNDruckvorschau, AHNGlobals,
-  AHNTinyTafelVorschau, AHNHelpers;
+  AHNTinyTafelVorschau, AHNHelpers, AHNProgrammUIStrings;
 
 { The method bodies of this unit are reconstructed from the IDR
   listings, method by method. The bodies that are still missing are
@@ -89,7 +89,7 @@ begin
   { (0054E0D4) OK-Schalter des Tiny-Tafel-Dialogs: die zehn Eingabezeilen
     werden mit den Praefixen 'N ' (Edit1), 'A ' (Edit2..6), 'T ' (Edit7)
     und 'S ' (Edit8..10) in die vorher geleerte Table14 geschrieben,
-    gefolgt von 'F AHNENWIN 5.1'. Danach wird Table9 (Index 'namgeb')
+    gefolgt von 'F ' und dem Programmnamen. Danach wird Table9 (Index 'namgeb')
     dreimal durchlaufen: die Geburts-/Tauf-/Sterbe-/Beginn-Daten und die
     Ehe-Eintraege aus Table15 liefern Jahr-Minimum/Maximum und die
     zugehoerigen Orte; gleiche Namen werden zu einer Zeile
@@ -199,7 +199,7 @@ begin
       Close;                                           //0054E64A
       //0054E64F-0054E68A: Abschluss-Kennzeile der Eingabe-Phase.
       DataModule2.tblAusgabeZeilen.Append;                      //0054E65C
-      DataModule2.tblAusgabeZeilenZeile.AsString := 'F AHNENWIN 5.1'; //0054E675 (54F49C)
+      DataModule2.tblAusgabeZeilenZeile.AsString := 'F ' + ProgrammName; //0054E675 (54F49C)
       DataModule2.tblAusgabeZeilen.Post;                        //0054E68A
       //0054E690-0054E697: Form1.Label19 (+404) mit 'Tiny-Tafel erstellen'.
       Form1.BearbeitenFrame.ZeigeTinyTafelFortschritt;   //0054E6A2-0054E6AE

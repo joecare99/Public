@@ -36,7 +36,7 @@ var
 
 implementation
 
-uses AHNProgrammUIStrings;
+uses AHNProgrammUIStrings, AHNZeichenHelfer;
 
 {$R ..\Forms\Splash.DFM}
 
@@ -44,12 +44,12 @@ constructor TForm8.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   Caption := ProgrammBegruessung;
-  lblProgrammname.Caption := ProgrammName;
-  lblAutor.Caption := Format(ProgrammAutorTitel, [ProgrammAutor]);
-  lblStrasse.Caption := ProgrammStrasse;
-  lblOrt.Caption := ProgrammOrt;
-  lblEmail.Caption := ProgrammEmail;
-  lblCopyright.Caption := ProgrammCopyright;
+  lblProgrammname.Caption := MaskiereTastenkurzzeichen(ProgrammName);
+  lblAutor.Caption := MaskiereTastenkurzzeichen(Format(ProgrammAutorTitel, [ProgrammAutor]));
+  lblStrasse.Caption := MaskiereTastenkurzzeichen(ProgrammStrasse);
+  lblOrt.Caption := MaskiereTastenkurzzeichen(ProgrammOrt);
+  lblEmail.Caption := MaskiereTastenkurzzeichen(ProgrammEmail);
+  lblCopyright.Caption := MaskiereTastenkurzzeichen(ProgrammCopyright);
 end;
 
 end.

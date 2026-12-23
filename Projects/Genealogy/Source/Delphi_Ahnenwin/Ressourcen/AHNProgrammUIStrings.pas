@@ -5,6 +5,7 @@ interface
 resourcestring
   ProgrammName = 'AHNENWIN 5.1';
   ProgrammBegruessung = 'Hallo, Gr' + #252 + #223 + ' Gott';
+  ProgrammUeberMenue = 'zu %s';
   ProgrammAutor = 'Heribert Reitmeier';
   ProgrammAutorTitel = 'Dr. %s';
   ProgrammStrasse = 'Perlacher Str. 122 e';

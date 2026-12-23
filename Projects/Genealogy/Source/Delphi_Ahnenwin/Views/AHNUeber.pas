@@ -58,7 +58,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNProgrammUIStrings;
+  AHNGlobals, AHNProgrammUIStrings, AHNZeichenHelfer;
 
 {$R ..\Forms\Ueber.DFM}
 
@@ -99,7 +99,7 @@ end;
 // 005C6C60
 procedure TForm9.FormActivate(Sender: TObject);
 begin
-  lblCopyright.Caption := ProgrammCopyright;
+  lblCopyright.Caption := MaskiereTastenkurzzeichen(ProgrammCopyright);
 
   { The date of the output and the date of the last change are taken from
     the two global doubles at $02536924 and $0253691C. A value of 0 means
@@ -127,12 +127,12 @@ end;
 procedure TForm9.FormCreate(Sender: TObject);
 begin
   Caption := ProgrammName;
-  lblProgrammname.Caption := ProgrammName;
-  lblCopyright.Caption := ProgrammCopyright;
-  lblAutor.Caption := Format(ProgrammAutorTitel, [ProgrammAutor]);
-  lblStrasse.Caption := ProgrammStrasse;
-  lblOrt.Caption := ProgrammOrt;
-  lblEmail.Caption := ProgrammEmail;
+  lblProgrammname.Caption := MaskiereTastenkurzzeichen(ProgrammName);
+  lblCopyright.Caption := MaskiereTastenkurzzeichen(ProgrammCopyright);
+  lblAutor.Caption := MaskiereTastenkurzzeichen(Format(ProgrammAutorTitel, [ProgrammAutor]));
+  lblStrasse.Caption := MaskiereTastenkurzzeichen(ProgrammStrasse);
+  lblOrt.Caption := MaskiereTastenkurzzeichen(ProgrammOrt);
+  lblEmail.Caption := MaskiereTastenkurzzeichen(ProgrammEmail);
   { The client width and height of the form are remembered in the two
     global integers at $02536884 and $02536888 - the listing reads them
     from the form and stores them in the globals. }

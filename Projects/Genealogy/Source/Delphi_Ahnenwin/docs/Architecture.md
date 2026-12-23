@@ -7,8 +7,11 @@ Oberflaechen vereinheitlicht; die Copyright-Zeile zeigt das Zeichen statt
 des zuvor im Ueber-Dialog angezeigten Texts `#169`.
 Dieselbe Programmbezeichnung wird beim Start und in Berichten verwendet;
 HTML-Ausgaben uebernehmen die eingestellten Ressourcenwerte. Ein gespeicherter
-Fenstertitel aus `par.cfg` hat weiterhin Vorrang. Protokollkennungen wie
-der feste Tiny-Tafel-Eintrag bleiben von lokalisierten Texten unabhaengig.
+Fenstertitel aus `par.cfg` hat weiterhin Vorrang. Auch die Info-Menuezeile
+und die `F`-Zeile des Tiny-Tafel-Exports verwenden den Programmnamen.
+Die technische GEDCOM-Quellkennung bleibt unveraendert. Fuer Labels und
+dynamische Menuebestandteile wird `&` als `&&` maskiert; in Exporten und
+Fenstertiteln bleiben die Ressourcenwerte unveraendert.
 Die Controls der beiden Dialoge sind nach ihrer Rolle statt ihrem aktuellen
 Text benannt, etwa `lblAutor` und `lblProgrammname`.
 

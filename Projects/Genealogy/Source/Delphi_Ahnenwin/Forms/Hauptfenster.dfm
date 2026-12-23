@@ -745,9 +745,9 @@ object Form1: TForm1
       object N10: TMenuItem
         Caption = '-'
       end
-      object zuAHNENWIN1: TMenuItem
-        Caption = 'zu AHNENWIN'
-        OnClick = zuAHNENWIN1Click
+      object mnuProgrammInfo: TMenuItem
+        Caption = ''
+        OnClick = mnuProgrammInfoClick
       end
       object N31: TMenuItem
         Caption = '-'

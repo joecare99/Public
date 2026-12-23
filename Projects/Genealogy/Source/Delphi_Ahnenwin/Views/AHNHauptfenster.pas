@@ -417,7 +417,7 @@ type
     anzeigen1: TMenuItem; //680
     Hilfe1: TMenuItem; //684
     N10: TMenuItem; //688
-    zuAHNENWIN1: TMenuItem; //68C
+    mnuProgrammInfo: TMenuItem; //68C
     Hausname1: TMenuItem; //690
     N11: TMenuItem; //694
     Namensliste1: TMenuItem; //698
@@ -743,7 +743,7 @@ type
     procedure Hausname1Click(Sender: TObject); //005EF944
     procedure drucken2Click; //005D3ED0
     procedure FrzRevolutionskalender1Click(Sender: TObject); //005EF778
-    procedure zuAHNENWIN1Click(Sender: TObject); //005EF7F0
+    procedure mnuProgrammInfoClick(Sender: TObject); //005EF7F0
     procedure Partnersuche1Click(Sender: TObject); //005EED2C
     procedure tabBearbeitenEnter(Sender: TObject); //005EC208
     procedure Bildschirmdrucken1Click(Sender: TObject); //005EC6C4
@@ -759,7 +759,7 @@ implementation
 
 uses
   AHNGlobals, AHNPersonenNummern, AHNHelpers, AHNAnzeigeVM, AHNVorfahrenAusgabeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, AHNOrtskorrektur, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
-  AHNFamilienMenueVM, AHNDatenSchema, AHNDatenmodulUIStrings, AHNProgrammUIStrings,
+  AHNFamilienMenueVM, AHNDatenSchema, AHNDatenmodulUIStrings, AHNProgrammUIStrings, AHNZeichenHelfer,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
@@ -4289,6 +4289,8 @@ procedure TForm1.InitialisiereTitelUndHilfe;
 var
   OsVersion: TOsVersionInfo;
 begin
+  mnuProgrammInfo.Caption := Format(ProgrammUeberMenue,
+    [MaskiereTastenkurzzeichen(ProgrammName)]);
   { The title and the help file depend on the Windows version: from Windows
     2000 on the program uses the compiled help file, before that the old
     help file. On a system that does not know GetVersionEx at all the
@@ -6995,7 +6997,7 @@ begin
   end;
 end;
 
-procedure TForm1.zuAHNENWIN1Click(Sender: TObject);
+procedure TForm1.mnuProgrammInfoClick(Sender: TObject);
 begin
   { The output of the program (the form with the text) is shown. }
   pagWert1.ActivePage := tabBearbeiten;
