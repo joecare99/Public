@@ -60,6 +60,12 @@ der BDE-Zugriff liegt in `Daten\AHNVorfahrenSpiegelDaten.pas`. Die oeffentliche
 Formularmethode delegiert und steuert nur Mauszeiger und Symmetrieschaltflaeche.
 Das Modell begrenzt Rasterzugriffe und stellt die Ausgangsperson auch bei
 Fehlern wieder her; es vermeidet den frueheren Schreibzugriff vor Rasterbeginn.
+Der historische Nachfahrenspiegel `nachf_neu` ist ebenfalls in ein Modell und
+einen BDE-Adapter getrennt. Das Modell erhaelt Knoten und Generationstexte
+explizit, bewahrt die historischen Partner- und Kindreferenzen und liefert
+die Statistik zur Anzeige. Die Quelle stellt den Personencursor und die
+Dataset-Benachrichtigungen auch bei Fehlern wieder her. Eine Abschlusszeile
+bleibt frei; Generationen und Knotenzahl werden vor Ueberschreitungen begrenzt.
 Auch die Nachfahren-Ermittlung verarbeitet Personen, Partner und Kinder
 ueber eine abstrakte Quelle; BDE-Indizes, Jahresfilter und Bilddateien
 liegen im Datenadapter. Das Raster haelt eine Abschlusszeile frei und

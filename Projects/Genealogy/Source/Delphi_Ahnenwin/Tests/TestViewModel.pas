@@ -12,9 +12,22 @@ uses
   AHNGrafikPersonenQuelle, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen,
   AHNGrafikTextQuelle, AHNGrafikTextVorbereitung, AHNVorfahrenGrafikQuelle,
   AHNVorfahrenGrafikModell, AHNNachfahrenGrafikQuelle, AHNNachfahrenGrafikModell,
-  AHNVorfahrenSpiegelQuelle, AHNVorfahrenSpiegelModell;
+  AHNVorfahrenSpiegelQuelle, AHNVorfahrenSpiegelModell,
+  AHNNachfahrenSpiegelQuelle, AHNNachfahrenSpiegelModell;
 
 type
+  TTestNachfahrenSpiegelQuelle = class(TNachfahrenSpiegelQuelle)
+  public
+    Aktuell, FehlerBei: Integer;
+    Geschlossen: Boolean;
+    procedure Oeffne(ANummer: Integer); override;
+    function LesePerson(ANummer: Integer): TGrafikPersonStammdaten; override;
+    function LeseVerbindungen(ANummer: Integer): TNachfSpiegelVerbindungen; override;
+    function LeseKinder(ANummer: Integer;
+      const AGeschlecht: AnsiString): TGrafikKinder; override;
+    procedure Schliesse(ANummer: Integer); override;
+  end;
+
   TTestVorfahrenSpiegelQuelle = class(TVorfahrenSpiegelQuelle)
   public
     Aktuell, FehlerBei: Integer;
@@ -149,6 +162,8 @@ type
     procedure TestVorfahrenGrafikErmitteln;
     procedure TestVorfahrenSpiegel;
     procedure TestVorfahrenSpiegelStelltPositionWiederHer;
+    procedure TestNachfahrenSpiegel;
+    procedure TestNachfahrenSpiegelSchliesstBeiFehler;
     procedure TestNachfahrenGrafikErmitteln;
     procedure TestNachfahrenReferenzen;
     procedure TestNachfahrenElternzeilen;
@@ -174,6 +189,150 @@ type
 implementation
 
 uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+
+procedure TTestNachfahrenSpiegelQuelle.Oeffne(ANummer: Integer);
+begin
+  Aktuell := ANummer;
+  Geschlossen := False;
+end;
+
+procedure TTestNachfahrenSpiegelQuelle.Schliesse(ANummer: Integer);
+begin
+  Aktuell := ANummer;
+  Geschlossen := True;
+end;
+
+function TTestNachfahrenSpiegelQuelle.LesePerson(
+  ANummer: Integer): TGrafikPersonStammdaten;
+begin
+  Aktuell := ANummer;
+  if ANummer = FehlerBei then raise Exception.Create('Testfehler');
+  Result.Nummer := ANummer;
+  Result.Vater := 0;
+  Result.Mutter := 0;
+  Result.ID := '';
+  if (ANummer = 2) or (ANummer = 3) or (ANummer = 8) then
+    Result.Geschlecht := 'w'
+  else Result.Geschlecht := 'm';
+end;
+
+function TTestNachfahrenSpiegelQuelle.LeseVerbindungen(
+  ANummer: Integer): TNachfSpiegelVerbindungen;
+begin
+  SetLength(Result, 0);
+  if ANummer = 1 then
+  begin
+    SetLength(Result, 2);
+    Result[0].Partner := 2;
+    Result[0].Ereignis.SaTag := '05';
+    Result[0].Ereignis.SaMonat := '06';
+    Result[0].Ereignis.SaJahr := '1900';
+    Result[0].Ereignis.SaOrt := 'Bonn';
+    Result[1].Partner := 3;
+    Result[1].Ereignis.Art := 'and';
+    Result[1].Ereignis.HJahr := '1910';
+  end
+  else if ANummer = 4 then
+  begin
+    SetLength(Result, 1);
+    Result[0].Partner := 8;
+    Result[0].Ereignis.Art := 'Ehesch';
+    Result[0].Ereignis.HTag := '11';
+    Result[0].Ereignis.HMonat := '02';
+    Result[0].Ereignis.HJahr := '1920';
+    Result[0].Ereignis.HOrt := 'Berlin';
+  end;
+end;
+
+function TTestNachfahrenSpiegelQuelle.LeseKinder(ANummer: Integer;
+  const AGeschlecht: AnsiString): TGrafikKinder;
+begin
+  SetLength(Result, 0);
+  if ANummer = 1 then
+  begin
+    SetLength(Result, 3);
+    Result[0].Nummer := 4;
+    Result[0].AndererElternteil := 2;
+    Result[1].Nummer := 5;
+    Result[1].AndererElternteil := 3;
+    Result[2].Nummer := 6;
+    Result[2].AndererElternteil := 0;
+  end
+  else if ANummer = 4 then
+  begin
+    SetLength(Result, 1);
+    Result[0].Nummer := 7;
+    Result[0].AndererElternteil := 8;
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestNachfahrenSpiegel;
+type
+  PNachfNodes = ^TNachfNodes;
+var
+  Quelle: TTestNachfahrenSpiegelQuelle;
+  Knoten: PNachfNodes;
+  Texte: array[0..50] of AnsiString;
+  Generationen, Personen: Integer;
+begin
+  Quelle := TTestNachfahrenSpiegelQuelle.Create;
+  GetMem(Knoten, SizeOf(TNachfNodes));
+  try
+    ErmittleNachfahrenspiegel(Quelle, Knoten^, Texte, 1, 4, Generationen, Personen);
+    Check(Quelle.Geschlossen);
+    CheckEquals(1, Quelle.Aktuell);
+    CheckEquals(3, Generationen);
+    CheckEquals(8, Personen);
+    CheckEquals(1, Knoten^[1].Nummer);
+    CheckEquals(2, Knoten^[2].Nummer);
+    CheckEquals(3, Knoten^[3].Nummer);
+    CheckEquals('ooS 05.1900 Bonn', string(PShortString(@Knoten^[2].Raw[51])^));
+    CheckEquals('o-o 1910', string(PShortString(@Knoten^[3].Raw[51])^));
+    CheckEquals(4, Knoten^[4].Nummer);
+    CheckEquals(1, Knoten^[4].Ref1);
+    CheckEquals(2, Knoten^[4].Ref2);
+    CheckEquals(8, Knoten^[5].Nummer);
+    CheckEquals('ooK  11021920 Berlin', string(PShortString(@Knoten^[5].Raw[51])^));
+    CheckEquals(5, Knoten^[6].Nummer);
+    CheckEquals(3, Knoten^[6].Ref2);
+    CheckEquals(6, Knoten^[7].Nummer);
+    CheckEquals(3, Knoten^[7].Ref2);
+    CheckEquals(7, Knoten^[8].Nummer);
+    CheckEquals(4, Knoten^[8].Ref1);
+    CheckEquals(5, Knoten^[8].Ref2);
+    CheckEquals(0, Knoten^[9].Order);
+  finally
+    FreeMem(Knoten);
+    Quelle.Free;
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestNachfahrenSpiegelSchliesstBeiFehler;
+type
+  PNachfNodes = ^TNachfNodes;
+var
+  Quelle: TTestNachfahrenSpiegelQuelle;
+  Knoten: PNachfNodes;
+  Texte: array[0..50] of AnsiString;
+  Generationen, Personen: Integer;
+begin
+  Quelle := TTestNachfahrenSpiegelQuelle.Create;
+  GetMem(Knoten, SizeOf(TNachfNodes));
+  try
+    Quelle.FehlerBei := 4;
+    try
+      ErmittleNachfahrenspiegel(Quelle, Knoten^, Texte, 1, 4, Generationen, Personen);
+      Fail('Die Ausnahme der Datenquelle muss weitergereicht werden.');
+    except
+      on E: Exception do CheckEquals('Testfehler', E.Message);
+    end;
+    Check(Quelle.Geschlossen);
+    CheckEquals(1, Quelle.Aktuell);
+  finally
+    FreeMem(Knoten);
+    Quelle.Free;
+  end;
+end;
 
 procedure TTestVorfahrenSpiegelQuelle.Oeffne(ANummer: Integer);
 begin

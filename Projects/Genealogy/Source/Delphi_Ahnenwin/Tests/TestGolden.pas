@@ -72,6 +72,7 @@ uses
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
   AHNListenParameter, AHNGedcomSchreiben, AHNGlobals,
   AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNVerwandtschaftsTextDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsKinderDienst, AHNNamensliste,
+  AHNGrafikPersonenQuelle, AHNNachfahrenGrafikQuelle, AHNNachfahrenSpiegelDaten, AHNNachfahrenSpiegelModell,
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML, AHNNamenstageVertrag,
@@ -6971,6 +6972,11 @@ var
     xRoot, xParent, yLinie, yParent, kind, i, zoom, bildAbstand,
       variante, elternIndex: Integer;
     linieGefunden: Boolean;
+    spiegelQuelle: TBDENachfahrenSpiegelQuelle;
+    spiegelPerson: TGrafikPersonStammdaten;
+    spiegelKinder: TGrafikKinder;
+    spiegelGenerationen, spiegelPersonen: Integer;
+    spiegelKindGefunden: Boolean;
 
     procedure PruefeAbstaende(const AVariante: string);
     var
@@ -7033,6 +7039,33 @@ var
         'Historischer Vorfahrenspiegel enthaelt die Mutter');
       CheckEquals(personen[0], DataModule2.tblPersonenNummer.AsInteger,
         'Historischer Vorfahrenspiegel stellt die Person wieder her');
+      spiegelQuelle := TBDENachfahrenSpiegelQuelle.Create(DataModule2);
+      try
+        spiegelQuelle.Oeffne(personen[1]);
+        try
+          spiegelPerson := spiegelQuelle.LesePerson(personen[0]);
+          CheckEquals(personen[1], spiegelPerson.Vater);
+          CheckEquals(personen[2], spiegelPerson.Mutter);
+          spiegelKinder := spiegelQuelle.LeseKinder(personen[1], 'M');
+          spiegelKindGefunden := False;
+          for i := 0 to High(spiegelKinder) do
+            if (spiegelKinder[i].Nummer = personen[0]) and
+              (spiegelKinder[i].AndererElternteil = personen[2]) then
+              spiegelKindGefunden := True;
+          Check(spiegelKindGefunden, 'BDE-Quelle findet das gemeinsame Kind');
+        finally
+          spiegelQuelle.Schliesse(personen[1]);
+        end;
+        ErmittleNachfahrenspiegel(spiegelQuelle, gObjWert13, gStrTextWert13,
+          personen[1], 1, spiegelGenerationen, spiegelPersonen);
+        CheckEquals(1, spiegelGenerationen);
+        Check(spiegelPersonen > 0);
+        CheckEquals(personen[1], gObjWert13[1].Nummer);
+        CheckEquals(personen[1], DataModule2.tblPersonenNummer.AsInteger);
+      finally
+        spiegelQuelle.Free;
+      end;
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
       gObjTextWert13 := Form13.pntGrafik.Canvas;
       spitzAutomation.FTimer.Enabled := True;
       try

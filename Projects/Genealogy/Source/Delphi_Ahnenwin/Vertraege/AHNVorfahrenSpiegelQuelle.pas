@@ -2,6 +2,8 @@ unit AHNVorfahrenSpiegelQuelle;
 
 interface
 
+uses AHNGrafikPersonenQuelle;
+
 type
   TPersonRec = array[0..531] of Byte;
   TPersonRecs = array[0..79999] of TPersonRec;
@@ -9,9 +11,7 @@ type
     Nummer, Vater, Mutter: Integer;
     Geschlecht, ID, Religion: AnsiString;
   end;
-  TSpiegelVerbindung = record
-    Art, SaTag, SaMonat, SaJahr, SaOrt, HTag, HMonat, HJahr, HOrt: AnsiString;
-  end;
+  TSpiegelVerbindung = TGrafikVerbindungStammdaten;
   TVorfahrenSpiegelQuelle = class
   public
     procedure Oeffne(ANummer: Integer); virtual; abstract;

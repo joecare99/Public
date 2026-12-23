@@ -7,6 +7,9 @@ type
     Nummer, Vater, Mutter: Integer;
     ID, Geschlecht: AnsiString;
   end;
+  TGrafikVerbindungStammdaten = record
+    Art, SaTag, SaMonat, SaJahr, SaOrt, HTag, HMonat, HJahr, HOrt: AnsiString;
+  end;
 
   TGrafikPersonenQuelle = class
   public

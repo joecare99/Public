@@ -17,7 +17,7 @@ interface
 
 uses
   SysUtils, Classes, DB, DBTables, DBCommon, Controls, Graphics, Forms,
-  AHNVerwandtschaftsLayout, AHNVorfahrenSpiegelQuelle;
+  AHNVerwandtschaftsLayout, AHNVorfahrenSpiegelQuelle, AHNNachfahrenSpiegelQuelle;
 
 type
   { The chart layout arrays of Unit13 (Phase A). Both grids hold one
@@ -53,12 +53,9 @@ type
     50 bytes), 01044D7C = start of row 1 (the $94-byte $2710-Schleife
     clears rows 1..10000). Raw Bytes: Row[0..50] = Name ShortString
     (Len byte at 0), Row[51..101] = Partner ShortString. }
-  TNachfNode = packed record
-    Nummer, Row, Col, Ref1, Ref2, Flag1, Flag2, Order, F20, F24, Flag3: Integer; // $00-$2B
-    Raw: array[0..103] of Byte; // $2C: Name ShortString, $5F: Partner ShortString
-  end;
-  TNachfNodes = array[0..9999] of TNachfNode;
-  PNachfNode = ^TNachfNode;
+  TNachfNode = AHNNachfahrenSpiegelQuelle.TNachfNode;
+  TNachfNodes = AHNNachfahrenSpiegelQuelle.TNachfNodes;
+  PNachfNode = AHNNachfahrenSpiegelQuelle.PNachfNode;
 
 var
   gIntReserve: Integer; //0054F9C4  used by Unit26
