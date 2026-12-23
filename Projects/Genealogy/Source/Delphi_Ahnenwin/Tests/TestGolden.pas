@@ -73,6 +73,7 @@ uses
   AHNListenParameter, AHNGedcomSchreiben, AHNGlobals,
   AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNVerwandtschaftsTextDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsKinderDienst, AHNNamensliste,
   AHNGrafikPersonenQuelle, AHNNachfahrenGrafikQuelle, AHNNachfahrenSpiegelDaten, AHNNachfahrenSpiegelModell,
+  AHNVerwandtschaftsPruefung, AHNVerwandtschaftAnzeigeDaten,
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML, AHNNamenstageVertrag,
@@ -6977,6 +6978,7 @@ var
     spiegelKinder: TGrafikKinder;
     spiegelGenerationen, spiegelPersonen: Integer;
     spiegelKindGefunden: Boolean;
+    anzeigePerson: TVerwandtschaftAnzeigePerson;
 
     procedure PruefeAbstaende(const AVariante: string);
     var
@@ -7029,6 +7031,12 @@ var
       CheckEquals('Grafik vert.', Form1.Grafikneu1.Caption);
       Form12.SpinEdit2.Value := 1;
       Form12.SpinEdit1.Value := 2;
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      anzeigePerson := AktuelleVerwandtschaftsperson(DataModule2);
+      CheckEquals(personen[0], anzeigePerson.Nummer);
+      CheckEquals('AhnenTest0', string(anzeigePerson.Name));
+      Check(SucheVerwandtschaftsperson(DataModule2, personen[1], anzeigePerson));
+      CheckEquals('AhnenTest1', string(anzeigePerson.Name));
       Check(DataModule2.tblPersonen.FindKey([personen[0]]));
       Form13.Vorf_erm1(3, 2);
       CheckEquals(personen[0], PInteger(@gPersonenSpiegel[0][0])^,

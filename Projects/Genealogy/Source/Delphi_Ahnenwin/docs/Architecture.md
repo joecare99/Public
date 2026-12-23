@@ -84,7 +84,9 @@ ebenfalls auf uebergebenen Rastern und liefern ihre Ausdehnung explizit
 zurueck.
 Die Verwandtschaftspruefung arbeitet auf einer abstrakten Personen- und
 Verbindungsquelle; die BDE-Implementierung liegt in `Daten`, ihre
-Zusammensetzung im `AHNVerwandtschaftsPruefDienst`.
+Zusammensetzung im `AHNVerwandtschaftsPruefDienst`. Die Personenauswahl und
+Feldzugriffe fuer den Vergleich liegen im Datenadapter, die Beschriftung
+der beiden Personen im Modell; Dialoge und Ergebnisanzeige bleiben im Formular.
 Die Suche direkter Kinder liegt in `Daten\AHNVerwandtschaftsKinderDaten`;
 der Dienst ergaenzt daraus die historischen Nummernketten und stellt die
 bisherige Positionierung des Personen-Datasets sicher.

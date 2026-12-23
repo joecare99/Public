@@ -6,6 +6,10 @@ type
   TVerwandtschaftPerson = record
     Nummer, Vater, Mutter: Integer;
   end;
+  TVerwandtschaftAnzeigePerson = record
+    Nummer: Integer;
+    Name, Vornamen, Geburtsjahr, Taufjahr: AnsiString;
+  end;
   TVerwandtschaftsQuelle = class
   public
     procedure Oeffne; virtual; abstract;
@@ -20,10 +24,23 @@ type
 
 function HabenGemeinsameVorfahren(AQuelle: TVerwandtschaftsQuelle;
   AErste, AZweite: Integer): Boolean;
+function FormatiereVerwandtschaftsperson(
+  const APerson: TVerwandtschaftAnzeigePerson): AnsiString;
 
 implementation
 
 uses SysUtils, AHNVerwandtschaftsFormat;
+
+function FormatiereVerwandtschaftsperson(
+  const APerson: TVerwandtschaftAnzeigePerson): AnsiString;
+begin
+  Result := APerson.Name + ' ' + APerson.Vornamen;
+  if Trim(APerson.Geburtsjahr) <> '' then
+    Result := Result + ' * ' + APerson.Geburtsjahr
+  else if Trim(APerson.Taufjahr) <> '' then
+    Result := Result + ' ~ ' + APerson.Taufjahr;
+  Result := Result + ' [DS: ' + IntToStr(APerson.Nummer) + ']';
+end;
 
 function HabenGemeinsameVorfahren(AQuelle: TVerwandtschaftsQuelle;
   AErste, AZweite: Integer): Boolean;

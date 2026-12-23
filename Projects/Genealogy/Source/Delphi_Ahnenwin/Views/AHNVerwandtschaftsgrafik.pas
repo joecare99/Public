@@ -90,7 +90,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung, AHNVerwandtschaftAnzeigeDaten, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -330,7 +330,7 @@ begin
     into an extra stack slot, which is ignored by the body. }
   Form1.pagWert1.ActivePage := Form1.tabBearbeiten;   //005729F0
   Form1.aus1.Click;                                   //005729F7-1E
-  if DataModule2.tblPersonen.RecordCount >= 2 then         //00572A21-36
+  if VerwandtschaftspersonenAnzahl(DataModule2) >= 2 then
   begin
     if SindBlutsverwandt(DataModule2, ARoot, AOther) then
       gIntWert1326 := 1;
@@ -356,8 +356,9 @@ end;
 
 procedure TForm13.Verwandtschaft1Click(Sender: TObject);
 var
-  curNum, eli: Integer;
+  curNum, ziel: Integer;
   s, s2: AnsiString;
+  Person: TVerwandtschaftAnzeigePerson;
 begin
   { 0057249C. Compares the ancestors of the current person (Table1)
     and the person whose number is in gIntWert14 (asked for by the
@@ -365,45 +366,32 @@ begin
     message. The final verdict is stored in gIntWert1326. }
   Form1.pagWert1.ActivePage := Form1.tabBearbeiten;   //005724C8-E2
   Form1.aus1.Click;                                    //005724E7-F6
-  curNum := DataModule2.tblPersonenNummer.AsInteger;        //005724F9-08
-  s := DataModule2.tblPersonenName.AsString + ' ' +         //00572509-8
-       DataModule2.tblPersonenVornamen.AsString;            //CatN3 00572537-8
-  if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then //00572541-60
-    s := s + ' * ' + DataModule2.tblPersonenGebjahr.AsString //00572562-8A
-  else if Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '' then //0057258C-D5
-    s := s + ' ~ ' + DataModule2.tblPersonenTaufjahr.AsString; //005725AD-D0
-  s := s + ' [DS: ' + IntToStr(curNum) + ']';          //005725D5-F8
-  // [ebp-10] AnsiString is cleared, never read: omitted.
-  if gIntWert14 = 0 then                            //00572608-0F
+  Person := AktuelleVerwandtschaftsperson(DataModule2);
+  curNum := Person.Nummer;
+  s := FormatiereVerwandtschaftsperson(Person);
+  ziel := gIntWert14;
+  if ziel = 0 then
     Exit;
-  eli := gIntWert14;                                //00572623 (ebx; try/except noise)
-  if not DataModule2.tblPersonen.FindKey([gIntWert14]) then //00572651-62
+  if not SucheVerwandtschaftsperson(DataModule2, ziel, Person) then
   begin
-    ShowMessage('Datensatz-Nummer nicht vorhanden');   //0057266B-70
-    DataModule2.tblPersonen.FindKey([eli]);                 //00572675-86
-    Exit;                                              //0057268B
+    ShowMessage('Datensatz-Nummer nicht vorhanden');
+    Exit;
   end;
-  DataModule2.tblPersonen.FindKey([eli]);                   //00572690-A1
-  if gIntWert14 = curNum then                       //005726A6-A9
+  if ziel = curNum then
   begin
-    MessageDlg('Die beiden Personen sind identisch.',  //005726AB-BB
-               mtInformation, [mbOK], 0);
-    Exit;                                              //005726C0
+    MessageDlg('Die beiden Personen sind identisch.', mtInformation, [mbOK], 0);
+    Exit;
   end;
-  gIntWert1326 := 0;                                  //005726C5-CC
-  Screen.Cursor := crHourGlass;                        //005726CE-E9
-  Proband1Click(curNum, gIntWert14);                //005726DE-E9 (Sender pushed)
-  DataModule2.tblPersonen.FindKey([gIntWert14]);         //005726EE-F8
-  s2 := DataModule2.tblPersonenName.AsString + ' ' +        //00572704-24
-        DataModule2.tblPersonenVornamen.AsString;
-  if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then //0057273C-53
-    s2 := s2 + ' * ' + DataModule2.tblPersonenGebjahr.AsString //0057275D-85
-  else if Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '' then //00572787-A6
-    s2 := s2 + ' ~ ' + DataModule2.tblPersonenTaufjahr.AsString; //005727A8-C6
-  s2 := s2 + ' [DS: ' + IntToStr(gIntWert14) + ']'; //005727D0-F2
-  DataModule2.tblPersonen.FindKey([eli]);                   //005727F7-08
-  Screen.Cursor := crDefault;                          //0057280D-16
-  gModus := '';                                 //0057281B-20
+  gIntWert1326 := 0;
+  Screen.Cursor := crHourGlass;
+  try
+    Proband1Click(curNum, ziel);
+    if not SucheVerwandtschaftsperson(DataModule2, ziel, Person) then Exit;
+    s2 := FormatiereVerwandtschaftsperson(Person);
+  finally
+    Screen.Cursor := crDefault;
+  end;
+  gModus := '';
   if gIntWert1326 = 0 then                            //00572825-2D
     ShowMessage(s + ' und ' + #13#10 + s2 + #13#10 +   //0057282F-59
                 'sind nicht blutsverwandt.')

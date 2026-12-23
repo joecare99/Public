@@ -178,6 +178,7 @@ type
     procedure TestVorfahrenTextVorbereitung;
     procedure TestNachfahrenTextVorbereitung;
     procedure TestVerwandtschaftsPruefung;
+    procedure TestVerwandtschaftsPersonFormat;
     procedure TestGrafikFormatierung;
   end;
 
@@ -192,6 +193,22 @@ type
 implementation
 
 uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+
+procedure TForm13ViewModelTests.TestVerwandtschaftsPersonFormat;
+var
+  Person: TVerwandtschaftAnzeigePerson;
+begin
+  Person.Nummer := 42;
+  Person.Name := 'Mueller';
+  Person.Vornamen := 'Anna';
+  Person.Geburtsjahr := '1900';
+  Person.Taufjahr := '1901';
+  CheckEquals('Mueller Anna * 1900 [DS: 42]', string(FormatiereVerwandtschaftsperson(Person)));
+  Person.Geburtsjahr := ' ';
+  CheckEquals('Mueller Anna ~ 1901 [DS: 42]', string(FormatiereVerwandtschaftsperson(Person)));
+  Person.Taufjahr := '';
+  CheckEquals('Mueller Anna [DS: 42]', string(FormatiereVerwandtschaftsperson(Person)));
+end;
 
 procedure TForm13ViewModelTests.TestGrafikVorbereitungMasse;
 var
