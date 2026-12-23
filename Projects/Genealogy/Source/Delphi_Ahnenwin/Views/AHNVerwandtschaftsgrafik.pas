@@ -88,6 +88,7 @@ type
     procedure ZeichneGrafikCanvas(ACanvas: TCanvas; AVorfahren, AVertikal: Boolean);
     procedure BereiteGrafikLayout(AVorfahren, AVertikal: Boolean);
     function ZeichneGrafik(ACanvas: TCanvas): Boolean;
+    function ZeichneExportGrafik(ACanvas: TCanvas): Boolean;
   public
     destructor Destroy; override;
     procedure SetzeGrafikDaten(AQuelle: TGrafikDatenQuelle);
@@ -108,7 +109,7 @@ uses
   AHNGrafikSpiegelSitzung, AHNVorfahrenSpiegelQuelle,
   AHNNachfahrenSpiegelQuelle,
   AHNNachfahrenGrafikQuelle,
-  AHNGrafikVorbereitungModell,
+  AHNGrafikVorbereitungModell, AHNGrafikExportDienst,
   Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
@@ -523,35 +524,36 @@ begin
   else Result := False;
 end;
 
+function TForm13.ZeichneExportGrafik(ACanvas: TCanvas): Boolean;
+var
+  AlterCanvas: TCanvas;
+begin
+  AlterCanvas := gObjTextWert13;
+  try
+    gObjTextWert13 := ACanvas;
+    Result := ZeichneGrafik(ACanvas);
+  finally
+    gObjTextWert13 := AlterCanvas;
+  end;
+end;
+
 procedure TForm13.ZeigeGrafikvorschau;
 var
   Grafik: TMetafile;
-  GrafikCanvas: TMetafileCanvas;
-  AlterCanvas: TCanvas;
   AlterModus: string;
 begin
   if DruckvorschauForm.Visible then
     raise Exception.Create('Die Druckvorschau ist bereits geoeffnet.');
-  AlterCanvas := gObjTextWert13;
   AlterModus := gModus;
-  Grafik := TMetafile.Create;
   try
-    Grafik.Width := 32760;
-    Grafik.Height := 32760;
-    GrafikCanvas := TMetafileCanvas.Create(Grafik, 0);
+    Grafik := ErzeugeGrafikMetadatei(ZeichneExportGrafik);
     try
-      gObjTextWert13 := GrafikCanvas;
-      if not ZeichneGrafik(GrafikCanvas) then
-        raise Exception.Create('Unbekannter Grafikmodus.');
+      DruckvorschauForm.BereiteGrafikVorschauVor(Grafik, Caption);
+      DruckvorschauForm.ShowModal;
     finally
-      gObjTextWert13 := AlterCanvas;
-      GrafikCanvas.Free;
+      Grafik.Free;
     end;
-    DruckvorschauForm.BereiteGrafikVorschauVor(Grafik, Caption);
-    DruckvorschauForm.ShowModal;
   finally
-    Grafik.Free;
-    gObjTextWert13 := AlterCanvas;
     gModus := AlterModus;
     pntGrafik.Invalidate;
   end;
@@ -637,8 +639,6 @@ end;
 procedure TForm13.btnJPGClick(Sender: TObject);
 var
   Jpeg: TJPEGImage;
-  Bitmap: TBitmap;
-  AlterCanvas: TCanvas;
   Zustand: TGrafikZeichnenZustand;
   BitmapMasse: TGrafikBitmapMasse;
   Dateiname: AnsiString;
@@ -646,19 +646,10 @@ begin
   Zustand := LeseGrafikZeichnenAltzustand;
   BitmapMasse := BerechneGrafikBitmapMasse(Zustand.RasterA^, Zustand.Masse);
   SchreibeGrafikBitmapAltzustand(BitmapMasse);
-  AlterCanvas := gObjTextWert13;
-  Bitmap := TBitmap.Create;
   try
-    Bitmap.Width := BitmapMasse.Breite;
-    Bitmap.Height := BitmapMasse.Hoehe;
-    Bitmap.Canvas.Font.Size := Round(gGrafikSkala * 7);
-    gObjTextWert13 := Bitmap.Canvas;
-    ZeichneGrafik(Bitmap.Canvas);
-    Jpeg := TJPEGImage.Create;
+    Jpeg := ErzeugeGrafikJpeg(BitmapMasse.Breite, BitmapMasse.Hoehe,
+      Zustand.GrafikSkala, ZeichneExportGrafik);
     try
-      Jpeg.Performance := jpBestSpeed;
-      Jpeg.CompressionQuality := 90;
-      Jpeg.Assign(Bitmap);
       dlgSpeichern.FileName := '';
       dlgSpeichern.DefaultExt := 'jpg';
       dlgSpeichern.Filter := 'Grafik-Dateien (*.jpg)|*.jpg';
@@ -672,8 +663,6 @@ begin
       Jpeg.Free;
     end;
   finally
-    gObjTextWert13 := AlterCanvas;
-    Bitmap.Free;
     pntGrafik.Invalidate;
   end;
 end;

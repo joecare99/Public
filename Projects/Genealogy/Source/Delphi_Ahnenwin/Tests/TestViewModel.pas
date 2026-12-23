@@ -3,7 +3,7 @@ unit TestViewModel;
 interface
 
 uses
-  TestFramework, SysUtils, Classes, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM,
+  TestFramework, SysUtils, Classes, Windows, Graphics, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM,
   AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter,
   AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag,
   AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat,
@@ -16,7 +16,7 @@ uses
   AHNNachfahrenSpiegelQuelle, AHNNachfahrenSpiegelModell,
   AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, AHNGrafikErmittlungDienst,
   AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung, AHNGrafikErmittlungSitzung,
-  AHNGrafikAltzustand, AHNGrafikSpiegelSitzung;
+  AHNGrafikAltzustand, AHNGrafikSpiegelSitzung, AHNGrafikExportDienst;
 
 type
   TTestNachfahrenSpiegelQuelle = class(TNachfahrenSpiegelQuelle)
@@ -141,6 +141,9 @@ type
   TForm13ViewModelTests = class(TTestCase)
   private
     FLinien: TStringList;
+    FExportErgebnis, FExportFehler: Boolean;
+    FExportAufrufe: Integer;
+    function ZeichneExportTest(ACanvas: TCanvas): Boolean;
     function MesseGrafiktext(const AText: AnsiString; AFett: Boolean): Integer;
     procedure MerkeGrafiklinie(X1, Y1, X2, Y2: Integer);
   published
@@ -181,6 +184,7 @@ type
     procedure TestGrafikLayoutSitzung;
     procedure TestGrafikErmittlungSitzung;
     procedure TestGrafikAltzustandSchreibtNurErgebnisse;
+    procedure TestGrafikExportDienst;
     procedure TestVorfahrenPersonenZeichnen;
     procedure TestVorfahrenGrafikEngine;
     procedure TestVorfahrenTextVorbereitung;
@@ -200,7 +204,7 @@ type
 
 implementation
 
-uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+uses Types, JPEG, AHNVerwandtschaftsPersonZeichner;
 
 procedure TForm13ViewModelTests.TestGrafikBitmapMasse;
 type
@@ -1467,6 +1471,56 @@ begin
     gIntWert137 := Alt137;
     gIntWert138 := Alt138;
     gNumWert13 := AltVerschiebung;
+  end;
+end;
+
+function TForm13ViewModelTests.ZeichneExportTest(ACanvas: TCanvas): Boolean;
+begin
+  Inc(FExportAufrufe);
+  if FExportFehler then raise Exception.Create('Zeichenfehler');
+  ACanvas.TextOut(1, 1, 'Test');
+  Result := FExportErgebnis;
+end;
+
+procedure TForm13ViewModelTests.TestGrafikExportDienst;
+var
+  Jpeg: TJPEGImage;
+  Metadatei: TMetafile;
+begin
+  FExportAufrufe := 0;
+  FExportFehler := False;
+  FExportErgebnis := True;
+  Jpeg := ErzeugeGrafikJpeg(64, 48, 1, ZeichneExportTest);
+  try
+    CheckEquals(64, Jpeg.Width);
+    CheckEquals(48, Jpeg.Height);
+    CheckEquals(1, FExportAufrufe);
+  finally
+    Jpeg.Free;
+  end;
+  Metadatei := ErzeugeGrafikMetadatei(ZeichneExportTest);
+  try
+    Check(Metadatei.Width > 0);
+    Check(Metadatei.Height > 0);
+    CheckEquals(2, FExportAufrufe);
+  finally
+    Metadatei.Free;
+  end;
+  FExportErgebnis := False;
+  try
+    Metadatei := ErzeugeGrafikMetadatei(ZeichneExportTest);
+    Metadatei.Free;
+    Fail('Unbekannter Grafikmodus muss abgewiesen werden');
+  except
+    on E: Exception do CheckEquals('Unbekannter Grafikmodus.', E.Message);
+  end;
+  FExportFehler := True;
+  try
+    Jpeg := ErzeugeGrafikJpeg(64, 48, 1, ZeichneExportTest);
+    Jpeg.Free;
+    Fail('Zeichenfehler muss weitergereicht werden');
+  except
+    on E: Exception do CheckEquals('Zeichenfehler', E.Message);
   end;
 end;
 

@@ -114,8 +114,10 @@ Das Oeffnen der Grafik-Datasets und die Auswahl der angezeigten Startperson
 liegen in `Daten\AHNGrafikSitzungDaten.pas`; das Formular uebergibt nur die
 angezeigte Person und greift nicht mehr selbst auf Tabellenfelder zu.
 Die JPEG-Bitmapmasse werden aus dem uebergebenen Raster im Modell berechnet.
-Der Export verwaltet Bitmap und JPEG lokal und stellt den bisherigen Canvas
-bei Erfolg, Abbruch und Fehler wieder her.
+`AHNGrafikExportDienst` erzeugt Metadatei und JPEG mit einer injizierten
+Zeichenfunktion und verwaltet deren Zwischenobjekte. Das Formular steuert
+die Dialoge und stellt den bisherigen Canvas nach dem Zeichnen auch bei
+Fehlern wieder her.
 Auch die Grenzen der Vorschau-Scrollbalken werden im Rastermodell aus
 expliziten Massen und Grafikausdehnungen berechnet.
 Auch die Nachfahren-Ermittlung verarbeitet Personen, Partner und Kinder
