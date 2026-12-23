@@ -49,6 +49,8 @@ die historischen Vorschau- und Exportabweichungen bleiben erhalten.
 `AHNGrafikLayoutVorbereitung` verbindet Textaufbereitung und Modelllayout
 fuer alle vier Grafikmodi mit expliziten Datenquellen, Rastern und Optionen.
 Die vier bisherigen Formularmethoden delegieren an diesen Dienst.
+Vorschau, Metadatei und JPEG verwenden denselben formularseitigen
+Zeichen-Dispatcher; die Vorfahrenrichtungen teilen einen Canvas-Adapter.
 Die Kopie und Skalierung einzelner Nachfahren-Rasterzeilen erfolgt mit
 expliziten Massen in `Models\AHNVerwandtschaftsRaster.pas`; dort werden auch
 Vorfahren-Rasterzeilen fuer beide Ausrichtungen vorbereitet.

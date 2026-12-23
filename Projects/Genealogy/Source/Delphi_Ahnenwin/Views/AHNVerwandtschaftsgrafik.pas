@@ -81,8 +81,10 @@ type
     FGrafikBereit: Boolean;
     procedure ZeigeGrafikvorschau;
     procedure ZeichneNachfahren(ACanvas: TCanvas; AVertikal: Boolean);
+    procedure ZeichneVorfahren(ACanvas: TCanvas; AVertikal: Boolean);
     procedure BereiteGrafikCanvasVor(AVorfahren, AVertikal: Boolean);
     procedure BereiteGrafikLayout(AVorfahren, AVertikal: Boolean);
+    function ZeichneGrafik(ACanvas: TCanvas): Boolean;
   end;
 
 var
@@ -586,6 +588,32 @@ begin
   ZeigeGrafikvorschau;
 end;
 
+function TForm13.ZeichneGrafik(ACanvas: TCanvas): Boolean;
+begin
+  Result := True;
+  if gModus = 'Vorgr1' then
+  begin
+    vr1;
+    vz1(ACanvas);
+  end
+  else if gModus = 'Vorgr2' then
+  begin
+    Vr2;
+    vz2(ACanvas);
+  end
+  else if gModus = 'Nachgr1' then
+  begin
+    nr1;
+    nz1(ACanvas);
+  end
+  else if gModus = 'Nachgr2' then
+  begin
+    nr2;
+    nz2(ACanvas);
+  end
+  else Result := False;
+end;
+
 procedure TForm13.ZeigeGrafikvorschau;
 var
   Grafik: TMetafile;
@@ -604,27 +632,7 @@ begin
     GrafikCanvas := TMetafileCanvas.Create(Grafik, 0);
     try
       gObjTextWert13 := GrafikCanvas;
-      if gModus = 'Vorgr1' then
-      begin
-        vr1;
-        vz1(GrafikCanvas);
-      end
-      else if gModus = 'Vorgr2' then
-      begin
-        Vr2;
-        vz2(GrafikCanvas);
-      end
-      else if gModus = 'Nachgr1' then
-      begin
-        nr1;
-        nz1(GrafikCanvas);
-      end
-      else if gModus = 'Nachgr2' then
-      begin
-        nr2;
-        nz2(GrafikCanvas);
-      end
-      else
+      if not ZeichneGrafik(GrafikCanvas) then
         raise Exception.Create('Unbekannter Grafikmodus.');
     finally
       gObjTextWert13 := AlterCanvas;
@@ -675,122 +683,70 @@ begin
   dlgDruckerEinstellung.Execute;
 end;
 
-procedure ZeichneVorfahrenAuf(ACanvas: TCanvas;
-  const AMasse: TGrafikRasterMasse; AVertikal, AVorschau: Boolean);
+procedure TForm13.ZeichneVorfahren(ACanvas: TCanvas; AVertikal: Boolean);
 var
   Optionen: TVorfahrenZeichenOptionen;
   Quelle: TBDEGrafikPersonenQuelle;
-begin
-  Optionen.Personen.RasterMasse := AMasse;
-  Optionen.Personen.GrafikSkala := gGrafikSkala;
-  Optionen.Personen.Skala := gNumWert132;
-  Optionen.Personen.MitKekule := gIntWert12 = 1;
-  Optionen.Personen.MitNummer := gIntWert122 = 1;
-  Optionen.Personen.MitID := gIntWert123 = 1;
-  Optionen.Personen.MitBild := gSuchZaehler = 1;
-  Optionen.Personen.Vertikal := AVertikal;
-  Optionen.Proband := gIntReserve133;
-  Optionen.Generationen := gIntWert139;
-  Optionen.Vorschau := AVorschau;
-  Quelle := TBDEGrafikPersonenQuelle.Create(DataModule2);
-  try
-    ZeichneVorfahrenGrafik(ACanvas, gChartRasterA, gChartRasterB, Quelle,
-      Optionen, gIntWert136, gIntWert138);
-  finally
-    Quelle.Free;
-  end;
-end;
-
-procedure TForm13.vz1(AValue: TCanvas); //005711D4
-{ The listing keeps grid B in edi = gIntReserve134 (= gChartRasterB + 408,
-  i.e. the frame pointer used by vz2) with esi = 51*row as the stride:
-  [edi + esi*8 + X] = gChartRasterB[row][offset div 4], identical to the
-  vz2 offset map (-190â†’d2, -198â†’d0, -194â†’d1, -18Câ†’d3, -184â†’d5,
-  -17C/-178â†’d7/d8, -170/-16Câ†’d10/d11, -160/-15Câ†’d14/d15, -158â†’word16,
-  -0D7â†’ShortString@193, -100â†’@152, -56â†’@322, -150â†’ptrs@72).
-  Differences vs vz2: scroll offsets are zeroed first and only loaded
-  when the canvases match; no 'W' drop line and no above-box connector;
-  ancestor lines are orthogonal 3-segment connectors from the box's right
-  edge to the left edge of each parent; the extrema are swapped:
-  gIntWert138 = max (B1-33C+368) div (37C*318+114+318+348) and
-  gIntWert136 = plain max of B5. EBP aliases: [ebp-8] = AValue. }
-var
-  RasterMasse: TGrafikRasterMasse;
   ScrollGrenzen: TGrafikScrollGrenzen;
+  Spalten: Integer;
 begin
-  { 005711D4: draws the ancestor chart columns ("Vorfahren", variant 1)
-    into AValue using the grid-B copy of grid A. }
-  Screen.Cursor := crHourGlass;                                     //0057120E-19
-  pntGrafik.Canvas.Brush.Color := $FFFFFF;                          //0057121E-35
-  if AValue = pntGrafik.Canvas then
-    AValue.FillRect(Rect(0, 0, pntGrafik.Width, pntGrafik.Height)); //0057123A-60
-  gIntWert1319 := 0;                                               //00571265-67
-  gIntWert1320 := 0;                                               //0057126C-6E
-  if pntGrafik.Canvas = AValue then begin                           //00571273-85
-    gIntWert1319 := scrVertikal.Position;                           //00571287-96
-    gIntWert1320 := scrHorizontal.Position;                           //0057129B-AA
-  end;
-  { Copy grid A -> grid B (identical to vz2's build loop). }
-  if AValue <> pntGrafik.Canvas then
-  begin
+  Screen.Cursor := crHourGlass;
+  try
     gIntWert1319 := 0;
     gIntWert1320 := 0;
+    if ACanvas = pntGrafik.Canvas then
+    begin
+      gIntWert1319 := scrVertikal.Position;
+      gIntWert1320 := scrHorizontal.Position;
+    end;
+    pntGrafik.Canvas.Brush.Color := clWhite;
+    if AVertikal or (ACanvas = pntGrafik.Canvas) then
+      pntGrafik.Canvas.FillRect(Rect(0, 0, pntGrafik.Width, pntGrafik.Height));
+    Optionen.Personen.RasterMasse.BoxBreite := gIntWert1311;
+    Optionen.Personen.RasterMasse.Textzeilen := gIntWert1322;
+    Optionen.Personen.RasterMasse.Zeilenhoehe := gIntWert135;
+    Optionen.Personen.RasterMasse.AbstandX := gChartXAbstand;
+    Optionen.Personen.RasterMasse.AbstandY := gChartYAbstand;
+    Optionen.Personen.RasterMasse.Einzug := gIntWert1316;
+    Optionen.Personen.RasterMasse.RandX := gIntWert1314;
+    Optionen.Personen.RasterMasse.RandY := gIntWert1313;
+    Optionen.Personen.RasterMasse.ScrollX := gIntWert1319;
+    Optionen.Personen.RasterMasse.ScrollY := gIntWert1320;
+    Optionen.Personen.GrafikSkala := gGrafikSkala;
+    Optionen.Personen.Skala := gNumWert132;
+    Optionen.Personen.MitKekule := gIntWert12 = 1;
+    Optionen.Personen.MitNummer := gIntWert122 = 1;
+    Optionen.Personen.MitID := gIntWert123 = 1;
+    Optionen.Personen.MitBild := gSuchZaehler = 1;
+    Optionen.Personen.Vertikal := AVertikal;
+    Optionen.Proband := gIntReserve133;
+    Optionen.Generationen := gIntWert139;
+    Optionen.Vorschau := ACanvas = pntGrafik.Canvas;
+    Quelle := TBDEGrafikPersonenQuelle.Create(DataModule2);
+    try
+      ZeichneVorfahrenGrafik(ACanvas, gChartRasterA, gChartRasterB, Quelle,
+        Optionen, gIntWert136, gIntWert138);
+    finally
+      Quelle.Free;
+    end;
+    if AVertikal then Spalten := gIntWert136 + 1 else Spalten := gIntWert139;
+    ScrollGrenzen := BerechneGrafikScrollGrenzen(Optionen.Personen.RasterMasse,
+      Spalten, gIntWert138);
+    scrVertikal.Max := ScrollGrenzen.X;
+    scrHorizontal.Max := ScrollGrenzen.Y;
+  finally
+    Screen.Cursor := crDefault;
   end;
-  RasterMasse.BoxBreite := gIntWert1311;
-  RasterMasse.Textzeilen := gIntWert1322;
-  RasterMasse.Zeilenhoehe := gIntWert135;
-  RasterMasse.AbstandX := gChartXAbstand;
-  RasterMasse.AbstandY := gChartYAbstand;
-  RasterMasse.Einzug := gIntWert1316;
-  RasterMasse.RandX := gIntWert1314;
-  RasterMasse.RandY := gIntWert1313;
-  RasterMasse.ScrollX := gIntWert1319;
-  RasterMasse.ScrollY := gIntWert1320;
-  ZeichneVorfahrenAuf(AValue, RasterMasse, False, AValue = pntGrafik.Canvas);
-  ScrollGrenzen := BerechneGrafikScrollGrenzen(RasterMasse, gIntWert139, gIntWert138);
-  scrVertikal.Max := ScrollGrenzen.X;
-  scrHorizontal.Max := ScrollGrenzen.Y;
-  Screen.Cursor := crDefault;                                       //005722E8-FE
 end;
 
-procedure TForm13.vz2(AValue: TCanvas); //00569504
-{ Each grid-B row addressed in the listing as [esi + edi*8 - X] with
-  edi = 51*row (esi = base + 408) maps to the row-local offsets:
-      -190 -18C -184 -198 -194 -17C -178 -170 -16C -160 -15C -158
-      -> dword  2   3   5   0   1   7   8  10  11  14  15  word16
-      -0D7 -> ShortString @193, -100 -> ShortString @152,
-      -56 -> ShortString @322, -150 -> AnsiString ptrs @72 (dwords 18..37).
-  EBP alias: [ebp-8] = AValue (EDX), [ebp-4] = Self. }
-var
-  RasterMasse: TGrafikRasterMasse;
-  ScrollGrenzen: TGrafikScrollGrenzen;
+procedure TForm13.vz1(AValue: TCanvas);
 begin
-  { 00569504: draws the ancestor chart into AValue, working entirely on
-    a copy of grid A in grid B (every B[row][k] below is gChartRasterB). }
-  Screen.Cursor := crHourGlass;                                     //00569530-49
-  gIntWert1319 := scrVertikal.Position;                             //0056954E-5D
-  gIntWert1320 := scrHorizontal.Position;                             //00569562-71
-  if pntGrafik.Canvas <> AValue then begin                          //00569576-88
-    gIntWert1319 := 0;                                             //0056958A-91
-    gIntWert1320 := 0;                                             //00569591-93
-  end;
-  pntGrafik.Canvas.Brush.Color := $FFFFFF;                          //00569598-AF
-  pntGrafik.Canvas.FillRect(Rect(0, 0, pntGrafik.Width, pntGrafik.Height)); //005695B4-F1
-  RasterMasse.BoxBreite := gIntWert1311;
-  RasterMasse.Textzeilen := gIntWert1322;
-  RasterMasse.Zeilenhoehe := gIntWert135;
-  RasterMasse.AbstandX := gChartXAbstand;
-  RasterMasse.AbstandY := gChartYAbstand;
-  RasterMasse.Einzug := gIntWert1316;
-  RasterMasse.RandX := gIntWert1314;
-  RasterMasse.RandY := gIntWert1313;
-  RasterMasse.ScrollX := gIntWert1319;
-  RasterMasse.ScrollY := gIntWert1320;
-  ZeichneVorfahrenAuf(AValue, RasterMasse, True, AValue = pntGrafik.Canvas);
-  ScrollGrenzen := BerechneGrafikScrollGrenzen(RasterMasse, gIntWert136 + 1, gIntWert138);
-  scrVertikal.Max := ScrollGrenzen.X;
-  scrHorizontal.Max := ScrollGrenzen.Y;
-  Screen.Cursor := crDefault;                                       //0056A852-68
+  ZeichneVorfahren(AValue, False);
+end;
+
+procedure TForm13.vz2(AValue: TCanvas);
+begin
+  ZeichneVorfahren(AValue, True);
 end;
 
 procedure TForm13.Vr2;
@@ -843,26 +799,7 @@ begin
     Bitmap.Height := BitmapMasse.Hoehe;
     Bitmap.Canvas.Font.Size := Round(gGrafikSkala * 7);
     gObjTextWert13 := Bitmap.Canvas;
-    if gModus = 'Vorgr1' then
-    begin
-      vr1;
-      vz1(Bitmap.Canvas);
-    end
-    else if gModus = 'Vorgr2' then
-    begin
-      Vr2;
-      vz2(Bitmap.Canvas);
-    end
-    else if gModus = 'Nachgr1' then
-    begin
-      nr1;
-      nz1(Bitmap.Canvas);
-    end
-    else if gModus = 'Nachgr2' then
-    begin
-      nr2;
-      nz2(Bitmap.Canvas);
-    end;
+    ZeichneGrafik(Bitmap.Canvas);
     Jpeg := TJPEGImage.Create;
     try
       Jpeg.Performance := jpBestSpeed;
@@ -889,30 +826,7 @@ end;
 
 procedure TForm13.pntGrafikPaint(Sender:TObject);
 begin
-  if not FGrafikBereit then
-    Exit;
-  { 00570C14: Retina-Dispatcher; je nach Aufrufmodus (gModus)
-    zeichnen und auf pntGrafik ausgeben. }
-  if gModus = 'Vorgr1' then             //00570C1A-2B
-  begin
-    vr1;                                       //00570C31
-    vz1(pntGrafik.Canvas);                     //00570C36-44
-  end;
-  if gModus = 'Vorgr2' then             //00570C49-5A
-  begin
-    Vr2;                                       //00570C60
-    vz2(pntGrafik.Canvas);                     //00570C65-73
-  end;
-  if gModus = 'Nachgr1' then            //00570C78-89
-  begin
-    nr1;                                       //00570C8F
-    nz1(pntGrafik.Canvas);                     //00570C94-A2
-  end;
-  if gModus = 'Nachgr2' then            //00570CA7-B8
-  begin
-    nr2;                                       //00570CBE
-    nz2(pntGrafik.Canvas);                     //00570CC3-D1
-  end;
+  if FGrafikBereit then ZeichneGrafik(pntGrafik.Canvas);
 end;
 
 procedure TForm13.btnRechtsKleinClick(Sender: TObject);
