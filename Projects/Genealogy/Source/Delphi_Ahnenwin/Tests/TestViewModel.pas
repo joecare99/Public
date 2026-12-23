@@ -16,7 +16,7 @@ uses
   AHNNachfahrenSpiegelQuelle, AHNNachfahrenSpiegelModell,
   AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, AHNGrafikErmittlungDienst,
   AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung, AHNGrafikErmittlungSitzung,
-  AHNGrafikAltzustand;
+  AHNGrafikAltzustand, AHNGrafikSpiegelSitzung;
 
 type
   TTestNachfahrenSpiegelQuelle = class(TNachfahrenSpiegelQuelle)
@@ -265,6 +265,7 @@ var
   Optionen: TGrafikVorbereitungOptionen;
   Masse: TGrafikVorbereitungMasse;
   StartMasse: TNachfahrenStartMasse;
+  Initialwerte: TGrafikInitialwerte;
 begin
   Optionen.Skala := 1;
   Optionen.Zusatzbreite := 12;
@@ -306,6 +307,10 @@ begin
   CheckEquals(20, StartMasse.AbstandX);
   CheckEquals(30, StartMasse.AbstandY);
   CheckEquals(120, BerechneGrafikStartbreite(120, False));
+  Initialwerte := BerechneGrafikInitialwerte;
+  CheckEquals(4, Initialwerte.Schriftgroesse);
+  CheckEquals(76, Initialwerte.Kastenbreite);
+  CheckEquals(20, Initialwerte.Zusatzbreite);
 end;
 
 procedure TForm13ViewModelTests.TestGrafikVorbereitungDruckcanvas;
@@ -425,6 +430,7 @@ var
   Knoten: PNachfNodes;
   Texte: array[0..50] of AnsiString;
   Generationen, Personen: Integer;
+  Zustand: TGrafikSpiegelZustand;
 begin
   Quelle := TTestNachfahrenSpiegelQuelle.Create;
   GetMem(Knoten, SizeOf(TNachfNodes));
@@ -452,6 +458,16 @@ begin
     CheckEquals(4, Knoten^[8].Ref1);
     CheckEquals(5, Knoten^[8].Ref2);
     CheckEquals(0, Knoten^[9].Order);
+    Quelle.Geschlossen := False;
+    Zustand.Knoten := AHNGrafikSpiegelSitzung.PNachfNodes(Knoten);
+    Zustand.Generationstexte := @Texte;
+    ErmittleNachfahrenSpiegelInSitzung(Quelle, Zustand, 1, 4,
+      Generationen, Personen);
+    Check(Quelle.Geschlossen);
+    CheckEquals(4, Zustand.WunschGenerationen);
+    CheckEquals(80, Zustand.Zeilenhoehe);
+    CheckEquals(3, Generationen);
+    CheckEquals(8, Personen);
   finally
     FreeMem(Knoten);
     Quelle.Free;

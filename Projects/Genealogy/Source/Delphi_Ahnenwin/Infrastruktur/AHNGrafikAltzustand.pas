@@ -3,7 +3,8 @@ unit AHNGrafikAltzustand;
 interface
 
 uses AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung,
-  AHNGrafikErmittlungSitzung, AHNVerwandtschaftsRaster;
+  AHNGrafikErmittlungSitzung, AHNGrafikSpiegelSitzung,
+  AHNVerwandtschaftsRaster;
 
 function LeseGrafikZeichnenAltzustand: TGrafikZeichnenZustand;
 procedure SchreibeGrafikZeichnenAltzustand(const AZustand: TGrafikZeichnenZustand;
@@ -15,10 +16,14 @@ function LeseGrafikErmittlungAltzustand: TGrafikErmittlungZustand;
 procedure SchreibeGrafikErmittlungAltzustand(const AZustand: TGrafikErmittlungZustand;
   AVorfahren: Boolean);
 procedure SchreibeGrafikBitmapAltzustand(const AMasse: TGrafikBitmapMasse);
+function LeseGrafikSpiegelAltzustand: TGrafikSpiegelZustand;
+procedure SchreibeGrafikSpiegelAltzustand(const AZustand: TGrafikSpiegelZustand);
+procedure InitialisiereGrafikAltzustand;
+procedure StarteGrafikAltzustand;
 
 implementation
 
-uses AHNGlobals;
+uses AHNGlobals, AHNGrafikVorbereitungModell;
 
 function LeseGrafikZeichnenAltzustand: TGrafikZeichnenZustand;
 begin
@@ -144,6 +149,47 @@ procedure SchreibeGrafikBitmapAltzustand(const AMasse: TGrafikBitmapMasse);
 begin
   gIntWert1317 := AMasse.MaximumX;
   gIntWert1318 := AMasse.MaximumY;
+end;
+
+function LeseGrafikSpiegelAltzustand: TGrafikSpiegelZustand;
+begin
+  Result.Personen := @gPersonenSpiegel;
+  Result.Knoten := @gObjWert13;
+  Result.Generationstexte := @gStrTextWert13;
+  Result.WunschGenerationen := gIntWert132;
+  Result.Zeilenhoehe := gChartZeilenHoehe;
+end;
+
+procedure SchreibeGrafikSpiegelAltzustand(const AZustand: TGrafikSpiegelZustand);
+begin
+  gIntWert132 := AZustand.WunschGenerationen;
+  gChartZeilenHoehe := AZustand.Zeilenhoehe;
+end;
+
+procedure InitialisiereGrafikAltzustand;
+begin
+  gIntWert1323 := $35C;
+  gIntWert1324 := $258;
+  gIntWert136 := 0;
+  gIntWert138 := 0;
+  gIntWert135 := 0;
+  gIntWert1322 := 0;
+end;
+
+procedure StarteGrafikAltzustand;
+var
+  Werte: TGrafikInitialwerte;
+begin
+  Werte := BerechneGrafikInitialwerte;
+  gIntWert1325 := 0;
+  gNumWert132 := 1.0;
+  gStrWert13 := 'Arial';
+  gIntWert133 := 0;
+  gIntWert134 := 0;
+  gGrafikSkala := Werte.Skala;
+  gIntWert1 := Werte.Schriftgroesse;
+  gIntWert1312 := Werte.Zusatzbreite;
+  gIntWert1311 := Werte.Kastenbreite;
 end;
 
 end.

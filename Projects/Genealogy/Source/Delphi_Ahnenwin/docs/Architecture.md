@@ -106,6 +106,10 @@ explizit, bewahrt die historischen Partner- und Kindreferenzen und liefert
 die Statistik zur Anzeige. Die Quelle stellt den Personencursor und die
 Dataset-Benachrichtigungen auch bei Fehlern wieder her. Eine Abschlusszeile
 bleibt frei; Generationen und Knotenzahl werden vor Ueberschreitungen begrenzt.
+`AHNGrafikSpiegelSitzung` uebergibt die Spiegelraster und Parameter explizit
+an diese Modelle; die historische Raster- und Parameterbindung liegt in
+`AHNGrafikAltzustand`. Grafikstartwerte werden im Vorbereitungsmodell
+berechnet und an dieser Kompatibilitaetsgrenze gesetzt.
 Das Oeffnen der Grafik-Datasets und die Auswahl der angezeigten Startperson
 liegen in `Daten\AHNGrafikSitzungDaten.pas`; das Formular uebergibt nur die
 angezeigte Person und greift nicht mehr selbst auf Tabellenfelder zu.

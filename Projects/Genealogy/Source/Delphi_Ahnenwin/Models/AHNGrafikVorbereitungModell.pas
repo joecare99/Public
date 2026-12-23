@@ -16,9 +16,14 @@ type
   TNachfahrenStartMasse = record
     SchrittX, SchrittY, AbstandX, AbstandY, Kastenbreite: Integer;
   end;
+  TGrafikInitialwerte = record
+    Skala: Extended;
+    Schriftgroesse, Kastenbreite, Zusatzbreite: Integer;
+  end;
 
 function BerechneGrafikVorbereitung(
   const AOptionen: TGrafikVorbereitungOptionen): TGrafikVorbereitungMasse;
+function BerechneGrafikInitialwerte: TGrafikInitialwerte;
 function BerechneGrafikStartbreite(ABreite: Integer; AMitBild: Boolean): Integer;
 function BerechneNachfahrenStartMasse(ASkala: Extended; ABreite: Integer;
   AMitBild: Boolean): TNachfahrenStartMasse;
@@ -26,6 +31,14 @@ function BerechneGrafikBildhoehe(AZeilen, AZeilenhoehe: Integer;
   AMitBild: Boolean): Integer;
 
 implementation
+
+function BerechneGrafikInitialwerte: TGrafikInitialwerte;
+begin
+  Result.Skala := 0.63;
+  Result.Schriftgroesse := Round(Result.Skala * 6);
+  Result.Kastenbreite := Round(Result.Skala * 120);
+  Result.Zusatzbreite := 20;
+end;
 
 function BerechneGrafikStartbreite(ABreite: Integer; AMitBild: Boolean): Integer;
 begin

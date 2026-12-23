@@ -105,8 +105,8 @@ uses
   AHNGrafikPersonenQuelle, AHNGrafikZeichnenSitzung, AHNGrafikAltzustand,
   AHNGrafikQuellenDaten,
   AHNVorfahrenGrafikQuelle,
-  AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelQuelle,
-  AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelQuelle,
+  AHNGrafikSpiegelSitzung, AHNVorfahrenSpiegelQuelle,
+  AHNNachfahrenSpiegelQuelle,
   AHNNachfahrenGrafikQuelle,
   AHNGrafikVorbereitungModell,
   Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
@@ -367,12 +367,14 @@ end;
 procedure TForm13.Vorf_erm1(AGens, AShift: Integer);
 var
   Quelle: TVorfahrenSpiegelQuelle;
+  Zustand: TGrafikSpiegelZustand;
   Symmetrie: Boolean;
 begin
   Quelle := GrafikDaten.NeueVorfahrenSpiegelQuelle;
   Screen.Cursor := crHourGlass;
   try
-    Symmetrie := ErmittleVorfahrenspiegel(Quelle, gPersonenSpiegel,
+    Zustand := LeseGrafikSpiegelAltzustand;
+    Symmetrie := ErmittleVorfahrenSpiegelInSitzung(Quelle, Zustand,
       GrafikDaten.AktuellePerson, AGens, AShift);
   finally
     Screen.Cursor := crDefault;
@@ -383,13 +385,7 @@ end;
 
 procedure TForm13.FormCreate(Sender: TObject);
 begin
-  //00570740: Anfangsmasse und Zeichenstift vorbereiten.
-  gIntWert1323 := $35C;
-  gIntWert1324 := $258;
-  gIntWert136 := 0;
-  gIntWert138 := 0;
-  gIntWert135 := 0;
-  gIntWert1322 := 0;
+  InitialisiereGrafikAltzustand;
   pntGrafik.Height := $64;
   pntGrafik.Width := $64;
   pntGrafik.Color := $FFFFFF;
@@ -461,18 +457,10 @@ procedure TForm13.FormShow(Sender: TObject);
 begin
   //00570294: Tabellen oeffnen, Skaliermasse setzen und je nach
   //Aufrufmodus (gModus) das Bild vorbereiten.
-  gIntWert1325 := 0;
-  gNumWert132 := 1.0;
-  gStrWert13 := 'Arial';
   FGrafikBereit := False;
   btnSymmetrie.Visible := False;
   GrafikDaten.BereiteVor(Form1.AngezeigtePersonNummer);
-  gIntWert133 := 0;
-  gIntWert134 := 0;
-  gGrafikSkala := 0.63; //Listing 7AE147AE/0A147AE14/3FFE](Extended)
-  gIntWert1 := Round(gGrafikSkala * 6);
-  gIntWert1312 := $14;
-  gIntWert1311 := Round(gGrafikSkala * 120);
+  StarteGrafikAltzustand;
   gObjTextWert13 := pntGrafik.Canvas;
   scrVertikal.Position := 0;
   scrHorizontal.Position := 0;
@@ -627,14 +615,18 @@ end;
 procedure TForm13.nachf_neu(AGen: Integer);
 var
   Quelle: TNachfahrenSpiegelQuelle;
+  Zustand: TGrafikSpiegelZustand;
   Generationen, Personen: Integer;
 begin
-  gIntWert132 := AGen;
-  gChartZeilenHoehe := 80;
+  Zustand := LeseGrafikSpiegelAltzustand;
   Quelle := GrafikDaten.NeueNachfahrenSpiegelQuelle;
   try
-    ErmittleNachfahrenspiegel(Quelle, gObjWert13, gStrTextWert13,
-      GrafikDaten.AktuellePerson, AGen, Generationen, Personen);
+    try
+      ErmittleNachfahrenSpiegelInSitzung(Quelle, Zustand,
+        GrafikDaten.AktuellePerson, AGen, Generationen, Personen);
+    finally
+      SchreibeGrafikSpiegelAltzustand(Zustand);
+    end;
   finally
     Quelle.Free;
   end;
