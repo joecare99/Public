@@ -15,7 +15,7 @@ uses
   AHNVorfahrenSpiegelQuelle, AHNVorfahrenSpiegelModell,
   AHNNachfahrenSpiegelQuelle, AHNNachfahrenSpiegelModell,
   AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, AHNGrafikErmittlungDienst,
-  AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung;
+  AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung, AHNGrafikErmittlungSitzung;
 
 type
   TTestNachfahrenSpiegelQuelle = class(TNachfahrenSpiegelQuelle)
@@ -178,6 +178,7 @@ type
     procedure TestNachfahrenGrafikEngine;
     procedure TestGrafikZeichnenSitzung;
     procedure TestGrafikLayoutSitzung;
+    procedure TestGrafikErmittlungSitzung;
     procedure TestVorfahrenPersonenZeichnen;
     procedure TestVorfahrenGrafikEngine;
     procedure TestVorfahrenTextVorbereitung;
@@ -1340,6 +1341,75 @@ begin
     Quelle.Free;
     Dispose(Koordinaten);
     Dispose(Raster);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestGrafikErmittlungSitzung;
+var
+  RasterA, RasterB: PChartRows;
+  Koordinaten: PGrafikVorfahrenKoordinaten;
+  X, Y: PGrafikQuellKoordinaten;
+  Slots: TGrafikTextSlots;
+  NachQuelle: TTestNachfahrenGrafikQuelle;
+  VorQuelle: TTestVorfahrenGrafikQuelle;
+  Bild: TBitmap;
+  Zustand: TGrafikErmittlungZustand;
+  VorherigeBreite: Integer;
+begin
+  New(RasterA);
+  New(RasterB);
+  New(Koordinaten);
+  New(X);
+  New(Y);
+  FillChar(RasterA^, SizeOf(RasterA^), 0);
+  FillChar(RasterB^, SizeOf(RasterB^), 0);
+  FillChar(Koordinaten^, SizeOf(Koordinaten^), 0);
+  FillChar(X^, SizeOf(X^), 0);
+  FillChar(Y^, SizeOf(Y^), 0);
+  FillChar(Zustand, SizeOf(Zustand), 0);
+  NachQuelle := TTestNachfahrenGrafikQuelle.Create;
+  VorQuelle := TTestVorfahrenGrafikQuelle.Create;
+  VorQuelle.Aufrufe := TStringList.Create;
+  Bild := TBitmap.Create;
+  try
+    Zustand.Layout.Zeichnen.RasterA := RasterA;
+    Zustand.Layout.Zeichnen.RasterB := RasterB;
+    Zustand.Layout.Zeichnen.GrafikSkala := 1;
+    Zustand.Layout.Zeichnen.Masse.BoxBreite := 100;
+    Zustand.Layout.Zeichnen.MitBild := True;
+    Zustand.Layout.QuellX := X;
+    Zustand.Layout.QuellY := Y;
+    Zustand.Layout.VorfahrenKoordinaten := Koordinaten;
+    Zustand.Layout.TextSlots := @Slots;
+    Zustand.Layout.Modus := 'Nachgr1';
+    Zustand.WunschGenerationen := 4;
+    RasterA^[1][2] := 1;
+    VorherigeBreite := gIntWert1311;
+    ErmittleNachfahrenInSitzung(Bild.Canvas, NachQuelle, Zustand);
+    CheckFalse(Zustand.Gefunden);
+    CheckEquals(0, RasterA^[1][2]);
+    CheckEquals(110, Zustand.Layout.Zeichnen.Masse.BoxBreite);
+    CheckEquals(20, Zustand.Layout.Zeichnen.Masse.AbstandX);
+    CheckEquals(VorherigeBreite, gIntWert1311);
+    Zustand.Layout.Zeichnen.Proband := 1;
+    Zustand.Layout.Modus := 'Vorgr1';
+    Zustand.Verschiebung := 1;
+    ErmittleVorfahrenInSitzung(VorQuelle, True, Zustand);
+    CheckEquals(3, Zustand.Generation);
+    CheckEquals(5, Zustand.Layout.Zeichnen.Anzahl);
+    CheckEquals(4, Zustand.Verschiedene);
+    CheckEquals(120, Zustand.Layout.Zeichnen.Masse.BoxBreite);
+    CheckEquals(VorherigeBreite, gIntWert1311);
+  finally
+    Bild.Free;
+    VorQuelle.Aufrufe.Free;
+    VorQuelle.Free;
+    NachQuelle.Free;
+    Dispose(Y);
+    Dispose(X);
+    Dispose(Koordinaten);
+    Dispose(RasterB);
+    Dispose(RasterA);
   end;
 end;
 

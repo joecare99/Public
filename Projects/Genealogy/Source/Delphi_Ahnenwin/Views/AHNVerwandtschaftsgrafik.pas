@@ -94,15 +94,15 @@ implementation
 
 uses
   AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNGrafikTextQuelle,
-  AHNGrafikLayoutSitzung, AHNGrafikErmittlungDienst,
+  AHNGrafikLayoutSitzung, AHNGrafikErmittlungSitzung,
   AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung,
   AHNVerwandtschaftAnzeigeDaten, AHNVerwandtschaftsRaster,
   AHNGrafikPersonenQuelle, AHNGrafikZeichnenSitzung, AHNGrafikAltzustand,
   AHNGrafikSitzungDaten, AHNGrafikQuellenDaten,
-  AHNVorfahrenGrafikModell, AHNVorfahrenGrafikQuelle,
+  AHNVorfahrenGrafikQuelle,
   AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelQuelle,
   AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelQuelle,
-  AHNNachfahrenGrafikModell, AHNNachfahrenGrafikQuelle,
+  AHNNachfahrenGrafikQuelle,
   AHNGrafikVorbereitungModell,
   Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
@@ -221,55 +221,36 @@ end;
 procedure TForm13.Nach_erm;
 var
   Quelle: TNachfahrenGrafikQuelle;
-  Optionen: TNachfahrenGrafikOptionen;
-  Ergebnis: TNachfahrenSitzungErgebnis;
-
+  Zustand: TGrafikErmittlungZustand;
 begin
-  Screen.Cursor := crHourGlass;                                     //0056A9A4
-  gNumWert132 := 0;                                               //0056A9AD-BF
-  gIntWert1321 := 0;
-  gIntWert1322 := 0;
-  gIntWert1315 := 0;                                               //0056A9F4
-  gIntWert136 := 0;                                               //0056A9FB
-
-  { 0056AB24-AD64: locate the starting person; the filter on
-    Geburt/taufjahr is only applied when more than the merely present }
-  Optionen.Proband := AktuelleGrafikperson(DataModule2);
-  gIntReserve133 := Optionen.Proband;
-  gIntWert132 := StrToInt(Form12.SpinEdit1.Text);                  //0056AB34-51
-  if gJahresFilter > 1 then                                         //0056AB56-5E
-    Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;                                    //0056ABC0-D2
-  Quelle := NeueNachfahrenGrafikQuelle(DataModule2, gDatenPfad);
+  Screen.Cursor := crHourGlass;
   try
-  Optionen.Generationen := gIntWert132;
-  Optionen.Modus := gModus;
-  Optionen.MitBild := gSuchZaehler = 1;
-  ErmittleNachfahrenSitzung(gChartRasterA, gChartRasterB, gArrWert13,
-    gArrWert132, gChartTextSlots, Quelle, pntGrafik.Canvas, Optionen,
-    gJahresFilter, gGrafikSkala, gIntWert1311, Ergebnis);
-  gIntWert1311 := Ergebnis.Kastenbreite;
-  gChartXAbstand := Ergebnis.AbstandX;
-  gChartYAbstand := Ergebnis.AbstandY;
-  if not Ergebnis.Gefunden then
-  begin
-    ShowMessage('Keine Nachfahren gefunden.');
-    Exit;
-  end;
-  gIntWert135 := Ergebnis.Zeilenhoehe;
-  gIntWert1313 := Ergebnis.SchrittX;
-  gIntWert1314 := Ergebnis.SchrittY;
-  gIntWert1310 := Ergebnis.Grafik.Generation;
-  gIntWert1315 := Ergebnis.Grafik.NaechsteZeile;
-  gIntWert136 := Ergebnis.Grafik.MaxSpalte;
-  gIntWert139 := Ergebnis.AnzeigeGenerationen;
+    Zustand := LeseGrafikErmittlungAltzustand;
+    Zustand.Layout.Zeichnen.Proband := AktuelleGrafikperson(DataModule2);
+    Zustand.WunschGenerationen := StrToInt(Form12.SpinEdit1.Text);
+    if Zustand.Jahresfilter > 1 then
+      Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;
+    Quelle := NeueNachfahrenGrafikQuelle(DataModule2, gDatenPfad);
+    try
+      try
+        ErmittleNachfahrenInSitzung(pntGrafik.Canvas, Quelle, Zustand);
+      finally
+        SchreibeGrafikErmittlungAltzustand(Zustand);
+      end;
+    finally
+      Quelle.Free;
+    end;
+    if not Zustand.Gefunden then
+    begin
+      ShowMessage('Keine Nachfahren gefunden.');
+      Exit;
+    end;
   finally
-    Quelle.Free;
     Screen.Cursor := crDefault;
   end;
-
-  ShowMessage(IntToStr(gIntWert139) + ' Generationen / ' +        //0056BEC3-F0
-    IntToStr(gIntWert1315 - 1) + ' Personen gefunden');
-  gObjTextWert13 := pntGrafik.Canvas;                                 //0056BF15-24
+  ShowMessage(IntToStr(Zustand.Layout.Zeichnen.Generationen) + ' Generationen / ' +
+    IntToStr(Zustand.Layout.Zeichnen.Anzahl - 1) + ' Personen gefunden');
+  gObjTextWert13 := pntGrafik.Canvas;
 end;
 
 procedure TForm13.Proband1Click(ARoot, AOther: Integer);
@@ -393,58 +374,34 @@ end;
 procedure TForm13.Vorf_erm;
 var
   Quelle: TVorfahrenGrafikQuelle;
-  Optionen: TVorfahrenGrafikOptionen;
-  Ergebnis: TVorfahrenSitzungErgebnis;
+  Zustand: TGrafikErmittlungZustand;
+  AnzeigeAktualisieren: Boolean;
 begin
-  { 00567A30: chart-Aufbau 'Vorgr1'/'Vorgr2': binary-BFS in den drei
-    Chart-Gittern A (gChartRasterA, $198-Stride), B (019764C4) und
-    C-Spiegel (015924E4): je Zeile zeilenIndex Table17.FindKey aus 6-Zeichen-
-    Codes in [ebp-24]; Grid-Offsets in flat-Dwortformel: [ebx*8+X] =
-    X + $198*zeilenIndex, dword-Index (X - $11AE1C4) div 4 (A) bzw. C-Spiegel
-    [(X - $15924E4) div 4 + 102*zeilenIndex]. [ebp-10]/[ebp-20] sind zaeh-
-    lungweise tbyte-Extended (summeGeneration/wertVorGeneration). Boundary-Test 2^zwischenWert - 1 = zeilenIndex
-    (zwischenWert laeuft 1..$14), Levels size 2^(g-1); Modulo-Slot
-    ebx mod 2^(gen-1) + 2^(gen-1)*gNumWert13 -> A-Zeile +$38.
-    Deviations: exception-frame-LStrArrayClr entfaellt (lokale Ansi-
-    Strings), Zwischenstringketten [-13C/-150...] zusammengezogen,
-    word-Prefix-Char ueber PWord statt mov word, ss Gender-AStrCmp
-    ueber Delphi-Vergleich, tbyte-Init/Кopie durch Extended-Zuwei-
-    sung, FindKey-Struct ([ebp-148]+[ebp-144] byte) nebst [ebx*8+
-    11AE285] Wword-Speicherkonstanten $4D01/'M' und $5701/'W'. }
-  gIntWert136 := 0;                                    //00567A53-5A
-  gIntWert138 := 0;                                    //00567A5C
-  Screen.Cursor := crHourGlass;                          //00567A61-6C
+  Screen.Cursor := crHourGlass;
   try
-  gIntWert1311 := BerechneGrafikStartbreite(gIntWert1311, gSuchZaehler = 1);
-  Optionen.Proband := AktuelleGrafikperson(DataModule2);
-  gIntReserve133 := Optionen.Proband;
-  gIntWert132 := StrToInt(Form12.SpinEdit1.Text);      //00567B46-63
-  gNumWert13 := StrToInt(Form12.SpinEdit2.Text);      //00567B68-91
-  Optionen.Generationen := gIntWert132;
-  Optionen.Verschiebung := gNumWert13;
-  Optionen.Modus := gModus;
-  Optionen.MitBild := gSuchZaehler = 1;
-  Quelle := NeueVorfahrenGrafikQuelle(DataModule2, gDatenPfad);
-  try
-    ErmittleVorfahrenSitzung(gChartRasterA, gChartRasterB, gObjWert133,
-      Quelle, Optionen, Printer.Canvas <> gObjTextWert13, gIntWert139, Ergebnis);
-  finally
-    Quelle.Free;
-  end;
-  gIntWert1310 := Ergebnis.Grafik.Generation;
-  gIntWert1315 := Ergebnis.Grafik.Anzahl;
-  gIntWert139 := Ergebnis.AnzeigeGenerationen;
-  gIntWert138 := Ergebnis.MaxY;
-  if Printer.Canvas <> gObjTextWert13 then                 //005681CF-DF
-  begin
-    ShowMessage(IntToStr(gIntWert139) + ' Generationen / ' +
-      IntToStr(Ergebnis.Grafik.Verschiedene) + ' Personen gefunden');
-  end;
+    Zustand := LeseGrafikErmittlungAltzustand;
+    Zustand.Layout.Zeichnen.Proband := AktuelleGrafikperson(DataModule2);
+    Zustand.WunschGenerationen := StrToInt(Form12.SpinEdit1.Text);
+    Zustand.Verschiebung := StrToInt(Form12.SpinEdit2.Text);
+    AnzeigeAktualisieren := Printer.Canvas <> gObjTextWert13;
+    Quelle := NeueVorfahrenGrafikQuelle(DataModule2, gDatenPfad);
+    try
+      try
+        ErmittleVorfahrenInSitzung(Quelle, AnzeigeAktualisieren, Zustand);
+      finally
+        SchreibeGrafikErmittlungAltzustand(Zustand);
+      end;
+    finally
+      Quelle.Free;
+    end;
+    if AnzeigeAktualisieren then
+      ShowMessage(IntToStr(Zustand.Layout.Zeichnen.Generationen) +
+        ' Generationen / ' + IntToStr(Zustand.Verschiedene) + ' Personen gefunden');
   finally
     Screen.Cursor := crDefault;
   end;
-  gObjTextWert13 := pntGrafik.Canvas;                      //005683DC-F0
-  pntGrafik.Refresh;                                      //005683F0-F9
+  gObjTextWert13 := pntGrafik.Canvas;
+  pntGrafik.Refresh;
 end;
 
 procedure TForm13.btnSymmetrieClick(Sender: TObject);

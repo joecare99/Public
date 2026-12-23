@@ -2,12 +2,15 @@ unit AHNGrafikAltzustand;
 
 interface
 
-uses AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung;
+uses AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung,
+  AHNGrafikErmittlungSitzung;
 
 function LeseGrafikZeichnenAltzustand: TGrafikZeichnenZustand;
 procedure SchreibeGrafikZeichnenAltzustand(const AZustand: TGrafikZeichnenZustand);
 function LeseGrafikLayoutAltzustand: TGrafikLayoutZustand;
 procedure SchreibeGrafikLayoutAltzustand(const AZustand: TGrafikLayoutZustand);
+function LeseGrafikErmittlungAltzustand: TGrafikErmittlungZustand;
+procedure SchreibeGrafikErmittlungAltzustand(const AZustand: TGrafikErmittlungZustand);
 
 implementation
 
@@ -79,6 +82,38 @@ begin
   gIntWert135 := AZustand.Zeichnen.Masse.Zeilenhoehe;
   gNumWert132 := AZustand.Zeichnen.Skala;
   gIntWert1321 := AZustand.TextAnzahl;
+end;
+
+function LeseGrafikErmittlungAltzustand: TGrafikErmittlungZustand;
+begin
+  Result.Layout := LeseGrafikLayoutAltzustand;
+  Result.WunschGenerationen := gIntWert132;
+  Result.Generation := gIntWert1310;
+  Result.Jahresfilter := gJahresFilter;
+  Result.Verschiebung := gNumWert13;
+  Result.Verschiedene := 0;
+  Result.Gefunden := False;
+end;
+
+procedure SchreibeGrafikErmittlungAltzustand(const AZustand: TGrafikErmittlungZustand);
+begin
+  gIntReserve133 := AZustand.Layout.Zeichnen.Proband;
+  gIntWert132 := AZustand.WunschGenerationen;
+  gIntWert1310 := AZustand.Generation;
+  gNumWert13 := AZustand.Verschiebung;
+  gNumWert132 := AZustand.Layout.Zeichnen.Skala;
+  gIntWert1321 := AZustand.Layout.TextAnzahl;
+  gIntWert1322 := AZustand.Layout.Zeichnen.Masse.Textzeilen;
+  gIntWert1315 := AZustand.Layout.Zeichnen.Anzahl;
+  gIntWert136 := AZustand.Layout.Zeichnen.MaxX;
+  gIntWert138 := AZustand.Layout.Zeichnen.MaxY;
+  gIntWert139 := AZustand.Layout.Zeichnen.Generationen;
+  gIntWert1311 := AZustand.Layout.Zeichnen.Masse.BoxBreite;
+  gIntWert135 := AZustand.Layout.Zeichnen.Masse.Zeilenhoehe;
+  gIntWert1313 := AZustand.Layout.Zeichnen.Masse.RandY;
+  gIntWert1314 := AZustand.Layout.Zeichnen.Masse.RandX;
+  gChartXAbstand := AZustand.Layout.Zeichnen.Masse.AbstandX;
+  gChartYAbstand := AZustand.Layout.Zeichnen.Masse.AbstandY;
 end;
 
 end.

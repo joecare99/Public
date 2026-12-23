@@ -64,12 +64,16 @@ Kompatibilitaetsgrenze `AHNGrafikAltzustand` bildet dazu die historischen
 globalen Werte und Raster ab und schreibt die Zeichenergebnisse zurueck;
 der Sitzungsdienst selbst verwendet weder globale Werte noch ein Formular.
 `AHNGrafikQuellenDaten` erzeugt die konkreten BDE-Quellen hinter deren
-abstrakten Schnittstellen. Die Ermittlungsuebergabe im Formular verwendet
-vorerst weiterhin den historischen Globalzustand.
+abstrakten Schnittstellen.
 Die Layoutvorbereitung selbst arbeitet ueber `AHNGrafikLayoutSitzung` mit
 explizitem Zustand, Canvas und injizierter Textquelle. Auch deren historische
 Zustandsabbildung ist in `AHNGrafikAltzustand` gekapselt; das Formular setzt
 nur Cursor und Scrollbalken.
+`AHNGrafikErmittlungSitzung` uebernimmt auch die Vor- und
+Nachfahrenermittlung mit explizitem Zustand und injizierten Quellen; die
+Altzustandsabbildung kapselt die Uebertragung der Ergebnisse. Die Ansicht
+liest die Dialogparameter und zeigt die Ergebnis- beziehungsweise
+Fehlermeldung an.
 Die Kopie und Skalierung einzelner Nachfahren-Rasterzeilen erfolgt mit
 expliziten Massen in `Models\AHNVerwandtschaftsRaster.pas`; dort werden auch
 Vorfahren-Rasterzeilen fuer beide Ausrichtungen vorbereitet.
