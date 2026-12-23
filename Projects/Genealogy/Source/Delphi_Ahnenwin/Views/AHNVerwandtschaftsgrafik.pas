@@ -344,41 +344,7 @@ begin
   if gSuchZaehler = 1 then                                         //0056AA02-12
     Inc(gIntWert1311, 10);                                         //0056AA0B
 
-  { 0056AA12-AB1B: clear grid A and grid B rows 1..10000. Grid A gets
-    d0..d3, d5, d7, d8, d10..d12 plus the in-row bytes 316/318/31A/31C;
-    grid B gets d0..d3, d5..d12 plus the same bytes. }
-  for zeilenIndex := 10000 downto 1 do
-  begin
-    SetChartAFlat(102 * zeilenIndex + 0, 0);                                 //0056AA31
-    SetChartAFlat(102 * zeilenIndex + 2, 0);                                 //0056AA36
-    SetChartAFlat(102 * zeilenIndex + 1, 0);                                 //0056AA3B
-    SetChartAFlat(102 * zeilenIndex + 3, 0);                                 //0056AA40
-    SetChartAFlat(102 * zeilenIndex + 11, 0);                                //0056AA50
-    SetChartAFlat(102 * zeilenIndex + 12, 0);                                //0056AA55
-    SetChartAFlat(102 * zeilenIndex + 5, 0);                                 //0056AA60
-    SetChartAFlat(102 * zeilenIndex + 7, 0);                                 //0056AA68
-    SetChartAFlat(102 * zeilenIndex + 8, 0);                                 //0056AA70
-    ChartAShort(zeilenIndex, 316)^ := #0;                                    //0056AA7B-82
-    ChartAShort(zeilenIndex, 318)^ := #0;                                    //0056AA82-85
-    ChartAShort(zeilenIndex, 320)^ := #0;                                    //0056AA8C-8F
-    ChartAShort(zeilenIndex, 322)^ := #0;                                    //0056AA96-99
-    SetChartAFlat(102 * zeilenIndex + 10, 0);                                //0056AAA0-A5
-    SetChartBFlat(102 * zeilenIndex + 3, 0);                                 //0056AAA8-AAAC
-    SetChartBFlat(102 * zeilenIndex + 2, 0);                                 //0056AAAC-AAE
-    ChartBShort(zeilenIndex, 316)^ := #0;                                    //0056AAB1-B5
-    ChartBShort(zeilenIndex, 318)^ := #0;                                    //0056AAB8-B8
-    ChartBShort(zeilenIndex, 320)^ := #0;                                    //0056AABF-BF
-    SetChartBFlat(102 * zeilenIndex + 9, 0);                                 //0056AAC6-C8
-    SetChartBFlat(102 * zeilenIndex + 1, 0);                                 //0056AACB-CD
-    SetChartBFlat(102 * zeilenIndex + 0, 0);                                 //0056AAD0-D2
-    SetChartBFlat(102 * zeilenIndex + 10, 0);                                //0056AAD5-D7
-    SetChartBFlat(102 * zeilenIndex + 11, 0);                                //0056AADA-DC
-    SetChartBFlat(102 * zeilenIndex + 5, 0);                                 //0056AADF-AE4
-    SetChartBFlat(102 * zeilenIndex + 7, 0);                                 //0056AAE6
-    SetChartBFlat(102 * zeilenIndex + 8, 0);                                 //0056AAEB
-    ChartBShort(zeilenIndex, 322)^ := #0;                                    //0056AAEE-F5
-    SetChartBFlat(102 * zeilenIndex + 12, 0);                                //0056AAF5-A7
-  end;                                                              //0056AB08-1E
+  InitialisiereNachfahrenRaster(gChartRasterA, gChartRasterB);
 
   { 0056AB24-AD64: locate the starting person; the filter on
     Geburt/taufjahr is only applied when more than the merely present }
@@ -600,16 +566,8 @@ begin
 
   { Phase 3 (0056BE5E-BF24): tail bookkeeping }
   Screen.Cursor := crDefault;                                        //0056BE5E-67
-  gIntWert139 := 0;                                                //0056BE6C-6E
-  zeilenIndex := 1;                                                          //0056BE73
-  while ChartAFlat(102 * zeilenIndex + 2) > 0 do                             //0056BEB6-C1
-  begin
-    if ChartAFlat(102 * zeilenIndex + 5) > gIntWert139 then                //0056BE7A-87
-      gIntWert139 := ChartAFlat(102 * zeilenIndex + 5);                    //0056BE89-93
-    gArrWert13[zeilenIndex] := ChartAFlat(102 * zeilenIndex + 0);                 //0056BE99-A0
-    gArrWert132[zeilenIndex] := ChartAFlat(102 * zeilenIndex + 1);                 //0056BEA7-AE
-    Inc(zeilenIndex);                                                        //0056BEB5
-  end;
+  gIntWert139 := SchliesseNachfahrenRasterAb(gChartRasterA,
+    gArrWert13, gArrWert132);
   ShowMessage(IntToStr(gIntWert139) + ' Generationen / ' +        //0056BEC3-F0
     IntToStr(gIntWert1315 - 1) + ' Personen gefunden');
   gObjTextWert13 := pntGrafik.Canvas;                                 //0056BF15-24

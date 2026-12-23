@@ -77,6 +77,8 @@ Auch die Nachfahren-Textvorbereitung verwendet diese Quelle; Markierungen
 und Hinweise auf doppelte Personen bleiben beim vertikalen Layout erhalten.
 Ein historischer Vorlauf der Nachfahrenermittlung wurde entfernt: Seine
 Nummernketten und Marker wurden anschliessend vollstaendig neu initialisiert.
+Initialisierung und Abschluss der Nachfahrenraster liegen im Rastermodell;
+auch hier werden keine Daten hinter dem Raster mehr ueberschrieben.
 
 Beim Verlassen des Ehe-Tabs wird das Dataset der Frame-DataSource gespeichert;
 Post-Fehler werden nicht unterdrueckt. Bei regulaerer BDE-Bindung werden

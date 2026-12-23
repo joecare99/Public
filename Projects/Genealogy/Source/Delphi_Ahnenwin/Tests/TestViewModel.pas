@@ -114,6 +114,7 @@ type
     procedure TestNachfahrenLinien;
     procedure TestVorfahrenLinien;
     procedure TestNachfahrenRasterVorbereitung;
+    procedure TestNachfahrenRasterInitialisierung;
     procedure TestVorfahrenRasterGrenzen;
     procedure TestVorfahrenKoordinaten;
     procedure TestVorfahrenErmittlungNormalisieren;
@@ -932,6 +933,51 @@ begin
     CheckEquals(5, Raster^[1][0], 'Keine Verschiebung links vom Rand');
   finally
     Dispose(Raster);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestNachfahrenRasterInitialisierung;
+type
+  TRasterMitNachbar = record
+    Raster: TChartRows;
+    Nachbar: array[0..12] of Integer;
+  end;
+var
+  A, B: ^TRasterMitNachbar;
+  X, Y: array[0..3] of Integer;
+begin
+  New(A);
+  New(B);
+  FillChar(A^, SizeOf(A^), 0);
+  FillChar(B^, SizeOf(B^), 0);
+  try
+    A^.Nachbar[0] := 111;
+    B^.Nachbar[0] := 222;
+    A^.Raster[9999][2] := 9;
+    B^.Raster[1][9] := 7;
+    PShortString(PAnsiChar(@A^.Raster) + 408 + 316)^ := '*';
+    InitialisiereNachfahrenRaster(A^.Raster, B^.Raster);
+    CheckEquals(111, A^.Nachbar[0]);
+    CheckEquals(222, B^.Nachbar[0]);
+    CheckEquals(0, A^.Raster[9999][2]);
+    CheckEquals(0, B^.Raster[1][9]);
+    CheckEquals(#0, string(PShortString(PAnsiChar(@A^.Raster) + 408 + 316)^));
+    A^.Raster[1][2] := 1;
+    A^.Raster[1][0] := 4;
+    A^.Raster[1][1] := 5;
+    A^.Raster[1][5] := 2;
+    A^.Raster[2][2] := 2;
+    A^.Raster[2][0] := 6;
+    A^.Raster[2][1] := 7;
+    A^.Raster[2][5] := 3;
+    CheckEquals(3, SchliesseNachfahrenRasterAb(A^.Raster, X, Y));
+    CheckEquals(4, X[1]);
+    CheckEquals(5, Y[1]);
+    CheckEquals(6, X[2]);
+    CheckEquals(7, Y[2]);
+  finally
+    Dispose(B);
+    Dispose(A);
   end;
 end;
 

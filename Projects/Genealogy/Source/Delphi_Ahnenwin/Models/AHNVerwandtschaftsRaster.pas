@@ -30,6 +30,9 @@ function VorfahrenRasterMaximum(const ARaster: TChartRows; ASpalte: Integer): In
 procedure NormalisiereVorfahrenErmittlung(var ARaster: TChartRows;
   var AQuellKoordinaten: array of Integer; const AModus: AnsiString;
   AGeneration, AAnzeigeGenerationen, AGrenze: Integer; var AMaxY: Integer);
+procedure InitialisiereNachfahrenRaster(var ARasterA, ARasterB: TChartRows);
+function SchliesseNachfahrenRasterAb(const ARaster: TChartRows;
+  var AQuellX, AQuellY: array of Integer): Integer;
 procedure OrdneHistorischeNachfahrenVertikal(var ARaster: TChartRows;
   var AQuellX, AQuellY: array of Integer; AGenerationen, AAnzahl: Integer;
   const AVerarbeiteteListe: AnsiString; out AMaxX, AMaxY: Integer);
@@ -51,6 +54,61 @@ end;
 function RasterKurztext(var ARaster: TChartRows; AZeile, AOffset: Integer): PShortString;
 begin
   Result := PShortString(PAnsiChar(@ARaster) + 408 * AZeile + AOffset);
+end;
+
+procedure InitialisiereNachfahrenRaster(var ARasterA, ARasterB: TChartRows);
+var
+  I: Integer;
+begin
+  for I := High(ARasterA) downto 1 do
+  begin
+    ARasterA[I][0] := 0;
+    ARasterA[I][1] := 0;
+    ARasterA[I][2] := 0;
+    ARasterA[I][3] := 0;
+    ARasterA[I][5] := 0;
+    ARasterA[I][7] := 0;
+    ARasterA[I][8] := 0;
+    ARasterA[I][10] := 0;
+    ARasterA[I][11] := 0;
+    ARasterA[I][12] := 0;
+    RasterKurztext(ARasterA, I, 316)^ := #0;
+    RasterKurztext(ARasterA, I, 318)^ := #0;
+    RasterKurztext(ARasterA, I, 320)^ := #0;
+    RasterKurztext(ARasterA, I, 322)^ := #0;
+    ARasterB[I][0] := 0;
+    ARasterB[I][1] := 0;
+    ARasterB[I][2] := 0;
+    ARasterB[I][3] := 0;
+    ARasterB[I][5] := 0;
+    ARasterB[I][7] := 0;
+    ARasterB[I][8] := 0;
+    ARasterB[I][9] := 0;
+    ARasterB[I][10] := 0;
+    ARasterB[I][11] := 0;
+    ARasterB[I][12] := 0;
+    RasterKurztext(ARasterB, I, 316)^ := #0;
+    RasterKurztext(ARasterB, I, 318)^ := #0;
+    RasterKurztext(ARasterB, I, 320)^ := #0;
+    RasterKurztext(ARasterB, I, 322)^ := #0;
+  end;
+end;
+
+function SchliesseNachfahrenRasterAb(const ARaster: TChartRows;
+  var AQuellX, AQuellY: array of Integer): Integer;
+var
+  Zeile: Integer;
+begin
+  Result := 0;
+  Zeile := 1;
+  while Zeile <= High(ARaster) do
+  begin
+    if ARaster[Zeile][2] <= 0 then Break;
+    if ARaster[Zeile][5] > Result then Result := ARaster[Zeile][5];
+    AQuellX[Zeile] := ARaster[Zeile][0];
+    AQuellY[Zeile] := ARaster[Zeile][1];
+    Inc(Zeile);
+  end;
 end;
 
 procedure UebertrageVorfahrenKoordinaten(var AZiel: TChartRows;
