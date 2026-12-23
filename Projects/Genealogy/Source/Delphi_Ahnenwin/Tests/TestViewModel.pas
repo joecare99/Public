@@ -105,6 +105,7 @@ type
     procedure TestNachfahrenRasterVorbereitung;
     procedure TestVorfahrenRasterGrenzen;
     procedure TestVorfahrenKoordinaten;
+    procedure TestVorfahrenErmittlungNormalisieren;
     procedure TestNachfahrenReferenzen;
     procedure TestNachfahrenElternzeilen;
     procedure TestNachfahrenPersonZeichnen;
@@ -694,6 +695,45 @@ begin
     CheckEquals('*', string(PShortString(PAnsiChar(Raster) + 3 * 408 + 316)^));
     CheckEquals('*', string(PShortString(PAnsiChar(Raster) + 3 * 408 + 318)^));
     CheckEquals('*', string(PShortString(PAnsiChar(Raster) + 3 * 408 + 320)^));
+  finally
+    Dispose(Raster);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenErmittlungNormalisieren;
+var
+  Raster: ^TChartRows;
+  Quelle: array[0..305] of Integer;
+  MaxY: Integer;
+begin
+  New(Raster);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  FillChar(Quelle, SizeOf(Quelle), 0);
+  try
+    Raster^[1][2] := 1;
+    Raster^[1][1] := 3;
+    Raster^[1][5] := 1;
+    Raster^[2][2] := 2;
+    Raster^[2][1] := 5;
+    Raster^[2][5] := 3;
+    MaxY := 99;
+    NormalisiereVorfahrenErmittlung(Raster^, Quelle, 'Vorgr1', 4, 2, 5, MaxY);
+    CheckEquals(5, Raster^[1][1]);
+    CheckEquals(7, Raster^[2][1]);
+    CheckEquals(7, MaxY);
+    CheckEquals(0, Quelle[1]);
+    Raster^[1][1] := 3;
+    Raster^[2][1] := 5;
+    NormalisiereVorfahrenErmittlung(Raster^, Quelle, 'Vorgr2', 4, 2, 5, MaxY);
+    CheckEquals(2, Raster^[1][1]);
+    CheckEquals(5, Raster^[2][1]);
+    CheckEquals(2, Quelle[1]);
+    CheckEquals(0, Quelle[103]);
+    CheckEquals(2, MaxY);
+    MaxY := 77;
+    NormalisiereVorfahrenErmittlung(Raster^, Quelle, 'Vorgr2', 3, 2, 5, MaxY);
+    CheckEquals(77, MaxY);
+    CheckEquals(2, Raster^[1][1]);
   finally
     Dispose(Raster);
   end;

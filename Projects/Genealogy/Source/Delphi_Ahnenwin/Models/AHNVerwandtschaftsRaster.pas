@@ -27,6 +27,9 @@ procedure AktualisiereVorfahrenGrenzen(const ARaster: TChartRows;
 procedure UebertrageVorfahrenKoordinaten(var AZiel: TChartRows;
   const AQuelle: array of Integer);
 function VorfahrenRasterMaximum(const ARaster: TChartRows; ASpalte: Integer): Integer;
+procedure NormalisiereVorfahrenErmittlung(var ARaster: TChartRows;
+  var AQuellKoordinaten: array of Integer; const AModus: AnsiString;
+  AGeneration, AAnzeigeGenerationen, AGrenze: Integer; var AMaxY: Integer);
 procedure OrdneHistorischeNachfahrenVertikal(var ARaster: TChartRows;
   var AQuellX, AQuellY: array of Integer; AGenerationen, AAnzahl: Integer;
   const AVerarbeiteteListe: AnsiString; out AMaxX, AMaxY: Integer);
@@ -77,6 +80,33 @@ begin
     Inc(Zeile);
   end;
   Dec(Result);
+end;
+
+procedure NormalisiereVorfahrenErmittlung(var ARaster: TChartRows;
+  var AQuellKoordinaten: array of Integer; const AModus: AnsiString;
+  AGeneration, AAnzeigeGenerationen, AGrenze: Integer; var AMaxY: Integer);
+var
+  Zeile: Integer;
+begin
+  if AGeneration - AAnzeigeGenerationen - 1 = 0 then Exit;
+  if (AModus <> 'Vorgr1') and (AModus <> 'Vorgr2') then Exit;
+  AMaxY := 0;
+  Zeile := 1;
+  while Zeile <= High(ARaster) do
+  begin
+    if ARaster[Zeile][2] <= 0 then Break;
+    if (AModus = 'Vorgr2') and (ARaster[Zeile][5] > AAnzeigeGenerationen) then
+      Break;
+    if AModus = 'Vorgr1' then
+      ARaster[Zeile][1] := ARaster[Zeile][1] - AAnzeigeGenerationen + AGeneration
+    else
+    begin
+      ARaster[Zeile][1] := ARaster[Zeile][1] + AGeneration - AGrenze;
+      AQuellKoordinaten[102 * (Zeile - 1) + 1] := ARaster[Zeile][1];
+    end;
+    if ARaster[Zeile][1] > AMaxY then AMaxY := ARaster[Zeile][1];
+    Inc(Zeile);
+  end;
 end;
 
 procedure VerschiebeVorfahrenRaster(var ARaster: TChartRows;

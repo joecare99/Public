@@ -1270,39 +1270,8 @@ begin
     else
       gIntWert139 := gIntWert1310;                     //005682CF-D4
   end;
-  if gModus = 'Vorgr1' then                        //005682D9
-  begin
-    zeilenIndex := 1;                                             //005682EC
-    if gIntWert1310 - gIntWert139 - 1 <> 0 then        //005682F1-FD
-    begin
-      gIntWert138 := 0;                                 //005682FF
-      while ChartAFlat(102 * zeilenIndex + 2) > 0 do              //00568344-3F
-      begin
-        SetChartAFlat(102 * zeilenIndex + 1, ChartAFlat(102 * zeilenIndex + 1) - gIntWert139 + gIntWert1310);  //00568308-1B
-        if ChartAFlat(102 * zeilenIndex + 1) > gIntWert138 then  //00568322-32
-          gIntWert138 := ChartAFlat(102 * zeilenIndex + 1);      //00568334-3E
-        Inc(zeilenIndex);                                          //00568343
-      end;
-    end;
-  end;
-  if gModus = 'Vorgr2' then                        //00568351
-  begin
-    zeilenIndex := 1;                                             //00568364
-    if gIntWert1310 - gIntWert139 - 1 <> 0 then        //00568369-75
-    begin
-      gIntWert138 := 0;                                 //00568377
-      while (ChartAFlat(102 * zeilenIndex + 2) > 0) and
-            (ChartAFlat(102 * zeilenIndex + 5) <= gIntWert139) do  //005683BC-CC
-      begin
-        SetChartAFlat(102 * zeilenIndex + 1, ChartAFlat(102 * zeilenIndex + 1) + gIntWert1310 - gIntWert132);  //00568380-93
-        gObjWert133[102 * (zeilenIndex - 1) + 1] :=
-          ChartAFlat(102 * zeilenIndex + 1);
-        if ChartAFlat(102 * zeilenIndex + 1) > gIntWert138 then  //0056839A-AA
-          gIntWert138 := ChartAFlat(102 * zeilenIndex + 1);      //005683AC-B6
-        Inc(zeilenIndex);                                          //005683BB
-      end;
-    end;
-  end;
+  NormalisiereVorfahrenErmittlung(gChartRasterA, gObjWert133, gModus,
+    gIntWert1310, gIntWert139, gIntWert132, gIntWert138);
   Screen.Cursor := crDefault;                             //005683CE-DC
   gObjTextWert13 := pntGrafik.Canvas;                      //005683DC-F0
   pntGrafik.Refresh;                                      //005683F0-F9
