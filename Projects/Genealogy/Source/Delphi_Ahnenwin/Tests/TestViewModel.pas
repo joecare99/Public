@@ -13,7 +13,8 @@ uses
   AHNGrafikTextQuelle, AHNGrafikTextVorbereitung, AHNVorfahrenGrafikQuelle,
   AHNVorfahrenGrafikModell, AHNNachfahrenGrafikQuelle, AHNNachfahrenGrafikModell,
   AHNVorfahrenSpiegelQuelle, AHNVorfahrenSpiegelModell,
-  AHNNachfahrenSpiegelQuelle, AHNNachfahrenSpiegelModell;
+  AHNNachfahrenSpiegelQuelle, AHNNachfahrenSpiegelModell,
+  AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst;
 
 type
   TTestNachfahrenSpiegelQuelle = class(TNachfahrenSpiegelQuelle)
@@ -164,6 +165,8 @@ type
     procedure TestVorfahrenSpiegelStelltPositionWiederHer;
     procedure TestNachfahrenSpiegel;
     procedure TestNachfahrenSpiegelSchliesstBeiFehler;
+    procedure TestGrafikVorbereitungMasse;
+    procedure TestGrafikVorbereitungDruckcanvas;
     procedure TestNachfahrenGrafikErmitteln;
     procedure TestNachfahrenReferenzen;
     procedure TestNachfahrenElternzeilen;
@@ -189,6 +192,79 @@ type
 implementation
 
 uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+
+procedure TForm13ViewModelTests.TestGrafikVorbereitungMasse;
+var
+  Optionen: TGrafikVorbereitungOptionen;
+  Masse: TGrafikVorbereitungMasse;
+begin
+  Optionen.Skala := 1;
+  Optionen.Zusatzbreite := 12;
+  Optionen.MitBild := True;
+  Optionen.Vorfahren := True;
+  Optionen.Vertikal := True;
+  Optionen.Vorschau := True;
+  Masse := BerechneGrafikVorbereitung(Optionen);
+  CheckEquals(45, Masse.SchrittX);
+  CheckEquals(20, Masse.AbstandX);
+  CheckEquals(30, Masse.AbstandY);
+  CheckEquals(142, Masse.Kastenbreite);
+  Optionen.Vertikal := False;
+  Optionen.Vorschau := False;
+  Masse := BerechneGrafikVorbereitung(Optionen);
+  CheckEquals(51, Masse.SchrittX);
+  CheckEquals(34, Masse.AbstandX);
+  CheckEquals(23, Masse.AbstandY);
+  CheckEquals(158, Masse.Kastenbreite);
+  Optionen.Vorfahren := False;
+  Masse := BerechneGrafikVorbereitung(Optionen);
+  CheckEquals(30, Masse.SchrittX);
+  CheckEquals(45, Masse.SchrittY);
+  CheckEquals(90, Masse.AbstandX);
+  CheckEquals(20, Masse.AbstandY);
+  CheckEquals(132, Masse.Kastenbreite);
+  Optionen.Vertikal := True;
+  Masse := BerechneGrafikVorbereitung(Optionen);
+  CheckEquals(45, Masse.SchrittX);
+  CheckEquals(30, Masse.SchrittY);
+  CheckEquals(30, Masse.AbstandX);
+  CheckEquals(75, Masse.AbstandY);
+  CheckEquals(38, BerechneGrafikBildhoehe(3, 12, True));
+  CheckEquals(0, BerechneGrafikBildhoehe(3, 12, False));
+end;
+
+procedure TForm13ViewModelTests.TestGrafikVorbereitungDruckcanvas;
+var
+  Vorschau, Ausgabe: TBitmap;
+  Optionen: TGrafikVorbereitungOptionen;
+  Masse: TGrafikVorbereitungMasse;
+  Zeilenhoehe: Integer;
+begin
+  Vorschau := TBitmap.Create;
+  Ausgabe := TBitmap.Create;
+  try
+    Vorschau.Canvas.Pen.Width := 2;
+    Optionen.Skala := 1;
+    Optionen.Zusatzbreite := 0;
+    Optionen.MitBild := False;
+    Optionen.Vorfahren := True;
+    Optionen.Vertikal := True;
+    Optionen.Vorschau := False;
+    BereiteGrafikCanvas(Ausgabe.Canvas, Vorschau.Canvas, Ausgabe.Canvas,
+      Optionen, Masse, Zeilenhoehe);
+    CheckEquals(12, Ausgabe.Canvas.Pen.Width);
+    CheckEquals(9, Ausgabe.Canvas.Font.Size);
+    Check(Abs(Masse.Faktor - 1.13) < 0.0001);
+    Optionen.Vorfahren := False;
+    BereiteGrafikCanvas(Ausgabe.Canvas, Vorschau.Canvas, Ausgabe.Canvas,
+      Optionen, Masse, Zeilenhoehe);
+    CheckEquals(1, Ausgabe.Canvas.Pen.Width);
+    CheckEquals(2 - Vorschau.Canvas.Font.Height, Zeilenhoehe);
+  finally
+    Ausgabe.Free;
+    Vorschau.Free;
+  end;
+end;
 
 procedure TTestNachfahrenSpiegelQuelle.Oeffne(ANummer: Integer);
 begin

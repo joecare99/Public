@@ -28,6 +28,11 @@ ist davon getrennt. Das Formular uebernimmt Vorschau und Scrollbalken.
 Die Vorfahren-Zeichenkoordination beider Ausrichtungen verwendet dieselbe
 Personenquellen-Abstraktion und explizite Optionen; Vorschau und Export
 behalten ihre unterschiedlichen Linien- und Scrollbehandlungen.
+Die vorbereitenden Kasten- und Abstandsmasse liegen im Modell
+`AHNGrafikVorbereitungModell`. Der zugehoerige Canvas-Dienst setzt die
+Schrift- und Stiftmasse fuer Vorschau, Export und Druck; die unterschiedlichen
+historischen Skalierungsfaktoren bleiben erhalten. Die Formularmethoden
+uebergeben Optionen und kuemmern sich weiterhin um Scrollbalken und Cursor.
 Grafik-Personentexte werden aus Records in
 `Models\AHNVerwandtschaftsTextModell.pas` aufbereitet. Die BDE-Abbildung
 steht in `Daten\AHNVerwandtschaftsTextDaten.pas`, die Verbindung beider

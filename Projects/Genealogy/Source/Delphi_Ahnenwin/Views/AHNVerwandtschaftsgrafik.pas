@@ -81,6 +81,7 @@ type
     FGrafikBereit: Boolean;
     procedure ZeigeGrafikvorschau;
     procedure ZeichneNachfahren(ACanvas: TCanvas; AVertikal: Boolean);
+    procedure BereiteGrafikCanvasVor(AVorfahren, AVertikal: Boolean);
   end;
 
 var
@@ -89,7 +90,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -122,67 +123,54 @@ begin
   end;
 end;
 
+procedure TForm13.BereiteGrafikCanvasVor(AVorfahren, AVertikal: Boolean);
+var
+  Optionen: TGrafikVorbereitungOptionen;
+  Masse: TGrafikVorbereitungMasse;
+begin
+  Optionen.Skala := gGrafikSkala;
+  Optionen.Zusatzbreite := gIntWert1312;
+  Optionen.Vorfahren := AVorfahren;
+  Optionen.Vertikal := AVertikal;
+  Optionen.Vorschau := pntGrafik.Canvas = gObjTextWert13;
+  Optionen.MitBild := gSuchZaehler = 1;
+  gIntWert1319 := 0;
+  gIntWert1320 := 0;
+  if Optionen.Vorschau then
+  begin
+    gIntWert1319 := scrVertikal.Position;
+    gIntWert1320 := scrHorizontal.Position;
+  end;
+  gIntWert1316 := 0;
+  gIntWert1322 := 0;
+  BereiteGrafikCanvas(gObjTextWert13, pntGrafik.Canvas, Printer.Canvas,
+    Optionen, Masse, gIntWert135);
+  gIntWert1313 := Masse.SchrittX;
+  gIntWert1314 := Masse.SchrittY;
+  gChartXAbstand := Masse.AbstandX;
+  gChartYAbstand := Masse.AbstandY;
+  gIntWert1311 := Masse.Kastenbreite;
+  gNumWert132 := Masse.Faktor;
+end;
+
 procedure TForm13.nr2;
 var
-  anzahl: Integer;
-  verarbeiteteListe: AnsiString;
+  Liste: AnsiString;
 begin
-  { 0056CB30: Nachfahren-Graph 'Nachgr2' vorbereiten (nr2). Same grid-A
-    zeile layout as nr1 (anchor edi = 011AE35C = zeile 1 start, so
-    [edi + 408*zeile + K] = zeile 'zeile' at in-zeile offset K). Differences to
-    nr1: 011AE33C/011AE340 swapped, 61F114 gets *30 as well, x1/y1 are
-    preloaded from gArrWert13/0252C718, duplicate Nummer warnings
-    go to the text buffer, and the alignment works on father/mother pairs
-    (d7/d8) before calling sub_0056CAD4. Stack locals: [ebp-38] =
-    current generation, [ebp-3C] = position within the generation,
-    [ebp-40] = marker list, [ebp-44] = verarbeiteteListe list,
-    [ebp-34] = last matched zeile, verarbeiteteZeile = the verarbeiteteListe zeile register
-    (kept across both alignment phases, 0 on entry). }
-  gIntWert1313 := Round(gGrafikSkala * 45);                       //0056CB88-67
-  gIntWert1314 := 30;                                              //0056CB6C
-  gChartXAbstand := Round(gGrafikSkala * 30);                       //0056CB76
-  gChartYAbstand := Round(gGrafikSkala * 75);
-  gIntWert1311 := Round(gGrafikSkala * 120) + gIntWert1312;      //0056CB9E-9
-  Screen.Cursor := crHourGlass;                                     //0056CBB-E9
-  gIntWert1319 := 0;                                               //0056CBCE
-  gIntWert1320 := 0;                                               //0056CBD5
-  if pntGrafik.Canvas = gObjTextWert13 then begin                    //0056CBDC-F1
-    gIntWert1319 := scrVertikal.Position;                           //0056CBF3
-    gIntWert1320 := scrHorizontal.Position;                           //0056CC07
+  Screen.Cursor := crHourGlass;
+  try
+    BereiteGrafikCanvasVor(False, True);
+    BereiteNachfahrenTexte(True, Liste);
+    gIntWert1316 := BerechneGrafikBildhoehe(gIntWert1322, gIntWert135, gSuchZaehler = 1);
+    OrdneHistorischeNachfahrenVertikal(gChartRasterA, gArrWert13, gArrWert132,
+      gIntWert139, gIntWert1315, Liste, gIntWert137, gIntWert138);
+    scrVertikal.LargeChange := pntGrafik.Width - 5;
+    scrHorizontal.LargeChange := pntGrafik.Height - 5;
+    scrVertikal.SmallChange := 10;
+    scrHorizontal.SmallChange := 10;
+  finally
+    Screen.Cursor := crDefault;
   end;
-  gIntWert1316 := 0;                                               //0056CC1B
-  gIntWert1322 := 0;                                               //0056CC22
-  gIntWert135 := 0;                                               //0056CC29
-  gObjTextWert13.Font.Name := 'Arial';                               //0056CC30
-  gObjTextWert13.Font.Size := Round(gGrafikSkala * 9);              //0056CC42
-  gIntWert135 := -gObjTextWert13.Font.Height + 2;                  //0056CC62
-  pntGrafik.Canvas.Font.Size := Round(gGrafikSkala * 9);           //0056CC79
-  gIntWert135 := -pntGrafik.Canvas.Font.Height + 2;               //0056CCA3
-  gNumWert132 := 1.0;                                             //0056CCC4
-
-  if Printer.Canvas = gObjTextWert13 then begin                      //0056CCDF-EF
-    gNumWert132 := 0.6;                                           //0056CCF5
-    Printer.Canvas.Font.Name := 'Arial';                            //0056CD12
-    Printer.Canvas.Font.Size := Round(gGrafikSkala * 9);           //0056CD29
-    anzahl := pntGrafik.Canvas.Pen.Width;                            //0056CD50
-    Printer.Canvas.Pen.Width := Round(anzahl * gNumWert132);       //0056CDA3-CD8E
-  end;
-  if pntGrafik.Canvas <> gObjTextWert13 then                         //0056CD8E
-    gNumWert132 := 1.13;                                          //0056CDA5
-
-  BereiteNachfahrenTexte(True, verarbeiteteListe);
-
-  if gSuchZaehler = 1 then                                          //0056D0F6-D
-    gIntWert1316 := Round(((gIntWert1322 * gIntWert135) +        //0056D0FF-10
-      gIntWert135) * 4 / 5);
-
-  OrdneHistorischeNachfahrenVertikal(gChartRasterA, gArrWert13, gArrWert132,
-    gIntWert139, gIntWert1315, verarbeiteteListe, gIntWert137, gIntWert138);
-  scrVertikal.LargeChange := pntGrafik.Width - 5;                    //0056D58C-91
-  scrHorizontal.LargeChange := pntGrafik.Height - 5;                   //0056D5AD-C7
-  scrVertikal.SmallChange := 10;                                     //0056D5D1
-  scrHorizontal.SmallChange := 10;                                     //0056D5E3
-  Screen.Cursor := crDefault;                                       //0056D5F2
 end;
 
 procedure TForm13.nz1(ACanvas: TCanvas);
@@ -257,62 +245,22 @@ end;
 
 procedure TForm13.nr1;
 var
-  anzahl: Integer;
-  verarbeiteteListe: AnsiString;
+  Liste: AnsiString;
 begin
-  { 0056C0D4: Nachfahren-Graph 'Nachgr1' vorbereiten (nr1). Devil of
-    the listing: rows of grid A are 408-byte records; verarbeiteteZeile in the
-    listing is the zeile number and [edi + 408*verarbeiteteZeile + off] = zeile verarbeiteteZeile at
-    in-zeile offset off (edi anchors zeile 1, so K>0 relative terms move
-    one zeile up). Recon uses the flat dword helpers with flat index
-    102*zeile + off/4 plus ChartAShort for bytes 316/318/320. |
-    Stack locals: [esp+14] = loop counter (anzahl), [esp+18] = pen
-    width, [esp] = Self. }
-  gIntWert1314 := Round(gGrafikSkala * 45);                       //0056C0E7-F8
-  gIntWert1313 := 30;                                              //0056C0FD
-  gChartXAbstand := Round(gGrafikSkala * 90);
-  gChartYAbstand := Round(gGrafikSkala * 20);                       //0056C11D
-  gIntWert1311 := Round(gGrafikSkala * 120) + gIntWert1312;      //0056C133-4A
-  Screen.Cursor := crHourGlass;                                     //0056C14F-5A
-  gIntWert1319 := 0;                                               //0056C15F-8
-  gIntWert1320 := 0;                                               //0056C166
-  if pntGrafik.Canvas = gObjTextWert13 then begin                    //0056C16D-82
-    gIntWert1319 := scrVertikal.Position;                           //0056C184-A1
-    gIntWert1320 := scrHorizontal.Position;                           //0056C1A7
+  Screen.Cursor := crHourGlass;
+  try
+    BereiteGrafikCanvasVor(False, False);
+    BereiteNachfahrenTexte(False, Liste);
+    gIntWert1316 := BerechneGrafikBildhoehe(gIntWert1322, gIntWert135, gSuchZaehler = 1);
+    OrdneHistorischeNachfahrenHorizontal(gChartRasterA, gIntWert139,
+      gIntWert1315, gIntWert137, gIntWert138);
+    scrVertikal.LargeChange := pntGrafik.Width - 5;
+    scrHorizontal.LargeChange := pntGrafik.Height - 5;
+    scrVertikal.SmallChange := 10;
+    scrHorizontal.SmallChange := 10;
+  finally
+    Screen.Cursor := crDefault;
   end;
-  gIntWert1316 := 0;                                               //0056C1AC-B2
-  gIntWert1322 := 0;                                               //0056C1B3-B5
-  gIntWert135 := 0;                                               //0056C1BA-C0
-  gObjTextWert13.Font.Name := 'Arial';                               //0056C1C1-E
-  gObjTextWert13.Font.Size := Round(gGrafikSkala * 9);              //0056C1D3-E6
-  gIntWert135 := -gObjTextWert13.Font.Height + 2;                  //0056C1F3-7
-  pntGrafik.Canvas.Font.Size := Round(gGrafikSkala * 9);           //0056C20A-30
-  gIntWert135 := -pntGrafik.Canvas.Font.Height + 2;               //0056C234-8
-  gNumWert132 := 1.0;                                             //0056C255
-
-  if Printer.Canvas = gObjTextWert13 then begin                      //0056C270-9
-    gNumWert132 := 0.6;                                           //0056C286-9A
-    Printer.Canvas.Font.Name := 'Arial';                            //0056C2A3-D
-    Printer.Canvas.Font.Size := Round(gGrafikSkala * 9);           //0056C2BA-D9
-    anzahl := pntGrafik.Canvas.Pen.Width;                            //0056C2E1-F3
-    Printer.Canvas.Pen.Width := Round(anzahl * gNumWert132);       //0056C2FC-3F
-  end;
-  if pntGrafik.Canvas <> gObjTextWert13 then                         //0056C321-8
-    gNumWert132 := 1.13;                                          //0056C338-F
-
-  BereiteNachfahrenTexte(False, verarbeiteteListe);
-
-  if gSuchZaehler = 1 then                                          //0056C438-F
-    gIntWert1316 := Round(((gIntWert1322 * gIntWert135) +        //0056C441-E
-      gIntWert135) * 4 / 5);
-
-  OrdneHistorischeNachfahrenHorizontal(gChartRasterA, gIntWert139,
-    gIntWert1315, gIntWert137, gIntWert138);
-  scrVertikal.LargeChange := pntGrafik.Width - 5;                    //0056CA2A-48
-  scrHorizontal.LargeChange := pntGrafik.Height - 5;                   //0056CA4B-6C
-  scrVertikal.SmallChange := 10;                                     //0056CA6C-B
-  scrHorizontal.SmallChange := 10;                                     //0056CA7E
-  Screen.Cursor := crDefault;                                       //0056CA90-9C
 end;
 
 procedure TForm13.Nach_erm;
@@ -762,69 +710,22 @@ begin
 end;
 
 procedure TForm13.vr1;
-var
-  textY: Integer;
-  fScale: Extended;
 begin
-  { 00570D1C: the "Vorgeneration 1" variant of Vr2 (0056904C). Same
-    skeleton - canvas/font metrics, per-row memein/zerleg fill of grid
-    A, 10000-row grid C copy, horizontal layout, scrollbar setup - but
-    the metric constants are swapped/shuffled: gChartXAbstand = 30 and
-    gChartYAbstand = 20 (Vr2: 20/30). The bitmap scale gObjTextWert13
-    gate and the printer branch (fScale = 0x4001.. mantissa C0 -> 7.0)
-    are identical in shape. Registers/EBP slots as in the listing. }
-  Screen.Cursor := crHourGlass;                     //00570D40-4B
-  fScale := 1.0;                                    //00570D50-5B [ebx]
-  if pntGrafik.Canvas <> gObjTextWert13 then         //00570D61-76
-    fScale := 1.13;                                 //00570D78-B5
-  gIntWert1313 := Round(gGrafikSkala * 45 * fScale);  //00570D8B-A0
-  gIntWert1314 := 20;                              //00570DA5
-  gChartXAbstand := Round(gGrafikSkala * 30 * fScale);  //00570DAF-C4
-  gChartYAbstand := Round(gGrafikSkala * 20 * fScale);  //00570DC9-DE
-  gIntWert1311 := Round(gGrafikSkala * 120 * fScale)  //00570DE3-FE
-    + gIntWert1312;
-  if gSuchZaehler = 1 then                         //00570E03-0A
-    Inc(gIntWert1311, 10);                         //00570E0C
-  gIntWert1316 := 0;                               //00570E13-1A
-  gIntWert1322 := 0;                               //00570E1A-21
-  gIntWert135 := 0;                               //00570E21-27
-  gIntWert1319 := scrVertikal.Position;             //00570E28-37
-  gIntWert1320 := scrHorizontal.Position;             //00570E3C-4B
-  if pntGrafik.Canvas <> gObjTextWert13 then         //00570E50-65
-  begin
-    gIntWert1319 := 0;                             //00570E67-6E
-    gIntWert1320 := 0;                             //00570E6E-75
-  end;                                              //00570E75
-  gObjTextWert13.Font.Name := 'Arial';               //00570E75-B2
-  gObjTextWert13.Font.Size :=                     //00570E87-A6
-    Round(gGrafikSkala * 9 * fScale);
-  gIntWert135 := 2 - gObjTextWert13.Font.Height;   //00570EAB-ED
-  if Printer.Canvas = gObjTextWert13 then            //00570EC2-D2
-  begin
-    fScale := 7.0;                                  //00570ED4-DF (mant. C0, exp 4001)
-    gObjTextWert13.Font.Name := 'Arial';             //00570EE5-F2
-    gObjTextWert13.Font.Size :=                  //00570EF7-25
-      Round(gGrafikSkala * 9);
-    textY := pntGrafik.Canvas.Pen.Width;             //00570F26-31 [ebp-0C]
-    gObjTextWert13.Pen.Width := Round(textY * 7.0);   //00570F31-47
+  Screen.Cursor := crHourGlass;
+  try
+    BereiteGrafikCanvasVor(True, False);
+    BereiteVorfahrenTexte(19);
+    gIntWert1316 := BerechneGrafikBildhoehe(gIntWert1322, gIntWert135, gSuchZaehler = 1);
+    UebertrageVorfahrenKoordinaten(gChartRasterA, gObjWert133);
+    OrdneHorizontaleVorfahren(gChartRasterA);
+    gIntWert137 := VorfahrenRasterMaximum(gChartRasterA, 1);
+    scrVertikal.LargeChange := pntGrafik.Width - 5;
+    scrHorizontal.LargeChange := pntGrafik.Height - 5;
+    scrVertikal.SmallChange := 20;
+    scrHorizontal.SmallChange := 20;
+  finally
+    Screen.Cursor := crDefault;
   end;
-  if pntGrafik.Canvas <> gObjTextWert13 then         //00570F4C-61
-    fScale := 1.13;                                 //00570F63-70
-  gNumWert132 := fScale;
-  BereiteVorfahrenTexte(19);
-
-  if gSuchZaehler = 1 then                         //00571064-6B
-    gIntWert1316 := Round(                         //0057106D-C2
-      (gIntWert1322 * gIntWert135 +
-       gIntWert135) * 4 / 5);
-  UebertrageVorfahrenKoordinaten(gChartRasterA, gObjWert133);
-  OrdneHorizontaleVorfahren(gChartRasterA);
-  gIntWert137 := VorfahrenRasterMaximum(gChartRasterA, 1);
-  scrVertikal.LargeChange := pntGrafik.Width - 5;    //00571114-2E
-  scrHorizontal.LargeChange := pntGrafik.Height - 5;   //00571135-4F
-  scrVertikal.SmallChange := 20;                     //00571156-5F
-  scrHorizontal.SmallChange := 20;                     //00571162-7A
-  Screen.Cursor := crDefault;                       //0057117A-83
 end;
 
 procedure TForm13.sbtZoomMehrClick(Sender: TObject);
@@ -948,70 +849,22 @@ begin
 end;
 
 procedure TForm13.Vr2;
-var
-  textY: Integer;
-  fScale: Extended;
 begin
-  { 0056904C: prepares the chart canvas/font metrics ("Verkleinerung"
-    fScale = 0x3FFF/0x80000000... = 1.0, or 1.13 when the drawing
-    canvas differs from pntGrafik.Canvas), then walks the active rows
-    of grid A filling the row-local string slots via memein/zerleg,
-    copies the first 3 dwords of each grid-C row over grid A's first
-    3 dwords, calls sub_00569010, finds the maximum dword[0], and
-    sets the scrollbars.
-    Registers used: EDX/EAX/EBX/ESI/ECX/EDI as in the listing. }
-  Screen.Cursor := crHourGlass;                     //00569070-7B
-  fScale := 1.0;                                    //00569080-8B
-  if pntGrafik.Canvas <> gObjTextWert13 then         //00569094-A6
-    fScale := 1.13;                                 //005690A8-B5
-  gIntWert1313 := Round(gGrafikSkala * 45 * fScale);  //005690BB-D0
-  gIntWert1314 := 20;                              //005690D5
-  gChartXAbstand := Round(gGrafikSkala * 20 * fScale);  //005690DF-F4
-  gChartYAbstand := Round(gGrafikSkala * 30 * fScale);  //005690F9-10E
-  gIntWert1311 := Round(gGrafikSkala * 120 * fScale)  //00569113-2E
-    + gIntWert1312;
-  if gSuchZaehler = 1 then                         //00569133-3A
-    Inc(gIntWert1311, 10);                         //0056913C
-  gIntWert1316 := 0;                               //00569143-45
-  gIntWert1322 := 0;                               //0056914A-4C
-  gIntWert135 := 0;                               //00569151-53
-  gIntWert1319 := 0;                               //00569158-5A
-  gIntWert1320 := 0;                               //0056915F-61
-  if pntGrafik.Canvas = gObjTextWert13 then          //00569166-7B
-  begin
-    gIntWert1319 := scrVertikal.Position;           //0056917D-8C
-    gIntWert1320 := scrHorizontal.Position;           //00569191-A0
+  Screen.Cursor := crHourGlass;
+  try
+    BereiteGrafikCanvasVor(True, True);
+    BereiteVorfahrenTexte(13);
+    gIntWert1316 := BerechneGrafikBildhoehe(gIntWert1322, gIntWert135, gSuchZaehler = 1);
+    UebertrageVorfahrenKoordinaten(gChartRasterA, gObjWert133);
+    NormalisiereHorizontaleVorfahren(gChartRasterA);
+    gIntWert137 := VorfahrenRasterMaximum(gChartRasterA, 0);
+    scrVertikal.LargeChange := pntGrafik.Width - 5;
+    scrHorizontal.LargeChange := pntGrafik.Height - 5;
+    scrVertikal.SmallChange := 20;
+    scrHorizontal.SmallChange := 20;
+  finally
+    Screen.Cursor := crDefault;
   end;
-  gObjTextWert13.Font.Name := 'Arial';                //005691A5-B2
-  gObjTextWert13.Font.Size :=                     //005691B7-D6
-    Round(gGrafikSkala * 9 * fScale);
-  gIntWert135 := 2 - gObjTextWert13.Font.Height;   //005691DB-ED
-  if Printer.Canvas = gObjTextWert13 then            //005691F2-700
-  begin
-    fScale := 6.0;                                  //00569215-0F
-    gObjTextWert13.Font.Name := 'Arial';             //0056921D-22
-    gObjTextWert13.Font.Size :=                  //00569227-42
-      Round(gGrafikSkala * 9);
-    textY := pntGrafik.Canvas.Pen.Width;             //00569247-5E
-    gObjTextWert13.Pen.Width := Round(textY * 6.0);   //00569261-77
-  end;
-  if pntGrafik.Canvas <> gObjTextWert13 then         //0056927C-91
-    fScale := 1.13;                                 //00569293-A0
-  gNumWert132 := fScale;
-  BereiteVorfahrenTexte(13);
-
-  if gSuchZaehler = 1 then                         //00569394-9B
-    gIntWert1316 := Round(                         //0056939D-C2
-      (gIntWert1322 * gIntWert135 +
-       gIntWert135) * 4 / 5);
-  UebertrageVorfahrenKoordinaten(gChartRasterA, gObjWert133);
-  NormalisiereHorizontaleVorfahren(gChartRasterA);                                     //005693F9
-  gIntWert137 := VorfahrenRasterMaximum(gChartRasterA, 0);
-  scrVertikal.LargeChange := pntGrafik.Width - 5;    //00569444-65
-  scrHorizontal.LargeChange := pntGrafik.Height - 5;   //00569465-86
-  scrVertikal.SmallChange := 20;                     //00569486-98
-  scrHorizontal.SmallChange := 20;                     //00569498-AA
-  Screen.Cursor := crDefault;                       //005694AA-B3
 end;
 
 procedure TForm13.nachf_neu(AGen: Integer);
