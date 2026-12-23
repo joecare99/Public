@@ -45,6 +45,18 @@ drei bestehende, hiervon unabhaengige Abweichungen bei `TEheFrame`,
 
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
+GEDCOM-Tags fuer das Importmodell und die vorhandenen Exportformate stehen
+gemeinsam als feste `const`-Werte in `Ressourcen\AHNGedcomTags.pas`;
+herstellerspezifische Erweiterungen sind dort mit `GedTagExt` gekennzeichnet.
+Die Ausgabezeilen kombinieren Tags mit ihren unveraenderten Ebenen,
+Trennzeichen und Werten. Modellinterne Zielfeld- und Ortsformatkennungen
+liegen in `AHNGedcomModellStrings.pas`; der Namensfakt-Praefix wird auch
+vom Datenadapter verwendet. Diese Protokoll- und Vergleichswerte sind
+bewusst keine uebersetzbaren `resourcestring`s.
+Die 107 bisherigen GEDCOM-Ausgabeformatwerte wurden gegen den vorherigen
+Stand verglichen. Build, 617 Unit- und 199 Golden-Tests sowie 10 GEDCOM-
+Integrationstests und der separate Import der Musterdatei bestanden.
+
 Die Familienanordnung der Verwandtschaftsgrafik liegt in
 `Models\AHNVerwandtschaftsLayout.pas`. Das Modell arbeitet auf einem
 uebergebenen Raster und hat keine Formular-, Datenbank- oder globalen

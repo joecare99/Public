@@ -24,7 +24,8 @@ function ImportiereGedcomModell(ADokument: TGedcomDokument;
 implementation
 
 uses Windows, DB, DBTables, Variants, StrUtils, AHNDatenmodul, AHNHelpers,
-  AHNVirtuelleFelder, AHNCodeCombo, AHNEheDaten, BDE, AHNImportExportUIStrings;
+  AHNVirtuelleFelder, AHNCodeCombo, AHNEheDaten, BDE, AHNImportExportUIStrings,
+  AHNGedcomModellStrings;
 
 constructor TGedcomImportErgebnis.Create;
 begin
@@ -608,7 +609,8 @@ begin
       'Bezugsperson und Beziehungstext bleiben im sichtbaren Kommentar; ' +
       'es wird keine Datenbankbeziehung angelegt.');
   end
-  else if SameText(Copy(AFakt.Tag, 1, 5), 'NAME/') then
+  else if SameText(Copy(AFakt.Tag, 1, Length(GedNamensfaktPraefix)),
+    GedNamensfaktPraefix) then
   begin
     KommentarErgaenzen(FaktNotiz(AFakt));
     Inc(AErgebnis.Hinweise);

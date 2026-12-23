@@ -17,6 +17,7 @@ type
     procedure TestAliasQuellenUndOrtsdaten;
     procedure TestFamilienWohnortUndAdresse;
     procedure TestRufnameSpitznameUndTodesursache;
+    procedure TestTagKontexteUndNamensfakten;
   private
     FDatei: string;
     procedure Schreibe(const AText: string);
@@ -113,6 +114,47 @@ begin
     CheckEquals('12 SEP 1968', E1.Datum);
     CheckEquals('RELI', E2.Typ);
     CheckEquals('14 SEP 1968', E2.Datum);
+  finally
+    M.Free;
+    D.Free;
+  end;
+end;
+
+procedure TGedcomModellTests.TestTagKontexteUndNamensfakten;
+var
+  D: TGedcomDokument;
+  M: TGedcomModell;
+  P: TGedcomPerson;
+  F: TGedcomFakt;
+begin
+  Check(IstEreignis('BIRT'));
+  Check(not IstEreignis('birt'));
+  CheckEquals('TAUFE', EreignisZielfeld('bapm'));
+  CheckEquals('BESTATTUNG', EreignisZielfeld('crem'));
+  CheckEquals('TAG:_UNBEKANNT', EreignisZielfeld('_unbekannt'));
+  Schreibe('0 @I1@ INDI'#13#10 +
+    '1 NAME Anna /Test/'#13#10 +
+    '2 NPFX Dr.'#13#10 +
+    '3 NOTE Zusatz'#13#10 +
+    '1 BIRT'#13#10 +
+    '2 PLAC Berlin'#13#10 +
+    '3 NOTE Ortsnotiz'#13#10 +
+    '0 TRLR'#13#10);
+  D := TGedcomDokument.Create;
+  M := nil;
+  try
+    D.LadeDatei(FDatei);
+    M := TGedcomModell.Create(D);
+    P := M.Person('@I1@');
+    CheckEquals(1, P.Fakten.Count);
+    F := TGedcomFakt(P.Fakten[0]);
+    CheckEquals('NAME/NPFX', F.Tag);
+    CheckEquals('Dr.', F.Wert);
+    CheckEquals(#13#10'  NAME: Anna /Test/'#13#10'  NOTE: Zusatz',
+      F.Unterstruktur);
+    CheckEquals(2, P.Notizen.Count);
+    CheckEquals('NAME/NPFX', TGedcomNotiz(P.Notizen[0]).Kontext);
+    CheckEquals('BIRT/PLAC', TGedcomNotiz(P.Notizen[1]).Kontext);
   finally
     M.Free;
     D.Free;

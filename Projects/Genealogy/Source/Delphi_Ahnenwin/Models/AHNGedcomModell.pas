@@ -130,6 +130,8 @@ type
 
 implementation
 
+uses AHNGedcomTags, AHNGedcomModellStrings;
+
 constructor TGedcomEreignis.Create;
 begin
   inherited Create;
@@ -166,9 +168,9 @@ begin
   for I := 0 to AKnoten.KindAnzahl - 1 do
   begin
     K := AKnoten.Kindelemente[I];
-    if SameText(K.Tag, 'CONC') then
+    if SameText(K.Tag, GedTagCONC) then
       Result := Result + K.Wert
-    else if SameText(K.Tag, 'CONT') then
+    else if SameText(K.Tag, GedTagCONT) then
       Result := Result + #13#10 + K.Wert;
   end;
 end;
@@ -226,13 +228,13 @@ begin
   Teile := TStringList.Create;
   try
     Hinzufuegen(TextMitFortsetzung(AKnoten));
-    Hinzufuegen(Adressfeld('ADR1'));
-    Hinzufuegen(Adressfeld('ADR2'));
-    Hinzufuegen(Adressfeld('ADR3'));
-    Ort := Trim(Adressfeld('POST') + ' ' + Adressfeld('CITY'));
+    Hinzufuegen(Adressfeld(GedTagADR1));
+    Hinzufuegen(Adressfeld(GedTagADR2));
+    Hinzufuegen(Adressfeld(GedTagADR3));
+    Ort := Trim(Adressfeld(GedTagPOST) + ' ' + Adressfeld(GedTagCITY));
     Hinzufuegen(Ort);
-    Hinzufuegen(Adressfeld('STAE'));
-    Hinzufuegen(Adressfeld('CTRY'));
+    Hinzufuegen(Adressfeld(GedTagSTAE));
+    Hinzufuegen(Adressfeld(GedTagCTRY));
     Result := '';
     for I := 0 to Teile.Count - 1 do
     begin
@@ -254,7 +256,7 @@ begin
   for I := 0 to AKnoten.KindAnzahl - 1 do
   begin
     K := AKnoten.Kindelemente[I];
-    if SameText(K.Tag, 'CONT') or SameText(K.Tag, 'CONC') then Continue;
+    if SameText(K.Tag, GedTagCONT) or SameText(K.Tag, GedTagCONC) then Continue;
     Wert := TextMitFortsetzung(K);
     if (Length(K.Wert) > 2) and (K.Wert[1] = '@') and
       (K.Wert[Length(K.Wert)] = '@') then
@@ -273,13 +275,13 @@ begin
   for I := 0 to AName.KindAnzahl - 1 do
   begin
     K := AName.Kindelemente[I];
-    if not (SameText(K.Tag, 'NPFX') or SameText(K.Tag, 'SPFX') or
-      SameText(K.Tag, 'NSFX')) then Continue;
+    if not (SameText(K.Tag, GedTagNPFX) or SameText(K.Tag, GedTagSPFX) or
+      SameText(K.Tag, GedTagNSFX)) then Continue;
     Fakt := TGedcomFakt.Create;
     Fakt.Knoten := K;
-    Fakt.Tag := 'NAME/' + UpperCase(K.Tag);
+    Fakt.Tag := GedNamensfaktPraefix + UpperCase(K.Tag);
     Fakt.Wert := TextMitFortsetzung(K);
-    Fakt.Unterstruktur := #13#10 + '  NAME: ' + AName.Wert +
+    Fakt.Unterstruktur := #13#10 + '  ' + GedTagNAME + ': ' + AName.Wert +
       FaktUnterstruktur(K, 1);
     AFakten.Add(Fakt);
   end;
@@ -287,31 +289,31 @@ end;
 
 function IstEreignis(const ATag: string): Boolean;
 begin
-  Result := (ATag = 'BIRT') or (ATag = 'CHR') or (ATag = 'BAPM') or
-    (ATag = 'BAP') or (ATag = 'DEAT') or (ATag = 'BURI') or
-    (ATag = 'CREM') or (ATag = 'ADOP') or (ATag = 'CONF') or (ATag = 'RESI') or
-    (ATag = 'BARM') or (ATag = 'BASM') or (ATag = 'BLES') or
-    (ATag = 'CENS') or (ATag = 'CHRA') or (ATag = 'FCOM') or
-    (ATag = 'NATU') or (ATag = 'NATI') or (ATag = 'ORDN') or
-    (ATag = 'PROB') or (ATag = 'WILL') or
-    (ATag = 'EMIG') or (ATag = 'IMMI') or (ATag = 'GRAD') or
-    (ATag = 'EDUC') or (ATag = 'OCCU') or (ATag = 'RETI') or
-    (ATag = 'ENGA') or (ATag = 'MARR') or (ATag = 'DIV') or
-    (ATag = 'DIVF') or (ATag = 'EVEN') or (ATag = 'FACT') or
-    (ATag = 'DSCR');
+  Result := (ATag = GedTagBIRT) or (ATag = GedTagCHR) or (ATag = GedTagBAPM) or
+    (ATag = GedTagBAP) or (ATag = GedTagDEAT) or (ATag = GedTagBURI) or
+    (ATag = GedTagCREM) or (ATag = GedTagADOP) or (ATag = GedTagCONF) or (ATag = GedTagRESI) or
+    (ATag = GedTagBARM) or (ATag = GedTagBASM) or (ATag = GedTagBLES) or
+    (ATag = GedTagCENS) or (ATag = GedTagCHRA) or (ATag = GedTagFCOM) or
+    (ATag = GedTagNATU) or (ATag = GedTagNATI) or (ATag = GedTagORDN) or
+    (ATag = GedTagPROB) or (ATag = GedTagWILL) or
+    (ATag = GedTagEMIG) or (ATag = GedTagIMMI) or (ATag = GedTagGRAD) or
+    (ATag = GedTagEDUC) or (ATag = GedTagOCCU) or (ATag = GedTagRETI) or
+    (ATag = GedTagENGA) or (ATag = GedTagMARR) or (ATag = GedTagDIV) or
+    (ATag = GedTagDIVF) or (ATag = GedTagEVEN) or (ATag = GedTagFACT) or
+    (ATag = GedTagDSCR);
 end;
 
 function EreignisZielfeld(const ATag: string): string;
 begin
-  if SameText(ATag, 'BIRT') then Result := 'GEBURT'
-  else if SameText(ATag, 'BAPM') or SameText(ATag, 'BAP') or
-    SameText(ATag, 'CHR') then Result := 'TAUFE'
-  else if SameText(ATag, 'DEAT') then Result := 'TOD'
-  else if SameText(ATag, 'BURI') or SameText(ATag, 'CREM') then
-    Result := 'BESTATTUNG'
-  else if SameText(ATag, 'RESI') then Result := 'WOHNORT'
-  else if SameText(ATag, 'OCCU') then Result := 'BERUF'
-  else Result := 'TAG:' + UpperCase(ATag);
+  if SameText(ATag, GedTagBIRT) then Result := GedZielfeldGeburt
+  else if SameText(ATag, GedTagBAPM) or SameText(ATag, GedTagBAP) or
+    SameText(ATag, GedTagCHR) then Result := GedZielfeldTaufe
+  else if SameText(ATag, GedTagDEAT) then Result := GedZielfeldTod
+  else if SameText(ATag, GedTagBURI) or SameText(ATag, GedTagCREM) then
+    Result := GedZielfeldBestattung
+  else if SameText(ATag, GedTagRESI) then Result := GedZielfeldWohnort
+  else if SameText(ATag, GedTagOCCU) then Result := GedZielfeldBeruf
+  else Result := GedZielfeldTagPraefix + UpperCase(ATag);
 end;
 
 constructor TGedcomPerson.Create;
@@ -374,11 +376,11 @@ begin
   FDokument := ADokument;
   FPersonen := TObjectList.Create(True);
   FFamilien := TObjectList.Create(True);
-  Objekte := ADokument.Objekte('INDI');
-  with ADokument.Objekte('HEAD') do
+  Objekte := ADokument.Objekte(GedTagINDI);
+  with ADokument.Objekte(GedTagHEAD) do
   try
-    if (Count > 0) and (TGedcomKnoten(Items[0]).Kind('PLAC') <> nil) then
-      FOrtFormat := TGedcomKnoten(Items[0]).Kind('PLAC').WertVon('FORM');
+    if (Count > 0) and (TGedcomKnoten(Items[0]).Kind(GedTagPLAC) <> nil) then
+      FOrtFormat := TGedcomKnoten(Items[0]).Kind(GedTagPLAC).WertVon(GedTagFORM);
   finally
     Free;
   end;
@@ -388,7 +390,7 @@ begin
   finally
     Objekte.Free;
   end;
-  Objekte := ADokument.Objekte('FAM');
+  Objekte := ADokument.Objekte(GedTagFAM);
   try
     for I := 0 to Objekte.Count - 1 do
       LeseFamilie(TGedcomKnoten(Objekte[I]));
@@ -420,83 +422,83 @@ begin
       Ereignis := TGedcomEreignis.Create;
       Ereignis.Knoten := Kind;
       Ereignis.Tag := Kind.Tag;
-      Ereignis.Typ := Kind.WertVon('TYPE');
-      Ereignis.Datum := Kind.WertVon('DATE');
-      Ereignis.Religion := Kind.WertVon('RELI');
-      Ereignis.Ort := Kind.WertVon('PLAC');
-      if SameText(Kind.Tag, 'RESI') and (Kind.Kind('ADDR') <> nil) then
-        Ereignis.Adresse := AdresseAlsText(Kind.Kind('ADDR'));
-      if Kind.Kind('PLAC') <> nil then
-        Ereignis.Ortsdaten := LeseOrt(Kind.Kind('PLAC'));
-      Ereignis.Quelle := Kind.WertVon('SOUR');
-      Unter := Kind.Kind('FAMC');
+      Ereignis.Typ := Kind.WertVon(GedTagTYPE);
+      Ereignis.Datum := Kind.WertVon(GedTagDATE);
+      Ereignis.Religion := Kind.WertVon(GedTagRELI);
+      Ereignis.Ort := Kind.WertVon(GedTagPLAC);
+      if SameText(Kind.Tag, GedTagRESI) and (Kind.Kind(GedTagADDR) <> nil) then
+        Ereignis.Adresse := AdresseAlsText(Kind.Kind(GedTagADDR));
+      if Kind.Kind(GedTagPLAC) <> nil then
+        Ereignis.Ortsdaten := LeseOrt(Kind.Kind(GedTagPLAC));
+      Ereignis.Quelle := Kind.WertVon(GedTagSOUR);
+      Unter := Kind.Kind(GedTagFAMC);
       if Unter <> nil then
       begin
         Ereignis.Familie := Unter.Wert;
-        Ereignis.AdoptivEltern := Unter.WertVon('ADOP');
+        Ereignis.AdoptivEltern := Unter.WertVon(GedTagADOP);
       end;
       Ereignis.Beschreibung := Kind.Wert;
-      if SameText(Kind.Tag, 'DEAT') and SameText(AQuelle.Tag, 'INDI') then
-        TextfaktenLesen(Kind, 'CAUS', Ereignis.Todesursachen);
+      if SameText(Kind.Tag, GedTagDEAT) and SameText(AQuelle.Tag, GedTagINDI) then
+        TextfaktenLesen(Kind, GedTagCAUS, Ereignis.Todesursachen);
       AEreignisse.Add(Ereignis);
       LeseNotizen(Kind, Ereignis.Notizen, '');
     end
-    else if (UpperCase(Kind.Tag) <> 'NAME') and
-      (UpperCase(Kind.Tag) <> 'SEX') and
-      (UpperCase(Kind.Tag) <> 'FAMC') and
-      (UpperCase(Kind.Tag) <> 'FAMS') and
-      (UpperCase(Kind.Tag) <> 'HUSB') and
-      (UpperCase(Kind.Tag) <> 'WIFE') and
-      (UpperCase(Kind.Tag) <> 'CHIL') and
-      (UpperCase(Kind.Tag) <> 'ALIA') and
-      (UpperCase(Kind.Tag) <> 'AKA') and
-      (UpperCase(Kind.Tag) <> '_RUFNAME') and
-      (UpperCase(Kind.Tag) <> 'SOUR') and
-      (UpperCase(Kind.Tag) <> 'NOTE') then
+    else if (UpperCase(Kind.Tag) <> GedTagNAME) and
+      (UpperCase(Kind.Tag) <> GedTagSEX) and
+      (UpperCase(Kind.Tag) <> GedTagFAMC) and
+      (UpperCase(Kind.Tag) <> GedTagFAMS) and
+      (UpperCase(Kind.Tag) <> GedTagHUSB) and
+      (UpperCase(Kind.Tag) <> GedTagWIFE) and
+      (UpperCase(Kind.Tag) <> GedTagCHIL) and
+      (UpperCase(Kind.Tag) <> GedTagALIA) and
+      (UpperCase(Kind.Tag) <> GedTagAKA) and
+      (UpperCase(Kind.Tag) <> GedTagExtRUFNAME) and
+      (UpperCase(Kind.Tag) <> GedTagSOUR) and
+      (UpperCase(Kind.Tag) <> GedTagNOTE) then
     begin
       Fakt := TGedcomFakt.Create;
       Fakt.Knoten := Kind;
       Fakt.Tag := Kind.Tag;
       Fakt.Wert := Kind.Wert;
-      if SameText(Kind.Tag, 'ADDR') and
-        (SameText(AQuelle.Tag, 'FAM') or SameText(AQuelle.Tag, 'INDI')) then
+      if SameText(Kind.Tag, GedTagADDR) and
+        (SameText(AQuelle.Tag, GedTagFAM) or SameText(AQuelle.Tag, GedTagINDI)) then
         Fakt.Wert := AdresseAlsText(Kind);
-      if SameText(Kind.Tag, 'UID') or SameText(Kind.Tag, '_UID') or
-        SameText(Kind.Tag, 'CHAN') or SameText(Kind.Tag, 'TITL') or
-        SameText(Kind.Tag, 'PROP') or SameText(Kind.Tag, 'REFN') or
-        SameText(Kind.Tag, 'RELI') or SameText(Kind.Tag, 'NCHI') or
-        SameText(Kind.Tag, 'NMR') then
+      if SameText(Kind.Tag, GedTagUID) or SameText(Kind.Tag, GedTagExtUID) or
+        SameText(Kind.Tag, GedTagCHAN) or SameText(Kind.Tag, GedTagTITL) or
+        SameText(Kind.Tag, GedTagPROP) or SameText(Kind.Tag, GedTagREFN) or
+        SameText(Kind.Tag, GedTagRELI) or SameText(Kind.Tag, GedTagNCHI) or
+        SameText(Kind.Tag, GedTagNMR) then
       begin
         Fakt.Wert := TextMitFortsetzung(Kind);
         Fakt.Unterstruktur := FaktUnterstruktur(Kind, 1);
-        if SameText(Kind.Tag, 'CHAN') then
+        if SameText(Kind.Tag, GedTagCHAN) then
         begin
-          Unter := Kind.Kind('DATE');
+          Unter := Kind.Kind(GedTagDATE);
           if Unter <> nil then
           begin
             Fakt.AenderungsDatum := TextMitFortsetzung(Unter);
-            Fakt.AenderungsZeit := Unter.WertVon('TIME');
+            Fakt.AenderungsZeit := Unter.WertVon(GedTagTIME);
           end;
           if Fakt.AenderungsZeit = '' then
-            Fakt.AenderungsZeit := Kind.WertVon('TIME');
+            Fakt.AenderungsZeit := Kind.WertVon(GedTagTIME);
         end;
       end;
-      if SameText(Kind.Tag, 'ASSO') and SameText(AQuelle.Tag, 'INDI') then
+      if SameText(Kind.Tag, GedTagASSO) and SameText(AQuelle.Tag, GedTagINDI) then
       begin
         if (Length(Kind.Wert) > 2) and (Kind.Wert[1] = '@') and
           (Kind.Wert[Length(Kind.Wert)] = '@') then
         begin
           Fakt.Wert := '';
           Ziel := FDokument.Objekt(Kind.Wert);
-          if (Ziel <> nil) and SameText(Ziel.Tag, 'INDI') then
+          if (Ziel <> nil) and SameText(Ziel.Tag, GedTagINDI) then
           begin
-            Unter := Ziel.Kind('NAME');
+            Unter := Ziel.Kind(GedTagNAME);
             if Unter <> nil then
             begin
               Fakt.Wert := Trim(StringReplace(Unter.Wert, '/', '', [rfReplaceAll]));
               if Fakt.Wert = '' then
-                Fakt.Wert := Trim(Unter.WertVon('GIVN') + ' ' +
-                  Unter.WertVon('SURN'));
+                Fakt.Wert := Trim(Unter.WertVon(GedTagGIVN) + ' ' +
+                  Unter.WertVon(GedTagSURN));
             end;
           end;
         end;
@@ -521,7 +523,7 @@ begin
   for I := 0 to AKnoten.KindAnzahl - 1 do
   begin
     K := AKnoten.Kindelemente[I];
-    if SameText(K.Tag, 'SOUR') then
+    if SameText(K.Tag, GedTagSOUR) then
     begin
       Q := TGedcomQuelle.Create;
       Q.Knoten := K;
@@ -534,7 +536,7 @@ begin
       for J := 0 to K.KindAnzahl - 1 do
       begin
         Seite := K.Kindelemente[J];
-        if SameText(Seite.Tag, 'PAGE') then
+        if SameText(Seite.Tag, GedTagPAGE) then
         begin
           if Q.Seite <> '' then Q.Seite := Q.Seite + #13#10;
           Q.Seite := Q.Seite + TextMitFortsetzung(Seite);
@@ -544,9 +546,9 @@ begin
         (Q.Wert[Length(Q.Wert)] = '@') then
       begin
         Ziel := FDokument.Objekt(Q.Wert);
-        if (Ziel <> nil) and SameText(Ziel.Tag, 'SOUR') then
+        if (Ziel <> nil) and SameText(Ziel.Tag, GedTagSOUR) then
         begin
-          Titel := Ziel.Kind('TITL');
+          Titel := Ziel.Kind(GedTagTITL);
           if Titel <> nil then Q.Titel := TextMitFortsetzung(Titel);
         end;
       end
@@ -554,14 +556,14 @@ begin
         Q.Titel := TextMitFortsetzung(K);
       Q.Aufgeloest := Trim(Q.Titel) <> '';
     end
-    else if not SameText(K.Tag, 'NOTE') and not SameText(K.Tag, 'CONT') and
-      not SameText(K.Tag, 'CONC') then
+    else if not SameText(K.Tag, GedTagNOTE) and not SameText(K.Tag, GedTagCONT) and
+      not SameText(K.Tag, GedTagCONC) then
     begin
       Kontext := AKontext;
       if Kontext <> '' then Kontext := Kontext + '/';
       Kontext := Kontext + UpperCase(K.Tag);
       Typ := ATyp;
-      if AKontext = '' then Typ := K.WertVon('TYPE');
+      if AKontext = '' then Typ := K.WertVon(GedTagTYPE);
       Ereignis := AEreignis;
       if (AKontext = '') and IstEreignis(UpperCase(K.Tag)) then
       begin
@@ -598,19 +600,19 @@ var
     for J := 0 to AOrt.KindAnzahl - 1 do
     begin
       Knoten := AOrt.Kindelemente[J];
-      if SameText(Knoten.Tag, 'NAME') then
+      if SameText(Knoten.Tag, GedTagNAME) then
       begin
         Ortsname := TGedcomOrtsname.Create;
         Ortsname.Wert := TextMitFortsetzung(Knoten);
-        Ortsname.Sprache := Knoten.WertVon('LANG');
-        Ortsname.Typ := AOrt.WertVon('TYPE');
+        Ortsname.Sprache := Knoten.WertVon(GedTagLANG);
+        Ortsname.Typ := AOrt.WertVon(GedTagTYPE);
         if Ortsname.Wert <> '' then Result.Ortsnamen.Add(Ortsname)
         else Ortsname.Free;
       end
-      else if SameText(Knoten.Tag, '_LOC') then
+      else if SameText(Knoten.Tag, GedTagExtLOC) then
       begin
         Verweis := FDokument.Objekt(Knoten.Wert);
-        if (Verweis <> nil) and SameText(Verweis.Tag, '_LOC') then
+        if (Verweis <> nil) and SameText(Verweis.Tag, GedTagExtLOC) then
           OrtsnamenLesen(Verweis)
         else
           Result.ReferenzFehlt := True;
@@ -643,7 +645,7 @@ begin
   Result.Name := Trim(AKnoten.Wert);
   P := Pos(',', Result.Name);
   if P > 0 then Result.Name := Trim(Copy(Result.Name, 1, P - 1));
-  FormatText := AKnoten.WertVon('FORM');
+  FormatText := AKnoten.WertVon(GedTagFORM);
   if FormatText = '' then FormatText := FOrtFormat;
   if FormatText <> '' then
   begin
@@ -657,12 +659,13 @@ begin
         begin
           Teil := Trim(Namen[I]);
           Rest := Werte[I];
-          if SameText(Teil, 'Kreis') or SameText(Teil, 'Landkreis') then
+          if SameText(Teil, GedOrtsformatKreis) or SameText(Teil, GedOrtsformatLandkreis) then
             Result.Kreis := Rest
-          else if SameText(Teil, 'Bundesland') or SameText(Teil, 'Reichsgau') then
+          else if SameText(Teil, GedOrtsformatBundesland) or
+            SameText(Teil, GedOrtsformatReichsgau) then
             Result.Bundesland := Rest
-          else if SameText(Teil, 'Staat') then Result.Staat := Rest
-          else if SameText(Teil, 'Regierungsbezirk') then
+          else if SameText(Teil, GedOrtsformatStaat) then Result.Staat := Rest
+          else if SameText(Teil, GedOrtsformatRegierungsbezirk) then
             Result.Regierungsbezirk := Rest;
         end;
     finally
@@ -670,34 +673,34 @@ begin
       Namen.Free;
     end;
   end;
-  Result.Kennung := AKnoten.WertVon('_LOC');
+  Result.Kennung := AKnoten.WertVon(GedTagExtLOC);
   Ziel := nil;
   if Result.Kennung <> '' then Ziel := FDokument.Objekt(Result.Kennung);
-  if (Ziel <> nil) and SameText(Ziel.Tag, '_LOC') then
+  if (Ziel <> nil) and SameText(Ziel.Tag, GedTagExtLOC) then
   begin
     OrtsnamenLesen(Ziel);
-    if Result.Name = '' then Result.Name := Ziel.WertVon('NAME');
-    Result.PLZ := Ziel.WertVon('_POST');
-    Result.Gov := Ziel.WertVon('_GOV');
-    Result.Maid := Ziel.WertVon('_MAIDENHEAD');
-    Map := Ziel.Kind('MAP');
+    if Result.Name = '' then Result.Name := Ziel.WertVon(GedTagNAME);
+    Result.PLZ := Ziel.WertVon(GedTagExtPOST);
+    Result.Gov := Ziel.WertVon(GedTagExtGOV);
+    Result.Maid := Ziel.WertVon(GedTagExtMAIDENHEAD);
+    Map := Ziel.Kind(GedTagMAP);
     if Map <> nil then
     begin
-      Result.Breite := Map.WertVon('LATI');
-      Result.Laenge := Map.WertVon('LONG');
+      Result.Breite := Map.WertVon(GedTagLATI);
+      Result.Laenge := Map.WertVon(GedTagLONG);
     end;
   end
   else if Result.Kennung <> '' then
   begin
     Result.ReferenzFehlt := True;
   end;
-  if AKnoten.WertVon('_GOV') <> '' then
-    Result.Gov := AKnoten.WertVon('_GOV');
-  Map := AKnoten.Kind('MAP');
+  if AKnoten.WertVon(GedTagExtGOV) <> '' then
+    Result.Gov := AKnoten.WertVon(GedTagExtGOV);
+  Map := AKnoten.Kind(GedTagMAP);
   if Map <> nil then
   begin
-    if Map.WertVon('LATI') <> '' then Result.Breite := Map.WertVon('LATI');
-    if Map.WertVon('LONG') <> '' then Result.Laenge := Map.WertVon('LONG');
+    if Map.WertVon(GedTagLATI) <> '' then Result.Breite := Map.WertVon(GedTagLATI);
+    if Map.WertVon(GedTagLONG) <> '' then Result.Laenge := Map.WertVon(GedTagLONG);
   end;
   finally
     BesuchteOrte.Free;
@@ -715,7 +718,7 @@ begin
   for I := 0 to AQuelle.KindAnzahl - 1 do
   begin
     K := AQuelle.Kindelemente[I];
-    if SameText(K.Tag, 'NOTE') then
+    if SameText(K.Tag, GedTagNOTE) then
     begin
       Notiz := TGedcomNotiz.Create;
       Notiz.Knoten := K;
@@ -728,7 +731,7 @@ begin
         Ziel := FDokument.Objekt(Wert);
         Notiz.ReferenzFehlt := (Ziel = nil);
         if not Notiz.ReferenzFehlt then
-          Notiz.ReferenzFehlt := not SameText(Ziel.Tag, 'NOTE');
+          Notiz.ReferenzFehlt := not SameText(Ziel.Tag, GedTagNOTE);
         if Notiz.ReferenzFehlt then
           Notiz.Text := Copy(TextMitFortsetzung(K), Length(Wert) + 1, MaxInt)
         else
@@ -738,7 +741,7 @@ begin
       else
         Notiz.Text := TextMitFortsetzung(K);
     end
-    else if not SameText(K.Tag, 'CONC') and not SameText(K.Tag, 'CONT') then
+    else if not SameText(K.Tag, GedTagCONC) and not SameText(K.Tag, GedTagCONT) then
     begin
       Kontext := AKontext;
       if Kontext <> '' then Kontext := Kontext + '/';
@@ -759,11 +762,11 @@ begin
   Person.Knoten := AKnoten;
   FPersonen.Add(Person);
   Person.Kennung := AKnoten.Kennung;
-  Name := AKnoten.Kind('NAME');
+  Name := AKnoten.Kind(GedTagNAME);
   if Name <> nil then
   begin
-    Person.Name := Name.WertVon('SURN');
-    Person.Vornamen := Name.WertVon('GIVN');
+    Person.Name := Name.WertVon(GedTagSURN);
+    Person.Vornamen := Name.WertVon(GedTagGIVN);
     if Person.Name = '' then
     begin
       I := Pos('/', Name.Wert);
@@ -775,29 +778,29 @@ begin
       end;
     end;
   end;
-  TextfaktenLesen(Name, '_RUFNAME', Person.Rufnamen);
-  TextfaktenLesen(AKnoten, '_RUFNAME', Person.Rufnamen);
-  Person.Geschlecht := AKnoten.WertVon('SEX');
+  TextfaktenLesen(Name, GedTagExtRUFNAME, Person.Rufnamen);
+  TextfaktenLesen(AKnoten, GedTagExtRUFNAME, Person.Rufnamen);
+  Person.Geschlecht := AKnoten.WertVon(GedTagSEX);
   for I := 0 to AKnoten.KindAnzahl - 1 do
   begin
     K := AKnoten.Kindelemente[I];
-    if SameText(K.Tag, 'NAME') then
+    if SameText(K.Tag, GedTagNAME) then
     begin
       NamensfaktenLesen(K, Person.Fakten);
-      if K <> Name then TextfaktenLesen(K, '_RUFNAME', Person.Rufnamen);
-      TextfaktenLesen(K, 'NICK', Person.Spitznamen);
+      if K <> Name then TextfaktenLesen(K, GedTagExtRUFNAME, Person.Rufnamen);
+      TextfaktenLesen(K, GedTagNICK, Person.Spitznamen);
     end;
-    if (SameText(K.Tag, 'NAME') and (K <> Name)) or
-      SameText(K.Tag, 'ALIA') or SameText(K.Tag, 'AKA') then
+    if (SameText(K.Tag, GedTagNAME) and (K <> Name)) or
+      SameText(K.Tag, GedTagALIA) or SameText(K.Tag, GedTagAKA) then
     begin
       Wert := Trim(K.Wert);
       if (Length(Wert) > 1) and (Wert[1] = '@') and
         (Wert[Length(Wert)] = '@') then
       begin
         Ziel := FDokument.Objekt(Wert);
-        if (Ziel <> nil) and SameText(Ziel.Tag, 'INDI') and
-          (Ziel.Kind('NAME') <> nil) and (Trim(Ziel.WertVon('NAME')) <> '') then
-          Wert := Ziel.WertVon('NAME')
+        if (Ziel <> nil) and SameText(Ziel.Tag, GedTagINDI) and
+          (Ziel.Kind(GedTagNAME) <> nil) and (Trim(Ziel.WertVon(GedTagNAME)) <> '') then
+          Wert := Ziel.WertVon(GedTagNAME)
         else
         begin
           Person.OffeneAlias.Add(UpperCase(K.Tag) + ' ' + Wert);
@@ -808,13 +811,13 @@ begin
       if (Wert <> '') and (Person.AlternativeNamen.IndexOf(Wert) < 0) then
         Person.AlternativeNamen.Add(Wert);
     end;
-    if SameText(K.Tag, 'FAMC') or SameText(K.Tag, 'FAMS') then
+    if SameText(K.Tag, GedTagFAMC) or SameText(K.Tag, GedTagFAMS) then
     begin
       Bezug := TGedcomFamilienbezug.Create;
       Bezug.Knoten := K;
       Bezug.Kennung := K.Wert;
-      Bezug.Beziehung := K.WertVon('PEDI');
-      if SameText(K.Tag, 'FAMC') then Person.KinderFamilien.Add(Bezug)
+      Bezug.Beziehung := K.WertVon(GedTagPEDI);
+      if SameText(K.Tag, GedTagFAMC) then Person.KinderFamilien.Add(Bezug)
       else Person.PartnerFamilien.Add(Bezug);
     end;
   end;
@@ -834,11 +837,11 @@ begin
   Familie.Knoten := AKnoten;
   FFamilien.Add(Familie);
   Familie.Kennung := AKnoten.Kennung;
-  Liste := AKnoten.Kind('HUSB');
+  Liste := AKnoten.Kind(GedTagHUSB);
   if Liste <> nil then Familie.Mann := Liste.Wert;
-  Liste := AKnoten.Kind('WIFE');
+  Liste := AKnoten.Kind(GedTagWIFE);
   if Liste <> nil then Familie.Frau := Liste.Wert;
-  Kinder := AKnoten.Kinder('CHIL');
+  Kinder := AKnoten.Kinder(GedTagCHIL);
   try
     for I := 0 to Kinder.Count - 1 do
       Familie.Kinder.Add(TGedcomKnoten(Kinder[I]).Wert);
