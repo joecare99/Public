@@ -258,6 +258,7 @@ procedure TForm13ViewModelTests.TestGrafikVorbereitungMasse;
 var
   Optionen: TGrafikVorbereitungOptionen;
   Masse: TGrafikVorbereitungMasse;
+  StartMasse: TNachfahrenStartMasse;
 begin
   Optionen.Skala := 1;
   Optionen.Zusatzbreite := 12;
@@ -292,6 +293,13 @@ begin
   CheckEquals(75, Masse.AbstandY);
   CheckEquals(38, BerechneGrafikBildhoehe(3, 12, True));
   CheckEquals(0, BerechneGrafikBildhoehe(3, 12, False));
+  StartMasse := BerechneNachfahrenStartMasse(1, 120, True);
+  CheckEquals(130, StartMasse.Kastenbreite);
+  CheckEquals(45, StartMasse.SchrittX);
+  CheckEquals(20, StartMasse.SchrittY);
+  CheckEquals(20, StartMasse.AbstandX);
+  CheckEquals(30, StartMasse.AbstandY);
+  CheckEquals(120, BerechneGrafikStartbreite(120, False));
 end;
 
 procedure TForm13ViewModelTests.TestGrafikVorbereitungDruckcanvas;
@@ -735,8 +743,11 @@ begin
     Optionen.MitBild := False;
     Bitmap.Canvas.Font.Size := 15;
     ErmittleNachfahrenSitzung(RasterA^, RasterB^, X, Y, Slots, Quelle,
-      Bitmap.Canvas, Optionen, 0, 1, Ergebnis);
+      Bitmap.Canvas, Optionen, 0, 1, 100, Ergebnis);
     CheckFalse(Ergebnis.Gefunden);
+    CheckEquals(100, Ergebnis.Kastenbreite);
+    CheckEquals(20, Ergebnis.AbstandX);
+    CheckEquals(30, Ergebnis.AbstandY);
     CheckEquals(0, RasterA^[1][2]);
     CheckEquals(0, RasterB^[1][2]);
     CheckEquals(15, Bitmap.Canvas.Font.Size);

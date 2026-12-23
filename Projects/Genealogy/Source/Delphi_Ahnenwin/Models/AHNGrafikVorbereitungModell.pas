@@ -13,13 +13,35 @@ type
     Schriftgroesse: Integer;
     Faktor: Extended;
   end;
+  TNachfahrenStartMasse = record
+    SchrittX, SchrittY, AbstandX, AbstandY, Kastenbreite: Integer;
+  end;
 
 function BerechneGrafikVorbereitung(
   const AOptionen: TGrafikVorbereitungOptionen): TGrafikVorbereitungMasse;
+function BerechneGrafikStartbreite(ABreite: Integer; AMitBild: Boolean): Integer;
+function BerechneNachfahrenStartMasse(ASkala: Extended; ABreite: Integer;
+  AMitBild: Boolean): TNachfahrenStartMasse;
 function BerechneGrafikBildhoehe(AZeilen, AZeilenhoehe: Integer;
   AMitBild: Boolean): Integer;
 
 implementation
+
+function BerechneGrafikStartbreite(ABreite: Integer; AMitBild: Boolean): Integer;
+begin
+  Result := ABreite;
+  if AMitBild then Inc(Result, 10);
+end;
+
+function BerechneNachfahrenStartMasse(ASkala: Extended; ABreite: Integer;
+  AMitBild: Boolean): TNachfahrenStartMasse;
+begin
+  Result.SchrittX := Round(ASkala * 45);
+  Result.SchrittY := Round(ASkala * 20);
+  Result.AbstandX := Round(ASkala * 20);
+  Result.AbstandY := Round(ASkala * 30);
+  Result.Kastenbreite := BerechneGrafikStartbreite(ABreite, AMitBild);
+end;
 
 function BerechneGrafikVorbereitung(
   const AOptionen: TGrafikVorbereitungOptionen): TGrafikVorbereitungMasse;

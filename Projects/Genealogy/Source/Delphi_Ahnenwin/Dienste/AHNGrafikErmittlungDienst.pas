@@ -9,7 +9,7 @@ type
   TNachfahrenSitzungErgebnis = record
     Gefunden: Boolean;
     Grafik: TNachfahrenGrafikErgebnis;
-    AnzeigeGenerationen, Zeilenhoehe, SchrittX, SchrittY, AbstandX, AbstandY: Integer;
+    AnzeigeGenerationen, Zeilenhoehe, SchrittX, SchrittY, AbstandX, AbstandY, Kastenbreite: Integer;
   end;
   TVorfahrenSitzungErgebnis = record
     Grafik: TVorfahrenGrafikErgebnis;
@@ -20,7 +20,7 @@ procedure ErmittleNachfahrenSitzung(var ARasterA, ARasterB: TChartRows;
   var AQuellX, AQuellY: array of Integer; var ASlots: array of AnsiString;
   AQuelle: TNachfahrenGrafikQuelle; ACanvas: TCanvas;
   const AOptionen: TNachfahrenGrafikOptionen; AJahresfilter: Integer;
-  ASkala: Extended; out AErgebnis: TNachfahrenSitzungErgebnis);
+  ASkala: Extended; AKastenbreite: Integer; out AErgebnis: TNachfahrenSitzungErgebnis);
 procedure ErmittleVorfahrenSitzung(var ARasterA, ARasterB: TChartRows;
   var AQuellKoordinaten: array of Integer; AQuelle: TVorfahrenGrafikQuelle;
   const AOptionen: TVorfahrenGrafikOptionen; AAnzeigeAktualisieren: Boolean;
@@ -28,24 +28,28 @@ procedure ErmittleVorfahrenSitzung(var ARasterA, ARasterB: TChartRows;
 
 implementation
 
-uses AHNVerwandtschaftsRaster;
+uses AHNVerwandtschaftsRaster, AHNGrafikVorbereitungModell;
 
 procedure ErmittleNachfahrenSitzung(var ARasterA, ARasterB: TChartRows;
   var AQuellX, AQuellY: array of Integer; var ASlots: array of AnsiString;
   AQuelle: TNachfahrenGrafikQuelle; ACanvas: TCanvas;
   const AOptionen: TNachfahrenGrafikOptionen; AJahresfilter: Integer;
-  ASkala: Extended; out AErgebnis: TNachfahrenSitzungErgebnis);
+  ASkala: Extended; AKastenbreite: Integer; out AErgebnis: TNachfahrenSitzungErgebnis);
+var
+  StartMasse: TNachfahrenStartMasse;
 begin
+  StartMasse := BerechneNachfahrenStartMasse(ASkala, AKastenbreite, AOptionen.MitBild);
+  AErgebnis.SchrittX := StartMasse.SchrittX;
+  AErgebnis.SchrittY := StartMasse.SchrittY;
+  AErgebnis.AbstandX := StartMasse.AbstandX;
+  AErgebnis.AbstandY := StartMasse.AbstandY;
+  AErgebnis.Kastenbreite := StartMasse.Kastenbreite;
   InitialisiereNachfahrenRaster(ARasterA, ARasterB);
   AErgebnis.Gefunden := AQuelle.PruefeStart(AOptionen.Proband, AJahresfilter);
   if not AErgebnis.Gefunden then Exit;
   ACanvas.Font.Name := 'Arial';
   ACanvas.Font.Size := Round(ASkala * 9);
   AErgebnis.Zeilenhoehe := 2 - ACanvas.Font.Height;
-  AErgebnis.SchrittX := Round(ASkala * 45);
-  AErgebnis.SchrittY := Round(ASkala * 20);
-  AErgebnis.AbstandX := Round(ASkala * 20);
-  AErgebnis.AbstandY := Round(ASkala * 30);
   ErmittleNachfahrenGrafik(ARasterA, ASlots, AQuelle, AOptionen, AErgebnis.Grafik);
   AErgebnis.AnzeigeGenerationen := SchliesseNachfahrenRasterAb(ARasterA, AQuellX, AQuellY);
 end;

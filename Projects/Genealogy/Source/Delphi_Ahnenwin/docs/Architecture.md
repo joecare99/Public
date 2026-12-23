@@ -30,7 +30,10 @@ Die Vorfahren-Zeichenkoordination beider Ausrichtungen verwendet dieselbe
 Personenquellen-Abstraktion und explizite Optionen; Vorschau und Export
 behalten ihre unterschiedlichen Linien- und Scrollbehandlungen.
 Die vorbereitenden Kasten- und Abstandsmasse liegen im Modell
-`AHNGrafikVorbereitungModell`. Der zugehoerige Canvas-Dienst setzt die
+`AHNGrafikVorbereitungModell`, einschliesslich der Startmasse und der
+Breitenanpassung fuer Bilder. Der Ermittlungsdienst gibt die
+Nachfahren-Startmasse auch bei leerem Ergebnis an die Ansicht zurueck.
+Der zugehoerige Canvas-Dienst setzt die
 Schrift- und Stiftmasse fuer Vorschau, Export und Druck; die unterschiedlichen
 historischen Skalierungsfaktoren bleiben erhalten. Die Formularmethoden
 uebergeben Optionen und kuemmern sich weiterhin um Scrollbalken und Cursor.

@@ -284,12 +284,8 @@ begin
   gNumWert132 := 0;                                               //0056A9AD-BF
   gIntWert1321 := 0;
   gIntWert1322 := 0;
-  gChartXAbstand := Round(gGrafikSkala * 20);                       //0056A9C8-9F
-  gChartYAbstand := Round(gGrafikSkala * 30);                       //0056A9DE-EF
   gIntWert1315 := 0;                                               //0056A9F4
   gIntWert136 := 0;                                               //0056A9FB
-  if gSuchZaehler = 1 then                                         //0056AA02-12
-    Inc(gIntWert1311, 10);                                         //0056AA0B
 
   { 0056AB24-AD64: locate the starting person; the filter on
     Geburt/taufjahr is only applied when more than the merely present }
@@ -305,7 +301,10 @@ begin
   Optionen.MitBild := gSuchZaehler = 1;
   ErmittleNachfahrenSitzung(gChartRasterA, gChartRasterB, gArrWert13,
     gArrWert132, gChartTextSlots, Quelle, pntGrafik.Canvas, Optionen,
-    gJahresFilter, gGrafikSkala, Ergebnis);
+    gJahresFilter, gGrafikSkala, gIntWert1311, Ergebnis);
+  gIntWert1311 := Ergebnis.Kastenbreite;
+  gChartXAbstand := Ergebnis.AbstandX;
+  gChartYAbstand := Ergebnis.AbstandY;
   if not Ergebnis.Gefunden then
   begin
     ShowMessage('Keine Nachfahren gefunden.');
@@ -314,8 +313,6 @@ begin
   gIntWert135 := Ergebnis.Zeilenhoehe;
   gIntWert1313 := Ergebnis.SchrittX;
   gIntWert1314 := Ergebnis.SchrittY;
-  gChartXAbstand := Ergebnis.AbstandX;
-  gChartYAbstand := Ergebnis.AbstandY;
   gIntWert1310 := Ergebnis.Grafik.Generation;
   gIntWert1315 := Ergebnis.Grafik.NaechsteZeile;
   gIntWert136 := Ergebnis.Grafik.MaxSpalte;
@@ -473,8 +470,7 @@ begin
   gIntWert138 := 0;                                    //00567A5C
   Screen.Cursor := crHourGlass;                          //00567A61-6C
   try
-  if gSuchZaehler = 1 then                              //00567A71-78
-    Inc(gIntWert1311, $A);                              //00567A7A
+  gIntWert1311 := BerechneGrafikStartbreite(gIntWert1311, gSuchZaehler = 1);
   Optionen.Proband := AktuelleGrafikperson(DataModule2);
   gIntReserve133 := Optionen.Proband;
   gIntWert132 := StrToInt(Form12.SpinEdit1.Text);      //00567B46-63
