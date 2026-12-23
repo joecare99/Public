@@ -93,7 +93,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNGrafikLayoutVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung, AHNVerwandtschaftAnzeigeDaten, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNGrafikSitzungDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNGrafikLayoutVorbereitung, AHNGrafikErmittlungDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung, AHNVerwandtschaftAnzeigeDaten, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNGrafikSitzungDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -267,7 +267,7 @@ procedure TForm13.Nach_erm;
 var
   Quelle: TBDENachfahrenGrafikQuelle;
   Optionen: TNachfahrenGrafikOptionen;
-  Ergebnis: TNachfahrenGrafikErgebnis;
+  Ergebnis: TNachfahrenSitzungErgebnis;
 
 begin
   Screen.Cursor := crHourGlass;                                     //0056A9A4
@@ -281,8 +281,6 @@ begin
   if gSuchZaehler = 1 then                                         //0056AA02-12
     Inc(gIntWert1311, 10);                                         //0056AA0B
 
-  InitialisiereNachfahrenRaster(gChartRasterA, gChartRasterB);
-
   { 0056AB24-AD64: locate the starting person; the filter on
     Geburt/taufjahr is only applied when more than the merely present }
   Optionen.Proband := AktuelleGrafikperson(DataModule2);
@@ -292,33 +290,31 @@ begin
     Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;                                    //0056ABC0-D2
   Quelle := TBDENachfahrenGrafikQuelle.Create(DataModule2, gDatenPfad);
   try
-  if not Quelle.PruefeStart(Optionen.Proband, gJahresFilter) then
-  begin
-    ShowMessage('Keine Nachfahren gefunden.');                       //0056AC8B-90
-    Exit;
-  end;
-  pntGrafik.Canvas.Font.Name := 'Arial';                             //0056AC9A-B1
-  pntGrafik.Canvas.Font.Size := Round(gGrafikSkala * 9);            //0056ACB6-DB (5C02C: 9)
-  gIntWert135 := -pntGrafik.Canvas.Font.Height + 2;                //0056ACE0-D07 (fild/ROUND identity)
-  gIntWert1313 := Round(gGrafikSkala * 45);                        //0056AD0C-1D
-  gIntWert1314 := Round(gGrafikSkala * 20);                        //0056AD22-33
-  gChartXAbstand := Round(gGrafikSkala * 20);                        //0056AD38-49
-  gChartYAbstand := Round(gGrafikSkala * 30);                        //0056AD4E-5F
   Optionen.Generationen := gIntWert132;
   Optionen.Modus := gModus;
   Optionen.MitBild := gSuchZaehler = 1;
-  ErmittleNachfahrenGrafik(gChartRasterA, gChartTextSlots, Quelle, Optionen, Ergebnis);
-  gIntWert1310 := Ergebnis.Generation;
-  gIntWert1315 := Ergebnis.NaechsteZeile;
-  gIntWert136 := Ergebnis.MaxSpalte;
+  ErmittleNachfahrenSitzung(gChartRasterA, gChartRasterB, gArrWert13,
+    gArrWert132, gChartTextSlots, Quelle, pntGrafik.Canvas, Optionen,
+    gJahresFilter, gGrafikSkala, Ergebnis);
+  if not Ergebnis.Gefunden then
+  begin
+    ShowMessage('Keine Nachfahren gefunden.');
+    Exit;
+  end;
+  gIntWert135 := Ergebnis.Zeilenhoehe;
+  gIntWert1313 := Ergebnis.SchrittX;
+  gIntWert1314 := Ergebnis.SchrittY;
+  gChartXAbstand := Ergebnis.AbstandX;
+  gChartYAbstand := Ergebnis.AbstandY;
+  gIntWert1310 := Ergebnis.Grafik.Generation;
+  gIntWert1315 := Ergebnis.Grafik.NaechsteZeile;
+  gIntWert136 := Ergebnis.Grafik.MaxSpalte;
+  gIntWert139 := Ergebnis.AnzeigeGenerationen;
   finally
     Quelle.Free;
     Screen.Cursor := crDefault;
   end;
 
-  { Phase 3 (0056BE5E-BF24): tail bookkeeping }
-  gIntWert139 := SchliesseNachfahrenRasterAb(gChartRasterA,
-    gArrWert13, gArrWert132);
   ShowMessage(IntToStr(gIntWert139) + ' Generationen / ' +        //0056BEC3-F0
     IntToStr(gIntWert1315 - 1) + ' Personen gefunden');
   gObjTextWert13 := pntGrafik.Canvas;                                 //0056BF15-24
@@ -446,7 +442,7 @@ procedure TForm13.Vorf_erm;
 var
   Quelle: TBDEVorfahrenGrafikQuelle;
   Optionen: TVorfahrenGrafikOptionen;
-  Ergebnis: TVorfahrenGrafikErgebnis;
+  Ergebnis: TVorfahrenSitzungErgebnis;
 begin
   { 00567A30: chart-Aufbau 'Vorgr1'/'Vorgr2': binary-BFS in den drei
     Chart-Gittern A (gChartRasterA, $198-Stride), B (019764C4) und
@@ -479,28 +475,20 @@ begin
   Optionen.MitBild := gSuchZaehler = 1;
   Quelle := TBDEVorfahrenGrafikQuelle.Create(DataModule2, gDatenPfad);
   try
-    ErmittleVorfahrenGrafik(gChartRasterA, gChartRasterB, gObjWert133,
-      Quelle, Optionen, Ergebnis);
+    ErmittleVorfahrenSitzung(gChartRasterA, gChartRasterB, gObjWert133,
+      Quelle, Optionen, Printer.Canvas <> gObjTextWert13, gIntWert139, Ergebnis);
   finally
     Quelle.Free;
   end;
-  gIntWert1310 := Ergebnis.Generation;
-  gIntWert1315 := Ergebnis.Anzahl;
+  gIntWert1310 := Ergebnis.Grafik.Generation;
+  gIntWert1315 := Ergebnis.Grafik.Anzahl;
+  gIntWert139 := Ergebnis.AnzeigeGenerationen;
+  gIntWert138 := Ergebnis.MaxY;
   if Printer.Canvas <> gObjTextWert13 then                 //005681CF-DF
   begin
-    if Ergebnis.LetzteGenerationHatEltern then
-      ShowMessage(IntToStr(gIntWert1310 - 1) + ' Generationen / ' +
-        IntToStr(Ergebnis.Verschiedene) + ' Personen gefunden')
-    else
-      ShowMessage(IntToStr(gIntWert1310) + ' Generationen / ' +
-        IntToStr(Ergebnis.Verschiedene) + ' Personen gefunden');
-    if Ergebnis.LetzteGenerationHatEltern then
-      gIntWert139 := gIntWert1310 - 1                  //00568261 wait: [-28]...
-    else
-      gIntWert139 := gIntWert1310;                     //005682CF-D4
+    ShowMessage(IntToStr(gIntWert139) + ' Generationen / ' +
+      IntToStr(Ergebnis.Grafik.Verschiedene) + ' Personen gefunden');
   end;
-  NormalisiereVorfahrenErmittlung(gChartRasterA, gObjWert133, gModus,
-    gIntWert1310, gIntWert139, gIntWert132, gIntWert138);
   finally
     Screen.Cursor := crDefault;
   end;

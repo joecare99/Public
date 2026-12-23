@@ -46,6 +46,9 @@ Die Nachfahren-Verbindungslinien berechnet
 in `Dienste` setzt die Linien auf der jeweiligen Ausgabe um. Auch die
 Vorfahren-Verbindungen beider Ausrichtungen werden dort berechnet;
 die historischen Vorschau- und Exportabweichungen bleiben erhalten.
+`AHNGrafikErmittlungDienst` koordiniert Initialisierung, injizierte Quellen,
+Ermittlung und Abschluss der Vor- und Nachfahrenraster; Formularmeldungen
+und das Anfordern der Benutzerparameter bleiben in der Ansicht.
 `AHNGrafikLayoutVorbereitung` verbindet Textaufbereitung und Modelllayout
 fuer alle vier Grafikmodi mit expliziten Datenquellen, Rastern und Optionen.
 Die vier bisherigen Formularmethoden delegieren an diesen Dienst.

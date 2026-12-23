@@ -14,7 +14,7 @@ uses
   AHNVorfahrenGrafikModell, AHNNachfahrenGrafikQuelle, AHNNachfahrenGrafikModell,
   AHNVorfahrenSpiegelQuelle, AHNVorfahrenSpiegelModell,
   AHNNachfahrenSpiegelQuelle, AHNNachfahrenSpiegelModell,
-  AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst;
+  AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, AHNGrafikErmittlungDienst;
 
 type
   TTestNachfahrenSpiegelQuelle = class(TNachfahrenSpiegelQuelle)
@@ -169,6 +169,7 @@ type
     procedure TestGrafikVorbereitungDruckcanvas;
     procedure TestGrafikBitmapMasse;
     procedure TestNachfahrenGrafikErmitteln;
+    procedure TestNachfahrenSitzungOhneStart;
     procedure TestNachfahrenReferenzen;
     procedure TestNachfahrenElternzeilen;
     procedure TestNachfahrenPersonZeichnen;
@@ -701,6 +702,46 @@ begin
     CheckEquals(1, RasterA^[4][0]);
     CheckEquals(2, RasterA^[4][1]);
   finally
+    Quelle.Free;
+    Dispose(RasterB);
+    Dispose(RasterA);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestNachfahrenSitzungOhneStart;
+var
+  RasterA, RasterB: ^TChartRows;
+  Quelle: TTestNachfahrenGrafikQuelle;
+  Bitmap: TBitmap;
+  X, Y: array of Integer;
+  Slots: array[0..19] of AnsiString;
+  Optionen: TNachfahrenGrafikOptionen;
+  Ergebnis: TNachfahrenSitzungErgebnis;
+begin
+  New(RasterA);
+  New(RasterB);
+  Quelle := TTestNachfahrenGrafikQuelle.Create;
+  Bitmap := TBitmap.Create;
+  try
+    FillChar(RasterA^, SizeOf(RasterA^), 0);
+    FillChar(RasterB^, SizeOf(RasterB^), 0);
+    RasterA^[1][2] := 1;
+    RasterB^[1][2] := 1;
+    SetLength(X, 10000);
+    SetLength(Y, 10000);
+    Optionen.Proband := 0;
+    Optionen.Generationen := 2;
+    Optionen.Modus := 'Nachgr1';
+    Optionen.MitBild := False;
+    Bitmap.Canvas.Font.Size := 15;
+    ErmittleNachfahrenSitzung(RasterA^, RasterB^, X, Y, Slots, Quelle,
+      Bitmap.Canvas, Optionen, 0, 1, Ergebnis);
+    CheckFalse(Ergebnis.Gefunden);
+    CheckEquals(0, RasterA^[1][2]);
+    CheckEquals(0, RasterB^[1][2]);
+    CheckEquals(15, Bitmap.Canvas.Font.Size);
+  finally
+    Bitmap.Free;
     Quelle.Free;
     Dispose(RasterB);
     Dispose(RasterA);
