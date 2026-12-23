@@ -82,6 +82,7 @@ type
     procedure ZeigeGrafikvorschau;
     procedure ZeichneNachfahren(ACanvas: TCanvas; AVertikal: Boolean);
     procedure BereiteGrafikCanvasVor(AVorfahren, AVertikal: Boolean);
+    procedure BereiteGrafikLayout(AVorfahren, AVertikal: Boolean);
   end;
 
 var
@@ -90,7 +91,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung, AHNVerwandtschaftAnzeigeDaten, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNGrafikSitzungDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNGrafikLayoutVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsPruefung, AHNVerwandtschaftAnzeigeDaten, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, AHNGrafikSitzungDaten, AHNVorfahrenGrafikModell, AHNVorfahrenGrafikDaten, AHNVorfahrenSpiegelModell, AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelModell, AHNNachfahrenSpiegelDaten, AHNNachfahrenGrafikModell, AHNNachfahrenGrafikDaten, AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -98,30 +99,6 @@ uses
   listings, method by method. The bodies that are still missing are
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
-
-procedure BereiteNachfahrenTexte(AVertikal: Boolean;
-  out AVerarbeiteteListe: AnsiString);
-var
-  Quelle: TBDEGrafikTextQuelle;
-  Optionen: TGrafikTextVorbereitungsOptionen;
-begin
-  Optionen.Modus := gModus;
-  Optionen.Schrift := gStrWert13;
-  Optionen.Religion := gIntWert126 = 1;
-  Optionen.Beruf := gIntWert124 = 1;
-  Optionen.Hausname := gIntWert125 = 1;
-  Optionen.Breite := gIntWert1311;
-  Optionen.Folgezeilen := 0;
-  Optionen.Skala := gNumWert132;
-  Quelle := TBDEGrafikTextQuelle.Create(DataModule2);
-  try
-    BereiteNachfahrenTexteVor(gChartRasterA, gArrWert13, gArrWert132,
-      AVertikal, Quelle, gObjTextWert13, Optionen, gChartTextSlots,
-      gIntWert1321, gIntWert1322, AVerarbeiteteListe);
-  finally
-    Quelle.Free;
-  end;
-end;
 
 procedure TForm13.BereiteGrafikCanvasVor(AVorfahren, AVertikal: Boolean);
 var
@@ -153,24 +130,58 @@ begin
   gNumWert132 := Masse.Faktor;
 end;
 
-procedure TForm13.nr2;
+procedure TForm13.BereiteGrafikLayout(AVorfahren, AVertikal: Boolean);
 var
-  Liste: AnsiString;
+  Quelle: TBDEGrafikTextQuelle;
+  Optionen: TGrafikLayoutOptionen;
+  Schritt: Integer;
 begin
   Screen.Cursor := crHourGlass;
   try
-    BereiteGrafikCanvasVor(False, True);
-    BereiteNachfahrenTexte(True, Liste);
-    gIntWert1316 := BerechneGrafikBildhoehe(gIntWert1322, gIntWert135, gSuchZaehler = 1);
-    OrdneHistorischeNachfahrenVertikal(gChartRasterA, gArrWert13, gArrWert132,
-      gIntWert139, gIntWert1315, Liste, gIntWert137, gIntWert138);
+    BereiteGrafikCanvasVor(AVorfahren, AVertikal);
+    Optionen.Text.Modus := gModus;
+    Optionen.Text.Schrift := gStrWert13;
+    Optionen.Text.Religion := gIntWert126 = 1;
+    Optionen.Text.Beruf := gIntWert124 = 1;
+    Optionen.Text.Hausname := gIntWert125 = 1;
+    Optionen.Text.Breite := gIntWert1311;
+    Optionen.Text.Skala := gNumWert132;
+    Optionen.Text.Folgezeilen := 0;
+    Optionen.Vertikal := AVertikal;
+    Optionen.MitBild := gSuchZaehler = 1;
+    Optionen.Generationen := gIntWert139;
+    Optionen.Anzahl := gIntWert1315;
+    Optionen.Zeilenhoehe := gIntWert135;
+    Quelle := TBDEGrafikTextQuelle.Create(DataModule2);
+    try
+      if AVorfahren then
+      begin
+        if AVertikal then Optionen.Text.Folgezeilen := 13
+        else Optionen.Text.Folgezeilen := 19;
+        BereiteVorfahrenLayoutVor(gChartRasterA, gObjWert133, Quelle,
+          gObjTextWert13, Optionen, gChartTextSlots, gIntWert1321,
+          gIntWert1322, gIntWert1316, gIntWert137);
+      end
+      else
+        BereiteNachfahrenLayoutVor(gChartRasterA, gArrWert13, gArrWert132,
+          Quelle, gObjTextWert13, Optionen, gChartTextSlots, gIntWert1321,
+          gIntWert1322, gIntWert1316, gIntWert137, gIntWert138);
+    finally
+      Quelle.Free;
+    end;
     scrVertikal.LargeChange := pntGrafik.Width - 5;
     scrHorizontal.LargeChange := pntGrafik.Height - 5;
-    scrVertikal.SmallChange := 10;
-    scrHorizontal.SmallChange := 10;
+    if AVorfahren then Schritt := 20 else Schritt := 10;
+    scrVertikal.SmallChange := Schritt;
+    scrHorizontal.SmallChange := Schritt;
   finally
     Screen.Cursor := crDefault;
   end;
+end;
+
+procedure TForm13.nr2;
+begin
+  BereiteGrafikLayout(False, True);
 end;
 
 procedure TForm13.nz1(ACanvas: TCanvas);
@@ -246,23 +257,8 @@ begin
 end;
 
 procedure TForm13.nr1;
-var
-  Liste: AnsiString;
 begin
-  Screen.Cursor := crHourGlass;
-  try
-    BereiteGrafikCanvasVor(False, False);
-    BereiteNachfahrenTexte(False, Liste);
-    gIntWert1316 := BerechneGrafikBildhoehe(gIntWert1322, gIntWert135, gSuchZaehler = 1);
-    OrdneHistorischeNachfahrenHorizontal(gChartRasterA, gIntWert139,
-      gIntWert1315, gIntWert137, gIntWert138);
-    scrVertikal.LargeChange := pntGrafik.Width - 5;
-    scrHorizontal.LargeChange := pntGrafik.Height - 5;
-    scrVertikal.SmallChange := 10;
-    scrHorizontal.SmallChange := 10;
-  finally
-    Screen.Cursor := crDefault;
-  end;
+  BereiteGrafikLayout(False, False);
 end;
 
 procedure TForm13.Nach_erm;
@@ -668,45 +664,9 @@ begin
   end;
 end;
 
-procedure BereiteVorfahrenTexte(AFolgezeilen: Integer);
-var
-  Quelle: TBDEGrafikTextQuelle;
-  Optionen: TGrafikTextVorbereitungsOptionen;
-begin
-  Optionen.Modus := gModus;
-  Optionen.Schrift := gStrWert13;
-  Optionen.Religion := gIntWert126 = 1;
-  Optionen.Beruf := gIntWert124 = 1;
-  Optionen.Hausname := gIntWert125 = 1;
-  Optionen.Breite := gIntWert1311;
-  Optionen.Folgezeilen := AFolgezeilen;
-  Optionen.Skala := gNumWert132;
-  Quelle := TBDEGrafikTextQuelle.Create(DataModule2);
-  try
-    BereiteVorfahrenTexteVor(gChartRasterA, Quelle, gObjTextWert13,
-      Optionen, gChartTextSlots, gIntWert1321, gIntWert1322);
-  finally
-    Quelle.Free;
-  end;
-end;
-
 procedure TForm13.vr1;
 begin
-  Screen.Cursor := crHourGlass;
-  try
-    BereiteGrafikCanvasVor(True, False);
-    BereiteVorfahrenTexte(19);
-    gIntWert1316 := BerechneGrafikBildhoehe(gIntWert1322, gIntWert135, gSuchZaehler = 1);
-    UebertrageVorfahrenKoordinaten(gChartRasterA, gObjWert133);
-    OrdneHorizontaleVorfahren(gChartRasterA);
-    gIntWert137 := VorfahrenRasterMaximum(gChartRasterA, 1);
-    scrVertikal.LargeChange := pntGrafik.Width - 5;
-    scrHorizontal.LargeChange := pntGrafik.Height - 5;
-    scrVertikal.SmallChange := 20;
-    scrHorizontal.SmallChange := 20;
-  finally
-    Screen.Cursor := crDefault;
-  end;
+  BereiteGrafikLayout(True, False);
 end;
 
 procedure TForm13.sbtZoomMehrClick(Sender: TObject);
@@ -835,21 +795,7 @@ end;
 
 procedure TForm13.Vr2;
 begin
-  Screen.Cursor := crHourGlass;
-  try
-    BereiteGrafikCanvasVor(True, True);
-    BereiteVorfahrenTexte(13);
-    gIntWert1316 := BerechneGrafikBildhoehe(gIntWert1322, gIntWert135, gSuchZaehler = 1);
-    UebertrageVorfahrenKoordinaten(gChartRasterA, gObjWert133);
-    NormalisiereHorizontaleVorfahren(gChartRasterA);
-    gIntWert137 := VorfahrenRasterMaximum(gChartRasterA, 0);
-    scrVertikal.LargeChange := pntGrafik.Width - 5;
-    scrHorizontal.LargeChange := pntGrafik.Height - 5;
-    scrVertikal.SmallChange := 20;
-    scrHorizontal.SmallChange := 20;
-  finally
-    Screen.Cursor := crDefault;
-  end;
+  BereiteGrafikLayout(True, True);
 end;
 
 procedure TForm13.nachf_neu(AGen: Integer);

@@ -1,0 +1,71 @@
+unit AHNGrafikLayoutVorbereitung;
+
+interface
+
+uses Graphics, AHNVerwandtschaftsLayout, AHNGrafikTextQuelle,
+  AHNGrafikTextVorbereitung;
+
+type
+  TGrafikLayoutOptionen = record
+    Text: TGrafikTextVorbereitungsOptionen;
+    Vertikal, MitBild: Boolean;
+    Generationen, Anzahl, Zeilenhoehe: Integer;
+  end;
+
+procedure BereiteNachfahrenLayoutVor(var ARaster: TChartRows;
+  var AQuellX, AQuellY: array of Integer; AQuelle: TGrafikTextQuelle;
+  ACanvas: TCanvas; const AOptionen: TGrafikLayoutOptionen;
+  var ASlots: array of AnsiString; var AAnzahl, AMaxAnzahl: Integer;
+  out AEinzug, AMaxX, AMaxY: Integer);
+procedure BereiteVorfahrenLayoutVor(var ARaster: TChartRows;
+  const AKoordinaten: array of Integer; AQuelle: TGrafikTextQuelle;
+  ACanvas: TCanvas; const AOptionen: TGrafikLayoutOptionen;
+  var ASlots: array of AnsiString; var AAnzahl, AMaxAnzahl: Integer;
+  out AEinzug, AMaximum: Integer);
+
+implementation
+
+uses AHNVerwandtschaftsRaster, AHNGrafikVorbereitungModell;
+
+procedure BereiteNachfahrenLayoutVor(var ARaster: TChartRows;
+  var AQuellX, AQuellY: array of Integer; AQuelle: TGrafikTextQuelle;
+  ACanvas: TCanvas; const AOptionen: TGrafikLayoutOptionen;
+  var ASlots: array of AnsiString; var AAnzahl, AMaxAnzahl: Integer;
+  out AEinzug, AMaxX, AMaxY: Integer);
+var
+  Liste: AnsiString;
+begin
+  BereiteNachfahrenTexteVor(ARaster, AQuellX, AQuellY, AOptionen.Vertikal,
+    AQuelle, ACanvas, AOptionen.Text, ASlots, AAnzahl, AMaxAnzahl, Liste);
+  AEinzug := BerechneGrafikBildhoehe(AMaxAnzahl, AOptionen.Zeilenhoehe, AOptionen.MitBild);
+  if AOptionen.Vertikal then
+    OrdneHistorischeNachfahrenVertikal(ARaster, AQuellX, AQuellY,
+      AOptionen.Generationen, AOptionen.Anzahl, Liste, AMaxX, AMaxY)
+  else
+    OrdneHistorischeNachfahrenHorizontal(ARaster, AOptionen.Generationen,
+      AOptionen.Anzahl, AMaxX, AMaxY);
+end;
+
+procedure BereiteVorfahrenLayoutVor(var ARaster: TChartRows;
+  const AKoordinaten: array of Integer; AQuelle: TGrafikTextQuelle;
+  ACanvas: TCanvas; const AOptionen: TGrafikLayoutOptionen;
+  var ASlots: array of AnsiString; var AAnzahl, AMaxAnzahl: Integer;
+  out AEinzug, AMaximum: Integer);
+begin
+  BereiteVorfahrenTexteVor(ARaster, AQuelle, ACanvas, AOptionen.Text,
+    ASlots, AAnzahl, AMaxAnzahl);
+  AEinzug := BerechneGrafikBildhoehe(AMaxAnzahl, AOptionen.Zeilenhoehe, AOptionen.MitBild);
+  UebertrageVorfahrenKoordinaten(ARaster, AKoordinaten);
+  if AOptionen.Vertikal then
+  begin
+    NormalisiereHorizontaleVorfahren(ARaster);
+    AMaximum := VorfahrenRasterMaximum(ARaster, 0);
+  end
+  else
+  begin
+    OrdneHorizontaleVorfahren(ARaster);
+    AMaximum := VorfahrenRasterMaximum(ARaster, 1);
+  end;
+end;
+
+end.

@@ -46,6 +46,9 @@ Die Nachfahren-Verbindungslinien berechnet
 in `Dienste` setzt die Linien auf der jeweiligen Ausgabe um. Auch die
 Vorfahren-Verbindungen beider Ausrichtungen werden dort berechnet;
 die historischen Vorschau- und Exportabweichungen bleiben erhalten.
+`AHNGrafikLayoutVorbereitung` verbindet Textaufbereitung und Modelllayout
+fuer alle vier Grafikmodi mit expliziten Datenquellen, Rastern und Optionen.
+Die vier bisherigen Formularmethoden delegieren an diesen Dienst.
 Die Kopie und Skalierung einzelner Nachfahren-Rasterzeilen erfolgt mit
 expliziten Massen in `Models\AHNVerwandtschaftsRaster.pas`; dort werden auch
 Vorfahren-Rasterzeilen fuer beide Ausrichtungen vorbereitet.
