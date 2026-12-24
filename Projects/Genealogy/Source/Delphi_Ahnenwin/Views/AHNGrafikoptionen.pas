@@ -67,7 +67,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNVerwandtschaftsgrafik;
+  AHNGlobals, AHNVerwandtschaftsgrafik, AHNFaecherModell;
 
 {$R ..\Forms\Grafikoptionen.DFM}
 
@@ -75,14 +75,17 @@ uses
 procedure TForm12.FormShow(Sender: TObject);
 begin
   { All eight option flags are cleared when the dialog is shown. }
-  gSuchZaehler := 0;
-  gIntWert12 := 0;
-  gIntWert122 := 0;
-  gIntWert123 := 0;
-  gIntWert124 := 0;
-  gIntWert125 := 0;
-  gIntWert126 := 0;
-  gIntWert127 := 0;
+  if gModus <> 'VorgrFaecher' then
+  begin
+    gSuchZaehler := 0;
+    gIntWert12 := 0;
+    gIntWert122 := 0;
+    gIntWert123 := 0;
+    gIntWert124 := 0;
+    gIntWert125 := 0;
+    gIntWert126 := 0;
+    gIntWert127 := 0;
+  end;
 
   { The "leere Boxen zeichnen" option and the "Kekul" option with its two
     labels are shown by default. }
@@ -91,6 +94,26 @@ begin
   chkKekul233Nr.Visible := True;
   lblBeginnmitKekNr.Visible := True;
   SpinEdit2.Visible := True;
+  chkDatensatzNr.Visible := True;
+  chkID.Visible := True;
+  chkBeruf.Visible := True;
+  chkHofname.Visible := True;
+  chkBekenntnis.Visible := True;
+  panAllemarkieren.Visible := True;
+
+  if gModus = 'VorgrFaecher' then
+  begin
+    chkBilder.Visible := False;
+    chkKekul233Nr.Visible := False;
+    lblBeginnmitKekNr.Visible := False;
+    SpinEdit2.Visible := False;
+    chkDatensatzNr.Visible := False;
+    chkID.Visible := False;
+    chkBeruf.Visible := False;
+    chkHofname.Visible := False;
+    chkBekenntnis.Visible := False;
+    panAllemarkieren.Visible := False;
+  end;
 
   { For a descendant chart the Kekul option does not apply and is hidden. }
   if Pos('Nachgr', gModus) > 0 then
@@ -148,14 +171,17 @@ end;
 procedure TForm12.sbtFertigClick(Sender: TObject);
 begin
   { The eight option flags are taken over from the check boxes. }
-  if chkBilder.Checked then gSuchZaehler := 1;
-  if chkKekul233Nr.Checked then gIntWert12 := 1;
-  if chkDatensatzNr.Checked then gIntWert122 := 1;
-  if chkID.Checked then gIntWert123 := 1;
-  if chkBeruf.Checked then gIntWert124 := 1;
-  if chkHofname.Checked then gIntWert125 := 1;
-  if chkBekenntnis.Checked then gIntWert126 := 1;
-  if chkLeereBoxenzeichnen.Checked then gIntWert127 := 1;
+  if gModus <> 'VorgrFaecher' then
+  begin
+    if chkBilder.Checked then gSuchZaehler := 1;
+    if chkKekul233Nr.Checked then gIntWert12 := 1;
+    if chkDatensatzNr.Checked then gIntWert122 := 1;
+    if chkID.Checked then gIntWert123 := 1;
+    if chkBeruf.Checked then gIntWert124 := 1;
+    if chkHofname.Checked then gIntWert125 := 1;
+    if chkBekenntnis.Checked then gIntWert126 := 1;
+    if chkLeereBoxenzeichnen.Checked then gIntWert127 := 1;
+  end;
   if gIntWert121 <> 0 then
   begin
     ModalResult := 2;
@@ -163,7 +189,20 @@ begin
   end;
 
   { The kind of chart decides what is drawn. }
-  if gModus = 'Vorgr1' then
+  if gModus = 'VorgrFaecher' then
+  begin
+    if (SpinEdit1.Value >= 1) and (SpinEdit1.Value <= FaecherMaxGenerationen) then
+    begin
+      Form13.Caption := 'Vorfahren-F' + #228 + 'cherdiagramm';
+      if Form13.Visible then Form13.Hide;
+      Form13.Show;
+      ModalResult := mrOk;
+    end
+    else
+      ShowMessage('Das F' + #228 + 'cherdiagramm erlaubt 1 bis ' +
+        IntToStr(FaecherMaxGenerationen) + ' Generationen.');
+  end
+  else if gModus = 'Vorgr1' then
   begin
     if SpinEdit1.Value < 15 then
     begin

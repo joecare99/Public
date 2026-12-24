@@ -594,6 +594,10 @@ object Form1: TForm1
         HelpContext = 72
         OnClick = Grafik1Click
       end
+      object GrafikFaecher: TMenuItem
+        Caption = 'F'#228'cherdiagramm'
+        OnClick = GrafikFaecherClick
+      end
       object Neu2: TMenuItem
         Caption = '-'
       end

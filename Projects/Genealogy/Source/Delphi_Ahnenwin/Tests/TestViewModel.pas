@@ -16,9 +16,17 @@ uses
   AHNNachfahrenSpiegelQuelle, AHNNachfahrenSpiegelModell,
   AHNGrafikVorbereitungModell, AHNGrafikVorbereitungDienst, AHNGrafikErmittlungDienst,
   AHNGrafikZeichnenSitzung, AHNGrafikLayoutSitzung, AHNGrafikErmittlungSitzung,
-  AHNGrafikAltzustand, AHNGrafikSpiegelSitzung, AHNGrafikExportDienst;
+  AHNGrafikAltzustand, AHNGrafikSpiegelSitzung, AHNGrafikExportDienst,
+  AHNFaecherQuelle, AHNFaecherModell, AHNFaecherZeichnen;
 
 type
+  TTestFaecherQuelle = class(TFaecherQuelle)
+  public
+    procedure Oeffne; override;
+    function LesePerson(ANummer: Integer;
+      out APerson: TFaecherPerson): Boolean; override;
+  end;
+
   TTestNachfahrenSpiegelQuelle = class(TNachfahrenSpiegelQuelle)
   public
     Aktuell, FehlerBei: Integer;
@@ -170,6 +178,9 @@ type
     procedure TestVorfahrenKoordinaten;
     procedure TestVorfahrenErmittlungNormalisieren;
     procedure TestVorfahrenGrafikErmitteln;
+    procedure TestFaecherGeometrieUndPersonen;
+    procedure TestFaecherZeichnenUndAeussersterRing;
+    procedure TestFaecherDIBEntsprichtVorschau;
     procedure TestVorfahrenSpiegel;
     procedure TestVorfahrenSpiegelStelltPositionWiederHer;
     procedure TestNachfahrenSpiegel;
@@ -786,6 +797,168 @@ begin
     Quelle.Free;
     Dispose(RasterB);
     Dispose(RasterA);
+  end;
+end;
+
+procedure TTestFaecherQuelle.Oeffne;
+begin
+end;
+
+function TTestFaecherQuelle.LesePerson(ANummer: Integer;
+  out APerson: TFaecherPerson): Boolean;
+begin
+  Result := ANummer in [10, 20, 30, 40];
+  if not Result then Exit;
+  APerson.Nummer := ANummer;
+  APerson.Vater := 0;
+  APerson.Mutter := 0;
+  APerson.Name := 'Name' + IntToStr(ANummer);
+  APerson.Vornamen := 'Anna';
+  APerson.Geburtsjahr := '1920';
+  APerson.Sterbejahr := '1995';
+  case ANummer of
+    10: begin APerson.Vater := 20; APerson.Mutter := 30; end;
+    20: begin APerson.Vater := 40; APerson.Mutter := 99; end;
+    30: APerson.Vater := 40;
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestFaecherGeometrieUndPersonen;
+var
+  Quelle: TTestFaecherQuelle;
+  Personen: TFaecherPersonen;
+  G, Anzahl: Integer;
+  Innen, Aussen, Flaeche, Erwartet: Double;
+begin
+  Quelle := TTestFaecherQuelle.Create;
+  try
+    Personen := ErmittleFaecher(Quelle, 10, 4);
+    CheckEquals(16, Length(Personen));
+    CheckEquals(10, Personen[1].Nummer);
+    CheckEquals(20, Personen[2].Nummer);
+    CheckEquals(30, Personen[3].Nummer);
+    CheckEquals(40, Personen[4].Nummer);
+    CheckEquals(0, Personen[5].Nummer);
+    CheckEquals(40, Personen[6].Nummer);
+    CheckEquals(0, Personen[7].Nummer);
+    CheckEquals(0, Personen[10].Nummer);
+    CheckEquals('Name20, Anna', string(FaecherName(Personen[2])));
+    CheckEquals('1920-1995', string(FaecherJahre(Personen[2], True)));
+    CheckEquals('', string(FaecherJahre(Personen[2], False)));
+    Personen[2].Sterbejahr := '';
+    CheckEquals('1920-', string(FaecherJahre(Personen[2], True)));
+    Personen[2].Geburtsjahr := '';
+    CheckEquals('', string(FaecherJahre(Personen[2], True)));
+    try
+      Personen := ErmittleFaecher(Quelle, 10, FaecherMaxGenerationen + 1);
+      Fail('Zu viele Generationen muessen abgewiesen werden');
+    except
+      on E: Exception do
+        Check(Pos('Ungueltige Faecherdiagramm-Parameter', E.Message) > 0);
+    end;
+    try
+      Personen := ErmittleFaecher(Quelle, 99, 2);
+      Fail('Fehlender Proband muss abgewiesen werden');
+    except
+      on E: Exception do
+        Check(Pos('Proband wurde nicht gefunden', E.Message) > 0);
+    end;
+  finally
+    Quelle.Free;
+  end;
+  for Anzahl := 2 to FaecherMaxGenerationen do
+  begin
+    Erwartet := 0;
+    for G := 1 to Anzahl - 1 do
+    begin
+      Innen := FaecherRadius(G - 1, Anzahl, 100, 1000);
+      Aussen := FaecherRadius(G, Anzahl, 100, 1000);
+      Flaeche := (Sqr(Aussen) - Sqr(Innen)) / (1 shl G);
+      if G = 1 then Erwartet := Flaeche;
+      Check(Abs(Flaeche - Erwartet) < 0.000001,
+        'Alle Ahnenfelder haben gleiche Flaeche');
+      Check(Abs(FaecherWinkel(G, 0) + 112) < 0.000001);
+      Check(Abs(FaecherWinkel(G, 1 shl G) - 112) < 0.000001);
+      Check(Abs(FaecherWinkel(G, 1 shl (G - 1))) < 0.000001);
+    end;
+    Check(Abs(FaecherRadius(Anzahl - 1, Anzahl, 100, 1000) - 1000) < 0.000001);
+  end;
+  Check(Abs(FaecherBogenZeichenwinkel(-56, -100 * Pi / 12, 100) + 71) < 0.000001);
+  Check(Abs(FaecherBogenZeichenwinkel(-56, 100 * Pi / 12, 100) + 41) < 0.000001);
+  Check(Abs(FaecherBogenZeichenwinkel(28, 0, 100) - 28) < 0.000001);
+end;
+
+procedure TForm13ViewModelTests.TestFaecherZeichnenUndAeussersterRing;
+var
+  Quelle: TTestFaecherQuelle;
+  Personen: TFaecherPersonen;
+  Erstes, Zweites: TBitmap;
+  X, Y, Unterschiede: Integer;
+begin
+  Quelle := TTestFaecherQuelle.Create;
+  Erstes := TBitmap.Create;
+  Zweites := TBitmap.Create;
+  try
+    Personen := ErmittleFaecher(Quelle, 10, 3);
+    Erstes.Width := 900;
+    Erstes.Height := 640;
+    Zweites.Width := Erstes.Width;
+    Zweites.Height := Erstes.Height;
+    ZeichneFaecher(Erstes.Canvas, Erstes.Width, Erstes.Height, Personen, 3, 'Arial');
+    Personen[4].Geburtsjahr := '1800';
+    Personen[4].Sterbejahr := '1890';
+    ZeichneFaecher(Zweites.Canvas, Zweites.Width, Zweites.Height, Personen, 3, 'Arial');
+    Unterschiede := 0;
+    for Y := 0 to Erstes.Height - 1 do
+      for X := 0 to Erstes.Width - 1 do
+        if Erstes.Canvas.Pixels[X, Y] <> Zweites.Canvas.Pixels[X, Y] then
+          Inc(Unterschiede);
+    CheckEquals(0, Unterschiede, 'Aeusserster Ring zeigt keine Jahreszahlen');
+    Personen[2].Name := '';
+    Personen[2].Vornamen := '';
+    Personen[2].Geburtsjahr := '';
+    Personen[2].Sterbejahr := '';
+    ZeichneFaecher(Zweites.Canvas, Zweites.Width, Zweites.Height, Personen, 3, 'Arial');
+    Unterschiede := 0;
+    for Y := 0 to Erstes.Height - 1 do
+      for X := 0 to Erstes.Width - 1 do
+        if Erstes.Canvas.Pixels[X, Y] <> Zweites.Canvas.Pixels[X, Y] then
+          Inc(Unterschiede);
+    Check(Unterschiede > 0, 'Personentext muss sichtbar gezeichnet werden');
+  finally
+    Zweites.Free;
+    Erstes.Free;
+    Quelle.Free;
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestFaecherDIBEntsprichtVorschau;
+var
+  Quelle: TTestFaecherQuelle;
+  Personen: TFaecherPersonen;
+  Direkt, DIB: TBitmap;
+  Y: Integer;
+begin
+  Quelle := TTestFaecherQuelle.Create;
+  Direkt := TBitmap.Create;
+  DIB := TBitmap.Create;
+  try
+    Personen := ErmittleFaecher(Quelle, 10, 4);
+    Direkt.PixelFormat := pf24bit;
+    DIB.PixelFormat := pf24bit;
+    Direkt.Width := FaecherExportBreite;
+    Direkt.Height := FaecherExportHoehe;
+    DIB.Width := Direkt.Width;
+    DIB.Height := Direkt.Height;
+    ZeichneFaecher(Direkt.Canvas, Direkt.Width, Direkt.Height, Personen, 4, 'Arial');
+    ZeichneFaecherAlsDIB(DIB.Canvas, Personen, 4, 'Arial');
+    for Y := 0 to Direkt.Height - 1 do
+      Check(CompareMem(Direkt.ScanLine[Y], DIB.ScanLine[Y], Direkt.Width * 3),
+        'DIB-Ausgabe muss der Vorschau entsprechen, Zeile ' + IntToStr(Y));
+  finally
+    DIB.Free;
+    Direkt.Free;
+    Quelle.Free;
   end;
 end;
 

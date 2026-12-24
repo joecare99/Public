@@ -4,7 +4,8 @@ interface
 
 uses AHNDatenmodul, AHNGrafikDatenQuelle, AHNGrafikTextQuelle, AHNGrafikPersonenQuelle,
   AHNVorfahrenGrafikQuelle, AHNNachfahrenGrafikQuelle,
-  AHNVorfahrenSpiegelQuelle, AHNNachfahrenSpiegelQuelle, AHNVerwandtschaftsPruefung;
+  AHNVorfahrenSpiegelQuelle, AHNNachfahrenSpiegelQuelle, AHNVerwandtschaftsPruefung,
+  AHNFaecherQuelle;
 
 type
   TBDEGrafikDatenQuelle = class(TGrafikDatenQuelle)
@@ -22,6 +23,7 @@ type
     function NeueTextQuelle: TGrafikTextQuelle; override;
     function NeuePersonenQuelle: TGrafikPersonenQuelle; override;
     function NeueVorfahrenQuelle(const ADatenpfad: AnsiString): TVorfahrenGrafikQuelle; override;
+    function NeueFaecherQuelle: TFaecherQuelle; override;
     function NeueNachfahrenQuelle(const ADatenpfad: AnsiString): TNachfahrenGrafikQuelle; override;
     function NeueVorfahrenSpiegelQuelle: TVorfahrenSpiegelQuelle; override;
     function NeueNachfahrenSpiegelQuelle: TNachfahrenSpiegelQuelle; override;
@@ -33,7 +35,7 @@ uses AHNVerwandtschaftsTextDienst, AHNGrafikPersonenDaten,
   AHNVorfahrenGrafikDaten, AHNNachfahrenGrafikDaten,
   AHNVorfahrenSpiegelDaten, AHNNachfahrenSpiegelDaten,
   AHNGrafikSitzungDaten, AHNVerwandtschaftAnzeigeDaten,
-  AHNVerwandtschaftsPruefDienst;
+  AHNVerwandtschaftsPruefDienst, AHNFaecherDaten;
 
 constructor TBDEGrafikDatenQuelle.Create(ADaten: TDataModule2);
 begin
@@ -80,6 +82,11 @@ end;
 function TBDEGrafikDatenQuelle.NeuePersonenQuelle: TGrafikPersonenQuelle;
 begin
   Result := TBDEGrafikPersonenQuelle.Create(FDaten);
+end;
+
+function TBDEGrafikDatenQuelle.NeueFaecherQuelle: TFaecherQuelle;
+begin
+  Result := TBDEFaecherQuelle.Create(FDaten);
 end;
 
 function TBDEGrafikDatenQuelle.NeueVorfahrenQuelle(

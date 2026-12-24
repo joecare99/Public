@@ -3,7 +3,7 @@ unit AHNGrafikDatenQuelle;
 interface
 
 uses AHNGrafikTextQuelle, AHNGrafikPersonenQuelle, AHNVorfahrenGrafikQuelle,
-  AHNNachfahrenGrafikQuelle, AHNVorfahrenSpiegelQuelle,
+  AHNNachfahrenGrafikQuelle, AHNVorfahrenSpiegelQuelle, AHNFaecherQuelle,
   AHNNachfahrenSpiegelQuelle, AHNVerwandtschaftsPruefung;
 
 type
@@ -19,6 +19,7 @@ type
     function NeueTextQuelle: TGrafikTextQuelle; virtual; abstract;
     function NeuePersonenQuelle: TGrafikPersonenQuelle; virtual; abstract;
     function NeueVorfahrenQuelle(const ADatenpfad: AnsiString): TVorfahrenGrafikQuelle; virtual; abstract;
+    function NeueFaecherQuelle: TFaecherQuelle; virtual; abstract;
     function NeueNachfahrenQuelle(const ADatenpfad: AnsiString): TNachfahrenGrafikQuelle; virtual; abstract;
     function NeueVorfahrenSpiegelQuelle: TVorfahrenSpiegelQuelle; virtual; abstract;
     function NeueNachfahrenSpiegelQuelle: TNachfahrenSpiegelQuelle; virtual; abstract;

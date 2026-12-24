@@ -431,6 +431,7 @@ type
     OpenPictureDialog1: TOpenPictureDialog; //6BC
     entfernen1: TMenuItem; //6C4
     Grafik1: TMenuItem; //6C8
+    GrafikFaecher: TMenuItem;
     Grafikneu1: TMenuItem; //6CC
     Familienblatt2: TMenuItem; //6D0
     Liste1: TMenuItem; //6D4
@@ -717,6 +718,7 @@ type
     procedure inyTafelerstellen1Click(Sender: TObject); //005FC5B0
     procedure Familienblatt2Click(Sender: TObject); //005FB580
     procedure Grafik1Click(Sender: TObject); //005FB294
+    procedure GrafikFaecherClick(Sender: TObject);
     procedure Grafikneu1Click(Sender: TObject); //005FB3CC
     procedure Liste1Click(Sender: TObject); //005FBEAC
     procedure FOKODateierstellen1Click(Sender: TObject); //005FC4F0
@@ -6368,6 +6370,46 @@ begin
   gIntWert121 := 0;
   Form12.Caption := 'Vorfahren-Grafik vert.';
   Form12.ShowModal;
+  anzeigen;
+end;
+
+procedure TForm1.GrafikFaecherClick(Sender: TObject);
+var
+  AlteGenerationen, AltesAbbruchFlag: Integer;
+  AlterModus: AnsiString;
+  AltesFormular: TForm;
+  Gestartet: Boolean;
+begin
+  speich1;
+  pagWert1.ActivePage := tabBearbeiten;
+  aus1.Click;
+  if DataModule2.tblPersonen.IsEmpty then
+  begin
+    ShowMessage('Keine Daten verf' + #252 + 'gbar.');
+    Exit;
+  end;
+  AlterModus := gModus;
+  AltesFormular := gAktivesFormular;
+  AltesAbbruchFlag := gIntWert121;
+  gModus := 'VorgrFaecher';
+  gAktivesFormular := Form13;
+  gIntWert121 := 0;
+  Form12.Caption := 'Vorfahren-F' + #228 + 'cherdiagramm';
+  AlteGenerationen := Form12.SpinEdit1.Value;
+  Gestartet := False;
+  try
+    Form12.SpinEdit1.Value := 6;
+    Gestartet := Form12.ShowModal = mrOk;
+  finally
+    Form12.SpinEdit1.Value := AlteGenerationen;
+    if not Gestartet then
+    begin
+      gModus := AlterModus;
+      gAktivesFormular := AltesFormular;
+      gIntWert121 := AltesAbbruchFlag;
+      if Form13.Visible then Form13.pntGrafik.Invalidate;
+    end;
+  end;
   anzeigen;
 end;
 

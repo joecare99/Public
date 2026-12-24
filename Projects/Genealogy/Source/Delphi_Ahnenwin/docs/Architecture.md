@@ -15,6 +15,39 @@ Fenstertiteln bleiben die Ressourcenwerte unveraendert.
 Die Controls der beiden Dialoge sind nach ihrer Rolle statt ihrem aktuellen
 Text benannt, etwa `lblAutor` und `lblProgrammname`.
 
+## Vorfahren-Faecherdiagramm
+
+Unter `Vorfahren > Faecherdiagramm` steht neben den bisherigen Grafiken ein
+Faecher im Querformat zur Verfuegung. Vorgabe sind sechs Generationen
+einschliesslich Proband, waehlbar sind eine bis acht. Der Faecher umfasst
+224 Grad; Vater und Mutter liegen in dieser Reihenfolge links und rechts.
+Fehlende Personen behalten leere Felder, mehrfach vorkommende Ahnen werden
+an jeder genealogischen Position dargestellt. Der Proband und alle inneren
+Ringe zeigen Name und vorhandene Geburts- und Sterbejahre; im aeussersten
+Ring steht nur der Name. Sehr lange Namen und viele Generationen erfordern
+entsprechend kleinere Schrift.
+
+`AHNFaecherModell` berechnet die Positionen formular- und datenbankfrei
+ueber `AHNFaecherQuelle`. Die Zunahme des quadrierten Radius verdoppelt sich
+je Ring, sodass alle Ahnenfelder bei gleichem Segmentwinkel dieselbe Flaeche
+haben. `AHNFaecherDaten` liest die Personen aus dem vorhandenen separaten
+Grafik-Dataset und erkennt fehlende Verweise. `AHNFaecherZeichnen` zeichnet
+Felder und eingepasste, gedrehte Beschriftungen. Bei Eltern und Grosseltern
+folgen die einzelnen Zeichen dem Kreisbogen der jeweiligen Ringmitte; die
+Winkelberechnung liegt im Modell. Die Ansicht verwaltet nur Parameter,
+Vorschau und Ausgabe.
+
+JPG und Druck-/PDF-Vorschau verwenden eine Ausgabe von 2400 x 1700 Pixeln.
+Fuer die bestehende PDF-Engine wird der Faecher als DIB-Bild in die
+Metadatei eingebettet, da diese Engine die benoetigten gedrehten und
+beschnittenen Vektoroperationen nicht vollstaendig unterstuetzt. Die
+Druckausgabe ist daher ebenfalls rasterbasiert. Die Auswahl der bisherigen
+Grafikoptionen bleibt nach einem Faecheraufruf erhalten.
+Der Build und 621 Unit-, 200 Golden- sowie 10 GEDCOM-Integrationstests
+bestanden; die DFM-Ereignispruefung meldet keine Abweichungen. Die Tests
+pruefen Flaechengleichheit, Ahnenzuordnung, Beschriftung, identische
+Rasterausgabe sowie Menue, Abbruch, JPG und PDF anhand isolierter Daten.
+
 ## Namenstage als Programmressource
 
 Die Namenstage sind mandantenunabhaengig. `Ressourcen\Namenstage.tsv`

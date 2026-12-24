@@ -14,7 +14,7 @@ interface
 
 uses
   SysUtils, Classes, ExtCtrls, Buttons, Dialogs, StdCtrls, Forms, Controls, Graphics,
-  AHNGrafikDatenQuelle;
+  AHNGrafikDatenQuelle, AHNFaecherModell;
 
 type
   TForm13 = class(TForm)
@@ -81,6 +81,8 @@ type
   private
     FGrafikBereit: Boolean;
     FGrafikDaten: TGrafikDatenQuelle;
+    FFaecher: TFaecherPersonen;
+    FFaecherGenerationen: Integer;
     function GrafikDaten: TGrafikDatenQuelle;
     procedure ZeigeGrafikvorschau;
     procedure ZeichneNachfahren(ACanvas: TCanvas; AVertikal: Boolean);
@@ -110,7 +112,8 @@ uses
   AHNNachfahrenSpiegelQuelle,
   AHNNachfahrenGrafikQuelle,
   AHNGrafikVorbereitungModell, AHNGrafikExportDienst,
-  Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau,
+  AHNFaecherQuelle, AHNFaecherZeichnen;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -455,11 +458,28 @@ begin
 end;
 
 procedure TForm13.FormShow(Sender: TObject);
+var
+  Quelle: TFaecherQuelle;
+  IstFaecher: Boolean;
 begin
   //00570294: Tabellen oeffnen, Skaliermasse setzen und je nach
   //Aufrufmodus (gModus) das Bild vorbereiten.
   BereiteGrafikAltzustandVor;
   FGrafikBereit := False;
+  IstFaecher := gModus = 'VorgrFaecher';
+  lblZoom.Visible := not IstFaecher;
+  btnLinksKlein.Visible := not IstFaecher;
+  btnRechtsKlein.Visible := not IstFaecher;
+  lblBoxbreite.Visible := not IstFaecher;
+  btnNachLinks.Visible := not IstFaecher;
+  btnNachRechts.Visible := not IstFaecher;
+  lblLinienbreite.Visible := not IstFaecher;
+  btnLinksGross.Visible := not IstFaecher;
+  btnRechtsGross.Visible := not IstFaecher;
+  scrVertikal.Visible := not IstFaecher;
+  scrHorizontal.Visible := not IstFaecher;
+  btnJPG.Visible := IstFaecher;
+  sbtBoxWeniger.Visible := IstFaecher;
   btnSymmetrie.Visible := False;
   GrafikDaten.BereiteVor(Form1.AngezeigtePersonNummer);
   StarteGrafikAltzustand;
@@ -474,6 +494,19 @@ begin
   begin
     Nach_erm;
   end;
+  if IstFaecher then
+  begin
+    FFaecherGenerationen := Form12.SpinEdit1.Value;
+    Quelle := GrafikDaten.NeueFaecherQuelle;
+    try
+      FFaecher := ErmittleFaecher(Quelle, GrafikDaten.AktuellePerson,
+        FFaecherGenerationen);
+    finally
+      Quelle.Free;
+    end;
+  end
+  else
+    SetLength(FFaecher, 0);
   FGrafikBereit := True;
   pntGrafik.Refresh;
 end;
@@ -502,7 +535,16 @@ end;
 function TForm13.ZeichneGrafik(ACanvas: TCanvas): Boolean;
 begin
   Result := True;
-  if gModus = 'Vorgr1' then
+  if gModus = 'VorgrFaecher' then
+  begin
+    if ACanvas = pntGrafik.Canvas then
+      ZeichneFaecher(ACanvas, pntGrafik.Width, pntGrafik.Height,
+        FFaecher, FFaecherGenerationen, gStrWert13)
+    else
+      ZeichneFaecher(ACanvas, FaecherExportBreite, FaecherExportHoehe,
+        FFaecher, FFaecherGenerationen, gStrWert13);
+  end
+  else if gModus = 'Vorgr1' then
   begin
     vr1;
     vz1(ACanvas);
@@ -532,7 +574,13 @@ begin
   AlterCanvas := gObjTextWert13;
   try
     gObjTextWert13 := ACanvas;
-    Result := ZeichneGrafik(ACanvas);
+    if (gModus = 'VorgrFaecher') and (ACanvas is TMetafileCanvas) then
+    begin
+      ZeichneFaecherAlsDIB(ACanvas, FFaecher, FFaecherGenerationen, gStrWert13);
+      Result := True;
+    end
+    else
+      Result := ZeichneGrafik(ACanvas);
   finally
     gObjTextWert13 := AlterCanvas;
   end;
@@ -644,9 +692,18 @@ var
   BitmapMasse: TGrafikBitmapMasse;
   Dateiname: AnsiString;
 begin
-  Zustand := LeseGrafikZeichnenAltzustand;
-  BitmapMasse := BerechneGrafikBitmapMasse(Zustand.RasterA^, Zustand.Masse);
-  SchreibeGrafikBitmapAltzustand(BitmapMasse);
+  if gModus = 'VorgrFaecher' then
+  begin
+    BitmapMasse.Breite := FaecherExportBreite;
+    BitmapMasse.Hoehe := FaecherExportHoehe;
+    Zustand.GrafikSkala := 1;
+  end
+  else
+  begin
+    Zustand := LeseGrafikZeichnenAltzustand;
+    BitmapMasse := BerechneGrafikBitmapMasse(Zustand.RasterA^, Zustand.Masse);
+    SchreibeGrafikBitmapAltzustand(BitmapMasse);
+  end;
   try
     Jpeg := ErzeugeGrafikJpeg(BitmapMasse.Breite, BitmapMasse.Hoehe,
       Zustand.GrafikSkala, ZeichneExportGrafik);
