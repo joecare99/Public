@@ -2303,9 +2303,9 @@ var
 begin
   { The title of the window is asked for and written into the configuration
     file as well. }
-  gStrWert15 := Copy(Caption, 1, 32);
+  gStrWert15 := Copy(Caption, 1, MaxFenstertitelLaenge);
   s := InputBox('Fenstertitel', 'Neuer Fenstertitel: ', gStrWert15);
-  gStrWert15 := Copy(s, 1, 32);
+  gStrWert15 := Copy(s, 1, MaxFenstertitelLaenge);
   Caption := gStrWert15;
   Application.Title := gStrWert15;
 end;
@@ -4648,7 +4648,7 @@ begin
       SysUtils.DeleteFile(gDatenPfad + 'kn.txt');
 
     SpeichereFenstertitelBeiAenderung(gDatenPfad, FStartFenstertitel, Caption);
-    gStrWert15 := Copy(Caption, 1, 32);
+    gStrWert15 := Copy(Caption, 1, MaxFenstertitelLaenge);
 
     Session.RemoveAllPasswords;
     Application.Terminate;

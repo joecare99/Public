@@ -18,25 +18,33 @@ Text benannt, etwa `lblAutor` und `lblProgrammname`.
 ## Mandantenkonfiguration
 
 `par.cfg` wird nur gelesen, nie angelegt, ueberschrieben oder geloescht.
-Die bisher angenommene Kompatibilitaet des 33-Byte-Schreibformats mit dem
-Original ist nicht belegt. Ein lesbarer Titel wird weiterhin uebernommen;
-kurze oder ungueltige Dateien bleiben unveraendert und liefern den
-Standardtitel. Die Rekonstruktion speichert einen geaenderten Fenstertitel
-bei bestaetigtem Beenden ausschliesslich in
+Laut Angabe des Anwenders enthaelt sie den Mandantennamen als Pascal-String
+mit 51 Bytes (`0x33`): ein Laengenbyte und bis zu 50 ANSI-Bytes. Die Rekonstruktion
+verwendet ihn als Fenstertitel. Zu kurze Dateien oder ungueltige Laengen
+bleiben unveraendert und liefern den Standardtitel. Die Rekonstruktion
+speichert einen geaenderten Fenstertitel mit bis zu 50 Zeichen bei
+bestaetigtem Beenden ausschliesslich in
 `AHNWIN51.rekonstruktion.cfg` im jeweiligen Mandanten. Diese Datei hat beim
 naechsten Start Vorrang; ohne Titelaenderung wird keine Datei geschrieben.
+Ihre fruehere 33-Byte-Version wird weiterhin gelesen; neu gespeicherte Dateien
+haben 51 Bytes. Das alte 33-Byte-Format wird fuer `par.cfg` nicht akzeptiert,
+auch wenn fruehere Rekonstruktionsversionen es dort geschrieben haben.
 Eine bereits durch fruehere Versionen ueberschriebene `par.cfg` laesst sich
 nicht automatisch rekonstruieren und muss bei Bedarf aus einer passenden
 Sicherung wiederhergestellt werden. Das Verhalten des Originals mit einem
 konkreten Bestand ist hierdurch nicht nachgewiesen.
 
-Die acht isolierten Konfigurationstests pruefen unter anderem die Bytegleichheit
+Die Konfigurationstests pruefen unter anderem die Bytegleichheit
 von `par.cfg`, fehlende und schreibgeschuetzte Dateien sowie den getrennt
 gespeicherten Fenstertitel. Nach einem zwischenzeitlichen BDE-Fehler `$2109`
-bestanden der erneute Gesamttestlauf mit 624 Unit-, 200 Golden- und zehn
+bestanden damals der erneute Gesamttestlauf mit 624 Unit-, 200 Golden- und zehn
 GEDCOM-Tests. Ein separater GUI-Prozess auf einer Fixturekopie pruefte ausserdem
 Start und regulaeres Beenden mit und ohne programmatisch geaenderten Titel:
 `par.cfg` blieb bytegleich, und der geaenderte Titel war nach Neustart erhalten.
+Fuer die Korrektur des 51-Byte-Formats bestanden der Build, 626 Unit- und
+Smoke-Tests sowie 200 Golden- und zehn GEDCOM-Tests. Der GUI-Test mit einer
+Fixturekopie pruefte die 50-Zeichen-Vorgabe im Titeldialog, dessen Abbruch und
+die Persistenz eines programmatisch geaenderten 50-Zeichen-Titels.
 
 ## Vorfahren-Faecherdiagramm
 

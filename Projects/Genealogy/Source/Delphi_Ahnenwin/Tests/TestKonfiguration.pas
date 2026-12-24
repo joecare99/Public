@@ -12,19 +12,22 @@ type
     FVerzeichnis: string;
     FDatei: string;
     FEigeneDatei: string;
-    procedure SchreibeDatensatz(const ADatei, AWert: string);
+    procedure SchreibeDatensatz(const ADatei, AWert: string;
+      AMaxLaenge: Integer = 50);
     function LeseBytes(const ADatei: string): AnsiString;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
   published
     procedure TestLiestGueltigeOriginaldateiNurLesend;
+    procedure TestLiest50ZeichenAusOriginaldatei;
     procedure TestFehlendeDateiWirdNichtAngelegt;
     procedure TestUngueltigeDateienBleibenUnveraendert;
     procedure TestSchreibgeschuetzteOriginaldateiBleibtUnveraendert;
     procedure TestTitelAendernSchreibtNurEigeneDatei;
     procedure TestUnveraenderterTitelSchreibtKeineDatei;
     procedure TestUngueltigeEigeneDateiNutztOriginal;
+    procedure TestAlteEigeneTiteldateiBleibtLesbar;
     procedure TestMandantenSindGetrennt;
   end;
 
@@ -66,16 +69,17 @@ begin
   inherited;
 end;
 
-procedure TKonfigurationTests.SchreibeDatensatz(const ADatei, AWert: string);
+procedure TKonfigurationTests.SchreibeDatensatz(const ADatei, AWert: string;
+  AMaxLaenge: Integer);
 var
   Datei: TFileStream;
-  Datensatz: string[32];
+  Datensatz: string[50];
 begin
   FillChar(Datensatz, SizeOf(Datensatz), 0);
-  Datensatz := Copy(AWert, 1, 32);
+  Datensatz := Copy(AWert, 1, AMaxLaenge);
   Datei := TFileStream.Create(ADatei, fmCreate);
   try
-    Datei.WriteBuffer(Datensatz, SizeOf(Datensatz));
+    Datei.WriteBuffer(Datensatz, AMaxLaenge + 1);
   finally
     Datei.Free;
   end;
@@ -105,6 +109,24 @@ begin
   Check(not FileExists(FEigeneDatei));
 end;
 
+procedure TKonfigurationTests.TestLiest50ZeichenAusOriginaldatei;
+var
+  Titel, Vorher: AnsiString;
+  I: Integer;
+begin
+  for I := 32 to 50 do
+    if I in [32, 33, 49, 50] then
+    begin
+      Titel := #196 + StringOfChar('a', I - 2) + #246;
+      SchreibeDatensatz(FDatei, Titel);
+      Vorher := LeseBytes(FDatei);
+      CheckEquals(51, Length(Vorher));
+      CheckEquals(string(Titel), LadeFenstertitel(FVerzeichnis, ProgrammName));
+      CheckEquals(string(Vorher), string(LeseBytes(FDatei)));
+    end;
+  Check(not FileExists(FEigeneDatei));
+end;
+
 procedure TKonfigurationTests.TestFehlendeDateiWirdNichtAngelegt;
 begin
   CheckEquals('Mein Fenster', LadeFenstertitel(FVerzeichnis, 'Mein Fenster'));
@@ -120,16 +142,21 @@ procedure TKonfigurationTests.TestUngueltigeDateienBleibenUnveraendert;
 var
   Datei: TFileStream;
   Vorher: AnsiString;
+  Inhalt: AnsiString;
   I: Integer;
 begin
-  for I := 0 to 2 do
+  for I := 0 to 4 do
   begin
     Datei := TFileStream.Create(FDatei, fmCreate);
     try
+      Inhalt := '';
       case I of
-        1: Datei.WriteBuffer('kurz', 4);
-        2: Datei.WriteBuffer('123456789012345678901234567890123', 33);
+        1: Inhalt := 'kurz';
+        2: Inhalt := #6 + 'Titel!' + StringOfChar(#0, 26);
+        3: Inhalt := #51 + StringOfChar('x', 50);
+        4: Inhalt := #49 + StringOfChar('x', 49);
       end;
+      if Inhalt <> '' then Datei.WriteBuffer(Inhalt[1], Length(Inhalt));
     finally
       Datei.Free;
     end;
@@ -169,23 +196,37 @@ begin
     Datei.Free;
   end;
   Vorher := LeseBytes(FDatei);
-  LangTitel := '1234567890123456789012345678901234567890';
+  LangTitel := '123456789012345678901234567890123456789012345678901234';
   SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Original', LangTitel);
   CheckEquals(string(Vorher), string(LeseBytes(FDatei)),
     'par.cfg einschliesslich unbekannter Zusatzdaten bleibt bytegleich');
-  CheckEquals(33, Length(LeseBytes(FEigeneDatei)));
-  CheckEquals(Copy(LangTitel, 1, 32), LadeFenstertitel(FVerzeichnis, ProgrammName));
+  CheckEquals(51, Length(LeseBytes(FEigeneDatei)));
+  CheckEquals(Copy(LangTitel, 1, 50), LadeFenstertitel(FVerzeichnis, ProgrammName));
 end;
 
 procedure TKonfigurationTests.TestUnveraenderterTitelSchreibtKeineDatei;
 var
   Vorher: AnsiString;
 begin
-  SchreibeDatensatz(FEigeneDatei, 'Eigener Titel');
+  SchreibeDatensatz(FEigeneDatei, 'Eigener Titel', 32);
   Vorher := LeseBytes(FEigeneDatei);
   SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Eigener Titel', 'Eigener Titel');
   CheckEquals(string(Vorher), string(LeseBytes(FEigeneDatei)));
   Check(not FileExists(FDatei));
+end;
+
+procedure TKonfigurationTests.TestAlteEigeneTiteldateiBleibtLesbar;
+var
+  Vorher: AnsiString;
+begin
+  SchreibeDatensatz(FDatei, 'Original');
+  SchreibeDatensatz(FEigeneDatei, 'Bisheriger eigener Titel', 32);
+  Vorher := LeseBytes(FEigeneDatei);
+  CheckEquals(33, Length(Vorher));
+  CheckEquals('Bisheriger eigener Titel', LadeFenstertitel(FVerzeichnis, ProgrammName));
+  SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Bisheriger eigener Titel',
+    'Bisheriger eigener Titel');
+  CheckEquals(string(Vorher), string(LeseBytes(FEigeneDatei)));
 end;
 
 procedure TKonfigurationTests.TestUngueltigeEigeneDateiNutztOriginal;
