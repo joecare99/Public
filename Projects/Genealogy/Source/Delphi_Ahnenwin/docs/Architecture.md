@@ -32,9 +32,11 @@ konkreten Bestand ist hierdurch nicht nachgewiesen.
 
 Die acht isolierten Konfigurationstests pruefen unter anderem die Bytegleichheit
 von `par.cfg`, fehlende und schreibgeschuetzte Dateien sowie den getrennt
-gespeicherten Fenstertitel. Beim Gesamttestlauf schlug die Initialisierung der
-BDE mit `$2109` fehl; der echte Start- und Beenden-Pfad und die Golden-Tests
-konnten deshalb fuer diese Aenderung nicht erneut geprueft werden.
+gespeicherten Fenstertitel. Nach einem zwischenzeitlichen BDE-Fehler `$2109`
+bestanden der erneute Gesamttestlauf mit 624 Unit-, 200 Golden- und zehn
+GEDCOM-Tests. Ein separater GUI-Prozess auf einer Fixturekopie pruefte ausserdem
+Start und regulaeres Beenden mit und ohne programmatisch geaenderten Titel:
+`par.cfg` blieb bytegleich, und der geaenderte Titel war nach Neustart erhalten.
 
 ## Vorfahren-Faecherdiagramm
 
