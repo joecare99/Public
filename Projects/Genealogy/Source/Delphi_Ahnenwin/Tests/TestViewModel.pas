@@ -2809,9 +2809,9 @@ var
   text: AnsiString;
 begin
   text := TForm13ViewModel.NameMitBekenntnis('CARE', 'Lutheran', 'Jack');
-  CheckEquals('CARE ' + #1 + '(Lutheran)' + #2 + ' Jack', text,
+  CheckEquals('CARE, Jack' + #1 + ' (Lutheran)' + #2 + '', text,
     'Bekenntnis hat Abstand/Klammern und eigene Font-Marker');
-  CheckEquals('CARE (Lutheran) Jack',
+  CheckEquals('CARE, Jack (Lutheran)',
     TForm13ViewModel.SichtbarerNameText(text),
     'Steuerzeichen sind nicht sichtbar');
 end;

@@ -68,10 +68,10 @@ function GrafikNameMitBekenntnis(const AName, ABekenntnis,
   AVorname: AnsiString): AnsiString;
 begin
   Result := AName;
-  if Trim(ABekenntnis) <> '' then
-    Result := Result + ' ' + #1 + '(' + Trim(ABekenntnis) + ')' + #2;
   if Trim(AVorname) <> '' then
-    Result := Result + ' ' + AVorname;
+    Result := Result + ', '  + AVorname;
+  if Trim(ABekenntnis) <> '' then
+    Result := Result + #1 + ' (' + Trim(ABekenntnis) + ')'+ #2  ;
 end;
 
 function GrafikSichtbarerName(const AText: AnsiString): AnsiString;
