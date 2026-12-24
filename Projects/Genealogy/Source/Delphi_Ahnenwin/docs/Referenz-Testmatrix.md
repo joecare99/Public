@@ -664,6 +664,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\frame-coverage.ps1 -Fr
 
 Für jeden Funktionsfall dieselben Ausgangsdaten getrennt in Original und Rekonstruktion verwenden. Wo keine bestätigte Originalbeobachtung vorliegt, ist die Erwartung ein zu prüfender Vorschlag und kein bereits nachgewiesenes Soll. Ergebnis je Programm als **Original geprüft**, **Rekonstruktion geprüft**, **Abweichung**, oder **nicht ausgeführt** protokollieren.
 
+**M6-Nachtrag (2026-12-24):** Die nachstehende 33-Byte-Annahme und das
+Schreiben in `par.cfg` beschreiben den historischen Rekonstruktionsstand.
+Aktuell wird `par.cfg` als 51-Byte-Pascal-String nur gelesen; geänderte
+Fenstertitel werden separat gespeichert. Der Anwender berichtet, dass das
+Original eine von der Rekonstruktion geschriebene und in `par.cfg` umbenannte
+Titeldatei erkannt und angezeigt hat. Dies bestätigt diesen konkreten Fall,
+nicht die vollständige Originalkompatibilität.
+
 | ID | Szenario / Schritte | Erwartete Vergleichspunkte | Status |
 |---|---|---|---|
 | M1 | Programmstart aus dem Datenordner und anschließend aus einem anderen Arbeitsverzeichnis; Splash, Hauptfenster und Hauptregisterkarten öffnen. | Erfolgreicher Start, Caption, Sichtbarkeit und Reihenfolge der Hauptfenster/-controls. Ordner und Datenbestand protokollieren. | **Historisch berichtet:** `README.md` nannte identische Fensterbäume mit 121 Controls, aber ohne Datum und Vergleichsartefakt. Frisch erneut vergleichen. **Original laut Nutzerbestätigung (2026-12-05):** `AHNWIN52__.exe` ist das Original; der Nutzer hatte die Datei zum Testen von Rekonstruktionen umbenannt. Die zuvor als Kandidat geführte `C:\ProgramData\AHNENWIN Test\AHNWIN51__.exe` ist laut Nutzer die für Rekonstruktionstests umbenannte Originaldatei `AHNWIN52__.exe`; ihr SHA-256 `817C1B1BB23469CD628C52E4A5EA26CB4DB26275B5EC84952717B218605F0AFF` wurde lokal bestätigt und sie wurde auf einer isolierten kurzen Wegwerfkopie gestartet. Die Namens-/Hash-Verknüpfung folgt der Nutzerbestätigung. `C:\ProgramData\AHNENWIN Test\AHNWIN52.exe` (SHA-256 `BAB96E6B33DFA0B8B93C8B1AF739590870408FB2165E5541E124FF99A831BB79`, PE32+, x64/Lazarus) ist ein anderer Build. M1-Vergleich aus weiteren Arbeitsverzeichnissen, M9 und weitere Paarfälle bleiben offen. `AHNWIN51.exe` (SHA-256 `25C7F5E5…`) bleibt eine Rekonstruktionskopie. `AHNWIN51_Rekonstruktion.exe` (1.942.016 B) und `AHNWIN51_.exe` (2.935.808 B) sind frühere Rekonstruktionsstände derselben PE-Familie (Linker 2.25, fixe TimeDateStamp 0x2A425E19). M1 ist damit teilweise ausgeführt; vollständiger Fensterbaum-/Registerkartenvergleich, anderer Arbeitsverzeichnis-Paarlauf und M9 bleiben offen. |

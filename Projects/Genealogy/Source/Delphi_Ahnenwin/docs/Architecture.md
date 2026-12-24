@@ -31,8 +31,13 @@ haben 51 Bytes. Das alte 33-Byte-Format wird fuer `par.cfg` nicht akzeptiert,
 auch wenn fruehere Rekonstruktionsversionen es dort geschrieben haben.
 Eine bereits durch fruehere Versionen ueberschriebene `par.cfg` laesst sich
 nicht automatisch rekonstruieren und muss bei Bedarf aus einer passenden
-Sicherung wiederhergestellt werden. Das Verhalten des Originals mit einem
-konkreten Bestand ist hierdurch nicht nachgewiesen.
+Sicherung wiederhergestellt werden.
+
+Der Anwender hat eine von der Rekonstruktion geschriebene Titeldatei in
+`par.cfg` umbenannt und mit dem Original geprueft: Sie wurde erkannt und der
+Name angezeigt. Dieser manuelle Originaltest bestaetigt den konkreten Fall,
+nicht alle moeglichen Inhalte oder die vollstaendige Originalkompatibilitaet.
+Die Rekonstruktion schreibt weiterhin nicht in `par.cfg`.
 
 Die Konfigurationstests pruefen unter anderem die Bytegleichheit
 von `par.cfg`, fehlende und schreibgeschuetzte Dateien sowie den getrennt
