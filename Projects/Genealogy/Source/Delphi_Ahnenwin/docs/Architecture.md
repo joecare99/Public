@@ -7,13 +7,34 @@ Oberflaechen vereinheitlicht; die Copyright-Zeile zeigt das Zeichen statt
 des zuvor im Ueber-Dialog angezeigten Texts `#169`.
 Dieselbe Programmbezeichnung wird beim Start und in Berichten verwendet;
 HTML-Ausgaben uebernehmen die eingestellten Ressourcenwerte. Ein gespeicherter
-Fenstertitel aus `par.cfg` hat weiterhin Vorrang. Auch die Info-Menuezeile
+Fenstertitel wird beim Start uebernommen. Auch die Info-Menuezeile
 und die `F`-Zeile des Tiny-Tafel-Exports verwenden den Programmnamen.
 Die technische GEDCOM-Quellkennung bleibt unveraendert. Fuer Labels und
 dynamische Menuebestandteile wird `&` als `&&` maskiert; in Exporten und
 Fenstertiteln bleiben die Ressourcenwerte unveraendert.
 Die Controls der beiden Dialoge sind nach ihrer Rolle statt ihrem aktuellen
 Text benannt, etwa `lblAutor` und `lblProgrammname`.
+
+## Mandantenkonfiguration
+
+`par.cfg` wird nur gelesen, nie angelegt, ueberschrieben oder geloescht.
+Die bisher angenommene Kompatibilitaet des 33-Byte-Schreibformats mit dem
+Original ist nicht belegt. Ein lesbarer Titel wird weiterhin uebernommen;
+kurze oder ungueltige Dateien bleiben unveraendert und liefern den
+Standardtitel. Die Rekonstruktion speichert einen geaenderten Fenstertitel
+bei bestaetigtem Beenden ausschliesslich in
+`AHNWIN51.rekonstruktion.cfg` im jeweiligen Mandanten. Diese Datei hat beim
+naechsten Start Vorrang; ohne Titelaenderung wird keine Datei geschrieben.
+Eine bereits durch fruehere Versionen ueberschriebene `par.cfg` laesst sich
+nicht automatisch rekonstruieren und muss bei Bedarf aus einer passenden
+Sicherung wiederhergestellt werden. Das Verhalten des Originals mit einem
+konkreten Bestand ist hierdurch nicht nachgewiesen.
+
+Die acht isolierten Konfigurationstests pruefen unter anderem die Bytegleichheit
+von `par.cfg`, fehlende und schreibgeschuetzte Dateien sowie den getrennt
+gespeicherten Fenstertitel. Beim Gesamttestlauf schlug die Initialisierung der
+BDE mit `$2109` fehl; der echte Start- und Beenden-Pfad und die Golden-Tests
+konnten deshalb fuer diese Aenderung nicht erneut geprueft werden.
 
 ## Vorfahren-Faecherdiagramm
 

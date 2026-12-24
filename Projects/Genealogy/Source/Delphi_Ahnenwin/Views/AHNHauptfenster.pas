@@ -28,6 +28,7 @@ type
     ISucheAktionen, IAuswahlAktionen, IGeschwisterAktionen,
     IPersonenEntwurfAktionen)
   private
+    FStartFenstertitel: string;
     { B4.2: die laufende Fremdschlüssel-Nummer der Personenanzeige. }
     FAnzeigeNummer: Longint;
     FVerbindungen: TPersonenVerbindungen;
@@ -4491,12 +4492,10 @@ end;
 
 procedure TForm1.LadeEinstellungen;
 begin
-  { par.cfg uses the original 33-byte string[32] record, not the larger
-    reconstruction global string[50]. Empty/truncated files keep the DFM
-    caption as a safe fallback. }
-  gStrWert15 := LadeFenstertitel(gDatenPfad + 'par.cfg', Caption);
+  gStrWert15 := LadeFenstertitel(gDatenPfad, Caption);
   Caption := gStrWert15;
   Application.Title := gStrWert15;
+  FStartFenstertitel := Caption;
 end;
 
 procedure TForm1.SetzeBearbeitungsmodus;
@@ -4648,9 +4647,8 @@ begin
     if FileExists(gDatenPfad + 'kn.txt') then
       SysUtils.DeleteFile(gDatenPfad + 'kn.txt');
 
-    { The title of the window is written in the fixed legacy format. }
+    SpeichereFenstertitelBeiAenderung(gDatenPfad, FStartFenstertitel, Caption);
     gStrWert15 := Copy(Caption, 1, 32);
-    SpeichereFenstertitel(gDatenPfad + 'par.cfg', gStrWert15);
 
     Session.RemoveAllPasswords;
     Application.Terminate;

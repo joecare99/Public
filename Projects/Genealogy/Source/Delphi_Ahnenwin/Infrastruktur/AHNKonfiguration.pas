@@ -1,11 +1,8 @@
 unit AHNKonfiguration;
 
 {-------------------------------------------------------------------------------
-  AHNKonfiguration - kompatibles Lesen und Schreiben des festen par.cfg-Titels.
-
-  Das Legacy-Format ist ein 33-Byte-ShortString-Datensatz (string[32]);
-  gStrWert15 ist im rekonstruierten Programm dagegen string[50]. Niemals
-  SizeOf(gStrWert15) als Dateiformatgroesse verwenden.
+  AHNKonfiguration - Fenstertitel getrennt von der Originalkonfiguration.
+  par.cfg wird ausschliesslich gelesen; ihr Format ist nicht verifiziert.
 -------------------------------------------------------------------------------}
 
 interface
@@ -13,8 +10,12 @@ interface
 uses
   SysUtils;
 
-function LadeFenstertitel(const Dateiname, TitelStandard: string): string;
-procedure SpeichereFenstertitel(const Dateiname, Titel: string);
+const
+  EigeneTiteldatei = 'AHNWIN51.rekonstruktion.cfg';
+
+function LadeFenstertitel(const Datenverzeichnis, TitelStandard: string): string;
+procedure SpeichereFenstertitelBeiAenderung(const Datenverzeichnis,
+  AlterTitel, NeuerTitel: string);
 
 implementation
 
@@ -27,42 +28,48 @@ type
 const
   ParCfgDatensatzGroesse = 33;
 
-procedure SpeichereFenstertitel(const Dateiname, Titel: string);
+function LeseTiteldatei(const Dateiname: string; var Titel: string): Boolean;
 var
   Datei: TFileStream;
   Datensatz: TParCfgDatensatz;
 begin
-  FillChar(Datensatz, SizeOf(Datensatz), 0);
-  Datensatz := Copy(Titel, 1, 32);
-  Datei := TFileStream.Create(Dateiname, fmCreate);
+  Result := False;
+  if not FileExists(Dateiname) then Exit;
+  Datei := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyNone);
   try
-    Datei.WriteBuffer(Datensatz, ParCfgDatensatzGroesse);
+    if Datei.Size < ParCfgDatensatzGroesse then Exit;
+    Datei.ReadBuffer(Datensatz, ParCfgDatensatzGroesse);
+    if Ord(Datensatz[0]) > 32 then Exit;
+    Titel := Datensatz;
+    Result := True;
   finally
     Datei.Free;
   end;
 end;
 
-function LadeFenstertitel(const Dateiname, TitelStandard: string): string;
+function LadeFenstertitel(const Datenverzeichnis, TitelStandard: string): string;
+var
+  Pfad: string;
+begin
+  Pfad := IncludeTrailingPathDelimiter(Datenverzeichnis);
+  Result := TitelStandard;
+  if LeseTiteldatei(Pfad + EigeneTiteldatei, Result) then Exit;
+  LeseTiteldatei(Pfad + 'par.cfg', Result);
+end;
+
+procedure SpeichereFenstertitelBeiAenderung(const Datenverzeichnis,
+  AlterTitel, NeuerTitel: string);
 var
   Datei: TFileStream;
   Datensatz: TParCfgDatensatz;
 begin
-  Result := TitelStandard;
-  if not FileExists(Dateiname) then
-  begin
-    SpeichereFenstertitel(Dateiname, Result);
-    Exit;
-  end;
-
-  Datei := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyNone);
+  if NeuerTitel = AlterTitel then Exit;
+  FillChar(Datensatz, SizeOf(Datensatz), 0);
+  Datensatz := Copy(NeuerTitel, 1, 32);
+  Datei := TFileStream.Create(
+    IncludeTrailingPathDelimiter(Datenverzeichnis) + EigeneTiteldatei, fmCreate);
   try
-    if Datei.Size < ParCfgDatensatzGroesse then
-      Exit;
-    Datei.ReadBuffer(Datensatz, ParCfgDatensatzGroesse);
-    { A valid legacy title is limited to 32 characters. Reject a malformed
-      length byte rather than reading beyond the 33-byte record. }
-    if Ord(Datensatz[0]) <= 32 then
-      Result := Datensatz;
+    Datei.WriteBuffer(Datensatz, ParCfgDatensatzGroesse);
   finally
     Datei.Free;
   end;
