@@ -73,6 +73,7 @@ type
   public
     Aufrufe: TStringList;
     Aktuell: Integer;
+    TextZeile: AnsiString;
     procedure Standardindex; override;
     procedure Positioniere(ANummer: Integer); override;
     procedure ErstelleTexte(APartner: Integer; const AModus: AnsiString;
@@ -159,6 +160,8 @@ type
     procedure TestRasterVerschieben;
     procedure TestGrafikPersonentexte;
     procedure TestGrafikTextumbruch;
+    procedure TestBekenntnisUmbruch;
+    procedure TestBekenntnisUmbruchZeichnen;
     procedure TestNachfahrenLinien;
     procedure TestVorfahrenLinien;
     procedure TestNachfahrenRasterVorbereitung;
@@ -897,6 +900,11 @@ begin
     ':' + IntToStr(Ord(AReligion)) + IntToStr(Ord(ABeruf)) +
     IntToStr(Ord(AHausname)));
   AZeilen.Clear;
+  if TextZeile <> '' then
+  begin
+    AZeilen.Add(TextZeile);
+    Exit;
+  end;
   for I := 0 to 15 do AZeilen.Add(' Z' + IntToStr(I) + ' ');
 end;
 
@@ -917,7 +925,7 @@ begin
   Quelle.Aufrufe := TStringList.Create;
   Bild := TBitmap.Create;
   try
-    Bild.Width := 300;
+    Bild.Width := 400;
     Bild.Height := 200;
     Optionen.Modus := 'Nachgr';
     Optionen.Schrift := 'Arial';
@@ -2155,6 +2163,170 @@ begin
   end;
 end;
 
+procedure TForm13ViewModelTests.TestBekenntnisUmbruch;
+var
+  Eingang, Ausgabe: TStringList;
+  I, Anfang, Ende, MarkierteZeilen: Integer;
+  Teil, Bekenntnis: AnsiString;
+begin
+  Eingang := TStringList.Create;
+  Ausgabe := TStringList.Create;
+  try
+    Eingang.Add('Anna' + #1 + ' (evangelisch-katholisch)' + #2);
+    ZerlegeGrafikzeilen(Eingang, Ausgabe, 46, MesseGrafiktext);
+    Bekenntnis := '';
+    MarkierteZeilen := 0;
+    for I := 0 to Ausgabe.Count - 1 do
+    begin
+      Teil := Ausgabe[I];
+      Anfang := Pos(#1, Teil);
+      Ende := Pos(#2, Teil);
+      Check((Anfang = 0) = (Ende = 0), 'Marker bleiben paarweise erhalten');
+      if Anfang > 0 then
+      begin
+        Check(Ende > Anfang, 'Markierung hat eine gueltige Reihenfolge');
+        Inc(MarkierteZeilen);
+        Bekenntnis := Bekenntnis + Copy(Teil, Anfang + 1, Ende - Anfang - 1);
+      end;
+    end;
+    Check(MarkierteZeilen > 1, 'Bekenntnis wird ueber Zeilen umgebrochen');
+    CheckEquals('(evangelisch-katholisch)',
+      StringReplace(string(Bekenntnis), ' ', '', [rfReplaceAll]));
+  finally
+    Ausgabe.Free;
+    Eingang.Free;
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestBekenntnisUmbruchZeichnen;
+var
+  Raster: ^TChartRows;
+  Quelle: TTestGrafikTextQuelle;
+  Bild, Normalbild, Fettbild: TBitmap;
+  Optionen: TGrafikTextVorbereitungsOptionen;
+  Masse: TGrafikPersonMasse;
+  Slots: array[0..19] of AnsiString;
+  X, Y: array[0..3] of Integer;
+  I, J, Anzahl, Maximum, Zeile, Anfang, Ende, StartX, StartY,
+    Breite, Hoehe, PixelX, PixelY, FettAbweichungen: Integer;
+  Text, Name, Bekenntnis, Verarbeitet: AnsiString;
+  Vorfahren: Boolean;
+begin
+  New(Raster);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  Quelle := TTestGrafikTextQuelle.Create;
+  Quelle.Aufrufe := TStringList.Create;
+  Quelle.TextZeile := 'Maier, Eva' + #1 +
+    ' (evangelisch-katholisch)' + #2;
+  Bild := TBitmap.Create;
+  Normalbild := TBitmap.Create;
+  Fettbild := TBitmap.Create;
+  try
+    Bild.Width := 300;
+    Bild.Height := 250;
+    Normalbild.Width := Bild.Width;
+    Normalbild.Height := Bild.Height;
+    Fettbild.Width := Bild.Width;
+    Fettbild.Height := Bild.Height;
+    Bild.Canvas.Font.Name := 'Arial';
+    Bild.Canvas.Font.Size := 10;
+    Normalbild.Canvas.Font.Assign(Bild.Canvas.Font);
+    Fettbild.Canvas.Font.Assign(Bild.Canvas.Font);
+    FillChar(Optionen, SizeOf(Optionen), 0);
+    Optionen.Schrift := 'Arial';
+    Optionen.Breite := 85;
+    Optionen.Folgezeilen := 19;
+    Optionen.Skala := 1;
+    FillChar(Masse, SizeOf(Masse), 0);
+    Masse.Textzeilen := 10;
+    Masse.Zeilenhoehe := 22;
+    Masse.Skala := 1;
+    Raster^[1][0] := 60;
+    Raster^[1][1] := 20;
+    Raster^[1][2] := 1;
+    Raster^[1][3] := 1;
+    for J := 0 to 3 do
+    begin
+      Vorfahren := (J mod 2) = 1;
+      if J < 2 then Optionen.Breite := 85
+      else Optionen.Breite := 280;
+      Masse.BoxBreite := Optionen.Breite;
+      Maximum := 0;
+      if Vorfahren then
+        BereiteVorfahrenTexteVor(Raster^, Quelle, Bild.Canvas, Optionen,
+          Slots, Anzahl, Maximum)
+      else
+        BereiteNachfahrenTexteVor(Raster^, X, Y, False, Quelle, Bild.Canvas,
+          Optionen, Slots, Anzahl, Maximum, Verarbeitet);
+      Zeile := -1;
+      Anfang := 0;
+      Ende := 0;
+      Text := '';
+      for I := 0 to 3 do
+      begin
+        if (J < 2) and (I = 0) then Continue;
+        Text := PAnsiString(PAnsiChar(Raster) + 408 + 72 + 4 * I)^;
+        Anfang := Pos(#1, Text);
+        Ende := Pos(#2, Text);
+        if (Anfang > 0) and (Ende > Anfang) and
+          (Trim(Copy(Text, Anfang + 1, Ende - Anfang - 1)) <> '') then
+        begin
+          Zeile := I;
+          Break;
+        end;
+      end;
+      Check(Zeile >= 0, 'Bekenntnis fehlt in der erwarteten Zeile: ' +
+        IntToStr(Anzahl) + ' ' + string(Slots[0]) + ' | ' +
+        string(Slots[1]) + ' | ' + string(Slots[2]) + ' | ' + string(Slots[3]));
+      if J >= 2 then CheckEquals(0, Zeile, 'Ungebrochene Namenszeile');
+      Name := Copy(Text, 1, Anfang - 1);
+      Bekenntnis := Copy(Text, Anfang + 1, Ende - Anfang - 1);
+      if Copy(Text, Length(Text), 1) = '#' then
+        Delete(Text, Length(Text), 1);
+      Bild.Canvas.Font.Style := [fsBold];
+      StartX := Raster^[1][0] +
+        Round((Masse.BoxBreite - Bild.Canvas.TextWidth(
+          GrafikSichtbarerName(Text))) / 2) +
+        Bild.Canvas.TextWidth(Name) + 2;
+      StartY := Raster^[1][1] + Zeile * Masse.Zeilenhoehe + 3;
+      Bild.Canvas.Brush.Color := clWhite;
+      Bild.Canvas.FillRect(Rect(0, 0, Bild.Width, Bild.Height));
+      Normalbild.Canvas.Brush.Color := clWhite;
+      Normalbild.Canvas.FillRect(Rect(0, 0, Bild.Width, Bild.Height));
+      Fettbild.Canvas.Brush.Color := clWhite;
+      Fettbild.Canvas.FillRect(Rect(0, 0, Bild.Width, Bild.Height));
+      Normalbild.Canvas.Font.Style := [];
+      Normalbild.Canvas.TextOut(StartX, StartY, Bekenntnis);
+      Fettbild.Canvas.Font.Style := [fsBold];
+      Fettbild.Canvas.TextOut(StartX, StartY, Bekenntnis);
+      Breite := Fettbild.Canvas.TextWidth(Bekenntnis) + 2;
+      Hoehe := Fettbild.Canvas.TextHeight(Bekenntnis);
+      if Vorfahren then ZeichneVorfahrenPerson(Bild.Canvas, Raster^, 1, Masse)
+      else ZeichneNachfahrenPerson(Bild.Canvas, Raster^, 1, Masse);
+      FettAbweichungen := 0;
+      for PixelY := StartY to StartY + Hoehe - 1 do
+        for PixelX := StartX to StartX + Breite - 1 do
+        begin
+          if Normalbild.Canvas.Pixels[PixelX, PixelY] <>
+            Fettbild.Canvas.Pixels[PixelX, PixelY] then Inc(FettAbweichungen);
+          CheckEquals(Integer(Normalbild.Canvas.Pixels[PixelX, PixelY]),
+            Integer(Bild.Canvas.Pixels[PixelX, PixelY]),
+            'Bekenntnis wird normal statt fett gezeichnet');
+        end;
+      Check(FettAbweichungen > 0, 'Testschrift unterscheidet fett und normal');
+    end;
+  finally
+    for I := 0 to 19 do
+      PAnsiString(PAnsiChar(Raster) + 408 + 72 + 4 * I)^ := '';
+    Fettbild.Free;
+    Normalbild.Free;
+    Bild.Free;
+    Quelle.Aufrufe.Free;
+    Quelle.Free;
+    Dispose(Raster);
+  end;
+end;
+
 procedure TForm13ViewModelTests.TestGrafikPersonentexte;
 var
   Person: TGrafikPerson;
@@ -2186,7 +2358,7 @@ begin
   try
     ErzeugeGrafiktexte(Person, Verbindungen, Optionen, Zeilen);
     CheckEquals(5, Zeilen.Count);
-    CheckEquals('Muster ' + #1 + '(ev)' + #2 + ' Anna', Zeilen[0]);
+    CheckEquals('Muster, Anna' + #1 + ' (ev)' + #2, Zeilen[0]);
     CheckEquals('Lehrerin Hof', Zeilen[1]);
     CheckEquals('* 01.02.1900 Ort', Zeilen[2]);
     CheckEquals('--------', Zeilen[3]);
@@ -2818,7 +2990,7 @@ end;
 
 procedure TForm13ViewModelTests.TestNameOhneBekenntnis;
 begin
-  CheckEquals('CARE Jack',
+  CheckEquals('CARE, Jack',
     TForm13ViewModel.NameMitBekenntnis('CARE', '', 'Jack'));
   CheckEquals('CARE Jack',
     TForm13ViewModel.SichtbarerNameText('CARE Jack'));

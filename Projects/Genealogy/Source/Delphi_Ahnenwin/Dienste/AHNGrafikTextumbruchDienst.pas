@@ -11,7 +11,7 @@ procedure BereiteGrafiktextVor(AZeilen: TStrings; ACanvas: TCanvas;
 
 implementation
 
-uses AHNGrafikTextumbruch;
+uses AHNGrafikTextumbruch, AHNVerwandtschaftsFormat;
 
 type
   TCanvasTextbreite = class
@@ -33,7 +33,7 @@ function TCanvasTextbreite.Messen(const AText: AnsiString;
 begin
   if AFett then FCanvas.Font.Style := [fsBold]
   else FCanvas.Font.Style := [];
-  Result := FCanvas.TextWidth(AText);
+  Result := FCanvas.TextWidth(GrafikSichtbarerName(AText));
 end;
 
 procedure BereiteGrafiktextVor(AZeilen: TStrings; ACanvas: TCanvas;

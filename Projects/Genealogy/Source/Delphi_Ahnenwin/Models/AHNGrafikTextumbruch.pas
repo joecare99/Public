@@ -13,14 +13,14 @@ procedure ZerlegeGrafikzeilen(AAusgang, AZiel: TStrings; ABreite: Integer;
 
 implementation
 
-uses SysUtils;
+uses SysUtils, AHNVerwandtschaftsFormat;
 
 procedure ZerlegeGrafikzeilen(AAusgang, AZiel: TStrings; ABreite: Integer;
   AMessen: TGrafikTextbreite);
 var
   I, J, Trennstelle: Integer;
   Zeile, Teil: AnsiString;
-  Fett: Boolean;
+  Fett, BekenntnisAktiv: Boolean;
 
   function LetzteTrennstelle(const AText: AnsiString): Integer;
   var
@@ -38,12 +38,24 @@ var
   end;
 
   procedure WeiterenTeilSchreiben(AMarkieren: Boolean);
+  var
+    K: Integer;
+    VorherAktiv: Boolean;
   begin
     if Trennstelle <= 0 then Trennstelle := 1;
     Teil := Copy(Zeile, 1, Trennstelle);
-    if AMarkieren and Fett then Teil := Teil + '#';
-    if Trim(Teil) <> '' then AZiel.Add(Teil);
-    Zeile := Trim(Copy(Zeile, Trennstelle + 1, Length(Zeile)));
+    VorherAktiv := BekenntnisAktiv;
+    for K := 1 to Length(Teil) do
+      if Teil[K] = #1 then BekenntnisAktiv := True
+      else if Teil[K] = #2 then BekenntnisAktiv := False;
+    if VorherAktiv then Teil := #1 + Teil;
+    if BekenntnisAktiv then Teil := Teil + #2;
+    if Trim(GrafikSichtbarerName(Teil)) <> '' then
+    begin
+      if AMarkieren and Fett then Teil := Teil + '#';
+      AZiel.Add(Teil);
+    end;
+    Zeile := GrafikTrim(Copy(Zeile, Trennstelle + 1, Length(Zeile)));
   end;
 
 begin
@@ -52,6 +64,7 @@ begin
   begin
     Zeile := AAusgang[I];
     Fett := I = 0;
+    BekenntnisAktiv := False;
     if AMessen(Zeile, Fett) < ABreite - 5 then
     begin
       AZiel.Add(Zeile);
@@ -62,7 +75,7 @@ begin
       Continue;
     Trennstelle := LetzteTrennstelle(Zeile);
     WeiterenTeilSchreiben(False);
-    while Trim(Zeile) <> '' do
+    while GrafikTrim(Zeile) <> '' do
     begin
       if AMessen(Zeile, Fett) < ABreite - 5 then
         Trennstelle := Length(Zeile) + 1

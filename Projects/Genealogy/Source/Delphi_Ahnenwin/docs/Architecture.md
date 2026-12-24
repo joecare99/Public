@@ -76,6 +76,11 @@ Auch die Kennungen der Vorfahrengrafik (einschliesslich historischer
 Kuerzung einer alleinstehenden ID) werden dort formatiert.
 Auch die Namensmarker werden dort formatiert; der Canvas-Zeichner fuer
 Personennamen liegt in `Dienste\AHNGrafikTextZeichner.pas`.
+Beim Textumbruch bleiben die Schriftmarker fuer das Bekenntnis je Teilzeile
+erhalten; auch Folgezeilen der Nachfahrengrafik werden markerbewusst
+gezeichnet. Das Bekenntnis bleibt dadurch normal, waehrend der Namensstil
+erhalten bleibt. Die Grafiktests vergleichen die Zeichenpixel fuer Vor- und
+Nachfahren mit und ohne Umbruch.
 Die Text-, Rahmen- und Bildausgabe von Vor- und Nachfahren erfolgt im
 formularunabhaengigen Canvas-Adapter `AHNVerwandtschaftsPersonZeichner`.
 Die gesamte Nachfahren-Zeichnung koordiniert `AHNNachfahrenZeichnen` mit

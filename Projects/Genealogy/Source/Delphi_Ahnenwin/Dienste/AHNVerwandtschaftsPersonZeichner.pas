@@ -87,12 +87,12 @@ begin
     Text := GrafikSichtbarerName(TextSlot(ARaster, AZeile, I)^);
     TextX := Round((AMasse.BoxBreite * AMasse.Skala -
       ACanvas.TextWidth(Text)) / 2);
-    if (I = 0) and (Pos(#1, TextSlot(ARaster, AZeile, I)^) > 0) then
+    if Pos(#1, TextSlot(ARaster, AZeile, I)^) > 0 then
       ZeichnePersonenname(ACanvas,
         Round(ARaster[AZeile][0] * AMasse.Skala) + TextX,
         Round((ARaster[AZeile][1] + I * AMasse.Zeilenhoehe +
         AMasse.Einzug) * AMasse.Skala) + 3,
-        TextSlot(ARaster, AZeile, I)^, [fsBold])
+        TextSlot(ARaster, AZeile, I)^, ACanvas.Font.Style)
     else
       ACanvas.TextOut(Round(ARaster[AZeile][0] * AMasse.Skala) + TextX,
         Round((ARaster[AZeile][1] + I * AMasse.Zeilenhoehe +

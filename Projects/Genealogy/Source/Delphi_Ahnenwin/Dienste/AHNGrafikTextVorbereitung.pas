@@ -132,7 +132,7 @@ begin
       RasterText(ARaster, Zeile, 0)^ := ASlots[0];
       for I := 1 to AOptionen.Folgezeilen do
       begin
-        Text := Trim(ASlots[I]);
+        Text := GrafikTrim(ASlots[I]);
         if Length(Text) > 0 then RasterText(ARaster, Zeile, I)^ := Text;
       end;
       Inc(Zeile);

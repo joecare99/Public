@@ -8,6 +8,7 @@ procedure FormatiereGrafikDatum(AIn: AnsiString; var AErgebnis: AnsiString);
 function GrafikNameMitBekenntnis(const AName, ABekenntnis,
   AVorname: AnsiString): AnsiString;
 function GrafikSichtbarerName(const AText: AnsiString): AnsiString;
+function GrafikTrim(const AText: AnsiString): AnsiString;
 function GrafikNachfahrenKennung(ANummer: Integer; const AID: AnsiString;
   AMitNummer, AMitID: Boolean): AnsiString;
 function GrafikVorfahrenKennung(ANummer: Integer; const AID: ShortString;
@@ -79,6 +80,19 @@ begin
   Result := StringReplace(AText, #1, '', [rfReplaceAll]);
   Result := StringReplace(Result, #2, '', [rfReplaceAll]);
   Result := StringReplace(Result, #160, ' ', [rfReplaceAll]);
+end;
+
+function GrafikTrim(const AText: AnsiString): AnsiString;
+var
+  Anfang, Ende: Integer;
+begin
+  Anfang := 1;
+  Ende := Length(AText);
+  while (Anfang <= Ende) and (AText[Anfang] <= ' ') and
+    not (AText[Anfang] in [#1, #2]) do Inc(Anfang);
+  while (Ende >= Anfang) and (AText[Ende] <= ' ') and
+    not (AText[Ende] in [#1, #2]) do Dec(Ende);
+  Result := Copy(AText, Anfang, Ende - Anfang + 1);
 end;
 
 procedure FormatiereGrafikNummer(AValue: Integer; var AResult: AnsiString);
