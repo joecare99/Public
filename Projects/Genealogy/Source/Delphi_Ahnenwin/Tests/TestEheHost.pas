@@ -29,6 +29,7 @@ type
     procedure TestVerbindungsartExitVerwendetControlDatenquelle;
     procedure TestEheortVerwendetControlDatenquelle;
     procedure TestEhequelleVerwendetFrameDatenquelle;
+    procedure TestQuellenExitsOhnePartner;
     procedure TestPartnerauswahlVerwendetFrameDatenquelle;
     procedure TestTabExitVerwendetFrameDatenquelle;
     procedure TestTabExitMeldetPostingfehler;
@@ -46,6 +47,66 @@ implementation
 uses
   AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, AHNWinModel,
   AHNEheDaten, AHNHelpers, AHNPersonenDaten, AHNGlobals, DBClient, DBTables, Variants;
+
+procedure TEheHostTests.TestQuellenExitsOhnePartner;
+const
+  TestNummer = 1900000401;
+var
+  Personen, Ehen: TTable;
+  Vorher, EheAnzahl: Integer;
+  Eingefuegt: Boolean;
+begin
+  Personen := TTable.Create(nil);
+  Ehen := TTable.Create(nil);
+  Vorher := DataModule2.tblPersonenNummer.AsInteger;
+  Eingefuegt := False;
+  try
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    Personen.Open;
+    Check(not Personen.FindKey([TestNummer]));
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := TestNummer;
+    Personen.FieldByName('Name').AsString := 'OhnePartner';
+    Personen.Post;
+    Eingefuegt := True;
+    Ehen.DatabaseName := DataModule2.tblEhen.DatabaseName;
+    Ehen.TableName := DataModule2.tblEhen.TableName;
+    Ehen.Open;
+    EheAnzahl := Ehen.RecordCount;
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.Locate('Nummer', TestNummer, []));
+    Form1.anzeigen;
+    Form1.tabEhenuaEnter(nil);
+    Form1.EheFrame.HeiratsquelleExit(nil);
+    Form1.EheFrame.StandesamtsquelleExit(nil);
+    Form1.EheFrame.ScheidungsquelleExit(nil);
+    Form1.tabEhenuaExit(nil);
+    Check(DataModule2.tblEhen.State <> dsInsert, 'Kein leerer Ehe-Insert');
+    Check(not Form1.EheFrame.dscEhe.Enabled, 'Ohne Partner keine Eingabe');
+    Check(not Form1.EheFrame.cmbWert23.Enabled, 'Heiratsquelle gesperrt');
+    Check(not Form1.EheFrame.cmbWert24.Enabled, 'Standesamtsquelle gesperrt');
+    Check(not Form1.EheFrame.cmbWert25.Enabled, 'Scheidungsquelle gesperrt');
+    Ehen.Refresh;
+    CheckEquals(EheAnzahl, Ehen.RecordCount, 'Keine Ehe angelegt');
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
+    Form1.anzeigen;
+    Form1.tabEhenuaEnter(nil);
+    Check(Form1.EheFrame.dscEhe.Enabled, 'Vorhandene Ehe wieder bearbeitbar');
+    Check(Form1.EheFrame.cmbWert23.Enabled, 'Heiratsquelle wieder bearbeitbar');
+    Check(Form1.EheFrame.cmbWert24.Enabled, 'Standesamtsquelle wieder bearbeitbar');
+    Check(Form1.EheFrame.cmbWert25.Enabled, 'Scheidungsquelle wieder bearbeitbar');
+  finally
+    if DataModule2.tblEhen.State in [dsEdit, dsInsert] then DataModule2.tblEhen.Cancel;
+    Form1.EheFrame.SetzeVerbindungBearbeitbar(True);
+    if Vorher > 0 then DataModule2.tblPersonen.Locate('Nummer', Vorher, []);
+    if Eingefuegt and Personen.FindKey([TestNummer]) then Personen.Delete;
+    Ehen.Free;
+    Personen.Free;
+    DataModule2.tblPersonen.Refresh;
+    Form1.anzeigen;
+  end;
+end;
 
 procedure TEheHostTests.TestEheSpeicherungSpiegeltBeideRichtungen;
 const

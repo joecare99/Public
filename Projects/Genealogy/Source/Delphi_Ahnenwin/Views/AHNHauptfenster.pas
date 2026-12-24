@@ -4892,7 +4892,10 @@ begin
   BearbeitenFrame.edtWert3.Text := BearbeitenFrame.cmbWert4.Text;
 
   DataModule2.tblPersonen.Edit;
-  DataModule2.tblEhen.Edit;
+  if DataModule2.tblEhen.IsEmpty then
+    EheFrame.SetzeVerbindungBearbeitbar(False)
+  else
+    DataModule2.tblEhen.Edit;
 end;
 
 procedure TForm1.anzeigen;

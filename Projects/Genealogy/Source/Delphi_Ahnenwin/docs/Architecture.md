@@ -308,6 +308,12 @@ Die Anzeige legt keine Ehe-Datensaetze an. Bei einer nur abgeleiteten Zeile
 bleiben die Ehefelder und Quellen gesperrt; sie ist navigierbar, aber nicht
 als gespeicherte Verbindung entfernbar.
 
+Bei einer Person ohne gespeicherte Verbindung wird beim Anzeigen kein leerer
+Ehe-Datensatz begonnen; die Ehe- und Quellenfelder bleiben gesperrt. Nach
+Auswahl einer vorhandenen Verbindung sind sie wieder bearbeitbar. Ein
+BDE-Hosttest prueft alle drei Quellen-Exits, unveraenderte Ehedaten und den
+Wechsel zurueck zu einer Person mit Verbindung.
+
 Die Quellen-Exits des Ehe-Tabs speichern auf dem Dataset der Frame-DataSource,
 nicht auf einem parallel positionierten globalen Ehe-Dataset.
 Auch die Partnerauswahl positioniert dieses Dataset und speichert dessen
