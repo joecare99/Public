@@ -17,17 +17,21 @@ Text benannt, etwa `lblAutor` und `lblProgrammname`.
 
 ## Mandantenkonfiguration
 
-`par.cfg` wird nur gelesen, nie angelegt, ueberschrieben oder geloescht.
-Laut Angabe des Anwenders enthaelt sie den Mandantennamen als Pascal-String
+`par.cfg` enthaelt laut Angabe des Anwenders den Mandantennamen als Pascal-String
 mit 51 Bytes (`0x33`): ein Laengenbyte und bis zu 50 ANSI-Bytes. Die Rekonstruktion
 verwendet ihn als Fenstertitel. Zu kurze Dateien oder ungueltige Laengen
 bleiben unveraendert und liefern den Standardtitel. Die Rekonstruktion
-speichert einen geaenderten Fenstertitel mit bis zu 50 Zeichen bei
-bestaetigtem Beenden ausschliesslich in
-`AHNWIN51.rekonstruktion.cfg` im jeweiligen Mandanten. Diese Datei hat beim
-naechsten Start Vorrang; ohne Titelaenderung wird keine Datei geschrieben.
-Ihre fruehere 33-Byte-Version wird weiterhin gelesen; neu gespeicherte Dateien
-haben 51 Bytes. Das alte 33-Byte-Format wird fuer `par.cfg` nicht akzeptiert,
+speichert einen geaenderten Fenstertitel mit bis zu 50 ANSI-Bytes bei
+bestaetigtem Beenden in `par.cfg` im jeweiligen Mandanten. Dazu wird zuerst
+eine vollstaendige temporaere Datei im selben Ordner geschrieben und
+anschliessend die Zieldatei ersetzt. Ohne Titelaenderung wird grundsaetzlich
+nichts geschrieben.
+Eine vorhandene `AHNWIN51.rekonstruktion.cfg` hat beim ersten Start Vorrang:
+Ihr Titel wird beim bestaetigten Beenden nach `par.cfg` uebernommen, auch
+ohne Aenderung. Danach wird die alte Datei als `.bak` archiviert; vorhandene
+Sicherungen werden nicht ueberschrieben. Vorherige Versionen der eigenen
+Datei mit 33 oder 51 Bytes werden gelesen. Das alte 33-Byte-Format wird fuer
+`par.cfg` nicht akzeptiert,
 auch wenn fruehere Rekonstruktionsversionen es dort geschrieben haben.
 Eine bereits durch fruehere Versionen ueberschriebene `par.cfg` laesst sich
 nicht automatisch rekonstruieren und muss bei Bedarf aus einer passenden
@@ -37,9 +41,8 @@ Der Anwender hat eine von der Rekonstruktion geschriebene Titeldatei in
 `par.cfg` umbenannt und mit dem Original geprueft: Sie wurde erkannt und der
 Name angezeigt. Dieser manuelle Originaltest bestaetigt den konkreten Fall,
 nicht alle moeglichen Inhalte oder die vollstaendige Originalkompatibilitaet.
-Die Rekonstruktion schreibt weiterhin nicht in `par.cfg`.
 
-Die Konfigurationstests pruefen unter anderem die Bytegleichheit
+Die frueheren Konfigurationstests prueften unter anderem die Bytegleichheit
 von `par.cfg`, fehlende und schreibgeschuetzte Dateien sowie den getrennt
 gespeicherten Fenstertitel. Nach einem zwischenzeitlichen BDE-Fehler `$2109`
 bestanden damals der erneute Gesamttestlauf mit 624 Unit-, 200 Golden- und zehn
@@ -50,6 +53,10 @@ Fuer die Korrektur des 51-Byte-Formats bestanden der Build, 626 Unit- und
 Smoke-Tests sowie 200 Golden- und zehn GEDCOM-Tests. Der GUI-Test mit einer
 Fixturekopie pruefte die 50-Zeichen-Vorgabe im Titeldialog, dessen Abbruch und
 die Persistenz eines programmatisch geaenderten 50-Zeichen-Titels.
+Nach der Umstellung auf das Schreiben in `par.cfg` bestanden der Build,
+629 Unit- und Smoke-, 200 Golden- und zehn GEDCOM-Tests auf isolierten
+Datenkopien. Ein GUI-Test pruefte Migration, regulaeres Beenden und Neustart
+mit programmatisch geaendertem Titel.
 
 ## Vorfahren-Faecherdiagramm
 

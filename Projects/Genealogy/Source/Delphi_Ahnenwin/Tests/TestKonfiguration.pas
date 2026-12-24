@@ -21,13 +21,16 @@ type
   published
     procedure TestLiestGueltigeOriginaldateiNurLesend;
     procedure TestLiest50ZeichenAusOriginaldatei;
-    procedure TestFehlendeDateiWirdNichtAngelegt;
+    procedure TestFehlendeDateiWirdBeiAenderungAngelegt;
     procedure TestUngueltigeDateienBleibenUnveraendert;
     procedure TestSchreibgeschuetzteOriginaldateiBleibtUnveraendert;
-    procedure TestTitelAendernSchreibtNurEigeneDatei;
+    procedure TestTitelAendernSchreibtParCfg;
     procedure TestUnveraenderterTitelSchreibtKeineDatei;
     procedure TestUngueltigeEigeneDateiNutztOriginal;
     procedure TestAlteEigeneTiteldateiBleibtLesbar;
+    procedure TestMigrationErhaeltVorhandeneSicherung;
+    procedure TestZwischenzeitlichGeaenderteTiteldateiBleibtErhalten;
+    procedure TestFehlgeschlageneMigrationErhaeltBeideDateien;
     procedure TestMandantenSindGetrennt;
   end;
 
@@ -65,6 +68,8 @@ begin
     SysUtils.DeleteFile(FDatei);
   end;
   if FileExists(FEigeneDatei) then SysUtils.DeleteFile(FEigeneDatei);
+  if FileExists(FEigeneDatei + '.bak') then SysUtils.DeleteFile(FEigeneDatei + '.bak');
+  if FileExists(FEigeneDatei + '.bak1') then SysUtils.DeleteFile(FEigeneDatei + '.bak1');
   RemoveDir(FVerzeichnis);
   inherited;
 end;
@@ -127,14 +132,15 @@ begin
   Check(not FileExists(FEigeneDatei));
 end;
 
-procedure TKonfigurationTests.TestFehlendeDateiWirdNichtAngelegt;
+procedure TKonfigurationTests.TestFehlendeDateiWirdBeiAenderungAngelegt;
 begin
   CheckEquals('Mein Fenster', LadeFenstertitel(FVerzeichnis, 'Mein Fenster'));
   SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Mein Fenster', 'Mein Fenster');
   Check(not FileExists(FDatei), 'Fehlende par.cfg darf nicht angelegt werden');
   Check(not FileExists(FEigeneDatei), 'Ungeaenderter Titel erzeugt keine Datei');
   SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Mein Fenster', 'Neuer Titel');
-  Check(not FileExists(FDatei), 'Auch eine Titelaenderung legt keine par.cfg an');
+  Check(FileExists(FDatei), 'Titelaenderung legt par.cfg an');
+  CheckEquals(51, Length(LeseBytes(FDatei)));
   CheckEquals('Neuer Titel', LadeFenstertitel(FVerzeichnis, 'Mein Fenster'));
 end;
 
@@ -171,36 +177,33 @@ end;
 procedure TKonfigurationTests.TestSchreibgeschuetzteOriginaldateiBleibtUnveraendert;
 var
   Vorher: AnsiString;
+  Fehler: Boolean;
 begin
   SchreibeDatensatz(FDatei, 'Original');
   Vorher := LeseBytes(FDatei);
   CheckEquals(0, FileSetAttr(FDatei, faReadOnly));
   CheckEquals('Original', LadeFenstertitel(FVerzeichnis, ProgrammName));
-  SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Original', 'Neuer Titel');
+  Fehler := False;
+  try
+    SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Original', 'Neuer Titel');
+  except
+    on E: EOSError do Fehler := True;
+  end;
+  Check(Fehler, 'Schreibgeschuetzte par.cfg meldet den Fehler');
   CheckEquals(string(Vorher), string(LeseBytes(FDatei)));
-  CheckEquals('Neuer Titel', LadeFenstertitel(FVerzeichnis, ProgrammName));
+  CheckEquals('Original', LadeFenstertitel(FVerzeichnis, ProgrammName));
 end;
 
-procedure TKonfigurationTests.TestTitelAendernSchreibtNurEigeneDatei;
+procedure TKonfigurationTests.TestTitelAendernSchreibtParCfg;
 var
-  Datei: TFileStream;
-  Vorher: AnsiString;
   LangTitel: string;
 begin
   SchreibeDatensatz(FDatei, 'Original');
-  Datei := TFileStream.Create(FDatei, fmOpenReadWrite);
-  try
-    Datei.Seek(0, soFromEnd);
-    Datei.WriteBuffer('unbekannter Zusatz', 18);
-  finally
-    Datei.Free;
-  end;
-  Vorher := LeseBytes(FDatei);
   LangTitel := '123456789012345678901234567890123456789012345678901234';
   SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Original', LangTitel);
-  CheckEquals(string(Vorher), string(LeseBytes(FDatei)),
-    'par.cfg einschliesslich unbekannter Zusatzdaten bleibt bytegleich');
-  CheckEquals(51, Length(LeseBytes(FEigeneDatei)));
+  CheckEquals(51, Length(LeseBytes(FDatei)));
+  CheckEquals(#50 + Copy(LangTitel, 1, 50), string(LeseBytes(FDatei)));
+  Check(not FileExists(FEigeneDatei));
   CheckEquals(Copy(LangTitel, 1, 50), LadeFenstertitel(FVerzeichnis, ProgrammName));
 end;
 
@@ -208,11 +211,11 @@ procedure TKonfigurationTests.TestUnveraenderterTitelSchreibtKeineDatei;
 var
   Vorher: AnsiString;
 begin
-  SchreibeDatensatz(FEigeneDatei, 'Eigener Titel', 32);
-  Vorher := LeseBytes(FEigeneDatei);
+  SchreibeDatensatz(FDatei, 'Eigener Titel');
+  Vorher := LeseBytes(FDatei);
   SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Eigener Titel', 'Eigener Titel');
-  CheckEquals(string(Vorher), string(LeseBytes(FEigeneDatei)));
-  Check(not FileExists(FDatei));
+  CheckEquals(string(Vorher), string(LeseBytes(FDatei)));
+  Check(not FileExists(FEigeneDatei));
 end;
 
 procedure TKonfigurationTests.TestAlteEigeneTiteldateiBleibtLesbar;
@@ -226,7 +229,67 @@ begin
   CheckEquals('Bisheriger eigener Titel', LadeFenstertitel(FVerzeichnis, ProgrammName));
   SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Bisheriger eigener Titel',
     'Bisheriger eigener Titel');
-  CheckEquals(string(Vorher), string(LeseBytes(FEigeneDatei)));
+  Check(not FileExists(FEigeneDatei));
+  CheckEquals(string(Vorher), string(LeseBytes(FEigeneDatei + '.bak')));
+  CheckEquals('Bisheriger eigener Titel', LadeFenstertitel(FVerzeichnis, ProgrammName));
+  CheckEquals(51, Length(LeseBytes(FDatei)));
+end;
+
+procedure TKonfigurationTests.TestMigrationErhaeltVorhandeneSicherung;
+var
+  Vorher, AlteSicherung: AnsiString;
+begin
+  SchreibeDatensatz(FEigeneDatei + '.bak', 'Fruehere Sicherung', 32);
+  AlteSicherung := LeseBytes(FEigeneDatei + '.bak');
+  SchreibeDatensatz(FEigeneDatei, 'Aktueller Titel', 32);
+  Vorher := LeseBytes(FEigeneDatei);
+  SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Aktueller Titel', 'Neuer Titel');
+  CheckEquals(string(Vorher), string(LeseBytes(FEigeneDatei + '.bak1')));
+  CheckEquals('Neuer Titel', LadeFenstertitel(FVerzeichnis, ProgrammName));
+  CheckEquals(string(AlteSicherung), string(LeseBytes(FEigeneDatei + '.bak')));
+  SchreibeDatensatz(FDatei, 'Vom Original geaendert');
+  CheckEquals('Vom Original geaendert', LadeFenstertitel(FVerzeichnis, ProgrammName));
+end;
+
+procedure TKonfigurationTests.TestZwischenzeitlichGeaenderteTiteldateiBleibtErhalten;
+var
+  Vorher: AnsiString;
+  Fehler: Boolean;
+begin
+  SchreibeDatensatz(FDatei, 'Original');
+  SchreibeDatensatz(FEigeneDatei, 'Anderer Titel');
+  Vorher := LeseBytes(FDatei);
+  Fehler := False;
+  try
+    SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Urspruenglicher Titel', 'Neu');
+  except
+    on E: Exception do Fehler := True;
+  end;
+  Check(Fehler);
+  CheckEquals(string(Vorher), string(LeseBytes(FDatei)));
+  Check(FileExists(FEigeneDatei));
+end;
+
+procedure TKonfigurationTests.TestFehlgeschlageneMigrationErhaeltBeideDateien;
+var
+  Original, Alt: AnsiString;
+  Fehler: Boolean;
+begin
+  SchreibeDatensatz(FDatei, 'Original');
+  SchreibeDatensatz(FEigeneDatei, 'Eigener Titel');
+  Original := LeseBytes(FDatei);
+  Alt := LeseBytes(FEigeneDatei);
+  CheckEquals(0, FileSetAttr(FDatei, faReadOnly));
+  Fehler := False;
+  try
+    SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Eigener Titel', 'Neuer Titel');
+  except
+    on E: EOSError do Fehler := True;
+  end;
+  Check(Fehler);
+  CheckEquals(string(Original), string(LeseBytes(FDatei)));
+  CheckEquals(string(Alt), string(LeseBytes(FEigeneDatei)));
+  Check(not FileExists(FEigeneDatei + '.bak'));
 end;
 
 procedure TKonfigurationTests.TestUngueltigeEigeneDateiNutztOriginal;
@@ -254,6 +317,7 @@ begin
     SpeichereFenstertitelBeiAenderung(FVerzeichnis, 'Standard', 'Erster');
     CheckEquals('Erster', LadeFenstertitel(FVerzeichnis, 'Standard'));
     CheckEquals('Standard', LadeFenstertitel(ZweiterPfad, 'Standard'));
+    Check(FileExists(FDatei));
     Check(not FileExists(IncludeTrailingPathDelimiter(ZweiterPfad) + 'par.cfg'));
   finally
     RemoveDir(ZweiterPfad);

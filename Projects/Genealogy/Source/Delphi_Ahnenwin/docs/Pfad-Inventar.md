@@ -69,7 +69,7 @@ Die folgende Tabelle hält den historischen Zustand vor B3.2–B3.4 fest. Für a
 | Bereich / Ressource | Historischer Pfad / Fundstellen | Rolle / damaliges Risiko |
 |---|---|---|
 | `AHNWIN51.ini` | (Baseline) Neben der EXE über `ExtractFilePath(ParamStr(0))`; Build schreibt `build\AHNWIN51.ini`. | Programmkonfiguration für Auswahl des Datenordners. Damals relative Werte gegen Prozess-CWD ausgewertet; aktuelle, eingefrorene Regel ist im B3.2-Abschnitt dokumentiert. |
-| `par.cfg` | Historisch Lesen, Anlegen und Schreiben im Datenordner. | Aktuell ausschliesslich lesend; geaenderte Fenstertitel stehen separat in `AHNWIN51.rekonstruktion.cfg` im Mandanten. |
+| `par.cfg` | Lesen und Schreiben im Datenordner. | Aktuell 51-Byte-Pascal-String; fruehere separate Titeldateien werden beim bestaetigten Beenden migriert und archiviert. |
 | BDE-Netzdatei | `Session.NetFileDir := DatenVerzeichnis` im Anwendungsstart und in den Smoke-/Streamingtests. | BDE-Laufzeitdatei neben den Daten; Mehrbenutzer-/Benutzerrechte gesondert klären. |
 | Hilfe | (Baseline) `AHNWIN50.chm` bzw. `AHNWIN51.HLP` wurde über `gDatenPfad` angesetzt. | Aktuell weiterhin datenpfadbasiert; historische Bereitstellung aus Installationsordnern/Altinstallationen noch im GUI-Workflow prüfen. |
 | `foko.abk` | Explizit aus `ExtractFilePath(ParamStr(0)) + 'foko.abk'` (`Unit38.pas`, ca. 37–64). | Installationsressource oder benutzerveränderbare Daten? Herkunft/Schreibverhalten prüfen. |

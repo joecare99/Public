@@ -666,8 +666,8 @@ Für jeden Funktionsfall dieselben Ausgangsdaten getrennt in Original und Rekons
 
 **M6-Nachtrag (2026-12-24):** Die nachstehende 33-Byte-Annahme und das
 Schreiben in `par.cfg` beschreiben den historischen Rekonstruktionsstand.
-Aktuell wird `par.cfg` als 51-Byte-Pascal-String nur gelesen; geänderte
-Fenstertitel werden separat gespeichert. Der Anwender berichtet, dass das
+Zwischenzeitlich wurde `par.cfg` nur gelesen; jetzt wird sie als
+51-Byte-Pascal-String auch wieder beschrieben. Der Anwender berichtet, dass das
 Original eine von der Rekonstruktion geschriebene und in `par.cfg` umbenannte
 Titeldatei erkannt und angezeigt hat. Dies bestätigt diesen konkreten Fall,
 nicht die vollständige Originalkompatibilität.

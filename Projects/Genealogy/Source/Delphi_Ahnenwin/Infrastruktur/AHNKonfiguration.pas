@@ -1,8 +1,7 @@
 unit AHNKonfiguration;
 
 {-------------------------------------------------------------------------------
-  AHNKonfiguration - Fenstertitel getrennt von der Originalkonfiguration.
-  par.cfg wird ausschliesslich als Pascal-String[50] gelesen.
+  AHNKonfiguration - Fenstertitel als Pascal-String[50] in par.cfg.
 -------------------------------------------------------------------------------}
 
 interface
@@ -21,7 +20,7 @@ procedure SpeichereFenstertitelBeiAenderung(const Datenverzeichnis,
 implementation
 
 uses
-  Classes;
+  Classes, Windows;
 
 type
   TTitelDatensatz = string[MaxFenstertitelLaenge];
@@ -69,16 +68,44 @@ procedure SpeichereFenstertitelBeiAenderung(const Datenverzeichnis,
 var
   Datei: TFileStream;
   Datensatz: TTitelDatensatz;
+  Pfad, AlteDatei, Sicherung, AlterEigenerTitel: string;
+  AltesFormat: Boolean;
+  I: Integer;
+  TempDatei: array[0..MAX_PATH - 1] of Char;
 begin
-  if NeuerTitel = AlterTitel then Exit;
+  Pfad := IncludeTrailingPathDelimiter(Datenverzeichnis);
+  AlteDatei := Pfad + EigeneTiteldatei;
+  AlterEigenerTitel := '';
+  AltesFormat := LeseTiteldatei(AlteDatei, True, AlterEigenerTitel);
+  if AltesFormat and (AlterEigenerTitel <> AlterTitel) then
+    raise Exception.Create('Die bisherige Titeldatei wurde zwischenzeitlich geaendert.');
+  if (NeuerTitel = AlterTitel) and not AltesFormat then Exit;
   FillChar(Datensatz, SizeOf(Datensatz), 0);
   Datensatz := Copy(NeuerTitel, 1, MaxFenstertitelLaenge);
-  Datei := TFileStream.Create(
-    IncludeTrailingPathDelimiter(Datenverzeichnis) + EigeneTiteldatei, fmCreate);
+  if GetTempFileName(PChar(Pfad), 'ahn', 0, TempDatei) = 0 then RaiseLastOSError;
   try
-    Datei.WriteBuffer(Datensatz, SizeOf(Datensatz));
+    Datei := TFileStream.Create(TempDatei, fmOpenWrite or fmShareExclusive);
+    try
+      Datei.WriteBuffer(Datensatz, SizeOf(Datensatz));
+    finally
+      Datei.Free;
+    end;
+    if not MoveFileEx(TempDatei, PChar(Pfad + 'par.cfg'),
+      MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then RaiseLastOSError;
   finally
-    Datei.Free;
+    Windows.DeleteFile(TempDatei);
+  end;
+  if AltesFormat then
+  begin
+    I := 0;
+    repeat
+      Sicherung := AlteDatei + '.bak';
+      if I > 0 then Sicherung := Sicherung + IntToStr(I);
+      if MoveFile(PChar(AlteDatei), PChar(Sicherung)) then Exit;
+      if (GetLastError <> ERROR_ALREADY_EXISTS) and
+         (GetLastError <> ERROR_FILE_EXISTS) then RaiseLastOSError;
+      Inc(I);
+    until False;
   end;
 end;
 
