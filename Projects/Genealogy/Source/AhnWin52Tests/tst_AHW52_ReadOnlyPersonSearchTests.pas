@@ -717,6 +717,7 @@ const
   FieldNames: array[0..3] of string = ('Nummer', 'Name', 'Vornamen', 'Kommentar');
   Widths: array[0..3] of Byte = (4, 20, 20, 32);
   LongText: RawByteString =
+    '!UID: synthetic'#13#10 +
     'Known synthetic sidecar text long enough to exceed the inline memo capacity. '#$BD;
   ShortText: RawByteString = 'Kurz '#$82;
 var
@@ -4686,8 +4687,10 @@ begin
       AssertNotNull(Memos[I]);
       AssertTrue(Memos[I].ReadOnly);
     end;
-    AssertEquals('Personentext (nur Lesen)', Status(0));
+    AssertEquals('Text zu:  Alpha Anna (nur Lesen)', Status(0));
     AssertTrue(Pos('Known synthetic sidecar text', Memos[0].Text) > 0);
+    AssertEquals(0, Pos('!UID: synthetic', Memos[0].Text));
+    AssertEquals(0, Pos('!UID: synthetic', Memos[1].Text));
     AssertTrue(Pos('¢', Memos[0].Text) > 0);
     AssertTrue(Pos('¢', Memos[1].Text) > 0);
     AssertEquals('Der Feldtyp von Kommentar wird nicht unterstützt.', Status(2));

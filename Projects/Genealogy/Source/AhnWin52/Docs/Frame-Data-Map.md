@@ -12,7 +12,8 @@ related-person selection frame. `AhnWin52Application.pas` selects the legacy
 main form for a configured directory and the separate preview otherwise.
 The preview loads its own in-memory `TSearchPeople` snapshot; it does not
 bind the main form's global data module. The main form connects tab events
-and `PersonTextFrame.OnSaveRequested` to `speich1` in its constructor.
+and injects `ITextAktionen` into `PersonTextFrame`; its legacy adapter calls
+`speich1` only outside the configured read-only binding.
 
 `AHW52PersonDetailsFrame.DBComboBox7Exit` writes directly to
 `RequireGenealogyDataModule.Table1Religion`; DB edits, combos, navigators and
@@ -28,7 +29,7 @@ data bindings and file access, followed by behavior tests.
 ## Reference mapping
 
 `Delphi_Ahnenwin\Forms\Hauptfenster.dfm` and `Datenmodul.dfm` supply the
-bindings; `Units\AHNHauptfenster.pas` supplies the tab-entry and navigation
+bindings; `Views\AHNHauptfenster.pas` supplies the tab-entry and navigation
 logic. All listed fields are legacy references, not promises that the
 preview loads them or that their values are verified.
 
@@ -39,7 +40,7 @@ preview loads them or that their values are verified.
 | Details | `DataSource1` → `Table1` (`AWD.DB`): number, ID, names, birth/baptism/death/burial components, occupation, residence, religion, sex, living flag and other fields. `TabSheet3Enter` fills place and source combo values from `Table1`. | Snapshot contains number, names, dates, places, occupation, residence and parent numbers, but not religion, sex, ID, sources, godparents and other details. The current text view is not a full legacy details form. |
 | Ehen u.a. | `DataSource5` → `Table5` (`MRG.DB`), mastered by `Table1.Nummer`; event date/text and relationship fields. Entry invokes `wt37`–`wt39` and grid selection logic. | Snapshot loads optional MRG partner/event fields and optional `sour2` metadata. Ambiguous source matching and missing files are reported; complete legacy behavior and source/memo values are not proven. |
 | Geschwister | `Table1` and `Table8` (`AWD.DB`) parent links, numbers, names and year fields; `Table10` (`MRG.DB`) supports additional step-sibling paths. Grid double-click finds the person in `Table1`. | `GetFamily` uses available parent references to derive shared-parent siblings; it does not implement MRG-based step siblings or legacy grid navigation. Missing/invalid parent references and ordering are not legacy parity. |
-| Text | `DataSource1` → `Table1.Kommentar` (`AWD.DB` memo/sidecar); tab heading uses person names and event years. | Memo is absent from the preview snapshot. CP850 is the user's accepted transitional read policy, not proof of all real memo values or line endings. |
+| Text | `DataSource1` → `Table1.Kommentar` (`AWD.DB` memo/sidecar); tab heading uses person names and event years. | The configured main UI uses the ported Delphi title rule and visible-comment projection. The preview snapshot has no memo. CP850 is transitional and does not prove all real memo values or line endings. |
 | Adresse | `DataSource1` → `Table1` (`AWD.DB`) fields `Adr1`, `Adr2`, `PLZ`, `Adrzus`, `Tel`, `Ema`, `Ur`; city combo uses `Ort`; tab heading uses name. | Configured main UI and the separate preview display the eight supported fields, including `Ort`, with explicit missing and unsupported field states. Provider-level encoding restrictions still apply. |
 | Bilder | The Delphi gallery scans `Bilder\b<person number><slot>.jpg` for `a`–`y`, loads existing images into slots 2–26 and can write swapped files. | Configured main UI hides/clears all legacy slots and reports unavailable; no image files are opened. The separate preview has no gallery. Safe path, decoding and lifecycle evidence remain open. |
 

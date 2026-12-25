@@ -1,4 +1,4 @@
-object AHW52PersonTextFrame: TAHW52PersonTextFrame
+object TextFrame: TTextFrame
   Left = 0
   Height = 1255
   Top = 0
@@ -12,7 +12,7 @@ object AHW52PersonTextFrame: TAHW52PersonTextFrame
   Font.Name = 'Arial'
   Font.Style = [fsBold]
   ParentFont = False
-    object Label21: TLabel
+    object lblTextTitel: TLabel
       Left = 64
       Height = 1
       Top = 15
@@ -27,22 +27,26 @@ object AHW52PersonTextFrame: TAHW52PersonTextFrame
       ParentFont = False
       Transparent = False
     end
-    object DBMemo1: TDBMemo
+    object dbmKommentar: TDBMemo
       Left = 64
       Height = 577
       Hint = 'Zeilenumbruch mit [Strg][Eingabetaste]'
       Top = 53
       Width = 823
       DataField = 'Kommentar'
+      DataSource = dscKommentar
       Font.CharSet = ANSI_CHARSET
       Font.Color = clWindowText
       Font.Height = -16
       Font.Name = 'Arial'
-      OnExit = DBMemo1Exit
+      OnExit = dbmKommentarExit
       ParentFont = False
       ParentShowHint = False
       ScrollBars = ssVertical
       ShowHint = True
+      ReadOnly = True
       TabOrder = 0
+    end
+    object dscKommentar: TDataSource
     end
 end

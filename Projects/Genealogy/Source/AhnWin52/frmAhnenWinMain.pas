@@ -8,7 +8,7 @@ uses
   ExtDlgs, PrintersDlgs, DB, BufDataset, sqldb,
   AHW52PersonSelectionFrame, AHW52PersonEditFrame,
   AHW52PersonDetailsFrame, AHW52RelationshipsFrame, AHW52SiblingsFrame,
-  AHW52PersonTextFrame, AHW52RelatedPersonSelectionFrame, AHW52AddressFrame,
+  AHNText, AHW52RelatedPersonSelectionFrame, AHW52AddressFrame,
   AHW52PicturesFrame, GregorianCalendar, FrenchRepublicanCalendarForm,
   CalendarMenuController, GenealogyDataModule, ConfiguredTenantSession;
 
@@ -58,7 +58,7 @@ type
     TabSheet5: TTabSheet;
     SiblingsFrame: TAHW52SiblingsFrame;
     TabSheet6: TTabSheet;
-    PersonTextFrame: TAHW52PersonTextFrame;
+    PersonTextFrame: TTextFrame;
     Label9: TLabel;
     Prfen1: TMenuItem;
     Label14: TLabel;
@@ -568,7 +568,7 @@ uses
   FormKeyPressBehavior, MainRecordPersistenceBehavior, MainFormCloseBehavior,
   MainFormExitBehavior, ParentUnlinkBehavior, PrivacyModeBehavior,
   PrivacyModeState, AHW52LegacySharedState, Unit11, Unit29, Unit36,
-  Unit1DateDifferenceCore, Unit3SourceTextNormalizer
+  Unit1DateDifferenceCore, Unit3SourceTextNormalizer, AHNTextAktionen
   {$IFDEF FPC}, LCLIntf{$ENDIF};
 
 {$IFDEF FPC}
@@ -578,6 +578,14 @@ const
 
 type
   PCloseAction = ^TCloseAction;
+
+  TMainTextAktionen = class(TInterfacedObject, ITextAktionen)
+  private
+    FForm: TForm1;
+  public
+    constructor Create(AForm: TForm1);
+    procedure KommentarVerlassen;
+  end;
 
   TMainFormCloseActions = class(TInterfacedObject, IMainFormCloseActions)
   private
@@ -645,6 +653,17 @@ type
     procedure PostCurrentPerson;
     procedure RefreshMainView;
   end;
+
+constructor TMainTextAktionen.Create(AForm: TForm1);
+begin
+  inherited Create;
+  FForm := AForm;
+end;
+
+procedure TMainTextAktionen.KommentarVerlassen;
+begin
+  FForm.speich1(FForm.PersonTextFrame.dbmKommentar);
+end;
 
 constructor TMainFormExitActions.Create(AForm: TForm1);
 begin
@@ -1158,7 +1177,7 @@ begin
 
   if Assigned(PersonTextFrame) then
   begin
-    PersonTextFrame.OnSaveRequested := @speich1;
+    PersonTextFrame.SetzeTextAktionen(TMainTextAktionen.Create(Self));
   end;
 
   if Assigned(RelatedPersonSelectionFrame) then

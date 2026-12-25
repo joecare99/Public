@@ -225,9 +225,9 @@
         <ResourceBaseClass Value="Frame"/>
       </Unit10>
       <Unit11>
-        <Filename Value="..\Source\AhnWin52\Forms\AHW52PersonTextFrame.pas"/>
+        <Filename Value="..\Source\AhnWin52\Forms\AHNText.pas"/>
         <IsPartOfProject Value="True"/>
-        <ComponentName Value="AHW52PersonTextFrame"/>
+        <ComponentName Value="TextFrame"/>
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Frame"/>
       </Unit11>

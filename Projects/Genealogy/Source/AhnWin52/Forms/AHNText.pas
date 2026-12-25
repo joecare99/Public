@@ -1,4 +1,4 @@
-unit AHW52PersonTextFrame;
+unit AHNText;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  GenealogyDataModule;
+  GenealogyDataModule, AHNTextAktionen;
 
 type
   TPersonTextDataLink = class(TDataLink)
@@ -20,13 +20,14 @@ type
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
 
-  TAHW52PersonTextFrame = class(TFrame)
+  TTextFrame = class(TFrame)
   published
-    Label21: TLabel;
-    DBMemo1: TDBMemo;
-    procedure DBMemo1Exit(Sender: TObject);
+    dscKommentar: TDataSource;
+    lblTextTitel: TLabel;
+    dbmKommentar: TDBMemo;
+    procedure dbmKommentarExit(Sender: TObject);
   private
-    FOnSaveRequested: TNotifyEvent;
+    FAktionen: ITextAktionen;
     FTextLink: TPersonTextDataLink;
     FTextModule: TGenealogyDataModule;
     FReadOnlyText: TMemo;
@@ -36,13 +37,18 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     destructor Destroy; override;
+    procedure BindeDaten(ADataSet: TDataSet);
+    procedure SetzeTextAktionen(const AAktionen: ITextAktionen);
+    procedure ZeigeTitel(const AName, AVorname, AGebjahr, ATaufjahr,
+      AStjahr, ABegjahr: AnsiString);
     procedure BindReadOnlySelection(ASource: TDataSource;
       AModule: TGenealogyDataModule);
-    property OnSaveRequested: TNotifyEvent
-      read FOnSaveRequested write FOnSaveRequested;
   end;
 
 implementation
+
+uses
+  AHNVirtuelleFelder, AHNTextVM;
 
 {$R *.lfm}
 
@@ -58,14 +64,14 @@ begin
   if Assigned(FOnChange) then FOnChange(Self);
 end;
 
-destructor TAHW52PersonTextFrame.Destroy;
+destructor TTextFrame.Destroy;
 begin
   if FTextModule <> nil then FTextModule.RemoveFreeNotification(Self);
   FreeAndNil(FTextLink);
   inherited Destroy;
 end;
 
-procedure TAHW52PersonTextFrame.Notification(AComponent: TComponent;
+procedure TTextFrame.Notification(AComponent: TComponent;
   Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
@@ -76,7 +82,26 @@ begin
   end;
 end;
 
-procedure TAHW52PersonTextFrame.BindReadOnlySelection(ASource: TDataSource;
+procedure TTextFrame.BindeDaten(ADataSet: TDataSet);
+begin
+  if FTextLink <> nil then
+    raise EInvalidOperation.Create('Das Textregister ist schreibgeschützt gebunden.');
+  dscKommentar.DataSet := ADataSet;
+end;
+
+procedure TTextFrame.SetzeTextAktionen(const AAktionen: ITextAktionen);
+begin
+  FAktionen := AAktionen;
+end;
+
+procedure TTextFrame.ZeigeTitel(const AName, AVorname, AGebjahr, ATaufjahr,
+  AStjahr, ABegjahr: AnsiString);
+begin
+  lblTextTitel.Caption := TTextViewModel.Titel(AName, AVorname, AGebjahr,
+    ATaufjahr, AStjahr, ABegjahr);
+end;
+
+procedure TTextFrame.BindReadOnlySelection(ASource: TDataSource;
   AModule: TGenealogyDataModule);
 var
   StatusPanel: TPanel;
@@ -90,10 +115,10 @@ begin
     FTextLink := TPersonTextDataLink.Create;
     FTextLink.ReadOnly := True;
     FTextLink.OnChange := @UpdateReadOnlyText;
-    DBMemo1.Enabled := False;
-    DBMemo1.Visible := False;
-    Label21.Enabled := False;
-    Label21.Visible := False;
+    dbmKommentar.Enabled := False;
+    dbmKommentar.Visible := False;
+    lblTextTitel.Enabled := False;
+    lblTextTitel.Visible := False;
     LineHeight := Abs(Screen.MenuFont.Height);
     if LineHeight < 12 then LineHeight := 16;
     StatusPanel := TPanel.Create(Self);
@@ -120,6 +145,7 @@ begin
     FReadOnlyText.Align := alClient;
     FReadOnlyText.BorderSpacing.Around := 12;
   end;
+  dscKommentar.DataSet := nil;
   FTextLink.DataSource := nil;
   if FTextModule <> nil then FTextModule.RemoveFreeNotification(Self);
   FTextModule := AModule;
@@ -128,10 +154,20 @@ begin
   UpdateReadOnlyText(Self);
 end;
 
-procedure TAHW52PersonTextFrame.UpdateReadOnlyText(Sender: TObject);
+procedure TTextFrame.UpdateReadOnlyText(Sender: TObject);
 var
   Field: TField;
   Value: string;
+
+  function Feldtext(const AName: string): string;
+  var
+    AField: TField;
+  begin
+    AField := FTextLink.DataSet.FindField(AName);
+    if (AField = nil) or AField.IsNull then Result := ''
+    else Result := AField.AsString;
+  end;
+
 begin
   if (FReadOnlyText = nil) or (FTextStatus = nil) then Exit;
   FReadOnlyText.Clear;
@@ -155,13 +191,16 @@ begin
       FTextStatus.Caption := 'Der Feldtyp von Kommentar wird nicht unterstützt.';
       Exit;
     end;
-    if Field.IsNull then Value := '' else Value := Field.AsString;
+    if Field.IsNull then Value := ''
+    else Value := SichtbarerKommentar(Field.AsString);
     if Value = '' then
       FTextStatus.Caption := 'Kein Personentext eingetragen.'
     else
     begin
       FReadOnlyText.Text := Value;
-      FTextStatus.Caption := 'Personentext (nur Lesen)';
+      FTextStatus.Caption := TTextViewModel.Titel(Feldtext('Name'),
+        Feldtext('Vornamen'), Feldtext('Gebjahr'), Feldtext('Taufjahr'),
+        Feldtext('Stjahr'), Feldtext('Begjahr')) + ' (nur Lesen)';
     end;
   except
     FReadOnlyText.Clear;
@@ -169,10 +208,10 @@ begin
   end;
 end;
 
-procedure TAHW52PersonTextFrame.DBMemo1Exit(Sender: TObject);
+procedure TTextFrame.dbmKommentarExit(Sender: TObject);
 begin
-  if (FTextLink = nil) and Assigned(FOnSaveRequested) then
-    FOnSaveRequested(Sender);
+  if (FTextLink = nil) and Assigned(FAktionen) then
+    FAktionen.KommentarVerlassen;
 end;
 
 end.

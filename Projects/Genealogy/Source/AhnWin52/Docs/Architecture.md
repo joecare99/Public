@@ -87,19 +87,22 @@ the separate preview is the only implemented interactive read-only tenant
 switch. Do not delete these transition paths or untracked Delphi resources
 merely because their names look old.
 
-Concrete reference candidates, to port with their Delphi tests and adapt to
-UTF-8/LCL and interface-based tenant access rather than copy wholesale:
+The Delphi source tree is the preferred basis for replacing the legacy
+Lazarus forms, frames, models and services. Port each with its behavioral
+tests, adapting VCL/BDE dependencies to LCL and the existing tenant
+interfaces. Preserve the data module and tenant management.
 
-- `Delphi_Ahnenwin\ViewModels\AHNTextVM.pas` and `AHNAdresseVM.pas` contain
-  pure title rules, with expectations in `Tests\TestText.pas` and
-  `Tests\TestAdresse.pas`. The current configured text/address views show
-  generic read-only labels instead. Test the original title and fallback
-  rules before replacing existing behavior.
-- `Models\AHNVirtuelleFelder.pas` separates leading virtual GEDCOM lines from
-  visible comment text, including escaped exclamation marks and line endings.
-  The current read-only text frame displays the stored memo directly. Port
-  and test the read-only projection separately from editing/round-trip logic;
-  do not drop metadata or enable memo writes.
+Concrete status and remaining reference candidates:
+
+- `Views\AHNText.pas`, `ViewModels\AHNTextVM.pas` and
+  `Models\AHNVirtuelleFelder.pas` now have FPC counterparts. The configured
+  text tab uses Delphi's title priority and separates leading virtual
+  GEDCOM lines from visible comment text. The text frame retains a temporary
+  validated data-module binding; the memo remains read-only. Delphi's
+  virtual-field editing routines are tested but are not connected to writes.
+- `ViewModels\AHNAdresseVM.pas` contains title rules tested in
+  `Tests\TestAdresse.pas`; the configured FPC address view still displays
+  a generic read-only label. Port and test those rules with the frame.
 - `ViewModels\AHNDatumsAnzeigeVM.pas` delegates dates and age calculations
   through callbacks. The current FPC age/date models have focused tests but
   are not connected to a corresponding date view model. Adapt the contract

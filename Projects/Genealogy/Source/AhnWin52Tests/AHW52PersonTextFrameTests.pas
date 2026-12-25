@@ -6,27 +6,33 @@ unit AHW52PersonTextFrameTests;
 interface
 
 uses
-  AHW52PersonTextFrame, Controls, fpcunit, testregistry;
+  AHNText, AHNTextAktionen, Controls, fpcunit, testregistry;
 
 type
   TTestAHW52PersonTextFrame = class(TTestCase)
-  private
-    FSaveSender: TObject;
-    procedure RecordSaveRequest(Sender: TObject);
   published
     procedure TestMainFormStreamsPersonTextFrameAndPreservesBindings;
-    procedure TestMemoExitRequestsSharedSave;
+    procedure TestMemoExitRequestsInjectedAction;
     procedure TestReadOnlyHostSuppressesLegacySave;
+    procedure TestDelphiTitlePriorityAndRawValues;
+    procedure TestReadOnlyBindingDetachesLegacyDataSource;
   end;
 
 implementation
 
 uses
-  Forms, StdCtrls, frmAhnenWinMain;
+  Classes, Forms, StdCtrls, BufDataset, frmAhnenWinMain, AHNTextVM;
 
-procedure TTestAHW52PersonTextFrame.RecordSaveRequest(Sender: TObject);
+type
+  TTextAktionenProbe = class(TInterfacedObject, ITextAktionen)
+  public
+    Count: Integer;
+    procedure KommentarVerlassen;
+  end;
+
+procedure TTextAktionenProbe.KommentarVerlassen;
 begin
-  FSaveSender := Sender;
+  Inc(Count);
 end;
 
 procedure TTestAHW52PersonTextFrame.
@@ -45,28 +51,29 @@ begin
       'Text', mainForm.TabSheet6.Caption);
     AssertEquals('The text tab image index should remain unchanged.',
       5, mainForm.TabSheet6.ImageIndex);
-    AssertEquals('The frame should own the original two tab controls.',
-      2, mainForm.PersonTextFrame.ComponentCount);
+    AssertEquals('The frame should own two controls and a local data source.',
+      3, mainForm.PersonTextFrame.ComponentCount);
     AssertEquals('The text label should retain its original horizontal position.',
-      64, mainForm.PersonTextFrame.Label21.Left);
+      64, mainForm.PersonTextFrame.lblTextTitel.Left);
     AssertEquals('The text memo should retain its original horizontal position.',
-      64, mainForm.PersonTextFrame.DBMemo1.Left);
+      64, mainForm.PersonTextFrame.dbmKommentar.Left);
     AssertEquals('The text memo should retain its original vertical position.',
-      53, mainForm.PersonTextFrame.DBMemo1.Top);
+      53, mainForm.PersonTextFrame.dbmKommentar.Top);
     AssertEquals('The text memo should retain its original width.',
-      823, mainForm.PersonTextFrame.DBMemo1.Width);
+      823, mainForm.PersonTextFrame.dbmKommentar.Width);
     AssertEquals('The text memo should retain its original height.',
-      577, mainForm.PersonTextFrame.DBMemo1.Height);
+      577, mainForm.PersonTextFrame.dbmKommentar.Height);
     AssertEquals('The text memo should retain its comment field binding.',
-      'Kommentar', mainForm.PersonTextFrame.DBMemo1.DataField);
+      'Kommentar', mainForm.PersonTextFrame.dbmKommentar.DataField);
     AssertEquals('The text memo should retain its activation hint.',
       'Zeilenumbruch mit [Strg][Eingabetaste]',
-      mainForm.PersonTextFrame.DBMemo1.Hint);
+      mainForm.PersonTextFrame.dbmKommentar.Hint);
     AssertTrue('The memo exit event should belong to the frame.',
-      mainForm.PersonTextFrame.DBMemo1.OnExit =
-        @mainForm.PersonTextFrame.DBMemo1Exit);
-    AssertTrue('Memo exit should request the existing shared save workflow.',
-      mainForm.PersonTextFrame.OnSaveRequested = @mainForm.speich1);
+      mainForm.PersonTextFrame.dbmKommentar.OnExit =
+        @mainForm.PersonTextFrame.dbmKommentarExit);
+    AssertTrue(mainForm.PersonTextFrame.dbmKommentar.DataSource =
+      mainForm.PersonTextFrame.dscKommentar);
+    AssertTrue(mainForm.PersonTextFrame.dbmKommentar.ReadOnly);
     AssertFalse('Tab enter should not dispatch through an inert adapter.',
       Assigned(mainForm.TabSheet6.OnEnter));
   finally
@@ -74,18 +81,24 @@ begin
   end;
 end;
 
-procedure TTestAHW52PersonTextFrame.TestMemoExitRequestsSharedSave;
+procedure TTestAHW52PersonTextFrame.TestMemoExitRequestsInjectedAction;
 var
-  personTextFrame: TAHW52PersonTextFrame;
+  personTextFrame: TTextFrame;
+  Probe: TTextAktionenProbe;
+  Aktionen: ITextAktionen;
 begin
   Application.Initialize;
-  FSaveSender := nil;
-  personTextFrame := TAHW52PersonTextFrame.Create(nil);
+  Probe := TTextAktionenProbe.Create;
+  Aktionen := Probe;
+  personTextFrame := TTextFrame.Create(nil);
   try
-    personTextFrame.OnSaveRequested := @RecordSaveRequest;
-    personTextFrame.DBMemo1Exit(personTextFrame.DBMemo1);
-    AssertTrue('Memo exit should preserve the memo as save sender.',
-      FSaveSender = personTextFrame.DBMemo1);
+    personTextFrame.dbmKommentarExit(personTextFrame.dbmKommentar);
+    personTextFrame.SetzeTextAktionen(Aktionen);
+    personTextFrame.dbmKommentarExit(personTextFrame.dbmKommentar);
+    AssertEquals(1, Probe.Count);
+    personTextFrame.SetzeTextAktionen(nil);
+    personTextFrame.dbmKommentarExit(personTextFrame.dbmKommentar);
+    AssertEquals(1, Probe.Count);
   finally
     personTextFrame.Free;
   end;
@@ -94,41 +107,97 @@ end;
 procedure TTestAHW52PersonTextFrame.TestReadOnlyHostSuppressesLegacySave;
 var
   MainForm: TForm1;
-  Frame: TAHW52PersonTextFrame;
+  Frame: TTextFrame;
   Memo: TMemo;
   Status: TLabel;
+  Probe: TTextAktionenProbe;
+  Aktionen: ITextAktionen;
 begin
   Application.Initialize;
+  Probe := TTextAktionenProbe.Create;
+  Aktionen := Probe;
   MainForm := TForm1.Create(nil);
   try
     Frame := MainForm.PersonTextFrame;
-    Frame.OnSaveRequested := @RecordSaveRequest;
+    Frame.SetzeTextAktionen(Aktionen);
     MainForm.OnActivate := nil;
     MainForm.Show;
     MainForm.PageControl1.ActivePage := MainForm.TabSheet6;
     Application.ProcessMessages;
-    MainForm.ActiveControl := Frame.DBMemo1;
-    AssertTrue(MainForm.ActiveControl = Frame.DBMemo1);
-    FSaveSender := nil;
+    MainForm.ActiveControl := Frame.dbmKommentar;
+    AssertTrue(MainForm.ActiveControl = Frame.dbmKommentar);
     Frame.BindReadOnlySelection(nil, nil);
     Memo := Frame.FindComponent('ReadOnlyPersonText') as TMemo;
     AssertNotNull(Memo);
     AssertTrue(Memo.ReadOnly);
     AssertTrue(Memo.Visible);
-    AssertFalse(Frame.DBMemo1.Visible);
-    AssertFalse(Frame.DBMemo1.Enabled);
-    AssertFalse(Frame.Label21.Visible);
+    AssertFalse(Frame.dbmKommentar.Visible);
+    AssertFalse(Frame.dbmKommentar.Enabled);
+    AssertFalse(Frame.lblTextTitel.Visible);
     Status := Frame.FindComponent('ReadOnlyPersonTextStatus') as TLabel;
     AssertEquals('Personentext nicht verfügbar.', Status.Caption);
     AssertTrue('The full status must fit in its top panel.',
       Status.Top + Status.Height <= Status.Parent.Height);
     AssertTrue('The text memo must not cover the status panel.',
       Memo.Top >= Status.Parent.Top + Status.Parent.Height);
-    Frame.DBMemo1Exit(Frame.DBMemo1);
-    AssertTrue(FSaveSender = nil);
+    Frame.dbmKommentarExit(Frame.dbmKommentar);
+    AssertEquals(0, Probe.Count);
     MainForm.Hide;
   finally
     MainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonTextFrame.TestDelphiTitlePriorityAndRawValues;
+var
+  Frame: TTextFrame;
+begin
+  AssertEquals('Text zu:  CARE Joe * 1971',
+    TTextViewModel.Titel('CARE', 'Joe', '1971', '1972', '2020', '2021'));
+  AssertEquals('Text zu:  CARE Joe ~ 1972',
+    TTextViewModel.Titel('CARE', 'Joe', '   ', '1972', '2020', '2021'));
+  AssertEquals('Text zu:  CARE Joe + 2020',
+    TTextViewModel.Titel('CARE', 'Joe', '', '', '2020', '2021'));
+  AssertEquals('Text zu:  CARE Joe # 2021',
+    TTextViewModel.Titel('CARE', 'Joe', '', '', '', '2021'));
+  AssertEquals('Text zu:  CARE Joe',
+    TTextViewModel.Titel('CARE', 'Joe', '', '', '', ''));
+  AssertEquals('Text zu:  CARE Joe *  1971 ',
+    TTextViewModel.Titel('CARE', 'Joe', ' 1971 ', '', '', ''));
+  Application.Initialize;
+  Frame := TTextFrame.Create(nil);
+  try
+    Frame.ZeigeTitel('CARE', 'Joe', '', '1972', '2020', '2021');
+    AssertEquals('Text zu:  CARE Joe ~ 1972', Frame.lblTextTitel.Caption);
+  finally
+    Frame.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonTextFrame.TestReadOnlyBindingDetachesLegacyDataSource;
+var
+  Frame: TTextFrame;
+  Data: TBufDataset;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  Frame := TTextFrame.Create(nil);
+  Data := TBufDataset.Create(nil);
+  try
+    Frame.BindeDaten(Data);
+    AssertTrue(Frame.dscKommentar.DataSet = Data);
+    Frame.BindReadOnlySelection(nil, nil);
+    AssertTrue(Frame.dscKommentar.DataSet = nil);
+    Rejected := False;
+    try
+      Frame.BindeDaten(Data);
+    except
+      on E: EInvalidOperation do Rejected := True;
+    end;
+    AssertTrue('The legacy data source must not be reattached.', Rejected);
+  finally
+    Frame.Free;
+    Data.Free;
   end;
 end;
 

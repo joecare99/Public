@@ -63,6 +63,7 @@ uses
   AHW52RelationshipsFrameTests,
   AHW52SiblingsFrameTests,
   AHW52PersonTextFrameTests,
+  tst_AHW52_VirtuelleFelderTests,
   AHW52RelatedPersonSelectionFrameTests,
   AHW52AddressFrameTests,
   AHW52PicturesFrameTests,

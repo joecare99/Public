@@ -9,6 +9,20 @@ user-supplied sample tenant are identified below.
 “Verified” below describes the exact bounded evidence, not general feature
 parity.
 
+## Delphi text-frame migration
+
+The configured text tab uses the adapted Delphi `AHNText` frame,
+`AHNTextVM`, `ITextAktionen` and `AHNVirtuelleFelder`. It shows the
+visible-comment projection and original title priority while keeping the
+existing validated, read-only module binding and suppressing save callbacks.
+No memo writes are enabled. Windows and Linux product/test builds passed;
+the ported Delphi model suite ran 11 cases, the text-frame suite five and
+the selection suite 65, with zero failures/errors on each platform. The
+selection suite ignored two optional BDE fixtures and one platform/locale
+case per platform. Synthetic sidecar fixtures were checked for non-mutation.
+This is one migrated frame, not completion of the Delphi migration or a
+proof of arbitrary protected memo fidelity.
+
 ## Direct-reader cleanup and Delphi reuse
 
 The three legacy direct-reader implementations were moved unchanged from
