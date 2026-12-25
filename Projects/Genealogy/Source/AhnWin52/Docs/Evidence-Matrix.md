@@ -23,11 +23,13 @@ correctness for the remaining graphic renderer or the entire application.
 
 The legacy place-search dialog now performs non-exact case-insensitive
 matching with UTF-8-aware uppercase conversion for the query and each field
-value. Its synthetic datasets declare UTF-8, matching the intended
-DataModule-to-UI contract. Windows and Linux product/test builds passed, and
-all nine place-search selection tests passed on both platforms, including an
-accented place and person-name case. This verifies the matching code on
-UTF-8 input, not conversion of legacy database storage encodings.
+value, and applies the original 31-character selection limit without
+splitting multibyte sequences. Its synthetic datasets declare UTF-8,
+matching the intended DataModule-to-UI contract. Windows and Linux
+product/test builds passed, and all ten place-search selection tests passed,
+including accented place/person names and a multibyte character at the legacy
+width boundary. This verifies the matching code on UTF-8 input, not conversion
+of legacy database storage encodings.
 
 ## Search frame and UTF-8 snapshot search
 

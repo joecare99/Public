@@ -1316,7 +1316,7 @@ begin
   if ListBox1.ItemIndex < 0 then
     Exit;
 
-  place := Copy(ListBox1.Items[ListBox1.ItemIndex], 1, 31);
+  place := UTF8Copy(ListBox1.Items[ListBox1.ItemIndex], 1, 31);
   if place = '' then
     Exit;
 

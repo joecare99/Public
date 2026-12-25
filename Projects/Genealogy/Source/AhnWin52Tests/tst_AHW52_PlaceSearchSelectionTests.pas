@@ -25,6 +25,7 @@ type
     procedure TestButtonSearchFindsPersonAndMultipleMarriagePlaces;
     procedure TestButtonSearchUsesExactCaseSensitivePlaceMatching;
     procedure TestButtonSearchUsesUTF8CaseInsensitivePlaceMatching;
+    procedure TestButtonSearchKeepsUTF8PlaceAtLegacyWidth;
     procedure TestUnboundCounterIncrementPreservesStrings;
     procedure TestUnboundCounterIncrementClearsStringsAtZero;
     procedure TestUnboundCounterDecrement;
@@ -646,6 +647,66 @@ begin
       2, mainForm.PersonEditFrame.StringGrid5.RowCount);
     AssertEquals('The matched person should retain its UTF-8 name.',
       'Müller Jörg', mainForm.PersonEditFrame.StringGrid5.Cells[1, 1]);
+  finally
+    GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
+    frmAhnenWinMain.Form1 := previousMainForm;
+    Unit14.Form14 := previousSearchForm;
+    fakeDataModule := nil;
+    searchForm.Free;
+    mainForm.Free;
+    places.Free;
+    marriageEvents.Free;
+    people.Free;
+  end;
+end;
+
+procedure TTestAHW52PlaceSearchSelection.
+  TestButtonSearchKeepsUTF8PlaceAtLegacyWidth;
+var
+  people: TPlaceSearchDataSet;
+  marriageEvents: TPlaceSearchDataSet;
+  places: TPlaceSearchDataSet;
+  mainForm: TForm1;
+  searchForm: TForm14;
+  fakeDataModule: IGenealogyDataModule;
+  previousDataModule: IGenealogyDataModule;
+  previousMainForm: TForm1;
+  previousSearchForm: TForm14;
+  place: string;
+begin
+  Application.Initialize;
+  previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
+  previousMainForm := frmAhnenWinMain.Form1;
+  previousSearchForm := Unit14.Form14;
+  place := StringOfChar('A', 30) + 'ü';
+  people := CreateSyntheticPeople;
+  marriageEvents := CreateSyntheticMarriageEvents;
+  places := CreateSyntheticPlaces;
+  places.AppendRecord([place]);
+  people.AppendRecord([302, 'Alpha', 'One', 'bei ' +
+    StringOfChar('a', 30) + 'Ü', '', '', '', '', '', '']);
+  mainForm := TForm1.Create(nil);
+  searchForm := TForm14.Create(nil);
+  fakeDataModule := TFakePlaceSearchDataModule.Create(people, marriageEvents,
+    places);
+  try
+    GenealogyDataModuleAccess.GenealogyDataModule := fakeDataModule;
+    frmAhnenWinMain.Form1 := mainForm;
+    Unit14.Form14 := searchForm;
+    searchForm.ListBox1.Items.Add(place);
+    searchForm.ListBox1.ItemIndex := 0;
+    searchForm.CheckBox1.Checked := False;
+    MakeTestFormInvisible(searchForm);
+    searchForm.Show;
+
+    searchForm.Button1Click(searchForm);
+
+    AssertEquals('The complete 31-character UTF-8 place should match.',
+      2, mainForm.PersonEditFrame.StringGrid5.RowCount);
+    AssertEquals('The header should preserve the full selected place.',
+      'Ort: ' + place, mainForm.PersonEditFrame.StringGrid5.Cells[1, 0]);
+    AssertEquals('The matching record should be included.',
+      '302', mainForm.PersonEditFrame.StringGrid5.Cells[0, 1]);
   finally
     GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
     frmAhnenWinMain.Form1 := previousMainForm;
