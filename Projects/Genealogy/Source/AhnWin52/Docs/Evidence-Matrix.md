@@ -9,6 +9,30 @@ user-supplied sample tenant are identified below.
 “Verified” below describes the exact bounded evidence, not general feature
 parity.
 
+## Delphi Golden fixture through DBParadox
+
+The Delphi Golden runner was rebuilt from source and run against its M12
+fixture on an isolated copy with a short temporary path. Its 201 registered
+tests and 10 import tests passed, including the byte-identical `.hej` export.
+The original 163 fixture files, including its manifest, retained their
+SHA-256 hashes.
+
+The 5.2 selection suite now includes `DelphiGoldenFixtureBindsTextAndAddress`.
+Set `AHN_GOLDEN_DIR` to the Delphi `Tests\Fixtures\M12` directory to run it;
+without the variable it is explicitly ignored, and an invalid fixture fails.
+The test checks the identity of both `.hej` files, copies the fixture, opens
+the copy through the configured DataModule/DBParadox session, traverses the
+people and checks the text and address views against their selected fields
+and Delphi title rules. It checks that the original and copied files do not
+change. Windows and Linux test builds and the 66-case selection suite passed
+with the Golden case enabled; each suite had three unrelated optional or
+platform-specific skips.
+
+This verifies the read-only UI binding to this fixture, not an independent
+field-by-field BDE comparison, editable behavior, or a 5.2 `.hej` round trip.
+The `.hej` identity check does not authenticate all table contents; supply
+the known M12 fixture rather than another dataset with the same `.hej` files.
+
 ## Delphi text and address frame migration
 
 The configured address tab uses an adapted Delphi `AHNAdresse` frame,

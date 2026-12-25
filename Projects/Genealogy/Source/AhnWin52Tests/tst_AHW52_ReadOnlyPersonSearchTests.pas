@@ -76,6 +76,7 @@ type
     procedure SessionRejectsActiveModuleAsCandidate;
     procedure SessionActivationRejectsWritableCandidate;
     procedure ConfiguredSessionOwnsStartupIdentity;
+    procedure DelphiGoldenFixtureBindsTextAndAddress;
   end;
 
 implementation
@@ -90,6 +91,7 @@ uses
   ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
   ConfiguredTenantSession,
   ReadOnlyPersonAddress,
+  AHNTextVM, AHNAdresseVM, AHNVirtuelleFelder,
   GenealogyDataModule,
   frmAhnenWinMain;
 
@@ -9982,6 +9984,139 @@ begin
     end;
   finally
     RemoveDir(DirectoryA);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.DelphiGoldenFixtureBindsTextAndAddress;
+var
+  Fixture, Directory, FileName, ExpectedText: string;
+  Id: TGUID;
+  Entry: TSearchRec;
+  Files, Hashes: TStringList;
+  Input, Output: TFileStream;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Main: TForm1;
+  Data: TDataSet;
+  TextView, AddressView: TMemo;
+  TextStatus: TLabel;
+  ExpectedLines: TStringList;
+  I, Count, TextCount, LineIndex: Integer;
+begin
+  Fixture := GetEnvironmentVariable('AHN_GOLDEN_DIR');
+  if Fixture = '' then
+    Ignore('Set AHN_GOLDEN_DIR to Delphi_Ahnenwin\Tests\Fixtures\M12.');
+  Fixture := IncludeTrailingPathDelimiter(ExpandFileName(Fixture));
+  AssertTrue('The Delphi Golden fixture must contain AWD.DB.',
+    FileExists(Fixture + 'AWD.DB'));
+  AssertTrue('The Delphi Golden fixture must contain Test.hej.',
+    FileExists(Fixture + 'Test.hej'));
+  AssertTrue('The Delphi Golden fixture must contain Data.hej.',
+    FileExists(Fixture + 'Data.hej'));
+  AssertEquals('The Golden expected file must match the M12 fixture.',
+    '0699a874907c99da402e30a776cb4e51', MD5Print(MD5File(Fixture + 'Test.hej')));
+  AssertEquals('The Golden input file must match the M12 fixture.',
+    '0699a874907c99da402e30a776cb4e51', MD5Print(MD5File(Fixture + 'Data.hej')));
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-delphi-golden-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  Directory := IncludeTrailingPathDelimiter(Directory);
+  Files := TStringList.Create;
+  Hashes := TStringList.Create;
+  ExpectedLines := TStringList.Create;
+  Owner := TComponent.Create(nil);
+  Main := nil;
+  try
+    if FindFirst(Fixture + '*', faAnyFile, Entry) = 0 then
+    try
+      repeat
+        if ((Entry.Attr and faDirectory) <> 0) or
+          SameText(Entry.Name, 'PDOXUSRS.NET') or
+          SameText(Entry.Name, 'MANIFEST.md') or
+          SameText(ExtractFileExt(Entry.Name), '.exe') or
+          SameText(ExtractFileExt(Entry.Name), '.dll') then Continue;
+        FileName := Entry.Name;
+        Files.Add(FileName);
+        Hashes.Add(MD5Print(MD5File(Fixture + FileName)));
+        Input := TFileStream.Create(Fixture + FileName, fmOpenRead or fmShareDenyNone);
+        try
+          Output := TFileStream.Create(Directory + FileName, fmCreate);
+          try
+            Output.CopyFrom(Input, 0);
+          finally
+            Output.Free;
+          end;
+        finally
+          Input.Free;
+        end;
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    Application.Initialize;
+    Session := PrepareConfiguredTenantSession(Owner, Directory);
+    Main := TForm1.Create(nil);
+    Main.BindConfiguredTenant(Session);
+    Data := Main.PersonSelectionFrame.DBGrid1.DataSource.DataSet;
+    TextView := Main.PersonTextFrame.FindComponent('ReadOnlyPersonText') as TMemo;
+    TextStatus := Main.PersonTextFrame.FindComponent('ReadOnlyPersonTextStatus') as TLabel;
+    AddressView := Main.AddressFrame.FindComponent('ReadOnlyPersonAddress') as TMemo;
+    AssertNotNull(TextView);
+    AssertNotNull(TextStatus);
+    AssertNotNull(AddressView);
+    AssertTrue(Data.Active and (Data is TSQLQuery) and TSQLQuery(Data).ReadOnly);
+    Count := 0;
+    TextCount := 0;
+    Data.First;
+    while not Data.EOF do
+    begin
+      Inc(Count);
+      AssertTrue(Pos(TAdresseViewModel.Titel(Data.FieldByName('Name').AsString,
+        Data.FieldByName('Vornamen').AsString) + ' (nur Lesen)',
+        AddressView.Text) > 0);
+      AssertEquals(Ord(ftMemo), Ord(Data.FieldByName('Kommentar').DataType));
+      ExpectedText := SichtbarerKommentar(Data.FieldByName('Kommentar').AsString);
+      if ExpectedText = '' then
+      begin
+        AssertEquals('Kein Personentext eingetragen.', TextStatus.Caption);
+        AssertEquals('', TextView.Text);
+      end
+      else
+      begin
+        Inc(TextCount);
+        ExpectedLines.Text := ExpectedText;
+        AssertEquals(ExpectedLines.Count, TextView.Lines.Count);
+        for LineIndex := 0 to ExpectedLines.Count - 1 do
+          AssertEquals(ExpectedLines[LineIndex], TextView.Lines[LineIndex]);
+        AssertEquals(TTextViewModel.Titel(Data.FieldByName('Name').AsString,
+          Data.FieldByName('Vornamen').AsString, Data.FieldByName('Gebjahr').AsString,
+          Data.FieldByName('Taufjahr').AsString, Data.FieldByName('Stjahr').AsString,
+          Data.FieldByName('Begjahr').AsString) + ' (nur Lesen)', TextStatus.Caption);
+      end;
+      Data.Next;
+    end;
+    AssertTrue('The Golden fixture must contain multiple persons.', Count > 1);
+    AssertTrue('The Golden fixture must contain a visible comment.', TextCount > 0);
+    FreeAndNil(Main);
+    Session := nil;
+    FreeAndNil(Owner);
+    for I := 0 to Files.Count - 1 do
+    begin
+      AssertEquals('The Golden source must not change.', Hashes[I],
+        MD5Print(MD5File(Fixture + Files[I])));
+      AssertEquals('Reading the copied fixture must not change its data.', Hashes[I],
+        MD5Print(MD5File(Directory + Files[I])));
+    end;
+  finally
+    Main.Free;
+    Session := nil;
+    Owner.Free;
+    for I := 0 to Files.Count - 1 do DeleteFile(Directory + Files[I]);
+    RemoveDir(ExcludeTrailingPathDelimiter(Directory));
+    ExpectedLines.Free;
+    Hashes.Free;
+    Files.Free;
   end;
 end;
 
