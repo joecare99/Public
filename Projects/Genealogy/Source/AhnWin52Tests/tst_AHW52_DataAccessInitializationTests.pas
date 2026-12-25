@@ -1459,6 +1459,7 @@ begin
     DataModule := TGenealogyDataModule.Create(nil);
     DataModule.InitializeDataAccess(DataDirectory);
     DataModule.Table37.Open;
+    AssertEquals(CP_UTF8, DataModule.Table37Hofname.CodePage);
     AssertTrue(DataModule.Table37Hofname.AsUnicodeString = ExpectedText);
     AssertEquals(string(UTF8Encode(ExpectedText)),
       DataModule.Table37Hofname.AsString);

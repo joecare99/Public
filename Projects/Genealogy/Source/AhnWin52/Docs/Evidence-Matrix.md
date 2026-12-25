@@ -31,6 +31,15 @@ including accented place/person names and a multibyte character at the legacy
 width boundary. This verifies the matching code on UTF-8 input, not conversion
 of legacy database storage encodings.
 
+## DBParadox alpha read boundary
+
+The DataModule integration tests now assert that alpha fields decoded from
+the `intl`, `intl850` and `ANSIINTL` table sort orders are exposed with
+`CP_UTF8` metadata as well as UTF-8 string values. The person-search snapshot
+also checks the metadata on a decoded CP850 surname. This verifies the
+connector-to-DataModule read contract for the tested encodings; it does not
+cover non-ASCII writes.
+
 ## Search frame and UTF-8 snapshot search
 
 The hidden related-selection tab now hosts the adapted Delphi `AHNSuche`

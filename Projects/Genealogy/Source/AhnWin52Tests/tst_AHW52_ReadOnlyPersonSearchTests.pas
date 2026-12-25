@@ -9854,6 +9854,10 @@ begin
     DataModule := TGenealogyDataModule.Create(nil);
     try
       DataModule.InitializeReadOnlyPersonSelection(Directory);
+      AssertTrue(DataModule.PreviewPersonQuery.FieldByName('Name') is
+        TStringField);
+      AssertEquals(CP_UTF8, TStringField(
+        DataModule.PreviewPersonQuery.FieldByName('Name')).CodePage);
       ReadSearchSnapshotFromDataModule(DataModule, People,
         PartnershipsAvailable, SourceMetadataAvailable);
       AssertEquals(1, Length(People));
