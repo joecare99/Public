@@ -39,6 +39,9 @@ beyond the 26 static DFM table names, demonstrating that the DFM inventory
 does not describe the complete populated file set. This is evidence about
 that fixture only; it is not an empty-tenant schema or a list of mandatory
 creation outputs.
+The filename comparison found all 26 static DFM `TableName` families in
+the fixture's 28 `.DB`/`.DBF` files, plus `ahntab` and `chnt`; runtime-created
+and optional families remain outside this bounded comparison.
 
 ## Read-only tenant session boundary
 
