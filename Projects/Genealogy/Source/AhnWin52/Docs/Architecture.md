@@ -26,8 +26,10 @@ a claim that the target architecture is already implemented.
 - A nonblank `AHNWIN52_DATA_DIRECTORY` still selects the legacy data
   module/forms. If its directory or required tables fail initial validation
   on an argument-free launch, a warning is followed by the empty preview.
-  Other startup errors are not covered by this fallback. The variable is a
-  directory, not a password; its value is read as UTF-8.
+  A later coordinated view-binding failure is reported and exits without
+  entering the event loop. Other startup errors are not covered by the
+  directory-validation fallback. The variable is a directory, not a password;
+  its value is read as UTF-8.
   `--read-only [directory]` continues to force the separate preview.
 - `..\AhnWin52\Services\ReadOnlyPersonSearch.pas` implements the in-memory
   search/family lookup and maps SQLDB datasets supplied by the DataModule into
@@ -41,8 +43,11 @@ a claim that the target architecture is already implemented.
   required AWD and optional MRG/sour2 SQLDB queries before activation; failed
   preparation leaves the active session in place. Synthetic Windows/Linux
   selection-host tests cover this path, including a CP850 non-ASCII field.
-  This does not prove complete protected-tenant reads, cross-provider
-  behavior, safe writes or complete file-family persistence.
+  Its `IReadOnlyPersonSnapshot` deep-copies nested partnership arrays both
+  when created and when returning a person, so callers cannot mutate the
+  retained in-memory snapshot through shared dynamic arrays. This does not
+  prove complete protected-tenant reads, cross-provider behavior, safe writes
+  or complete file-family persistence.
 - FPCUnit sources live in `..\..\AhnWin52Tests`; current product validation and
   cross-platform availability must be established by the baseline ticket.
 - The user confirms the DBParadox checkout is

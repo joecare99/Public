@@ -40,6 +40,7 @@ type
     procedure InjectedTenantSessionPreservesStateOnFailure;
     procedure SnapshotReferencesFollowTenantLifecycle;
     procedure SnapshotSurvivesSessionResetAndDestruction;
+    procedure SnapshotDoesNotSharePartnershipArrays;
     procedure TenantSwitchRejectsReentrantChanges;
     procedure TenantResetRejectsReentrantChanges;
     procedure ClosingTenantPreservesStateOnResetFailure;
@@ -1520,6 +1521,27 @@ begin
     DeleteFile(TableFile);
     RemoveDir(Directory);
   end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.SnapshotDoesNotSharePartnershipArrays;
+var
+  SourcePeople: TSearchPeople;
+  Person: TSearchPerson;
+  Snapshot: IReadOnlyPersonSnapshot;
+begin
+  SetLength(SourcePeople, 1);
+  SourcePeople[0] := SamplePerson(42, 'Sitzung', 'Anna', '');
+  SetLength(SourcePeople[0].Partnerships, 1);
+  SourcePeople[0].Partnerships[0].Year := '1920';
+  Snapshot := TReadOnlyPersonSearch.Create(SourcePeople);
+
+  SourcePeople[0].Partnerships[0].Year := 'changed at source';
+  AssertTrue(Snapshot.TryGetPerson(42, Person));
+  AssertEquals('1920', Person.Partnerships[0].Year);
+
+  Person.Partnerships[0].Year := 'changed in returned copy';
+  AssertTrue(Snapshot.TryGetPerson(42, Person));
+  AssertEquals('1920', Person.Partnerships[0].Year);
 end;
 
 procedure TTestAHW52ReadOnlyPersonSearch.TenantSwitchRejectsReentrantChanges;

@@ -144,12 +144,20 @@ begin
   if Result = 0 then Result := CompareValue(Left.Number, Right.Number);
 end;
 
+function CopySearchPerson(const Person: TSearchPerson): TSearchPerson;
+begin
+  Result := Person;
+  Result.Partnerships := Copy(Person.Partnerships);
+end;
+
 constructor TReadOnlyPersonSearch.Create(const People: TSearchPeople);
 var
   I: SizeInt;
 begin
   inherited Create;
   FPeople := Copy(People);
+  for I := 0 to High(FPeople) do
+    FPeople[I].Partnerships := Copy(People[I].Partnerships);
   specialize TArrayHelper<TSearchPerson>.Sort(FPeople,
     specialize TComparer<TSearchPerson>.Construct(@ComparePeople));
   FByNumber := specialize TDictionary<LongInt, SizeInt>.Create;
@@ -174,7 +182,7 @@ var
 begin
   Result := FByNumber.TryGetValue(Number, Index);
   if Result then
-    Person := FPeople[Index]
+    Person := CopySearchPerson(FPeople[Index])
   else
     Person := Default(TSearchPerson);
 end;
