@@ -23,6 +23,7 @@ type
     FNumberStatus: TLabel;
     FSurnameEdit, FGivenNamesEdit: TEdit;
     FNameStatus: TLabel;
+    FNumberButton, FNameButton, FNextNameButton: TButton;
     procedure SearchPersonNumber(Sender: TObject);
     procedure PersonNumberKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState);
@@ -36,6 +37,7 @@ type
   public
     destructor Destroy; override;
     procedure BindReadOnlySelection(ASource: TDataSource);
+    procedure UnbindReadOnlySelection;
     procedure BindPersonNumberSearch(AModule: TGenealogyDataModule);
     procedure IndicateReadOnlyDetailsConnected;
     procedure SelectionTabExit(Sender: TObject);
@@ -80,6 +82,7 @@ begin
     DBGrid1.Columns[Index].Visible := (Index < 8) and
       (ASource.DataSet.FindField(DBGrid1.Columns[Index].FieldName) <> nil);
   DBGrid1.DataSource := ASource;
+  DBGrid1.Enabled := True;
   if FReadOnlyNotice = nil then
   begin
     FReadOnlyNotice := TLabel.Create(Self);
@@ -92,6 +95,8 @@ begin
     DBGrid1.Top := FReadOnlyNotice.Top + FReadOnlyNotice.Height + 4;
     DBGrid1.Height := DBGrid1.Height - FReadOnlyNotice.Height - 4;
   end;
+  FReadOnlyNotice.Caption :=
+    'Nur Lesen; die übrigen Ansichten folgen dieser Auswahl noch nicht.';
   DBGrid1.Anchors := [akLeft, akTop];
   GridWidth := ClientWidth - DBGrid1.Left * 2;
   GridHeight := ClientHeight - DBGrid1.Top - DBGrid1.Left;
@@ -99,6 +104,36 @@ begin
   if GridHeight < 1 then GridHeight := 1;
   DBGrid1.SetBounds(DBGrid1.Left, DBGrid1.Top, GridWidth, GridHeight);
   DBGrid1.Anchors := [akLeft, akTop, akRight, akBottom];
+end;
+
+procedure TAHW52PersonSelectionFrame.UnbindReadOnlySelection;
+begin
+  if FNumberModule <> nil then FNumberModule.RemoveFreeNotification(Self);
+  FNumberModule := nil;
+  DBGrid1.DataSource := nil;
+  DBGrid1.Enabled := False;
+  if FReadOnlyNotice <> nil then
+    FReadOnlyNotice.Caption := 'Keine Personenauswahl geöffnet.';
+  if FNumberEdit <> nil then
+  begin
+    FNumberEdit.Clear;
+    FNumberEdit.Enabled := False;
+  end;
+  if FSurnameEdit <> nil then
+  begin
+    FSurnameEdit.Clear;
+    FSurnameEdit.Enabled := False;
+  end;
+  if FGivenNamesEdit <> nil then
+  begin
+    FGivenNamesEdit.Clear;
+    FGivenNamesEdit.Enabled := False;
+  end;
+  if FNumberStatus <> nil then FNumberStatus.Caption := '';
+  if FNameStatus <> nil then FNameStatus.Caption := '';
+  if FNumberButton <> nil then FNumberButton.Enabled := False;
+  if FNameButton <> nil then FNameButton.Enabled := False;
+  if FNextNameButton <> nil then FNextNameButton.Enabled := False;
 end;
 
 procedure TAHW52PersonSelectionFrame.BindPersonNumberSearch(
@@ -113,7 +148,16 @@ begin
   if FNumberModule <> nil then FNumberModule.RemoveFreeNotification(Self);
   FNumberModule := AModule;
   FNumberModule.FreeNotification(Self);
-  if FNumberEdit <> nil then Exit;
+  if FNumberEdit <> nil then
+  begin
+    FNumberEdit.Enabled := True;
+    FSurnameEdit.Enabled := True;
+    FGivenNamesEdit.Enabled := True;
+    FNumberButton.Enabled := True;
+    FNameButton.Enabled := True;
+    FNextNameButton.Enabled := True;
+    Exit;
+  end;
 
   RowTop := DBGrid1.Top;
   OldGridTop := RowTop;
@@ -144,6 +188,7 @@ begin
   Button.Top := RowTop;
   Button.AnchorToNeighbour(akLeft, 8, FNumberEdit);
   Button.OnClick := @SearchPersonNumber;
+  FNumberButton := Button;
   FNumberStatus := TLabel.Create(Self);
   FNumberStatus.Name := 'PersonNumberStatus';
   FNumberStatus.Caption := '';
@@ -202,6 +247,7 @@ begin
   Button.Top := RowTop;
   Button.AnchorToNeighbour(akLeft, 8, FGivenNamesEdit);
   Button.OnClick := @SearchPersonName;
+  FNameButton := Button;
   NextButton := TButton.Create(Self);
   NextButton.Name := 'FindNextPersonNameButton';
   NextButton.Parent := Self;
@@ -214,6 +260,7 @@ begin
   NextButton.Top := RowTop;
   NextButton.AnchorToNeighbour(akLeft, 8, Button);
   NextButton.OnClick := @SearchNextPersonName;
+  FNextNameButton := NextButton;
   RowHeight := FSurnameEdit.Height;
   if FGivenNamesEdit.Height > RowHeight then RowHeight := FGivenNamesEdit.Height;
   if Button.Height > RowHeight then RowHeight := Button.Height;

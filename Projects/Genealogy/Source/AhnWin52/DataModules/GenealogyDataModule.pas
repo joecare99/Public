@@ -766,6 +766,8 @@ type
     destructor Destroy; override;
     class function PrepareConfiguredTenant(AOwner: TComponent;
       const ADataDirectory: string): TGenealogyDataModule; static;
+    class function PrepareConfiguredTenantWithSelection(AOwner: TComponent;
+      const ADataDirectory: string): TGenealogyDataModule; static;
     class function PrepareConfiguredTenantWithTableCheck(AOwner: TComponent;
       const ADataDirectory: string): TGenealogyDataModule; static;
     procedure InitializeDataAccess; overload;
@@ -1437,6 +1439,18 @@ begin
       Result.FParadoxTransaction.Rollback;
     if Result.FParadoxConnection.Connected then
       Result.FParadoxConnection.Connected := False;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+class function TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
+  AOwner: TComponent; const ADataDirectory: string): TGenealogyDataModule;
+begin
+  Result := PrepareConfiguredTenant(AOwner, ADataDirectory);
+  try
+    Result.OpenConfiguredPersonSelection;
   except
     Result.Free;
     raise;

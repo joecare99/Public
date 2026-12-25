@@ -6,7 +6,8 @@ unit ReadOnlyPersonSearch;
 interface
 
 uses
-  SysUtils, Generics.Collections, IndexedLookupContract, GenealogyDataModule;
+  SysUtils, Generics.Collections, IndexedLookupContract, GenealogyDataModule,
+  ReadOnlyPersonAddress;
 
 type
   EReadOnlyPersonSearch = class(Exception);
@@ -46,6 +47,7 @@ type
     BirthPlace, BaptismPlace, Occupation, Residence: string;
     DeathYear, DeathMonth, DeathDay, DeathPlace: string;
     BurialYear, BurialMonth, BurialDay, BurialPlace: string;
+    Address: TReadOnlyAddress;
     Partnerships: TSearchPartnerships;
   end;
   TSearchPeople = array of TSearchPerson;
@@ -56,8 +58,19 @@ type
   end;
   TSearchFamilyMembers = array of TSearchFamilyMember;
 
+  IReadOnlyPersonSnapshot = interface
+    ['{A1E2A128-4EC9-43D1-9CBF-37B9539D0C88}']
+    function TryGetPerson(Number: LongInt; out Person: TSearchPerson): Boolean;
+    function FindPreviewPerson(const Surname, GivenNames: string): LongInt;
+    function FindPreviewGivenNameMatches(
+      const GivenNames: string): TTable9RecordNumbers;
+    function GetOverview(Number: LongInt): TTable9RecordNumbers;
+    procedure GetFamily(Number: LongInt; out Children, Siblings: TSearchFamilyMembers);
+  end;
+
   // An in-memory snapshot: this code does not open any legacy editing cursor.
-  TReadOnlyPersonSearch = class(TInterfacedObject, IIndexedLookupProvider)
+  TReadOnlyPersonSearch = class(TInterfacedObject, IIndexedLookupProvider,
+    IReadOnlyPersonSnapshot)
   private
     FPeople: TSearchPeople;
     FByNumber: specialize TDictionary<LongInt, SizeInt>;
@@ -1154,6 +1167,7 @@ begin
     Person.BurialMonth := TextValue(PersonData, 'Begmonat');
     Person.BurialDay := TextValue(PersonData, 'Begtag');
     Person.BurialPlace := TextValue(PersonData, 'Begort');
+    Person.Address := CaptureReadOnlyAddress(PersonData);
     People[I] := Person;
     PersonData.Next;
   end;

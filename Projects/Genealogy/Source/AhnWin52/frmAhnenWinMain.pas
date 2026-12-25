@@ -10,7 +10,7 @@ uses
   AHW52PersonDetailsFrame, AHW52RelationshipsFrame, AHW52SiblingsFrame,
   AHW52PersonTextFrame, AHW52RelatedPersonSelectionFrame, AHW52AddressFrame,
   AHW52PicturesFrame, GregorianCalendar, FrenchRepublicanCalendarForm,
-  CalendarMenuController;
+  CalendarMenuController, GenealogyDataModule;
 
 type
   TClientDataSet= TBufDataset;
@@ -471,6 +471,8 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     {$ENDIF}
     function ScreenFitWorkArea: TRect; virtual;
+    procedure DoBindReadOnlyTenantViews(ASource: TDataSource;
+      AModule: TGenealogyDataModule); virtual;
     procedure ActivateCalendarEditTab; virtual;
     procedure SaveBeforeCalendar(Sender: TObject); virtual;
     function CreateGregorianCalendarForm: TGregorianCalendarForm; virtual;
@@ -506,6 +508,8 @@ type
       HostAction: TPersonEditTabHostAction);
   public
     destructor Destroy; override;
+    procedure BindReadOnlyTenantViews(AModule: TGenealogyDataModule);
+    procedure UnbindReadOnlyTenantViews;
   end ;
 
 var
@@ -545,7 +549,7 @@ ResourceString
 implementation
 
 uses
-  AboutForm, GenealogyDataModule, GenealogyDataModuleAccess,
+  AboutForm, GenealogyDataModuleAccess,
   AncestorChartOptionsForm, DateWeekdayAbbreviation, GregorianCalendarViewModel,
   FormKeyPressBehavior, MainRecordPersistenceBehavior, MainFormCloseBehavior,
   MainFormExitBehavior, ParentUnlinkBehavior, PrivacyModeBehavior,
@@ -2576,6 +2580,47 @@ end;
 procedure TForm1.FormClose(Sender: TObject; var CloseAction: TCloseAction);
 begin
   ExecuteMainFormClose(TMainFormCloseActions.Create(Self, @CloseAction));
+end;
+
+procedure TForm1.DoBindReadOnlyTenantViews(ASource: TDataSource;
+  AModule: TGenealogyDataModule);
+begin
+  PersonSelectionFrame.BindReadOnlySelection(ASource);
+  PersonDetailsFrame.BindReadOnlySelection(ASource);
+  PersonEditFrame.BindReadOnlyChildren(ASource, AModule);
+  PersonTextFrame.BindReadOnlySelection(ASource, AModule);
+  AddressFrame.BindReadOnlySelection(ASource, AModule);
+  PersonSelectionFrame.BindPersonNumberSearch(AModule);
+  PersonDetailsFrame.BindParentNavigation(AModule);
+  SiblingsFrame.BindReadOnlySelection(ASource, AModule);
+  RelationshipsFrame.BindReadOnlySelection(ASource, AModule);
+  PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
+end;
+
+procedure TForm1.BindReadOnlyTenantViews(AModule: TGenealogyDataModule);
+var
+  Source: TDataSource;
+begin
+  try
+    if AModule = nil then
+      raise EArgumentNilException.Create('AModule');
+    Source := AModule.OpenConfiguredPersonSelection;
+    DoBindReadOnlyTenantViews(Source, AModule);
+  except
+    UnbindReadOnlyTenantViews;
+    raise;
+  end;
+end;
+
+procedure TForm1.UnbindReadOnlyTenantViews;
+begin
+  PersonSelectionFrame.UnbindReadOnlySelection;
+  PersonDetailsFrame.BindReadOnlySelection(nil);
+  PersonEditFrame.BindReadOnlyChildren(nil, nil);
+  PersonTextFrame.BindReadOnlySelection(nil, nil);
+  AddressFrame.BindReadOnlySelection(nil, nil);
+  SiblingsFrame.BindReadOnlySelection(nil, nil);
+  RelationshipsFrame.BindReadOnlySelection(nil, nil);
 end;
 
 {$I Forms\MainMenuActions\FileRecordBackup.inc}

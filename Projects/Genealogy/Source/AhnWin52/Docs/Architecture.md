@@ -61,13 +61,13 @@ a claim that the target architecture is already implemented.
 
 ### Reporting
 
-The user requires the new application to use LazReport and/or fpReport, not
-QuickReport. Existing QuickReport units and compatibility shims are legacy
-reference/test material, not a reporting dependency to introduce into the
-product. Existing LazReport/fpPDF work can be retained; fpPDF is a PDF
-backend, not a report engine. Do not claim fpReport integration until it is
-actually implemented and tested. Migrate each report workflow with its
-preview, printing, export and layout behavior verified before integration.
+The user now specifies the QuickReport-free Delphi 5.1a reporting design as
+the reference, with fpPDF for PDF output. Neither QuickReport nor LazReport
+is a target product dependency. Existing Lazarus LazReport work is evidence
+and transitional material, not the chosen target architecture. fpPDF is a
+PDF backend, not a report engine or preview. Migrate each report workflow
+with its preview, printing, export and layout behavior verified before
+integration; do not remove a working path before its replacement is verified.
 
 The longer-term direction is an output-neutral document model with separate
 output drivers, introduced incrementally rather than as an immediate rewrite.

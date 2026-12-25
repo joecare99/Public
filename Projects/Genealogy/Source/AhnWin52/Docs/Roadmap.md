@@ -7,14 +7,14 @@ workable slices.
 
 ## First-release scope
 
-The user requires the first release to include tenant opening and switching,
-search and family navigation, bounded person and relationship editing,
-verified backup and recoverable restore, and GEDCOM 5.5.1 export and import,
-including new-tenant import and explicitly confirmed merge. A read-only
-milestone is an intermediate build, not the first release. Reports are
-incremental: only individually verified reports may be offered. These scope
-decisions do not waive provider, permission, recovery or per-operation gates.
-If a required guarantee is missing, the first release remains blocked.
+The first final release targets as complete a 5.1a functional match as
+possible, a closely matching interface, native file round trips, empty tenant
+creation and tenant switching on Windows and Linux. It includes editing,
+verified backup and recoverable restore, GEDCOM 5.5.1 export and import into a
+new tenant or confirmed merge, and reference report workflows. Incomplete
+milestones, including read-only browsing, are explicitly intermediate. The
+scope does not waive provider, permission, recovery or per-operation gates;
+missing required capabilities block final release.
 
 ## Storage capability baseline
 
@@ -97,10 +97,10 @@ mapping contract.
 ### Increment 4 — Broader feature coverage and release
 
 Prioritize remaining Delphi-reference workflows using evidence and user value.
-Implement report workflows with LazReport and/or fpReport, without a
-QuickReport product dependency. Preserve and test preview, print, export and
-layout behavior when each workflow is migrated; existing legacy compatibility
-code is not proof of a migrated report.
+Port the QuickReport-free Delphi report workflows and use fpPDF for PDF output,
+without introducing a LazReport or QuickReport product dependency. Preserve
+and test preview, print, export and layout behavior when each workflow is
+migrated; existing experimental code is not proof of a migrated report.
 Validate packaging, startup, paths, permissions and representative workflows
 on both Windows and Linux. GEDCOM 7 is a separate assessment; no compatibility
 claim is made before a dedicated implementation and conformance tests.

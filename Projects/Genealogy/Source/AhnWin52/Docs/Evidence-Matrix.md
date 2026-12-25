@@ -1,6 +1,6 @@
 # AhnWin52 Baseline and Traceability Matrix
 
-**Inventory date:** 2026-12-07
+**Inventory date:** 2026-12-25
 
 **Scope:** Repository/source inspection, fresh Windows builds/tests, Linux
 product and preview-suite builds/runs, application path audit and probes on
@@ -8,6 +8,124 @@ user-authorized dummy tenant copies. Subsequent read-only checks of a
 user-supplied sample tenant are identified below.
 “Verified” below describes the exact bounded evidence, not general feature
 parity.
+
+## Read-only tenant session boundary
+
+The separate preview now receives an `IReadOnlyTenantSession` from the
+application composition root. The DataModule-backed implementation prepares
+the candidate and search snapshot before activation; the form retains the
+snapshot provider while accessing its borrowed person-search object. A fake
+session test covers failed candidate retention, refusing replacement of an
+active session, and resetting the session. The existing synthetic preview
+switch tests remain in the focused suite. Windows and Linux product builds
+succeeded, and the focused suite ran 55 tests on each platform with zero
+errors, zero failures and three ignored. A simulated synchronous reentrant
+callback during preview opening also verifies that nested opens, reset via
+`SetPeople`, and replacing the session are rejected, and that retry works
+after a failed open. This UI-thread guard does not establish safety for
+arbitrary callbacks, threading or configured main-form switching. Empty-tenant
+creation is also not implemented; see AW52-0005, AW52-0006 and AW52-0046.
+The preview can now explicitly close an active tenant: successful close
+resets the session and visible state, while a synthetic reset failure retains
+the current selection and identity. A close-and-reopen fixture case verifies
+subsequent activation. The focused preview suite ran 58 tests on both
+Windows and Linux, with zero errors/failures and three ignored on each. Linux used an authenticated
+private Xvfb and private `/tmp` in a user/mount namespace. This is not a
+full application test-suite run.
+The preview menu now reports open/close errors explicitly; a test override
+captures messages for missing and invalid candidates and an injected reset
+failure while checking cancellation and subsequent successful operations.
+The direct APIs continue to propagate errors. Both focused suites ran 58
+tests with zero errors/failures and three ignored, and both product builds
+passed. The actual modal error dialog was not automated.
+
+## Configured startup candidate
+
+The configured startup now creates its read-only person selection as part of
+candidate preparation, before assigning `DataModule2` or creating the main
+form. A synthetic test holds an existing readable module while an invalid
+person-schema candidate is rejected and freed, checks table bytes, then
+prepares a valid second candidate. The focused selection suite ran 56 tests
+on both platforms with no errors or failures and three ignored. The separate
+data-access suite ran 26 tests on Windows and 28 on Linux with no errors or
+failures; both product projects built. This does not test the native startup
+dialog, validate every MRG field, or implement an active main-form switch.
+
+## Main-form read-only view unbinding
+
+The configured form now has one operation to unbind its selection, details,
+children, text, address, siblings and partnerships read-only views. A
+synthetic lifecycle case binds these views to tenant A, unbinds them, frees A
+and rebinds to B; B's selection and number search remain usable, and fixture
+bytes and inventories are unchanged. The startup binding-error path uses the
+same operation. The Windows focused suite passed 58 tests; the lifecycle test
+and four related selection/navigation tests passed directly on Linux, and
+product builds succeeded on both. This does not unbind raw legacy controls,
+replace global interfaces, quiesce all callbacks, or enable switching the
+configured main form.
+
+The startup now calls a coordinated form binding operation rather than
+binding its seven views inline. Synthetic selection-open and partial-binding
+failures leave the tested read-only views unbound, and retry succeeds; the
+original exception propagates in the injected case. The focused suite ran
+58 tests on both platforms with zero errors/failures and three ignored, and
+both product builds passed.
+Cleanup failures, native warning-dialog behavior and restoration of a
+previously active main-form tenant were not tested.
+
+## Fresh cross-platform baseline and Delphi test transfer, 2026-12-25
+
+- Lazarus 4.8 / FPC 3.2.2: isolated `-B` builds of the authoritative product
+  and test projects succeeded with `--no-write-project`, separate unit
+  directories and session-local executables. Following the date-validation,
+  number-formatting, age-text and Roman-number ports, the Windows full FPCUnit
+  run passed 895 tests with no errors or failures and 17 ignored cases, including
+  unavailable optional Paradox fixtures. The Linux GTK2 test build also
+  succeeded with a copied Lazarus profile, private package registrations and
+  isolated outputs.
+- `Delphi_Ahnenwin\Tests\TestWochentag.pas` was compared with
+  `AhnWin52Tests\tst_AHW52_DateWeekdayAbbreviationTests.pas`. The existing
+  FPCUnit suite already checked all seven weekday labels and an invalid day.
+  The empty and invalid-month cases and the 1999/2000/2001 and leap-day
+  examples were transferred to that suite. The two Delphi date-view-model
+  and age-delegation cases are not covered by this transfer.
+- The focused weekday suite passed all five cases on both Windows and Linux,
+  without skips. The lone Linux full-suite failure reproduces in the isolated
+  `TTestAHW52MainFormResize` suite:
+  `TestSmallWorkAreaKeepsContentAndFont` (the full run reports
+  `The native window fits the work area vertically`; the isolated 12-case run
+  reports `The window is inside the work area`). The run used the current WSL
+  display, not the private Xvfb setup required by the Linux test guidance;
+  this failure is not attributed to the weekday change. No 5.1a tenant round
+  trip or write was tested.
+- `Delphi_Ahnenwin\Tests\TestDatum.pas` was compared assertion-by-assertion
+  with `AhnWin52Tests\tst_AHW52_GenealogyDateValidationTests.pas`. All nine
+  cases pass on Windows and Linux; the focused suites report 9 run, 0 errors
+  and 0 failures. The new pure model preserves the trimmed-empty check, raw
+  dotted input and original invalid-date message. It is not yet connected to
+  the main form/ViewModel, whose legacy `datcheck` remains commented
+  reconstruction.
+- `Delphi_Ahnenwin\Tests\TestZahl25.pas` was compared assertion-by-assertion
+  with `AhnWin52Tests\tst_AHW52_GenealogyNumberFormattingTests.pas`. All five
+  cases pass on Windows and Linux. The new pure model preserves the 25-
+  character right-aligned formatting under the configured decimal separator;
+  UI/product integration remains open.
+- The `AltersText` cases `TestAltersTextCa` and `TestAltersTextGenau` from
+  `Delphi_Ahnenwin\Tests\TestHelpers.pas` were ported to
+  `tst_AHW52_GenealogyAgeTextTests.pas`. Those and a baptism-date fallback
+  case pass on Windows and Linux. The age-text model remains unconnected to
+  the display ViewModel and product UI.
+- The `TestHelpers` six-character number cases map to the existing
+  `Unit3SixCharacterInteger` and `Unit3SixCharacterSpaceInteger` suites.
+  Added the exact Delphi expectations for `42` and `-12`; their focused
+  suites pass 4 and 3 tests respectively on Windows and Linux.
+- `TestHelpers.TestRoemischeZahl` was ported to
+  `tst_AHW52_GenealogyRomanNumberTests.pas`; both focused tests pass on
+  Windows and Linux. The port preserves the historical `49 -> IL` output and
+  leaves the previous result untouched for values outside 0..60. Windows
+  full FPCUnit now passes 895 tests; Linux runs 901 cases with no errors, one
+  unrelated work-area failure and 30 ignored. The helper is not yet wired
+  into an FPC product workflow.
 
 ## Current scope-change validation
 
@@ -79,7 +197,7 @@ parity.
 | Product project | The product project is `..\..\..\FPC\AHNWIN52.lpi`, entry `..\..\..\FPC\AHNWIN52.lpr`; `Source\AhnWin52\AHNWIN51.lpi` is not the documented product project. The Lazarus project lists five packages (DBParadox, Printer4Lazarus, CmpSQLTable, LCL, FCL) and eight project units. | **Latest builds passed on Windows and Linux.** The Linux build used a session-local `-FU` directory to avoid the stale shared `DBParadoxFileReader.ppu`; the artifact was left untouched. |
 | Current test project | `..\..\..\FPC\AhnWin52Tests.lpi`, runner `..\AhnWin52Tests\AhnWin52Tests.lpr`. The runner registers product FPCUnit suites including read-only search, DBParadox connection/SQL parser/write-buffer contracts and a GEDCOM-dialog cancellation suite. | **Current full-suite run:** Windows 767 tests, 0 errors, 0 failures, 14 ignored; Linux GTK2 772 tests, 0 errors, 0 failures, 26 ignored. The focused `TTestAHW52DataAccessInitialization` suite passed 13 Windows / 15 Linux tests, with no errors or failures. It includes the read-only marriage transaction guard, a synthetic encrypted `.MB` sidecar read through the data module and the LOC regression for persistent fields and a dynamic `SELECT Bland` projection using both `AsUnicodeString` and `AsString`. |
 | Build environment | Lazarus 4.8 and FPC 3.2.2 for x86_64 are installed on Windows and in WSL Ubuntu 26.04. The Linux GTK2 product build exited 0 after package links for DBParadox and CmpSQLTable were registered. The supplied HtmlViewer/FrameViewer09 checkout provides the required `HtmlView` unit. | The authoritative product rebuilt with isolated outputs on Windows and Linux after the memo-codepage changes and removal of the QR shim search path. The full test suite predates the focused encoding/LOC regressions; the focused data-module suite passed on both platforms afterward. Portable, variable-based build commands and package prerequisites are recorded in `Testing.md`. No Git root, remote or CI workflow was present in the inspected `Source` workspace, so no runner is proposed. The former five Linux PDF-export skips are now exercised by the portable fpPDF routes. A local `de_DE.UTF-8` locale was generated without system installation; language-aware source-title collation remains untested because its fixture was absent. |
-| Reporting engine boundary | The user requires LazReport and/or fpReport, without QuickReport in the new application. The authoritative `FPC\AHNWIN52.lpi` has no QuickReport package and no longer adds the legacy QuickReport shim search path. Isolated full rebuilds succeeded on Windows and Linux without compiling its shim units or `QRPrgres`. | Current-build evidence only: legacy QR-compatible source remains for references/tests; report migrations and fpReport integration must not be assumed complete. |
+| Reporting boundary | The user now specifies the QuickReport-free Delphi reporting implementation as reference and fpPDF for PDF output; LazReport is not a target dependency. The authoritative `FPC\AHNWIN52.lpi` has no QuickReport package and no longer adds the legacy QuickReport shim search path. | Historical builds excluded QuickReport shims; experimental LazReport paths still exist. Neither report migration nor removal of all LazReport dependencies is established. |
 | DBParadox component suite | The user-confirmed component has its own `Tests\DBParadoxTests.lpr`, covering connection, DML, family publication/locks/snapshots, readers, indexes, encoders, comparator registration, staged tables and SQL parsing. It was built from the supplied source with outputs isolated in the session workspace. | **Latest Windows and Linux x86_64 runs:** 160 tests, 0 errors, 0 failures, 5 optional-fixture skips on each. The new comparator registry is not connected to index operations and provides no legacy comparators. Synthetic coverage does not prove production-write conformance; see [AW52-0029](Tickets/AW52-0029.md). |
 
 ## Current application workflows

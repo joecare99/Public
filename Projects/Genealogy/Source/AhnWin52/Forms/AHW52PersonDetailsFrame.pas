@@ -178,6 +178,11 @@ begin
      ((ASource.DataSet = nil) or not ASource.DataSet.Active or
       ASource.AutoEdit or ASource.DataSet.CanModify) then
     raise EInvalidOperation.Create('Lesende Personenauswahl ist nicht verfügbar.');
+  if (ASource = nil) and (FParentModule <> nil) then
+  begin
+    FParentModule.RemoveFreeNotification(Self);
+    FParentModule := nil;
+  end;
   if FReadOnlyDetails = nil then
   begin
     for I := 0 to ControlCount - 1 do

@@ -13,6 +13,8 @@ type
     procedure TestGermanAbbreviationForEachWeekday;
     procedure TestInvalidDateReturnsEmpty;
     procedure TestParsingUsesRegionalShortDateFormat;
+    procedure TestDelphiReferenceCenturyAndLeapDates;
+    procedure TestDelphiReferenceEmptyAndInvalidMonth;
   end;
 
 implementation
@@ -65,6 +67,38 @@ begin
     DefaultFormatSettings.ShortDateFormat := 'mm/dd/yyyy';
     DefaultFormatSettings.DateSeparator := '/';
     AssertEquals('Mo', ResolveDateWeekdayAbbreviation('01/01/2024'));
+  finally
+    DefaultFormatSettings := originalSettings;
+  end;
+end;
+
+procedure TTestAHW52DateWeekdayAbbreviation.TestDelphiReferenceCenturyAndLeapDates;
+var
+  originalSettings: TFormatSettings;
+begin
+  originalSettings := DefaultFormatSettings;
+  try
+    DefaultFormatSettings.ShortDateFormat := 'dd.mm.yyyy';
+    DefaultFormatSettings.DateSeparator := '.';
+    AssertEquals('Fr', ResolveDateWeekdayAbbreviation('31.12.1999'));
+    AssertEquals('Sa', ResolveDateWeekdayAbbreviation('01.01.2000'));
+    AssertEquals('Di', ResolveDateWeekdayAbbreviation('29.02.2000'));
+    AssertEquals('Mo', ResolveDateWeekdayAbbreviation('01.01.2001'));
+  finally
+    DefaultFormatSettings := originalSettings;
+  end;
+end;
+
+procedure TTestAHW52DateWeekdayAbbreviation.TestDelphiReferenceEmptyAndInvalidMonth;
+var
+  originalSettings: TFormatSettings;
+begin
+  originalSettings := DefaultFormatSettings;
+  try
+    DefaultFormatSettings.ShortDateFormat := 'dd.mm.yyyy';
+    DefaultFormatSettings.DateSeparator := '.';
+    AssertEquals('', ResolveDateWeekdayAbbreviation(''));
+    AssertEquals('', ResolveDateWeekdayAbbreviation('01.13.2000'));
   finally
     DefaultFormatSettings := originalSettings;
   end;

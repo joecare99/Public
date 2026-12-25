@@ -10,9 +10,10 @@ procedure RunAhnWin52;
 implementation
 
 uses
-  Classes, SysUtils, DB, LazUTF8, Forms, frmAhnenWinMain, GenealogyDataModule,
+  Classes, SysUtils, LazUTF8, Forms, frmAhnenWinMain, GenealogyDataModule,
   GenealogyDataModuleAccess, AboutForm, frm_Splash, Dialogs,
-  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, AHW52CredentialSetupDialog,
+  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
+  AHW52CredentialSetupDialog,
   AHW52CredentialStore
   {$IFDEF UNIX}, clocale{$ENDIF};
 
@@ -25,6 +26,7 @@ begin
       raise EReadOnlyPersonSearch.Create(
         'Aufruf: AHNWIN52 --read-only [Mandantenverzeichnis]');
     Application.CreateForm(TReadOnlyPersonSearchForm, SearchForm);
+    SearchForm.SetTenantSession(CreateReadOnlyTenantSession);
     if FromCommandLine and (ParamCount = 2) then
       SearchForm.OpenTenantDirectory(ParamStr(2));
   except
@@ -42,7 +44,6 @@ procedure RunAhnWin52;
 var
   DataDirectory, StartupError: string;
   TenantOpenFailed: Boolean;
-  SelectionSource: TDataSource;
 begin
   Application.Scaled := True;
   RequireDerivedFormResource := True;
@@ -91,10 +92,10 @@ begin
     frmSplash.Show;
     frmSplash.Update;
     try
-      DataModule2 := TGenealogyDataModule.PrepareConfiguredTenant(
+      DataModule2 := TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
         Application, DataDirectory);
     except
-      on E: EFOpenError do
+      on E: Exception do
       begin
         if ParamCount <> 0 then
           raise;
@@ -131,21 +132,17 @@ begin
     Form1.RelationshipsFrame.BindReadOnlySelection(nil, nil);
     Form1.gridanp;
     try
-      SelectionSource := DataModule2.OpenConfiguredPersonSelection;
-      Form1.PersonSelectionFrame.BindReadOnlySelection(SelectionSource);
-      Form1.PersonDetailsFrame.BindReadOnlySelection(SelectionSource);
-      Form1.PersonEditFrame.BindReadOnlyChildren(SelectionSource, DataModule2);
-      Form1.PersonTextFrame.BindReadOnlySelection(SelectionSource, DataModule2);
-      Form1.AddressFrame.BindReadOnlySelection(SelectionSource, DataModule2);
-      Form1.PersonSelectionFrame.BindPersonNumberSearch(DataModule2);
-      Form1.PersonDetailsFrame.BindParentNavigation(DataModule2);
-      Form1.SiblingsFrame.BindReadOnlySelection(SelectionSource, DataModule2);
-      Form1.RelationshipsFrame.BindReadOnlySelection(SelectionSource, DataModule2);
-      Form1.PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
+      Form1.BindReadOnlyTenantViews(DataModule2);
     except
       on E: Exception do
+      begin
         MessageDlg('Die Personenauswahl konnte nicht geladen werden: ' +
-          E.Message, mtWarning, [mbOK], 0);
+          E.Message + LineEnding +
+          'Die Anwendung wird beendet, statt teilweise gebundene Ansichten ' +
+          'anzuzeigen.', mtError, [mbOK], 0);
+        ExitCode := 1;
+        Exit;
+      end;
     end;
     Application.Run;
   finally

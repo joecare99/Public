@@ -2155,6 +2155,19 @@ relevant output, test count, skipped count and evidence path.
 
 ## Test layers
 
+### Delphi test transfer and traceability
+
+Use [AW52-0045](Tickets/AW52-0045.md) to map every test under
+`Delphi_Ahnenwin\Tests` to an equivalent FPCUnit test, a case to port, or an
+explicit Delphi-only, platform-specific or unimplemented-feature status.
+Prefer existing equivalent FPCUnit assertions over duplicate tests. Preserve
+reference expectations when porting; investigate failures rather than
+removing expectations to match current 5.2 behavior. VCL/BDE golden tests
+remain separate reference evidence unless replaced by controlled, disposable
+LCL/DBParadox tests. Record current commands, platform, ignored cases and
+display prerequisites in the [evidence matrix](Evidence-Matrix.md); a build
+or synthetic test run alone does not prove 5.1a parity.
+
 1. **Unit/contract tests:** deterministic services, path resolution,
    tenant-switch lifecycle, encoding, mapping and provider-independent behavior.
 2. **Synthetic integration tests:** generated disposable full Paradox file

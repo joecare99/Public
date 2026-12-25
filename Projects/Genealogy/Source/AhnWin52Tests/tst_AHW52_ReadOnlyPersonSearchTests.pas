@@ -37,15 +37,23 @@ type
     procedure SourceMetadataRejectsCLocale;
     procedure InvalidTenantSwitchRetainsCurrentData;
     procedure InvalidUnicodePathSwitchRetainsCurrentData;
+    procedure InjectedTenantSessionPreservesStateOnFailure;
+    procedure SnapshotReferencesFollowTenantLifecycle;
+    procedure SnapshotSurvivesSessionResetAndDestruction;
+    procedure TenantSwitchRejectsReentrantChanges;
+    procedure TenantResetRejectsReentrantChanges;
+    procedure ClosingTenantPreservesStateOnResetFailure;
     procedure StartsWithoutTenantAndOpensSelectedDirectory;
     procedure SwitchingTenantsResetsAndPreservesTheRightState;
     procedure PreviewTabsExposeOnlyAvailableReadOnlyViews;
     procedure PreviewTabsFollowPersonSelectionAndReset;
+    procedure PreviewAddressTracksSelectionAndTenantSwitch;
     procedure PreviewSiblingsFrameUsesAndClearsSnapshot;
     procedure PreviewReadsRejectPendingJournalsAndWriterLocks;
     procedure PreviewFailedGuardRetainsPreviousTenant;
     procedure PersonSelectionLoadsFromReadOnlyDataModule;
     procedure ConfiguredMainSelectionUsesItsDataModule;
+    procedure ConfiguredCandidatePreparesSelectionBeforeActivation;
     procedure ConfiguredDelayedImageResultTracksSelectionLifetime;
     procedure ConfiguredMainSelectionShowsEmptyTable;
     procedure ConfiguredSeparateScanQueryKeepsCursorsIndependent;
@@ -74,7 +82,9 @@ uses
   DBParadoxMemo,
   IndexedLookupContract,
   PersonSearchLookupRequest,
-  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, GenealogyDataModule,
+  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
+  ReadOnlyPersonAddress,
+  GenealogyDataModule,
   frmAhnenWinMain;
 
 type
@@ -188,8 +198,38 @@ type
   public
     SelectedDirectory: string;
     SelectionAccepted: Boolean;
+    ErrorCount: Integer;
+    LastError: string;
   protected
     function SelectTenantDirectory(out Directory: string): Boolean; override;
+    procedure ShowTenantError(const MessageText: string); override;
+  end;
+
+  TFailingBindMainForm = class(TForm1)
+  public
+    FailBinding: Boolean;
+  protected
+    procedure DoBindReadOnlyTenantViews(ASource: TDataSource;
+      AModule: TGenealogyDataModule); override;
+  end;
+
+  TObservedPersonSnapshot = class(TReadOnlyPersonSearch)
+  public
+    DestructionCount: PInteger;
+    destructor Destroy; override;
+  end;
+
+  TFakeReadOnlyTenantSession = class(TInterfacedObject, IReadOnlyTenantSession)
+  public
+    FailOpen: Boolean;
+    FailReset: Boolean;
+    ReturnEmptySnapshot: Boolean;
+    SnapshotDestructions: PInteger;
+    ResetCount: Integer;
+    ReentrantForm: TReadOnlyPersonSearchForm;
+    OpenRejected, ResetRejected, ReplaceRejected, CloseRejected: Boolean;
+    function Open(const Directory: string): TReadOnlyTenantSnapshot;
+    procedure Reset;
   end;
 
   TSearchUI = class
@@ -515,6 +555,12 @@ begin
   Result := SelectionAccepted;
 end;
 
+procedure TSelectableSearchForm.ShowTenantError(const MessageText: string);
+begin
+  Inc(ErrorCount);
+  LastError := MessageText;
+end;
+
 procedure WriteSyntheticPreviewTable(const FileName: string;
   const BirthYear: RawByteString = '1980';
   const BirthMonth: RawByteString = '';
@@ -586,20 +632,30 @@ begin
   end;
 end;
 
-procedure WriteSyntheticAddressTable(const FileName: string; const Address: RawByteString);
+procedure WriteSyntheticAddressTable(const FileName: string;
+  const Address: RawByteString; IncludePreviewDates: Boolean = False;
+  const SortOrder: RawByteString = 'intl850');
 const
   HeaderSize = $800;
   BlockSize = $800;
-  RecordSize = 168;
-  FieldCount = 10;
-  FieldNames: array[0..9] of string =
-    ('Nummer', 'Name', 'Vornamen', 'Adr1', 'Adr2', 'PLZ', 'Ort', 'Adrzus', 'Tel', 'Ema');
-  Widths: array[0..9] of Byte = (4, 20, 20, 20, 20, 20, 20, 20, 4, 20);
+  FieldNames: array[0..15] of string =
+    ('Nummer', 'Name', 'Vornamen', 'Adr1', 'Adr2', 'PLZ', 'Ort', 'Adrzus',
+     'Tel', 'Ema', 'Gebjahr', 'Gebmonat', 'Gebtag', 'Taufjahr', 'Taufmonat',
+     'Tauftag');
+  Widths: array[0..15] of Byte =
+    (4, 20, 20, 20, 20, 20, 20, 20, 4, 20, 4, 2, 2, 4, 2, 2);
 var
   Data: TBytes;
   Stream: TFileStream;
-  I, Offset, P: Integer;
+  I, Offset, P, RecordSize, FieldCount: Integer;
 begin
+  RecordSize := 168;
+  FieldCount := 10;
+  if IncludePreviewDates then
+  begin
+    Inc(RecordSize, 16);
+    Inc(FieldCount, 6);
+  end;
   SetLength(Data, HeaderSize + BlockSize);
   Data[0] := RecordSize;
   Data[3] := HeaderSize shr 8;
@@ -623,7 +679,7 @@ begin
     Inc(Offset, Length(FieldNames[I]) + 1);
   end;
   Inc(Offset, FieldCount * SizeOf(Word));
-  Move('intl850', Data[Offset], 7);
+  Move(SortOrder[1], Data[Offset], Length(SortOrder));
   Data[HeaderSize + 4] := RecordSize;
   for I := 0 to 1 do
   begin
@@ -1204,10 +1260,111 @@ begin
   Result.BirthYear := BirthYear;
 end;
 
+procedure TFailingBindMainForm.DoBindReadOnlyTenantViews(ASource: TDataSource;
+  AModule: TGenealogyDataModule);
+begin
+  if FailBinding then
+  begin
+    PersonSelectionFrame.BindReadOnlySelection(ASource);
+    PersonDetailsFrame.BindReadOnlySelection(ASource);
+    PersonEditFrame.BindReadOnlyChildren(ASource, AModule);
+    raise EPreviewSyntheticFailure.Create('injected binding failure');
+  end;
+  inherited DoBindReadOnlyTenantViews(ASource, AModule);
+end;
+
+function TFakeReadOnlyTenantSession.Open(
+  const Directory: string): TReadOnlyTenantSnapshot;
+var
+  Form: TReadOnlyPersonSearchForm;
+  Observed: TObservedPersonSnapshot;
+begin
+  if ReentrantForm <> nil then
+  begin
+    Form := ReentrantForm;
+    ReentrantForm := nil;
+    try
+      Form.OpenTenantDirectory('nested');
+    except
+      on E: EReadOnlyPersonSearch do OpenRejected := True;
+    end;
+    try
+      Form.SetPeople([]);
+    except
+      on E: EReadOnlyPersonSearch do ResetRejected := True;
+    end;
+    try
+      Form.SetTenantSession(nil);
+    except
+      on E: EReadOnlyPersonSearch do ReplaceRejected := True;
+    end;
+    try
+      Form.CloseTenant;
+    except
+      on E: EReadOnlyPersonSearch do CloseRejected := True;
+    end;
+    ReentrantForm := Form;
+  end;
+  if FailOpen then
+    raise Exception.Create('candidate failed');
+  if ReturnEmptySnapshot then
+    Result.People := nil
+  else
+  begin
+    Observed := TObservedPersonSnapshot.Create(
+      [SamplePerson(42, 'Sitzung', 'Anna', '')]);
+    Observed.DestructionCount := SnapshotDestructions;
+    Result.People := Observed;
+  end;
+  Result.PartnershipsAvailable := False;
+  Result.SourceMetadataAvailable := False;
+end;
+
+destructor TObservedPersonSnapshot.Destroy;
+begin
+  if DestructionCount <> nil then Inc(DestructionCount^);
+  inherited Destroy;
+end;
+
+procedure TFakeReadOnlyTenantSession.Reset;
+var
+  Form: TReadOnlyPersonSearchForm;
+begin
+  Inc(ResetCount);
+  if ReentrantForm <> nil then
+  begin
+    Form := ReentrantForm;
+    ReentrantForm := nil;
+    try
+      Form.OpenTenantDirectory('nested');
+    except
+      on E: EReadOnlyPersonSearch do OpenRejected := True;
+    end;
+    try
+      Form.SetPeople([]);
+    except
+      on E: EReadOnlyPersonSearch do ResetRejected := True;
+    end;
+    try
+      Form.SetTenantSession(nil);
+    except
+      on E: EReadOnlyPersonSearch do ReplaceRejected := True;
+    end;
+    try
+      Form.CloseTenant;
+    except
+      on E: EReadOnlyPersonSearch do CloseRejected := True;
+    end;
+    ReentrantForm := Form;
+  end;
+  if FailReset then
+    raise Exception.Create('reset failed');
+end;
+
 constructor TSearchUI.Create;
 begin
   inherited Create;
-  Form := TReadOnlyPersonSearchForm.Create(nil);
+  Form := TSelectableSearchForm.Create(nil);
   Form.SetPeople([SamplePerson(20, 'Muster', 'Anna', '1950'),
     SamplePerson(10, 'Alpha', 'Anna', '1980'),
     SamplePerson(30, 'Muster', 'Anna', '1900'),
@@ -1232,6 +1389,378 @@ begin
   Surname.Text := AName;
   GivenNames.Text := AGivenNames;
   SearchButton.Click;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.InjectedTenantSessionPreservesStateOnFailure;
+var
+  UI: TSearchUI;
+  Fake: TFakeReadOnlyTenantSession;
+  Session: IReadOnlyTenantSession;
+  Failed: Boolean;
+begin
+  UI := TSearchUI.Create;
+  Fake := TFakeReadOnlyTenantSession.Create;
+  Session := Fake;
+  try
+    UI.Form.SetTenantSession(Session);
+    UI.Form.OpenTenantDirectory('synthetic-a');
+    UI.Search('42', '');
+    AssertTrue(Pos('Sitzung, Anna', UI.Detail.Text) > 0);
+    Failed := False;
+    try
+      UI.Form.SetTenantSession(nil);
+    except
+      on E: EReadOnlyPersonSearch do Failed := True;
+    end;
+    AssertTrue('An active tenant must not lose its session.', Failed);
+    Fake.FailOpen := True;
+    Failed := False;
+    try
+      UI.Form.OpenTenantDirectory('synthetic-b');
+    except
+      on E: EReadOnlyPersonSearch do Failed := True;
+    end;
+    AssertTrue(Failed);
+    AssertTrue(Pos('Sitzung, Anna', UI.Detail.Text) > 0);
+    AssertEquals('Mandant: ' + ExpandFileName('synthetic-a'),
+      (UI.Form.FindComponent('lblActiveTenant') as TLabel).Caption);
+    UI.Form.SetPeople([]);
+    AssertEquals(1, Fake.ResetCount);
+  finally
+    UI.Free;
+    Session := nil;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.SnapshotReferencesFollowTenantLifecycle;
+var
+  UI: TSearchUI;
+  Fake: TFakeReadOnlyTenantSession;
+  Session: IReadOnlyTenantSession;
+  Destroyed: Integer;
+  Failed: Boolean;
+begin
+  Destroyed := 0;
+  UI := TSearchUI.Create;
+  Fake := TFakeReadOnlyTenantSession.Create;
+  Fake.SnapshotDestructions := @Destroyed;
+  Session := Fake;
+  try
+    UI.Form.SetTenantSession(Session);
+    UI.Form.OpenTenantDirectory('synthetic-a');
+    UI.Search('42', '');
+    AssertEquals(0, Destroyed);
+    Fake.ReturnEmptySnapshot := True;
+    Failed := False;
+    try
+      UI.Form.OpenTenantDirectory('synthetic-b');
+    except
+      on E: EReadOnlyPersonSearch do Failed := True;
+    end;
+    AssertTrue('A missing snapshot must not replace the displayed selection.', Failed);
+    AssertEquals(0, Destroyed);
+    AssertTrue(Pos('Sitzung, Anna', UI.Detail.Text) > 0);
+    AssertEquals('Mandant: ' + ExpandFileName('synthetic-a'),
+      (UI.Form.FindComponent('lblActiveTenant') as TLabel).Caption);
+    UI.Search('42', '');
+    AssertTrue(Pos('Sitzung, Anna', UI.Detail.Text) > 0);
+    Fake.ReturnEmptySnapshot := False;
+    UI.Form.OpenTenantDirectory('synthetic-b');
+    AssertEquals(1, Destroyed);
+    UI.Search('42', '');
+    Fake.FailReset := True;
+    Failed := False;
+    try
+      UI.Form.CloseTenant;
+    except
+      on E: Exception do Failed := E.Message = 'reset failed';
+    end;
+    AssertTrue(Failed);
+    AssertEquals(1, Destroyed);
+    AssertTrue(Pos('Sitzung, Anna', UI.Detail.Text) > 0);
+    Fake.FailReset := False;
+    UI.Form.CloseTenant;
+    AssertEquals(2, Destroyed);
+    UI.Form.OpenTenantDirectory('synthetic-c');
+    UI.Form.SetPeople([]);
+    AssertEquals(3, Destroyed);
+  finally
+    UI.Free;
+    Session := nil;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.SnapshotSurvivesSessionResetAndDestruction;
+var
+  Id: TGUID;
+  Directory, TableFile: string;
+  Session: IReadOnlyTenantSession;
+  Snapshot: TReadOnlyTenantSnapshot;
+  Person: TSearchPerson;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-snapshot-lifetime-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  TableFile := IncludeTrailingPathDelimiter(Directory) + 'AWD.DB';
+  try
+    WriteSyntheticPreviewTable(TableFile);
+    Session := CreateReadOnlyTenantSession;
+    Snapshot := Session.Open(Directory);
+    Session.Reset;
+    Session := nil;
+    AssertTrue('The detached snapshot must outlive its tenant session.',
+      Snapshot.People.TryGetPerson(10, Person));
+    AssertEquals('Alpha', Person.Surname);
+    Snapshot.People := nil;
+    AssertFalse(FileExists(TableFile + '.dbparadox.lock'));
+  finally
+    Snapshot.People := nil;
+    Session := nil;
+    DeleteFile(TableFile);
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.TenantSwitchRejectsReentrantChanges;
+var
+  UI: TSearchUI;
+  Fake: TFakeReadOnlyTenantSession;
+  Session: IReadOnlyTenantSession;
+  Failed: Boolean;
+begin
+  UI := TSearchUI.Create;
+  Fake := TFakeReadOnlyTenantSession.Create;
+  Session := Fake;
+  try
+    UI.Form.SetTenantSession(Session);
+    Fake.ReentrantForm := UI.Form;
+    UI.Form.OpenTenantDirectory('synthetic-a');
+    AssertTrue(Fake.OpenRejected);
+    AssertTrue(Fake.ResetRejected);
+    AssertTrue(Fake.ReplaceRejected);
+    AssertTrue(Fake.CloseRejected);
+    AssertEquals(0, Fake.ResetCount);
+    UI.Search('42', '');
+    AssertTrue(Pos('Sitzung, Anna', UI.Detail.Text) > 0);
+
+    Fake.FailOpen := True;
+    Failed := False;
+    try
+      UI.Form.OpenTenantDirectory('synthetic-b');
+    except
+      on E: EReadOnlyPersonSearch do Failed := True;
+    end;
+    AssertTrue(Failed);
+    Fake.FailOpen := False;
+    Fake.ReentrantForm := nil;
+    UI.Form.OpenTenantDirectory('synthetic-c');
+    AssertEquals('Mandant: ' + ExpandFileName('synthetic-c'),
+      (UI.Form.FindComponent('lblActiveTenant') as TLabel).Caption);
+  finally
+    UI.Free;
+    Session := nil;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.TenantResetRejectsReentrantChanges;
+var
+  UI: TSearchUI;
+  Fake: TFakeReadOnlyTenantSession;
+  Session: IReadOnlyTenantSession;
+  Failed: Boolean;
+begin
+  UI := TSearchUI.Create;
+  Fake := TFakeReadOnlyTenantSession.Create;
+  Session := Fake;
+  try
+    UI.Form.SetTenantSession(Session);
+    UI.Form.OpenTenantDirectory('synthetic-a');
+    UI.Search('42', '');
+    Fake.ReentrantForm := UI.Form;
+    Fake.FailReset := True;
+    Failed := False;
+    try
+      UI.Form.SetPeople([SamplePerson(99, 'Neu', 'Berta', '')]);
+    except
+      on E: Exception do Failed := E.Message = 'reset failed';
+    end;
+    AssertTrue(Failed);
+    AssertTrue(Fake.OpenRejected);
+    AssertTrue(Fake.ResetRejected);
+    AssertTrue(Fake.ReplaceRejected);
+    AssertTrue(Fake.CloseRejected);
+    AssertTrue(Pos('Sitzung, Anna', UI.Detail.Text) > 0);
+    AssertEquals('Mandant: ' + ExpandFileName('synthetic-a'),
+      (UI.Form.FindComponent('lblActiveTenant') as TLabel).Caption);
+
+    Fake.FailReset := False;
+    Fake.ReentrantForm := nil;
+    UI.Form.SetPeople([SamplePerson(99, 'Neu', 'Berta', '')]);
+    UI.Search('99', '');
+    AssertTrue(Pos('Neu, Berta', UI.Detail.Text) > 0);
+    AssertEquals(2, Fake.ResetCount);
+    Fake.OpenRejected := False;
+    Fake.ResetRejected := False;
+    Fake.ReplaceRejected := False;
+    Fake.CloseRejected := False;
+    Fake.ReentrantForm := UI.Form;
+    UI.Form.SetPeople([]);
+    AssertTrue(Fake.OpenRejected);
+    AssertTrue(Fake.ResetRejected);
+    AssertTrue(Fake.ReplaceRejected);
+    AssertTrue(Fake.CloseRejected);
+    AssertEquals(3, Fake.ResetCount);
+  finally
+    UI.Free;
+    Session := nil;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ClosingTenantPreservesStateOnResetFailure;
+var
+  UI: TSearchUI;
+  Fake: TFakeReadOnlyTenantSession;
+  Session: IReadOnlyTenantSession;
+  CloseItem: TMenuItem;
+  Failed: Boolean;
+begin
+  UI := TSearchUI.Create;
+  Fake := TFakeReadOnlyTenantSession.Create;
+  Session := Fake;
+  try
+    UI.Form.SetTenantSession(Session);
+    CloseItem := UI.Form.Menu.FindComponent('miCloseTenant') as TMenuItem;
+    AssertNotNull(CloseItem);
+    AssertFalse(CloseItem.Enabled);
+    UI.Form.OpenTenantDirectory('synthetic-a');
+    UI.Search('42', '');
+    AssertTrue(CloseItem.Enabled);
+    Fake.ReentrantForm := UI.Form;
+    Fake.FailReset := True;
+    Failed := False;
+    try
+      UI.Form.CloseTenant;
+    except
+      on E: Exception do Failed := E.Message = 'reset failed';
+    end;
+    AssertTrue(Failed);
+    CloseItem.Click;
+    AssertEquals(1, TSelectableSearchForm(UI.Form).ErrorCount);
+    AssertTrue(Pos('nicht geschlossen',
+      TSelectableSearchForm(UI.Form).LastError) > 0);
+    AssertTrue(Pos('reset failed',
+      TSelectableSearchForm(UI.Form).LastError) > 0);
+    AssertTrue(Fake.CloseRejected);
+    AssertTrue(CloseItem.Enabled);
+    AssertTrue(UI.SearchButton.Enabled);
+    AssertTrue(Pos('Sitzung, Anna', UI.Detail.Text) > 0);
+    AssertEquals('Mandant: ' + ExpandFileName('synthetic-a'),
+      (UI.Form.FindComponent('lblActiveTenant') as TLabel).Caption);
+
+    Fake.FailReset := False;
+    Fake.ReentrantForm := nil;
+    CloseItem.Click;
+    AssertFalse(CloseItem.Enabled);
+    AssertFalse(UI.SearchButton.Enabled);
+    AssertFalse(UI.Surname.Enabled);
+    AssertEquals('', UI.Detail.Text);
+    AssertEquals(0, UI.Candidates.Count);
+    AssertEquals('Mandant: (keiner geöffnet)',
+      (UI.Form.FindComponent('lblActiveTenant') as TLabel).Caption);
+    UI.Form.OpenTenantDirectory('synthetic-b');
+    AssertTrue(CloseItem.Enabled);
+    UI.Search('42', '');
+    AssertTrue(Pos('Sitzung, Anna', UI.Detail.Text) > 0);
+  finally
+    UI.Free;
+    Session := nil;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredCandidatePreparesSelectionBeforeActivation;
+var
+  Id: TGUID;
+  Root, TenantA, TenantB: string;
+  Paths: array[0..3] of string;
+  Before: array[0..3] of TMemoryStream;
+  After: TMemoryStream;
+  Owner: TComponent;
+  Existing, Candidate: TGenealogyDataModule;
+  Source: TDataSource;
+  I: Integer;
+  Failed: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-configured-candidate-' + GUIDToString(Id);
+  TenantA := IncludeTrailingPathDelimiter(Root) + 'A';
+  TenantB := IncludeTrailingPathDelimiter(Root) + 'B';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(TenantA));
+  AssertTrue(CreateDir(TenantB));
+  Paths[0] := IncludeTrailingPathDelimiter(TenantA) + 'AWD.DB';
+  Paths[1] := IncludeTrailingPathDelimiter(TenantA) + 'MRG.DB';
+  Paths[2] := IncludeTrailingPathDelimiter(TenantB) + 'AWD.DB';
+  Paths[3] := IncludeTrailingPathDelimiter(TenantB) + 'MRG.DB';
+  WriteSyntheticSwitchTable(Paths[0], 'Adler', 'Anna', 'Anton');
+  WriteSyntheticMarriageTable(Paths[1]);
+  WriteSyntheticMarriageTable(Paths[2]);
+  WriteSyntheticMarriageTable(Paths[3]);
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Paths[I]);
+  end;
+  After := TMemoryStream.Create;
+  Owner := TComponent.Create(nil);
+  Existing := nil;
+  Candidate := nil;
+  try
+    Existing := TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
+      Owner, TenantA);
+    Source := Existing.OpenConfiguredPersonSelection;
+    AssertTrue(Existing.IsConfiguredPersonSelection(Source));
+    AssertEquals('Adler', Source.DataSet.FieldByName('Name').AsString);
+    Failed := False;
+    try
+      Candidate := TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
+        Owner, TenantB);
+    except
+      on E: Exception do Failed := True;
+    end;
+    AssertTrue('Invalid person schema must reject the candidate.', Failed);
+    AssertTrue(Candidate = nil);
+    AssertEquals(1, Owner.ComponentCount);
+    AssertTrue(Existing.IsConfiguredPersonSelection(Source));
+    AssertEquals('Adler', Source.DataSet.FieldByName('Name').AsString);
+    for I := Low(Paths) to High(Paths) do
+    begin
+      After.LoadFromFile(Paths[I]);
+      AssertEquals(Before[I].Size, After.Size);
+      AssertTrue(CompareMem(Before[I].Memory, After.Memory, After.Size));
+      AssertFalse(FileExists(Paths[I] + '.dbparadox.lock'));
+      AssertFalse(FileExists(Paths[I] + '.dbparadox-journal'));
+    end;
+    WriteSyntheticSwitchTable(Paths[2], 'Berg', 'Berta', 'Bruno');
+    Candidate := TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
+      Owner, TenantB);
+    AssertTrue(Candidate.IsConfiguredPersonSelection(
+      Candidate.OpenConfiguredPersonSelection));
+    AssertEquals('Berg', Candidate.OpenConfiguredPersonSelection.DataSet.
+      FieldByName('Name').AsString);
+    AssertEquals('Adler', Source.DataSet.FieldByName('Name').AsString);
+  finally
+    Candidate.Free;
+    Existing.Free;
+    Owner.Free;
+    After.Free;
+    for I := Low(Before) to High(Before) do Before[I].Free;
+    for I := Low(Paths) to High(Paths) do DeleteFile(Paths[I]);
+    RemoveDir(TenantA);
+    RemoveDir(TenantB);
+    RemoveDir(Root);
+  end;
 end;
 
 procedure TTestAHW52ReadOnlyPersonSearch.SingleHitShowsPerson;
@@ -1297,8 +1826,8 @@ procedure TTestAHW52ReadOnlyPersonSearch.PreviewTabsExposeOnlyAvailableReadOnlyV
 const
   Names: array[0..7] of string = ('Auswahl', 'Bearbeiten', 'Details',
     'Ehen u.a.', 'Geschwister', 'Text', 'Adresse', 'Bilder');
-  UnavailablePages: array[0..3] of string =
-    ('tabEdit', 'tabText', 'tabAddress', 'tabPictures');
+  UnavailablePages: array[0..2] of string =
+    ('tabEdit', 'tabText', 'tabPictures');
 var
   Form: TReadOnlyPersonSearchForm;
   Pages: TPageControl;
@@ -1357,6 +1886,10 @@ begin
     AssertTrue(Memo.ReadOnly);
     AssertEquals('', Memo.Text);
     Memo := Form.FindComponent('memSiblingDetails') as TMemo;
+    AssertNotNull(Memo);
+    AssertTrue(Memo.ReadOnly);
+    AssertEquals('', Memo.Text);
+    Memo := Form.FindComponent('memAddressDetails') as TMemo;
     AssertNotNull(Memo);
     AssertTrue(Memo.ReadOnly);
     AssertEquals('', Memo.Text);
@@ -1429,6 +1962,114 @@ begin
     AssertEquals('', Siblings.Text);
   finally
     UI.Free;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PreviewAddressTracksSelectionAndTenantSwitch;
+var
+  Id: TGUID;
+  Root: string;
+  Dirs, Files: array[0..2] of string;
+  Before: array[0..2] of TMemoryStream;
+  After: TMemoryStream;
+  UI: TSearchUI;
+  Address: TMemo;
+  MemoryData: TBufDataset;
+  Captured: TReadOnlyAddress;
+  Entry: TSearchRec;
+  I, Count: Integer;
+  Rejected: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-preview-address-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 2 do
+  begin
+    Dirs[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Dirs[I]));
+    Files[I] := IncludeTrailingPathDelimiter(Dirs[I]) + 'AWD.DB';
+    Before[I] := TMemoryStream.Create;
+  end;
+  After := TMemoryStream.Create;
+  UI := nil;
+  try
+    WriteSyntheticAddressTable(Files[0], 'Adresse A', True);
+    WriteSyntheticAddressTable(Files[1], 'Adresse B', True);
+    WriteSyntheticAddressTable(Files[2], 'Adresse C', True, 'DBWINUS0');
+    for I := 0 to 2 do Before[I].LoadFromFile(Files[I]);
+    UI := TSearchUI.Create;
+    Address := UI.Form.FindComponent('memAddressDetails') as TMemo;
+    AssertNotNull(Address);
+    UI.Form.OpenTenantDirectory(Dirs[0]);
+    UI.Search('10', '');
+    AssertTrue(Pos('Anschrift 1: Adresse A', Address.Text) > 0);
+    AssertTrue(Pos('Ort: Köln', Address.Text) > 0);
+    AssertTrue(Pos('Telefon: (Feldtyp nicht unterstützt)', Address.Text) > 0);
+    AssertTrue(Pos('Web-Adresse: (Feld nicht verfügbar)', Address.Text) > 0);
+    UI.Search('20', '');
+    AssertTrue(Pos('Anschrift 1: (nicht eingetragen)', Address.Text) > 0);
+    AssertEquals(0, Pos('Adresse A', Address.Text));
+    UI.Search('10', '');
+    UI.ResetButton.Click;
+    AssertEquals('', Address.Text);
+    UI.Search('10', '');
+    UI.Form.OpenTenantDirectory(Dirs[1]);
+    AssertEquals('', Address.Text);
+    UI.Search('10', '');
+    AssertTrue(Pos('Anschrift 1: Adresse B', Address.Text) > 0);
+    AssertEquals(0, Pos('Adresse A', Address.Text));
+    Rejected := False;
+    try
+      UI.Form.OpenTenantDirectory(Dirs[2]);
+    except
+      on E: EReadOnlyPersonSearch do Rejected := True;
+    end;
+    AssertTrue('The provider must retain its unverified encoding guard.', Rejected);
+    AssertTrue(Pos('Anschrift 1: Adresse B', Address.Text) > 0);
+    UI.Form.CloseTenant;
+    AssertEquals('', Address.Text);
+    FreeAndNil(UI);
+    MemoryData := TBufDataset.Create(nil);
+    try
+      TFieldDef.Create(MemoryData.FieldDefs, 'Ort', ftString, 20, False, 1, 1252);
+      MemoryData.CreateDataset;
+      MemoryData.Append;
+      MemoryData.FieldByName('Ort').AsString := 'Köln';
+      MemoryData.Post;
+      Captured := CaptureReadOnlyAddress(MemoryData);
+      AssertEquals(Ord(rasUnsupportedEncoding), Ord(Captured[3].State));
+      AssertEquals('', Captured[3].Value);
+    finally
+      MemoryData.Free;
+    end;
+    for I := 0 to 2 do
+    begin
+      After.Clear;
+      After.LoadFromFile(Files[I]);
+      AssertEquals(Before[I].Size, After.Size);
+      AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      Count := 0;
+      if FindFirst(IncludeTrailingPathDelimiter(Dirs[I]) + '*', faAnyFile, Entry) = 0 then
+      try
+        repeat
+          if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+        until FindNext(Entry) <> 0;
+      finally
+        FindClose(Entry);
+      end;
+      AssertEquals(1, Count);
+    end;
+  finally
+    UI.Free;
+    After.Free;
+    for I := 0 to 2 do
+    begin
+      Before[I].Free;
+      DeleteFile(Files[I]);
+      RemoveDir(Dirs[I]);
+    end;
+    RemoveDir(Root);
   end;
 end;
 
@@ -2440,12 +3081,11 @@ var
   Id: TGUID;
   Directory, TableFile: string;
   SearchForm: TSelectableSearchForm;
-  OpenItem: TMenuItem;
+  OpenItem, CloseItem: TMenuItem;
   SearchEdit: TEdit;
   SearchButton: TButton;
   TenantLabel: TLabel;
   Detail: TMemo;
-  Failed: Boolean;
 begin
   AssertEquals(0, CreateGUID(Id));
   Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
@@ -2461,6 +3101,9 @@ begin
       TenantLabel := SearchForm.FindComponent('lblActiveTenant') as TLabel;
       Detail := SearchForm.FindComponent('memDetail') as TMemo;
       OpenItem := SearchForm.Menu.Items.Items[0].Items[0];
+      CloseItem := SearchForm.Menu.FindComponent('miCloseTenant') as TMenuItem;
+      AssertNotNull(CloseItem);
+      AssertFalse(CloseItem.Enabled);
       AssertTrue(OpenItem.Enabled);
       AssertFalse(SearchEdit.Enabled);
       AssertFalse(SearchButton.Enabled);
@@ -2471,25 +3114,22 @@ begin
       SearchForm.SelectedDirectory := Directory;
       SearchForm.SelectionAccepted := False;
       OpenItem.Click;
+      AssertEquals(0, SearchForm.ErrorCount);
       AssertFalse(SearchButton.Enabled);
       AssertEquals('Mandant: (keiner geöffnet)', TenantLabel.Caption);
 
       SearchForm.SelectedDirectory :=
         IncludeTrailingPathDelimiter(Directory) + 'missing';
       SearchForm.SelectionAccepted := True;
-      Failed := False;
-      try
-        OpenItem.Click;
-      except
-        on E: EReadOnlyPersonSearch do
-          Failed := True;
-      end;
-      AssertTrue('The missing tenant must be rejected.', Failed);
+      OpenItem.Click;
+      AssertEquals(1, SearchForm.ErrorCount);
+      AssertTrue(Pos('nicht geöffnet', SearchForm.LastError) > 0);
       AssertFalse(SearchButton.Enabled);
       AssertEquals('Mandant: (keiner geöffnet)', TenantLabel.Caption);
 
       SearchForm.SelectedDirectory := Directory;
       OpenItem.Click;
+      AssertEquals(1, SearchForm.ErrorCount);
       AssertTrue(SearchEdit.Enabled);
       AssertTrue(SearchButton.Enabled);
       AssertEquals('Mandant: ' + ExpandFileName(Directory), TenantLabel.Caption);
@@ -2500,6 +3140,7 @@ begin
 
       SearchForm.SelectionAccepted := False;
       OpenItem.Click;
+      AssertEquals(1, SearchForm.ErrorCount);
       AssertEquals('Mandant: ' + ExpandFileName(Directory), TenantLabel.Caption);
       AssertTrue(Pos('Nr. 10', Detail.Text) = 1);
       AssertFalse(FileExists(TableFile + '.dbparadox.lock'));
@@ -2518,7 +3159,7 @@ var
   Id: TGUID;
   Root, TenantA, TenantB, InvalidTenant, TableA, TableB: string;
   SearchForm: TSelectableSearchForm;
-  OpenItem: TMenuItem;
+  OpenItem, CloseItem: TMenuItem;
   Surname, GivenNames: TEdit;
   SearchButton, OpenRelated, Back: TButton;
   TenantLabel: TLabel;
@@ -2526,7 +3167,6 @@ var
   Detail, TabDetail, TabPartnerships, TabSiblings: TMemo;
   Pages: TPageControl;
   BeforeA, BeforeB, After: TMemoryStream;
-  Failed: Boolean;
 
   procedure SearchGiven(const Prefix: string);
   begin
@@ -2611,6 +3251,7 @@ begin
     SearchForm := TSelectableSearchForm.Create(nil);
     try
       OpenItem := SearchForm.Menu.Items.Items[0].Items[0];
+      CloseItem := SearchForm.Menu.FindComponent('miCloseTenant') as TMenuItem;
       Surname := SearchForm.FindComponent('edtSurname') as TEdit;
       GivenNames := SearchForm.FindComponent('edtGivenNames') as TEdit;
       SearchButton := SearchForm.FindComponent('btnSearch') as TButton;
@@ -2644,6 +3285,7 @@ begin
       SearchForm.SelectionAccepted := False;
       SearchForm.SelectedDirectory := TenantB;
       OpenItem.Click;
+      AssertEquals(0, SearchForm.ErrorCount);
       AssertEquals('Mandant: ' + ExpandFileName(TenantA), TenantLabel.Caption);
       AssertEquals('Anna', GivenNames.Text);
       AssertEquals(1, Candidates.Count);
@@ -2654,13 +3296,9 @@ begin
 
       SearchForm.SelectionAccepted := True;
       SearchForm.SelectedDirectory := InvalidTenant;
-      Failed := False;
-      try
-        OpenItem.Click;
-      except
-        on E: EReadOnlyPersonSearch do Failed := True;
-      end;
-      AssertTrue('The candidate with an invalid MRG table must fail.', Failed);
+      OpenItem.Click;
+      AssertEquals(1, SearchForm.ErrorCount);
+      AssertTrue(Pos('nicht geöffnet', SearchForm.LastError) > 0);
       AssertEquals('Mandant: ' + ExpandFileName(TenantA), TenantLabel.Caption);
       AssertEquals('Anna', GivenNames.Text);
       AssertEquals(1, Candidates.Count);
@@ -2675,6 +3313,7 @@ begin
       Pages.ActivePageIndex := 2;
       SearchForm.SelectedDirectory := TenantB;
       OpenItem.Click;
+      AssertEquals(1, SearchForm.ErrorCount);
       AssertCleared(TenantB);
       AssertEquals(2, Pages.ActivePageIndex);
       SearchGiven('Anna');
@@ -2694,6 +3333,27 @@ begin
       AssertEquals(1, Candidates.Count);
       AssertTrue(Pos('Adler, Anna', Detail.Text) > 0);
       AssertFalse(Back.Enabled);
+      OpenFather;
+      CloseItem.Click;
+      AssertEquals('Mandant: (keiner geöffnet)', TenantLabel.Caption);
+      AssertEquals('', Surname.Text);
+      AssertEquals('', GivenNames.Text);
+      AssertEquals(0, Candidates.Count);
+      AssertEquals(0, Related.Count);
+      AssertEquals('', Detail.Text);
+      AssertEquals('', TabDetail.Text);
+      AssertEquals('', TabPartnerships.Text);
+      AssertEquals('', TabSiblings.Text);
+      AssertFalse(Back.Enabled);
+      AssertFalse(OpenRelated.Enabled);
+      AssertFalse(SearchButton.Enabled);
+      AssertFalse(CloseItem.Enabled);
+      SearchForm.SelectedDirectory := TenantB;
+      OpenItem.Click;
+      AssertCleared(TenantB);
+      AssertTrue(CloseItem.Enabled);
+      SearchGiven('Berta');
+      AssertTrue(Pos('Berg, Berta', Detail.Text) > 0);
     finally
       SearchForm.Free;
     end;
@@ -5025,7 +5685,8 @@ var
   Before: array[0..5] of TMemoryStream;
   After: TMemoryStream;
   ModuleA, ModuleB, BadModule: TGenealogyDataModule;
-  MainA, MainB: TForm1;
+  MainA: TFailingBindMainForm;
+  MainB: TForm1;
   SourceA: TDataSource;
   OriginalData: TDataSet;
   MemoryData: TBufDataset;
@@ -5073,7 +5734,7 @@ begin
   try
     Application.Initialize;
     ModuleA := TGenealogyDataModule.PrepareConfiguredTenant(nil, TenantA);
-    MainA := TForm1.Create(nil);
+    MainA := TFailingBindMainForm.Create(nil);
     SourceA := ModuleA.OpenConfiguredPersonSelection;
     MainA.PersonDetailsFrame.BindReadOnlySelection(nil);
     DetailsA := MainA.PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
@@ -5200,6 +5861,64 @@ begin
     AssertEquals('Müller', MainB.PersonSelectionFrame.DBGrid1.DataSource.DataSet.
       FieldByName('Name').AsString);
     AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
+    MainA.PersonSelectionFrame.BindPersonNumberSearch(ModuleA);
+    MainA.PersonDetailsFrame.BindParentNavigation(ModuleA);
+    MainA.PersonEditFrame.BindReadOnlyChildren(SourceA, ModuleA);
+    MainA.PersonTextFrame.BindReadOnlySelection(SourceA, ModuleA);
+    MainA.AddressFrame.BindReadOnlySelection(SourceA, ModuleA);
+    MainA.SiblingsFrame.BindReadOnlySelection(SourceA, ModuleA);
+    MainA.RelationshipsFrame.BindReadOnlySelection(SourceA, ModuleA);
+    (MainA.PersonSelectionFrame.FindComponent('PersonNumberEdit') as TEdit).Text := '20';
+    (MainA.PersonSelectionFrame.FindComponent('PersonSurnameEdit') as TEdit).Text := 'Alpha';
+    MainA.UnbindReadOnlyTenantViews;
+    AssertNull(MainA.PersonSelectionFrame.DBGrid1.DataSource);
+    AssertFalse(MainA.PersonSelectionFrame.DBGrid1.Enabled);
+    AssertFalse((MainA.PersonSelectionFrame.FindComponent('PersonNumberEdit') as TEdit).Enabled);
+    AssertFalse((MainA.PersonSelectionFrame.FindComponent('FindPersonNumberButton') as TButton).Enabled);
+    AssertEquals('', (MainA.PersonSelectionFrame.FindComponent('PersonNumberEdit') as TEdit).Text);
+    AssertEquals('', (MainA.PersonSelectionFrame.FindComponent('PersonSurnameEdit') as TEdit).Text);
+    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
+    AssertTrue(Pos('Personenauswahl nicht verfügbar.',
+      (MainA.PersonEditFrame.FindComponent('ReadOnlyPersonContext') as TMemo).Text) > 0);
+    AssertEquals('Personentext nicht verfügbar.',
+      (MainA.PersonTextFrame.FindComponent('ReadOnlyPersonTextStatus') as TLabel).Caption);
+    AssertEquals('Personenadresse nicht verfügbar.',
+      (MainA.AddressFrame.FindComponent('ReadOnlyPersonAddress') as TMemo).Text);
+    AssertEquals('Personenauswahl nicht verfügbar.',
+      (MainA.SiblingsFrame.FindComponent('ReadOnlySiblingStatus') as TLabel).Caption);
+    AssertEquals('Personenauswahl nicht verfügbar.',
+      (MainA.RelationshipsFrame.FindComponent('ReadOnlyPartnershipStatus') as TLabel).Caption);
+    AssertTrue(SourceA.DataSet.Active);
+    Failed := False;
+    try
+      MainA.BindReadOnlyTenantViews(BadModule);
+    except
+      on E: Exception do Failed := True;
+    end;
+    AssertTrue('An invalid selection must be rejected before binding.', Failed);
+    AssertNull(MainA.PersonSelectionFrame.DBGrid1.DataSource);
+    AssertFalse(MainA.PersonSelectionFrame.DBGrid1.Enabled);
+    AssertTrue(SourceA.DataSet.Active);
+    MainA.FailBinding := True;
+    Failed := False;
+    try
+      MainA.BindReadOnlyTenantViews(ModuleA);
+    except
+      on E: EPreviewSyntheticFailure do
+        Failed := E.Message = 'injected binding failure';
+    end;
+    AssertTrue('A partial binding failure must propagate.', Failed);
+    AssertNull(MainA.PersonSelectionFrame.DBGrid1.DataSource);
+    AssertFalse(MainA.PersonSelectionFrame.DBGrid1.Enabled);
+    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
+    AssertTrue(Pos('Personenauswahl nicht verfügbar.',
+      (MainA.PersonEditFrame.FindComponent('ReadOnlyPersonContext') as TMemo).Text) > 0);
+    AssertTrue(SourceA.DataSet.Active);
+    MainA.FailBinding := False;
+    MainA.BindReadOnlyTenantViews(ModuleA);
+    AssertTrue(MainA.PersonSelectionFrame.DBGrid1.Enabled);
+    AssertTrue((MainA.PersonSelectionFrame.FindComponent('FindPersonNumberButton') as TButton).Enabled);
+    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
     ModuleA.CloseDataAccess;
     AssertNull(MainA.PersonSelectionFrame.DBGrid1.DataSource);
     AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
@@ -5207,6 +5926,14 @@ begin
     AssertTrue(Pos('Name: Müller', DetailsB.Text) > 0);
     AssertEquals('Müller', MainB.PersonSelectionFrame.DBGrid1.DataSource.DataSet.
       FieldByName('Name').AsString);
+    MainA.UnbindReadOnlyTenantViews;
+    FreeAndNil(ModuleA);
+    MainA.BindReadOnlyTenantViews(ModuleB);
+    AssertTrue(Pos('Name: Müller', DetailsA.Text) > 0);
+    (MainA.PersonSelectionFrame.FindComponent('PersonNumberEdit') as TEdit).Text := '10';
+    (MainA.PersonSelectionFrame.FindComponent('FindPersonNumberButton') as TButton).Click;
+    AssertEquals('Person ausgewählt.',
+      (MainA.PersonSelectionFrame.FindComponent('PersonNumberStatus') as TLabel).Caption);
     FreeAndNil(MainB);
     AssertTrue(ModuleB.OpenConfiguredPersonSelection.DataSet.Active);
   finally

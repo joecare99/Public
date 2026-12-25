@@ -9,12 +9,11 @@ files; update this index when state changes.
 P2 core writes/interoperability, P3 expansion.
 
 Current blockers and the proposed sequence for resolving them are in the
-[roadmap](Roadmap.md#blocker-resolution-sequence).
-The user's first-release scope includes editing, verified backup/restore and
-GEDCOM 5.5.1 import/export as well as read-only navigation; a read-only build
-alone is an intermediate milestone. Reports are included incrementally only
-when individually verified. All operation-specific safety gates remain in
-force.
+[roadmap](Roadmap.md#blocker-resolution-sequence). The first final release
+targets the full 5.1a feature set and native round trips, including empty
+tenant creation, editing, verified backup/restore, GEDCOM and reporting.
+Incomplete builds are intermediate milestones; operation-specific safety
+gates remain in force.
 
 ## E01 — Baseline, evidence and delivery foundation
 
@@ -25,6 +24,7 @@ blocked or unknown.
 
 - [AW52-0001 — Create DevOps plan and ticket foundation](Tickets/AW52-0001.md)
 - [AW52-0002 — Baseline and traceability inventory](Tickets/AW52-0002.md)
+- [AW52-0045 — Port Delphi behavioral tests to FPCUnit](Tickets/AW52-0045.md)
 - Evidence: [baseline and traceability matrix](Evidence-Matrix.md).
 
 ### F01.02 — Reproducible quality gates
@@ -33,10 +33,14 @@ keep synthetic, provider integration, reference-comparison and UI tests
 distinct.
 
 - [AW52-0003 — Reproducible Windows/Linux gates](Tickets/AW52-0003.md)
-  - Current state: latest full suites passed (767 tests/14 ignored Windows;
-    772 tests/26 ignored Linux).
-    Portable PDF output is verified in AW52-0025; fixture-dependent provider
-    behaviors and other release gates remain open. See the [evidence matrix](Evidence-Matrix.md).
+  - Current state: latest fresh Windows full suite passed (876 tests/17
+    ignored); the Linux full suite ran 882 (30 ignored) with one reproducible
+    MainFormResize work-area failure on the current WSL display. The focused
+    transferred weekday suite passes on both platforms. See the evidence matrix.
+    Existing portable PDF paths are verified in AW52-0025, but do not
+    establish report parity for the selected fpPDF target. Fixture-dependent
+    provider behaviors and other release gates remain open. See the
+    [evidence matrix](Evidence-Matrix.md).
 - [AW52-0027 — Characterize source-title matching](Tickets/AW52-0027.md)
   - In review: synthetic exact-title and duplicate tests pass on Windows and
     Linux; the Linux C-locale guard checks the active locale. Legacy
@@ -82,6 +86,9 @@ Provide explicit tenant selection, safe switching and visible tenant identity.
 - [AW52-0021 — Verify isolated preview tenant switches](Tickets/AW52-0021.md)
   - In review: Windows/Linux synthetic A→B→A, cancellation, late failure,
     search/history isolation and unchanged tenant files are covered.
+- [AW52-0046 — Create a compatible empty tenant](Tickets/AW52-0046.md)
+  - Blocked: the complete empty 5.1a schema and provider creation/index
+    compatibility have not been established.
 
 ### F02.02 — Storage boundary
 Separate tenant session and provider behavior enough for verified workflows;
@@ -120,6 +127,7 @@ legacy data constraints visible.
     work and lifecycle handling remain to be implemented and tested. No tenant
     writes are in scope.
 
+
 ### F03.02 — Editing and relationships
 Implement bounded CRUD only after provider/recovery gates and explicit
 relationship semantics pass.
@@ -128,9 +136,10 @@ relationship semantics pass.
 
 ### F03.03 — Additional reference features
 Convert verified Delphi workflows into prioritized feature tickets; do not
-equate a compiled form with delivered behavior. Reporting must use LazReport
-and/or fpReport, not QuickReport; migrate and verify each workflow before
-enabling it in the product. Legacy shims remain reference/test material.
+equate a compiled form with delivered behavior. Port the QuickReport-free
+Delphi reporting design using fpPDF for PDF; LazReport is not a target
+dependency. Migrate and verify each workflow before enabling it in the
+product. Existing shims and experimental paths remain reference material.
 
 - [AW52-0040 — Route tenant lifecycle and tab data through the data module](Tickets/AW52-0040.md)
   - P0, In Progress: the configured main window's Auswahl grid now displays

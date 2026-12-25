@@ -25,6 +25,7 @@ procedure TTestAHW52Unit3SixCharacterInteger.TestPadsNonnegativeValuesToSixChara
 begin
   AssertEquals('000000', FormatUnit3SixCharacterInteger(0));
   AssertEquals('000001', FormatUnit3SixCharacterInteger(1));
+  AssertEquals('000042', FormatUnit3SixCharacterInteger(42));
   AssertEquals('012345', FormatUnit3SixCharacterInteger(12345));
   AssertEquals('123456', FormatUnit3SixCharacterInteger(123456));
 end;

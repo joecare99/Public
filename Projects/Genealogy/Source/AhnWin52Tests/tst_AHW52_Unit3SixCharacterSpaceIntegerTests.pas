@@ -36,6 +36,7 @@ end;
 procedure TTestAHW52Unit3SixCharacterSpaceInteger.TestPreservesLegacyNegativeValuePlacement;
 begin
   AssertEquals('    -1', FormatUnit3SixCharacterSpaceInteger(-1));
+  AssertEquals('   -12', FormatUnit3SixCharacterSpaceInteger(-12));
   AssertEquals('-12345', FormatUnit3SixCharacterSpaceInteger(-12345));
 end;
 

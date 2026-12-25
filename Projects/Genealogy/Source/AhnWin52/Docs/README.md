@@ -10,7 +10,7 @@ results have been freshly verified.
 - Target Lazarus/Free Pascal on Windows and Linux.
 - Keep the installation directory usable without write permission.
 - Open or switch tenant directories through the application; one tenant is
-  active at a time.
+  active at a time; create a new empty 5.1a-compatible tenant.
 - Start with safe tenant opening, person search and family navigation, then
   establish preservation, backup/restore, editing and GEDCOM 5.5.1 workflows.
 - Use the user's Paradox SQL driver where its capabilities are proven. Keep a
@@ -20,8 +20,15 @@ results have been freshly verified.
   import is intended to support both a new tenant and a confirmed merge into
   the active tenant.
 
-This is incremental migration, not a promise of immediate full Delphi feature
-parity. GEDCOM 7 and lower-priority legacy functionality remain future scope.
+The first final release targets as complete a 5.1a feature match as possible,
+including native tenant-file round trips, and a closely matching appearance.
+Read-only and other incomplete milestones are explicitly intermediate. GEDCOM
+7 remains a separate future assessment.
+
+Migrate incrementally to full MVVM and interface-based dependency injection.
+Reuse or port the Delphi reference tests wherever feasible, recording equivalent
+coverage and exceptions. Follow the QuickReport-free Delphi reporting design
+with fpPDF; LazReport is not a target dependency.
 
 ## Start here
 
@@ -34,6 +41,8 @@ parity. GEDCOM 7 and lower-priority legacy functionality remain future scope.
    [Agent Protocol](Agent-Protocol.md).
 6. Check [Evidence Matrix](Evidence-Matrix.md) for the latest bounded code,
    dependency and Windows build/test inventory.
+7. Follow [AW52-0045](Tickets/AW52-0045.md) for porting the Delphi behavioral
+   tests and recording cases that remain platform- or feature-specific.
 
 ## Reference precedence
 
