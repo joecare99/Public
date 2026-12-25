@@ -33,6 +33,14 @@ a claim that the target architecture is already implemented.
   directory-validation fallback. The variable is a directory, not a password;
   its value is read as UTF-8.
   `--read-only [directory]` continues to force the separate preview.
+- Configured startup prepares an `IConfiguredTenantSession` and the main
+  form binds its seven read-only views and visible tenant identity through
+  that boundary. The session borrows the application-owned module and checks
+  its selection and read-only connection; the indicator also reacts to
+  selection activation and teardown. Switch and creation entries are
+  disabled. Global legacy adapters and direct form bindings remain, so this
+  is not full MVVM, module ownership by the interface, or a safe main-form
+  tenant switch; see [AW52-0040](Tickets/AW52-0040.md).
 - `..\AhnWin52\Services\ReadOnlyPersonSearch.pas` implements the in-memory
   search/family lookup and maps SQLDB datasets supplied by the DataModule into
   the preview snapshot. Direct-reader helpers remain for compatibility tests,

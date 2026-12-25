@@ -149,6 +149,11 @@ begin
   OpenTenantItem.Caption := 'Mandant öffnen/wechseln...';
   OpenTenantItem.OnClick := @SelectTenant;
   FileMenu.Add(OpenTenantItem);
+  OpenTenantItem := TMenuItem.Create(MainMenu);
+  OpenTenantItem.Name := 'miCreateTenant';
+  OpenTenantItem.Caption := 'Mandant erstellen (noch nicht verfügbar)';
+  OpenTenantItem.Enabled := False;
+  FileMenu.Add(OpenTenantItem);
   FCloseTenantItem := TMenuItem.Create(MainMenu);
   FCloseTenantItem.Name := 'miCloseTenant';
   FCloseTenantItem.Caption := 'Mandant schließen';

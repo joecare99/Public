@@ -10,11 +10,18 @@ uses
   AHW52PersonDetailsFrame, AHW52RelationshipsFrame, AHW52SiblingsFrame,
   AHW52PersonTextFrame, AHW52RelatedPersonSelectionFrame, AHW52AddressFrame,
   AHW52PicturesFrame, GregorianCalendar, FrenchRepublicanCalendarForm,
-  CalendarMenuController, GenealogyDataModule;
+  CalendarMenuController, GenealogyDataModule, ConfiguredTenantSession;
 
 type
   TClientDataSet= TBufDataset;
   TQuery = TSQLQuery;
+
+  TConfiguredTenantLink = class(TDataLink)
+  public
+    OnActiveChange: TNotifyEvent;
+  protected
+    procedure ActiveChanged; override;
+  end;
 
   { TForm1 }
 
@@ -467,9 +474,7 @@ type
     function Proc_005FBFD8(const FileName: string): string;
     function Proc_005D3AB8(Value: Extended): string;
   protected
-    {$IFDEF LCLGTK2}
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
-    {$ENDIF}
     function ScreenFitWorkArea: TRect; virtual;
     procedure DoBindReadOnlyTenantViews(ASource: TDataSource;
       AModule: TGenealogyDataModule); virtual;
@@ -498,6 +503,12 @@ type
     FScreenFitActive: Boolean;
     FScreenFitPending: Boolean;
     FScreenFitShown: Boolean;
+    FTenantModule: TGenealogyDataModule;
+    FTenantSource: TDataSource;
+    FTenantSession: IConfiguredTenantSession;
+    FTenantLink: TConfiguredTenantLink;
+    FTenantIndicator: TLabel;
+    FTenantSwitchItem, FTenantCreateItem: TMenuItem;
     {$IFDEF LCLGTK2}
     FDeferredMainMenu: TMainMenu;
     {$ENDIF}
@@ -506,8 +517,10 @@ type
     function BuildCalendarMenuActions: TCalendarMenuActions;
     procedure HandlePersonEditHostAction(Sender: TObject;
       HostAction: TPersonEditTabHostAction);
+    procedure TenantSourceChanged(Sender: TObject);
   public
     destructor Destroy; override;
+    procedure BindConfiguredTenant(const Session: IConfiguredTenantSession);
     procedure BindReadOnlyTenantViews(AModule: TGenealogyDataModule);
     procedure UnbindReadOnlyTenantViews;
   end ;
@@ -913,20 +926,48 @@ end;
 {$R *.DFM}
 {$ENDIF}
 
+procedure TConfiguredTenantLink.ActiveChanged;
+begin
+  inherited ActiveChanged;
+  if Assigned(OnActiveChange) then OnActiveChange(Self);
+end;
+
 destructor TForm1.Destroy;
 begin
   Application.RemoveAsyncCalls(Self);
+  FreeAndNil(FTenantLink);
+  FTenantSession := nil;
+  if FTenantModule <> nil then FTenantModule.RemoveFreeNotification(Self);
+  if FTenantSource <> nil then FTenantSource.RemoveFreeNotification(Self);
   inherited Destroy;
 end;
 
-{$IFDEF LCLGTK2}
 procedure TForm1.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FTenantModule) then
+  begin
+    FTenantModule := nil;
+    if FTenantIndicator <> nil then
+    begin
+      FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
+      FTenantIndicator.Hint := '';
+    end;
+  end;
+  if (Operation = opRemove) and (AComponent = FTenantSource) then
+  begin
+    FTenantSource := nil;
+    if FTenantIndicator <> nil then
+    begin
+      FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
+      FTenantIndicator.Hint := '';
+    end;
+  end;
+  {$IFDEF LCLGTK2}
   if (Operation = opRemove) and (AComponent = FDeferredMainMenu) then
     FDeferredMainMenu := nil;
+  {$ENDIF}
 end;
-{$ENDIF}
 
 function TForm1.ScreenFitWorkArea: TRect;
 begin
@@ -2597,10 +2638,89 @@ begin
   PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
 end;
 
+procedure TForm1.TenantSourceChanged(Sender: TObject);
+var
+  Directory: string;
+begin
+  if FTenantIndicator = nil then Exit;
+  Directory := '';
+  if (FTenantLink <> nil) and FTenantLink.Active and
+    (FTenantSession <> nil) and
+    (FTenantSession.ActiveModule = FTenantModule) and
+    (FTenantModule <> nil) then
+    Directory := FTenantSession.ActiveDirectory;
+  if Directory = '' then
+  begin
+    FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
+    FTenantIndicator.Hint := '';
+  end
+  else
+  begin
+    FTenantIndicator.Caption := 'Mandant: ' + Directory + ' (nur Lesen)';
+    FTenantIndicator.Hint := Directory;
+  end;
+end;
+
+procedure TForm1.BindConfiguredTenant(const Session: IConfiguredTenantSession);
+var
+  Module: TGenealogyDataModule;
+  Directory: string;
+begin
+  if Session = nil then
+    raise EArgumentNilException.Create('Session');
+  Module := Session.ActiveModule;
+  Directory := Session.ActiveDirectory;
+  if (Module = nil) or (Directory = '') then
+    raise EInvalidOperation.Create('Kein konfigurierter Mandant verfügbar.');
+  if (FTenantModule <> nil) and (FTenantModule <> Module) then
+    raise EInvalidOperation.Create(
+      'Der Wechsel im Hauptfenster ist noch nicht verfügbar.');
+  BindReadOnlyTenantViews(Module);
+  if FTenantIndicator = nil then
+  begin
+    FTenantIndicator := TLabel.Create(Self);
+    FTenantIndicator.Name := 'ConfiguredTenantIndicator';
+    FTenantIndicator.Parent := Self;
+    FTenantIndicator.Align := alTop;
+    FTenantIndicator.AutoSize := False;
+    FTenantIndicator.Height := Scale96ToFont(24);
+    FTenantIndicator.Layout := tlCenter;
+    FTenantIndicator.ShowHint := True;
+    FTenantIndicator.BringToFront;
+    FTenantSwitchItem := TMenuItem.Create(Self);
+    FTenantSwitchItem.Name := 'ConfiguredTenantSwitch';
+    FTenantSwitchItem.Caption := 'Mandant öffnen/wechseln (noch nicht verfügbar)';
+    FTenantSwitchItem.Enabled := False;
+    Datei1.Insert(0, FTenantSwitchItem);
+    FTenantCreateItem := TMenuItem.Create(Self);
+    FTenantCreateItem.Name := 'ConfiguredTenantCreate';
+    FTenantCreateItem.Caption := 'Mandant erstellen (noch nicht verfügbar)';
+    FTenantCreateItem.Enabled := False;
+    Datei1.Insert(1, FTenantCreateItem);
+  end;
+  if FTenantModule <> nil then FTenantModule.RemoveFreeNotification(Self);
+  if FTenantSource <> nil then FTenantSource.RemoveFreeNotification(Self);
+  FTenantModule := Module;
+  FTenantModule.FreeNotification(Self);
+  FTenantSource := PersonSelectionFrame.DBGrid1.DataSource;
+  FTenantSource.FreeNotification(Self);
+  FTenantSession := Session;
+  if FTenantLink = nil then
+  begin
+    FTenantLink := TConfiguredTenantLink.Create;
+    FTenantLink.OnActiveChange := @TenantSourceChanged;
+  end;
+  FTenantLink.DataSource := FTenantSource;
+  TenantSourceChanged(Self);
+end;
+
 procedure TForm1.BindReadOnlyTenantViews(AModule: TGenealogyDataModule);
 var
   Source: TDataSource;
 begin
+  if (FTenantModule <> nil) and (FTenantModule <> AModule) then
+    raise EInvalidOperation.Create(
+      'Der Wechsel im Hauptfenster ist noch nicht verfügbar.');
   try
     if AModule = nil then
       raise EArgumentNilException.Create('AModule');
@@ -2614,6 +2734,17 @@ end;
 
 procedure TForm1.UnbindReadOnlyTenantViews;
 begin
+  if FTenantModule <> nil then FTenantModule.RemoveFreeNotification(Self);
+  if FTenantSource <> nil then FTenantSource.RemoveFreeNotification(Self);
+  FTenantModule := nil;
+  FTenantSource := nil;
+  if FTenantLink <> nil then FTenantLink.DataSource := nil;
+  FTenantSession := nil;
+  if FTenantIndicator <> nil then
+  begin
+    FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
+    FTenantIndicator.Hint := '';
+  end;
   PersonSelectionFrame.UnbindReadOnlySelection;
   PersonDetailsFrame.BindReadOnlySelection(nil);
   PersonEditFrame.BindReadOnlyChildren(nil, nil);

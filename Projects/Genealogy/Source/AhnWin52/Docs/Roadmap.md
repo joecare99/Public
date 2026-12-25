@@ -64,6 +64,12 @@ working directories, Unicode/spaced paths, permission failures and switching.
 Keep existing `--read-only` behavior compatible unless a tested migration is
 approved.
 
+Configured startup now has a session-backed identity and coordinated
+read-only view binding, with switch and creation actions visibly disabled.
+This is an intermediate boundary, not the full lifecycle: direct legacy
+consumers still prevent safe main-window switching, while empty creation
+still lacks the schema and interoperability evidence in AW52-0046.
+
 For legacy read-only memo text, the user accepts CP850 as a transitional
 compatibility policy because its character repertoire is closer to
 Windows-1252 than CP437. Conversion stays at the provider/SQLDB boundary;

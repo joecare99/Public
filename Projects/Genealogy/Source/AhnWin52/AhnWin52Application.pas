@@ -13,6 +13,7 @@ uses
   Classes, SysUtils, LazUTF8, Forms, frmAhnenWinMain, GenealogyDataModule,
   GenealogyDataModuleAccess, AboutForm, frm_Splash, Dialogs,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
+  ConfiguredTenantSession,
   AHW52CredentialSetupDialog,
   AHW52CredentialStore
   {$IFDEF UNIX}, clocale{$ENDIF};
@@ -44,6 +45,7 @@ procedure RunAhnWin52;
 var
   DataDirectory, StartupError: string;
   TenantOpenFailed: Boolean;
+  ConfiguredSession: IConfiguredTenantSession;
 begin
   Application.Scaled := True;
   RequireDerivedFormResource := True;
@@ -92,8 +94,9 @@ begin
     frmSplash.Show;
     frmSplash.Update;
     try
-      DataModule2 := TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
-        Application, DataDirectory);
+      ConfiguredSession := PrepareConfiguredTenantSession(Application,
+        DataDirectory);
+      DataModule2 := ConfiguredSession.ActiveModule;
     except
       on E: Exception do
       begin
@@ -132,7 +135,7 @@ begin
     Form1.RelationshipsFrame.BindReadOnlySelection(nil, nil);
     Form1.gridanp;
     try
-      Form1.BindReadOnlyTenantViews(DataModule2);
+      Form1.BindConfiguredTenant(ConfiguredSession);
     except
       on E: Exception do
       begin

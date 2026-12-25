@@ -75,6 +75,7 @@ type
     procedure PersonSelectionUsesProviderCodePageMapping;
     procedure SessionRejectsActiveModuleAsCandidate;
     procedure SessionActivationRejectsWritableCandidate;
+    procedure ConfiguredSessionOwnsStartupIdentity;
   end;
 
 implementation
@@ -86,6 +87,7 @@ uses
   IndexedLookupContract,
   PersonSearchLookupRequest,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
+  ConfiguredTenantSession,
   ReadOnlyPersonAddress,
   GenealogyDataModule,
   frmAhnenWinMain;
@@ -3200,7 +3202,7 @@ var
   Id: TGUID;
   Directory, TableFile: string;
   SearchForm: TSelectableSearchForm;
-  OpenItem, CloseItem: TMenuItem;
+  OpenItem, CloseItem, CreateItem: TMenuItem;
   SearchEdit: TEdit;
   SearchButton: TButton;
   TenantLabel: TLabel;
@@ -3221,7 +3223,10 @@ begin
       Detail := SearchForm.FindComponent('memDetail') as TMemo;
       OpenItem := SearchForm.Menu.Items.Items[0].Items[0];
       CloseItem := SearchForm.Menu.FindComponent('miCloseTenant') as TMenuItem;
+      CreateItem := SearchForm.Menu.FindComponent('miCreateTenant') as TMenuItem;
       AssertNotNull(CloseItem);
+      AssertNotNull(CreateItem);
+      AssertFalse(CreateItem.Enabled);
       AssertFalse(CloseItem.Enabled);
       AssertTrue(OpenItem.Enabled);
       AssertFalse(SearchEdit.Enabled);
@@ -3251,6 +3256,7 @@ begin
       AssertEquals(1, SearchForm.ErrorCount);
       AssertTrue(SearchEdit.Enabled);
       AssertTrue(SearchButton.Enabled);
+      AssertFalse(CreateItem.Enabled);
       AssertEquals('Mandant: ' + ExpandFileName(Directory), TenantLabel.Caption);
       SearchEdit.Text := '10';
       SearchButton.Click;
@@ -9971,6 +9977,120 @@ begin
     end;
   finally
     RemoveDir(DirectoryA);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredSessionOwnsStartupIdentity;
+var
+  Id: TGUID;
+  Root, TenantA, TenantB: string;
+  Files: array[0..3] of string;
+  Owner: TComponent;
+  SessionA, SessionB: IConfiguredTenantSession;
+  ModuleA: TGenealogyDataModule;
+  Query: TSQLQuery;
+  Main: TForm1;
+  Indicator: TLabel;
+  SwitchItem, CreateItem: TMenuItem;
+  I: Integer;
+  Rejected: Boolean;
+  Digests: array[0..3] of TMD5Digest;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-configured-session-' + GUIDToString(Id);
+  TenantA := IncludeTrailingPathDelimiter(Root) + 'Mandant Ä';
+  TenantB := IncludeTrailingPathDelimiter(Root) + 'Mandant B';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(TenantA));
+  AssertTrue(CreateDir(TenantB));
+  Files[0] := IncludeTrailingPathDelimiter(TenantA) + 'AWD.DB';
+  Files[1] := IncludeTrailingPathDelimiter(TenantA) + 'MRG.DB';
+  Files[2] := IncludeTrailingPathDelimiter(TenantB) + 'AWD.DB';
+  Files[3] := IncludeTrailingPathDelimiter(TenantB) + 'MRG.DB';
+  WriteSyntheticSwitchTable(Files[0], 'Adler', 'Anna', 'Anton');
+  WriteSyntheticMarriageTable(Files[1]);
+  WriteSyntheticSwitchTable(Files[2], 'Berg', 'Berta', 'Bruno');
+  WriteSyntheticMarriageTable(Files[3]);
+  Owner := TComponent.Create(nil);
+  Main := nil;
+  try
+    for I := Low(Files) to High(Files) do
+      Digests[I] := MD5File(Files[I]);
+    SessionA := PrepareConfiguredTenantSession(Owner, TenantA);
+    AssertEquals(ExpandFileName(TenantA), SessionA.ActiveDirectory);
+    ModuleA := SessionA.ActiveModule;
+    AssertNotNull(ModuleA);
+    AssertTrue(ModuleA.Owner = Owner);
+    Main := TForm1.Create(nil);
+    Main.BindConfiguredTenant(SessionA);
+    Indicator := Main.FindComponent('ConfiguredTenantIndicator') as TLabel;
+    SwitchItem := Main.FindComponent('ConfiguredTenantSwitch') as TMenuItem;
+    CreateItem := Main.FindComponent('ConfiguredTenantCreate') as TMenuItem;
+    AssertNotNull(Indicator);
+    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
+    AssertFalse(SwitchItem.Enabled);
+    AssertFalse(CreateItem.Enabled);
+    AssertEquals('Adler', Main.PersonSelectionFrame.DBGrid1.DataSource.
+      DataSet.FieldByName('Name').AsString);
+    Query := TSQLQuery(Main.PersonSelectionFrame.DBGrid1.DataSource.DataSet);
+    Query.Close;
+    AssertNull(SessionA.ActiveModule);
+    AssertEquals('Kein Mandant geöffnet.', Indicator.Caption);
+    Query.Open;
+    AssertTrue(SessionA.ActiveModule = ModuleA);
+    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
+
+    Rejected := False;
+    try
+      SessionB := PrepareConfiguredTenantSession(Owner,
+        IncludeTrailingPathDelimiter(Root) + 'missing');
+    except
+      on E: Exception do Rejected := True;
+    end;
+    AssertTrue(Rejected);
+    AssertEquals(1, Owner.ComponentCount);
+    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
+    AssertEquals('Adler', Main.PersonSelectionFrame.DBGrid1.DataSource.
+      DataSet.FieldByName('Name').AsString);
+
+    SessionB := PrepareConfiguredTenantSession(Owner, TenantB);
+    Rejected := False;
+    try
+      Main.BindConfiguredTenant(SessionB);
+    except
+      on E: EInvalidOperation do Rejected := True;
+    end;
+    AssertTrue('The legacy main window must not switch tenants.', Rejected);
+    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
+    AssertEquals('Adler', Main.PersonSelectionFrame.DBGrid1.DataSource.
+      DataSet.FieldByName('Name').AsString);
+    SessionB := nil;
+    AssertEquals('Releasing the interface must not free an application-owned module.',
+      2, Owner.ComponentCount);
+
+    ModuleA.CloseDataAccess;
+    AssertNull(SessionA.ActiveModule);
+    AssertEquals('', SessionA.ActiveDirectory);
+    AssertEquals('Kein Mandant geöffnet.', Indicator.Caption);
+    AssertEquals('', Indicator.Hint);
+    AssertNull(Main.PersonSelectionFrame.DBGrid1.DataSource);
+    ModuleA.Free;
+    SessionA := nil;
+  finally
+    Main.Free;
+    SessionA := nil;
+    SessionB := nil;
+    Owner.Free;
+    for I := Low(Files) to High(Files) do
+    begin
+      AssertEquals(MD5Print(Digests[I]), MD5Print(MD5File(Files[I])));
+      AssertFalse(FileExists(Files[I] + '.dbparadox.lock'));
+      DeleteFile(Files[I]);
+    end;
+    RemoveDir(TenantA);
+    RemoveDir(TenantB);
+    RemoveDir(Root);
   end;
 end;
 
