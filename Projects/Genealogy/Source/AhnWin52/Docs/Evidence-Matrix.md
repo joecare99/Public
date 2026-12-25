@@ -9,6 +9,16 @@ user-supplied sample tenant are identified below.
 “Verified” below describes the exact bounded evidence, not general feature
 parity.
 
+## UTF-8 graphic text helpers
+
+The graphic text helpers and their form adapters now accept application
+strings instead of legacy ANSI bytes. Uppercasing and fixed label slices
+operate on UTF-8 characters; ASCII label behavior is retained by focused
+regression cases. Windows and Linux product and test builds passed, and the
+17 graphic-form tests passed on each platform, including multibyte uppercase,
+prefix, suffix and leading-dot cases. This does not establish UTF-8
+correctness for the remaining graphic renderer or the entire application.
+
 ## Search frame and UTF-8 snapshot search
 
 The hidden related-selection tab now hosts the adapted Delphi `AHNSuche`

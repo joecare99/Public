@@ -1,22 +1,23 @@
 unit Unit13GraphicTextHelpers;
 
 {$mode objfpc}{$H+}
+{$codepage utf8}
 
 interface
 
 uses
   SysUtils;
 
-function FormatGraphicPersonNumber(Value: Integer): RawByteString;
-function UppercaseGraphicText(const Value: RawByteString): RawByteString;
-function NormalizeGraphicLabel(const Value: RawByteString): RawByteString;
+function FormatGraphicPersonNumber(Value: Integer): string;
+function UppercaseGraphicText(const Value: string): string;
+function NormalizeGraphicLabel(const Value: string): string;
 
 implementation
 
 uses
-  StrUtils;
+  LazUTF8;
 
-function FormatGraphicPersonNumber(Value: Integer): RawByteString;
+function FormatGraphicPersonNumber(Value: Integer): string;
 var
   paddedValue: string;
 begin
@@ -24,31 +25,25 @@ begin
   Result := Copy(paddedValue, Length(paddedValue) - 5, 6);
 end;
 
-function UppercaseGraphicText(const Value: RawByteString): RawByteString;
-var
-  index: SizeInt;
-  character: RawByteString;
+function UppercaseGraphicText(const Value: string): string;
 begin
-  Result := '';
-  for index := 1 to Length(Value) do
-  begin
-    case Byte(Value[index]) of
-      $E4: Result := Result + AnsiChar($C4);
-      $F6: Result := Result + AnsiChar($D6);
-      $FC: Result := Result + AnsiChar($DC);
-    else
-      begin
-        character := Value[index];
-        Result := Result + UpperCase(character);
-      end;
-    end;
-  end;
+  Result := UTF8UpperCase(Value);
 end;
 
-function NormalizeGraphicLabel(const Value: RawByteString): RawByteString;
+function NormalizeGraphicLabel(const Value: string): string;
 var
-  workingValue: RawByteString;
+  workingValue, character: string;
   index: SizeInt;
+
+  function LastCharacters(const Text: string; Count: SizeInt): string;
+  var
+    First: SizeInt;
+  begin
+    First := UTF8Length(Text) - Count + 1;
+    if First < 1 then First := 1;
+    Result := UTF8Copy(Text, First, Count);
+  end;
+
 begin
   Result := Value;
   if Trim(Value) = '..' then
@@ -59,21 +54,21 @@ begin
 
   if Copy(Value, 1, 2) = 'HK' then
   begin
-    Result := 'HK ' + Copy(Value, 4, 7);
+    Result := 'HK ' + UTF8Copy(Value, 4, 7);
     Exit;
   end;
 
   if Pos('vo.r', Value) > 0 then
   begin
-    Result := Copy(Value, 1, 2) + Copy(Value, 4, 1) + ' ' +
-      RightStr(Value, 4);
+    Result := UTF8Copy(Value, 1, 2) + UTF8Copy(Value, 4, 1) + ' ' +
+      LastCharacters(Value, 4);
     Exit;
   end;
 
   if Pos('na.ch', Value) > 0 then
   begin
-    Result := Copy(Value, 1, 2) + Copy(Value, 4, 1) + ' ' +
-      RightStr(Value, 4);
+    Result := UTF8Copy(Value, 1, 2) + UTF8Copy(Value, 4, 1) + ' ' +
+      LastCharacters(Value, 4);
     Exit;
   end;
 
@@ -83,7 +78,7 @@ begin
   workingValue := Value;
   while (Length(workingValue) > 0) and
     (Byte(workingValue[1]) in [Ord('.'), Ord(' ')]) do
-    workingValue := Copy(workingValue, 2, 9);
+    workingValue := UTF8Copy(workingValue, 2, 9);
   Result := workingValue;
 
   if (Length(workingValue) = 0) or
@@ -91,16 +86,22 @@ begin
     Exit;
 
   Result := '';
-  for index := 1 to Length(workingValue) do
-    if workingValue[index] <> '.' then
-      Result := Result + workingValue[index];
+  for index := 1 to UTF8Length(workingValue) do
+  begin
+    character := UTF8Copy(workingValue, index, 1);
+    if character <> '.' then Result := Result + character;
+  end;
 
-  for index := 1 to Length(Result) do
-    if Byte(Result[index]) < Ord(':') then
+  for index := 1 to UTF8Length(Result) do
+  begin
+    character := UTF8Copy(Result, index, 1);
+    if (Length(character) = 1) and (Byte(character[1]) < Ord(':')) then
     begin
-      Insert(' ', Result, index);
+      Result := UTF8Copy(Result, 1, index - 1) + ' ' +
+        UTF8Copy(Result, index, UTF8Length(Result));
       Exit;
     end;
+  end;
 end;
 
 end.

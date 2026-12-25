@@ -77,10 +77,10 @@ type
     procedure vorf_erm2(Sender : TObject);
     procedure sam2(Sender : TObject);
     procedure SpeedButton3Click(Sender : TObject);
-    function Proc_005637C4(Value: Integer): RawByteString;
-    function Proc_00563A0C(const Value: RawByteString): RawByteString;
+    function Proc_005637C4(Value: Integer): string;
+    function Proc_00563A0C(const Value: string): string;
     procedure Proc_00568FD4(Sender : TObject);
-    function Proc_00563868(const Value: RawByteString): RawByteString;
+    function Proc_00563868(const Value: string): string;
     procedure Proc_00569010(Sender : TObject);
     procedure Proc_0056CAD4(Sender : TObject);
     procedure Proc_00573314(Sender : TObject);
@@ -23089,7 +23089,7 @@ Strings/files/dialog text: '000000'
   Unknown: no unresolved direct operations; the listing remains non-ABI evidence.
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
-function TForm13.Proc_005637C4(Value: Integer): RawByteString;
+function TForm13.Proc_005637C4(Value: Integer): string;
 begin
 (*
 005637C4   55                     push    ebp
@@ -23203,7 +23203,7 @@ Strings/files/dialog text: '. '; '..'; '_^[��]�'; 'HK '; 'HK'; 'na.ch'; 'v
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 function TForm13.Proc_00563A0C(
-  const Value: RawByteString): RawByteString;
+  const Value: string): string;
 begin
 (*
 00563A0C   55                     push    ebp
@@ -23587,7 +23587,7 @@ Strings/files/dialog text: '_^[��]�'
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 function TForm13.Proc_00563868(
-  const Value: RawByteString): RawByteString;
+  const Value: string): string;
 begin
 (*
 00563868   55                     push    ebp

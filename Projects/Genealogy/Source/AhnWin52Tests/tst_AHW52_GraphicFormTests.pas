@@ -1,6 +1,7 @@
 unit tst_AHW52_GraphicFormTests;
 
 {$mode objfpc}{$H+}
+{$codepage utf8}
 
 interface
 
@@ -35,7 +36,7 @@ type
     procedure TestFormShowStopsAtAncestorRenderingBoundary;
     procedure TestFormShowStopsAtDescendantRenderingBoundary;
     procedure TestGraphicPersonNumberFormattingMatchesListing;
-    procedure TestGraphicTextUppercasePreservesLegacyUmlautBytes;
+    procedure TestGraphicTextUppercasePreservesUTF8;
     procedure TestGraphicLabelNormalizationMatchesListingBranches;
   end;
 
@@ -807,48 +808,42 @@ begin
     '234567', FormatGraphicPersonNumber(-1234567));
 end;
 
-procedure TTestAHW52GraphicForm.TestGraphicTextUppercasePreservesLegacyUmlautBytes;
-var
-  input: RawByteString;
-  expected: RawByteString;
+procedure TTestAHW52GraphicForm.TestGraphicTextUppercasePreservesUTF8;
 begin
-  input := '';
-  expected := '';
   AssertEquals('Ordinary ASCII text uses uppercase conversion.',
-    RawByteString('AHNWIN'), UppercaseGraphicText('AhnWin'));
-
-  SetLength(input, 3);
-  input[1] := AnsiChar($E4);
-  input[2] := AnsiChar($F6);
-  input[3] := AnsiChar($FC);
-  SetLength(expected, 3);
-  expected[1] := AnsiChar($C4);
-  expected[2] := AnsiChar($D6);
-  expected[3] := AnsiChar($DC);
-  AssertEquals('The three evidenced ANSI umlaut bytes map explicitly.',
-    expected, UppercaseGraphicText(input));
+    'AHNWIN', UppercaseGraphicText('AhnWin'));
+  AssertEquals('Unicode names must remain valid UTF-8.',
+    'ÄÖÜ MÜLLER ИВАНОВА', UppercaseGraphicText('äöü Müller Иванова'));
 end;
 
 procedure TTestAHW52GraphicForm.TestGraphicLabelNormalizationMatchesListingBranches;
 begin
   AssertEquals('Trimmed double dots produce an empty label.',
-    RawByteString(''), NormalizeGraphicLabel('  ..  '));
+    '', NormalizeGraphicLabel('  ..  '));
   AssertEquals('HK labels use the fixed seven-character slice.',
-    RawByteString('HK 1234567'), NormalizeGraphicLabel('HK:1234567'));
-  AssertEquals('vo.r labels use fixed positions and the final four bytes.',
-    RawByteString('vor 1234'), NormalizeGraphicLabel('vo.r1234'));
-  AssertEquals('na.ch labels use fixed positions and the final four bytes.',
-    RawByteString('nac 1234'), NormalizeGraphicLabel('na.ch1234'));
+    'HK 1234567', NormalizeGraphicLabel('HK:1234567'));
+  AssertEquals('vo.r labels use fixed positions and the final four characters.',
+    'vor 1234', NormalizeGraphicLabel('vo.r1234'));
+  AssertEquals('na.ch labels use fixed positions and the final four characters.',
+    'nac 1234', NormalizeGraphicLabel('na.ch1234'));
   AssertEquals('Whitespace-only labels are returned unchanged.',
-    RawByteString('   '), NormalizeGraphicLabel('   '));
-  AssertEquals('Leading spaces and dots are stripped by repeated nine-byte slices.',
-    RawByteString('12345'), NormalizeGraphicLabel('  .  123456789'));
+    '   ', NormalizeGraphicLabel('   '));
+  AssertEquals('Leading spaces and dots are stripped by repeated nine-character slices.',
+    '12345', NormalizeGraphicLabel('  .  123456789'));
   AssertEquals('General labels remove dots and add a space before digits.',
-    RawByteString('Name 42'), NormalizeGraphicLabel('Name.42'));
+    'Name 42', NormalizeGraphicLabel('Name.42'));
   AssertEquals('Labels beginning with a digit bypass general normalization.',
-    RawByteString('1.23456'), NormalizeGraphicLabel('1.23456'));
+    '1.23456', NormalizeGraphicLabel('1.23456'));
   AssertEquals('Alphabetic labels without punctuation remain unchanged.',
-    RawByteString('Normal'), NormalizeGraphicLabel('Normal'));
+    'Normal', NormalizeGraphicLabel('Normal'));
+  AssertEquals('Character slices must not split UTF-8 sequences.',
+    'HK Äö東京abc', NormalizeGraphicLabel('HK:Äö東京abcXYZ'));
+  AssertEquals('Suffix slices count UTF-8 characters.',
+    'vor 20Ä5', NormalizeGraphicLabel('vo.r20Ä5'));
+  AssertEquals('Leading-dot slices preserve complete multibyte characters.',
+    'Äö東京abcde', NormalizeGraphicLabel('.Äö東京abcdef'));
+  AssertEquals('Normalization preserves non-ASCII names.',
+    'Éva 12', NormalizeGraphicLabel('Éva.12'));
 end;
 
 procedure TTestAHW52GraphicForm.AssertFormShowSetup(const Mode,
