@@ -21,6 +21,7 @@ type
     OnActiveChange: TNotifyEvent;
   protected
     procedure ActiveChanged; override;
+    procedure DataSetChanged; override;
   end;
 
   { TForm1 }
@@ -929,6 +930,12 @@ end;
 procedure TConfiguredTenantLink.ActiveChanged;
 begin
   inherited ActiveChanged;
+  if Assigned(OnActiveChange) then OnActiveChange(Self);
+end;
+
+procedure TConfiguredTenantLink.DataSetChanged;
+begin
+  inherited DataSetChanged;
   if Assigned(OnActiveChange) then OnActiveChange(Self);
 end;
 

@@ -15,16 +15,21 @@ The configured composition root now prepares a borrowed session reference
 and the main form binds its seven existing read-only views, identifies the
 tenant and rejects replacement while already bound. A synthetic Unicode-path
 test covers candidate rejection, disabled switch/create items, query
-close/reopen, application ownership and source teardown. The preview's
-creation item is also disabled before and after opening. Both product builds
-passed. The focused suites ran 65 tests on Windows and Linux, each with zero
-errors/failures and three ignored. Resize, close and selection-frame suites
-ran 11/10/3 cases on Windows and 12/11/3 on Linux with no failures; one Linux
-close case was ignored in the root-mapped test namespace. Linux used private
-authenticated Xvfb. These checks do not prove full legacy rebinding, safe
-concurrent operations, native dialogs, full-suite behavior or creation.
-AW52-0046 records workflow-specific reference evidence and the remaining
-schema, provider, publication and 5.1a interoperability gates.
+close/reopen, rejection when the query is writable, clearing the identity
+when tenant A's source is redirected to tenant B's dataset, application
+ownership and source teardown. Restoring A restores its label. The
+DataModule now verifies the exact read-only query, connection and transaction
+bindings; the UI data link reevaluates identity on dataset changes. The
+preview's creation item is also disabled before and after opening. Both
+product builds passed. The focused suites ran 65 tests on Windows and Linux,
+each with zero errors/failures and three ignored. Resize, close and
+selection-frame suites ran 11/10/3 cases on Windows and 12/11/3 on Linux with
+no failures; one Linux close case was ignored in the root-mapped test
+namespace. Linux used private authenticated Xvfb. These checks do not prove
+full legacy rebinding, safe concurrent operations, native dialogs, full-suite
+behavior or creation. AW52-0046 records workflow-specific reference evidence
+and the remaining schema, provider, publication and 5.1a interoperability
+gates.
 
 ## Read-only tenant session boundary
 

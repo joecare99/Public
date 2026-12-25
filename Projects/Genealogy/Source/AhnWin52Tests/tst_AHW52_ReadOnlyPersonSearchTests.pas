@@ -9988,7 +9988,8 @@ var
   Owner: TComponent;
   SessionA, SessionB: IConfiguredTenantSession;
   ModuleA: TGenealogyDataModule;
-  Query: TSQLQuery;
+  Query, QueryB: TSQLQuery;
+  SelectionSource: TDataSource;
   Main: TForm1;
   Indicator: TLabel;
   SwitchItem, CreateItem: TMenuItem;
@@ -10040,6 +10041,13 @@ begin
     Query.Open;
     AssertTrue(SessionA.ActiveModule = ModuleA);
     AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
+    Query.Close;
+    Query.ReadOnly := False;
+    AssertNull(SessionA.ActiveModule);
+    AssertEquals('', SessionA.ActiveDirectory);
+    Query.ReadOnly := True;
+    Query.Open;
+    AssertTrue(SessionA.ActiveModule = ModuleA);
 
     Rejected := False;
     try
@@ -10055,6 +10063,18 @@ begin
       DataSet.FieldByName('Name').AsString);
 
     SessionB := PrepareConfiguredTenantSession(Owner, TenantB);
+    SelectionSource := Main.PersonSelectionFrame.DBGrid1.DataSource;
+    QueryB := TSQLQuery(SessionB.ActiveModule.OpenConfiguredPersonSelection.
+      DataSet);
+    SelectionSource.DataSet := QueryB;
+    AssertNull(SessionA.ActiveModule);
+    AssertEquals('', SessionA.ActiveDirectory);
+    AssertEquals('Kein Mandant geöffnet.', Indicator.Caption);
+    AssertEquals('', Indicator.Hint);
+    SelectionSource.DataSet := Query;
+    AssertTrue(SessionA.ActiveModule = ModuleA);
+    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
+
     Rejected := False;
     try
       Main.BindConfiguredTenant(SessionB);

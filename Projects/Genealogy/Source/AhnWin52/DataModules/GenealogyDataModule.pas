@@ -775,6 +775,7 @@ type
     procedure InitializeReadOnlyPersonSelection(const ADataDirectory: string);
     function OpenConfiguredPersonSelection: TDataSource;
     function IsConfiguredPersonSelection(ASource: TDataSource): Boolean;
+    function ReadOnlyPersonSelectionDirectory: string;
     function SelectConfiguredPersonNumber(ASource: TDataSource;
       ANumber: LongInt): TConfiguredPersonNumberResult;
     function SelectConfiguredPersonName(ASource: TDataSource;
@@ -1642,8 +1643,24 @@ begin
   Result := (ASource <> nil) and (ASource = FConfiguredSelectionSource) and
     (FConfiguredSelectionQuery <> nil) and
     (ASource.DataSet = FConfiguredSelectionQuery) and
-    FConfiguredSelectionQuery.Active and not ASource.AutoEdit and
+    FConfiguredSelectionQuery.Active and FConfiguredSelectionQuery.ReadOnly and
+    (FConfiguredSelectionQuery.SQLConnection = FParadoxConnection) and
+    (FConfiguredSelectionQuery.SQLTransaction = FParadoxTransaction) and
+    Assigned(FParadoxConnection) and FParadoxConnection.Connected and
+    FParadoxConnection.ReadOnlyAccess and Assigned(FParadoxTransaction) and
+    (FParadoxTransaction.Database = FParadoxConnection) and
+    FParadoxTransaction.Active and not ASource.AutoEdit and
     not FConfiguredSelectionQuery.CanModify;
+end;
+
+function TGenealogyDataModule.ReadOnlyPersonSelectionDirectory: string;
+begin
+  Result := '';
+  if Assigned(FParadoxConnection) and FParadoxConnection.Connected and
+     FParadoxConnection.ReadOnlyAccess and
+     Assigned(FParadoxTransaction) and FParadoxTransaction.Active and
+     (FParadoxTransaction.Database = FParadoxConnection) then
+    Result := ExpandFileName(FParadoxConnection.DatabaseName);
 end;
 
 function TGenealogyDataModule.SelectConfiguredPersonNumber(ASource: TDataSource;

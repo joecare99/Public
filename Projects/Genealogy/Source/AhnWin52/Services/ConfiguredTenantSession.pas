@@ -22,7 +22,7 @@ function PrepareConfiguredTenantSession(AOwner: TComponent;
 implementation
 
 uses
-  SysUtils, SQLDB, DBParadoxConnection;
+  SysUtils;
 
 type
   TModuleObserver = class(TComponent)
@@ -104,19 +104,13 @@ begin
 end;
 
 function TConfiguredTenantSession.ActiveModule: TGenealogyDataModule;
-var
-  Query: TSQLQuery;
 begin
   Result := FObserver.Module;
   if (Result <> nil) and
     not Result.IsConfiguredPersonSelection(FObserver.Source) then
     Result := nil;
-  if Result = nil then Exit;
-  if not (FObserver.Source.DataSet is TSQLQuery) then Exit(nil);
-  Query := TSQLQuery(FObserver.Source.DataSet);
-  if not (Query.SQLConnection is TDBParadoxConnection) or
-     not TDBParadoxConnection(Query.SQLConnection).ReadOnlyAccess or
-     (Query.SQLConnection.DatabaseName <> FDirectory) then
+  if (Result <> nil) and
+     (Result.ReadOnlyPersonSelectionDirectory <> FDirectory) then
     Result := nil;
 end;
 
