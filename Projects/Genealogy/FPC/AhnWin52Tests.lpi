@@ -35,7 +35,7 @@
         <PackageName Value="DBParadox"/>
       </Item7>
     </RequiredPackages>
-    <Units Count="148">
+    <Units Count="149">
       <Unit0>
         <Filename Value="..\Source\AhnWin52Tests\AhnWin52Tests.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -667,6 +667,10 @@
         <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_ReadOnlyPersonSearchTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit147>
+      <Unit148>
+        <Filename Value="..\Source\AhnWin52Tests\ReadOnlyPersonSearchLegacyReader.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit148>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

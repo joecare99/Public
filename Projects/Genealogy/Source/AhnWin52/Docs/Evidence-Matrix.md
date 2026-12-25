@@ -9,6 +9,20 @@ user-supplied sample tenant are identified below.
 “Verified” below describes the exact bounded evidence, not general feature
 parity.
 
+## Direct-reader cleanup and Delphi reuse
+
+The three legacy direct-reader implementations were moved unchanged from
+the product service into `AhnWin52Tests\ReadOnlyPersonSearchLegacyReader.pas`;
+all their located consumers are test cases. The DataModule-backed product
+snapshot path is unchanged. Windows and Linux product/test projects built,
+and the focused selection/reader suite ran 65 cases on each with zero errors,
+zero failures and three ignored (two optional BDE fixtures and the
+platform/locale-specific case). Linux used private authenticated Xvfb.
+This does not prove complete tenant compatibility or make the legacy main
+window safe to switch. Concrete candidates and dependencies for reusing
+Delphi view models and behavioral tests are listed in
+[Architecture](Architecture.md#cleanup-and-delphi-reuse-boundary).
+
 ## Configured session identity and creation gate
 
 The configured composition root now prepares a borrowed session reference
@@ -206,10 +220,11 @@ previously active main-form tenant were not tested.
   Linux GTK2 selection tests passed 35 cases with 0 errors/failures and
   3 ignored. The synthetic mapping includes a CP850 non-ASCII person name.
   Windows and Linux product and test projects rebuilt against these sources.
-  The configured legacy application's DataModule lifecycle and form bindings,
-  direct-reader-helper removal, independent protected-row oracles and full
-  tenant/path lifecycle remain outstanding; a bounded configured-startup
-  smoke is recorded below. This does not change write, import or recovery gates.
+  At that stage, the configured legacy application's DataModule lifecycle and
+  form bindings, direct-reader-helper removal, independent protected-row
+  oracles and full tenant/path lifecycle remained outstanding; a bounded
+  configured-startup smoke is recorded below. This does not change write,
+  import or recovery gates.
 - A fresh full FPCUnit run after the AW52-0040 selection tests passed on
   Windows (767 tests, 0 errors/failures, 14 ignored) and Linux GTK2 (772 tests,
   0 errors/failures, 26 ignored). Both authoritative product and test projects
@@ -239,7 +254,7 @@ previously active main-form tenant were not tested.
 | Workflow | Current implementation and evidence | Status / gap |
 |---|---|---|
 | Normal startup / legacy UI | A nonblank `AHNWIN52_DATA_DIRECTORY` selects the data module and legacy main form; an argument-free launch with no configured directory opens the empty preview. If initial configured-directory/table validation fails, a warning precedes that preview. `InitializeDataAccess` owns a native read-only connection/transaction and binds its datasets. | **Bounded Windows startup smoke passed** on isolated copies of Test, Muster and Test2: the configured main window was visible and closed gracefully; hashes and inventories remained unchanged. Full UI tenant switching, protected-field correctness and a complete session boundary remain open. |
-| Read-only person/family browsing | The default unconfigured launch and `--read-only [directory]` run a separate preview from `AhnWin52\Services\ReadOnlyPersonSearch.pas` and its form. `TGenealogyTenantSession` opens supported `AWD.DB` and available `MRG.DB`/`sour2.DB` through the DataModule's read-only SQLDB queries; a mapper builds the in-memory tab snapshot. Tests cover name/number search, miss/reset, encoding, person/parent details, relationships, family links and navigation. The source documents CP850/locale/collation/source-resolution constraints and avoids legacy editing cursors. Direct-reader helpers remain but are not called by the form. | **Verified bounded DataModule-backed preview; not the normal application.** It supports selecting a tenant from a File menu. The older `--read-only <directory>` invocation remains supported. Preserve documented unsupported/ambiguous-data errors. |
+| Read-only person/family browsing | The default unconfigured launch and `--read-only [directory]` run a separate preview from `AhnWin52\Services\ReadOnlyPersonSearch.pas` and its form. `TGenealogyTenantSession` opens supported `AWD.DB` and available `MRG.DB`/`sour2.DB` through the DataModule's read-only SQLDB queries; a mapper builds the in-memory tab snapshot. Tests cover name/number search, miss/reset, encoding, person/parent details, relationships, family links and navigation. The source documents CP850/locale/collation/source-resolution constraints and avoids legacy editing cursors. Old direct-reader helpers are confined to tests. | **Verified bounded DataModule-backed preview; not the normal application.** It supports selecting a tenant from a File menu. The older `--read-only <directory>` invocation remains supported. Preserve documented unsupported/ambiguous-data errors. |
 | Tenant open/switch and isolation | The read-only preview asks the DataModule session to prepare a candidate and its required data before replacing the current tenant session and snapshot. On a load failure, the prior tenant label/data remain; a successful switch clears search, selection, details and navigation. The active directory is visible. | **Partial, read-only preview only.** Synthetic fixture-backed A→B→A form tests cover filtered search, related-person history, cancellation, late candidate failure and unchanged tenant inventories/bytes; the new DataModule-backed selection path passed 35 Windows and Linux tests with 3 ignored each. The picker outcome was simulated; earlier native picker smokes opened a first synthetic tenant. No recent paths are persisted. Broader permissions and legacy UI integration remain open. See [AW52-0021](Tickets/AW52-0021.md) and [AW52-0040](Tickets/AW52-0040.md). |
 | Person and relationship editing | The product data module's SQL datasets and native connection remain read-only. The provider now recognizes the eight-pair family shape, but a fresh Test-copy snapshot is rejected on unsupported `intl850` index sorting; see [AW52-0029](Tickets/AW52-0029.md). | **Gated.** No tenant commit/reopen/restore round-trip succeeded. Do not enable editing until index semantics and transactional, sidecar and reopen guarantees are verified. |
 | Backup / restore | The Delphi reference test matrix includes legacy backup scenarios, but this inventory did not establish a Lazarus tenant backup/recovery workflow. | **Unknown / not evidenced in current product.** Require full file-family consistency, integrity verification and recoverable restore into an existing tenant before enabling. |
@@ -258,7 +273,7 @@ picker. These results do not prove the legacy main UI's full lifecycle.
 
 | Category | Observed behavior | Status / gap |
 |---|---|---|
-| Preview tenant files | `OpenTenantDirectory` normalizes the selected directory with `ExpandFileName`; the DataModule resolves required `AWD.DB` and optional `MRG.DB`/`sour2.DB` under that directory and opens SQLDB datasets through a read-only DBParadox connection. No preview write path or process-CWD mutation was found. A relative directory argument is interpreted against the launch CWD once, then stored as an absolute directory. Direct-reader helpers remain outside the form's runtime path. | **Bounded read-only behavior verified by source and preview tests.** Product startup from an unrelated CWD and non-mutating synthetic preview reads passed on both platforms; complete read-only-install and permission behavior remain unverified. |
+| Preview tenant files | `OpenTenantDirectory` normalizes the selected directory with `ExpandFileName`; the DataModule resolves required `AWD.DB` and optional `MRG.DB`/`sour2.DB` under that directory and opens SQLDB datasets through a read-only DBParadox connection. No preview write path or process-CWD mutation was found. A relative directory argument is interpreted against the launch CWD once, then stored as an absolute directory. Direct-reader helpers are confined to the test project. | **Bounded read-only behavior verified by source and preview tests.** Product startup from an unrelated CWD and non-mutating synthetic preview reads passed on both platforms; complete read-only-install and permission behavior remain unverified. |
 | Legacy startup/data | `AHNWIN52_DATA_DIRECTORY` selects the legacy data-module path; without it an argument-free launch opens the preview. The data module resolves static `.DB` names within the configured directory and supplies one native read-only connection and transaction to its datasets. | **Bounded integration verified.** A Linux UID-1000 test reads an unprotected synthetic table from a mode-`0555` tenant directory with mode-`0444` tables, confirms writes are denied, and verifies no sidecars or table changes. Dynamic names, unsupported formats, Windows permission behavior and complete UI switching remain open. |
 | Library configuration | The user prohibits pxlib. The product and tracked metadata probe no longer import FPC `TParadox` or configure that library. | **No product dependency.** DBParadox package registration and its own redistribution terms remain open. |
 | Preferences and installation | The user designated legacy `par.cfg` read-only. `TMainFormCloseActions.WriteCaptionConfiguration` now writes the existing 51-byte caption format as `par2.cfg` in the per-user `GetAppConfigDir(False)` directory. No FPC reader or migration was found. `FokoAbbreviationsForm` reads `foko.abk` beside the executable; the Delphi path inventory identifies it as a static read-only installation resource. | **Bounded close/configuration tests passed on Windows and Linux.** A Linux test proves the caption writer uses a separate writable destination while CWD is non-writable. Full-application and Windows read-only-install behavior remain unverified. |

@@ -42,12 +42,12 @@ a claim that the target architecture is already implemented.
   bindings remain, so this is not full MVVM, module ownership by the
   interface, or a safe main-form tenant switch; see
   [AW52-0040](Tickets/AW52-0040.md).
-- `..\AhnWin52\Services\ReadOnlyPersonSearch.pas` implements the in-memory
+- `..\Services\ReadOnlyPersonSearch.pas` implements the in-memory
   search/family lookup and maps SQLDB datasets supplied by the DataModule into
-  the preview snapshot. Direct-reader helpers remain for compatibility tests,
-  but `ReadOnlyPersonSearchForm` no longer invokes them. Their eventual removal
-  is separate cleanup; encoding/collation/source-resolution restrictions
-  remain in force unless separately evidenced and tested.
+  the preview snapshot. The older direct-reader helpers now live solely in
+  `..\..\AhnWin52Tests\ReadOnlyPersonSearchLegacyReader.pas`, where their
+  existing compatibility tests still use them. The product path and its
+  encoding/collation/source-resolution restrictions remain unchanged.
 - `..\AhnWin52\DataModules\GenealogyDataModule.pas` owns a tenant-scoped
   native DBParadox connection and transaction and binds its SQL datasets
   read-only. `TGenealogyTenantSession` prepares a candidate DataModule with
@@ -77,6 +77,47 @@ a claim that the target architecture is already implemented.
   they are not included in the main `AHNWIN52.lpi` unit/path list. Their
   existence and 5.5.1 header support do not establish product integration or
   conformance.
+
+## Cleanup and Delphi reuse boundary
+
+The current product still needs its DataModule-backed DBParadox access,
+session/snapshot services and read-only views. The legacy main-form and
+secondary-form bindings also remain needed until their consumers are migrated;
+the separate preview is the only implemented interactive read-only tenant
+switch. Do not delete these transition paths or untracked Delphi resources
+merely because their names look old.
+
+Concrete reference candidates, to port with their Delphi tests and adapt to
+UTF-8/LCL and interface-based tenant access rather than copy wholesale:
+
+- `Delphi_Ahnenwin\ViewModels\AHNTextVM.pas` and `AHNAdresseVM.pas` contain
+  pure title rules, with expectations in `Tests\TestText.pas` and
+  `Tests\TestAdresse.pas`. The current configured text/address views show
+  generic read-only labels instead. Test the original title and fallback
+  rules before replacing existing behavior.
+- `Models\AHNVirtuelleFelder.pas` separates leading virtual GEDCOM lines from
+  visible comment text, including escaped exclamation marks and line endings.
+  The current read-only text frame displays the stored memo directly. Port
+  and test the read-only projection separately from editing/round-trip logic;
+  do not drop metadata or enable memo writes.
+- `ViewModels\AHNDatumsAnzeigeVM.pas` delegates dates and age calculations
+  through callbacks. The current FPC age/date models have focused tests but
+  are not connected to a corresponding date view model. Adapt the contract
+  to injected interfaces and verify locale, partial dates and delegate
+  lifetime rather than introducing global form access.
+- `ViewModels\AHNEheVM.pas` and `AHNGeschwisterVM.pas` contain existing row
+  and navigation-presentation rules and use `AHNEheSignale` /
+  `AHNGeschwisterSignale`. Compare their tests and input semantics with the
+  current read-only relationship grids before migrating them; direct
+  dataset access, subscriber ownership and teardown still need design.
+- `ViewModels\AHNAuswahlVM.pas` describes Delphi's inline numeric/name search
+  dispatch; the current FPC selection has its own search behavior. It is a
+  behavioral reference, not a drop-in replacement for the existing flow.
+
+Delphi VCL controls, BDE-backed data modules and Windows-specific hosts are
+not drop-in Lazarus components. Reuse workflow rules and test cases behind
+LCL views and DBParadox-backed interfaces; keep switching, creation and
+writes behind their existing evidence gates.
 
 ## Proposed runtime model
 
