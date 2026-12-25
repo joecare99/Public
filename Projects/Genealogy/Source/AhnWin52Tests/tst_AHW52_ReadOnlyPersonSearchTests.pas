@@ -74,6 +74,7 @@ type
     procedure PreviewCanObserveBetweenCooperativeFamilyUpdates;
     procedure PersonSelectionUsesProviderCodePageMapping;
     procedure SessionRejectsActiveModuleAsCandidate;
+    procedure SessionActivationRejectsWritableCandidate;
   end;
 
 implementation
@@ -9854,6 +9855,76 @@ begin
         finally
           Session.Free;
           Observer.Free;
+        end;
+      finally
+        DeleteFile(PathA);
+        DeleteFile(PathB);
+      end;
+    finally
+      RemoveDir(DirectoryB);
+    end;
+  finally
+    RemoveDir(DirectoryA);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  SessionActivationRejectsWritableCandidate;
+var
+  Id: TGUID;
+  DirectoryA, DirectoryB, PathA, PathB: string;
+  Session: TGenealogyTenantSession;
+  Candidate, Active: TGenealogyDataModule;
+  Rejected: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  DirectoryA := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-session-readonly-a-' + GUIDToString(Id);
+  DirectoryB := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-session-readonly-b-' + GUIDToString(Id);
+  AssertTrue(CreateDir(DirectoryA));
+  try
+    AssertTrue(CreateDir(DirectoryB));
+    try
+      PathA := IncludeTrailingPathDelimiter(DirectoryA) + 'AWD.DB';
+      PathB := IncludeTrailingPathDelimiter(DirectoryB) + 'AWD.DB';
+      try
+        WriteSyntheticPreviewTable(PathA);
+        WriteSyntheticPreviewTable(PathB, '1980', '', '', 'DBWINUS0', 'Beta');
+        Session := TGenealogyTenantSession.Create;
+        Candidate := nil;
+        try
+          Candidate := Session.PrepareReadOnlyTenant(DirectoryA);
+          Session.ActivatePreparedTenant(Candidate);
+          Active := Session.ActiveDataModule;
+          Candidate := Session.PrepareReadOnlyTenant(DirectoryB);
+          Candidate.PreviewPersonQuery.Close;
+          Candidate.PreviewPersonQuery.ReadOnly := False;
+          Candidate.PreviewPersonQuery.Open;
+          Rejected := False;
+          try
+            Session.ActivatePreparedTenant(Candidate);
+          except
+            on E: EFOpenError do
+              Rejected := True;
+          end;
+          AssertTrue('A writable person query must not be activated.',
+            Rejected);
+          AssertTrue(Candidate <> nil);
+          AssertTrue(Session.ActiveDataModule = Active);
+          AssertEquals('Alpha', Active.PreviewPersonQuery.FieldByName(
+            'Name').AsString);
+
+          Candidate.PreviewPersonQuery.Close;
+          Candidate.PreviewPersonQuery.ReadOnly := True;
+          Candidate.PreviewPersonQuery.Open;
+          Session.ActivatePreparedTenant(Candidate);
+          AssertNull(Candidate);
+          AssertEquals('Beta', Session.ActiveDataModule.PreviewPersonQuery.
+            FieldByName('Name').AsString);
+        finally
+          Candidate.Free;
+          Session.Free;
         end;
       finally
         DeleteFile(PathA);

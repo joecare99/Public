@@ -41,7 +41,10 @@ a claim that the target architecture is already implemented.
   native DBParadox connection and transaction and binds its SQL datasets
   read-only. `TGenealogyTenantSession` prepares a candidate DataModule with
   required AWD and optional MRG/sour2 SQLDB queries before activation; failed
-  preparation leaves the active session in place. Synthetic Windows/Linux
+  preparation leaves the active session in place. Activation also rechecks
+  that the candidate connection remains read-only and its person and optional
+  queries are active, read-only, and bound to that same connection and
+  transaction before releasing the old module. Synthetic Windows/Linux
   selection-host tests cover this path, including a CP850 non-ASCII field.
   Its `IReadOnlyPersonSnapshot` deep-copies nested partnership arrays both
   when created and when returning a person, so callers cannot mutate the

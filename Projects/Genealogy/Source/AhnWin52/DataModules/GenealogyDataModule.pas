@@ -2454,6 +2454,17 @@ procedure TGenealogyTenantSession.ActivatePreparedTenant(
   var Candidate: TGenealogyDataModule);
 var
   Previous: TGenealogyDataModule;
+
+  function IsPreparedReadOnlyQuery(Query: TSQLQuery;
+    Required: Boolean): Boolean;
+  begin
+    if Query = nil then
+      Exit(not Required);
+    Result := Query.Active and Query.ReadOnly and
+      (Query.SQLConnection = Candidate.FParadoxConnection) and
+      (Query.SQLTransaction = Candidate.FParadoxTransaction);
+  end;
+
 begin
   if (Candidate <> nil) and (Candidate = FActiveDataModule) then
     raise EArgumentException.Create(
@@ -2462,6 +2473,16 @@ begin
      not Candidate.PreviewPersonQuery.Active then
     raise EFOpenError.Create(
       'A prepared tenant must have an active person data query.');
+  if (Candidate.FParadoxConnection = nil) or
+     not Candidate.FParadoxConnection.ReadOnlyAccess or
+     (Candidate.FParadoxTransaction = nil) or
+     (Candidate.FParadoxTransaction.Database <>
+       Candidate.FParadoxConnection) or
+     not IsPreparedReadOnlyQuery(Candidate.FPreviewPersonQuery, True) or
+     not IsPreparedReadOnlyQuery(Candidate.FPreviewMarriageQuery, False) or
+     not IsPreparedReadOnlyQuery(Candidate.FPreviewSourceQuery, False) then
+    raise EFOpenError.Create(
+      'A prepared tenant must retain its read-only connection and queries.');
   Previous := FActiveDataModule;
   FActiveDataModule := Candidate;
   Candidate := nil;
