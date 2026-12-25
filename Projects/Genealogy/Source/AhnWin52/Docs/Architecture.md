@@ -26,6 +26,8 @@ a claim that the target architecture is already implemented.
 - A nonblank `AHNWIN52_DATA_DIRECTORY` still selects the legacy data
   module/forms. If its directory or required tables fail initial validation
   on an argument-free launch, a warning is followed by the empty preview.
+  Configured startup preflights required AWD and MRG opens before binding the
+  selection query; this is not a cross-table snapshot or safe active switch.
   A later coordinated view-binding failure is reported and exits without
   entering the event loop. Other startup errors are not covered by the
   directory-validation fallback. The variable is a directory, not a password;

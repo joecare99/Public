@@ -1448,7 +1448,7 @@ end;
 class function TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
   AOwner: TComponent; const ADataDirectory: string): TGenealogyDataModule;
 begin
-  Result := PrepareConfiguredTenant(AOwner, ADataDirectory);
+  Result := PrepareConfiguredTenantWithTableCheck(AOwner, ADataDirectory);
   try
     Result.OpenConfiguredPersonSelection;
   except

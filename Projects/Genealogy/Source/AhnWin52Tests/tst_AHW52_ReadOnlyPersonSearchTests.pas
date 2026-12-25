@@ -1768,6 +1768,8 @@ var
   Paths: array[0..3] of string;
   Before: array[0..3] of TMemoryStream;
   After: TMemoryStream;
+  Corrupt: TFileStream;
+  InvalidData: array[0..7] of Byte;
   Owner: TComponent;
   Existing, Candidate: TGenealogyDataModule;
   Source: TDataSource;
@@ -1826,6 +1828,40 @@ begin
       AssertFalse(FileExists(Paths[I] + '.dbparadox-journal'));
     end;
     WriteSyntheticSwitchTable(Paths[2], 'Berg', 'Berta', 'Bruno');
+    InvalidData[0] := $FF;
+    InvalidData[1] := $FE;
+    InvalidData[2] := $FD;
+    InvalidData[3] := $FC;
+    InvalidData[4] := $FB;
+    InvalidData[5] := $FA;
+    InvalidData[6] := $F9;
+    InvalidData[7] := $F8;
+    Corrupt := TFileStream.Create(Paths[3], fmCreate);
+    try
+      Corrupt.WriteBuffer(InvalidData[0], SizeOf(InvalidData));
+    finally
+      Corrupt.Free;
+    end;
+    Failed := False;
+    try
+      Candidate := TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
+        Owner, TenantB);
+    except
+      on E: Exception do Failed := True;
+    end;
+    AssertTrue('An unreadable required marriage table must reject the candidate.',
+      Failed);
+    AssertTrue(Candidate = nil);
+    AssertEquals(1, Owner.ComponentCount);
+    AssertTrue(Existing.IsConfiguredPersonSelection(Source));
+    AssertEquals('Adler', Source.DataSet.FieldByName('Name').AsString);
+    After.LoadFromFile(Paths[3]);
+    AssertEquals(SizeOf(InvalidData), After.Size);
+    AssertTrue(CompareMem(After.Memory, @InvalidData[0], SizeOf(InvalidData)));
+    AssertFalse(FileExists(Paths[3] + '.dbparadox.lock'));
+    AssertFalse(FileExists(Paths[3] + '.dbparadox-journal'));
+
+    WriteSyntheticMarriageTable(Paths[3]);
     Candidate := TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
       Owner, TenantB);
     AssertTrue(Candidate.IsConfiguredPersonSelection(
