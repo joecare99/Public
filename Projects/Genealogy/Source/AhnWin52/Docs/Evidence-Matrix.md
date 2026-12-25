@@ -31,6 +31,15 @@ behavior or creation. AW52-0046 records workflow-specific reference evidence
 and the remaining schema, provider, publication and 5.1a interoperability
 gates.
 
+The versioned M12 5.1a test fixture's manifest records a populated snapshot
+of 162 files / 683,259 bytes from an `AHNENWIN_Test2` test copy. A
+filename/size-only check confirmed the count and byte total without reading
+genealogy records. It contains additional `ahntab.DB` and `chnt.DB` files
+beyond the 26 static DFM table names, demonstrating that the DFM inventory
+does not describe the complete populated file set. This is evidence about
+that fixture only; it is not an empty-tenant schema or a list of mandatory
+creation outputs.
+
 ## Read-only tenant session boundary
 
 The separate preview now receives an `IReadOnlyTenantSession` from the
