@@ -4544,6 +4544,7 @@ begin
       Views[I] := Forms[I].AddressFrame.FindComponent('ReadOnlyPersonAddress') as TMemo;
       AssertNotNull(Views[I]);
     end;
+    AssertTrue(Pos('Adresse von: ALPHA Anna (nur Lesen)', Views[0].Text) > 0);
     AssertTrue(Pos('Anschrift 1: Adresse A', Views[0].Text) > 0);
     AssertTrue(Pos('Ort: Köln', Views[0].Text) > 0);
     AssertTrue(Pos('PLZ: 12345', Views[0].Text) > 0);

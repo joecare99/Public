@@ -1,4 +1,4 @@
-object AHW52AddressFrame: TAHW52AddressFrame
+object AdresseFrame: TAdresseFrame
   Left = 0
   Height = 1259
   Top = 0
@@ -13,7 +13,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
   Font.Style = [fsBold]
   ParentFont = False
   TabOrder = 0
-  object Label78: TLabel
+  object lblAdresseTitel: TLabel
     Left = 103
     Height = 1
     Top = 52
@@ -28,7 +28,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
     ParentFont = False
     Transparent = False
   end
-  object Panel2: TPanel
+  object panAdresse: TPanel
     Left = 101
     Height = 492
     Top = 96
@@ -42,7 +42,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
     Font.Style = [fsBold]
     ParentFont = False
     TabOrder = 0
-    object Label73: TLabel
+    object lblAnschrift1: TLabel
       Left = 21
       Height = 29
       Top = 55
@@ -55,7 +55,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label74: TLabel
+    object lblAnschrift2: TLabel
       Left = 21
       Height = 29
       Top = 109
@@ -68,7 +68,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label75: TLabel
+    object lblPostleitzahl: TLabel
       Left = 21
       Height = 29
       Top = 164
@@ -81,7 +81,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label76: TLabel
+    object lblOrt: TLabel
       Left = 21
       Height = 29
       Top = 219
@@ -94,7 +94,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label77: TLabel
+    object lblAdresszusatz: TLabel
       Left = 21
       Height = 29
       Top = 269
@@ -107,13 +107,13 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Shape9: TShape
+    object shpAdressrahmen: TShape
       Left = 11
       Height = 1
       Top = 320
       Width = 532
     end
-    object Label82: TLabel
+    object lblTelefon: TLabel
       Left = 21
       Height = 29
       Top = 344
@@ -126,7 +126,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label83: TLabel
+    object lblEmail: TLabel
       Left = 21
       Height = 29
       Top = 387
@@ -139,7 +139,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label84: TLabel
+    object lblWebAdresse: TLabel
       Left = 21
       Height = 29
       Top = 429
@@ -152,20 +152,20 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Shape10: TShape
+    object shpKontaktTrennlinie: TShape
       Left = 555
       Height = 436
       Top = 31
       Width = 268
       Brush.Color = clBtnFace
     end
-    object Shape11: TShape
+    object shpKontaktRahmen: TShape
       Left = 555
       Height = 1
       Top = 320
       Width = 268
     end
-    object Label86: TLabel
+    object lblBeispielEmail: TLabel
       Left = 576
       Height = 27
       Top = 384
@@ -177,7 +177,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label87: TLabel
+    object lblBeispielWebAdresse: TLabel
       Left = 576
       Height = 27
       Top = 427
@@ -189,7 +189,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label85: TLabel
+    object lblBeispielTelefon: TLabel
       Left = 576
       Height = 27
       Top = 341
@@ -201,7 +201,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label88: TLabel
+    object lblBeispielAnschrift1: TLabel
       Left = 576
       Height = 27
       Top = 53
@@ -213,7 +213,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label89: TLabel
+    object lblBeispielAnschrift2: TLabel
       Left = 576
       Height = 27
       Top = 107
@@ -225,7 +225,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label90: TLabel
+    object lblBeispielPostleitzahl: TLabel
       Left = 576
       Height = 27
       Top = 160
@@ -237,7 +237,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label91: TLabel
+    object lblBeispielOrt: TLabel
       Left = 576
       Height = 27
       Top = 213
@@ -249,7 +249,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label92: TLabel
+    object lblBeispielAdresszusatz: TLabel
       Left = 576
       Height = 27
       Top = 267
@@ -261,7 +261,7 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label93: TLabel
+    object lblBeispiele: TLabel
       Left = 553
       Height = 29
       Top = 7
@@ -274,12 +274,14 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentColor = False
       ParentFont = False
     end
-    object DBEdit64: TDBEdit
+    object dbeAnschrift1: TDBEdit
       Left = 139
       Height = 25
       Top = 53
       Width = 396
       DataField = 'Adr1'
+      DataSource = dscAdresse
+      ReadOnly = True
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -289,12 +291,14 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentFont = False
       TabOrder = 0
     end
-    object DBEdit65: TDBEdit
+    object dbeAnschrift2: TDBEdit
       Left = 139
       Height = 27
       Top = 107
       Width = 396
       DataField = 'Adr2'
+      DataSource = dscAdresse
+      ReadOnly = True
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -304,12 +308,14 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentFont = False
       TabOrder = 1
     end
-    object DBEdit66: TDBEdit
+    object dbePostleitzahl: TDBEdit
       Left = 139
       Height = 25
       Top = 160
       Width = 396
       DataField = 'PLZ'
+      DataSource = dscAdresse
+      ReadOnly = True
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -319,12 +325,14 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentFont = False
       TabOrder = 2
     end
-    object DBEdit68: TDBEdit
+    object dbeAdresszusatz: TDBEdit
       Left = 139
       Height = 25
       Top = 267
       Width = 396
       DataField = 'Adrzus'
+      DataSource = dscAdresse
+      ReadOnly = True
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -334,12 +342,14 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentFont = False
       TabOrder = 4
     end
-    object DBEdit1: TDBEdit
+    object dbeTelefon: TDBEdit
       Left = 139
       Height = 25
       Top = 341
       Width = 396
       DataField = 'Tel'
+      DataSource = dscAdresse
+      ReadOnly = True
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -349,12 +359,14 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentFont = False
       TabOrder = 5
     end
-    object DBEdit11: TDBEdit
+    object dbeEmail: TDBEdit
       Left = 139
       Height = 25
       Top = 384
       Width = 396
       DataField = 'Ema'
+      DataSource = dscAdresse
+      ReadOnly = True
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -364,12 +376,14 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentFont = False
       TabOrder = 6
     end
-    object DBEdit15: TDBEdit
+    object dbeWebAdresse: TDBEdit
       Left = 139
       Height = 25
       Top = 427
       Width = 396
       DataField = 'Ur'
+      DataSource = dscAdresse
+      ReadOnly = True
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -379,20 +393,26 @@ object AHW52AddressFrame: TAHW52AddressFrame
       ParentFont = False
       TabOrder = 7
     end
-    object ComboBox26: TComboBox
+    object cmbAdressort: TDBComboBox
       Left = 139
       Height = 24
       Top = 209
       Width = 397
+      DataField = 'Ort'
+      DataSource = dscAdresse
+      ReadOnly = True
       Font.Color = clBlack
       Font.Height = -17
       Font.Name = 'Arial'
       Font.Style = [fsBold]
       ItemHeight = 30
-      OnExit = ComboBox26Exit
+      OnEnter = OrtsfeldBetreten
+      OnExit = cmbAdressortExit
       ParentFont = False
-      Style = csSimple
+      Style = csDropDown
       TabOrder = 3
+    end
+    object dscAdresse: TDataSource
     end
   end
 end

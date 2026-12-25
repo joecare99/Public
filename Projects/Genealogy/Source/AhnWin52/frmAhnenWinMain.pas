@@ -8,7 +8,7 @@ uses
   ExtDlgs, PrintersDlgs, DB, BufDataset, sqldb,
   AHW52PersonSelectionFrame, AHW52PersonEditFrame,
   AHW52PersonDetailsFrame, AHW52RelationshipsFrame, AHW52SiblingsFrame,
-  AHNText, AHW52RelatedPersonSelectionFrame, AHW52AddressFrame,
+  AHNText, AHW52RelatedPersonSelectionFrame, AHNAdresse,
   AHW52PicturesFrame, GregorianCalendar, FrenchRepublicanCalendarForm,
   CalendarMenuController, GenealogyDataModule, ConfiguredTenantSession;
 
@@ -85,7 +85,7 @@ type
     TabSheet7: TTabSheet;
     RelatedPersonSelectionFrame: TAHW52RelatedPersonSelectionFrame;
     TabSheet8: TTabSheet;
-    AddressFrame: TAHW52AddressFrame;
+    AddressFrame: TAdresseFrame;
     Edit4: TDBEdit;
     Edit5: TDBEdit;
     Edit6: TDBEdit;

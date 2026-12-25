@@ -9,7 +9,17 @@ user-supplied sample tenant are identified below.
 “Verified” below describes the exact bounded evidence, not general feature
 parity.
 
-## Delphi text-frame migration
+## Delphi text and address frame migration
+
+The configured address tab uses an adapted Delphi `AHNAdresse` frame,
+`AHNAdresseVM` and `IAdresseAktionen`. Its input controls have Delphi
+names and local read-only data bindings; the title uses UTF-8-aware
+uppercase. The data-module validation and read-only callback suppression
+remain in place. Windows and Linux product/test builds passed; the
+address-frame suite ran five cases, the text-frame suite five and the
+selection suite 65, with zero failures/errors on each platform and three
+selection fixture/locale skips per platform. Editing, custom VCL text-hint
+controls and complete address workflow parity remain open.
 
 The configured text tab uses the adapted Delphi `AHNText` frame,
 `AHNTextVM`, `ITextAktionen` and `AHNVirtuelleFelder`. It shows the

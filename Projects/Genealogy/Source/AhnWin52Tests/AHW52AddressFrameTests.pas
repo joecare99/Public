@@ -6,25 +6,48 @@ unit AHW52AddressFrameTests;
 interface
 
 uses
-  AHW52AddressFrame, StdCtrls, fpcunit, testregistry;
+  AHNAdresse, AHNAdresseAktionen, StdCtrls, fpcunit, testregistry;
 
 type
   TTestAHW52AddressFrame = class(TTestCase)
+  private
+    FEnterCount: Integer;
+    procedure OrtsfeldBetreten(Sender: TObject);
   published
     procedure TestMainFormStreamsAddressFrameAndPreservesBindings;
     procedure TestReadOnlyHostHidesLegacyInputs;
+    procedure TestDelphiAddressTitle;
+    procedure TestReadOnlyBindingDetachesLegacyDataSource;
+    procedure TestInjectedAddressExit;
   end;
 
 implementation
 
 uses
-  Forms, frmAhnenWinMain;
+  Classes, Forms, BufDataset, frmAhnenWinMain, AHNAdresseVM;
+
+type
+  TAdresseAktionenProbe = class(TInterfacedObject, IAdresseAktionen)
+  public
+    Count: Integer;
+    procedure AdressortVerlassen;
+  end;
+
+procedure TAdresseAktionenProbe.AdressortVerlassen;
+begin
+  Inc(Count);
+end;
+
+procedure TTestAHW52AddressFrame.OrtsfeldBetreten(Sender: TObject);
+begin
+  Inc(FEnterCount);
+end;
 
 procedure TTestAHW52AddressFrame.
   TestMainFormStreamsAddressFrameAndPreservesBindings;
 var
   mainForm: TForm1;
-  addressFrame: TAHW52AddressFrame;
+  addressFrame: TAdresseFrame;
 begin
   Application.Initialize;
   mainForm := TForm1.Create(nil);
@@ -38,41 +61,50 @@ begin
       'Adresse', mainForm.TabSheet8.Caption);
     AssertEquals('The address tab image index should remain unchanged.',
       7, mainForm.TabSheet8.ImageIndex);
-    AssertEquals('The address frame should own all 30 original controls.',
-      30, addressFrame.ComponentCount);
+    AssertEquals('The frame should own 30 controls and a local data source.',
+      31, addressFrame.ComponentCount);
     AssertEquals('The address panel should retain its original width.',
-      839, addressFrame.Panel2.Width);
+      839, addressFrame.panAdresse.Width);
     AssertEquals('The address panel should retain its original height.',
-      492, addressFrame.Panel2.Height);
+      492, addressFrame.panAdresse.Height);
     AssertEquals('The address panel should retain its original help context.',
-      103, addressFrame.Panel2.HelpContext);
+      103, addressFrame.panAdresse.HelpContext);
 
     AssertEquals('The first address field binding should be preserved.',
-      'Adr1', addressFrame.DBEdit64.DataField);
+      'Adr1', addressFrame.dbeAnschrift1.DataField);
     AssertEquals('The second address field binding should be preserved.',
-      'Adr2', addressFrame.DBEdit65.DataField);
+      'Adr2', addressFrame.dbeAnschrift2.DataField);
     AssertEquals('The postal-code field binding should be preserved.',
-      'PLZ', addressFrame.DBEdit66.DataField);
+      'PLZ', addressFrame.dbePostleitzahl.DataField);
     AssertEquals('The address supplement binding should be preserved.',
-      'Adrzus', addressFrame.DBEdit68.DataField);
+      'Adrzus', addressFrame.dbeAdresszusatz.DataField);
     AssertEquals('The telephone field binding should be preserved.',
-      'Tel', addressFrame.DBEdit1.DataField);
+      'Tel', addressFrame.dbeTelefon.DataField);
     AssertEquals('The email field binding should be preserved.',
-      'Ema', addressFrame.DBEdit11.DataField);
+      'Ema', addressFrame.dbeEmail.DataField);
     AssertEquals('The web-address field binding should be preserved.',
-      'Ur', addressFrame.DBEdit15.DataField);
-    AssertEquals('The town field should remain an editable plain combo box.',
-      Ord(csSimple), Ord(addressFrame.ComboBox26.Style));
-    AssertTrue('The address edit controls should not open or attach a dataset.',
-      (addressFrame.DBEdit64.DataSource = nil) and
-      (addressFrame.DBEdit65.DataSource = nil) and
-      (addressFrame.DBEdit66.DataSource = nil) and
-      (addressFrame.DBEdit68.DataSource = nil) and
-      (addressFrame.DBEdit1.DataSource = nil) and
-      (addressFrame.DBEdit11.DataSource = nil) and
-      (addressFrame.DBEdit15.DataSource = nil));
+      'Ur', addressFrame.dbeWebAdresse.DataField);
+    AssertEquals('The town field uses the Delphi drop-down behavior.',
+      Ord(csDropDown), Ord(addressFrame.cmbAdressort.Style));
+    AssertEquals('Ort', addressFrame.cmbAdressort.DataField);
+    AssertTrue(addressFrame.dscAdresse.DataSet = nil);
+    AssertTrue('Address controls must use the local data source.',
+      (addressFrame.dbeAnschrift1.DataSource = addressFrame.dscAdresse) and
+      (addressFrame.dbeAnschrift2.DataSource = addressFrame.dscAdresse) and
+      (addressFrame.dbePostleitzahl.DataSource = addressFrame.dscAdresse) and
+      (addressFrame.dbeAdresszusatz.DataSource = addressFrame.dscAdresse) and
+      (addressFrame.dbeTelefon.DataSource = addressFrame.dscAdresse) and
+      (addressFrame.dbeEmail.DataSource = addressFrame.dscAdresse) and
+      (addressFrame.dbeWebAdresse.DataSource = addressFrame.dscAdresse) and
+      (addressFrame.cmbAdressort.DataSource = addressFrame.dscAdresse));
+    AssertTrue(addressFrame.dbeAnschrift1.ReadOnly and
+      addressFrame.dbeAnschrift2.ReadOnly and
+      addressFrame.dbePostleitzahl.ReadOnly and
+      addressFrame.dbeAdresszusatz.ReadOnly and
+      addressFrame.dbeTelefon.ReadOnly and addressFrame.dbeEmail.ReadOnly and
+      addressFrame.dbeWebAdresse.ReadOnly and addressFrame.cmbAdressort.ReadOnly);
     AssertTrue('The city-combo exit event should belong to the frame.',
-      addressFrame.ComboBox26.OnExit = @addressFrame.ComboBox26Exit);
+      addressFrame.cmbAdressort.OnExit = @addressFrame.cmbAdressortExit);
     AssertTrue('Tab enter should route through the address frame.',
       mainForm.TabSheet8.OnEnter = @addressFrame.TabSheet8Enter);
   finally
@@ -83,7 +115,7 @@ end;
 procedure TTestAHW52AddressFrame.TestReadOnlyHostHidesLegacyInputs;
 var
   MainForm: TForm1;
-  Frame: TAHW52AddressFrame;
+  Frame: TAdresseFrame;
   View: TMemo;
 begin
   Application.Initialize;
@@ -94,18 +126,92 @@ begin
     MainForm.Show;
     MainForm.PageControl1.ActivePage := MainForm.TabSheet8;
     Application.ProcessMessages;
-    MainForm.ActiveControl := Frame.DBEdit64;
-    AssertTrue(MainForm.ActiveControl = Frame.DBEdit64);
+    MainForm.ActiveControl := Frame.dbeAnschrift1;
+    AssertTrue(MainForm.ActiveControl = Frame.dbeAnschrift1);
     Frame.BindReadOnlySelection(nil, nil);
     View := Frame.FindComponent('ReadOnlyPersonAddress') as TMemo;
     AssertNotNull(View);
     AssertTrue(View.ReadOnly);
-    AssertFalse(Frame.Panel2.Visible);
-    AssertFalse(Frame.Panel2.Enabled);
+    AssertFalse(Frame.panAdresse.Visible);
+    AssertFalse(Frame.panAdresse.Enabled);
     AssertTrue(Pos('nicht verfügbar', View.Text) > 0);
     MainForm.Hide;
   finally
     MainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52AddressFrame.TestDelphiAddressTitle;
+var
+  Frame: TAdresseFrame;
+begin
+  AssertEquals('Adresse von: CARE Joe', TAdresseViewModel.Titel('care', 'Joe'));
+  AssertEquals('Adresse von: CARE ', TAdresseViewModel.Titel('care', ''));
+  AssertEquals('Adresse von: MÜLLER Anna',
+    TAdresseViewModel.Titel('Müller', 'Anna'));
+  Application.Initialize;
+  Frame := TAdresseFrame.Create(nil);
+  try
+    Frame.ZeigeTitel('care', 'Joe');
+    AssertEquals('Adresse von: CARE Joe', Frame.lblAdresseTitel.Caption);
+  finally
+    Frame.Free;
+  end;
+end;
+
+procedure TTestAHW52AddressFrame.TestReadOnlyBindingDetachesLegacyDataSource;
+var
+  Frame: TAdresseFrame;
+  Data: TBufDataset;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  Frame := TAdresseFrame.Create(nil);
+  Data := TBufDataset.Create(nil);
+  try
+    Frame.BindeDaten(Data);
+    AssertTrue(Frame.dscAdresse.DataSet = Data);
+    Frame.BindReadOnlySelection(nil, nil);
+    AssertTrue(Frame.dscAdresse.DataSet = nil);
+    Rejected := False;
+    try
+      Frame.BindeDaten(Data);
+    except
+      on E: EInvalidOperation do Rejected := True;
+    end;
+    AssertTrue('The legacy data source must not be reattached.', Rejected);
+  finally
+    Frame.Free;
+    Data.Free;
+  end;
+end;
+
+procedure TTestAHW52AddressFrame.TestInjectedAddressExit;
+var
+  Frame: TAdresseFrame;
+  Probe: TAdresseAktionenProbe;
+  Aktionen: IAdresseAktionen;
+begin
+  Application.Initialize;
+  Probe := TAdresseAktionenProbe.Create;
+  Aktionen := Probe;
+  Frame := TAdresseFrame.Create(nil);
+  try
+    FEnterCount := 0;
+    Frame.SetzeOrtsfeldBetreten(@OrtsfeldBetreten);
+    Frame.OrtsfeldBetreten(Frame.cmbAdressort);
+    AssertEquals(1, FEnterCount);
+    Frame.cmbAdressortExit(Frame.cmbAdressort);
+    Frame.SetzeAdresseAktionen(Aktionen);
+    Frame.cmbAdressortExit(Frame.cmbAdressort);
+    AssertEquals(1, Probe.Count);
+    Frame.BindReadOnlySelection(nil, nil);
+    Frame.OrtsfeldBetreten(Frame.cmbAdressort);
+    Frame.cmbAdressortExit(Frame.cmbAdressort);
+    AssertEquals(1, Probe.Count);
+    AssertEquals(1, FEnterCount);
+  finally
+    Frame.Free;
   end;
 end;
 

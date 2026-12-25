@@ -1,4 +1,4 @@
-unit AHW52AddressFrame;
+unit AHNAdresse;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  GenealogyDataModule;
+  GenealogyDataModule, AHNAdresseAktionen;
 
 type
   TAddressDataLink = class(TDataLink)
@@ -18,40 +18,44 @@ type
     procedure RecordChanged(Field: TField); override;
   end;
 
-  TAHW52AddressFrame = class(TFrame)
+  TAdresseFrame = class(TFrame)
   published
-    Label78: TLabel;
-    Panel2: TPanel;
-    Label73: TLabel;
-    Label74: TLabel;
-    Label75: TLabel;
-    Label76: TLabel;
-    Label77: TLabel;
-    Shape9: TShape;
-    Label82: TLabel;
-    Label83: TLabel;
-    Label84: TLabel;
-    Shape10: TShape;
-    Shape11: TShape;
-    Label86: TLabel;
-    Label87: TLabel;
-    Label85: TLabel;
-    Label88: TLabel;
-    Label89: TLabel;
-    Label90: TLabel;
-    Label91: TLabel;
-    Label92: TLabel;
-    Label93: TLabel;
-    DBEdit64: TDBEdit;
-    DBEdit65: TDBEdit;
-    DBEdit66: TDBEdit;
-    DBEdit68: TDBEdit;
-    DBEdit1: TDBEdit;
-    DBEdit11: TDBEdit;
-    DBEdit15: TDBEdit;
-      ComboBox26: TComboBox;
-      procedure ComboBox26Exit(Sender: TObject);
+    dscAdresse: TDataSource;
+    lblAdresseTitel: TLabel;
+    panAdresse: TPanel;
+    lblAnschrift1: TLabel;
+    lblAnschrift2: TLabel;
+    lblPostleitzahl: TLabel;
+    lblOrt: TLabel;
+    lblAdresszusatz: TLabel;
+    shpAdressrahmen: TShape;
+    lblTelefon: TLabel;
+    lblEmail: TLabel;
+    lblWebAdresse: TLabel;
+    shpKontaktTrennlinie: TShape;
+    shpKontaktRahmen: TShape;
+    lblBeispielEmail: TLabel;
+    lblBeispielWebAdresse: TLabel;
+    lblBeispielTelefon: TLabel;
+    lblBeispielAnschrift1: TLabel;
+    lblBeispielAnschrift2: TLabel;
+    lblBeispielPostleitzahl: TLabel;
+    lblBeispielOrt: TLabel;
+    lblBeispielAdresszusatz: TLabel;
+    lblBeispiele: TLabel;
+    dbeAnschrift1: TDBEdit;
+    dbeAnschrift2: TDBEdit;
+    dbePostleitzahl: TDBEdit;
+    dbeAdresszusatz: TDBEdit;
+    dbeTelefon: TDBEdit;
+    dbeEmail: TDBEdit;
+    dbeWebAdresse: TDBEdit;
+    cmbAdressort: TDBComboBox;
+    procedure cmbAdressortExit(Sender: TObject);
+    procedure OrtsfeldBetreten(Sender: TObject);
   private
+    FAktionen: IAdresseAktionen;
+    FOrtsfeldBetreten: TNotifyEvent;
     FAddressLink: TAddressDataLink;
     FAddressModule: TGenealogyDataModule;
     FAddressView: TMemo;
@@ -60,6 +64,10 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     destructor Destroy; override;
+    procedure BindeDaten(ADataSet: TDataSet);
+    procedure SetzeAdresseAktionen(const AAktionen: IAdresseAktionen);
+    procedure SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
+    procedure ZeigeTitel(const AName, AVorname: string);
     procedure BindReadOnlySelection(ASource: TDataSource;
       AModule: TGenealogyDataModule);
     procedure TabSheet8Enter(Sender: TObject);
@@ -70,7 +78,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ReadOnlyPersonAddress;
+  ReadOnlyPersonAddress, AHNAdresseVM;
 
 procedure TAddressDataLink.ActiveChanged;
 begin
@@ -84,14 +92,14 @@ begin
   if Assigned(FOnChange) then FOnChange(Self);
 end;
 
-destructor TAHW52AddressFrame.Destroy;
+destructor TAdresseFrame.Destroy;
 begin
   if FAddressModule <> nil then FAddressModule.RemoveFreeNotification(Self);
   FreeAndNil(FAddressLink);
   inherited Destroy;
 end;
 
-procedure TAHW52AddressFrame.Notification(AComponent: TComponent;
+procedure TAdresseFrame.Notification(AComponent: TComponent;
   Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
@@ -102,7 +110,35 @@ begin
   end;
 end;
 
-procedure TAHW52AddressFrame.BindReadOnlySelection(ASource: TDataSource;
+procedure TAdresseFrame.BindeDaten(ADataSet: TDataSet);
+begin
+  if FAddressLink <> nil then
+    raise EInvalidOperation.Create('Das Adressregister ist schreibgeschützt gebunden.');
+  dscAdresse.DataSet := ADataSet;
+end;
+
+procedure TAdresseFrame.SetzeAdresseAktionen(const AAktionen: IAdresseAktionen);
+begin
+  FAktionen := AAktionen;
+end;
+
+procedure TAdresseFrame.SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
+begin
+  FOrtsfeldBetreten := ABetreten;
+end;
+
+procedure TAdresseFrame.ZeigeTitel(const AName, AVorname: string);
+begin
+  lblAdresseTitel.Caption := TAdresseViewModel.Titel(AName, AVorname);
+end;
+
+procedure TAdresseFrame.OrtsfeldBetreten(Sender: TObject);
+begin
+  if (FAddressLink = nil) and Assigned(FOrtsfeldBetreten) then
+    FOrtsfeldBetreten(Sender);
+end;
+
+procedure TAdresseFrame.BindReadOnlySelection(ASource: TDataSource;
   AModule: TGenealogyDataModule);
 var
   I, LineHeight: Integer;
@@ -133,6 +169,7 @@ begin
     FAddressView.Align := alClient;
     FAddressView.BorderSpacing.Around := 12;
   end;
+  dscAdresse.DataSet := nil;
   FAddressLink.DataSource := nil;
   if FAddressModule <> nil then FAddressModule.RemoveFreeNotification(Self);
   FAddressModule := AModule;
@@ -141,7 +178,17 @@ begin
   UpdateReadOnlyAddress(Self);
 end;
 
-procedure TAHW52AddressFrame.UpdateReadOnlyAddress(Sender: TObject);
+procedure TAdresseFrame.UpdateReadOnlyAddress(Sender: TObject);
+
+  function Feldtext(const AName: string): string;
+  var
+    Field: TField;
+  begin
+    Field := FAddressLink.DataSet.FindField(AName);
+    if (Field = nil) or Field.IsNull then Result := ''
+    else Result := Field.AsString;
+  end;
+
 begin
   if FAddressView = nil then Exit;
   FAddressView.Clear;
@@ -157,7 +204,8 @@ begin
       FAddressView.Text := 'Keine Person ausgewählt.';
       Exit;
     end;
-    FAddressView.Lines.Add('Personenadresse (nur Lesen)');
+    FAddressView.Lines.Add(TAdresseViewModel.Titel(Feldtext('Name'),
+      Feldtext('Vornamen')) + ' (nur Lesen)');
     FAddressView.Lines.Add('');
     AppendReadOnlyAddress(CaptureReadOnlyAddress(FAddressLink.DataSet),
       FAddressView.Lines);
@@ -166,11 +214,13 @@ begin
   end;
 end;
 
-procedure TAHW52AddressFrame.ComboBox26Exit(Sender: TObject);
+procedure TAdresseFrame.cmbAdressortExit(Sender: TObject);
 begin
+  if (FAddressLink = nil) and Assigned(FAktionen) then
+    FAktionen.AdressortVerlassen;
 end;
 
-procedure TAHW52AddressFrame.TabSheet8Enter(Sender: TObject);
+procedure TAdresseFrame.TabSheet8Enter(Sender: TObject);
 begin
 end;
 

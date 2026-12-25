@@ -100,9 +100,10 @@ Concrete status and remaining reference candidates:
   GEDCOM lines from visible comment text. The text frame retains a temporary
   validated data-module binding; the memo remains read-only. Delphi's
   virtual-field editing routines are tested but are not connected to writes.
-- `ViewModels\AHNAdresseVM.pas` contains title rules tested in
-  `Tests\TestAdresse.pas`; the configured FPC address view still displays
-  a generic read-only label. Port and test those rules with the frame.
+- `Views\AHNAdresse.pas` and `ViewModels\AHNAdresseVM.pas` now have FPC
+  counterparts. The configured address tab uses its Delphi title rule with
+  UTF-8 uppercasing. The frame retains a temporary validated data-module
+  binding and suppresses editing and address callbacks in read-only mode.
 - `ViewModels\AHNDatumsAnzeigeVM.pas` delegates dates and age calculations
   through callbacks. The current FPC age/date models have focused tests but
   are not connected to a corresponding date view model. Adapt the contract

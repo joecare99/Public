@@ -247,7 +247,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 7
       ParentFont = False
-      inline AddressFrame: TAHW52AddressFrame
+      inline AddressFrame: TAdresseFrame
         Height = 1259
         Width = 1877
         Align = alClient
