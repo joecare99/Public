@@ -41,6 +41,7 @@ type
     procedure SnapshotReferencesFollowTenantLifecycle;
     procedure SnapshotSurvivesSessionResetAndDestruction;
     procedure SnapshotDoesNotSharePartnershipArrays;
+    procedure SnapshotResultArraysAreDetached;
     procedure TenantSwitchRejectsReentrantChanges;
     procedure TenantResetRejectsReentrantChanges;
     procedure ClosingTenantPreservesStateOnResetFailure;
@@ -1542,6 +1543,65 @@ begin
   Person.Partnerships[0].Year := 'changed in returned copy';
   AssertTrue(Snapshot.TryGetPerson(42, Person));
   AssertEquals('1920', Person.Partnerships[0].Year);
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.SnapshotResultArraysAreDetached;
+var
+  People: TSearchPeople;
+  Search: TReadOnlyPersonSearch;
+  Overview, GivenNameMatches: TTable9RecordNumbers;
+  Children, Siblings: TSearchFamilyMembers;
+  Request: TIndexedLookupRequest;
+  Lookup: TIndexedLookupResult;
+  Expected: LongInt;
+begin
+  People := [
+    SamplePerson(42, 'Muster', 'Anna', '1900'),
+    SamplePerson(10, 'Vater', 'Karl', '1870'),
+    SamplePerson(30, 'Muster', 'Berta', '1902'),
+    SamplePerson(50, 'Kind', 'Clara', '1920'),
+    SamplePerson(60, 'Muster', 'Anna', '1905')
+  ];
+  People[0].FatherNumber := 10;
+  People[2].FatherNumber := 10;
+  People[3].MotherNumber := 42;
+  Search := TReadOnlyPersonSearch.Create(People);
+  try
+    Overview := Search.GetOverview(42);
+    AssertTrue(Length(Overview) > 0);
+    Expected := Overview[0];
+    Overview[0] := -1;
+    Overview := Search.GetOverview(42);
+    AssertEquals(Expected, Overview[0]);
+
+    GivenNameMatches := Search.FindPreviewGivenNameMatches('Anna');
+    AssertEquals(2, Length(GivenNameMatches));
+    Expected := GivenNameMatches[0];
+    GivenNameMatches[0] := -1;
+    GivenNameMatches := Search.FindPreviewGivenNameMatches('Anna');
+    AssertEquals(Expected, GivenNameMatches[0]);
+
+    Search.GetFamily(42, Children, Siblings);
+    AssertEquals(1, Length(Children));
+    AssertEquals(50, Children[0].Number);
+    AssertEquals(1, Length(Siblings));
+    AssertEquals(30, Siblings[0].Number);
+    Children[0].Number := -1;
+    Siblings[0].Number := -1;
+    Search.GetFamily(42, Children, Siblings);
+    AssertEquals(50, Children[0].Number);
+    AssertEquals(30, Siblings[0].Number);
+
+    Request := CreateIndexedLookupRequest('geba', ['Muster', 'Anna']);
+    Lookup := Search.FindCandidates(Request);
+    AssertEquals(2, Length(Lookup.CandidateRecordNumbers));
+    Expected := Lookup.CandidateRecordNumbers[0];
+    Lookup.CandidateRecordNumbers[0] := -1;
+    Lookup := Search.FindCandidates(Request);
+    AssertEquals(Expected, Lookup.CandidateRecordNumbers[0]);
+  finally
+    Search.Free;
+  end;
 end;
 
 procedure TTestAHW52ReadOnlyPersonSearch.TenantSwitchRejectsReentrantChanges;

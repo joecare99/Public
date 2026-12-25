@@ -45,9 +45,11 @@ a claim that the target architecture is already implemented.
   selection-host tests cover this path, including a CP850 non-ASCII field.
   Its `IReadOnlyPersonSnapshot` deep-copies nested partnership arrays both
   when created and when returning a person, so callers cannot mutate the
-  retained in-memory snapshot through shared dynamic arrays. This does not
-  prove complete protected-tenant reads, cross-provider behavior, safe writes
-  or complete file-family persistence.
+  retained in-memory snapshot through shared dynamic arrays. Its overview,
+  given-name, family and indexed-lookup result arrays are also caller-owned;
+  regression tests mutate returned arrays and verify later queries remain
+  unchanged. This does not prove complete protected-tenant reads,
+  cross-provider behavior, safe writes or complete file-family persistence.
 - FPCUnit sources live in `..\..\AhnWin52Tests`; current product validation and
   cross-platform availability must be established by the baseline ticket.
 - The user confirms the DBParadox checkout is
