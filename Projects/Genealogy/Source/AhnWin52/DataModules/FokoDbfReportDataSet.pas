@@ -91,7 +91,7 @@ begin
             'FOKO DBF field "%s" does not match the supported character schema.',
             [FokoFields[fieldIndex].Name]);
         Result.FieldDefs.Add(FokoFields[fieldIndex].Name, ftString,
-          field.Size * 3);
+          field.Size * 3, 0, False, False, fieldIndex + 1, CP_UTF8);
       end;
 
       Result.CreateDataset;

@@ -227,7 +227,7 @@ object Form1: TForm1
       ParentShowHint = False
       ShowHint = True
       TabVisible = False
-      inline RelatedPersonSelectionFrame: TAHW52RelatedPersonSelectionFrame
+      inline RelatedPersonSelectionFrame: TSucheFrame
         Height = 1255
         Width = 1877
         Align = alClient

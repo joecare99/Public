@@ -5,9 +5,11 @@ interface
 uses
    SysUtils, Classes, Graphics, GenealogyDataModuleAccess,
   Controls, Forms, Dialogs, StdCtrls, DB, sqldb, IBConnection, cmp_SQLTable,
-  DBParadoxConnection;
+  DBParadoxConnection, FokoDbfReportDataSet;
 
 type
+  EFokoDbfDataSetError = FokoDbfReportDataSet.EFokoDbfDataSetError;
+
  // TSQLQuery = TQuery;
  // TSQLTable = TTable;
 
@@ -764,6 +766,7 @@ type
       FPreviewSourceQuery: TSQLQuery;
   public
     destructor Destroy; override;
+    class function OpenFokoReportData(const AFileName: string): TDataSet; static;
     class function PrepareConfiguredTenant(AOwner: TComponent;
       const ADataDirectory: string): TGenealogyDataModule; static;
     class function PrepareConfiguredTenantWithSelection(AOwner: TComponent;
@@ -824,6 +827,12 @@ function CreateTemporaryDataModuleAdapter(
 implementation
 
 uses LazUTF8, Generics.Collections;
+
+class function TGenealogyDataModule.OpenFokoReportData(
+  const AFileName: string): TDataSet;
+begin
+  Result := FokoDbfReportDataSet.CreateFokoDbfReportDataSet(AFileName);
+end;
 
 type
   TPersonNumberCounts = specialize TDictionary<LongInt, Integer>;

@@ -80,8 +80,7 @@ implementation
 {$ENDIF} 
 
 uses
-  GenealogyDataModule, FokoRowDeletionService
-  {$IFDEF FPC}, FokoDbfReportDataSet{$ENDIF};
+  GenealogyDataModule, FokoRowDeletionService;
 
 { ASM listing resource map; extracted from commented binary evidence only.
 Database/provider: DB.TDataSet.First(TDataSet);;
@@ -678,7 +677,7 @@ begin
     if Trim(databaseDirectory) = '' then
       raise EFokoDbfDataSetError.Create(
         'The active tenant directory is unavailable for the FOKO DBF report.');
-    FOwnedFokoReportDataSet := CreateFokoDbfReportDataSet(
+    FOwnedFokoReportDataSet := TGenealogyDataModule.OpenFokoReportData(
       IncludeTrailingPathDelimiter(databaseDirectory) + tableName);
     Exit(FOwnedFokoReportDataSet);
   end;

@@ -46,8 +46,9 @@ a claim that the target architecture is already implemented.
   search/family lookup and maps SQLDB datasets supplied by the DataModule into
   the preview snapshot. The older direct-reader helpers now live solely in
   `..\..\AhnWin52Tests\ReadOnlyPersonSearchLegacyReader.pas`, where their
-  existing compatibility tests still use them. The product path and its
-  encoding/collation/source-resolution restrictions remain unchanged.
+  existing compatibility tests still use them. Snapshot searches operate on
+  UTF-8 rather than rejecting characters outside CP850; source-resolution and
+  collation restrictions remain.
 - `..\AhnWin52\DataModules\GenealogyDataModule.pas` owns a tenant-scoped
   native DBParadox connection and transaction and binds its SQL datasets
   read-only. `TGenealogyTenantSession` prepares a candidate DataModule with
@@ -104,6 +105,11 @@ Concrete status and remaining reference candidates:
   counterparts. The configured address tab uses its Delphi title rule with
   UTF-8 uppercasing. The frame retains a temporary validated data-module
   binding and suppresses editing and address callbacks in read-only mode.
+- `Views\AHNSuche.pas` and `ViewModels\AHNSucheVM.pas` now have FPC
+  counterparts with local data binding, title rules and an injected search
+  action contract. The legacy hidden tab still has no dataset or selection
+  actions; its existing right-click dialog is reached through an injected
+  host adapter. It is not yet a complete Delphi search workflow.
 - `ViewModels\AHNDatumsAnzeigeVM.pas` delegates dates and age calculations
   through callbacks. The current FPC age/date models have focused tests but
   are not connected to a corresponding date view model. Adapt the contract
@@ -124,6 +130,18 @@ LCL views and DBParadox-backed interfaces; keep switching, creation and
 writes behind their existing evidence gates.
 
 ## Proposed runtime model
+
+### Text encoding
+
+The application-facing text contract is UTF-8 across views, view models,
+services and interfaces. The DataModule/provider boundary is responsible for
+converting database text to and from the actual storage encoding, with
+unrepresentable writes reported rather than silently corrupted. External OS
+and document APIs may require their own boundary representations. Existing
+legacy code and report paths have not all been migrated to this contract.
+The FOKO DBF report snapshot is now created through the DataModule; its
+data-layer adapter converts the supported CP437 fields and marks the returned
+string fields UTF-8. The caller owns the read-only snapshot.
 
 ### Reporting
 

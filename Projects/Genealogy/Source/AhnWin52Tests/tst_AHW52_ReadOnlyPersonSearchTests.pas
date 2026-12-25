@@ -21,7 +21,7 @@ type
     procedure OverviewMovesAcrossCachedNeighbors;
     procedure ResetClearsSearchAndSelection;
     procedure NumberLookupShowsPerson;
-    procedure UnsupportedInputIsNotReportedAsMiss;
+    procedure UTF8NamesSearchWithoutLegacyEncodingRestrictions;
     procedure AccentedNamesFoldCaseButKeepAccents;
     procedure PersonDetailsShowOnlyAvailableValues;
     procedure LegacyTextDatesRemainReadable;
@@ -2509,7 +2509,7 @@ begin
     AssertEquals('Keine Person gefunden.', UI.Status.Caption);
     UI.Search('', 'Москва');
     AssertEquals(0, UI.Candidates.Count);
-    AssertTrue(Pos('CP850', UI.Status.Caption) > 0);
+    AssertEquals('Keine Person gefunden.', UI.Status.Caption);
     UI.Search(' ', ' ');
     AssertEquals(0, UI.Candidates.Count);
     AssertTrue(Pos('Namen', UI.Status.Caption) > 0);
@@ -2643,14 +2643,38 @@ begin
   finally UI.Free; end;
 end;
 
-procedure TTestAHW52ReadOnlyPersonSearch.UnsupportedInputIsNotReportedAsMiss;
-var UI: TSearchUI;
+procedure TTestAHW52ReadOnlyPersonSearch.UTF8NamesSearchWithoutLegacyEncodingRestrictions;
+var
+  UI: TSearchUI;
+  People: TSearchPeople;
+  Search: TReadOnlyPersonSearch;
+  Matches: TTable9RecordNumbers;
+  Lookup: TIndexedLookupResult;
 begin
+  People := [SamplePerson(71, 'Иванова', 'Мария', ''),
+    SamplePerson(72, '東京', '花', '')];
+  Search := TReadOnlyPersonSearch.Create(People);
+  try
+    AssertEquals(71, Search.FindPreviewPerson('иван', 'мар'));
+    Matches := Search.FindPreviewGivenNameMatches('мар');
+    AssertEquals(1, Length(Matches));
+    AssertEquals(71, Matches[0]);
+    Lookup := Search.FindCandidates(CreateIndexedLookupRequest('geba',
+      ['ИВАНОВА', 'МАРИЯ']));
+    AssertEquals(1, Length(Lookup.CandidateRecordNumbers));
+    AssertEquals(71, Lookup.CandidateRecordNumbers[0]);
+    AssertEquals(0, Search.FindPreviewPerson('不存在', ''));
+  finally
+    Search.Free;
+  end;
   UI := TSearchUI.Create;
   try
-    UI.Search('Москва', 'Anna');
+    UI.Form.SetPeople(People);
+    UI.Search('東京', '花');
+    AssertTrue(Pos('Nr. 72', UI.Detail.Text) = 1);
+    UI.Search('不存在', '');
     AssertEquals(0, UI.Candidates.Count);
-    AssertTrue(Pos('CP850', UI.Status.Caption) > 0);
+    AssertEquals('Keine Person gefunden.', UI.Status.Caption);
   finally UI.Free; end;
 end;
 

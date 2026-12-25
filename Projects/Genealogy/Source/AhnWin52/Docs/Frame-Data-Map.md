@@ -44,7 +44,9 @@ preview loads them or that their values are verified.
 | Adresse | `DataSource1` → `Table1` (`AWD.DB`) fields `Adr1`, `Adr2`, `PLZ`, `Adrzus`, `Tel`, `Ema`, `Ur`; city combo uses `Ort`; tab heading uses name. | The configured main UI uses the adapted Delphi address frame and UTF-8-aware title; it and the separate preview display eight supported fields with explicit missing/unsupported states. Provider-level encoding restrictions still apply. |
 | Bilder | The Delphi gallery scans `Bilder\b<person number><slot>.jpg` for `a`–`y`, loads existing images into slots 2–26 and can write swapped files. | Configured main UI hides/clears all legacy slots and reports unavailable; no image files are opened. The separate preview has no gallery. Safe path, decoding and lifecycle evidence remain open. |
 
-The hidden related-selection tab uses `DataSource9` → `Table9` (`AWD.DB`).
+The Delphi hidden related-selection tab uses `DataSource9` → `Table9`
+(`AWD.DB`). The adapted 5.2 `AHNSuche` frame has a local, currently unbound
+data source and does not yet implement the host's selection workflow.
 These mappings do not exhaust derived controls, all lookup tables or every
 handler. Investigate individual controls and side effects before reusing them.
 

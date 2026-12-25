@@ -93,7 +93,7 @@ procedure ReadSearchSnapshotFromDataModule(
 implementation
 
 uses
-  Math, DB, Generics.Defaults, LazUTF8, LConvEncoding
+  Math, DB, Generics.Defaults, LazUTF8
   {$IFDEF UNIX}, ctypes, clocale{$ENDIF};
 
 {$IFDEF LINUX}
@@ -177,10 +177,6 @@ var
   LastKey, FirstKey: string;
   Row: TSearchPerson;
 begin
-  if (CP850ToUTF8(UTF8ToCP850(Surname)) <> Surname) or
-     (CP850ToUTF8(UTF8ToCP850(GivenNames)) <> GivenNames) then
-    raise EReadOnlyPersonSearch.Create(
-      'Der Suchtext enthält Zeichen außerhalb des unterstützten Zeichensatzes CP850.');
   LastKey := FoldName(Surname);
   FirstKey := FoldName(GivenNames);
   for Row in FPeople do
@@ -212,9 +208,6 @@ var
 begin
   Result := nil;
   if GivenNames = '' then Exit;
-  if CP850ToUTF8(UTF8ToCP850(GivenNames)) <> GivenNames then
-    raise EReadOnlyPersonSearch.Create(
-      'Der Suchtext enthält Zeichen außerhalb des unterstützten Zeichensatzes CP850.');
   FirstKey := FoldName(GivenNames);
   SetLength(Result, Length(FPeople));
   Count := 0;
@@ -280,21 +273,13 @@ var
   Row: TSearchPerson;
   Count: SizeInt;
 
-  function QueryKey(const Value: string): string;
-  begin
-    if CP850ToUTF8(UTF8ToCP850(Value)) <> Value then
-      raise EReadOnlyPersonSearch.Create(
-        'Der Suchtext enthält Zeichen außerhalb des unterstützten Zeichensatzes CP850.');
-    Result := FoldName(Value);
-  end;
-
 begin
   if not SameText(Request.IndexName, 'geba') then
     raise EUnknownLookupIndex.Create('Expected the geba index.');
   if Length(Request.KeyValues) <> 2 then
     raise EInvalidLookupKey.Create('Expected surname and given-name keys.');
-  Surname := QueryKey(Request.KeyValues[0]);
-  GivenNames := QueryKey(Request.KeyValues[1]);
+  Surname := FoldName(Request.KeyValues[0]);
+  GivenNames := FoldName(Request.KeyValues[1]);
   Numbers := nil;
   SetLength(Numbers, Length(FPeople));
   Count := 0;

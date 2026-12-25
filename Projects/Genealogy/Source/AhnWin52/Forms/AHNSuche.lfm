@@ -1,4 +1,4 @@
-object AHW52RelatedPersonSelectionFrame: TAHW52RelatedPersonSelectionFrame
+object SucheFrame: TSucheFrame
   Left = 0
   Height = 1255
   Top = 0
@@ -13,7 +13,7 @@ object AHW52RelatedPersonSelectionFrame: TAHW52RelatedPersonSelectionFrame
   Font.Style = [fsBold]
   ParentFont = False
   TabOrder = 0
-  object Label27: TLabel
+  object lblSuchTitel: TLabel
     Left = 45
     Height = 1
     Top = 20
@@ -28,13 +28,14 @@ object AHW52RelatedPersonSelectionFrame: TAHW52RelatedPersonSelectionFrame
     ParentFont = False
     Transparent = False
   end
-  object DBGrid2: TDBGrid
+  object grdSuchtreffer: TDBGrid
     Left = 41
     Height = 577
     Hint = 'Auswahl durch Doppelclick auf Name oder <ENTER>;  Schließen auch mit <ESC>'
     Top = 64
     Width = 955
     Color = clWindow
+    DataSource = dscSuche
     Columns = <
       item
         MinSize = 13
@@ -113,6 +114,11 @@ object AHW52RelatedPersonSelectionFrame: TAHW52RelatedPersonSelectionFrame
     TitleFont.Color = clWindowText
     TitleFont.Height = -13
     TitleFont.Name = 'Arial'
-    OnDblClick = DBGrid2DblClick
+    OnDblClick = grdSuchtrefferDblClick
+    OnKeyDown = grdSuchtrefferKeyDown
+  end
+  object dscSuche: TDataSource
+    Left = 108
+    Top = 20
   end
 end

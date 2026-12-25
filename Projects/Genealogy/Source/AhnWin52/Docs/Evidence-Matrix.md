@@ -9,6 +9,31 @@ user-supplied sample tenant are identified below.
 “Verified” below describes the exact bounded evidence, not general feature
 parity.
 
+## Search frame and UTF-8 snapshot search
+
+The hidden related-selection tab now hosts the adapted Delphi `AHNSuche`
+frame, local data source, title rules and injected action contract. The
+existing right-click dialog is supplied by a host adapter rather than
+accessed by the frame. The old tab-specific frame files were removed.
+The host still does not bind the hidden frame's dataset or implement its
+selection/cancel/filter actions.
+
+The in-memory snapshot no longer converts search input to CP850 or rejects
+valid UTF-8 outside that code page. Cyrillic and Japanese search and title
+cases pass without imposing a storage encoding on the UI. Windows and Linux
+product/test builds passed, along with three search-frame tests, five launch
+tests and 66 selection tests including the M12 Golden case; each selection
+suite had three unrelated fixture/locale skips. The full application's
+UTF-8 boundary migration and write conversion are not established by these
+tests.
+
+The FOKO DBF report adapter now resides in the data layer and is called
+through `TGenealogyDataModule.OpenFokoReportData`. It retains the existing
+CP437/schema validation and returns read-only fields marked UTF-8. Five FOKO
+data tests and 23 report-host tests passed on Windows and Linux; the latter
+ignored two Windows and four Linux platform/display-specific cases. The Linux
+run used an isolated link to the already installed SQLite runtime.
+
 ## Delphi Golden fixture through DBParadox
 
 The Delphi Golden runner was rebuilt from source and run against its M12

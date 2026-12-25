@@ -232,9 +232,9 @@
         <ResourceBaseClass Value="Frame"/>
       </Unit11>
       <Unit12>
-        <Filename Value="..\Source\AhnWin52\Forms\AHW52RelatedPersonSelectionFrame.pas"/>
+        <Filename Value="..\Source\AhnWin52\Forms\AHNSuche.pas"/>
         <IsPartOfProject Value="True"/>
-        <ComponentName Value="AHW52RelatedPersonSelectionFrame"/>
+        <ComponentName Value="SucheFrame"/>
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Frame"/>
       </Unit12>

@@ -8,7 +8,7 @@ uses
   ExtDlgs, PrintersDlgs, DB, BufDataset, sqldb,
   AHW52PersonSelectionFrame, AHW52PersonEditFrame,
   AHW52PersonDetailsFrame, AHW52RelationshipsFrame, AHW52SiblingsFrame,
-  AHNText, AHW52RelatedPersonSelectionFrame, AHNAdresse,
+  AHNText, AHNSuche, AHNAdresse,
   AHW52PicturesFrame, GregorianCalendar, FrenchRepublicanCalendarForm,
   CalendarMenuController, GenealogyDataModule, ConfiguredTenantSession;
 
@@ -83,7 +83,7 @@ type
     beenden1: TMenuItem;
 
     TabSheet7: TTabSheet;
-    RelatedPersonSelectionFrame: TAHW52RelatedPersonSelectionFrame;
+    RelatedPersonSelectionFrame: TSucheFrame;
     TabSheet8: TTabSheet;
     AddressFrame: TAdresseFrame;
     Edit4: TDBEdit;
@@ -568,7 +568,8 @@ uses
   FormKeyPressBehavior, MainRecordPersistenceBehavior, MainFormCloseBehavior,
   MainFormExitBehavior, ParentUnlinkBehavior, PrivacyModeBehavior,
   PrivacyModeState, AHW52LegacySharedState, Unit11, Unit29, Unit36,
-  Unit1DateDifferenceCore, Unit3SourceTextNormalizer, AHNTextAktionen
+  Unit1DateDifferenceCore, Unit3SourceTextNormalizer, AHNTextAktionen,
+  AHNSucheAktionen, PersonSearchForm
   {$IFDEF FPC}, LCLIntf{$ENDIF};
 
 {$IFDEF FPC}
@@ -585,6 +586,11 @@ type
   public
     constructor Create(AForm: TForm1);
     procedure KommentarVerlassen;
+  end;
+
+  TMainSucheDialog = class(TInterfacedObject, ISucheDialogStarter)
+  public
+    procedure SuchdialogOeffnen;
   end;
 
   TMainFormCloseActions = class(TInterfacedObject, IMainFormCloseActions)
@@ -663,6 +669,14 @@ end;
 procedure TMainTextAktionen.KommentarVerlassen;
 begin
   FForm.speich1(FForm.PersonTextFrame.dbmKommentar);
+end;
+
+procedure TMainSucheDialog.SuchdialogOeffnen;
+begin
+  if PersonSearchDialog = nil then
+    raise EInvalidOperation.Create(
+      'The person-search dialog must be created before right-click selection.');
+  PersonSearchDialog.ShowForSelection;
 end;
 
 constructor TMainFormExitActions.Create(AForm: TForm1);
@@ -1182,6 +1196,7 @@ begin
 
   if Assigned(RelatedPersonSelectionFrame) then
   begin
+    RelatedPersonSelectionFrame.SetzeDialogStarter(TMainSucheDialog.Create);
     TabSheet7.OnEnter := @RelatedPersonSelectionFrame.TabSheet7Enter;
     TabSheet7.OnMouseDown :=
       @RelatedPersonSelectionFrame.TabSheet7MouseDown;
