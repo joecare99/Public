@@ -1,5 +1,7 @@
 unit Unit14;
 
+{$IFDEF FPC}{$codepage utf8}{$ENDIF}
+
 interface
 
 uses
@@ -40,7 +42,7 @@ var
 implementation
 
 uses
-  DB, GenealogyDataModuleAccess, frmAhnenWinMain;
+  DB, LazUTF8, GenealogyDataModuleAccess, frmAhnenWinMain;
 
 {$IFDEF FPC} {$R *.lfm}  {$ELSE} {$R *.DFM}  {$ENDIF} 
 
@@ -50,7 +52,7 @@ begin
   if ExactMatch then
     Result := FieldValue = Place
   else
-    Result := Pos(UpperPlace, AnsiUpperCase(FieldValue)) > 0;
+    Result := Pos(UpperPlace, UTF8UpperCase(FieldValue)) > 0;
 end;
 
 procedure CollectMatchingMarriageNumbers(Table18: TDataSet;
@@ -1340,7 +1342,7 @@ begin
 
   selectedPersonNumber := dataModule.Table1Nummer.AsInteger;
   exactMatch := CheckBox1.Checked;
-  upperPlace := AnsiUpperCase(place);
+  upperPlace := UTF8UpperCase(place);
 
   matchingMarriageNumbers := TStringList.Create;
   matchingMarriageNumbers.Sorted := True;

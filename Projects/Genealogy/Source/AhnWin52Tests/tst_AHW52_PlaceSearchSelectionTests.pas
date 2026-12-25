@@ -1,6 +1,7 @@
 unit tst_AHW52_PlaceSearchSelectionTests;
 
 {$mode objfpc}{$H+}
+{$codepage utf8}
 
 interface
 
@@ -23,6 +24,7 @@ type
     procedure TestFormActivateSetsPlaceIndexRefillsAndRestoresSelection;
     procedure TestButtonSearchFindsPersonAndMultipleMarriagePlaces;
     procedure TestButtonSearchUsesExactCaseSensitivePlaceMatching;
+    procedure TestButtonSearchUsesUTF8CaseInsensitivePlaceMatching;
     procedure TestUnboundCounterIncrementPreservesStrings;
     procedure TestUnboundCounterIncrementClearsStringsAtZero;
     procedure TestUnboundCounterDecrement;
@@ -84,6 +86,12 @@ type
       ATable13: TDataSet = nil);
   end;
 
+procedure AddUtf8Field(DataSet: TBufDataset; const Name: string; Size: Integer);
+begin
+  DataSet.FieldDefs.Add(Name, ftString, Size, 0, False, False,
+    DataSet.FieldDefs.Count + 1, CP_UTF8);
+end;
+
 procedure TFakePlaceSearchDataModule.RenameVorname(const OldValue, NewValue: string);
 begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakePlaceSearchDataModule.MergeVorname(const OldValue, NewValue: string);
@@ -118,15 +126,15 @@ function CreateSyntheticPeople: TPlaceSearchDataSet;
 begin
   Result := TPlaceSearchDataSet.Create(nil);
   Result.FieldDefs.Add('Nummer', ftInteger);
-  Result.FieldDefs.Add('Name', ftString, 40);
-  Result.FieldDefs.Add('Vornamen', ftString, 40);
-  Result.FieldDefs.Add('Gebort', ftString, 40);
-  Result.FieldDefs.Add('Taufort', ftString, 40);
-  Result.FieldDefs.Add('Stort', ftString, 40);
-  Result.FieldDefs.Add('Begort', ftString, 40);
-  Result.FieldDefs.Add('Gebjahr', ftString, 4);
-  Result.FieldDefs.Add('Taufjahr', ftString, 4);
-  Result.FieldDefs.Add('Stjahr', ftString, 4);
+  AddUtf8Field(Result, 'Name', 40);
+  AddUtf8Field(Result, 'Vornamen', 40);
+  AddUtf8Field(Result, 'Gebort', 40);
+  AddUtf8Field(Result, 'Taufort', 40);
+  AddUtf8Field(Result, 'Stort', 40);
+  AddUtf8Field(Result, 'Begort', 40);
+  AddUtf8Field(Result, 'Gebjahr', 4);
+  AddUtf8Field(Result, 'Taufjahr', 4);
+  AddUtf8Field(Result, 'Stjahr', 4);
   Result.CreateDataset;
 end;
 
@@ -134,15 +142,15 @@ function CreateSyntheticMarriageEvents: TPlaceSearchDataSet;
 begin
   Result := TPlaceSearchDataSet.Create(nil);
   Result.FieldDefs.Add('Nummer', ftInteger);
-  Result.FieldDefs.Add('Saort', ftString, 40);
-  Result.FieldDefs.Add('Schort', ftString, 40);
+  AddUtf8Field(Result, 'Saort', 40);
+  AddUtf8Field(Result, 'Schort', 40);
   Result.CreateDataset;
 end;
 
 function CreateSyntheticPlaces: TPlaceSearchDataSet;
 begin
   Result := TPlaceSearchDataSet.Create(nil);
-  Result.FieldDefs.Add('Ort', ftString, 40);
+  AddUtf8Field(Result, 'Ort', 40);
   Result.CreateDataset;
 end;
 
@@ -587,6 +595,62 @@ begin
     Unit14.Form14 := previousSearchForm;
     fakeDataModule := nil;
     FPlaceSearchForm := nil;
+    searchForm.Free;
+    mainForm.Free;
+    places.Free;
+    marriageEvents.Free;
+    people.Free;
+  end;
+end;
+
+procedure TTestAHW52PlaceSearchSelection.
+  TestButtonSearchUsesUTF8CaseInsensitivePlaceMatching;
+var
+  people: TPlaceSearchDataSet;
+  marriageEvents: TPlaceSearchDataSet;
+  places: TPlaceSearchDataSet;
+  mainForm: TForm1;
+  searchForm: TForm14;
+  fakeDataModule: IGenealogyDataModule;
+  previousDataModule: IGenealogyDataModule;
+  previousMainForm: TForm1;
+  previousSearchForm: TForm14;
+begin
+  Application.Initialize;
+  previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
+  previousMainForm := frmAhnenWinMain.Form1;
+  previousSearchForm := Unit14.Form14;
+  people := CreateSyntheticPeople;
+  marriageEvents := CreateSyntheticMarriageEvents;
+  places := CreateSyntheticPlaces;
+  places.AppendRecord(['München']);
+  people.AppendRecord([301, 'Müller', 'Jörg', 'bei MÜNCHEN', '', '', '',
+    '', '', '']);
+  mainForm := TForm1.Create(nil);
+  searchForm := TForm14.Create(nil);
+  fakeDataModule := TFakePlaceSearchDataModule.Create(people, marriageEvents,
+    places);
+  try
+    GenealogyDataModuleAccess.GenealogyDataModule := fakeDataModule;
+    frmAhnenWinMain.Form1 := mainForm;
+    Unit14.Form14 := searchForm;
+    searchForm.ListBox1.Items.Add('München');
+    searchForm.ListBox1.ItemIndex := 0;
+    searchForm.CheckBox1.Checked := False;
+    MakeTestFormInvisible(searchForm);
+    searchForm.Show;
+
+    searchForm.Button1Click(searchForm);
+
+    AssertEquals('UTF-8 case folding should find the accented place.',
+      2, mainForm.PersonEditFrame.StringGrid5.RowCount);
+    AssertEquals('The matched person should retain its UTF-8 name.',
+      'Müller Jörg', mainForm.PersonEditFrame.StringGrid5.Cells[1, 1]);
+  finally
+    GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
+    frmAhnenWinMain.Form1 := previousMainForm;
+    Unit14.Form14 := previousSearchForm;
+    fakeDataModule := nil;
     searchForm.Free;
     mainForm.Free;
     places.Free;

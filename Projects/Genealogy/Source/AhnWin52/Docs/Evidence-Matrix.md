@@ -19,6 +19,16 @@ regression cases. Windows and Linux product and test builds passed, and the
 prefix, suffix and leading-dot cases. This does not establish UTF-8
 correctness for the remaining graphic renderer or the entire application.
 
+## UTF-8 place search
+
+The legacy place-search dialog now performs non-exact case-insensitive
+matching with UTF-8-aware uppercase conversion for the query and each field
+value. Its synthetic datasets declare UTF-8, matching the intended
+DataModule-to-UI contract. Windows and Linux product/test builds passed, and
+all nine place-search selection tests passed on both platforms, including an
+accented place and person-name case. This verifies the matching code on
+UTF-8 input, not conversion of legacy database storage encodings.
+
 ## Search frame and UTF-8 snapshot search
 
 The hidden related-selection tab now hosts the adapted Delphi `AHNSuche`
