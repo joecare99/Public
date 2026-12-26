@@ -568,6 +568,7 @@ uses
   FormKeyPressBehavior, MainRecordPersistenceBehavior, MainFormCloseBehavior,
   MainFormExitBehavior, ParentUnlinkBehavior, PrivacyModeBehavior,
   PrivacyModeState, AHW52LegacySharedState, Unit11, Unit29, Unit36,
+  AHW52ConfiguredGraphicSources, AHW52PicturesViewModel,
   Unit1DateDifferenceCore, Unit3SourceTextNormalizer, AHNTextAktionen,
   AHNSucheAktionen, PersonSearchForm
   {$IFDEF FPC}, LCLIntf{$ENDIF};
@@ -2674,6 +2675,9 @@ begin
   AddressFrame.BindReadOnlySelection(ASource, AModule);
   PersonSelectionFrame.BindPersonNumberSearch(AModule);
   PersonDetailsFrame.BindParentNavigation(AModule);
+  PicturesFrame.BindReadOnlySelection(ASource, AModule);
+  PicturesFrame.SetPicturesViewModel(CreateAHW52PicturesViewModel(
+    CreateConfiguredPictureDataModuleAdapter(AModule)));
   SiblingsFrame.BindReadOnlySelection(ASource, AModule);
   RelationshipsFrame.BindReadOnlySelection(ASource, AModule);
   PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
@@ -2791,6 +2795,8 @@ begin
   PersonEditFrame.BindReadOnlyChildren(nil, nil);
   PersonTextFrame.BindReadOnlySelection(nil, nil);
   AddressFrame.BindReadOnlySelection(nil, nil);
+  PicturesFrame.BindReadOnlySelection(nil, nil);
+  PicturesFrame.SetPicturesViewModel(nil);
   SiblingsFrame.BindReadOnlySelection(nil, nil);
   RelationshipsFrame.BindReadOnlySelection(nil, nil);
 end;

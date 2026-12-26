@@ -13,6 +13,8 @@ type
   published
     procedure TestMainFormStreamsPicturesFrameAndPreservesLayout;
     procedure TestReadOnlyPlaceholderHidesAndClearsAllSlots;
+    procedure TestConfiguredPicturesLoadOnlyForRequestedPerson;
+    procedure TestConfiguredPictureReaderRefusesSymlinkFiles;
     procedure TestSyntheticJPEGHeaderAndDecodeBounds;
     procedure TestSyntheticAnchoredImageHandles;
     procedure TestSyntheticImageSymlinksAreRefused;
@@ -28,7 +30,8 @@ uses
   Classes, SysUtils, Types, Process, FPImage, FPReadJPEG, FPWriteJPEG,
   {$ifdef windows}Windows,{$endif}
   {$ifdef linux}BaseUnix,{$endif}
-  Forms, frmAhnenWinMain;
+  Forms, frmAhnenWinMain, AHW52PictureGalleryContracts,
+  AHW52PictureGalleryRepository, AHW52PicturesViewModel;
 
 {$ifdef windows}
 {$packrecords c}
@@ -1488,8 +1491,199 @@ begin
     AssertEquals(OriginalCount + 1, Frame.ComponentCount);
     AssertFalse(Frame.Image26.Visible);
     AssertTrue(Frame.Image26.Picture.Graphic = nil);
+    Frame.Image26.Picture.Bitmap.SetSize(2, 2);
+    Frame.Image26.Visible := True;
+    Frame.Image26.Enabled := True;
+    Status.Visible := False;
+    Status.Enabled := False;
+    Frame.EnableReadOnlyPlaceholder;
+    AssertTrue(Status.Visible);
+    AssertTrue(Status.Enabled);
+    AssertFalse(Frame.Image26.Visible);
+    AssertFalse(Frame.Image26.Enabled);
+    AssertTrue(Frame.Image26.Picture.Graphic = nil);
+    AssertEquals(OriginalCount + 1, Frame.ComponentCount);
   finally
     MainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestConfiguredPicturesLoadOnlyForRequestedPerson;
+var
+  Id: TGUID;
+  Root, Pictures, FirstFile, LastFile, BrokenFile, OversizedFile: string;
+  FrameHost: TForm1;
+  Frame: TAHW52PicturesFrame;
+  Reader: IAHW52PictureGalleryRepository;
+  ViewModel: IAHW52PicturesViewModel;
+  Image: TFPMemoryImage;
+  Writer: TFPWriterJPEG;
+  Stream: TMemoryStream;
+  Color: TFPColor;
+  OriginalContent, CurrentContent, OversizedContent: TBytes;
+  I: Integer;
+  FoundSOF: Boolean;
+
+  function ReadBytes(const FileName: string): TBytes;
+  var
+    FileStream: TFileStream;
+  begin
+    FileStream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
+    try
+      SetLength(Result, FileStream.Size);
+      if FileStream.Size > 0 then
+        FileStream.ReadBuffer(Result[0], FileStream.Size);
+    finally
+      FileStream.Free;
+    end;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-picture-gallery-' + GUIDToString(Id);
+  Pictures := Root + PathDelim + 'Bilder';
+  FirstFile := Pictures + PathDelim + 'b42a.jpg';
+  LastFile := Pictures + PathDelim + 'b42y.jpg';
+  BrokenFile := Pictures + PathDelim + 'b42b.jpg';
+  OversizedFile := Pictures + PathDelim + 'b42c.jpg';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Pictures));
+  try
+    Image := TFPMemoryImage.Create(4, 3);
+    Writer := TFPWriterJPEG.Create;
+    Stream := TMemoryStream.Create;
+    try
+      Color.Red := $FFFF;
+      Color.Green := $2020;
+      Color.Blue := $1010;
+      Color.Alpha := $FFFF;
+      for I := 0 to Image.Width - 1 do
+        Image.Colors[I, 0] := Color;
+      Image.SaveToStream(Stream, Writer);
+      Stream.SaveToFile(FirstFile);
+      Stream.SaveToFile(LastFile);
+    finally
+      Stream.Free;
+      Writer.Free;
+      Image.Free;
+    end;
+    Stream := TMemoryStream.Create;
+    try
+      Stream.WriteByte($FF);
+      Stream.WriteByte($D8);
+      Stream.SaveToFile(BrokenFile);
+    finally
+      Stream.Free;
+    end;
+    OriginalContent := ReadBytes(FirstFile);
+    OversizedContent := Copy(OriginalContent, 0, Length(OriginalContent));
+    FoundSOF := False;
+    for I := 0 to Length(OversizedContent) - 9 do
+      if (OversizedContent[I] = $FF) and
+         (OversizedContent[I + 1] in [$C0, $C2]) then
+      begin
+        OversizedContent[I + 5] := $23;
+        OversizedContent[I + 6] := $29;
+        OversizedContent[I + 7] := $23;
+        OversizedContent[I + 8] := $29;
+        FoundSOF := True;
+        Break;
+      end;
+    AssertTrue('The generated JPEG must contain a supported SOF marker.',
+      FoundSOF);
+    Stream := TMemoryStream.Create;
+    try
+      Stream.WriteBuffer(OversizedContent[0], Length(OversizedContent));
+      Stream.SaveToFile(OversizedFile);
+    finally
+      Stream.Free;
+    end;
+
+    Application.Initialize;
+    FrameHost := TForm1.Create(nil);
+    try
+      Frame := FrameHost.PicturesFrame;
+      Reader := CreateAHW52PictureGalleryRepository(Root);
+      ViewModel := CreateAHW52PicturesViewModel(Reader);
+      Frame.SetPicturesViewModel(ViewModel);
+      Frame.DisplayPersonPictures(42, 'Doe', 'Jane');
+
+      AssertTrue(Frame.Image2.Visible);
+      AssertTrue(Frame.Image26.Visible);
+      AssertFalse(Frame.Image3.Visible);
+      AssertFalse(Frame.Image4.Visible);
+      AssertTrue(Frame.Image2.Picture.Graphic <> nil);
+      AssertEquals(4, Frame.Image2.Picture.Width);
+      AssertEquals(3, Frame.Image2.Picture.Height);
+      AssertEquals('Doe Jane: Einige Bilder konnten nicht geladen werden.',
+        (Frame.FindComponent('ReadOnlyPicturesStatus') as TLabel).Caption);
+
+      Frame.ImageClick(Frame.Image2);
+      CurrentContent := ReadBytes(FirstFile);
+      AssertEquals(Length(OriginalContent), Length(CurrentContent));
+      for I := 0 to High(OriginalContent) do
+        AssertEquals(OriginalContent[I], CurrentContent[I]);
+
+      Frame.DisplayPersonPictures(41, 'Other', 'Person');
+      AssertFalse(Frame.Image2.Visible);
+      AssertFalse(Frame.Image26.Visible);
+      AssertEquals('Other Person: Keine Bilder für diese Person gefunden.',
+        (Frame.FindComponent('ReadOnlyPicturesStatus') as TLabel).Caption);
+    finally
+      FrameHost.Free;
+      ViewModel := nil;
+      Reader := nil;
+    end;
+  finally
+    if FileExists(FirstFile) then SysUtils.DeleteFile(FirstFile);
+    if FileExists(LastFile) then SysUtils.DeleteFile(LastFile);
+    if FileExists(BrokenFile) then SysUtils.DeleteFile(BrokenFile);
+    if FileExists(OversizedFile) then SysUtils.DeleteFile(OversizedFile);
+    RemoveDir(Pictures);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestConfiguredPictureReaderRefusesSymlinkFiles;
+var
+  Id: TGUID;
+  Root, Pictures, OutsideDir, LinkFile, TargetFile: string;
+  Reader: IAHW52PictureGalleryRepository;
+  PicturesVM: IAHW52PicturesViewModel;
+  Images: TAHW52PictureImages;
+begin
+  {$if not defined(windows) and not defined(linux)}
+  Ignore('The anchored image reader is limited to Windows and Linux.');
+  {$endif}
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-picture-link-' + GUIDToString(Id);
+  Pictures := Root + PathDelim + 'Bilder';
+  OutsideDir := Root + PathDelim + 'outside';
+  LinkFile := Pictures + PathDelim + 'b42a.jpg';
+  TargetFile := OutsideDir + PathDelim + 'image.jpg';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Pictures));
+  AssertTrue(CreateDir(OutsideDir));
+  try
+    TestWriteByteFile(TargetFile, Ord('X'));
+    if not TestCreateLink(LinkFile, TargetFile, False) then
+      Ignore('Creating a disposable symlink is unavailable on this system.');
+    Reader := CreateAHW52PictureGalleryRepository(Root);
+    PicturesVM := CreateAHW52PicturesViewModel(Reader);
+    Images := PicturesVM.LoadPersonPictures(42);
+    AssertEquals(1, Length(Images));
+    AssertTrue(Images[0].ErrorMessage <> '');
+    AssertEquals(0, Length(Images[0].Content));
+  finally
+    PicturesVM := nil;
+    Reader := nil;
+    if FileExists(LinkFile) then SysUtils.DeleteFile(LinkFile);
+    if FileExists(TargetFile) then SysUtils.DeleteFile(TargetFile);
+    RemoveDir(Pictures);
+    RemoveDir(OutsideDir);
+    RemoveDir(Root);
   end;
 end;
 

@@ -5,7 +5,7 @@ interface
 uses
    SysUtils, Classes, Graphics, GenealogyDataModuleAccess,
   Controls, Forms, Dialogs, StdCtrls, DB, sqldb, IBConnection, cmp_SQLTable,
-  DBParadoxConnection, FokoDbfReportDataSet;
+  DBParadoxConnection, FokoDbfReportDataSet, AHW52PictureGalleryContracts;
 
 type
   EFokoDbfDataSetError = FokoDbfReportDataSet.EFokoDbfDataSetError;
@@ -762,6 +762,7 @@ type
     FConfiguredSelectionQuery: TSQLQuery;
     FConfiguredSelectionSource: TDataSource;
     FConfiguredSelectionSearchActive: Boolean;
+    FDataAccessGeneration: QWord;
     FPreviewPersonQuery, FPreviewMarriageQuery,
       FPreviewSourceQuery: TSQLQuery;
   public
@@ -779,6 +780,8 @@ type
     function OpenConfiguredPersonSelection: TDataSource;
     function IsConfiguredPersonSelection(ASource: TDataSource): Boolean;
     function ReadOnlyPersonSelectionDirectory: string;
+    function ReadConfiguredPersonPictures(
+      APersonNumber: LongInt): TAHW52PictureImages;
     function SelectConfiguredPersonNumber(ASource: TDataSource;
       ANumber: LongInt): TConfiguredPersonNumberResult;
     function SelectConfiguredPersonName(ASource: TDataSource;
@@ -823,10 +826,12 @@ function CreateGenealogyDataModuleAdapter(
   ADataModule: TGenealogyDataModule): IGenealogyDataModule;
 function CreateTemporaryDataModuleAdapter(
   ADataModule: TGenealogyDataModule): ITemporaryDataModule;
+function CreateConfiguredPictureDataModuleAdapter(
+  ADataModule: TGenealogyDataModule): IAHW52PictureGalleryRepository;
 
 implementation
 
-uses LazUTF8, Generics.Collections;
+uses LazUTF8, Generics.Collections, AHW52PictureGalleryRepository;
 
 class function TGenealogyDataModule.OpenFokoReportData(
   const AFileName: string): TDataSet;
@@ -846,10 +851,14 @@ type
 
 type
   TGenealogyDataModuleAdapter = class(TInterfacedObject,
-    IGenealogyDataModule, ITemporaryDataModule)
+    IGenealogyDataModule, ITemporaryDataModule, IAHW52PictureGalleryRepository)
   private
     FDataModule: TGenealogyDataModule;
     FDataModuleObserver: TComponent;
+    FPictureDirectory: string;
+    FPictureSelection: TDataSource;
+    FPictureGeneration: QWord;
+    function ReadPersonPictures(APersonNumber: LongInt): TAHW52PictureImages;
     function RequireDataModule: TGenealogyDataModule;
     procedure ValidateMarriageSchema(DataSet: TDataSet);
     procedure AppendMarriageRecord(Query: TSQLQuery; const TableName: string;
@@ -946,6 +955,37 @@ begin
   if Result = nil then
     raise EDataModuleInterfaceUnavailable.Create(
       'The genealogy data module is no longer available.');
+end;
+
+function TGenealogyDataModuleAdapter.ReadPersonPictures(
+  APersonNumber: LongInt): TAHW52PictureImages;
+var
+  DataModule: TGenealogyDataModule;
+begin
+  DataModule := RequireDataModule;
+  if (FPictureDirectory = '') or
+     (FPictureGeneration <> DataModule.FDataAccessGeneration) or
+     not DataModule.IsConfiguredPersonSelection(FPictureSelection) or
+     (DataModule.ReadOnlyPersonSelectionDirectory <> FPictureDirectory) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Die Bildquelle des Mandanten ist nicht mehr verfügbar.');
+  Result := DataModule.ReadConfiguredPersonPictures(APersonNumber);
+end;
+
+function CreateConfiguredPictureDataModuleAdapter(
+  ADataModule: TGenealogyDataModule): IAHW52PictureGalleryRepository;
+var
+  Adapter: TGenealogyDataModuleAdapter;
+begin
+  Adapter := TGenealogyDataModuleAdapter.Create(ADataModule);
+  Result := Adapter;
+  Adapter.FPictureSelection := ADataModule.OpenConfiguredPersonSelection;
+  Adapter.FPictureDirectory := ADataModule.ReadOnlyPersonSelectionDirectory;
+  Adapter.FPictureGeneration := ADataModule.FDataAccessGeneration;
+  if not ADataModule.IsConfiguredPersonSelection(Adapter.FPictureSelection) or
+     (Adapter.FPictureDirectory = '') then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Für die Bildquelle ist ein geöffneter Mandant erforderlich.');
 end;
 
 procedure TGenealogyDataModuleAdapter.RefuseListWrite;
@@ -1670,6 +1710,21 @@ begin
      Assigned(FParadoxTransaction) and FParadoxTransaction.Active and
      (FParadoxTransaction.Database = FParadoxConnection) then
     Result := ExpandFileName(FParadoxConnection.DatabaseName);
+end;
+
+function TGenealogyDataModule.ReadConfiguredPersonPictures(
+  APersonNumber: LongInt): TAHW52PictureImages;
+var
+  Directory: string;
+  Repository: IAHW52PictureGalleryRepository;
+begin
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) or
+     (Directory = '') then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Für Bilder ist ein geöffneter Mandant erforderlich.');
+  Repository := CreateAHW52PictureGalleryRepository(Directory);
+  Result := Repository.ReadPersonPictures(APersonNumber);
 end;
 
 function TGenealogyDataModule.SelectConfiguredPersonNumber(ASource: TDataSource;
@@ -2416,6 +2471,7 @@ var
   Table: TSQLTable;
   Query: TSQLQuery;
 begin
+  Inc(FDataAccessGeneration);
   if not Assigned(FParadoxConnection) then
     Exit;
   FreeAndNil(FConfiguredSelectionSource);

@@ -77,12 +77,14 @@ type
     procedure SessionActivationRejectsWritableCandidate;
     procedure ConfiguredSessionOwnsStartupIdentity;
     procedure DelphiGoldenFixtureBindsTextAndAddress;
+    procedure PictureDataModuleAdapterTracksTenantLifecycle;
   end;
 
 implementation
 
 uses
   Classes, SysUtils, Types, Process, MD5, DB, BufDataset, SQLDB, Forms, Controls, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
+  FPImage, FPWriteJPEG,
   AHW52PersonSelectionFrame, AHW52PersonEditFrame, AHW52SiblingsFrame, DBParadoxFamilyLock,
   DBParadoxMemo,
   IndexedLookupContract,
@@ -90,6 +92,8 @@ uses
   ReadOnlyPersonSearch, ReadOnlyPersonSearchLegacyReader,
   ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
   ConfiguredTenantSession,
+  AHW52PictureGalleryContracts, AHW52PicturesViewModel,
+  AHW52ConfiguredGraphicSources, AHNVerwandtschaftsLayout,
   ReadOnlyPersonAddress,
   AHNTextVM, AHNAdresseVM, AHNVirtuelleFelder,
   GenealogyDataModule,
@@ -10278,6 +10282,151 @@ begin
     end;
     RemoveDir(TenantA);
     RemoveDir(TenantB);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PictureDataModuleAdapterTracksTenantLifecycle;
+var
+  Id: TGUID;
+  Root: string;
+  Dirs, Files, Marriages, Images: array[0..1] of string;
+  Modules: array[0..1] of TGenealogyDataModule;
+  Readers: array[0..1] of IAHW52PictureGalleryRepository;
+  Pictures: TAHW52PictureImages;
+  VM: IAHW52PicturesViewModel;
+  Stream: TFileStream;
+  I: Integer;
+  Rejected: Boolean;
+  Value: Byte;
+  JPEG: TFPMemoryImage;
+  Writer: TFPWriterJPEG;
+  Sources: TAHW52ConfiguredGraphicSources;
+  Ancestor: TAHW52AncestorGraphicSource;
+  Photo: TBytes;
+  PortraitHandle: IAHNGrafikBild;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-picture-dm-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 1 do
+  begin
+    Dirs[I] := Root + PathDelim + IntToStr(I);
+    AssertTrue(CreateDir(Dirs[I]));
+    AssertTrue(CreateDir(Dirs[I] + PathDelim + 'bilder'));
+    Files[I] := Dirs[I] + PathDelim + 'AWD.DB';
+    Marriages[I] := Dirs[I] + PathDelim + 'MRG.DB';
+    Images[I] := Dirs[I] + PathDelim + 'bilder' + PathDelim + 'b10a.jpg';
+    Modules[I] := nil;
+    WriteSyntheticPreviewTable(Files[I]);
+    WriteSyntheticMarriageTable(Marriages[I]);
+    Stream := TFileStream.Create(Marriages[I], fmOpenReadWrite);
+    try
+      Value := 0;
+      Stream.Position := 6; Stream.WriteBuffer(Value, 1);
+      Stream.Position := $0C; Stream.WriteBuffer(Value, 1);
+      Stream.Position := $0E; Stream.WriteBuffer(Value, 1);
+      Stream.Position := $10; Stream.WriteBuffer(Value, 1);
+    finally
+      Stream.Free;
+    end;
+    Stream := TFileStream.Create(Images[I], fmCreate);
+    try
+      if I = 0 then
+      begin
+        JPEG := TFPMemoryImage.Create(2, 2);
+        Writer := TFPWriterJPEG.Create;
+        try
+          JPEG.SaveToStream(Stream, Writer);
+        finally
+          Writer.Free;
+          JPEG.Free;
+        end;
+      end
+      else
+      begin
+        Value := 2;
+        Stream.WriteBuffer(Value, 1);
+      end;
+    finally
+      Stream.Free;
+    end;
+  end;
+  try
+    for I := 0 to 1 do
+    begin
+      Modules[I] := TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
+        nil, Dirs[I]);
+      Readers[I] := CreateConfiguredPictureDataModuleAdapter(Modules[I]);
+      Pictures := Readers[I].ReadPersonPictures(10);
+      AssertEquals(1, Length(Pictures));
+      AssertEquals(2, Pictures[0].Slot);
+      if I = 0 then AssertEquals($FF, Integer(Pictures[0].Content[0]))
+      else AssertEquals(2, Integer(Pictures[0].Content[0]));
+      AssertEquals(0, Length(Readers[I].ReadPersonPictures(11)));
+    end;
+    VM := CreateAHW52PicturesViewModel(Readers[0]);
+    Pictures := VM.LoadPersonPictures(10);
+    AssertEquals('', Pictures[0].ErrorMessage);
+    AssertTrue(Length(Pictures[0].Content) > 0);
+    VM := CreateAHW52PicturesViewModel(Readers[1]);
+    Pictures := VM.LoadPersonPictures(10);
+    AssertTrue(Pictures[0].ErrorMessage <> '');
+    AssertEquals(0, Length(Pictures[0].Content));
+    Sources := TAHW52ConfiguredGraphicSources.Create(Modules[0],
+      Modules[0].OpenConfiguredPersonSelection);
+    try
+      Ancestor := Sources.NewAncestorSource;
+      try
+        PortraitHandle := Ancestor.Bild(10);
+        Photo := PortraitHandle.Laden;
+        AssertTrue(Length(Photo) > 0);
+        AssertEquals($FF, Integer(Photo[0]));
+      finally
+        Ancestor.Free;
+      end;
+    finally
+      Sources.Free;
+    end;
+    Modules[0].CloseDataAccess;
+    Modules[0].InitializeDataAccess(Dirs[0]);
+    Modules[0].OpenConfiguredPersonSelection;
+    Rejected := False;
+    try
+      Readers[0].ReadPersonPictures(10);
+    except
+      on EDataModuleInterfaceUnavailable do Rejected := True;
+    end;
+    AssertTrue('An old adapter must not follow a reopened tenant.', Rejected);
+    Rejected := False;
+    try
+      Photo := PortraitHandle.Laden;
+    except
+      on EDataModuleInterfaceUnavailable do Rejected := True;
+    end;
+    AssertTrue('An old chart must not follow a reopened tenant.', Rejected);
+    FreeAndNil(Modules[1]);
+    Rejected := False;
+    try
+      Readers[1].ReadPersonPictures(10);
+    except
+      on EDataModuleInterfaceUnavailable do Rejected := True;
+    end;
+    AssertTrue('An old adapter must not outlive its data module.', Rejected);
+  finally
+    VM := nil;
+    PortraitHandle := nil;
+    for I := 0 to 1 do
+    begin
+      Readers[I] := nil;
+      Modules[I].Free;
+      DeleteFile(Images[I]);
+      DeleteFile(Files[I]);
+      DeleteFile(Marriages[I]);
+      RemoveDir(Dirs[I] + PathDelim + 'bilder');
+      RemoveDir(Dirs[I]);
+    end;
     RemoveDir(Root);
   end;
 end;
