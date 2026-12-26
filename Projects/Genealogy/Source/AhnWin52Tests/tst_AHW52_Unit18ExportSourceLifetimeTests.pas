@@ -13,13 +13,14 @@ type
     procedure ReleasedDataSetRejectsEveryOperation;
     procedure ReleasingSourceDoesNotOwnDataSet;
     procedure DataSetDestroyedDuringExportStopsIteration;
+    procedure DataModuleCloseInvalidatesBoundSource;
   end;
 
 implementation
 
 uses
   Classes, DB, MemDS, SysUtils, Unit18DataSetExportSource,
-  Unit18ExportWorkflow;
+  Unit18ExportWorkflow, GenealogyDataModule;
 
 type
   TDestroyingWriter = class(TInterfacedObject, IUnit18TextWriter)
@@ -136,6 +137,34 @@ begin
     WriterInterface := nil;
     Source := nil;
     DataSetOwner.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit18ExportSourceLifetime.DataModuleCloseInvalidatesBoundSource;
+var
+  DataModule: TGenealogyDataModule;
+  Source: IUnit18ExportSource;
+  Rejected: Boolean;
+begin
+  DataModule := TGenealogyDataModule.Create(nil);
+  Source := nil;
+  try
+    AssertTrue('The data module must provide Table16.', DataModule.Table16 <> nil);
+    Source := TUnit18DataSetExportSource.Create(DataModule.Table16,
+      DataModule);
+    DataModule.CloseDataAccess;
+    Rejected := False;
+    try
+      Source.EOF;
+    except
+      on E: EUnit18ExportSourceUnavailable do
+        Rejected := True;
+    end;
+    AssertTrue('Closing the data module must invalidate its export source.',
+      Rejected);
+  finally
+    Source := nil;
+    DataModule.Free;
   end;
 end;
 

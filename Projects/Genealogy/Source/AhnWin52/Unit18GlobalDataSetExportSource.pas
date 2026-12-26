@@ -139,7 +139,8 @@ begin
   if not FDataSet.Active then
     raise EUnit18ExportSourceUnavailable.Create(
       'The original export dataset is not active.');
-  Result := TUnit18DataSetExportSource.Create(FDataSet);
+  Result := TUnit18DataSetExportSource.Create(FDataSet,
+    TGenealogyDataModule(FDataModule));
 end;
 
 end.

@@ -759,6 +759,7 @@ type
     FConfiguredSelectionSource: TDataSource;
     FConfiguredSelectionSearchActive: Boolean;
     FDataAccessGeneration: QWord;
+    FDataAccessGenerationExhausted: Boolean;
     FPreviewPersonQuery, FPreviewMarriageQuery,
       FPreviewSourceQuery: TSQLQuery;
     FSurnameChanges: TAHW52ChangeEvents;
@@ -767,6 +768,7 @@ type
     FDerivedConnection: TSQLConnection;
     FDerivedTransaction: TSQLTransaction;
     FDerivedPersonTable: string;
+    function GetDataAccessGenerationAvailable: Boolean;
     class procedure CopyTextFieldValues(ADataSet: TDataSet; AValues: TStrings;
       const AFieldName, ADescription: string); static;
     procedure EnsureDerivedLists;
@@ -841,6 +843,9 @@ type
       out APeople: TAHW52GraphicPeople;
       out AMarriages: TAHW52GraphicMarriages);
     procedure CloseDataAccess;
+    property DataAccessGeneration: QWord read FDataAccessGeneration;
+    property DataAccessGenerationAvailable: Boolean
+      read GetDataAccessGenerationAvailable;
     property PreviewPersonQuery: TSQLQuery read FPreviewPersonQuery;
     property PreviewMarriageQuery: TSQLQuery read FPreviewMarriageQuery;
     property PreviewSourceQuery: TSQLQuery read FPreviewSourceQuery;
@@ -1100,6 +1105,7 @@ var
 begin
   DataModule := RequireDataModule;
   if (FPictureDirectory = '') or
+     not DataModule.DataAccessGenerationAvailable or
      (FPictureGeneration <> DataModule.FDataAccessGeneration) or
      not DataModule.IsConfiguredPersonSelection(FPictureSelection) or
      (DataModule.ReadOnlyPersonSelectionDirectory <> FPictureDirectory) then
@@ -3254,13 +3260,21 @@ begin
   end;
 end;
 
+function TGenealogyDataModule.GetDataAccessGenerationAvailable: Boolean;
+begin
+  Result := not FDataAccessGenerationExhausted;
+end;
+
 procedure TGenealogyDataModule.CloseDataAccess;
 var
   Index: Integer;
   Table: TSQLTable;
   Query: TSQLQuery;
 begin
-  Inc(FDataAccessGeneration);
+  if FDataAccessGeneration = High(QWord) then
+    FDataAccessGenerationExhausted := True
+  else
+    Inc(FDataAccessGeneration);
   FDerivedListsValid := False;
   FDerivedConnection := nil;
   FDerivedTransaction := nil;

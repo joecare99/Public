@@ -1820,7 +1820,8 @@ begin
     AssertEquals('TenantOne', OriginalTable.FieldByName('Hofname').AsString);
     Source := Factory.CreateSource;
     AssertTrue(Source <> nil);
-    Source := nil;
+    Source.First;
+    AssertFalse(Source.EOF);
 
     DataModule.InitializeDataAccess(SecondDirectory);
     AssertTrue(DataModule.Table16 = OriginalTable);
@@ -1829,6 +1830,15 @@ begin
       OriginalTable.Database.DatabaseName);
     OriginalTable.Open;
     AssertEquals('TenantTwo', OriginalTable.FieldByName('Hofname').AsString);
+    Rejected := False;
+    try
+      Source.EOF;
+    except
+      on EUnit18ExportSourceUnavailable do Rejected := True;
+    end;
+    AssertTrue('An in-flight export must reject a reinitialized data module.',
+      Rejected);
+    Source := nil;
     Rejected := False;
     try
       Source := Factory.CreateSource;
