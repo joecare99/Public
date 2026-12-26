@@ -13,7 +13,20 @@ Strings/files/dialog text: 'Bestehende FOKO-Datei wird �berschr
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 procedure TForm1.FOKODateierstellen1Click(Sender : TObject);
+var
+  FokoForm: TAHW52FokoCreateForm;
 begin
+  FokoForm := TAHW52FokoCreateForm.Create(Self);
+  try
+    if FTenantSession <> nil then
+      FokoForm.SetAssociationSource(
+        CreateAHW52ConfiguredFokoAssociationSource(FTenantSession))
+    else
+      FokoForm.SetAssociationSource(nil);
+    FokoForm.ShowModal;
+  finally
+    FokoForm.Free;
+  end;
 (*
 005FB954   53                     push    ebx
 005FB955   56                     push    esi
@@ -224,7 +237,28 @@ Strings/files/dialog text: 'Nichts zum Editieren gefunden.'
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 procedure TForm1.FOKODateieditieren1Click(Sender : TObject);
+var
+  FokoForm: TAHW52FokoEditorForm;
 begin
+  if (FTenantSession = nil) or
+    (FTenantSession.ActiveModule = nil) then
+  begin
+    ShowMessage('Kein lesender Mandant verfügbar.');
+    Exit;
+  end;
+  FokoForm := TAHW52FokoEditorForm.Create(Self);
+  try
+    try
+      FokoForm.SetRepository(
+        CreateAHW52ConfiguredFokoEditorRepository(FTenantSession));
+      FokoForm.ShowModal;
+    except
+      on E: Exception do
+        ShowMessage('FOKO-Datei konnte nicht angezeigt werden: ' + E.Message);
+    end;
+  finally
+    FokoForm.Free;
+  end;
 (*
 005FBAE0   53                     push    ebx
 005FBAE1   8BD8                   mov     ebx, eax

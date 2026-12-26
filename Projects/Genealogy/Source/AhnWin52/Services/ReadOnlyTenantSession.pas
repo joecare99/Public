@@ -6,7 +6,7 @@ unit ReadOnlyTenantSession;
 interface
 
 uses
-  ReadOnlyPersonSearch;
+  ReadOnlyPersonSearch, TenantSessionContracts;
 
 type
   TReadOnlyTenantSnapshot = record
@@ -15,7 +15,7 @@ type
     SourceMetadataAvailable: Boolean;
   end;
 
-  IReadOnlyTenantSession = interface
+  IReadOnlyTenantSession = interface(ITenantSessionIdentity)
     ['{67F7C534-0A42-4EBE-8D9A-2790A6D5927D}']
     function Open(const Directory: string): TReadOnlyTenantSnapshot;
     procedure Reset;
@@ -35,6 +35,8 @@ type
     FOpening: Boolean;
   public
     destructor Destroy; override;
+    function ActiveDirectory: string;
+    function Capabilities: TTenantSessionCapabilities;
     function Open(const Directory: string): TReadOnlyTenantSnapshot;
     procedure Reset;
   end;
@@ -48,6 +50,25 @@ destructor TReadOnlyTenantSession.Destroy;
 begin
   FreeAndNil(FSession);
   inherited Destroy;
+end;
+
+function TReadOnlyTenantSession.ActiveDirectory: string;
+var
+  DataModule: TGenealogyDataModule;
+begin
+  Result := '';
+  if FSession = nil then Exit;
+  DataModule := FSession.ActiveDataModule;
+  if DataModule <> nil then
+    Result := DataModule.ReadOnlyPersonSelectionDirectory;
+end;
+
+function TReadOnlyTenantSession.Capabilities: TTenantSessionCapabilities;
+begin
+  Result.CanRead := ActiveDirectory <> '';
+  Result.CanEdit := False;
+  Result.CanSwitch := True;
+  Result.CanCreate := False;
 end;
 
 procedure TReadOnlyTenantSession.Reset;

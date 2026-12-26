@@ -73,6 +73,11 @@ type
     procedure MergeQuelle(const OldValue, NewValue: string);
     procedure RenameBeruf(const OldValue, NewValue: string);
     procedure MergeBeruf(const OldValue, NewValue: string);
+    procedure ReadConfiguredSurnames(AValues: TStrings);
+    procedure ReadConfiguredPlaces(AValues: TStrings);
+    procedure ReadConfiguredHouseNames(AValues: TStrings);
+    procedure RefreshConfiguredDerivedLists;
+    procedure CloseApplicationDataSets;
     function GetTable1: TDataSet;
     function GetTable3: TDataSet;
     function GetTable1Nummer: TField;
@@ -144,6 +149,31 @@ procedure TFakeGenealogyDataModule.RenameBeruf(const OldValue, NewValue: string)
 begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.MergeBeruf(const OldValue, NewValue: string);
 begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+
+procedure TFakeGenealogyDataModule.ReadConfiguredSurnames(AValues: TStrings);
+begin
+  raise EInvalidOperation.Create('The synthetic module has no surname list.');
+end;
+
+procedure TFakeGenealogyDataModule.ReadConfiguredPlaces(AValues: TStrings);
+begin
+  raise EInvalidOperation.Create('The synthetic module has no place list.');
+end;
+
+procedure TFakeGenealogyDataModule.ReadConfiguredHouseNames(AValues: TStrings);
+begin
+  raise EInvalidOperation.Create('The synthetic module has no house-name list.');
+end;
+
+procedure TFakeGenealogyDataModule.RefreshConfiguredDerivedLists;
+begin
+  raise EInvalidOperation.Create(
+    'The synthetic module has no configured derived lists.');
+end;
+
+procedure TFakeGenealogyDataModule.CloseApplicationDataSets;
+begin
+end;
 
 function TFakeGenealogyDataModule.GetTable3: TDataSet;
 begin
@@ -269,7 +299,7 @@ begin
   dataSet.CreateDataset;
   fakeDataModule := TFakeGenealogyDataModule.Create(dataSet);
   try
-    GenealogyDataModuleAccess.GenealogyDataModule := fakeDataModule;
+    editFrame.SetGenealogyDataModule(fakeDataModule);
 
     editFrame.DBCheckBox1Exit(editFrame.DBCheckBox1);
 
@@ -328,7 +358,7 @@ begin
   dataSet.RaiseOnRefresh := True;
   fakeDataModule := TFakeGenealogyDataModule.Create(dataSet);
   try
-    GenealogyDataModuleAccess.GenealogyDataModule := fakeDataModule;
+    editFrame.SetGenealogyDataModule(fakeDataModule);
     raisedExpectedError := False;
     try
       editFrame.DBCheckBox1Exit(editFrame.DBCheckBox1);

@@ -16,12 +16,14 @@ type
     procedure TestReadOnlyHostSuppressesLegacySave;
     procedure TestDelphiTitlePriorityAndRawValues;
     procedure TestReadOnlyBindingDetachesLegacyDataSource;
+    procedure TestEditableCommentPreservesVirtualFields;
   end;
 
 implementation
 
 uses
-  Classes, Forms, StdCtrls, BufDataset, frmAhnenWinMain, AHNTextVM;
+  Classes, SysUtils, DB, Forms, StdCtrls, BufDataset, frmAhnenWinMain, AHNTextVM,
+  AHNVirtuelleFelder;
 
 type
   TTextAktionenProbe = class(TInterfacedObject, ITextAktionen)
@@ -178,7 +180,6 @@ procedure TTestAHW52PersonTextFrame.TestReadOnlyBindingDetachesLegacyDataSource;
 var
   Frame: TTextFrame;
   Data: TBufDataset;
-  Rejected: Boolean;
 begin
   Application.Initialize;
   Frame := TTextFrame.Create(nil);
@@ -186,17 +187,100 @@ begin
   try
     Frame.BindeDaten(Data);
     AssertTrue(Frame.dscKommentar.DataSet = Data);
+    Frame.lblTextTitel.Visible := False;
     Frame.BindReadOnlySelection(nil, nil);
     AssertTrue(Frame.dscKommentar.DataSet = nil);
-    Rejected := False;
-    try
-      Frame.BindeDaten(Data);
-    except
-      on E: EInvalidOperation do Rejected := True;
-    end;
-    AssertTrue('The legacy data source must not be reattached.', Rejected);
+    Frame.BindeDaten(Data);
+    AssertTrue(Frame.dscKommentar.DataSet = Data);
+    AssertTrue(Frame.dbmKommentar.Visible);
+    AssertTrue(Frame.dbmKommentar.Enabled);
+    AssertFalse(Frame.lblTextTitel.Visible);
+    AssertNull(Frame.FindComponent('ReadOnlyPersonText'));
+    Frame.BindReadOnlySelection(nil, nil);
+    AssertTrue(Frame.dscKommentar.DataSet = nil);
+    AssertFalse(Frame.dbmKommentar.Visible);
   finally
     Frame.Free;
+    Data.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonTextFrame.TestEditableCommentPreservesVirtualFields;
+const
+  Original = '!GEDCOM UID: ABC-123'#13#10'!Titel: Dr.'#13#10'Alter Text';
+var
+  Host: TForm;
+  Frame: TTextFrame;
+  Data, Reopened: TBufDataset;
+  Stream: TMemoryStream;
+  Stored: string;
+begin
+  Application.Initialize;
+  Host := TForm.Create(nil);
+  Data := TBufDataset.Create(nil);
+  Reopened := TBufDataset.Create(nil);
+  Stream := TMemoryStream.Create;
+  try
+    Frame := TTextFrame.Create(Host);
+    Frame.Parent := Host;
+    Frame.Align := alClient;
+    Data.FieldDefs.Add('Kommentar', ftMemo);
+    Frame.BindeDaten(Data);
+    AssertTrue(Frame.dbmKommentar.ReadOnly);
+    Data.CreateDataset;
+    Data.Append;
+    Data.FieldByName('Kommentar').AsString := Original;
+    Data.Post;
+    AssertFalse(Frame.dbmKommentar.ReadOnly);
+    Host.Show;
+    Application.ProcessMessages;
+    AssertEquals('Alter Text', Trim(Frame.dbmKommentar.Text));
+    Data.Edit;
+    Data.Post;
+    AssertEquals('Loading the editor must not change the stored comment.',
+      Original, Data.FieldByName('Kommentar').AsString);
+    Frame.dbmKommentar.SetFocus;
+    Data.Edit;
+    Frame.dbmKommentar.Text := 'Neuer Text' + LineEnding + '!Sichtbare Zeile';
+    Data.Post;
+    Stored := Data.FieldByName('Kommentar').AsString;
+    AssertTrue(Pos('!GEDCOM UID: ABC-123', Stored) > 0);
+    AssertTrue(Pos('!Titel: Dr.', Stored) > 0);
+    AssertTrue(Pos('\!Sichtbare Zeile', Stored) > 0);
+    AssertEquals('Neuer Text' + LineEnding + '!Sichtbare Zeile',
+      SichtbarerKommentar(Stored));
+    Data.Edit;
+    Data.FieldByName('Kommentar').AsString := 'Verworfen';
+    Data.Cancel;
+    AssertEquals(Stored, Data.FieldByName('Kommentar').AsString);
+    Data.SaveToStream(Stream);
+    Stream.Position := 0;
+    Reopened.LoadFromStream(Stream);
+    AssertEquals(Stored, Reopened.FieldByName('Kommentar').AsString);
+    Data.ReadOnly := True;
+    Frame.BindeDaten(Data);
+    AssertTrue(Frame.dbmKommentar.ReadOnly);
+    AssertEquals(Stored, Data.FieldByName('Kommentar').AsString);
+    Data.ReadOnly := False;
+    Frame.BindeDaten(Data);
+    AssertFalse(Frame.dbmKommentar.ReadOnly);
+    Frame.BindReadOnlySelection(nil, nil);
+    Frame.BindeDaten(Data);
+    Frame.dbmKommentar.SetFocus;
+    Data.Edit;
+    Frame.dbmKommentar.Text := 'Nach dem Wechsel';
+    Data.Post;
+    Stored := Data.FieldByName('Kommentar').AsString;
+    AssertTrue(Pos('!GEDCOM UID: ABC-123', Stored) > 0);
+    AssertTrue(Pos('!Titel: Dr.', Stored) > 0);
+    AssertEquals('Nach dem Wechsel', SichtbarerKommentar(Stored));
+    Data.Close;
+    AssertTrue(Frame.dbmKommentar.ReadOnly);
+    Host.Hide;
+  finally
+    Host.Free;
+    Stream.Free;
+    Reopened.Free;
     Data.Free;
   end;
 end;

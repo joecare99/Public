@@ -27,7 +27,7 @@ object TextFrame: TTextFrame
       ParentFont = False
       Transparent = False
     end
-    object dbmKommentar: TDBMemo
+    object dbmKommentar: TPersonenKommentarMemo
       Left = 64
       Height = 577
       Hint = 'Zeilenumbruch mit [Strg][Eingabetaste]'

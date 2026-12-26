@@ -7,9 +7,20 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  GenealogyDataModule, AHNTextAktionen;
+  GenealogyDataModule, AHNTextAktionen, AHW52FrameControlState;
 
 type
+  TPersonenKommentarMemo = class(TDBMemo)
+  private
+    FLaden: Boolean;
+    procedure AktualisiereFeld(Sender: TObject);
+  protected
+    procedure Change; override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadMemo; override;
+  end;
+
   TPersonTextDataLink = class(TDataLink)
   private
     FOnChange: TNotifyEvent;
@@ -24,15 +35,19 @@ type
   published
     dscKommentar: TDataSource;
     lblTextTitel: TLabel;
-    dbmKommentar: TDBMemo;
+    dbmKommentar: TPersonenKommentarMemo;
     procedure dbmKommentarExit(Sender: TObject);
   private
     FAktionen: ITextAktionen;
     FTextLink: TPersonTextDataLink;
+    FEditableLink: TPersonTextDataLink;
     FTextModule: TGenealogyDataModule;
     FReadOnlyText: TMemo;
     FTextStatus: TLabel;
+    FTextStatusPanel: TPanel;
+    FReadOnlyControlState: TFrameControlState;
     procedure UpdateReadOnlyText(Sender: TObject);
+    procedure UpdateEditableText(Sender: TObject);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
@@ -52,6 +67,45 @@ uses
 
 {$R *.lfm}
 
+constructor TPersonenKommentarMemo.Create(AOwner: TComponent);
+var
+  Link: TFieldDataLink;
+begin
+  inherited Create(AOwner);
+  Link := TFieldDataLink(Pointer(Perform(CM_GETDATALINK, 0, 0)));
+  Link.OnUpdateData := @AktualisiereFeld;
+end;
+
+procedure TPersonenKommentarMemo.Change;
+begin
+  if not FLaden then inherited Change;
+end;
+
+procedure TPersonenKommentarMemo.LoadMemo;
+var
+  Virtuell, Sichtbar: string;
+begin
+  FLaden := True;
+  try
+    inherited LoadMemo;
+    if (Field <> nil) and Field.IsBlob then
+    begin
+      TrenneKommentar(Field.AsString, Virtuell, Sichtbar);
+      Lines.Text := Sichtbar;
+    end;
+  finally
+    FLaden := False;
+  end;
+end;
+
+procedure TPersonenKommentarMemo.AktualisiereFeld(Sender: TObject);
+begin
+  if (Field <> nil) and Field.IsBlob then
+    Field.AsString := KommentarMitText(Field.AsString, Lines.Text)
+  else
+    inherited UpdateData(Sender);
+end;
+
 procedure TPersonTextDataLink.ActiveChanged;
 begin
   inherited ActiveChanged;
@@ -67,6 +121,7 @@ end;
 destructor TTextFrame.Destroy;
 begin
   if FTextModule <> nil then FTextModule.RemoveFreeNotification(Self);
+  FreeAndNil(FEditableLink);
   FreeAndNil(FTextLink);
   inherited Destroy;
 end;
@@ -84,9 +139,33 @@ end;
 
 procedure TTextFrame.BindeDaten(ADataSet: TDataSet);
 begin
-  if FTextLink <> nil then
+  if (FTextLink <> nil) and (FTextLink.DataSource <> nil) then
     raise EInvalidOperation.Create('Das Textregister ist schreibgeschützt gebunden.');
+  if FTextLink <> nil then
+  begin
+    FreeAndNil(FTextLink);
+    if FTextModule <> nil then FTextModule.RemoveFreeNotification(Self);
+    FTextModule := nil;
+    FreeAndNil(FTextStatus);
+    FreeAndNil(FTextStatusPanel);
+    FreeAndNil(FReadOnlyText);
+    FReadOnlyControlState.Restore;
+    FreeAndNil(FReadOnlyControlState);
+  end;
+  if FEditableLink = nil then
+  begin
+    FEditableLink := TPersonTextDataLink.Create;
+    FEditableLink.OnChange := @UpdateEditableText;
+  end;
+  FEditableLink.DataSource := dscKommentar;
   dscKommentar.DataSet := ADataSet;
+  UpdateEditableText(Self);
+end;
+
+procedure TTextFrame.UpdateEditableText(Sender: TObject);
+begin
+  dbmKommentar.ReadOnly := (dscKommentar.DataSet = nil) or
+    not dscKommentar.DataSet.Active or not dscKommentar.DataSet.CanModify;
 end;
 
 procedure TTextFrame.SetzeTextAktionen(const AAktionen: ITextAktionen);
@@ -104,7 +183,6 @@ end;
 procedure TTextFrame.BindReadOnlySelection(ASource: TDataSource;
   AModule: TGenealogyDataModule);
 var
-  StatusPanel: TPanel;
   LineHeight: Integer;
 begin
   if (ASource <> nil) and
@@ -115,20 +193,18 @@ begin
     FTextLink := TPersonTextDataLink.Create;
     FTextLink.ReadOnly := True;
     FTextLink.OnChange := @UpdateReadOnlyText;
-    dbmKommentar.Enabled := False;
-    dbmKommentar.Visible := False;
-    lblTextTitel.Enabled := False;
-    lblTextTitel.Visible := False;
+    FReadOnlyControlState := TFrameControlState.Create(Self);
+    FReadOnlyControlState.CaptureAndHide(Self, True);
     LineHeight := Abs(Screen.MenuFont.Height);
     if LineHeight < 12 then LineHeight := 16;
-    StatusPanel := TPanel.Create(Self);
-    StatusPanel.Parent := Self;
-    StatusPanel.Align := alTop;
-    StatusPanel.BevelOuter := bvNone;
-    StatusPanel.Height := LineHeight * 3;
+    FTextStatusPanel := TPanel.Create(Self);
+    FTextStatusPanel.Parent := Self;
+    FTextStatusPanel.Align := alTop;
+    FTextStatusPanel.BevelOuter := bvNone;
+    FTextStatusPanel.Height := LineHeight * 3;
     FTextStatus := TLabel.Create(Self);
     FTextStatus.Name := 'ReadOnlyPersonTextStatus';
-    FTextStatus.Parent := StatusPanel;
+    FTextStatus.Parent := FTextStatusPanel;
     FTextStatus.Font.Assign(Screen.MenuFont);
     FTextStatus.AutoSize := False;
     FTextStatus.Align := alClient;
@@ -145,7 +221,9 @@ begin
     FReadOnlyText.Align := alClient;
     FReadOnlyText.BorderSpacing.Around := 12;
   end;
+  if FEditableLink <> nil then FEditableLink.DataSource := nil;
   dscKommentar.DataSet := nil;
+  UpdateEditableText(Self);
   FTextLink.DataSource := nil;
   if FTextModule <> nil then FTextModule.RemoveFreeNotification(Self);
   FTextModule := AModule;
@@ -213,5 +291,8 @@ begin
   if (FTextLink = nil) and Assigned(FAktionen) then
     FAktionen.KommentarVerlassen;
 end;
+
+initialization
+  RegisterClass(TPersonenKommentarMemo);
 
 end.

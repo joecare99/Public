@@ -142,6 +142,7 @@ type
     FOnSaveRequested: TNotifyEvent;
     FChildrenLink: TChildrenDataLink;
     FChildrenModule: TGenealogyDataModule;
+    FGenealogyDataModule: IGenealogyDataModule;
     FChildrenRows: TConfiguredChildren;
     FChildrenClickRow: Integer;
     FSelectingChild: Boolean;
@@ -163,6 +164,8 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     destructor Destroy; override;
+    procedure SetGenealogyDataModule(
+      const ADataModule: IGenealogyDataModule);
     procedure BindReadOnlyChildren(ASource: TDataSource;
       AModule: TGenealogyDataModule);
     procedure FocusPrimaryField;
@@ -263,8 +266,15 @@ begin
   if (Operation = opRemove) and (AComponent = FChildrenModule) then
   begin
     FChildrenModule := nil;
+    FGenealogyDataModule := nil;
     if not (csDestroying in ComponentState) then UpdateReadOnlyChildren(Self);
   end;
+end;
+
+procedure TAHW52PersonEditFrame.SetGenealogyDataModule(
+  const ADataModule: IGenealogyDataModule);
+begin
+  FGenealogyDataModule := ADataModule;
 end;
 
 function TAHW52PersonEditFrame.GetReadOnlyChildrenMode: Boolean;
@@ -343,6 +353,7 @@ begin
   FChildrenLink.DataSource := nil;
   if FChildrenModule <> nil then FChildrenModule.RemoveFreeNotification(Self);
   FChildrenModule := AModule;
+  if AModule = nil then FGenealogyDataModule := nil;
   if FChildrenModule <> nil then FChildrenModule.FreeNotification(Self);
   FChildrenLink.DataSource := ASource;
   UpdateReadOnlyChildren(Self);
@@ -691,7 +702,10 @@ end;
 procedure TAHW52PersonEditFrame.DBCheckBox1Exit(Sender: TObject);
 begin
   if ReadOnlyChildrenMode then Exit;
-  RequireGenealogyDataModule.Table1.Refresh;
+  if FGenealogyDataModule = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'The genealogy data module interface has not been initialized.');
+  FGenealogyDataModule.Table1.Refresh;
 end;
 
 procedure TAHW52PersonEditFrame.UpDown1Click(Sender: TObject; Button: TUDBtnType);

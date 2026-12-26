@@ -11,12 +11,27 @@ implementation
 
 uses
   Classes, SysUtils, LazUTF8, Forms, frmAhnenWinMain, GenealogyDataModule,
-  GenealogyDataModuleAccess, AboutForm, frm_Splash, Dialogs,
+  AboutForm, frm_Splash, Dialogs,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
-  ConfiguredTenantSession,
+  ConfiguredTenantSession, AHW52PersonNameWriter, AHW52StartupDirectory,
   AHW52CredentialSetupDialog,
   AHW52CredentialStore
   {$IFDEF UNIX}, clocale{$ENDIF};
+
+function PickStartupTenantDirectory(out ADirectory: string): Boolean;
+var
+  Dialog: TSelectDirectoryDialog;
+begin
+  ADirectory := '';
+  Dialog := TSelectDirectoryDialog.Create(nil);
+  try
+    Dialog.Title := 'Mandant auswählen';
+    Result := Dialog.Execute;
+    if Result then ADirectory := Dialog.FileName;
+  finally
+    Dialog.Free;
+  end;
+end;
 
 procedure RunPersonSearchPreview(FromCommandLine: Boolean);
 var
@@ -43,7 +58,7 @@ end;
 
 procedure RunAhnWin52;
 var
-  DataDirectory, StartupError: string;
+  DataDirectory, SelectedDirectory, StartupError: string;
   TenantOpenFailed: Boolean;
   ConfiguredSession: IConfiguredTenantSession;
 begin
@@ -81,77 +96,72 @@ begin
     Exit;
   end;
   DataDirectory := GetEnvironmentVariableUTF8('AHNWIN52_DATA_DIRECTORY');
-  if (ParamCount = 0) and (Trim(DataDirectory) = '') then
+  if ParamCount > 1 then
   begin
-    RunPersonSearchPreview(False);
+    MessageDlg('Aufruf: AHNWIN52 [Mandantenverzeichnis]', mtError, [mbOK], 0);
+    ExitCode := 2;
     Exit;
   end;
-  // Create the splash outside CreateForm so it cannot become the LCL MainForm.
-  TenantOpenFailed := False;
-  StartupError := '';
-  frmSplash := TfrmSplash.Create(Application);
-  try
-    frmSplash.Show;
-    frmSplash.Update;
+  if ParamCount = 1 then
+    DataDirectory := ParamStrUTF8(1);
+  repeat
+    if not ResolveStartupDirectory(DataDirectory, @PickStartupTenantDirectory,
+      SelectedDirectory) then Exit;
+    DataDirectory := SelectedDirectory;
+    TenantOpenFailed := False;
+    StartupError := '';
+    frmSplash := TfrmSplash.Create(Application);
     try
-      ConfiguredSession := PrepareConfiguredTenantSession(Application,
-        DataDirectory);
-      DataModule2 := ConfiguredSession.ActiveModule;
-    except
-      on E: Exception do
-      begin
-        if ParamCount <> 0 then
-          raise;
-        TenantOpenFailed := True;
-        StartupError := E.Message;
+      frmSplash.Show;
+      frmSplash.Update;
+      try
+        ConfiguredSession := PrepareConfiguredTenantSession(Application,
+          DataDirectory);
+        DataModule2 := ConfiguredSession.ActiveModule;
+      except
+        on E: Exception do
+        begin
+          TenantOpenFailed := True;
+          StartupError := E.Message;
+        end;
       end;
+      if not TenantOpenFailed then
+        Application.CreateForm(TForm1, Form1);
+    finally
+      FreeAndNil(frmSplash);
     end;
-    if not TenantOpenFailed then
-      Application.CreateForm(TForm1, Form1);
-  finally
-    FreeAndNil(frmSplash);
-  end;
-  if TenantOpenFailed then
-  begin
-    FreeAndNil(DataModule2);
-    MessageDlg(Format('Der konfigurierte Mandant konnte nicht geöffnet werden: ' +
-      '%s%sBitte wählen Sie einen Mandanten aus.', [StartupError, LineEnding]),
-      mtWarning, [mbOK], 0);
-    RunPersonSearchPreview(False);
-    Exit;
-  end;
+    if TenantOpenFailed then
+    begin
+      FreeAndNil(DataModule2);
+      MessageDlg(Format('Der Mandant konnte nicht geöffnet werden: ' +
+        '%s%sBitte wählen Sie einen Mandanten aus.', [StartupError, LineEnding]),
+        mtWarning, [mbOK], 0);
+      DataDirectory := '';
+    end;
+  until not TenantOpenFailed;
   Application.CreateForm(TAboutForm, AboutDialog);
+  Form1.PersonDetailsFrame.BindReadOnlySelection(nil);
+  Form1.PersonEditFrame.BindReadOnlyChildren(nil, nil);
+  Form1.PersonTextFrame.BindReadOnlySelection(nil, nil);
+  Form1.AddressFrame.BindReadOnlySelection(nil, nil);
+  Form1.SiblingsFrame.BindReadOnlySelection(nil, nil);
+  Form1.RelationshipsFrame.BindReadOnlySelection(nil, nil);
+  Form1.gridanp;
   try
-    GenealogyDataModuleAccess.GenealogyDataModule :=
-      CreateGenealogyDataModuleAdapter(DataModule2);
-    GenealogyDataModuleAccess.TemporaryDataModule :=
-      CreateTemporaryDataModuleAdapter(DataModule2);
-    Form1.PersonDetailsFrame.BindReadOnlySelection(nil);
-    Form1.PersonEditFrame.BindReadOnlyChildren(nil, nil);
-    Form1.PersonTextFrame.BindReadOnlySelection(nil, nil);
-    Form1.AddressFrame.BindReadOnlySelection(nil, nil);
-    Form1.PicturesFrame.EnableReadOnlyPlaceholder;
-    Form1.SiblingsFrame.BindReadOnlySelection(nil, nil);
-    Form1.RelationshipsFrame.BindReadOnlySelection(nil, nil);
-    Form1.gridanp;
-    try
-      Form1.BindConfiguredTenant(ConfiguredSession);
-    except
-      on E: Exception do
-      begin
-        MessageDlg('Die Personenauswahl konnte nicht geladen werden: ' +
-          E.Message + LineEnding +
-          'Die Anwendung wird beendet, statt teilweise gebundene Ansichten ' +
-          'anzuzeigen.', mtError, [mbOK], 0);
-        ExitCode := 1;
-        Exit;
-      end;
+    Form1.BindConfiguredTenant(ConfiguredSession,
+      CreatePersonNameWriter(ConfiguredSession));
+  except
+    on E: Exception do
+    begin
+      MessageDlg('Die Personenauswahl konnte nicht geladen werden: ' +
+        E.Message + LineEnding +
+        'Die Anwendung wird beendet, statt teilweise gebundene Ansichten ' +
+        'anzuzeigen.', mtError, [mbOK], 0);
+      ExitCode := 1;
+      Exit;
     end;
-    Application.Run;
-  finally
-    GenealogyDataModuleAccess.TemporaryDataModule := nil;
-    GenealogyDataModuleAccess.GenealogyDataModule := nil;
   end;
+  Application.Run;
 end;
 
 end.

@@ -10,7 +10,9 @@ uses
   AHW52PersonDetailsFrame, AHW52RelationshipsFrame, AHW52SiblingsFrame,
   AHNText, AHNSuche, AHNAdresse,
   AHW52PicturesFrame, GregorianCalendar, FrenchRepublicanCalendarForm,
-  CalendarMenuController, GenealogyDataModule, ConfiguredTenantSession;
+  CalendarMenuController, GenealogyDataModule, ConfiguredTenantSession,
+  AHW52PersonNameWriter,
+  GenealogyDataModuleAccess, TenantSessionContracts;
 
 type
   TClientDataSet= TBufDataset;
@@ -136,6 +138,7 @@ type
     entfernen1: TMenuItem;
     Grafik1: TMenuItem;
     Grafikneu1: TMenuItem;
+    GrafikFaecher: TMenuItem;
     Familienblatt2: TMenuItem;
     Liste1: TMenuItem;
     N13: TMenuItem;
@@ -331,6 +334,7 @@ type
     procedure Listenaktualisieren1Click(Sender : TObject);
     procedure Grafik1Click(Sender : TObject);
     procedure Grafikneu1Click(Sender : TObject);
+    procedure GrafikFaecherClick(Sender: TObject);
     procedure Familienblatt2Click(Sender : TObject);
     procedure Famblatt(Sender : TObject);
     procedure showpreview(Sender : TObject);
@@ -504,24 +508,39 @@ type
     FScreenFitActive: Boolean;
     FScreenFitPending: Boolean;
     FScreenFitShown: Boolean;
+    FGenealogyDataModule: IGenealogyDataModule;
     FTenantModule: TGenealogyDataModule;
     FTenantSource: TDataSource;
     FTenantSession: IConfiguredTenantSession;
+    FPersonNameWriter: IAHW52PersonNameWriter;
     FTenantLink: TConfiguredTenantLink;
+    FConfiguredTenantViewsBound: Boolean;
+    FConfiguredTenantRefreshPending: Boolean;
+    FConfiguredTenantBindingEstablished: Boolean;
     FTenantIndicator: TLabel;
     FTenantSwitchItem, FTenantCreateItem: TMenuItem;
     {$IFDEF LCLGTK2}
     FDeferredMainMenu: TMainMenu;
     {$ENDIF}
+    function CurrentConfiguredTenantDirectory: string;
     procedure QueueScreenFit;
     procedure FitScreenWindow(Data: PtrInt);
+    function RequireBoundGenealogyDataModule: IGenealogyDataModule;
     function BuildCalendarMenuActions: TCalendarMenuActions;
     procedure HandlePersonEditHostAction(Sender: TObject;
       HostAction: TPersonEditTabHostAction);
+    procedure EditSelectedPersonName(Sender: TObject);
     procedure TenantSourceChanged(Sender: TObject);
+    procedure QueueConfiguredTenantViewRefresh;
+    procedure RefreshConfiguredTenantViews(Data: PtrInt);
+    procedure UnbindReadOnlyTenantViewBindings;
+    procedure SetRelationshipChartActionsEnabled(AEnabled: Boolean);
   public
     destructor Destroy; override;
-    procedure BindConfiguredTenant(const Session: IConfiguredTenantSession);
+    procedure BindConfiguredTenant(const Session: IConfiguredTenantSession;
+      const APersonNameWriter: IAHW52PersonNameWriter = nil);
+    procedure SaveSelectedPersonName(ANumber: LongInt;
+      const AExpectedName, AExpectedGiven, AName, AGiven: string);
     procedure BindReadOnlyTenantViews(AModule: TGenealogyDataModule);
     procedure UnbindReadOnlyTenantViews;
   end ;
@@ -563,12 +582,22 @@ ResourceString
 implementation
 
 uses
-  AboutForm, GenealogyDataModuleAccess,
+  AboutForm,
   AncestorChartOptionsForm, DateWeekdayAbbreviation, GregorianCalendarViewModel,
   FormKeyPressBehavior, MainRecordPersistenceBehavior, MainFormCloseBehavior,
   MainFormExitBehavior, ParentUnlinkBehavior, PrivacyModeBehavior,
-  PrivacyModeState, AHW52LegacySharedState, Unit11, Unit29, Unit36,
+  PrivacyModeState, AHW52LegacySharedState,
+  AHW52SourceListForm, AHW52SourceListViewModel,
+  AHW52ConfiguredSourceListRepository,
+  AHW52NameListForm, AHW52NameListViewModel,
+  AHW52ConfiguredNameListRepository,
+  AHW52DerivedListForm, AHW52DerivedListContracts,
+  AHW52ConfiguredDerivedListRepository,
+  AHW52Grafikoptionen, AHW52Verwandtschaftsgrafik,
   AHW52ConfiguredGraphicSources, AHW52PicturesViewModel,
+  AHW52FokoCreateForm, AHW52ConfiguredFokoAssociationSource,
+  AHW52FokoEditorForm, AHW52FokoEditorRepository,
+  AHW52NameDaysForm, AHW52NameDaySource,
   Unit1DateDifferenceCore, Unit3SourceTextNormalizer, AHNTextAktionen,
   AHNSucheAktionen, PersonSearchForm
   {$IFDEF FPC}, LCLIntf{$ENDIF};
@@ -730,15 +759,15 @@ end;
 
 procedure TMainFormParentUnlinkActions.EditCurrentPerson;
 begin
-  RequireGenealogyDataModule.Table1.Edit;
+  FForm.RequireBoundGenealogyDataModule.Table1.Edit;
 end;
 
 procedure TMainFormParentUnlinkActions.ClearParentReference(
   const Parent: TParentRole);
 begin
   case Parent of
-    prFather: RequireGenealogyDataModule.Table1Vater.AsInteger := 0;
-    prMother: RequireGenealogyDataModule.Table1Mutter.AsInteger := 0;
+    prFather: FForm.RequireBoundGenealogyDataModule.Table1Vater.AsInteger := 0;
+    prMother: FForm.RequireBoundGenealogyDataModule.Table1Mutter.AsInteger := 0;
   else
     raise EArgumentOutOfRangeException.Create('Parent');
   end;
@@ -746,7 +775,7 @@ end;
 
 procedure TMainFormParentUnlinkActions.PostCurrentPerson;
 begin
-  RequireGenealogyDataModule.Table1.Post;
+  FForm.RequireBoundGenealogyDataModule.Table1.Post;
 end;
 
 procedure TMainFormParentUnlinkActions.RefreshMainView;
@@ -766,12 +795,12 @@ function TMainFormPrivacyModeActions.GetDataSet(
   const DataSet: TPrivacyDataSet): TDataSet;
 begin
   case DataSet of
-    pdsTable1: Result := RequireGenealogyDataModule.Table1;
-    pdsTable5: Result := RequireGenealogyDataModule.Table5;
-    pdsTable7: Result := RequireGenealogyDataModule.Table7;
-    pdsTable8: Result := RequireGenealogyDataModule.Table8;
-    pdsTable9: Result := RequireGenealogyDataModule.Table9;
-    pdsTable17: Result := RequireGenealogyDataModule.Table17;
+    pdsTable1: Result := FForm.RequireBoundGenealogyDataModule.Table1;
+    pdsTable5: Result := FForm.RequireBoundGenealogyDataModule.Table5;
+    pdsTable7: Result := FForm.RequireBoundGenealogyDataModule.Table7;
+    pdsTable8: Result := FForm.RequireBoundGenealogyDataModule.Table8;
+    pdsTable9: Result := FForm.RequireBoundGenealogyDataModule.Table9;
+    pdsTable17: Result := FForm.RequireBoundGenealogyDataModule.Table17;
   else
     raise EArgumentOutOfRangeException.Create('DataSet');
   end;
@@ -836,12 +865,12 @@ end;
 
 function TMainFormPrivacyModeActions.GetCurrentPersonNumber: Integer;
 begin
-  Result := RequireGenealogyDataModule.Table1Nummer.AsInteger;
+  Result := FForm.RequireBoundGenealogyDataModule.Table1Nummer.AsInteger;
 end;
 
 procedure TMainFormPrivacyModeActions.LocatePersonNumber(const Number: Integer);
 begin
-  RequireGenealogyDataModule.Table1.Locate('Nummer', Number, []);
+  FForm.RequireBoundGenealogyDataModule.Table1.Locate('Nummer', Number, []);
 end;
 
 procedure TMainFormPrivacyModeActions.RefreshMainView;
@@ -902,7 +931,7 @@ begin
     raise EInvalidOperation.Create('DBText1 has no bound field during close.');
   if CurrentPersonField.AsString <> '' then
   begin
-    PersonDataSet := RequireGenealogyDataModule.Table1;
+    PersonDataSet := FForm.RequireBoundGenealogyDataModule.Table1;
     if Ord(PersonDataSet.State) < Ord(dsSetKey) then
       PostDataSetOrReportError(PersonDataSet, 'die aktuelle Person');
   end;
@@ -912,7 +941,7 @@ procedure TMainFormCloseActions.PostPendingMarriage;
 var
   MarriageDataModule: IGenealogyDataModule;
 begin
-  MarriageDataModule := RequireGenealogyDataModule;
+  MarriageDataModule := FForm.RequireBoundGenealogyDataModule;
   if (Ord(MarriageDataModule.Table5.State) < Ord(dsSetKey)) and
     (MarriageDataModule.Table5Numr.AsInteger <= 0) and
     (MarriageDataModule.Table5Epnum.AsInteger <= 0) then
@@ -921,17 +950,13 @@ end;
 
 procedure TMainFormCloseActions.CreateBackupWhenPersonExists;
 begin
-  if RequireGenealogyDataModule.Table1Nummer.AsInteger > 0 then
+  if FForm.RequireBoundGenealogyDataModule.Table1Nummer.AsInteger > 0 then
     FForm.datsich(FForm);
 end;
 
 procedure TMainFormCloseActions.CloseApplicationDataSets;
 begin
-  RequireGenealogyDataModule.Table1.Close;
-  DataModule2.Table4.Close;
-  RequireGenealogyDataModule.Table5.Close;
-  DataModule2.Table20.Close;
-  DataModule2.Table35.Close;
+  FForm.RequireBoundGenealogyDataModule.CloseApplicationDataSets;
 end;
 
 procedure TMainFormCloseActions.WriteCaptionConfiguration;
@@ -977,6 +1002,8 @@ destructor TForm1.Destroy;
 begin
   Application.RemoveAsyncCalls(Self);
   FreeAndNil(FTenantLink);
+  FGenealogyDataModule := nil;
+  FPersonNameWriter := nil;
   FTenantSession := nil;
   if FTenantModule <> nil then FTenantModule.RemoveFreeNotification(Self);
   if FTenantSource <> nil then FTenantSource.RemoveFreeNotification(Self);
@@ -986,24 +1013,9 @@ end;
 procedure TForm1.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
-  if (Operation = opRemove) and (AComponent = FTenantModule) then
-  begin
-    FTenantModule := nil;
-    if FTenantIndicator <> nil then
-    begin
-      FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
-      FTenantIndicator.Hint := '';
-    end;
-  end;
-  if (Operation = opRemove) and (AComponent = FTenantSource) then
-  begin
-    FTenantSource := nil;
-    if FTenantIndicator <> nil then
-    begin
-      FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
-      FTenantIndicator.Hint := '';
-    end;
-  end;
+  if (Operation = opRemove) and
+    ((AComponent = FTenantModule) or (AComponent = FTenantSource)) then
+    UnbindReadOnlyTenantViews;
   {$IFDEF LCLGTK2}
   if (Operation = opRemove) and (AComponent = FDeferredMainMenu) then
     FDeferredMainMenu := nil;
@@ -2665,9 +2677,27 @@ begin
   ExecuteMainFormClose(TMainFormCloseActions.Create(Self, @CloseAction));
 end;
 
+function TForm1.RequireBoundGenealogyDataModule: IGenealogyDataModule;
+begin
+  Result := FGenealogyDataModule;
+  if (Result = nil) or
+    (FConfiguredTenantBindingEstablished and
+    ((FTenantLink = nil) or not FTenantLink.Active or
+    (FTenantSession = nil) or (FTenantModule = nil) or
+    (FTenantSession.ActiveModule <> FTenantModule) or
+    (FTenantSession.ActiveDirectory = '') or
+    (DataModule2 <> FTenantModule))) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'The genealogy data module is not bound to the main form.');
+end;
+
 procedure TForm1.DoBindReadOnlyTenantViews(ASource: TDataSource;
   AModule: TGenealogyDataModule);
+var
+  GenealogyData: IGenealogyDataModule;
 begin
+  GenealogyData := CreateGenealogyDataModuleAdapter(AModule);
+  FGenealogyDataModule := GenealogyData;
   PersonSelectionFrame.BindReadOnlySelection(ASource);
   PersonDetailsFrame.BindReadOnlySelection(ASource);
   PersonEditFrame.BindReadOnlyChildren(ASource, AModule);
@@ -2675,12 +2705,36 @@ begin
   AddressFrame.BindReadOnlySelection(ASource, AModule);
   PersonSelectionFrame.BindPersonNumberSearch(AModule);
   PersonDetailsFrame.BindParentNavigation(AModule);
+  if (FPersonNameWriter <> nil) and (FTenantSession <> nil) and
+    (FTenantModule = AModule) then
+    PersonDetailsFrame.SetEditNameAction(@EditSelectedPersonName);
   PicturesFrame.BindReadOnlySelection(ASource, AModule);
   PicturesFrame.SetPicturesViewModel(CreateAHW52PicturesViewModel(
     CreateConfiguredPictureDataModuleAdapter(AModule)));
   SiblingsFrame.BindReadOnlySelection(ASource, AModule);
   RelationshipsFrame.BindReadOnlySelection(ASource, AModule);
+  PersonDetailsFrame.SetGenealogyDataModule(GenealogyData);
+  PersonEditFrame.SetGenealogyDataModule(GenealogyData);
   PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
+  FConfiguredTenantViewsBound := True;
+end;
+
+function TForm1.CurrentConfiguredTenantDirectory: string;
+begin
+  Result := '';
+  if (FTenantLink <> nil) and FTenantLink.Active and
+    (FTenantSession <> nil) and (FTenantModule <> nil) and
+    (FTenantSession.ActiveModule = FTenantModule) then
+    Result := FTenantSession.ActiveDirectory;
+  if Result <> '' then
+  begin
+    if DataModule2 = nil then
+      DataModule2 := FTenantModule;
+    if DataModule2 <> FTenantModule then
+      Result := '';
+  end;
+  if (Result = '') and (DataModule2 = FTenantModule) then
+    DataModule2 := nil;
 end;
 
 procedure TForm1.TenantSourceChanged(Sender: TObject);
@@ -2688,36 +2742,180 @@ var
   Directory: string;
 begin
   if FTenantIndicator = nil then Exit;
-  Directory := '';
-  if (FTenantLink <> nil) and FTenantLink.Active and
-    (FTenantSession <> nil) and
-    (FTenantSession.ActiveModule = FTenantModule) and
-    (FTenantModule <> nil) then
-    Directory := FTenantSession.ActiveDirectory;
+  Directory := CurrentConfiguredTenantDirectory;
   if Directory = '' then
   begin
+    PageControl1.Visible := False;
     FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
     FTenantIndicator.Hint := '';
+    SetRelationshipChartActionsEnabled(False);
+    FGenealogyDataModule := nil;
+    PersonDetailsFrame.SetGenealogyDataModule(nil);
+    PersonEditFrame.SetGenealogyDataModule(nil);
+    if FConfiguredTenantViewsBound then
+      QueueConfiguredTenantViewRefresh;
+  end
+  else if not FConfiguredTenantViewsBound or
+    (FGenealogyDataModule = nil) then
+  begin
+    PageControl1.Visible := False;
+    FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
+    FTenantIndicator.Hint := '';
+    SetRelationshipChartActionsEnabled(False);
+    QueueConfiguredTenantViewRefresh;
   end
   else
   begin
-    FTenantIndicator.Caption := 'Mandant: ' + Directory + ' (nur Lesen)';
+    PageControl1.Visible := True;
+    if FTenantModule.CanWriteConfiguredPerson then
+      FTenantIndicator.Caption := 'Mandant: ' + Directory + ' (Namen bearbeitbar)'
+    else
+      FTenantIndicator.Caption := 'Mandant: ' + Directory + ' (nur Lesen)';
     FTenantIndicator.Hint := Directory;
+    SetRelationshipChartActionsEnabled(True);
   end;
 end;
 
-procedure TForm1.BindConfiguredTenant(const Session: IConfiguredTenantSession);
+procedure TForm1.QueueConfiguredTenantViewRefresh;
+begin
+  if FConfiguredTenantRefreshPending or
+    (csDestroying in ComponentState) then Exit;
+  FConfiguredTenantRefreshPending := True;
+  Application.QueueAsyncCall(@RefreshConfiguredTenantViews, 0);
+end;
+
+procedure TForm1.RefreshConfiguredTenantViews(Data: PtrInt);
+var
+  Directory: string;
+begin
+  FConfiguredTenantRefreshPending := False;
+  if (FTenantIndicator = nil) or (csDestroying in ComponentState) then Exit;
+  Directory := CurrentConfiguredTenantDirectory;
+  if Directory = '' then
+  begin
+    if FConfiguredTenantViewsBound then
+      UnbindReadOnlyTenantViewBindings;
+    TenantSourceChanged(Self);
+    Exit;
+  end;
+  if not FConfiguredTenantViewsBound or (FGenealogyDataModule = nil) then
+  begin
+    try
+      DoBindReadOnlyTenantViews(FTenantSource, FTenantModule);
+    except
+      UnbindReadOnlyTenantViewBindings;
+      FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
+      FTenantIndicator.Hint := '';
+      SetRelationshipChartActionsEnabled(False);
+      PageControl1.Visible := False;
+      raise;
+    end;
+  end;
+  TenantSourceChanged(Self);
+end;
+
+function ConfiguredPersonText(AField: TField): string;
+var
+  I: SizeInt;
+begin
+  if not (AField is TStringField) then
+    raise EPersonNameWrite.Create('Das Personenfeld ist kein Textfeld.');
+  if AField.IsNull then Exit('');
+  if TStringField(AField).CodePage = CP_UTF8 then
+    Exit(AField.AsUTF8String);
+  Result := AField.AsString;
+  for I := 1 to Length(Result) do
+    if Ord(Result[I]) > 127 then
+      raise EPersonNameWrite.Create('Die Zeichenkodierung ist nicht verfügbar.');
+end;
+
+procedure TForm1.SaveSelectedPersonName(ANumber: LongInt;
+  const AExpectedName, AExpectedGiven, AName, AGiven: string);
+var
+  Module: TGenealogyDataModule;
+  Source: TDataSource;
+begin
+  Module := FTenantModule;
+  Source := FTenantSource;
+  if (CurrentConfiguredTenantDirectory = '') or (Module = nil) or
+    (Source = nil) or not Module.IsConfiguredPersonSelection(Source) or
+    Source.DataSet.IsEmpty or
+    (Source.DataSet.FieldByName('Nummer').AsInteger <> ANumber) then
+    raise EPersonNameWrite.Create('Die Personenauswahl ist nicht mehr verfügbar.');
+  if not Module.CanWriteConfiguredPerson then
+    raise EPersonNameWrite.Create('Der Mandant ist schreibgeschützt.');
+  if FPersonNameWriter = nil then
+    raise EPersonNameWrite.Create('Die Namensänderung ist nicht verfügbar.');
+  FPersonNameWriter.Save(ANumber, AExpectedName, AExpectedGiven, AName, AGiven);
+  try
+    Module.RefreshConfiguredPersonSelection(Source, ANumber);
+  except
+    on E: Exception do
+      raise EPersonNameWrite.CreateFmt(
+        'Der Name wurde gespeichert, aber die Anzeige konnte nicht aktualisiert werden: %s',
+        [E.Message]);
+  end;
+end;
+
+procedure TForm1.EditSelectedPersonName(Sender: TObject);
+var
+  Data: TDataSet;
+  Number: LongInt;
+  OriginalName, OriginalGiven, NewName, NewGiven: string;
+begin
+  try
+    if (FTenantSource = nil) or (FTenantSource.DataSet = nil) or
+      not FTenantSource.DataSet.Active or FTenantSource.DataSet.IsEmpty then
+      raise EPersonNameWrite.Create('Keine Person ausgewählt.');
+    Data := FTenantSource.DataSet;
+    Number := Data.FieldByName('Nummer').AsInteger;
+    OriginalName := ConfiguredPersonText(Data.FieldByName('Name'));
+    OriginalGiven := ConfiguredPersonText(Data.FieldByName('Vornamen'));
+    NewName := OriginalName;
+    NewGiven := OriginalGiven;
+    if not InputQuery('Namen ändern', 'Name:', NewName) then Exit;
+    if not InputQuery('Namen ändern', 'Vornamen:', NewGiven) then Exit;
+    if (NewName = OriginalName) and (NewGiven = OriginalGiven) then Exit;
+    SaveSelectedPersonName(Number, OriginalName, OriginalGiven, NewName, NewGiven);
+  except
+    on E: Exception do
+      MessageDlg('Namensänderung: ' + E.Message,
+        mtError, [mbOK], 0);
+  end;
+end;
+
+procedure TForm1.SetRelationshipChartActionsEnabled(AEnabled: Boolean);
+begin
+  Grafikalt1.Enabled := AEnabled;
+  Grafik1.Enabled := AEnabled;
+  GrafikI1.Enabled := AEnabled;
+  Grafikneu1.Enabled := AEnabled;
+  GrafikFaecher.Enabled := AEnabled;
+end;
+
+procedure TForm1.BindConfiguredTenant(const Session: IConfiguredTenantSession;
+  const APersonNameWriter: IAHW52PersonNameWriter);
 var
   Module: TGenealogyDataModule;
   Directory: string;
+  Capabilities: TTenantSessionCapabilities;
 begin
   if Session = nil then
     raise EArgumentNilException.Create('Session');
+  if (APersonNameWriter <> nil) and
+    not APersonNameWriter.IsForSession(Session) then
+    raise EInvalidOperation.Create(
+      'Der Schreibdienst gehört zu einem anderen Mandanten.');
   Module := Session.ActiveModule;
   Directory := Session.ActiveDirectory;
-  if (Module = nil) or (Directory = '') then
+  Capabilities := Session.Capabilities;
+  if not Capabilities.CanRead or (Module = nil) or (Directory = '') then
     raise EInvalidOperation.Create('Kein konfigurierter Mandant verfügbar.');
-  if (FTenantModule <> nil) and (FTenantModule <> Module) then
+  if (DataModule2 <> nil) and (DataModule2 <> Module) then
+    raise EInvalidOperation.Create(
+      'Ein anderer Mandant ist noch global an die Legacy-Ansichten gebunden.');
+  if ((FTenantModule <> nil) and (FTenantModule <> Module)) or
+    (FConfiguredTenantBindingEstablished and (FTenantModule = nil)) then
     raise EInvalidOperation.Create(
       'Der Wechsel im Hauptfenster ist noch nicht verfügbar.');
   BindReadOnlyTenantViews(Module);
@@ -2750,12 +2948,18 @@ begin
   FTenantSource := PersonSelectionFrame.DBGrid1.DataSource;
   FTenantSource.FreeNotification(Self);
   FTenantSession := Session;
+  FPersonNameWriter := APersonNameWriter;
+  if FPersonNameWriter <> nil then
+    PersonDetailsFrame.SetEditNameAction(@EditSelectedPersonName)
+  else
+    PersonDetailsFrame.SetEditNameAction(nil);
   if FTenantLink = nil then
   begin
     FTenantLink := TConfiguredTenantLink.Create;
     FTenantLink.OnActiveChange := @TenantSourceChanged;
   end;
   FTenantLink.DataSource := FTenantSource;
+  FConfiguredTenantBindingEstablished := True;
   TenantSourceChanged(Self);
 end;
 
@@ -2781,15 +2985,32 @@ procedure TForm1.UnbindReadOnlyTenantViews;
 begin
   if FTenantModule <> nil then FTenantModule.RemoveFreeNotification(Self);
   if FTenantSource <> nil then FTenantSource.RemoveFreeNotification(Self);
+  if DataModule2 = FTenantModule then DataModule2 := nil;
   FTenantModule := nil;
   FTenantSource := nil;
+  FGenealogyDataModule := nil;
+  PersonDetailsFrame.SetGenealogyDataModule(nil);
+  PersonEditFrame.SetGenealogyDataModule(nil);
   if FTenantLink <> nil then FTenantLink.DataSource := nil;
+  FPersonNameWriter := nil;
   FTenantSession := nil;
+  SetRelationshipChartActionsEnabled(False);
+  PageControl1.Visible := False;
   if FTenantIndicator <> nil then
   begin
     FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
     FTenantIndicator.Hint := '';
   end;
+  UnbindReadOnlyTenantViewBindings;
+end;
+
+procedure TForm1.UnbindReadOnlyTenantViewBindings;
+begin
+  FConfiguredTenantViewsBound := False;
+  FGenealogyDataModule := nil;
+  PersonDetailsFrame.SetEditNameAction(nil);
+  PersonDetailsFrame.SetGenealogyDataModule(nil);
+  PersonEditFrame.SetGenealogyDataModule(nil);
   PersonSelectionFrame.UnbindReadOnlySelection;
   PersonDetailsFrame.BindReadOnlySelection(nil);
   PersonEditFrame.BindReadOnlyChildren(nil, nil);
@@ -2806,7 +3027,7 @@ procedure TForm1.speich1(Sender : TObject);
 var
   GenealogyData: IGenealogyDataModule;
 begin
-  GenealogyData := RequireGenealogyDataModule;
+  GenealogyData := RequireBoundGenealogyDataModule;
   if DeleteEmptyPersonRecordIfNeeded(GenealogyData.Table1,
     GenealogyData.Table1Name.AsString, GenealogyData.Table1Vornamen.AsString) then
     Exit;
@@ -15362,14 +15583,14 @@ end;
 
 procedure TForm1.tabdisab(Sender : TObject);
 begin
-  RequireGenealogyDataModule.Table1.DisableControls;
-  RequireGenealogyDataModule.Table5.DisableControls;
+  RequireBoundGenealogyDataModule.Table1.DisableControls;
+  RequireBoundGenealogyDataModule.Table5.DisableControls;
 end;
 
 procedure TForm1.tabenab(Sender : TObject);
 begin
-  RequireGenealogyDataModule.Table1.EnableControls;
-  RequireGenealogyDataModule.Table5.EnableControls;
+  RequireBoundGenealogyDataModule.Table1.EnableControls;
+  RequireBoundGenealogyDataModule.Table5.EnableControls;
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.

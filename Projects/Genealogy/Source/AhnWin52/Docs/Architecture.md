@@ -37,10 +37,23 @@ a claim that the target architecture is already implemented.
   form binds its seven read-only views and visible tenant identity through
   that boundary. The session borrows the application-owned module and checks
   its selection, read-only connection and transaction; the indicator also
-  reacts to selection activation, dataset replacement and teardown. Switch
-  and creation entries are disabled. Global legacy adapters and direct form
-  bindings remain, so this is not full MVVM, module ownership by the
-  interface, or a safe main-form tenant switch; see
+  reacts to selection activation and dataset replacement. Destruction of the
+  tracked selection source or module now routes through the coordinated view
+  unbind, clears the identity and disables chart actions. Switch and creation
+  entries remain disabled. If the selection closes or is rebound to another
+  dataset, its source-state notification hides the page control and a
+  coalesced UI callback detaches the seven read-only views after dataset
+  notification dispatch; restoring the exact validated selection rebinds them
+  before the page is shown again. The main-form action adapter is revoked on
+  invalidation and revalidates the source, session identity and directory on
+  each access; `DataModule2` is cleared on invalidation and restored only for
+  that exact validated selection. DataModule destruction clears the matching
+  global before teardown.
+  After the first successful configured bind, the main form rejects a
+  different module even if teardown cleared its tracked module pointer.
+  Global legacy adapters and direct form bindings remain, so this is
+  not full MVVM, module ownership by the interface, or a safe main-form
+  tenant switch; see
   [AW52-0040](Tickets/AW52-0040.md).
 - `..\Services\ReadOnlyPersonSearch.pas` implements the in-memory
   search/family lookup and maps SQLDB datasets supplied by the DataModule into
@@ -73,6 +86,9 @@ a claim that the target architecture is already implemented.
   and redistribution terms remain open. The user prohibits any pxlib
   dependency; the former `TParadox` datasets and package search paths were
   removed from the product.
+  The package manifest is `C:\Projekte\Delphi\Components\FPC\DBParadox.lpk`;
+  the separate `Public_Genealogy\Components` tree is not the provider source
+  for AhnWin52 and is not included in the genealogy-only sparse checkout.
 - GEDCOM parser/model code and separate tests exist under
   `..\gedcom-import`, `..\Test_Gen` and `..\..\FPC\fpcTestGedComFile.lpi`, but
   they are not included in the main `AHNWIN52.lpi` unit/path list. Their
@@ -80,6 +96,14 @@ a claim that the target architecture is already implemented.
   conformance.
 
 ## Cleanup and Delphi reuse boundary
+
+The configured name-day menu now uses a shared LCL preview over the existing
+`IReportPageSource` contract, with separately injected PDF and printer
+services. The name-day page source is the first caller; other Delphi reports
+have not yet been migrated. Both current output paths rasterize pages at
+96 DPI; the PDF is not searchable and real printer behavior has not been
+verified. This is an incremental preview foundation, not complete Unit16
+parity.
 
 The current product still needs its DataModule-backed DBParadox access,
 session/snapshot services and read-only views. The legacy main-form and

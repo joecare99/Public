@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  GenealogyDataModuleAccess, GenealogyDataModule;
+  GenealogyDataModuleAccess, GenealogyDataModule, AHW52FrameControlState;
 
 type
   TPersonDetailsDataLink = class(TDataLink)
@@ -83,16 +83,16 @@ type
     DBEdit32: TDBEdit;
     DBEdit33: TDBEdit;
     ComboBox1: TComboBox;
-    ComboBox10: TComboBox;
+    ComboBox10: TDBComboBox;
     ComboBox11: TComboBox;
     ComboBox12: TComboBox;
     ComboBox13: TComboBox;
     ComboBox14: TComboBox;
     ComboBox15: TComboBox;
-    ComboBox16: TComboBox;
-    ComboBox17: TComboBox;
-    ComboBox18: TComboBox;
-    ComboBox19: TComboBox;
+    ComboBox16: TDBComboBox;
+    ComboBox17: TDBComboBox;
+    ComboBox18: TDBComboBox;
+    ComboBox19: TDBComboBox;
     DBEdit19: TDBEdit;
     procedure TabSheet3Enter(Sender: TObject);
     procedure TabSheet3Exit(Sender: TObject);
@@ -121,9 +121,16 @@ type
     procedure DBEdit19Exit(Sender: TObject);
   private
     FReadOnlyDetails: TMemo;
+    FReadOnlyControlState: TFrameControlState;
     FDetailsLink: TPersonDetailsDataLink;
+    FPersonSource: TDataSource;
+    FPersonLink: TPersonDetailsDataLink;
     FParentModule: TGenealogyDataModule;
+    FGenealogyDataModule: IGenealogyDataModule;
     FParentStatus: TLabel;
+    FEditNameButton: TButton;
+    FOnEditName: TNotifyEvent;
+    procedure UpdatePersonEditability(Sender: TObject);
     procedure UpdateReadOnlyDetails(Sender: TObject);
     procedure SelectFather(Sender: TObject);
     procedure SelectMother(Sender: TObject);
@@ -132,8 +139,12 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     destructor Destroy; override;
+    procedure SetGenealogyDataModule(
+      const ADataModule: IGenealogyDataModule);
+    procedure BindePersonenDaten(ADataSet: TDataSet);
     procedure BindReadOnlySelection(ASource: TDataSource);
     procedure BindParentNavigation(AModule: TGenealogyDataModule);
+    procedure SetEditNameAction(AAction: TNotifyEvent);
   end;
 
 implementation
@@ -155,6 +166,7 @@ end;
 destructor TAHW52PersonDetailsFrame.Destroy;
 begin
   if FParentModule <> nil then FParentModule.RemoveFreeNotification(Self);
+  FreeAndNil(FPersonLink);
   FreeAndNil(FDetailsLink);
   inherited Destroy;
 end;
@@ -166,13 +178,87 @@ begin
   if (Operation = opRemove) and (AComponent = FParentModule) then
   begin
     FParentModule := nil;
+    FGenealogyDataModule := nil;
     if not (csDestroying in ComponentState) then UpdateReadOnlyDetails(Self);
   end;
 end;
 
-procedure TAHW52PersonDetailsFrame.BindReadOnlySelection(ASource: TDataSource);
+procedure TAHW52PersonDetailsFrame.SetGenealogyDataModule(
+  const ADataModule: IGenealogyDataModule);
+begin
+  FGenealogyDataModule := ADataModule;
+end;
+
+procedure TAHW52PersonDetailsFrame.BindePersonenDaten(ADataSet: TDataSet);
 var
   I: Integer;
+  ParentPanel: TWinControl;
+begin
+  if (FDetailsLink <> nil) and (FDetailsLink.DataSource <> nil) then
+    raise EInvalidOperation.Create('Das Detailregister ist schreibgeschützt gebunden.');
+  if FDetailsLink <> nil then
+  begin
+    FreeAndNil(FDetailsLink);
+    if FParentModule <> nil then FParentModule.RemoveFreeNotification(Self);
+    FParentModule := nil;
+    if FParentStatus <> nil then
+    begin
+      ParentPanel := FParentStatus.Parent;
+      FindComponent('SelectFatherButton').Free;
+      FindComponent('SelectMotherButton').Free;
+      FreeAndNil(FEditNameButton);
+      FreeAndNil(FParentStatus);
+      ParentPanel.Free;
+    end;
+    FreeAndNil(FReadOnlyDetails);
+    FReadOnlyControlState.Restore;
+    FreeAndNil(FReadOnlyControlState);
+  end;
+  if FPersonSource = nil then
+  begin
+    FPersonSource := TDataSource.Create(Self);
+    FPersonLink := TPersonDetailsDataLink.Create;
+    FPersonLink.OnChange := @UpdatePersonEditability;
+    FPersonLink.DataSource := FPersonSource;
+    for I := 0 to ComponentCount - 1 do
+      if Components[I] is TDBEdit then
+        TDBEdit(Components[I]).DataSource := FPersonSource
+      else if Components[I] is TDBComboBox then
+        TDBComboBox(Components[I]).DataSource := FPersonSource
+      else if Components[I] is TDBCheckBox then
+        TDBCheckBox(Components[I]).DataSource := FPersonSource
+      else if Components[I] is TDBText then
+        TDBText(Components[I]).DataSource := FPersonSource;
+    ComboBox1.Enabled := False;
+    ComboBox5.Enabled := False;
+    ComboBox11.Enabled := False;
+    ComboBox12.Enabled := False;
+    ComboBox13.Enabled := False;
+    ComboBox14.Enabled := False;
+    ComboBox15.Enabled := False;
+  end;
+  FPersonSource.DataSet := ADataSet;
+  UpdatePersonEditability(Self);
+end;
+
+procedure TAHW52PersonDetailsFrame.UpdatePersonEditability(Sender: TObject);
+var
+  I: Integer;
+  Schreibgeschuetzt: Boolean;
+begin
+  Schreibgeschuetzt := (FPersonSource = nil) or
+    (FPersonSource.DataSet = nil) or not FPersonSource.DataSet.Active or
+    not FPersonSource.DataSet.CanModify;
+  for I := 0 to ComponentCount - 1 do
+    if Components[I] is TDBEdit then
+      TDBEdit(Components[I]).ReadOnly := Schreibgeschuetzt
+    else if Components[I] is TDBComboBox then
+      TDBComboBox(Components[I]).ReadOnly := Schreibgeschuetzt
+    else if Components[I] is TDBCheckBox then
+      TDBCheckBox(Components[I]).ReadOnly := Schreibgeschuetzt;
+end;
+
+procedure TAHW52PersonDetailsFrame.BindReadOnlySelection(ASource: TDataSource);
 begin
   if (ASource <> nil) and
      ((ASource.DataSet = nil) or not ASource.DataSet.Active or
@@ -183,10 +269,17 @@ begin
     FParentModule.RemoveFreeNotification(Self);
     FParentModule := nil;
   end;
+  if ASource = nil then
+    FGenealogyDataModule := nil;
+  if FPersonSource <> nil then
+  begin
+    FPersonSource.DataSet := nil;
+    UpdatePersonEditability(Self);
+  end;
   if FReadOnlyDetails = nil then
   begin
-    for I := 0 to ControlCount - 1 do
-      Controls[I].Visible := False;
+    FReadOnlyControlState := TFrameControlState.Create(Self);
+    FReadOnlyControlState.CaptureAndHide(Self, False);
     FReadOnlyDetails := TMemo.Create(Self);
     FReadOnlyDetails.Name := 'ReadOnlyPersonDetails';
     FReadOnlyDetails.Parent := Self;
@@ -243,6 +336,17 @@ begin
   MotherButton.Top := FatherButton.Top;
   MotherButton.AnchorToNeighbour(akLeft, 8, FatherButton);
   MotherButton.OnClick := @SelectMother;
+  FEditNameButton := TButton.Create(Self);
+  FEditNameButton.Name := 'EditPersonNameButton';
+  FEditNameButton.Parent := Panel;
+  FEditNameButton.Font.Assign(Screen.MenuFont);
+  FEditNameButton.AutoSize := True;
+  FEditNameButton.Caption := 'Namen ändern';
+  FEditNameButton.Left := MotherButton.Left + MotherButton.Width + 8;
+  FEditNameButton.Top := MotherButton.Top;
+  FEditNameButton.AnchorToNeighbour(akLeft, 8, MotherButton);
+  FEditNameButton.OnClick := FOnEditName;
+  FEditNameButton.Visible := Assigned(FOnEditName);
   RowHeight := FatherButton.Height;
   if MotherButton.Height > RowHeight then RowHeight := MotherButton.Height;
   FParentStatus := TLabel.Create(Self);
@@ -257,6 +361,17 @@ begin
   Panel.Height := FParentStatus.Top + FParentStatus.Height + 4;
   Realign;
   UpdateReadOnlyDetails(Self);
+end;
+
+procedure TAHW52PersonDetailsFrame.SetEditNameAction(AAction: TNotifyEvent);
+begin
+  FOnEditName := AAction;
+  if FEditNameButton <> nil then
+  begin
+    FEditNameButton.OnClick := AAction;
+    FEditNameButton.Visible := Assigned(AAction);
+    UpdateReadOnlyDetails(Self);
+  end;
 end;
 
 procedure TAHW52PersonDetailsFrame.SelectParent(AParent: TConfiguredParentKind);
@@ -339,6 +454,11 @@ var
 
 begin
   if FReadOnlyDetails = nil then Exit;
+  if FEditNameButton <> nil then
+    FEditNameButton.Enabled := Assigned(FOnEditName) and
+      (FParentModule <> nil) and FParentModule.CanWriteConfiguredPerson and
+      (FDetailsLink <> nil) and FDetailsLink.Active and
+      (FDetailsLink.DataSet <> nil) and not FDetailsLink.DataSet.IsEmpty;
   if FParentStatus <> nil then FParentStatus.Caption := '';
   FReadOnlyDetails.Lines.BeginUpdate;
   try
@@ -436,8 +556,12 @@ end;
 
 procedure TAHW52PersonDetailsFrame.DBComboBox7Exit(Sender: TObject);
 begin
-  if Trim(DBComboBox7.Text) <> '' then
-    RequireGenealogyDataModule.Table1Religion.AsString := DBComboBox7.Text;
+  if (FDetailsLink <> nil) or (FPersonSource <> nil) or
+     (Trim(DBComboBox7.Text) = '') then Exit;
+  if FGenealogyDataModule = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'The genealogy data module interface has not been initialized.');
+  FGenealogyDataModule.Table1Religion.AsString := DBComboBox7.Text;
 end;
 
 procedure TAHW52PersonDetailsFrame.ComboBox5Change(Sender: TObject);

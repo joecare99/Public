@@ -3722,73 +3722,20 @@ object DataModule2: TGenealogyDataModule
     left = 680
     top = 96
   end
-  object Table11: TSQLTable
+  object Table11: TBufDataset
     FieldDefs = <>
-    FilterOptions = []
-    TableName = 'chnt.db'
     left = 344
     top = 96
-    object Table11FELD001: TStringField
-      FieldKind = fkData
-      FieldName = 'FELD001'
-      Index = 0
-      LookupCache = False
-      ProviderFlags = [pfInUpdate, pfInWhere]
-      ReadOnly = False
-      Required = False
-      Size = 25
-    end
-    object Table11FELD002: TStringField
-      FieldKind = fkData
-      FieldName = 'FELD002'
-      Index = 1
-      LookupCache = False
-      ProviderFlags = [pfInUpdate, pfInWhere]
-      ReadOnly = False
-      Required = False
-      Size = 2
-    end
-    object Table11FELD003: TStringField
-      FieldKind = fkData
-      FieldName = 'FELD003'
-      Index = 2
-      LookupCache = False
-      ProviderFlags = [pfInUpdate, pfInWhere]
-      ReadOnly = False
-      Required = False
-      Size = 2
-    end
-    object Table11Nr: TIntegerField
-      FieldKind = fkData
-      FieldName = 'Nr'
-      Index = 3
-      LookupCache = False
-      ProviderFlags = [pfInUpdate, pfInWhere]
-      ReadOnly = False
-      Required = False
-    end
   end
   object DataSource11: TDataSource
     DataSet = Table11
     left = 304
     top = 96
   end
-  object Table12: TSQLTable
+  object Table12: TBufDataset
     FieldDefs = <>
-    FilterOptions = []
-    TableName = 'NM.db'
     left = 440
     top = 96
-    object Table12Name: TStringField
-      FieldKind = fkData
-      FieldName = 'Name'
-      Index = 0
-      LookupCache = False
-      ProviderFlags = [pfInUpdate, pfInWhere]
-      ReadOnly = False
-      Required = False
-      Size = 50
-    end
   end
   object Table13: TSQLTable
     FieldDefs = <>
@@ -6382,31 +6329,10 @@ object DataModule2: TGenealogyDataModule
     left = 448
     top = 376
   end
-  object Table35: TSQLTable
+  object Table35: TBufDataset
     FieldDefs = <>
-    FilterOptions = []
-    TableName = 'occ.db'
     left = 512
     top = 376
-    object Table35NN: TAutoIncField
-      FieldKind = fkData
-      FieldName = 'NN'
-      Index = 0
-      LookupCache = False
-      ProviderFlags = [pfInUpdate, pfInWhere]
-      ReadOnly = True
-      Required = False
-    end
-    object Table35Occ: TStringField
-      FieldKind = fkData
-      FieldName = 'Occ'
-      Index = 1
-      LookupCache = False
-      ProviderFlags = [pfInUpdate, pfInWhere]
-      ReadOnly = False
-      Required = False
-      Size = 70
-    end
   end
   object DataSource36: TDataSource
     DataSet = Table36
@@ -6487,22 +6413,10 @@ object DataModule2: TGenealogyDataModule
       Required = False
     end
   end
-  object Table37: TSQLTable
+  object Table37: TBufDataset
     FieldDefs = <>
-    FilterOptions = []
-    TableName = 'ndh.db'
     left = 88
     top = 440
-    object Table37Hofname: TStringField
-      FieldKind = fkData
-      FieldName = 'Hofname'
-      Index = 0
-      LookupCache = False
-      ProviderFlags = [pfInUpdate, pfInWhere]
-      ReadOnly = False
-      Required = False
-      Size = 100
-    end
   end
   object DataSource37: TDataSource
     DataSet = Table37

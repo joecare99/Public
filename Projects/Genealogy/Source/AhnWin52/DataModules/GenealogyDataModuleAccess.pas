@@ -5,7 +5,7 @@ unit GenealogyDataModuleAccess;
 interface
 
 uses
-  DB, SysUtils;
+  Classes, DB, SysUtils;
 
 type
   EDataModuleInterfaceUnavailable = class(Exception);
@@ -58,6 +58,11 @@ type
     procedure MergeQuelle(const OldValue, NewValue: string);
     procedure RenameBeruf(const OldValue, NewValue: string);
     procedure MergeBeruf(const OldValue, NewValue: string);
+    procedure ReadConfiguredSurnames(AValues: TStrings);
+    procedure ReadConfiguredPlaces(AValues: TStrings);
+    procedure ReadConfiguredHouseNames(AValues: TStrings);
+    procedure RefreshConfiguredDerivedLists;
+    procedure CloseApplicationDataSets;
     { Owns both reciprocal appends and their transaction; refuses ambient work. }
     procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
       const Details: TMarriageDetails);

@@ -271,7 +271,16 @@ Strings/files/dialog text: '.</tabcnt>'; '.</tabcnt></tblcnt>'; '<!--Converted f
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 procedure TForm1.ChristlicheNamenstage1Click(Sender : TObject);
+var
+  NameDaysForm: TAHW52NameDaysForm;
 begin
+  NameDaysForm := TAHW52NameDaysForm.Create(Self);
+  try
+    NameDaysForm.SetSource(CreateAHW52NameDaySource);
+    NameDaysForm.ShowModal;
+  finally
+    NameDaysForm.Free;
+  end;
 (*
 005F959C   55                     push    ebp
 005F959D   8BEC                   mov     ebp, esp

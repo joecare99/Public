@@ -139,15 +139,11 @@
         <IsPartOfProject Value="True"/>
       </Unit20>
       <Unit21>
-        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_HofnameFormTests.pas"/>
+        <Filename Value="..\Source\AhnWin52Tests\AHW52DerivedListFormTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit21>
-      <Unit22>
-        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_AttributeMaintenanceCancelTests.pas"/>
-        <IsPartOfProject Value="True"/>
-      </Unit22>
       <Unit23>
-        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_SourceDialogCancelTests.pas"/>
+        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_ReadOnlyPersonSearchTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit23>
       <Unit24>
@@ -155,7 +151,7 @@
         <IsPartOfProject Value="True"/>
       </Unit24>
       <Unit25>
-        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_FokoDialogCancelTests.pas"/>
+        <Filename Value="..\Source\AhnWin52Tests\AHW52FokoCreateFormTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit25>
       <Unit26>
@@ -175,7 +171,7 @@
         <IsPartOfProject Value="True"/>
       </Unit29>
       <Unit30>
-        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_SourceDialogKeyPressTests.pas"/>
+        <Filename Value="..\Source\AhnWin52Tests\ReadOnlyPersonSearchLegacyReader.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit30>
       <Unit31>
@@ -256,7 +252,7 @@
         <IsPartOfProject Value="True"/>
       </Unit47>
       <Unit48>
-        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_SourceArchiveFormTests.pas"/>
+        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_VirtuelleFelderTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit48>
       <Unit49>
@@ -664,15 +660,15 @@
         <IsPartOfProject Value="True"/>
       </Unit146>
       <Unit147>
-        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_ReadOnlyPersonSearchTests.pas"/>
+        <Filename Value="..\Source\AhnWin52Tests\AHW52SourceListFormTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit147>
       <Unit148>
-        <Filename Value="..\Source\AhnWin52Tests\ReadOnlyPersonSearchLegacyReader.pas"/>
+        <Filename Value="..\Source\AhnWin52Tests\AHW52SourceListDataTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit148>
       <Unit149>
-        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_VirtuelleFelderTests.pas"/>
+        <Filename Value="..\Source\AhnWin52Tests\AHW52NameListTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit149>
     </Units>
@@ -685,7 +681,7 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Sys;..\Source\AhnWin52\wPDF\Components;..\Source\AhnWin52\wPDF\Engine;..\Source\AhnWin52\Forms;..\Source\AhnWin52\Model;..\Source\AhnWin52\Services;..\Source\AhnWin52\Relationships;..\Source\AhnWin52\Test;..\Source\AhnWin52\Reports;..\Source\AhnWin52\DataModules;..\Source\AhnWin52\ThirdParty\mORMot2\src;..\Source\AhnWin52\ThirdParty\mORMot2\src\core;..\Source\AhnWin52\ThirdParty\mORMot2\src\ui;..\Source\AhnWin52\ThirdParty\mORMot2\src\lib;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\DBTables;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\BrowserCommands;..\Source\AhnWin52Tests;..\..\..\Components\Source;$(LazarusDir)\components\lazreport\source\addons\lrFclPDFExport"/>
+      <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Sys;..\Source\AhnWin52\wPDF\Components;..\Source\AhnWin52\wPDF\Engine;..\Source\AhnWin52\Forms;..\Source\AhnWin52\Model;..\Source\AhnWin52\Services;..\Source\AhnWin52\Relationships;..\Source\AhnWin52\Test;..\Source\AhnWin52\Reports;..\Source\AhnWin52\DataModules;..\Source\AhnWin52\ThirdParty\mORMot2\src;..\Source\AhnWin52\ThirdParty\mORMot2\src\core;..\Source\AhnWin52\ThirdParty\mORMot2\src\ui;..\Source\AhnWin52\ThirdParty\mORMot2\src\lib;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\DBTables;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\BrowserCommands;..\Source\AhnWin52Tests;$(LazarusDir)\components\lazreport\source\addons\lrFclPDFExport"/>
       <UnitOutputDirectory Value="..\bin\$(TargetCPU)-$(TargetOS)\units-AhnWin52Tests"/>
     </SearchPaths>
     <Other>

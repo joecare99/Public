@@ -12,24 +12,140 @@ type
   published
     procedure TestMainFormStreamsDetailsFrameAndPreservesBindings;
     procedure TestReligionExitUsesGenealogyInterface;
+    procedure TestReadOnlyReligionExitDoesNotUseGlobalInterface;
     procedure TestRelationshipChangeFocusesLocalEditControl;
+    procedure TestPersonBindingFollowsDatasetAndPersistsEdits;
   end;
 
 implementation
 
 uses
-  DB, Forms, GenealogyDataModule, GenealogyDataModuleAccess, MemDS,
+  Classes, DB, DBCtrls, Forms, BufDataset, GenealogyDataModule,
+  GenealogyDataModuleAccess, MemDS,
   frmAhnenWinMain;
+
+type
+  TTestDBComboBox = class(TDBComboBox)
+  public
+    procedure SimulateUserChange;
+  end;
+
+procedure TTestDBComboBox.SimulateUserChange;
+begin
+  Change;
+end;
+
+procedure TTestAHW52PersonDetailsFrame.
+  TestPersonBindingFollowsDatasetAndPersistsEdits;
+const
+  Fields: array[0..24] of string = (
+    'IDNR', 'Begtag', 'Begmonat', 'Begjahr', 'Todesurs', 'Stjahr',
+    'Stmonat', 'Sttag', 'Taufpat', 'Tauftag', 'Taufmonat', 'Taufjahr',
+    'Gebjahr', 'Gebmonat', 'Gebtag', 'Lebensort', 'Geschlecht', 'Religion',
+    'Lebt', 'Namex', 'Beruf', 'Vornamen', 'Rufname', 'Name', 'Gebort');
+  OtherFields: array[0..2] of string = ('Taufort', 'Stort', 'Begort');
+var
+  Host: TForm;
+  Frame: TAHW52PersonDetailsFrame;
+  Data, Reopened: TBufDataset;
+  Stream: TMemoryStream;
+  FieldName: string;
+begin
+  Application.Initialize;
+  Host := TForm.Create(nil);
+  Data := TBufDataset.Create(nil);
+  Reopened := TBufDataset.Create(nil);
+  Stream := TMemoryStream.Create;
+  try
+    Frame := TAHW52PersonDetailsFrame.Create(Host);
+    Frame.Parent := Host;
+    Data.FieldDefs.Add('Nummer', ftInteger);
+    for FieldName in Fields do Data.FieldDefs.Add(FieldName, ftString, 80);
+    for FieldName in OtherFields do Data.FieldDefs.Add(FieldName, ftString, 80);
+    Frame.BindePersonenDaten(Data);
+    AssertTrue(Frame.DBEdit33.ReadOnly);
+    Data.CreateDataset;
+    Data.Append;
+    Data.FieldByName('Nummer').AsInteger := 1;
+    Data.FieldByName('Vornamen').AsString := 'Alt';
+    Data.Post;
+    AssertFalse(Frame.DBEdit33.ReadOnly);
+    AssertFalse(Frame.ComboBox16.ReadOnly);
+    AssertFalse(Frame.DBCheckBox2.ReadOnly);
+    AssertFalse('Unbound source controls must not imply persistence.',
+      Frame.ComboBox11.Enabled);
+    Host.Show;
+    Application.ProcessMessages;
+    Frame.DBEdit33.SetFocus;
+    Data.Edit;
+    Frame.DBEdit33.Text := 'Neuer Vorname';
+    Data.Post;
+    AssertEquals('Neuer Vorname', Data.FieldByName('Vornamen').AsString);
+    Frame.ComboBox10.SetFocus;
+    Data.Edit;
+    Frame.ComboBox10.Text := 'Neuer Name';
+    TTestDBComboBox(Frame.ComboBox10).SimulateUserChange;
+    Application.ProcessMessages;
+    Data.Post;
+    AssertEquals('Neuer Name', Data.FieldByName('Name').AsString);
+    Frame.ComboBox16.SetFocus;
+    Data.Edit;
+    Frame.ComboBox16.Text := 'Neuer Geburtsort';
+    TTestDBComboBox(Frame.ComboBox16).SimulateUserChange;
+    Application.ProcessMessages;
+    Data.Post;
+    AssertEquals('Neuer Geburtsort', Data.FieldByName('Gebort').AsString);
+    Data.Edit;
+    Data.FieldByName('Gebort').AsString := 'Verworfen';
+    Data.Cancel;
+    AssertEquals('Neuer Geburtsort', Data.FieldByName('Gebort').AsString);
+    Data.SaveToStream(Stream);
+    Stream.Position := 0;
+    Reopened.LoadFromStream(Stream);
+    AssertEquals('Neuer Vorname', Reopened.FieldByName('Vornamen').AsString);
+    AssertEquals('Neuer Name', Reopened.FieldByName('Name').AsString);
+    AssertEquals('Neuer Geburtsort', Reopened.FieldByName('Gebort').AsString);
+    Data.ReadOnly := True;
+    Frame.BindePersonenDaten(Data);
+    AssertTrue(Frame.DBEdit33.ReadOnly);
+    AssertTrue(Frame.ComboBox16.ReadOnly);
+    AssertTrue(Frame.DBCheckBox2.ReadOnly);
+    AssertEquals('Neuer Name', Data.FieldByName('Name').AsString);
+    Data.ReadOnly := False;
+    Frame.BindePersonenDaten(Data);
+    AssertFalse(Frame.DBEdit33.ReadOnly);
+    Frame.BindReadOnlySelection(nil);
+    AssertFalse(Frame.DBEdit33.Visible);
+    Frame.BindePersonenDaten(Data);
+    AssertTrue(Frame.DBEdit33.Visible);
+    AssertFalse('The originally hidden Delphi control remains hidden.',
+      Frame.Edit4.Visible);
+    AssertNull(Frame.FindComponent('ReadOnlyPersonDetails'));
+    Frame.DBEdit33.SetFocus;
+    Data.Edit;
+    Frame.DBEdit33.Text := 'Nach dem Wechsel';
+    Data.Post;
+    AssertEquals('Nach dem Wechsel', Data.FieldByName('Vornamen').AsString);
+    Data.Close;
+    AssertTrue(Frame.DBEdit33.ReadOnly);
+    Frame.BindReadOnlySelection(nil);
+    AssertFalse(Frame.DBEdit33.Visible);
+    Host.Hide;
+  finally
+    Host.Free;
+    Reopened.Free;
+    Data.Free;
+    Stream.Free;
+  end;
+end;
 
 procedure TTestAHW52PersonDetailsFrame.TestReligionExitUsesGenealogyInterface;
 var
   dataModule: TGenealogyDataModule;
   dataSet: TMemDataset;
   frame: TAHW52PersonDetailsFrame;
-  previousDataModule: IGenealogyDataModule;
 begin
   Application.Initialize;
-  previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
   dataSet := TMemDataset.Create(nil);
   dataSet.FieldDefs.Add('Religion', ftString, 40);
   dataSet.CreateTable;
@@ -40,8 +156,8 @@ begin
   try
     dataModule.Table1Religion :=
       dataSet.FieldByName('Religion') as TStringField;
-    GenealogyDataModuleAccess.GenealogyDataModule :=
-      CreateGenealogyDataModuleAdapter(dataModule);
+    frame.SetGenealogyDataModule(
+      CreateGenealogyDataModuleAdapter(dataModule));
     frame.DBComboBox7.Text := 'Synthetic religion';
 
     frame.DBComboBox7Exit(frame.DBComboBox7);
@@ -49,10 +165,29 @@ begin
     AssertEquals('The religion value is written through the interface-backed field.',
       'Synthetic religion', dataSet.FieldByName('Religion').AsString);
   finally
-    GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
     frame.Free;
     dataModule.Free;
     dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDetailsFrame.
+  TestReadOnlyReligionExitDoesNotUseGlobalInterface;
+var
+  frame: TAHW52PersonDetailsFrame;
+  previousDataModule: IGenealogyDataModule;
+begin
+  Application.Initialize;
+  previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
+  frame := TAHW52PersonDetailsFrame.Create(nil);
+  try
+    GenealogyDataModuleAccess.GenealogyDataModule := nil;
+    frame.BindReadOnlySelection(nil);
+    frame.DBComboBox7.Text := 'Must not be written';
+    frame.DBComboBox7Exit(frame.DBComboBox7);
+  finally
+    GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
+    frame.Free;
   end;
 end;
 

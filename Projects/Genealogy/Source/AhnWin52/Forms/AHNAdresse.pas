@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  GenealogyDataModule, AHNAdresseAktionen;
+  GenealogyDataModule, AHNAdresseAktionen, AHW52FrameControlState;
 
 type
   TAddressDataLink = class(TDataLink)
@@ -57,9 +57,12 @@ type
     FAktionen: IAdresseAktionen;
     FOrtsfeldBetreten: TNotifyEvent;
     FAddressLink: TAddressDataLink;
+    FEditableLink: TAddressDataLink;
     FAddressModule: TGenealogyDataModule;
     FAddressView: TMemo;
+    FReadOnlyControlState: TFrameControlState;
     procedure UpdateReadOnlyAddress(Sender: TObject);
+    procedure UpdateEditableAddress(Sender: TObject);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
@@ -95,6 +98,7 @@ end;
 destructor TAdresseFrame.Destroy;
 begin
   if FAddressModule <> nil then FAddressModule.RemoveFreeNotification(Self);
+  FreeAndNil(FEditableLink);
   FreeAndNil(FAddressLink);
   inherited Destroy;
 end;
@@ -112,9 +116,41 @@ end;
 
 procedure TAdresseFrame.BindeDaten(ADataSet: TDataSet);
 begin
-  if FAddressLink <> nil then
+  if (FAddressLink <> nil) and (FAddressLink.DataSource <> nil) then
     raise EInvalidOperation.Create('Das Adressregister ist schreibgeschützt gebunden.');
+  if FAddressLink <> nil then
+  begin
+    FreeAndNil(FAddressLink);
+    if FAddressModule <> nil then FAddressModule.RemoveFreeNotification(Self);
+    FAddressModule := nil;
+    FreeAndNil(FAddressView);
+    FReadOnlyControlState.Restore;
+    FreeAndNil(FReadOnlyControlState);
+  end;
+  if FEditableLink = nil then
+  begin
+    FEditableLink := TAddressDataLink.Create;
+    FEditableLink.FOnChange := @UpdateEditableAddress;
+  end;
+  FEditableLink.DataSource := dscAdresse;
   dscAdresse.DataSet := ADataSet;
+  UpdateEditableAddress(Self);
+end;
+
+procedure TAdresseFrame.UpdateEditableAddress(Sender: TObject);
+var
+  Schreibgeschuetzt: Boolean;
+begin
+  Schreibgeschuetzt := (dscAdresse.DataSet = nil) or
+    not dscAdresse.DataSet.Active or not dscAdresse.DataSet.CanModify;
+  dbeAnschrift1.ReadOnly := Schreibgeschuetzt;
+  dbeAnschrift2.ReadOnly := Schreibgeschuetzt;
+  dbePostleitzahl.ReadOnly := Schreibgeschuetzt;
+  dbeAdresszusatz.ReadOnly := Schreibgeschuetzt;
+  dbeTelefon.ReadOnly := Schreibgeschuetzt;
+  dbeEmail.ReadOnly := Schreibgeschuetzt;
+  dbeWebAdresse.ReadOnly := Schreibgeschuetzt;
+  cmbAdressort.ReadOnly := Schreibgeschuetzt;
 end;
 
 procedure TAdresseFrame.SetzeAdresseAktionen(const AAktionen: IAdresseAktionen);
@@ -141,7 +177,7 @@ end;
 procedure TAdresseFrame.BindReadOnlySelection(ASource: TDataSource;
   AModule: TGenealogyDataModule);
 var
-  I, LineHeight: Integer;
+  LineHeight: Integer;
 begin
   if (ASource <> nil) and
     ((AModule = nil) or not AModule.IsConfiguredPersonSelection(ASource)) then
@@ -151,11 +187,8 @@ begin
     FAddressLink := TAddressDataLink.Create;
     FAddressLink.ReadOnly := True;
     FAddressLink.FOnChange := @UpdateReadOnlyAddress;
-    for I := 0 to ControlCount - 1 do
-    begin
-      Controls[I].Enabled := False;
-      Controls[I].Visible := False;
-    end;
+    FReadOnlyControlState := TFrameControlState.Create(Self);
+    FReadOnlyControlState.CaptureAndHide(Self, True);
     LineHeight := Abs(Screen.MenuFont.Height);
     if LineHeight < 12 then LineHeight := 16;
     FAddressView := TMemo.Create(Self);
@@ -169,7 +202,9 @@ begin
     FAddressView.Align := alClient;
     FAddressView.BorderSpacing.Around := 12;
   end;
+  if FEditableLink <> nil then FEditableLink.DataSource := nil;
   dscAdresse.DataSet := nil;
+  UpdateEditableAddress(Self);
   FAddressLink.DataSource := nil;
   if FAddressModule <> nil then FAddressModule.RemoveFreeNotification(Self);
   FAddressModule := AModule;

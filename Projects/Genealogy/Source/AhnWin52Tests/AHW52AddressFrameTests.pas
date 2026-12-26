@@ -19,12 +19,13 @@ type
     procedure TestDelphiAddressTitle;
     procedure TestReadOnlyBindingDetachesLegacyDataSource;
     procedure TestInjectedAddressExit;
+    procedure TestEditableAddressBinding;
   end;
 
 implementation
 
 uses
-  Classes, Forms, BufDataset, frmAhnenWinMain, AHNAdresseVM;
+  Classes, Controls, DB, Forms, BufDataset, frmAhnenWinMain, AHNAdresseVM;
 
 type
   TAdresseAktionenProbe = class(TInterfacedObject, IAdresseAktionen)
@@ -163,7 +164,7 @@ procedure TTestAHW52AddressFrame.TestReadOnlyBindingDetachesLegacyDataSource;
 var
   Frame: TAdresseFrame;
   Data: TBufDataset;
-  Rejected: Boolean;
+  Extra: TLabel;
 begin
   Application.Initialize;
   Frame := TAdresseFrame.Create(nil);
@@ -171,15 +172,23 @@ begin
   try
     Frame.BindeDaten(Data);
     AssertTrue(Frame.dscAdresse.DataSet = Data);
+    Frame.lblAdresseTitel.Visible := False;
+    Frame.lblAdresseTitel.Enabled := False;
+    Extra := TLabel.Create(Frame);
+    Extra.Parent := Frame;
     Frame.BindReadOnlySelection(nil, nil);
     AssertTrue(Frame.dscAdresse.DataSet = nil);
-    Rejected := False;
-    try
-      Frame.BindeDaten(Data);
-    except
-      on E: EInvalidOperation do Rejected := True;
-    end;
-    AssertTrue('The legacy data source must not be reattached.', Rejected);
+    Extra.Free;
+    Frame.BindeDaten(Data);
+    AssertTrue(Frame.dscAdresse.DataSet = Data);
+    AssertTrue(Frame.panAdresse.Visible);
+    AssertTrue(Frame.panAdresse.Enabled);
+    AssertFalse(Frame.lblAdresseTitel.Visible);
+    AssertFalse(Frame.lblAdresseTitel.Enabled);
+    AssertNull(Frame.FindComponent('ReadOnlyPersonAddress'));
+    Frame.BindReadOnlySelection(nil, nil);
+    AssertTrue(Frame.dscAdresse.DataSet = nil);
+    AssertFalse(Frame.panAdresse.Visible);
   finally
     Frame.Free;
     Data.Free;
@@ -212,6 +221,86 @@ begin
     AssertEquals(1, FEnterCount);
   finally
     Frame.Free;
+  end;
+end;
+
+procedure TTestAHW52AddressFrame.TestEditableAddressBinding;
+const
+  Fields: array[0..7] of string =
+    ('Adr1', 'Adr2', 'PLZ', 'Adrzus', 'Tel', 'Ema', 'Ur', 'Ort');
+var
+  Host: TForm;
+  Frame: TAdresseFrame;
+  Data, Reopened: TBufDataset;
+  Stream: TMemoryStream;
+  FieldName: string;
+begin
+  Application.Initialize;
+  Host := TForm.Create(nil);
+  Data := TBufDataset.Create(nil);
+  Reopened := TBufDataset.Create(nil);
+  Stream := TMemoryStream.Create;
+  try
+    Frame := TAdresseFrame.Create(Host);
+    Frame.Parent := Host;
+    Frame.Align := alClient;
+    for FieldName in Fields do
+      Data.FieldDefs.Add(FieldName, ftString, 80);
+    Frame.BindeDaten(Data);
+    AssertTrue('Inactive datasets must not permit editing.',
+      Frame.dbeAnschrift1.ReadOnly);
+    Data.CreateDataset;
+    Data.Append;
+    Data.FieldByName('Adr1').AsString := 'Alt';
+    Data.Post;
+    AssertFalse(Frame.dbeAnschrift1.ReadOnly);
+    AssertFalse(Frame.dbeAnschrift2.ReadOnly);
+    AssertFalse(Frame.dbePostleitzahl.ReadOnly);
+    AssertFalse(Frame.dbeAdresszusatz.ReadOnly);
+    AssertFalse(Frame.dbeTelefon.ReadOnly);
+    AssertFalse(Frame.dbeEmail.ReadOnly);
+    AssertFalse(Frame.dbeWebAdresse.ReadOnly);
+    AssertFalse(Frame.cmbAdressort.ReadOnly);
+    Host.Show;
+    Application.ProcessMessages;
+    Frame.dbeAnschrift1.SetFocus;
+    Data.Edit;
+    Frame.dbeAnschrift1.Text := 'Neue Anschrift';
+    Data.Post;
+    AssertEquals('Neue Anschrift', Data.FieldByName('Adr1').AsString);
+    Data.Edit;
+    Data.FieldByName('Adr1').AsString := 'Verworfen';
+    Data.Cancel;
+    AssertEquals('Neue Anschrift', Data.FieldByName('Adr1').AsString);
+    Data.SaveToStream(Stream);
+    Stream.Position := 0;
+    Reopened.LoadFromStream(Stream);
+    AssertEquals('Neue Anschrift', Reopened.FieldByName('Adr1').AsString);
+    Data.ReadOnly := True;
+    Frame.BindeDaten(Data);
+    AssertTrue('The dataset must remain readable without allowing edits.',
+      Frame.dbeAnschrift1.ReadOnly);
+    AssertEquals('Neue Anschrift', Data.FieldByName('Adr1').AsString);
+    Data.ReadOnly := False;
+    Frame.BindeDaten(Data);
+    AssertFalse(Frame.dbeAnschrift1.ReadOnly);
+    Frame.BindReadOnlySelection(nil, nil);
+    Frame.BindeDaten(Data);
+    Frame.dbeAnschrift1.SetFocus;
+    Data.Edit;
+    Frame.dbeAnschrift1.Text := 'Nach dem Wechsel';
+    Data.Post;
+    AssertEquals('Nach dem Wechsel', Data.FieldByName('Adr1').AsString);
+    Data.Close;
+    AssertTrue(Frame.dbeAnschrift1.ReadOnly);
+    Frame.BindeDaten(nil);
+    AssertTrue(Frame.cmbAdressort.ReadOnly);
+    Host.Hide;
+  finally
+    Host.Free;
+    Reopened.Free;
+    Data.Free;
+    Stream.Free;
   end;
 end;
 

@@ -9,6 +9,73 @@ user-supplied sample tenant are identified below.
 “Verified” below describes the exact bounded evidence, not general feature
 parity.
 
+## Delphi relationship-chart models
+
+The Delphi reference fan, ancestor and descendant calculation models and
+their immediate source, layout, raster and formatting units have been copied
+into 5.2. Focused FPCUnit adaptations of the Delphi fan geometry/person,
+ancestor and descendant calculation tests ran five cases without
+errors/failures or skips on Windows and WSL/Linux (FPC 3.2.2).
+
+The options dialog, additional calculation/layout/drawing services and the
+Delphi chart-text model have also been copied and adapted for Lazarus. Text
+rows are held in a separate managed array instead of 32-bit pointer slots in
+the legacy 408-byte raster. The ancestor and descendant mirror models now
+store IDs, gender, religion and relationship text as managed strings instead
+of short strings in raw byte buffers. Their session text arrays are managed
+directly. The chart raster's IDs, gender, image paths and relationship flags
+likewise use managed person records rather than byte-addressed short strings.
+Focused tests cover long UTF-8 values, reuse, and drawing sessions in both
+orientations. An isolated runner passed 17 tests on Windows and Linux/GTK2
+(WSLg), including options, repeated bitmap drawing, chart text and mirrors.
+
+The configured read-only snapshot now feeds the chart source adapters. The
+main window exposes the ancestor and descendant charts in both horizontal
+("Grafik horiz.") and vertical ("Grafik vert.") modes, plus the
+"Fächerdiagramm", after a configured tenant is bound. The Lazarus chart form
+calculates, lays out, draws and scrolls the four ancestor/descendant charts;
+the fan chart uses the migrated fan model and an LCL/WinAPI-compatible
+renderer with radial text and sector clipping, and hides the chart scrollbars.
+Its options dialog limits the fan to the supported 1–8 generations. The
+ancestor session reports whether any parents were found, so an isolated
+proband does not open a blank ancestor chart. All these paths are read-only.
+
+The Windows product project built and linked successfully. A fresh focused
+fan-chart runner passed five tests (three model and two renderer tests) on
+Windows and Linux/GTK2, with zero errors, failures or skips. Renderer tests
+cover visible person text, omitted dates in the outer ring and the one-
+generation proband case. No real configured tenant, reference-image
+comparison, print/PDF output or DIB/JPG export was tested or implemented.
+The Linux product build was blocked before compilation because the
+`CmpSQLTable` Lazarus package is not registered or available in the WSL
+environment; the focused Linux renderer build does not depend on that package.
+Fixed legacy byte offsets and remaining byte-oriented text handling have not
+been fully validated for UTF-8 or both platforms. The full Windows test
+project remains blocked by the missing old `Unit13` import in
+`tst_AHW52_GraphicFormTests`; the focused tests do not replace its form
+coverage.
+
+## Configured read-only pictures gallery
+
+The main configured frame now follows the selected person and loads the
+Delphi `a`–`y` image slots through an injected
+`IAHW52PictureGalleryRepository`. The UI and ViewModel receive neither the
+tenant path nor filesystem access. The current file adapter confines the
+5.1a `Bilder` filename convention to tenant-relative handle operations; a
+media-table implementation can replace it without changing the presentation
+contract. Image swap/save remains disabled.
+
+Windows and WSL/Linux product and test projects built. The focused pictures
+suite passed 11 cases on each platform, with no errors/failures. Windows
+skipped one Linux-only permission test; Linux had no skips and ran on the
+existing WSLg display. Synthetic JPEGs verified slots 2 and 26, isolated
+person selection, decode dimensions, malformed-image status, unchanged image
+bytes and final-symlink refusal. No real tenant, real-world image, full suite
+or visual comparison was used. Synthetic decoder probes elsewhere in
+AW52-0040 show that truncated streams may still decode with different pixels;
+the dimension and byte limits are not complete JPEG integrity validation.
+Live tenant switching remains disabled.
+
 ## UTF-8 graphic text helpers
 
 The graphic text helpers and their form adapters now accept application
@@ -64,6 +131,20 @@ CP437/schema validation and returns read-only fields marked UTF-8. Five FOKO
 data tests and 23 report-host tests passed on Windows and Linux; the latter
 ignored two Windows and four Linux platform/display-specific cases. The Linux
 run used an isolated link to the already installed SQLite runtime.
+
+## FOKO create and edit dialogs
+
+The create dialog is wired to read association names from `FKMG.DB`, but its
+file-generation action remains disabled because the Delphi workflow clears
+and rewrites FOKO data and no safe write/recovery contract has been proven.
+The separate edit menu opens a first read-only grid slice based on the Delphi
+`AHNFokoBearbeiten` form, using the existing schema-checked CP437 DBF reader.
+Edit/save, deletion, sorting, text export and print/preview are not yet
+implemented. The Windows product build passed and the focused editor tests ran
+three cases with zero errors/failures. The authoritative full test-project
+build still stops at the missing `Unit13` dependency in
+`tst_AHW52_GraphicFormTests`; Linux editor tests and full-suite execution have
+not been verified.
 
 ## Delphi Golden fixture through DBParadox
 
@@ -225,6 +306,27 @@ both product builds passed.
 Cleanup failures, native warning-dialog behavior and restoration of a
 previously active main-form tenant were not tested.
 
+## Configured tenant invalidation and legacy-global guards
+
+The configured main form now revokes its action adapter when the selection
+source is invalid and checks the active source, session identity, directory
+and `DataModule2` identity whenever a guarded main-form action runs; binding
+is rejected if a different module occupies that legacy global. The
+`DataModule2` pointer is cleared when the configured selection becomes
+invalid, restored only for the exact validated selection, and cleared during
+destruction of its owning DataModule. A Unit18 export factory captured before
+query close/replacement rejects source creation after invalidation.
+
+The focused Windows suite ran 66 tests with zero errors/failures and four
+ignored; the Windows product project built. The full test project still stops
+at the missing `Unit13` dependency in `tst_AHW52_GraphicFormTests`; Linux was
+not run for this slice. A rapid invalid-to-valid query transition before the
+queued refresh is also covered: the page stays hidden until the adapter and
+views are rebound. The regression fails against the prior implementation and
+passes with the guard. This does not quiesce exports that already acquired a
+source or other consumers retaining raw dataset references. Main-form tenant
+switch and creation remain disabled.
+
 ## Fresh cross-platform baseline and Delphi test transfer, 2026-12-25
 
 - Lazarus 4.8 / FPC 3.2.2: isolated `-B` builds of the authoritative product
@@ -347,11 +449,11 @@ previously active main-form tenant were not tested.
 
 | Area | Finding | Status and evidence |
 |---|---|---|
-| Product project | The product project is `..\..\..\FPC\AHNWIN52.lpi`, entry `..\..\..\FPC\AHNWIN52.lpr`; `Source\AhnWin52\AHNWIN51.lpi` is not the documented product project. The Lazarus project lists five packages (DBParadox, Printer4Lazarus, CmpSQLTable, LCL, FCL) and eight project units. | **Latest builds passed on Windows and Linux.** The Linux build used a session-local `-FU` directory to avoid the stale shared `DBParadoxFileReader.ppu`; the artifact was left untouched. |
-| Current test project | `..\..\..\FPC\AhnWin52Tests.lpi`, runner `..\AhnWin52Tests\AhnWin52Tests.lpr`. The runner registers product FPCUnit suites including read-only search, DBParadox connection/SQL parser/write-buffer contracts and a GEDCOM-dialog cancellation suite. | **Current full-suite run:** Windows 767 tests, 0 errors, 0 failures, 14 ignored; Linux GTK2 772 tests, 0 errors, 0 failures, 26 ignored. The focused `TTestAHW52DataAccessInitialization` suite passed 13 Windows / 15 Linux tests, with no errors or failures. It includes the read-only marriage transaction guard, a synthetic encrypted `.MB` sidecar read through the data module and the LOC regression for persistent fields and a dynamic `SELECT Bland` projection using both `AsUnicodeString` and `AsString`. |
-| Build environment | Lazarus 4.8 and FPC 3.2.2 for x86_64 are installed on Windows and in WSL Ubuntu 26.04. The Linux GTK2 product build exited 0 after package links for DBParadox and CmpSQLTable were registered. The supplied HtmlViewer/FrameViewer09 checkout provides the required `HtmlView` unit. | The authoritative product rebuilt with isolated outputs on Windows and Linux after the memo-codepage changes and removal of the QR shim search path. The full test suite predates the focused encoding/LOC regressions; the focused data-module suite passed on both platforms afterward. Portable, variable-based build commands and package prerequisites are recorded in `Testing.md`. No Git root, remote or CI workflow was present in the inspected `Source` workspace, so no runner is proposed. The former five Linux PDF-export skips are now exercised by the portable fpPDF routes. A local `de_DE.UTF-8` locale was generated without system installation; language-aware source-title collation remains untested because its fixture was absent. |
+| Product project | The product project is `..\..\..\FPC\AHNWIN52.lpi`, entry `..\..\..\FPC\AHNWIN52.lpr`; `Source\AhnWin52\AHNWIN51.lpi` is not the documented product project. The Lazarus project lists five packages (DBParadox, Printer4Lazarus, CmpSQLTable, LCL, FCL) and eight project units. | **Latest Windows and Linux product builds passed** after the main form adopted a bound `IGenealogyDataModule`; Linux used an isolated `-FU` directory. |
+| Current test project | `..\..\..\FPC\AhnWin52Tests.lpi`, runner `..\AhnWin52Tests\AhnWin52Tests.lpr`. The runner registers product FPCUnit suites including read-only search, DBParadox connection/SQL parser/write-buffer contracts and a GEDCOM-dialog cancellation suite. | Historical full-suite results remain: Windows 928 tests and Linux GTK2 934 tests, with their documented optional skips. The prior 89 frame/configured-session tests remain bounded historical evidence. The Unit28 focused runner passed 23 tests; the derived-list form runner passed 6; the FOKO creation form/data runner passed 4, all with 0 errors/failures. The old Unit34/36-40 global-form tests are no longer active; their global-index/counter behavior is not claimed as migrated. The authoritative test project still cannot resolve the old `Unit20` required by `tst_AHW52_FokoDialogCancelTests`: the new FOKO form is not a drop-in replacement for those legacy tests. No current full-suite pass is claimed. |
+| Build environment | Lazarus 4.8 and FPC 3.2.2 for x86_64 are installed on Windows and in WSL Ubuntu 26.04. The Linux GTK2 product build exited 0 after package links for DBParadox and CmpSQLTable were registered. The supplied HtmlViewer/FrameViewer09 checkout provides the required `HtmlView` unit. | The authoritative product and test projects rebuilt on Windows and Linux after the DBParadox alpha-write changes, configured-session constructor cleanup, shared identity/capability contract and configured-session teardown fix; Linux used isolated product units and authenticated Xvfb in private namespaces for FPCUnit. Portable, variable-based build commands and package prerequisites are recorded in `Testing.md`. No Git root, remote or CI workflow was present in the inspected `Source` workspace, so no runner is proposed. The former five Linux PDF-export skips are now exercised by the portable fpPDF routes. A local `de_DE.UTF-8` locale was generated without system installation; language-aware source-title collation remains untested because its fixture was absent. |
 | Reporting boundary | The user now specifies the QuickReport-free Delphi reporting implementation as reference and fpPDF for PDF output; LazReport is not a target dependency. The authoritative `FPC\AHNWIN52.lpi` has no QuickReport package and no longer adds the legacy QuickReport shim search path. | Historical builds excluded QuickReport shims; experimental LazReport paths still exist. Neither report migration nor removal of all LazReport dependencies is established. |
-| DBParadox component suite | The user-confirmed component has its own `Tests\DBParadoxTests.lpr`, covering connection, DML, family publication/locks/snapshots, readers, indexes, encoders, comparator registration, staged tables and SQL parsing. It was built from the supplied source with outputs isolated in the session workspace. | **Latest Windows and Linux x86_64 runs:** 160 tests, 0 errors, 0 failures, 5 optional-fixture skips on each. The new comparator registry is not connected to index operations and provides no legacy comparators. Synthetic coverage does not prove production-write conformance; see [AW52-0029](Tickets/AW52-0029.md). |
+| DBParadox component suite | The user-confirmed component has its own `Tests\DBParadoxTests.lpr`, covering connection, DML, family publication/locks/snapshots, readers, indexes, encoders, comparator registration, staged tables and SQL parsing. Unit outputs were isolated in the session workspace; the executable used the ignored target bin directory so fixture discovery could reach the checked-out conformance vectors. | **Latest Windows and Linux x86_64 runs:** 180 tests, 0 errors, 0 failures and 5 optional-fixture skips on each. Focused encoder (14 tests) and connection (38 tests, 3 optional-fixture skips) suites pass on both. The new comparator registry is not connected to index operations and provides no legacy comparators. Synthetic coverage does not prove production-write conformance; see [AW52-0029](Tickets/AW52-0029.md). |
 
 ## Current application workflows
 
@@ -524,6 +626,17 @@ picker. These results do not prove the legacy main UI's full lifecycle.
   process termination at publication boundaries; primary and secondary
   family adapters are validated with synthetic templates. This extends older
   builder-only notes, which predate the inspected current checkout.
+- A bounded alpha-write path is now covered with synthetic disposable tables:
+  the SQLDB test writes U+00FC through an `intl850` field, checks byte `$81`
+  in the table and reads the Unicode value back. Encoder tests also cover
+  CP437, CP850 and CP1252 and reject an unrepresentable character instead of
+  silently replacing it. The encoder and connection suites passed 14 and 38
+  tests on Windows and Linux; the connection suite has three optional-fixture
+  skips. After updating the bounded family/index cases for the expanded
+  encoding boundary, the full 180-test component suite passed on Windows and
+  Linux with zero errors, zero failures and five optional-fixture skips. The
+  product data module remains read-only; this provider test does not enable
+  application writes or establish tenant-level interoperability.
 - The previously tested driver rejected writes spanning multiple tables in
   one SQLDB transaction, commit/rollback-retaining, and memo/blob operations.
   The current independently changing component needs fresh verification.
@@ -649,14 +762,17 @@ These observations precede the new connection-level read-only mode.
 
 ## Test evidence and limitations
 
-- The latest Windows Lazarus test-project build and full suite passed **767
-  tests, 0 errors, 0 failures, 14 ignored**. The latest Linux GTK2 test-project
-  build and full suite passed **772 tests, 0 errors, 0 failures, 26 ignored**.
-  The former five Linux PDF-export skips were resolved by AW52-0025; the
-  focused portable-writer, Unit15 and Unit23 suites all pass. The Linux run
-  used an isolated Lazarus profile and a session-local `libsqlite3.so` alias
-  to the installed `libsqlite3.so.0`; that alias was created in the same WSL
-  session as the runner.
+- The latest full-suite run before the tenant-session contract changes
+  passed on Windows (**928 tests, 0 errors, 0 failures, 1 ignored**) and Linux
+  GTK2 (**934 tests, 0 errors, 0 failures, 4 ignored**). After the cleanup and
+  contract integration, both product and test projects rebuilt and the full
+  `TTestAHW52ReadOnlyPersonSearch` suite passed 66 tests on both platforms, with
+  0 errors/failures and 4 fixture/locale skips each.
+  The ignored cases are the optional synthetic Paradox fixture and, on Linux,
+  three private test-only Secret Service/D-Bus cases. Linux used the isolated
+  Lazarus profile, a session-local SQLite runtime alias, an isolated mount
+  namespace and authenticated Xvfb; the system installation was not changed.
+  The former five Linux PDF-export skips were resolved by AW52-0025.
 - Latest isolated direct FPC product builds passed on Windows and Linux
   against the same unmodified provider snapshot, with 37 warnings and 13 notes
   on each. They do not compile the separate FOKO workflow; its focused runner
@@ -770,8 +886,10 @@ These observations precede the new connection-level read-only mode.
 3. Verify required reader, deleted-row and publisher/recovery behavior using
    synthetic or user-authorized disposable fixtures; never use production
    files. BDE comparison is not required.
-4. Trace a future write path into `TDBParadoxConnection`/family publication
-   and demonstrate application-level commit/reopen before enabling writes.
+4. The bounded CP437/CP850/CP1252 alpha DML path now has synthetic encode,
+   write-byte and read-back coverage. Continue through complete family
+   publication and demonstrate application-level commit/reopen and 5.1a
+   interoperability before enabling product writes.
 5. Portable generic-canvas and actual-report PDF paths are complete in
    AW52-0025, with metadata, custom sizes, publication failures and Linux
    export coverage validated. Run source-title cases with approved synthetic

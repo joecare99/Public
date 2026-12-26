@@ -55,9 +55,6 @@ var
 
 implementation
 
-uses
-  Unit13;
-
 {$IFDEF FPC} {$R *.lfm}  {$ELSE} {$R *.DFM}  {$ENDIF}
 
 procedure TAncestorChartOptionsForm.FormShow(Sender : TObject);
@@ -136,51 +133,7 @@ begin
   if CheckBox8.Checked then
     GlobalVar_0061E2D8 := 1;
 
-  if GlobalVar_0253592C = 'Vorgr1' then
-  begin
-    try
-      if SpinEdit1.Value < 15 then
-      begin
-        Form13.Caption := 'Vorfahren-Grafik I';
-        Form13.Show;
-        Form12.ModalResult := mrCancel;
-      end
-      else
-        ShowMessage('Maximal 14 Generationen möglich');
-    except
-    end;
-  end;
-
-  if GlobalVar_0253592C = 'Vorgr2' then
-  begin
-    try
-      if SpinEdit1.Value < 15 then
-      begin
-        Form13.Caption := 'Vorfahren-Grafik II';
-        Form13.Show;
-        Form12.ModalResult := mrCancel;
-      end
-      else
-        ShowMessage('Maximal 14 Generationen möglich');
-    except
-    end;
-  end;
-
-  if GlobalVar_0253592C = 'Nachgr1' then
-  begin
-    Form13.Caption := 'Nachfahren-Grafik I';
-    Form13.Show;
-    Form13.Button2.Click;
-    Form12.ModalResult := mrCancel;
-  end;
-
-  if GlobalVar_0253592C = 'Nachgr2' then
-  begin
-    Form13.Caption := 'Nachfahren-Grafik II';
-    Form13.Show;
-    Form12.ModalResult := mrCancel;
-  end;
-
+  ShowMessage('Die Verwandtschaftsgrafik ist noch nicht verfügbar.');
 end;
 
 procedure TAncestorChartOptionsForm._PROC_00562BB1(Sender : TObject);

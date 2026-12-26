@@ -15,10 +15,12 @@ bind the main form's global data module. The main form connects tab events
 and injects `ITextAktionen` into `PersonTextFrame`; its legacy adapter calls
 `speich1` only outside the configured read-only binding.
 
-`AHW52PersonDetailsFrame.DBComboBox7Exit` writes directly to
-`RequireGenealogyDataModule.Table1Religion`; DB edits, combos, navigators and
-host callbacks must not be assumed safe merely because datasets are currently
-read-only. `AHW52PersonEditFrame` has database editing/navigation and save
+`AHW52PersonDetailsFrame.DBComboBox7Exit` now uses an explicitly injected
+`IGenealogyDataModule` for the religion field and exits without a write in its
+read-only selection mode. The edit frame's checkbox-exit refresh also uses an
+injected interface. Other DB edits, combos, navigators and host callbacks must
+not be assumed safe merely because datasets are currently read-only.
+`AHW52PersonEditFrame` still has database editing/navigation and save
 callbacks. The text frame requests a save on exit when wired by the host.
 The pictures frame has image click events, and the Delphi gallery can swap
 and save files. Other reconstructed frame handlers include empty stubs;
@@ -64,6 +66,130 @@ connected if/when a report workflow includes person images.
 
 ## Evidence and remaining gates
 
+The Delphi source-list form (`Views\AHNQuellenliste.pas` and
+`Forms\Quellenliste.dfm`) is being ported as `AHW52SourceListForm` with an
+injected `IAHW52SourceListRepository` and view model. The isolated form loads
+and selects supplied UTF-8 titles; it clears old titles on read failure.
+The main-window menu opens it through an adapter bound to the configured
+tenant session; the data module reads `sour2` using its existing read-only
+connection and transaction. Focused form and data tests pass on Windows and
+Linux, including a copied M12 golden fixture with 11 titles and unchanged
+fixture files. Search, save and source editing are not yet wired. The Delphi
+golden test `TestOrtsUndQuellenlistenDaten` expects `tit` index order; parity
+with the current sorted list has not been established.
+
+Cache-free Windows and Linux product builds pass without the removed units.
+The graphics menu remains disabled. The profession and house-name menus open
+the shared derived-list form, but search and save are still unavailable. The
+old `Unit34`, `Unit36`-`Unit40` list/editor tests that asserted shared globals
+and decompiled callbacks have been removed from the active suite and replaced
+with tests against the modern derived-list form. This does not claim parity for
+legacy search/save actions or the old edit dialogs. The complete Windows test
+project now gets past those dependencies but cannot resolve the old `Unit20`
+used by `tst_AHW52_FokoDialogCancelTests`. The Delphi reference is
+`Delphi_Ahnenwin\Views\AHNFokoErstellen.pas`; the new form is not a drop-in
+implementation of the old global-form contract. No full-suite pass is claimed.
+
+The Delphi `AHNNamensliste` / `Namensliste.dfm` has a 5.2 counterpart,
+opened from `Namens-Verwaltung`. Names, professions and house names are
+tenant-scoped in-memory datasets derived from the corresponding person
+fields; `NM.db`, `occ.db` and `ndh.db` are not needed. Blank values are
+omitted and identical trimmed values are deduplicated. `Listen aktualisieren`
+rebuilds these three datasets from persons. Locations and sources remain
+persistent tenant data and are not cleared by the rebuild.
+
+The view model and injected tenant repository obtain UTF-8 names from the
+data module. Change subscriptions are forwarded through the repository and
+view model; the form reloads when notified. The person rename commits only
+person changes, then updates the affected cached surname without rebuilding
+the other lists. The data module also exposes profession and house-name rename
+operations with separate change subscriptions; they update the corresponding
+person field and only that cached list. Their menus open a shared injected
+derived-list form. Like the existing surname list, a successful rename clears
+the selection during refresh.
+If an in-memory update fails after commit, the cache is
+invalidated, subscribers are notified and the partial outcome is reported.
+The next read rebuilds it. SQLite tests exercise updates, UTF-8, rollback,
+cache failure, tenant isolation and notifications. The configured DBParadox
+session remains read-only, so productive rename is still unavailable.
+A keyed update of one person was attempted on a disposable M12 copy with the
+current DBParadox sources: the connector rejected its `intl850` secondary
+index during validation. Hashes of the copied person-table family still
+matched the original after rejection; this is not evidence of a successful
+person write.
+The copied-M12 write test checks for unchanged files and no event on this
+specific rejection, then reports itself as ignored rather than a successful
+write. If the connector accepts the operation, it reopens the connection and
+checks all matching person names, the regenerated in-memory list and the
+change event. The read-only M12 test omits the three legacy auxiliary table
+families, compares all three lists with person data and exercises the menu.
+The source-list data suite now runs five tests on Windows and Linux with no
+failures; the M12 write test remains ignored for the `intl850` rejection. The
+Linux run used a private isolated Xvfb display.
+
+The Unit28-derived selection, double-click and Enter interactions are now
+covered against the 5.2 form using an injected synthetic rename prompt; the
+legacy test no longer imports the decompiled `Unit28`. The focused name-list
+suite passed 23 tests on Windows with zero errors or failures. Search and text
+export remain disabled, and the old `Fertig` action that persisted a blank
+surname is not ported. The configured session remains read-only, so rename is
+not available for a real tenant.
+
+The profession and house-name lists use the shared `AHW52DerivedListForm`.
+Its focused FPCUnit tests cover selection/clear, read-only rename gating,
+double-click and Enter rename dispatch, prompt cancellation and finish. The
+isolated runner passed 6 tests on Windows with no errors, failures or skips.
+Product and authoritative test-project builds succeeded through this code;
+the latter currently stops later at the separate `Unit20` dependency.
+
+The FOKO creation dialog has been adapted from
+`Delphi_Ahnenwin\Views\AHNFokoErstellen.pas` and `Forms\FokoErstellen.dfm`
+as `AHW52FokoCreateForm`. Its menu opens a modal dialog; an injected source
+reads the `TX` association names from the configured tenant's `FKMG.DB`
+through the existing read-only connection. A missing or unreadable list is
+reported in the form. Creating a FOKO file remains disabled: the reference
+workflow clears and rewrites FOKO data and has not been ported or proven safe.
+`FOKO-Datei editieren` is a separate workflow. Its first safe 5.2 slice opens
+`AHW52FokoEditorForm`, sourced from
+`Delphi_Ahnenwin\Views\AHNFokoBearbeiten.pas` and
+`Forms\FokoBearbeiten.dfm`, and displays `FOKO.DBF` in an explicitly
+read-only grid through the strict CP437/schema-checked DBF reader. Edit, delete,
+sort, text export and print actions are not yet ported. Three focused Windows
+form tests passed; the product build passed. The full test-project build still
+stops at the unrelated missing `Unit13` dependency in
+`tst_AHW52_GraphicFormTests`. Linux and a full suite run remain outstanding.
+
+The `OrtsfamilienbuchOptionsForm` now receives `IGenealogyDataModule`
+explicitly and requests its name, place and house-name lists and list refresh
+through that interface; the main-form shutdown
+also delegates dataset closure through that interface. Its M12 integration
+test verifies list loading and refresh while the concrete `DataModule2`
+global is nil. This removes those direct concrete-module accesses, but the
+global interface adapter and legacy UI bindings still prevent safe switching.
+The current name-list sort order has not been proven equivalent to Delphi/BDE
+ordering. Other legacy scratch datasets remain to be migrated as their
+workflows are restored.
+
+The historical `chnt.db` names-day table is not tenant data. Following
+`Delphi_Ahnenwin\Daten\AHNNamenstageDaten.pas`, the data module loads the
+reference's embedded 168-row resource into `Table11` as a `TBufDataset`,
+without opening a database or requiring a tenant. `PrepareNameDays` and
+`ReadNameDay` expose its values without exposing a storage path; closing and
+reloading the dataset reproduces the original values. The resource and its
+TSV/RC source are kept with the 5.2 data module. Tests compare every row with
+a copied M12 `chnt.DB`, including the date fields and UTF-8 names, on both
+platforms. The configured main window's `Christliche Namenstage` menu now
+opens an injected, read-only three-column list and a shared page preview.
+The source retrieves the resource through a short-lived data module and does
+not access a tenant or filesystem path. The preview accepts an
+`IReportPageSource`, an fpPDF writer and a print service; its first caller is
+the name-day list. Navigation, zoom, PDF output and print dispatch have
+focused Windows/Linux tests (7 cases, no failures or skips on each platform).
+The print target is a test double, including page-range and abort tests, not
+a physical printer test. PDF and print output use a 96-DPI raster of each page, so PDF
+text is not searchable. Actual printer behavior, Delphi visual parity,
+orientation/paper controls and integration of other reports remain open.
+
 The existing authorized-copy comparisons cover selected fields, not every
 field above. The LOC sentinel has bounded independent evidence; real
 protected memo/sidecar fidelity, broader field expectations and concurrent
@@ -79,3 +205,23 @@ field-specific evidence and explicit write guards. Normal-UI lifecycle remains
 blocked by [AW52-0005](Tickets/AW52-0005.md) and
 [AW52-0006](Tickets/AW52-0006.md); denied-install and isolated Windows picker
 evidence remain incomplete.
+
+### Inject main-form and frame data-module operations
+
+The configured main form now retains one `IGenealogyDataModule` adapter for
+its bound module and shares it with the Details and Edit frames. Its main-form
+callbacks and action adapters resolve dataset operations through that bound
+interface rather than `RequireGenealogyDataModule`; the Details religion-exit
+callback exits without attempting a write in read-only mode. The form clears
+the interface during unbind and observed module/source teardown. This removes
+the service locator from the main-form unit, not the legacy dataset bindings
+or global consumers in other units, and does not make tenant switching safe.
+
+Windows product builds passed and the isolated frame/configured-session
+runner passed 89 tests (0 errors/failures, 4 ignored); the isolated edit-frame
+suite omitted the unrelated Unit32 cleanup test. The configured-main test
+clears the global adapter while exercising main-form dataset-control
+callbacks. Linux product and focused-test builds passed; Linux tests were not
+run because authenticated private Xvfb was unavailable, and the shared
+display was not used. The full test project remains blocked by its unrelated
+legacy `Unit28` dependency, so no full-suite pass is claimed.

@@ -5,7 +5,8 @@ interface
 uses
   {$IFDEF FPC} LCLType, {$ELSE} Windows, Messages, {$ENDIF}
   SysUtils, Classes, Graphics, DB,
-  Controls, Forms, Dialogs, StdCtrls, ExtCtrls, Buttons;
+  Controls, Forms, Dialogs, StdCtrls, ExtCtrls, Buttons,
+  GenealogyDataModuleAccess;
   
 type
   TOrtsfamilienbuchOptionsForm=class(TForm)
@@ -86,9 +87,11 @@ type
     procedure _PROC_0055FA85(Sender : TObject);
     procedure _PROC_0055FAC8(Sender : TObject);
   private
-    { Private declarations }
+    FDataModule: IGenealogyDataModule;
+    function RequireDataModule: IGenealogyDataModule;
   public
-    { Public declarations }
+    procedure SetGenealogyDataModule(
+      const ADataModule: IGenealogyDataModule);
   end ;
 
 var
@@ -132,7 +135,7 @@ implementation
 {$ENDIF}
 
 uses
-  GenealogyDataModule, GenealogyDataModuleAccess, frmAhnenWinMain;
+  frmAhnenWinMain;
 
 procedure AppendPositiveFieldValues(DataSet: TDataSet; ValueField: TField;
   Items: TStrings);
@@ -158,19 +161,30 @@ begin
   FieldListForm.ListBox4.Clear;
   FieldListForm.ListBox5.Clear;
   FieldListForm.ListBox6.Clear;
-
-  AppendPositiveFieldValues(NameDataSet, NameField,
-    FieldListForm.ListBox1.Items);
-  AppendPositiveFieldValues(LocationDataSet, LocationField,
-    FieldListForm.ListBox2.Items);
-  AppendPositiveFieldValues(HouseNameDataSet, HouseNameField,
-    FieldListForm.ListBox5.Items);
+  AppendPositiveFieldValues(NameDataSet, NameField, FieldListForm.ListBox1.Items);
+  AppendPositiveFieldValues(LocationDataSet, LocationField, FieldListForm.ListBox2.Items);
+  AppendPositiveFieldValues(HouseNameDataSet, HouseNameField, FieldListForm.ListBox5.Items);
 end;
 
 procedure TOrtsfamilienbuchOptionsForm.Button9Click(Sender : TObject);
 begin
-  Form1.listen_akt;
+  RequireDataModule.RefreshConfiguredDerivedLists;
   listanz;
+end;
+
+function TOrtsfamilienbuchOptionsForm.RequireDataModule:
+  IGenealogyDataModule;
+begin
+  Result := FDataModule;
+  if Result = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'The genealogy data module interface has not been initialized.');
+end;
+
+procedure TOrtsfamilienbuchOptionsForm.SetGenealogyDataModule(
+  const ADataModule: IGenealogyDataModule);
+begin
+  FDataModule := ADataModule;
 end;
 
 procedure TOrtsfamilienbuchOptionsForm.FormShow(Sender : TObject);
@@ -182,14 +196,13 @@ begin
 end;
 
 procedure TOrtsfamilienbuchOptionsForm.listanz;
-var
-  genealogyDataModule: IGenealogyDataModule;
 begin
-  genealogyDataModule := RequireGenealogyDataModule;
-  RefreshFieldLists(Self,
-    DataModule2.Table12, DataModule2.Table12Name,
-    genealogyDataModule.Table13, genealogyDataModule.Table13Ort,
-    DataModule2.Table37, DataModule2.Table37Hofname);
+  ListBox3.Clear;
+  ListBox4.Clear;
+  ListBox6.Clear;
+  RequireDataModule.ReadConfiguredSurnames(ListBox1.Items);
+  RequireDataModule.ReadConfiguredPlaces(ListBox2.Items);
+  RequireDataModule.ReadConfiguredHouseNames(ListBox5.Items);
 end;
 
 procedure TOrtsfamilienbuchOptionsForm.Button2Click(Sender : TObject);

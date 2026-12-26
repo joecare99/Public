@@ -6,14 +6,13 @@ unit ConfiguredTenantSession;
 interface
 
 uses
-  Classes, DB, GenealogyDataModule;
+  Classes, DB, GenealogyDataModule, TenantSessionContracts;
 
 type
-  IConfiguredTenantSession = interface
+  IConfiguredTenantSession = interface(ITenantSessionIdentity)
     ['{E6B9E526-DA68-4D56-8D5A-E42ABF2B4B20}']
     { Borrowed module; the application owner controls its lifetime. }
     function ActiveModule: TGenealogyDataModule;
-    function ActiveDirectory: string;
   end;
 
 function PrepareConfiguredTenantSession(AOwner: TComponent;
@@ -48,6 +47,7 @@ type
     destructor Destroy; override;
     function ActiveModule: TGenealogyDataModule;
     function ActiveDirectory: string;
+    function Capabilities: TTenantSessionCapabilities;
   end;
 
 procedure TModuleObserver.Notification(AComponent: TComponent;
@@ -81,18 +81,27 @@ constructor TConfiguredTenantSession.Create(AOwner: TComponent;
   const Directory: string);
 var
   DataModule: TGenealogyDataModule;
+  Observer: TModuleObserver;
 begin
   inherited Create;
   if AOwner = nil then
     raise EArgumentNilException.Create('AOwner');
-  FObserver := TModuleObserver.Create(nil);
-  DataModule := TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
-    AOwner, Directory);
+  DataModule := nil;
+  Observer := nil;
   try
+    DataModule := TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
+      AOwner, Directory);
     FDirectory := ExpandFileName(Directory);
-    FObserver.Observe(DataModule, DataModule.OpenConfiguredPersonSelection);
+    Observer := TModuleObserver.Create(nil);
+    Observer.Observe(DataModule, DataModule.OpenConfiguredPersonSelection);
+    FObserver := Observer;
+    Observer := nil;
   except
-    DataModule.Free;
+    try
+      Observer.Free;
+    finally
+      DataModule.Free;
+    end;
     raise;
   end;
 end;
@@ -118,6 +127,14 @@ function TConfiguredTenantSession.ActiveDirectory: string;
 begin
   if ActiveModule = nil then Exit('');
   Result := FDirectory;
+end;
+
+function TConfiguredTenantSession.Capabilities: TTenantSessionCapabilities;
+begin
+  Result.CanRead := ActiveModule <> nil;
+  Result.CanEdit := False;
+  Result.CanSwitch := False;
+  Result.CanCreate := False;
 end;
 
 function PrepareConfiguredTenantSession(AOwner: TComponent;

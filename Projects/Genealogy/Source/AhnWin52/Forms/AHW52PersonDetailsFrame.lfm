@@ -881,11 +881,12 @@ object AHW52PersonDetailsFrame: TAHW52PersonDetailsFrame
       Style = csSimple
       TabOrder = 34
     end
-    object ComboBox10: TComboBox
+    object ComboBox10: TDBComboBox
       Left = 93
       Height = 23
       Top = 80
       Width = 421
+      DataField = 'Name'
       Font.CharSet = ANSI_CHARSET
       Font.Color = clWindowText
       Font.Height = -16
@@ -983,11 +984,12 @@ object AHW52PersonDetailsFrame: TAHW52PersonDetailsFrame
       Style = csSimple
       TabOrder = 31
     end
-    object ComboBox16: TComboBox
+    object ComboBox16: TDBComboBox
       Left = 192
       Height = 23
       Top = 268
       Width = 327
+      DataField = 'Gebort'
       Font.Color = clWindowText
       Font.Height = -16
       Font.Name = 'Arial'
@@ -998,11 +1000,12 @@ object AHW52PersonDetailsFrame: TAHW52PersonDetailsFrame
       Style = csSimple
       TabOrder = 13
     end
-    object ComboBox17: TComboBox
+    object ComboBox17: TDBComboBox
       Left = 192
       Height = 23
       Top = 307
       Width = 327
+      DataField = 'Taufort'
       Font.Color = clWindowText
       Font.Height = -16
       Font.Name = 'Arial'
@@ -1013,11 +1016,12 @@ object AHW52PersonDetailsFrame: TAHW52PersonDetailsFrame
       Style = csSimple
       TabOrder = 18
     end
-    object ComboBox18: TComboBox
+    object ComboBox18: TDBComboBox
       Left = 192
       Height = 23
       Top = 381
       Width = 327
+      DataField = 'Stort'
       Font.Color = clWindowText
       Font.Height = -16
       Font.Name = 'Arial'
@@ -1028,11 +1032,12 @@ object AHW52PersonDetailsFrame: TAHW52PersonDetailsFrame
       Style = csSimple
       TabOrder = 24
     end
-    object ComboBox19: TComboBox
+    object ComboBox19: TDBComboBox
       Left = 192
       Height = 23
       Top = 456
       Width = 327
+      DataField = 'Begort'
       Font.Color = clWindowText
       Font.Height = -16
       Font.Name = 'Arial'

@@ -7,7 +7,8 @@ interface
 
 uses
   Classes, Forms, StdCtrls, ComCtrls, IndexedLookupContract, ReadOnlyPersonSearch,
-  AHW52SiblingsFrame, ReadOnlyTenantSession, ReadOnlyPersonAddress, Menus;
+  AHW52SiblingsFrame, ReadOnlyTenantSession, ReadOnlyPersonAddress, Menus,
+  TenantSessionContracts;
 
 type
   TReadOnlyPersonSearchForm = class(TForm)
@@ -399,6 +400,9 @@ begin
     NewDirectory := ExpandFileName(Directory);
     if FTenantSession = nil then
       FTenantSession := CreateReadOnlyTenantSession;
+    if not FTenantSession.Capabilities.CanSwitch then
+      raise EReadOnlyPersonSearch.Create(
+        'Die Mandantensitzung unterstützt keinen sicheren Wechsel.');
     try
       Snapshot := FTenantSession.Open(NewDirectory);
     except
@@ -418,8 +422,9 @@ begin
     FResetButton.Enabled := True;
     FCandidates.Enabled := True;
     FRelated.Enabled := True;
-    FActiveTenantDirectory := NewDirectory;
-    FActiveTenantLabel.Caption := UTF8String('Mandant: ' + NewDirectory);
+    FActiveTenantDirectory := FTenantSession.ActiveDirectory;
+    FActiveTenantLabel.Caption :=
+      UTF8String('Mandant: ' + FActiveTenantDirectory);
     FCloseTenantItem.Enabled := True;
     ClearSearch(nil);
   finally

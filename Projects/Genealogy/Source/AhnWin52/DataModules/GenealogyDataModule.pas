@@ -4,8 +4,9 @@ interface
 
 uses
    SysUtils, Classes, Graphics, GenealogyDataModuleAccess,
-  Controls, Forms, Dialogs, StdCtrls, DB, sqldb, IBConnection, cmp_SQLTable,
-  DBParadoxConnection, FokoDbfReportDataSet, AHW52PictureGalleryContracts;
+  Controls, Forms, Dialogs, StdCtrls, DB, BufDataset, sqldb, IBConnection, cmp_SQLTable,
+  DBParadoxConnection, FokoDbfReportDataSet, AHW52ChangeEvents,
+  AHW52DerivedListContracts, AHW52GraphicSnapshot, AHW52PictureGalleryContracts;
 
 type
   EFokoDbfDataSetError = FokoDbfReportDataSet.EFokoDbfDataSetError;
@@ -17,6 +18,9 @@ type
     cpnUnavailable);
   TConfiguredPersonNameResult = (cnsFound, cnsNotFound, cnsInvalid,
     cnsUnavailable);
+  TNameDay = record
+    Name, Day, Month: string;
+  end;
   TConfiguredParentKind = (cpFather, cpMother);
   TConfiguredParentResult = (cprFound, cprNoPerson, cprFieldMissing,
     cprNotEntered, cprInvalid, cprNotFound, cprAmbiguous, cprUnavailable);
@@ -77,13 +81,9 @@ type
     Table10: TSQLTable;
     DataSource10: TDataSource;
     Query1: TSQLQuery;
-    Table11: TSQLTable;
+    Table11: TBufDataset;
     DataSource11: TDataSource;
-    Table11FELD001: TStringField;
-    Table11FELD002: TStringField;
-    Table11FELD003: TStringField;
-    Table11Nr: TIntegerField;
-    Table12: TSQLTable;
+    Table12: TBufDataset;
     Table13: TSQLTable;
     DataSource12: TDataSource;
     DataSource13: TDataSource;
@@ -178,7 +178,6 @@ type
     Table24Kekr: TFloatField;
     Table24Geschlecht: TStringField;
     Table24Hd: TStringField;
-    Table12Name: TStringField;
     Table29: TSQLTable;
     DataSource29: TDataSource;
     Table28N: TAutoIncField;
@@ -257,9 +256,7 @@ type
     Table34Maid: TStringField;
     Table29Quelle: TStringField;
     DataSource35: TDataSource;
-    Table35: TSQLTable;
-    Table35NN: TAutoIncField;
-    Table35Occ: TStringField;
+    Table35: TBufDataset;
     DataSource36: TDataSource;
     Table36: TSQLTable;
     Table36Nr: TAutoIncField;
@@ -361,9 +358,8 @@ type
     Table18Schqu: TStringField;
     Table18Indj: TStringField;
     Table18Indm: TStringField;
-    Table37: TSQLTable;
+    Table37: TBufDataset;
     DataSource37: TDataSource;
-    Table37Hofname: TStringField;
     DataSource38: TDataSource;
     Table38: TSQLTable;
     Table1Nummer: TIntegerField;
@@ -765,9 +761,47 @@ type
     FDataAccessGeneration: QWord;
     FPreviewPersonQuery, FPreviewMarriageQuery,
       FPreviewSourceQuery: TSQLQuery;
+    FSurnameChanges: TAHW52ChangeEvents;
+    FProfessionChanges, FHouseNameChanges: TAHW52ChangeEvents;
+    FDerivedListsValid: Boolean;
+    FDerivedConnection: TSQLConnection;
+    FDerivedTransaction: TSQLTransaction;
+    FDerivedPersonTable: string;
+    class procedure CopyTextFieldValues(ADataSet: TDataSet; AValues: TStrings;
+      const AFieldName, ADescription: string); static;
+    procedure EnsureDerivedLists;
+    procedure ApplyListChange(ADataSet: TBufDataset; const AFieldName,
+      AOldValue, ANewValue: string);
+    function ListChanges(AKind: TAHW52DerivedListKind;
+      ACreate: Boolean): TAHW52ChangeEvents;
+    procedure RenameConfiguredListValue(AKind: TAHW52DerivedListKind;
+      const AOldValue, ANewValue: string);
+  protected
+    procedure NotifySurnamesChanged;
   public
     destructor Destroy; override;
     class function OpenFokoReportData(const AFileName: string): TDataSet; static;
+    class procedure CopySourceTitles(ADataSet: TDataSet; AValues: TStrings); static;
+    procedure ReadConfiguredSourceTitles(AValues: TStrings);
+    procedure ReadConfiguredFokoAssociations(AValues: TStrings);
+    class procedure CopySurnames(ADataSet: TDataSet; AValues: TStrings); static;
+    procedure ReadConfiguredSurnames(AValues: TStrings);
+    procedure ReadConfiguredProfessions(AValues: TStrings);
+    procedure ReadConfiguredHouseNames(AValues: TStrings);
+    procedure ReadConfiguredPlaces(AValues: TStrings);
+    procedure RefreshConfiguredDerivedLists;
+    function PrepareNameDays: Integer;
+    function ReadNameDay(ANumber: Integer): TNameDay;
+    function CanRenameConfiguredSurname: Boolean;
+    procedure RenameConfiguredSurname(const AOldName, ANewName: string);
+    procedure RenameConfiguredProfession(const AOldValue, ANewValue: string);
+    procedure RenameConfiguredHouseName(const AOldValue, ANewValue: string);
+    procedure SubscribeListChanged(AKind: TAHW52DerivedListKind;
+      AHandler: TNotifyEvent);
+    procedure UnsubscribeListChanged(AKind: TAHW52DerivedListKind;
+      AHandler: TNotifyEvent);
+    procedure SubscribeSurnamesChanged(AHandler: TNotifyEvent);
+    procedure UnsubscribeSurnamesChanged(AHandler: TNotifyEvent);
     class function PrepareConfiguredTenant(AOwner: TComponent;
       const ADataDirectory: string): TGenealogyDataModule; static;
     class function PrepareConfiguredTenantWithSelection(AOwner: TComponent;
@@ -782,6 +816,9 @@ type
     function ReadOnlyPersonSelectionDirectory: string;
     function ReadConfiguredPersonPictures(
       APersonNumber: LongInt): TAHW52PictureImages;
+    function CanWriteConfiguredPerson: Boolean;
+    procedure RefreshConfiguredPersonSelection(ASource: TDataSource;
+      ANumber: LongInt);
     function SelectConfiguredPersonNumber(ASource: TDataSource;
       ANumber: LongInt): TConfiguredPersonNumberResult;
     function SelectConfiguredPersonName(ASource: TDataSource;
@@ -800,6 +837,9 @@ type
       out AAmbiguousRows: Boolean): TConfiguredChildrenStatus;
     function GetConfiguredPartnerships(ASource: TDataSource;
       out APartnerships: TConfiguredPartnerships): TConfiguredPartnershipStatus;
+    procedure ReadConfiguredGraphicSnapshot(ASource: TDataSource;
+      out APeople: TAHW52GraphicPeople;
+      out AMarriages: TAHW52GraphicMarriages);
     procedure CloseDataAccess;
     property PreviewPersonQuery: TSQLQuery read FPreviewPersonQuery;
     property PreviewMarriageQuery: TSQLQuery read FPreviewMarriageQuery;
@@ -831,12 +871,103 @@ function CreateConfiguredPictureDataModuleAdapter(
 
 implementation
 
-uses LazUTF8, Generics.Collections, AHW52PictureGalleryRepository;
+uses LazUTF8, Generics.Collections, AHW52SurnameRenameSQL, AHW52NameDays,
+  AHW52PictureGalleryRepository;
 
 class function TGenealogyDataModule.OpenFokoReportData(
   const AFileName: string): TDataSet;
 begin
   Result := FokoDbfReportDataSet.CreateFokoDbfReportDataSet(AFileName);
+end;
+
+class procedure TGenealogyDataModule.CopySourceTitles(ADataSet: TDataSet;
+  AValues: TStrings);
+begin
+  CopyTextFieldValues(ADataSet, AValues, 'Titel', 'Quellenfeld Titel');
+end;
+
+class procedure TGenealogyDataModule.CopySurnames(ADataSet: TDataSet;
+  AValues: TStrings);
+begin
+  CopyTextFieldValues(ADataSet, AValues, 'Name', 'Nachnamenfeld Name');
+end;
+
+class procedure TGenealogyDataModule.CopyTextFieldValues(ADataSet: TDataSet;
+  AValues: TStrings; const AFieldName, ADescription: string);
+var
+  Field: TField;
+  Values: TStringList;
+  Bookmark: TBookmark;
+  WasEOF, WasBOF, HasBookmark: Boolean;
+  Value: string;
+  I: SizeInt;
+begin
+  if AValues = nil then raise EArgumentNilException.Create('AValues');
+  if (ADataSet = nil) or not ADataSet.Active then
+    raise EDatabaseError.Create('Die Tabelle ist nicht verfügbar.');
+  Field := ADataSet.FindField(AFieldName);
+  if (Field = nil) or not (Field.DataType in
+    [ftString, ftFixedChar, ftWideString, ftFixedWideChar]) then
+    raise EDatabaseError.CreateFmt('Das %s fehlt oder ist kein Textfeld.', [ADescription]);
+  Values := TStringList.Create;
+  try
+    ADataSet.DisableControls;
+    try
+      WasEOF := ADataSet.EOF;
+      WasBOF := ADataSet.BOF;
+      HasBookmark := not ADataSet.IsEmpty and not WasEOF and not WasBOF;
+      if HasBookmark then Bookmark := ADataSet.GetBookmark;
+      try
+        ADataSet.First;
+        while not ADataSet.EOF do
+        begin
+          if Field.IsNull then Value := ''
+          else if Field.DataType in [ftWideString, ftFixedWideChar] then
+            Value := TrimRight(UTF8Encode(Field.AsWideString))
+          else Value := TrimRight(Field.AsString);
+          if (Field.DataType in [ftString, ftFixedChar]) and
+             (Field is TStringField) and
+             (TStringField(Field).CodePage <> CP_UTF8) then
+            for I := 1 to Length(Value) do
+              if Ord(Value[I]) > 127 then
+                raise EDatabaseError.Create(
+                  'Die Kodierung von ' + ADescription + ' ist nicht verfügbar.');
+          if (Value <> '') and
+             (FindInvalidUTF8Codepoint(PChar(Value), Length(Value)) <> -1) then
+            raise EDatabaseError.Create('Das ' + ADescription + ' enthält ungültiges UTF-8.');
+          Values.Add(Value);
+          ADataSet.Next;
+        end;
+      finally
+        if HasBookmark then
+        begin
+          try
+            ADataSet.GotoBookmark(Bookmark);
+          finally
+            ADataSet.FreeBookmark(Bookmark);
+          end;
+        end
+        else if not ADataSet.IsEmpty then
+        begin
+          if WasEOF then
+          begin
+            ADataSet.Last;
+            ADataSet.Next;
+          end
+          else if WasBOF then
+          begin
+            ADataSet.First;
+            ADataSet.Prior;
+          end;
+        end;
+      end;
+    finally
+      ADataSet.EnableControls;
+    end;
+    AValues.Assign(Values);
+  finally
+    Values.Free;
+  end;
 end;
 
 type
@@ -880,6 +1011,11 @@ type
       AllowSameValue: Boolean);
     procedure RefuseListWrite;
     procedure RefusePlaceWrite;
+    procedure ReadConfiguredSurnames(AValues: TStrings);
+    procedure ReadConfiguredPlaces(AValues: TStrings);
+    procedure ReadConfiguredHouseNames(AValues: TStrings);
+    procedure RefreshConfiguredDerivedLists;
+    procedure CloseApplicationDataSets;
     function GetTable1: TDataSet;
     function GetTable3: TDataSet;
     function GetTable1Nummer: TField;
@@ -1371,6 +1507,40 @@ begin
   Result := RequireDataModule.Table13Ort;
 end;
 
+procedure TGenealogyDataModuleAdapter.ReadConfiguredSurnames(
+  AValues: TStrings);
+begin
+  RequireDataModule.ReadConfiguredSurnames(AValues);
+end;
+
+procedure TGenealogyDataModuleAdapter.ReadConfiguredPlaces(AValues: TStrings);
+begin
+  RequireDataModule.ReadConfiguredPlaces(AValues);
+end;
+
+procedure TGenealogyDataModuleAdapter.ReadConfiguredHouseNames(
+  AValues: TStrings);
+begin
+  RequireDataModule.ReadConfiguredHouseNames(AValues);
+end;
+
+procedure TGenealogyDataModuleAdapter.RefreshConfiguredDerivedLists;
+begin
+  RequireDataModule.RefreshConfiguredDerivedLists;
+end;
+
+procedure TGenealogyDataModuleAdapter.CloseApplicationDataSets;
+var
+  DataModule: TGenealogyDataModule;
+begin
+  DataModule := RequireDataModule;
+  DataModule.Table1.Close;
+  DataModule.Table4.Close;
+  DataModule.Table5.Close;
+  DataModule.Table20.Close;
+  DataModule.Table35.Close;
+end;
+
 procedure TGenealogyDataModuleAdapter.SetTable13Index(
   const IndexName: string);
 var
@@ -1450,6 +1620,378 @@ begin
       [IncludeTrailingPathDelimiter(ADirectory) + Candidate])
   else
     Result := '';
+end;
+
+procedure TGenealogyDataModule.ReadConfiguredSourceTitles(AValues: TStrings);
+var
+  Query: TSQLQuery;
+  Directory, SourceTable: string;
+begin
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if Directory = '' then
+    raise EDatabaseError.Create('Kein lesender Mandant verfügbar.');
+  SourceTable := ResolveTenantTableName(Directory, 'sour2.DB', True);
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := FParadoxConnection;
+    Query.SQLTransaction := FParadoxTransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + SourceTable;
+    Query.Open;
+    CopySourceTitles(Query, AValues);
+  finally
+    Query.Free;
+  end;
+end;
+
+procedure TGenealogyDataModule.ReadConfiguredFokoAssociations(AValues: TStrings);
+var
+  Query: TSQLQuery;
+  Directory, AssociationTable: string;
+begin
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if Directory = '' then
+    raise EDatabaseError.Create('Kein lesender Mandant verfügbar.');
+  AssociationTable := ResolveTenantTableName(Directory, 'FKMG.DB', True);
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := FParadoxConnection;
+    Query.SQLTransaction := FParadoxTransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + AssociationTable;
+    Query.Open;
+    CopyTextFieldValues(Query, AValues, 'TX', 'FOKO-Vereinsfeld TX');
+  finally
+    Query.Free;
+  end;
+end;
+
+procedure TGenealogyDataModule.EnsureDerivedLists;
+var
+  Query: TSQLQuery;
+  Connection: TSQLConnection;
+  Transaction: TSQLTransaction;
+  Names, Professions, HouseNames, Raw: TStringList;
+  StartedTransaction: Boolean;
+
+  procedure Collect(const FieldName: string; Values: TStringList);
+  var I: Integer; Value: string;
+  begin
+    CopyTextFieldValues(Query, Raw, FieldName, 'Personenfeld ' + FieldName);
+    for I := 0 to Raw.Count - 1 do
+    begin
+      Value := Trim(Raw[I]);
+      if Value <> '' then Values.Add(Value);
+    end;
+  end;
+
+  procedure Populate(DataSet: TBufDataset; const FieldName: string;
+    FieldSize: Integer; Values: TStringList);
+  var I: Integer;
+  begin
+    DataSet.Close;
+    DataSet.FieldDefs.Clear;
+    DataSet.FieldDefs.Add(FieldName, ftString, FieldSize * 4, 0,
+      False, False, 1, CP_UTF8);
+    DataSet.CreateDataset;
+    for I := 0 to Values.Count - 1 do
+    begin
+      DataSet.Append;
+      DataSet.FieldByName(FieldName).AsString := Values[I];
+      DataSet.Post;
+    end;
+    DataSet.First;
+  end;
+
+  function NewValues: TStringList;
+  begin
+    Result := TStringList.Create;
+    Result.CaseSensitive := True;
+    Result.Sorted := True;
+    Result.Duplicates := dupIgnore;
+  end;
+
+begin
+  if (Table17 = nil) or not (Table17.Database is TSQLConnection) or
+    not (Table17.Transaction is TSQLTransaction) then
+    raise EDatabaseError.Create('Keine Personentabelle verfügbar.');
+  Connection := TSQLConnection(Table17.Database);
+  Transaction := TSQLTransaction(Table17.Transaction);
+  if not Connection.Connected or (Transaction.Database <> Connection) then
+    raise EDatabaseError.Create('Keine Personentabelle verfügbar.');
+  if FDerivedListsValid and (FDerivedConnection = Connection) and
+    (FDerivedTransaction = Transaction) and
+    (FDerivedPersonTable = Table17.TableName) and
+    Table12.Active and Table35.Active and
+    Table37.Active then Exit;
+  FDerivedListsValid := False;
+  Names := NewValues;
+  Professions := NewValues;
+  HouseNames := NewValues;
+  Raw := TStringList.Create;
+  Query := TSQLQuery.Create(nil);
+  try
+    StartedTransaction := not Transaction.Active;
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT Name, Beruf, Hausname FROM ' + Table17.TableName;
+    try
+      Query.Open;
+      Collect('Name', Names);
+      Collect('Beruf', Professions);
+      Collect('Hausname', HouseNames);
+    finally
+      Query.Close;
+      if StartedTransaction and Transaction.Active then Transaction.Rollback;
+    end;
+    Populate(Table12, 'Name', 50, Names);
+    Populate(Table35, 'Occ', 70, Professions);
+    Populate(Table37, 'Hofname', 100, HouseNames);
+    FDerivedConnection := Connection;
+    FDerivedTransaction := Transaction;
+    FDerivedPersonTable := Table17.TableName;
+    FDerivedListsValid := True;
+  finally
+    Query.Free;
+    Raw.Free;
+    HouseNames.Free;
+    Professions.Free;
+    Names.Free;
+  end;
+end;
+
+procedure TGenealogyDataModule.ReadConfiguredSurnames(AValues: TStrings);
+begin
+  EnsureDerivedLists;
+  CopySurnames(Table12, AValues);
+end;
+
+procedure TGenealogyDataModule.ReadConfiguredProfessions(AValues: TStrings);
+begin
+  EnsureDerivedLists;
+  CopyTextFieldValues(Table35, AValues, 'Occ', 'Beruf');
+end;
+
+procedure TGenealogyDataModule.ReadConfiguredHouseNames(AValues: TStrings);
+begin
+  EnsureDerivedLists;
+  CopyTextFieldValues(Table37, AValues, 'Hofname', 'Hofname');
+end;
+
+procedure TGenealogyDataModule.ReadConfiguredPlaces(AValues: TStrings);
+begin
+  if not Table13.Active then Table13.Open;
+  CopyTextFieldValues(Table13, AValues, 'Ort', 'Ort');
+end;
+
+procedure TGenealogyDataModule.RefreshConfiguredDerivedLists;
+begin
+  FDerivedListsValid := False;
+  FDerivedConnection := nil;
+  FDerivedTransaction := nil;
+  FDerivedPersonTable := '';
+  EnsureDerivedLists;
+  if FSurnameChanges <> nil then FSurnameChanges.Notify(Self);
+  if FProfessionChanges <> nil then FProfessionChanges.Notify(Self);
+  if FHouseNameChanges <> nil then FHouseNameChanges.Notify(Self);
+end;
+
+function TGenealogyDataModule.PrepareNameDays: Integer;
+begin
+  if not Table11.Active then LoadNameDays(Table11);
+  Result := Table11.RecordCount;
+end;
+
+function TGenealogyDataModule.ReadNameDay(ANumber: Integer): TNameDay;
+begin
+  PrepareNameDays;
+  if not Table11.Locate('Nr', ANumber, []) then
+    raise EDatabaseError.CreateFmt('Namenstag %d nicht gefunden.', [ANumber]);
+  Result.Name := Table11.FieldByName('FELD001').AsString;
+  Result.Day := Table11.FieldByName('FELD002').AsString;
+  Result.Month := Table11.FieldByName('FELD003').AsString;
+end;
+
+procedure TGenealogyDataModule.ApplyListChange(ADataSet: TBufDataset;
+  const AFieldName, AOldValue, ANewValue: string);
+var
+  OldValue, NewValue: string;
+  FoundNew: Boolean;
+  Field: TField;
+begin
+  if not FDerivedListsValid or (FDerivedConnection <> Table17.Database) or
+    (FDerivedTransaction <> Table17.Transaction) or
+    (FDerivedPersonTable <> Table17.TableName) or not Table12.Active or
+    not Table35.Active or not Table37.Active then
+  begin
+    FDerivedListsValid := False;
+    Exit;
+  end;
+  OldValue := Trim(AOldValue);
+  NewValue := Trim(ANewValue);
+  if OldValue = NewValue then Exit;
+  Field := ADataSet.FieldByName(AFieldName);
+  ADataSet.DisableControls;
+  try
+    FoundNew := False;
+    ADataSet.First;
+    while not ADataSet.EOF do
+      if Field.AsString = OldValue then
+        ADataSet.Delete
+      else
+      begin
+        if Field.AsString = NewValue then FoundNew := True;
+        ADataSet.Next;
+      end;
+    if (NewValue <> '') and not FoundNew then
+    begin
+      ADataSet.Append;
+      Field.AsString := NewValue;
+      ADataSet.Post;
+    end;
+    ADataSet.First;
+  finally
+    ADataSet.EnableControls;
+  end;
+end;
+
+function TGenealogyDataModule.CanRenameConfiguredSurname: Boolean;
+begin
+  Result := Assigned(Table17) and
+    (Table17.Database is TSQLConnection) and
+    TSQLConnection(Table17.Database).Connected and
+    not Table17.ReadOnly and
+    (not (Table17.Database is TDBParadoxConnection) or
+     not TDBParadoxConnection(Table17.Database).ReadOnlyAccess);
+end;
+
+procedure TGenealogyDataModule.RenameConfiguredSurname(
+  const AOldName, ANewName: string);
+begin
+  RenameConfiguredListValue(dlSurname, AOldName, ANewName);
+end;
+
+procedure TGenealogyDataModule.RenameConfiguredProfession(
+  const AOldValue, ANewValue: string);
+begin
+  RenameConfiguredListValue(dlProfession, AOldValue, ANewValue);
+end;
+
+procedure TGenealogyDataModule.RenameConfiguredHouseName(
+  const AOldValue, ANewValue: string);
+begin
+  RenameConfiguredListValue(dlHouseName, AOldValue, ANewValue);
+end;
+
+function TGenealogyDataModule.ListChanges(AKind: TAHW52DerivedListKind;
+  ACreate: Boolean): TAHW52ChangeEvents;
+begin
+  case AKind of
+    dlSurname:
+      begin
+        if ACreate and (FSurnameChanges = nil) then
+          FSurnameChanges := TAHW52ChangeEvents.Create;
+        Result := FSurnameChanges;
+      end;
+    dlProfession:
+      begin
+        if ACreate and (FProfessionChanges = nil) then
+          FProfessionChanges := TAHW52ChangeEvents.Create;
+        Result := FProfessionChanges;
+      end;
+    dlHouseName:
+      begin
+        if ACreate and (FHouseNameChanges = nil) then
+          FHouseNameChanges := TAHW52ChangeEvents.Create;
+        Result := FHouseNameChanges;
+      end;
+  end;
+end;
+
+procedure TGenealogyDataModule.SubscribeListChanged(
+  AKind: TAHW52DerivedListKind;
+  AHandler: TNotifyEvent);
+begin
+  ListChanges(AKind, True).Subscribe(AHandler);
+end;
+
+procedure TGenealogyDataModule.UnsubscribeListChanged(
+  AKind: TAHW52DerivedListKind;
+  AHandler: TNotifyEvent);
+var Events: TAHW52ChangeEvents;
+begin
+  Events := ListChanges(AKind, False);
+  if Events <> nil then Events.Unsubscribe(AHandler);
+end;
+
+procedure TGenealogyDataModule.RenameConfiguredListValue(
+  AKind: TAHW52DerivedListKind;
+  const AOldValue, ANewValue: string);
+var
+  HasChanges: Boolean;
+  Failure, PersonField, ListField, ListDescription: string;
+  DataSet: TBufDataset;
+  Events: TAHW52ChangeEvents;
+begin
+  if not CanRenameConfiguredSurname then
+    raise EDataModuleWriteUnavailable.Create('Der Mandant ist schreibgeschützt.');
+  if Table17.Active and (Table17.State <> dsBrowse) then
+    raise EDataModuleWriteState.Create(
+      'Die Personentabelle darf nicht bearbeitet werden.');
+  case AKind of
+    dlSurname:
+      begin PersonField := 'Name'; ListField := 'Name';
+        ListDescription := 'Namensliste'; DataSet := Table12; end;
+    dlProfession:
+      begin PersonField := 'Beruf'; ListField := 'Occ';
+        ListDescription := 'Berufsliste'; DataSet := Table35; end;
+    dlHouseName:
+      begin PersonField := 'Hausname'; ListField := 'Hofname';
+        ListDescription := 'Hofnamenliste'; DataSet := Table37; end;
+  end;
+  HasChanges := False;
+  try
+    RenamePersonListValues(TSQLConnection(Table17.Database), Table17.TableName,
+      PersonField, AOldValue, ANewValue, HasChanges);
+  finally
+    if HasChanges then
+    begin
+      try
+        ApplyListChange(DataSet, ListField, AOldValue, ANewValue);
+      except
+        on E: Exception do
+        begin
+          Failure := E.Message;
+          FDerivedListsValid := False;
+          Events := ListChanges(AKind, False);
+          if Events <> nil then Events.Notify(Self);
+          raise EDataModuleWriteUnavailable.CreateFmt(
+            'Personen wurden geändert, aber die %s konnte nicht aktualisiert werden: %s',
+            [ListDescription, Failure]);
+        end;
+      end;
+      Events := ListChanges(AKind, False);
+      if Events <> nil then Events.Notify(Self);
+    end;
+  end;
+end;
+
+procedure TGenealogyDataModule.SubscribeSurnamesChanged(AHandler: TNotifyEvent);
+begin
+  if FSurnameChanges = nil then FSurnameChanges := TAHW52ChangeEvents.Create;
+  FSurnameChanges.Subscribe(AHandler);
+end;
+
+procedure TGenealogyDataModule.UnsubscribeSurnamesChanged(AHandler: TNotifyEvent);
+begin
+  if FSurnameChanges <> nil then FSurnameChanges.Unsubscribe(AHandler);
+end;
+
+procedure TGenealogyDataModule.NotifySurnamesChanged;
+begin
+  FDerivedListsValid := False;
+  if FSurnameChanges <> nil then FSurnameChanges.Notify(Self);
 end;
 
 class function TGenealogyDataModule.PrepareConfiguredTenant(AOwner: TComponent;
@@ -1725,6 +2267,45 @@ begin
       'Für Bilder ist ein geöffneter Mandant erforderlich.');
   Repository := CreateAHW52PictureGalleryRepository(Directory);
   Result := Repository.ReadPersonPictures(APersonNumber);
+end;
+
+function TGenealogyDataModule.CanWriteConfiguredPerson: Boolean;
+var
+  Directory, TableName: string;
+  FileHandle: THandle;
+begin
+  Result := False;
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if (Directory = '') or (Table17 = nil) then Exit;
+  TableName := Table17.TableName;
+  if (TableName = '') or (ExtractFileName(TableName) <> TableName) then Exit;
+  if ExtractFileExt(TableName) = '' then TableName := TableName + '.DB';
+  TableName := IncludeTrailingPathDelimiter(Directory) + TableName;
+  FileHandle := FileOpen(TableName, fmOpenWrite or fmShareDenyNone);
+  if FileHandle = THandle(-1) then Exit;
+  FileClose(FileHandle);
+  Result := True;
+end;
+
+procedure TGenealogyDataModule.RefreshConfiguredPersonSelection(
+  ASource: TDataSource; ANumber: LongInt);
+begin
+  if not IsConfiguredPersonSelection(ASource) or
+    FConfiguredSelectionSearchActive then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personenauswahl kann nicht aktualisiert werden.');
+  FConfiguredSelectionQuery.DisableControls;
+  try
+    FConfiguredSelectionQuery.Close;
+    FConfiguredSelectionQuery.UnPrepare;
+    FConfiguredSelectionQuery.Open;
+    if SelectConfiguredPersonNumber(ASource, ANumber) <> cpnFound then
+      raise EDataModuleWriteUnavailable.Create(
+        'Die aktualisierte Person ist nicht mehr eindeutig verfügbar.');
+  finally
+    FConfiguredSelectionQuery.EnableControls;
+  end;
+  NotifySurnamesChanged;
 end;
 
 function TGenealogyDataModule.SelectConfiguredPersonNumber(ASource: TDataSource;
@@ -2386,6 +2967,214 @@ begin
   end;
 end;
 
+procedure TGenealogyDataModule.ReadConfiguredGraphicSnapshot(
+  ASource: TDataSource; out APeople: TAHW52GraphicPeople;
+  out AMarriages: TAHW52GraphicMarriages);
+var
+  PeopleQuery, MarriageQuery: TSQLQuery;
+  NumberField, OwnerField, PartnerField: TField;
+  Seen: specialize TDictionary<LongInt, Boolean>;
+  Person: TAHW52GraphicPerson;
+  Marriage: TAHW52GraphicMarriage;
+  Number, Father, Mother, OwnerNumberValue, Partner: Int64;
+  PersonCount, MarriageCount, PersonCapacity, MarriageCapacity: SizeInt;
+
+  function IntegerValue(AQuery: TDataSet; const AFieldName: string;
+    ARequired: Boolean): Int64;
+  var
+    Field: TField;
+  begin
+    Field := AQuery.FindField(AFieldName);
+    if Field = nil then
+    begin
+      if ARequired then
+        raise EDatabaseError.CreateFmt(
+          'Das Grafikdatenfeld "%s" fehlt im Mandanten.', [AFieldName]);
+      Exit(0);
+    end;
+    if not (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
+      ftLargeint]) then
+      raise EDatabaseError.CreateFmt(
+        'Das Grafikdatenfeld "%s" hat keinen Ganzzahltyp.', [AFieldName]);
+    if Field.IsNull then Exit(0);
+    Result := Field.AsLargeInt;
+  end;
+
+  function TextValue(AQuery: TDataSet; const AFieldName: string): string;
+  var
+    Field: TField;
+    I: Integer;
+  begin
+    Field := AQuery.FindField(AFieldName);
+    if (Field = nil) or Field.IsNull then Exit('');
+    if not (Field.DataType in [ftString, ftFixedChar, ftWideString,
+      ftFixedWideChar, ftMemo, ftWideMemo]) then
+      raise EDatabaseError.CreateFmt(
+        'Das Grafikdatenfeld "%s" hat keinen Texttyp.', [AFieldName]);
+    Result := TrimRight(Field.AsString);
+    if (Field is TStringField) and
+       (TStringField(Field).CodePage <> CP_UTF8) then
+      for I := 1 to Length(Result) do
+        if Ord(Result[I]) > 127 then
+          raise EDatabaseError.CreateFmt(
+            'Nicht-UTF-8-Text im Grafikdatenfeld "%s" wird nicht unterstützt.',
+            [AFieldName]);
+  end;
+
+  procedure ReadEvent(AQuery: TDataSet; const ATag, AMonth, AYear, APlace: string;
+    out AEvent: TAHW52GraphicEvent);
+  begin
+    AEvent.Day := TextValue(AQuery, ATag);
+    AEvent.Month := TextValue(AQuery, AMonth);
+    AEvent.Year := TextValue(AQuery, AYear);
+    AEvent.Place := TextValue(AQuery, APlace);
+  end;
+
+begin
+  APeople := nil;
+  AMarriages := nil;
+  if not IsConfiguredPersonSelection(ASource) then
+    raise EDatabaseError.Create(
+      'Grafikdaten sind nur für die aktive, schreibgeschützte Mandantenauswahl verfügbar.');
+  if FConfiguredSelectionQuery.IsEmpty then
+    raise EDatabaseError.Create('Es ist keine Person für die Grafik ausgewählt.');
+
+  PeopleQuery := TSQLQuery.Create(Self);
+  MarriageQuery := TSQLQuery.Create(Self);
+  Seen := specialize TDictionary<LongInt, Boolean>.Create;
+  try
+    PeopleQuery.SQLConnection := FParadoxConnection;
+    PeopleQuery.SQLTransaction := FParadoxTransaction;
+    PeopleQuery.ReadOnly := True;
+    PeopleQuery.SQL.Assign(FConfiguredSelectionQuery.SQL);
+    PeopleQuery.Open;
+    NumberField := PeopleQuery.FindField('Nummer');
+    if NumberField = nil then
+      raise EDatabaseError.Create('Das Grafikdatenfeld "Nummer" fehlt.');
+    PersonCapacity := 0;
+    PersonCount := 0;
+    while not PeopleQuery.EOF do
+    begin
+      Number := IntegerValue(PeopleQuery, 'Nummer', True);
+      if (Number <= 0) or (Number > High(LongInt)) then
+        raise EDatabaseError.Create('Ungültige Personennummer in Grafikdaten.');
+      if Seen.ContainsKey(LongInt(Number)) then
+        raise EDatabaseError.CreateFmt(
+          'Die Personennummer %d ist im Mandanten nicht eindeutig.', [Number]);
+      Seen.Add(LongInt(Number), True);
+      Father := IntegerValue(PeopleQuery, 'Vater', False);
+      Mother := IntegerValue(PeopleQuery, 'Mutter', False);
+      if (Father < 0) or (Father > High(LongInt)) or
+         (Mother < 0) or (Mother > High(LongInt)) then
+        raise EDatabaseError.CreateFmt(
+          'Ungültige Elternreferenz bei Person %d.', [Number]);
+      Person := Default(TAHW52GraphicPerson);
+      Person.Number := Number;
+      Person.Father := Father;
+      Person.Mother := Mother;
+      Person.Surname := TextValue(PeopleQuery, 'Name');
+      Person.GivenNames := TextValue(PeopleQuery, 'Vornamen');
+      Person.Gender := TextValue(PeopleQuery, 'Geschlecht');
+      Person.ID := TextValue(PeopleQuery, 'IDNR');
+      Person.Religion := TextValue(PeopleQuery, 'Religion');
+      Person.Profession := TextValue(PeopleQuery, 'Beruf');
+      Person.HouseName := TextValue(PeopleQuery, 'Hausname');
+      ReadEvent(PeopleQuery, 'Gebtag', 'Gebmonat', 'Gebjahr', 'Gebort',
+        Person.Birth);
+      ReadEvent(PeopleQuery, 'Tauftag', 'Taufmonat', 'Taufjahr', 'Taufort',
+        Person.Baptism);
+      ReadEvent(PeopleQuery, 'Sttag', 'Stmonat', 'Stjahr', 'Stort',
+        Person.Death);
+      ReadEvent(PeopleQuery, 'Begtag', 'Begmonat', 'Begjahr', 'Begort',
+        Person.Burial);
+      if PersonCount = PersonCapacity then
+      begin
+        PersonCapacity := PersonCapacity * 2 + 128;
+        SetLength(APeople, PersonCapacity);
+      end;
+      APeople[PersonCount] := Person;
+      Inc(PersonCount);
+      PeopleQuery.Next;
+    end;
+    SetLength(APeople, PersonCount);
+    if PersonCount = 0 then
+      raise EDatabaseError.Create('Der Mandant enthält keine Personendaten.');
+    for Number := 0 to PersonCount - 1 do
+    begin
+      Person := APeople[Number];
+      if (Person.Father = Person.Number) or
+         (Person.Mother = Person.Number) then
+        raise EDatabaseError.CreateFmt(
+          'Person %d ist als eigener Elternteil eingetragen.', [Person.Number]);
+      if (Person.Father > 0) and not Seen.ContainsKey(Person.Father) then
+        raise EDatabaseError.CreateFmt(
+          'Der Vater %d von Person %d fehlt im Mandanten.',
+          [Person.Father, Person.Number]);
+      if (Person.Mother > 0) and not Seen.ContainsKey(Person.Mother) then
+        raise EDatabaseError.CreateFmt(
+          'Die Mutter %d von Person %d fehlt im Mandanten.',
+          [Person.Mother, Person.Number]);
+    end;
+
+    if (Table5 = nil) or (Trim(Table5.TableName) = '') then
+      raise EDatabaseError.Create('Die Partnerschaftstabelle ist nicht konfiguriert.');
+    MarriageQuery.SQLConnection := FParadoxConnection;
+    MarriageQuery.SQLTransaction := FParadoxTransaction;
+    MarriageQuery.ReadOnly := True;
+    MarriageQuery.SQL.Text := 'SELECT * FROM ' + Table5.TableName;
+    MarriageQuery.Open;
+    OwnerField := MarriageQuery.FindField('Nummer');
+    PartnerField := MarriageQuery.FindField('Epnum');
+    if OwnerField = nil then
+      raise EDatabaseError.Create('Das Partnerschaftsfeld "Nummer" fehlt.');
+    if PartnerField = nil then
+      raise EDatabaseError.Create('Das Partnerschaftsfeld "Epnum" fehlt.');
+    MarriageCapacity := 0;
+    MarriageCount := 0;
+    while not MarriageQuery.EOF do
+    begin
+      OwnerNumberValue := IntegerValue(MarriageQuery, 'Nummer', True);
+      Partner := IntegerValue(MarriageQuery, 'Epnum', True);
+      if (OwnerNumberValue < 0) or (OwnerNumberValue > High(LongInt)) or
+         (Partner < 0) or (Partner > High(LongInt)) then
+        raise EDatabaseError.Create('Ungültige Partnerschaftsreferenz.');
+      if (OwnerNumberValue > 0) and (Partner > 0) then
+      begin
+        if OwnerNumberValue = Partner then
+          raise EDatabaseError.CreateFmt(
+            'Person %d ist als eigene Partnerschaft eingetragen.',
+            [OwnerNumberValue]);
+        if not Seen.ContainsKey(LongInt(OwnerNumberValue)) or
+           not Seen.ContainsKey(LongInt(Partner)) then
+          raise EDatabaseError.CreateFmt(
+            'Partnerschaft %d-%d verweist auf eine fehlende Person.',
+            [OwnerNumberValue, Partner]);
+        Marriage := Default(TAHW52GraphicMarriage);
+        Marriage.OwnerNumber := OwnerNumberValue;
+        Marriage.PartnerNumber := Partner;
+        Marriage.Kind := TextValue(MarriageQuery, 'Verbind');
+        ReadEvent(MarriageQuery, 'Satag', 'Samonat', 'Sajahr', 'Saort',
+          Marriage.Civil);
+        ReadEvent(MarriageQuery, 'Htag', 'Hmonat', 'Hjahr', 'Hort',
+          Marriage.Church);
+        if MarriageCount = MarriageCapacity then
+        begin
+          MarriageCapacity := MarriageCapacity * 2 + 64;
+          SetLength(AMarriages, MarriageCapacity);
+        end;
+        AMarriages[MarriageCount] := Marriage;
+        Inc(MarriageCount);
+      end;
+      MarriageQuery.Next;
+    end;
+    SetLength(AMarriages, MarriageCount);
+  finally
+    Seen.Free;
+    MarriageQuery.Free;
+    PeopleQuery.Free;
+  end;
+end;
+
 function TGenealogyDataModule.SelectConfiguredPersonName(ASource: TDataSource;
   const ASurname, AGivenNames: string; ANext: Boolean): TConfiguredPersonNameResult;
 var
@@ -2472,6 +3261,13 @@ var
   Query: TSQLQuery;
 begin
   Inc(FDataAccessGeneration);
+  FDerivedListsValid := False;
+  FDerivedConnection := nil;
+  FDerivedTransaction := nil;
+  FDerivedPersonTable := '';
+  if Assigned(Table12) then Table12.Close;
+  if Assigned(Table35) then Table35.Close;
+  if Assigned(Table37) then Table37.Close;
   if not Assigned(FParadoxConnection) then
     Exit;
   FreeAndNil(FConfiguredSelectionSource);
@@ -2507,9 +3303,14 @@ end;
 
 destructor TGenealogyDataModule.Destroy;
 begin
+  if DataModule2 = Self then
+    DataModule2 := nil;
   try
     CloseDataAccess;
   finally
+    FreeAndNil(FSurnameChanges);
+    FreeAndNil(FProfessionChanges);
+    FreeAndNil(FHouseNameChanges);
     inherited Destroy;
   end;
 end;

@@ -2160,9 +2160,7 @@ end;
 
 procedure TForm1.FamGrafik1Click(Sender : TObject);
 begin
-  PageControl1.ActivePage := TabSheet2;
-  aus1.Click;
-  Unit11.Form11.Show;
+  ShowMessage('Die Familiengrafik ist noch nicht verfügbar.');
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.
@@ -2182,6 +2180,17 @@ Strings/files/dialog text: '� �����<�a'; '�<�a'
 }
 procedure TForm1.Listenaktualisieren1Click(Sender : TObject);
 begin
+  if (FTenantSession = nil) or (FTenantSession.ActiveModule = nil) then
+  begin
+    ShowMessage('Kein lesender Mandant verfügbar.');
+    Exit;
+  end;
+  try
+    FTenantSession.ActiveModule.RefreshConfiguredDerivedLists;
+  except
+    on E: Exception do
+      ShowMessage('Listen konnten nicht aktualisiert werden: ' + E.Message);
+  end;
 (*
 005FA604   55                     push    ebp
 005FA605   8BEC                   mov     ebp, esp
@@ -2883,7 +2892,22 @@ Unresolved field offsets: OFFS_00C8; OFFS_00E8
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 procedure TForm1.NamensListeeditieren1Click(Sender : TObject);
+var
+  NameForm: TAHW52NameListForm;
 begin
+  if (FTenantSession = nil) or (FTenantSession.ActiveModule = nil) then
+  begin
+    ShowMessage('Kein lesender Mandant verfügbar.');
+    Exit;
+  end;
+  NameForm := TAHW52NameListForm.Create(Self);
+  try
+    NameForm.SetViewModel(CreateAHW52NameListViewModel(
+      CreateAHW52ConfiguredNameListRepository(FTenantSession)));
+    NameForm.ShowModal;
+  finally
+    NameForm.Free;
+  end;
 (*
 
 * Reference to pointer to GlobalVar_0061DF08
@@ -2927,13 +2951,42 @@ begin
 end;
 
 procedure TForm1.QuellenListeeditieren1Click(Sender : TObject);
+var
+  SourceForm: TAHW52SourceListForm;
 begin
-  Unit29.Form29.Show;
+  if (FTenantSession = nil) or (FTenantSession.ActiveModule = nil) then
+  begin
+    ShowMessage('Kein lesender Mandant verfügbar.');
+    Exit;
+  end;
+  SourceForm := TAHW52SourceListForm.Create(Self);
+  try
+    SourceForm.SetViewModel(CreateAHW52SourceListViewModel(
+      CreateAHW52ConfiguredSourceListRepository(FTenantSession)));
+    SourceForm.ShowModal;
+  finally
+    SourceForm.Free;
+  end;
 end;
 
 procedure TForm1.BerufeVerwaltung1Click(Sender : TObject);
+var
+  ListForm: TAHW52DerivedListForm;
 begin
-  Unit36.Form36.Show;
+  if (FTenantSession = nil) or (FTenantSession.ActiveModule = nil) then
+  begin
+    ShowMessage('Kein lesender Mandant verfügbar.');
+    Exit;
+  end;
+  ListForm := TAHW52DerivedListForm.Create(Self);
+  try
+    ListForm.Caption := 'Berufe-Verwaltung';
+    ListForm.SetViewModel(CreateAHW52DerivedListViewModel(
+      CreateAHW52ConfiguredDerivedListRepository(FTenantSession, dlProfession)));
+    ListForm.ShowModal;
+  finally
+    ListForm.Free;
+  end;
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.
@@ -3225,7 +3278,23 @@ Unresolved field offsets: OFFS_00E8; OFFS_0520
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 procedure TForm1.HofnamenVerwaltung1Click(Sender : TObject);
+var
+  ListForm: TAHW52DerivedListForm;
 begin
+  if (FTenantSession = nil) or (FTenantSession.ActiveModule = nil) then
+  begin
+    ShowMessage('Kein lesender Mandant verfügbar.');
+    Exit;
+  end;
+  ListForm := TAHW52DerivedListForm.Create(Self);
+  try
+    ListForm.Caption := 'Hofnamen-Verwaltung';
+    ListForm.SetViewModel(CreateAHW52DerivedListViewModel(
+      CreateAHW52ConfiguredDerivedListRepository(FTenantSession, dlHouseName)));
+    ListForm.ShowModal;
+  finally
+    ListForm.Free;
+  end;
 (*
 
 * Reference to pointer to GlobalVar_0061DF08

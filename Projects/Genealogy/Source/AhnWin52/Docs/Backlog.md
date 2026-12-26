@@ -187,15 +187,15 @@ product. Existing shims and experimental paths remain reference material.
     and private GTK2 96/144-DPI text screenshots are recorded in AW52-0040.
     The configured address host follows the same selection and shows
     supported address fields, including `Ort`, without legacy inputs.
-    The configured Bilder tab now explicitly indicates that loading is
-    unavailable and clears/hides all legacy slots. Test-only anchored
-    handles and JPEG dimension checks have been characterized on Windows
-    and Linux. Synthetic tests now also characterize hardlinks outside the
-    test tenant, symlinked root parents and Linux mode-bit denial; no general
-    containment or session-lifetime guarantee follows. Isolated synthetic
-    JPEG probes show that the decoder accepts truncated streams, sometimes
-    with different pixels from the intact decoded image, even after an
-    artificial end marker makes a tail check pass. A test-only delayed-result
+    The configured Bilder tab now loads the selected person's legacy a-y
+    JPEG slots through an injected, tenant-bound gallery repository; the
+    View and ViewModel receive neither storage paths nor filesystem access.
+    The file adapter uses anchored handles, per-image/aggregate byte limits
+    and JPEG dimension bounds. The storage-neutral repository contract can
+    also be implemented by a future media-table provider. Image swapping
+    remains disabled. Synthetic tests characterize symlinks and other path
+    cases, but do not prove a general tenant-lifecycle or hostile-JPEG
+    guarantee; the JPEG decoder accepts some truncated streams. A test-only delayed-result
     observer shows source identity alone accepts stale A results after A-to-B
     and A-to-B-to-A; observed data-link generation rejects them except while
     `DisableControls` suppresses its notifications. Restoring a nil-bound
