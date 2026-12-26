@@ -29,7 +29,8 @@ function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
   const Fields: TDBParadoxRecordFields;
   PrimaryKeyFieldIndex: SizeInt;
   const Rows: TDBParadoxTableRows;
-  AMemoWriter: TDBParadoxMemoWriter): TDBParadoxBuiltFiles; overload;
+  AMemoWriter: TDBParadoxMemoWriter;
+  AlphaCodePage: Word = 0): TDBParadoxBuiltFiles; overload;
 function ReadDBParadoxAutoIncrementCounter(
   const DatabaseTemplate: TBytes): Cardinal;
 procedure AdvanceDBParadoxAutoIncrementCounter(var DatabaseTemplate: TBytes;
@@ -541,7 +542,8 @@ function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
   const Fields: TDBParadoxRecordFields;
   PrimaryKeyFieldIndex: SizeInt;
   const Rows: TDBParadoxTableRows;
-  AMemoWriter: TDBParadoxMemoWriter): TDBParadoxBuiltFiles;
+  AMemoWriter: TDBParadoxMemoWriter;
+  AlphaCodePage: Word): TDBParadoxBuiltFiles;
 var
   DatabaseHeader, PrimaryIndexHeader: TTableHeader;
   ResolvedRows: TDBParadoxTableRows;
@@ -572,6 +574,10 @@ begin
   PrimaryIndexHeader := ReadTableHeader(
     EmptyPrimaryIndexTemplate, 1, 'primary-index template');
   ValidateFields(Fields, DatabaseHeader, PrimaryKeyFieldIndex);
+  if (AlphaCodePage <> 0) and
+    (Fields[PrimaryKeyFieldIndex].TypeCode = $01) then
+    raise EDBParadoxUnsupportedTableFeature.Create(
+      'Explicit alpha code pages require a verified primary-key collation.');
   ValidateTableTemplateFields(
     EmptyDatabaseTemplate, DatabaseHeader, Fields);
   ValidateEmptyTemplates(
@@ -609,7 +615,7 @@ begin
   for RowIndex := 0 to High(ResolvedRows) do
   begin
     EncodedRecords[RowIndex].Data := EncodeDBParadoxRecord(Fields,
-      WorkingRows[RowIndex], AMemoWriter);
+      WorkingRows[RowIndex], AMemoWriter, AlphaCodePage);
     EncodedRecords[RowIndex].Key := Copy(
       EncodedRecords[RowIndex].Data,
       KeyOffset,

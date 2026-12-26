@@ -25,8 +25,14 @@ function EncodeDBParadoxRecord(const Fields: TDBParadoxRecordFields;
 function EncodeDBParadoxRecord(const Fields: TDBParadoxRecordFields;
   const Values: TDBParadoxRecordValues;
   MemoWriter: TDBParadoxMemoWriter): TBytes; overload;
+function EncodeDBParadoxRecord(const Fields: TDBParadoxRecordFields;
+  const Values: TDBParadoxRecordValues; MemoWriter: TDBParadoxMemoWriter;
+  AlphaCodePage: Word): TBytes; overload;
 
 implementation
+
+uses
+  charset, cp437, cp850, cp1252;
 
 const
   ParadoxAlpha = $01;
@@ -326,16 +332,37 @@ end;
 function EncodeDBParadoxRecord(const Fields: TDBParadoxRecordFields;
   const Values: TDBParadoxRecordValues;
   MemoWriter: TDBParadoxMemoWriter): TBytes;
+begin
+  Result := EncodeDBParadoxRecord(Fields, Values, MemoWriter, 0);
+end;
+
+function EncodeDBParadoxRecord(const Fields: TDBParadoxRecordFields;
+  const Values: TDBParadoxRecordValues; MemoWriter: TDBParadoxMemoWriter;
+  AlphaCodePage: Word): TBytes;
 var
   FieldIndex, Offset, ValueIndex: SizeInt;
   Field: TDBParadoxRecordField;
   Value: UnicodeString;
   EncodedLength: SizeInt;
   BinaryValue: TBytes;
+  Mapping: PUnicodeMap;
+  EncodedChar: AnsiChar;
 begin
   if Length(Fields) <> Length(Values) then
     raise EDBParadoxRecordEncodingError.Create(
       'The value count must match the field count.');
+  Mapping := nil;
+  if AlphaCodePage <> 0 then
+  begin
+    if (AlphaCodePage <> 437) and (AlphaCodePage <> 850) and
+      (AlphaCodePage <> 1252) then
+      raise EDBParadoxRecordEncodingError.CreateFmt(
+        'Alpha code page %d is not supported.', [AlphaCodePage]);
+    Mapping := GetMap(AlphaCodePage);
+    if Mapping = nil then
+      raise EDBParadoxRecordEncodingError.CreateFmt(
+        'Alpha code page %d is unavailable.', [AlphaCodePage]);
+  end;
   EncodedLength := 0;
   Result := nil;
   for FieldIndex := 0 to High(Fields) do
@@ -361,7 +388,20 @@ begin
               'Value for field "%s" exceeds its %d-byte Paradox width.',
               [Field.Name, Field.Length]);
           for ValueIndex := 1 to Length(Value) do
-            Result[Offset + ValueIndex - 1] := Windows1252Byte(Value[ValueIndex]);
+          begin
+            if Mapping = nil then
+              Result[Offset + ValueIndex - 1] := Windows1252Byte(Value[ValueIndex])
+            else
+            begin
+              if (Value[ValueIndex] = #0) or
+                (GetAscii(Ord(Value[ValueIndex]), Mapping, @EncodedChar, 1) <> 1) or
+                (GetUnicode(EncodedChar, Mapping) <> Ord(Value[ValueIndex])) then
+                raise EDBParadoxRecordEncodingError.CreateFmt(
+                  'Character U+%.4x in field "%s" cannot be represented in code page %d.',
+                  [Ord(Value[ValueIndex]), Field.Name, AlphaCodePage]);
+              Result[Offset + ValueIndex - 1] := Byte(EncodedChar);
+            end;
+          end;
         end;
       ParadoxLogical:
         begin
