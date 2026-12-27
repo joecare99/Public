@@ -569,9 +569,19 @@ end;
 
 procedure TAHW52RelationshipsFrame.ComboBox11Exit(Sender: TObject);
 begin
-  if Sender = ComboBox23 then StoreCombo(ComboBox23, 'Hqu')
-  else if Sender = ComboBox24 then StoreCombo(ComboBox24, 'Saqu')
-  else if Sender = ComboBox25 then StoreCombo(ComboBox25, 'Schqu');
+  if GetReadOnlyMode then Exit;
+  try
+    if Sender = ComboBox23 then StoreCombo(ComboBox23, 'Hqu')
+    else if Sender = ComboBox24 then StoreCombo(ComboBox24, 'Saqu')
+    else if Sender = ComboBox25 then StoreCombo(ComboBox25, 'Schqu')
+    else Exit;
+    FPartnershipDataSource.DataSet.CheckBrowseMode;
+    if FDiscardButton <> nil then FDiscardButton.Visible := False;
+    LoadChoices(False);
+  except
+    ShowPendingEditRecovery;
+    raise;
+  end;
 end;
 
 procedure TAHW52RelationshipsFrame.StoreCombo(ACombo: TComboBox;

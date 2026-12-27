@@ -889,7 +889,8 @@ function CreateConfiguredPictureDataModuleAdapter(
 implementation
 
 uses LazUTF8, Generics.Collections, AHW52SurnameRenameSQL, AHW52NameDays,
-  AHW52PictureGalleryRepository, AHW52MarriageWriter, DBParadoxComparator,
+  AHW52PictureGalleryRepository, AHW52MarriageWriter, AHW52SourceRegistryWriter,
+  DBParadoxComparator,
   DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
   DBParadoxDBWinUS0Experimental;
 
@@ -2354,7 +2355,17 @@ var
   Connection: TDBParadoxConnection;
   Transaction: TSQLTransaction;
   Comparators: TDBParadoxComparatorFactory;
-  Directory: string;
+  Directory, SourceTable: string;
+  RegisteredTitle: Boolean;
+
+  procedure RegisterChangedTitle(const AOldValue, ANewValue: string);
+  begin
+    if (AOldValue = ANewValue) or (Trim(ANewValue) = '') then Exit;
+    if SourceTable = '' then
+      SourceTable := ResolveTenantTableName(Directory, 'sour2.DB', True);
+    if EnsureSourceTitle(Connection, Directory, SourceTable, ANewValue,
+      Comparators) then RegisteredTitle := True;
+  end;
 begin
   if not DataAccessGenerationAvailable or
     (AGeneration <> DataAccessGeneration) or
@@ -2366,6 +2377,8 @@ begin
   Connection := TDBParadoxConnection.Create(nil);
   Transaction := TSQLTransaction.Create(nil);
   Comparators := nil;
+  SourceTable := '';
+  RegisteredTitle := False;
   try
     Comparators := TDBParadoxComparatorFactory.Create;
     Comparators.RegisterComparatorForSortOrder('intl850',
@@ -2377,7 +2390,6 @@ begin
     Comparators.RegisterComparatorForSortOrder('DBWINUS0',
       TDBParadoxDBWinUS0ExperimentalComparator.Create);
     Connection.SetSecondaryComparatorFactory(Comparators);
-    FreeAndNil(Comparators);
     Connection.DatabaseName := Directory;
     Connection.MemoReadCodePage := 850;
     Connection.StrictAlphaCodePageWrites := True;
@@ -2389,8 +2401,21 @@ begin
       not IsConfiguredPersonSelection(ASource) or
       (ReadOnlyPersonSelectionDirectory <> Directory) then
       raise EDataModuleWriteUnavailable.Create('Der Mandant ist nicht mehr verfügbar.');
-    SaveMarriageDetails(Connection, Table5.TableName, ARecordNumber,
-      APersonNumber, APartnerNumber, AExpected, ADetails);
+    try
+      RegisterChangedTitle(AExpected.Hqu, ADetails.Hqu);
+      RegisterChangedTitle(AExpected.Saqu, ADetails.Saqu);
+      RegisterChangedTitle(AExpected.Schqu, ADetails.Schqu);
+      SaveMarriageDetails(Connection, Table5.TableName, ARecordNumber,
+        APersonNumber, APartnerNumber, AExpected, ADetails);
+    except
+      on E: Exception do
+      begin
+        if RegisteredTitle then
+          E.Message := E.Message +
+            ' Neue Quellentitel wurden bereits in der Quellendatei registriert.';
+        raise;
+      end;
+    end;
   finally
     Comparators.Free;
     Transaction.Free;

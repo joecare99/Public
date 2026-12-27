@@ -64,6 +64,8 @@ type
     procedure ConfiguredSiblingListPreservesSelection;
     procedure ConfiguredPartnershipListPreservesSelection;
     procedure ConfiguredPartnershipEditsPersistBothDirections;
+    procedure SourceRegistryUsesIndexComparatorAndPersistsTitles;
+    procedure SourceRegistryRejectsMissingIndexWithoutWriting;
     procedure ConfiguredChildrenListPreservesSelection;
     procedure ConfiguredPersonContextFormatsFieldStates;
     procedure ConfiguredPersonTextTracksSelection;
@@ -99,7 +101,8 @@ uses
   AHW52RelationshipsFrame, AHW52RelationshipsViewModel,
   AHW52ConfiguredRelationshipsRepository,
   DBParadoxConnection, DBParadoxDMLExecutor, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
-  DBParadoxComparator, DBParadoxIntl850Experimental, DBParadoxSecondaryIndexBuilder,
+  DBParadoxComparator, DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
+  DBParadoxSecondaryIndexBuilder, AHW52SourceRegistryWriter,
   DBParadoxMemo,
   IndexedLookupContract,
   PersonSearchLookupRequest,
@@ -1161,6 +1164,122 @@ begin
   finally
     Stream.Free;
   end;
+end;
+
+procedure WriteWritableSourceRegistry(const FileName: string);
+const
+  Names: array[0..11] of string = ('N', 'Titel', 'Abk', 'Ereig', 'Von',
+    'Bis', 'Standort', 'Publ', 'Rep', 'Bem', 'Bestand', 'Med');
+  Widths: array[0..11] of Byte = (4, 80, 80, 40, 10, 10, 40, 20, 60, 20, 40, 20);
+var
+  Header, Primary, IndexData, IndexTree, Memo: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Built: TDBParadoxBuiltFiles;
+  IndexBuilt: TDBParadoxBuiltSecondaryIndex;
+  Records: TDBParadoxSecondaryRecords;
+  Factory: TDBParadoxComparatorFactory;
+  MemoWriter: TDBParadoxMemoWriter;
+  Stream: TFileStream;
+  I, Offset: Integer;
+  Titles: array[0..1] of AnsiString = ('Kirchenbuch', 'Standesamt');
+
+  procedure Save(const AName: string; const ABytes: TBytes);
+  begin
+    Stream := TFileStream.Create(AName, fmCreate);
+    try
+      if Length(ABytes) > 0 then Stream.WriteBuffer(ABytes[0], Length(ABytes));
+    finally
+      Stream.Free;
+    end;
+  end;
+
+  procedure PutName(const AValue: AnsiString);
+  begin
+    Move(AValue[1], IndexData[Offset], Length(AValue));
+    Inc(Offset, Length(AValue) + 1);
+  end;
+
+begin
+  WriteSyntheticSourceTable(FileName, $16, 4);
+  SetLength(Header, $800);
+  Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
+  try
+    Stream.ReadBuffer(Header[0], Length(Header));
+  finally
+    Stream.Free;
+  end;
+  FillChar(Header[6], $10 - 6 + 1, 0);
+  Header[$23] := 1;
+  SetLength(Primary, $800);
+  Primary[0] := 10; Primary[3] := 8; Primary[4] := 1; Primary[5] := 2;
+  Primary[$21] := 1; Primary[$58] := $16; Primary[$59] := 4;
+  SetLength(Fields, Length(Names));
+  for I := Low(Names) to High(Names) do
+  begin
+    Fields[I].Name := Names[I];
+    Fields[I].Length := Widths[I];
+    if I = 0 then Fields[I].TypeCode := $16
+    else if I in [7, 9] then Fields[I].TypeCode := $0C
+    else Fields[I].TypeCode := $01;
+  end;
+  SetLength(Rows, 2);
+  for I := 0 to High(Rows) do
+  begin
+    SetLength(Rows[I], Length(Names));
+    Rows[I][1] := UnicodeString(Titles[I]);
+  end;
+  Rows[0][7] := UnicodeString(StringOfChar('X', 120));
+  Memo := NewDBParadoxMemoImage(0);
+  MemoWriter := TDBParadoxMemoWriter.Create(Memo, 0);
+  try
+    Built := BuildDBParadoxTableFiles(Header, Primary, Fields, 0, Rows,
+      MemoWriter, 1252);
+    Memo := MemoWriter.CopyMemoFile;
+  finally
+    MemoWriter.Free;
+  end;
+  Save(FileName, Built.DatabaseFile);
+  Save(ChangeFileExt(FileName, '.PX'), Built.PrimaryIndexFile);
+  Save(ChangeFileExt(FileName, '.MB'), Memo);
+
+  SetLength(IndexData, $800);
+  SetLength(IndexTree, $800);
+  IndexData[0] := 86; IndexData[3] := 8;
+  IndexData[4] := 8; IndexData[5] := 2;
+  IndexData[$21] := 3; IndexData[$23] := 2;
+  IndexData[$39] := $0C; IndexData[$55] := 1;
+  IndexData[$78] := $01; IndexData[$79] := 80;
+  IndexData[$7A] := $16; IndexData[$7B] := 4;
+  IndexData[$7C] := $03; IndexData[$7D] := 2;
+  IndexTree[0] := 90; IndexTree[3] := 8;
+  IndexTree[4] := 7; IndexTree[5] := 2;
+  IndexTree[$21] := 2; IndexTree[$23] := 2;
+  Move(IndexData[$78], IndexTree[$58], 4);
+  Offset := $78 + 3 * 6 + 4 + 261;
+  PutName('Titel'); PutName('N'); PutName('Blk Num');
+  Inc(Offset, 3 * SizeOf(Word));
+  PutName('ANSIINTL'); PutName('tit');
+  SetLength(Records, 2);
+  for I := 0 to 1 do
+  begin
+    SetLength(Records[I].Key, 84);
+    Move(Titles[I][1], Records[I].Key[0], Length(Titles[I]));
+    Records[I].Key[80] := $80;
+    Records[I].Key[83] := I + 1;
+    Records[I].DataBlockNumber := 1;
+  end;
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Factory.RegisterComparatorForSortOrder('ANSIINTL',
+      TDBParadoxAnsiIntlExperimentalComparator.Create);
+    IndexBuilt := BuildDBParadoxSecondaryIndexFilesWithComparators(
+      IndexData, IndexTree, 1, Records, Factory);
+  finally
+    Factory.Free;
+  end;
+  Save(ChangeFileExt(FileName, '.XG0'), IndexBuilt.DataFile);
+  Save(ChangeFileExt(FileName, '.YG0'), IndexBuilt.IndexFile);
 end;
 
 procedure WriteSyntheticPlaceTable(const FileName: string);
@@ -5313,6 +5432,143 @@ begin
 end;
 
 procedure TTestAHW52ReadOnlyPersonSearch.
+  SourceRegistryUsesIndexComparatorAndPersistsTitles;
+var
+  Id: TGUID;
+  Root, SourceFile: string;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Factory: TDBParadoxComparatorFactory;
+  Count: Integer;
+  Found, Rejected: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-source-registry-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  SourceFile := IncludeTrailingPathDelimiter(Root) + 'sour2.DB';
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  Factory := nil;
+  try
+    WriteWritableSourceRegistry(SourceFile);
+    Factory := TDBParadoxComparatorFactory.Create;
+    Factory.RegisterComparatorForSortOrder('ANSIINTL',
+      TDBParadoxAnsiIntlExperimentalComparator.Create);
+    Connection := TDBParadoxConnection.Create(nil);
+    Connection.DatabaseName := Root;
+    Connection.MemoReadCodePage := 1252;
+    Connection.StrictAlphaCodePageWrites := True;
+    Connection.SetSecondaryComparatorFactory(Factory);
+    Transaction := TSQLTransaction.Create(nil);
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Connection.Connected := True;
+    AssertFalse(EnsureSourceTitle(Connection, Root, 'sour2.DB', '  Kirchenbuch  ', Factory));
+    AssertFalse(EnsureSourceTitle(Connection, Root, 'sour2.DB', 'KIRCHENBUCH', Factory));
+    AssertTrue(EnsureSourceTitle(Connection, Root, 'sour2.DB', 'München', Factory));
+    AssertFalse(EnsureSourceTitle(Connection, Root, 'sour2.DB', 'münchen', Factory));
+    Rejected := False;
+    try
+      EnsureSourceTitle(Connection, Root, 'sour2.DB', 'Quelle 😀', Factory);
+    except
+      on E: EDBParadoxRecordEncodingError do Rejected := True;
+    end;
+    AssertTrue('An unrepresentable source title must be rejected.', Rejected);
+    Query := TSQLQuery.Create(nil);
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Query.SQL.Text := 'SELECT * FROM sour2.DB';
+    Query.Open;
+    Count := 0;
+    Found := False;
+    while not Query.EOF do
+    begin
+      Inc(Count);
+      if Query.FieldByName('Titel').AsUTF8String = 'München' then Found := True;
+      if Query.FieldByName('Titel').AsUTF8String = 'Kirchenbuch' then
+        AssertEquals('Existing memo text must survive registration.',
+          StringOfChar('X', 120), Query.FieldByName('Publ').AsString);
+      Query.Next;
+    end;
+    AssertEquals('Equivalent titles must not create duplicates.', 3, Count);
+    AssertTrue('The new title must be readable after commit.', Found);
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    Factory.Free;
+    DeleteFile(SourceFile);
+    DeleteFile(ChangeFileExt(SourceFile, '.PX'));
+    DeleteFile(ChangeFileExt(SourceFile, '.MB'));
+    DeleteFile(ChangeFileExt(SourceFile, '.XG0'));
+    DeleteFile(ChangeFileExt(SourceFile, '.YG0'));
+    DeleteFile(SourceFile + '.dbparadox.lock');
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  SourceRegistryRejectsMissingIndexWithoutWriting;
+var
+  Id: TGUID;
+  Root, SourceFile: string;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Factory: TDBParadoxComparatorFactory;
+  BeforeData, AfterData: TMemoryStream;
+  Rejected: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-source-no-index-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  SourceFile := IncludeTrailingPathDelimiter(Root) + 'sour2.DB';
+  Connection := nil;
+  Transaction := nil;
+  Factory := nil;
+  BeforeData := TMemoryStream.Create;
+  AfterData := TMemoryStream.Create;
+  try
+    WriteSyntheticSourceTable(SourceFile, $16, 4);
+    BeforeData.LoadFromFile(SourceFile);
+    Factory := TDBParadoxComparatorFactory.Create;
+    Factory.RegisterComparatorForSortOrder('ANSIINTL',
+      TDBParadoxAnsiIntlExperimentalComparator.Create);
+    Connection := TDBParadoxConnection.Create(nil);
+    Connection.DatabaseName := Root;
+    Connection.SetSecondaryComparatorFactory(Factory);
+    Transaction := TSQLTransaction.Create(nil);
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Connection.Connected := True;
+    EnsureSourceTitle(Connection, Root, 'sour2.DB', 'Quelle A', Factory);
+    Rejected := False;
+    try
+      EnsureSourceTitle(Connection, Root, 'sour2.DB', 'Neue Quelle', Factory);
+    except
+      on E: Exception do Rejected := True;
+    end;
+    AssertTrue('New titles require an interpretable index.', Rejected);
+    AfterData.LoadFromFile(SourceFile);
+    AssertEquals(BeforeData.Size, AfterData.Size);
+    AssertTrue('The source table must remain unchanged.',
+      CompareMem(BeforeData.Memory, AfterData.Memory, BeforeData.Size));
+  finally
+    AfterData.Free;
+    BeforeData.Free;
+    Transaction.Free;
+    Connection.Free;
+    Factory.Free;
+    DeleteFile(SourceFile);
+    DeleteFile(SourceFile + '.dbparadox.lock');
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
   ConfiguredPartnershipEditsPersistBothDirections;
 var
   Id: TGUID;
@@ -5326,6 +5582,7 @@ var
   Query: TSQLQuery;
   Count, Attributes: Integer;
   Rejected: Boolean;
+  Titles: TStringList;
   Expected, Concurrent: TMarriageDetails;
 begin
   AssertEquals(0, CreateGUID(Id));
@@ -5345,7 +5602,7 @@ begin
   try
     WriteSyntheticParentTable(PersonFile, False, False, False, True);
     CreateSyntheticMarriageFamily(Root, '10', '20');
-    WriteSyntheticSourceTable(SourceFile, $16, 4, 'Kirchenbuch', 'Standesamt');
+    WriteWritableSourceRegistry(SourceFile);
     WriteSyntheticPlaceTable(PlaceFile);
     Module := TGenealogyDataModule.Create(nil);
     Module.InitializeDataAccess(Root);
@@ -5372,12 +5629,19 @@ begin
     Main.RelationshipsFrame.PlaceComboEnter(Main.RelationshipsFrame.ComboBox20);
     AssertEquals('München', Main.RelationshipsFrame.ComboBox20.Text);
     Main.RelationshipsFrame.ComboBox20Exit(Main.RelationshipsFrame.ComboBox20);
-    Main.RelationshipsFrame.ComboBox23.Text := 'Kirchenbuch';
-    Main.RelationshipsFrame.ComboBox11Exit(Main.RelationshipsFrame.ComboBox23);
+    Main.RelationshipsFrame.ComboBox23.Text := 'Münchner Kirchenbuch';
     {$IFDEF WINDOWS}
     Attributes := FileGetAttr(MarriageFile);
     AssertTrue(Attributes >= 0);
     AssertEquals(0, FileSetAttr(MarriageFile, Attributes or SysUtils.faReadOnly));
+    Rejected := False;
+    try
+      Main.RelationshipsFrame.ComboBox11Exit(Main.RelationshipsFrame.ComboBox23);
+    except
+      on E: EDataModuleWriteUnavailable do Rejected := True;
+    end;
+    AssertTrue('The source exit must report write failure.', Rejected);
+    AssertEquals('Münchner Kirchenbuch', Details.FieldByName('Hqu').AsUTF8String);
     Details.FieldByName('Verbind').AsString := 'Eheschl';
     Rejected := False;
     try
@@ -5400,6 +5664,10 @@ begin
     AssertTrue('Tab exit must report the failed retry.', Rejected);
     AssertEquals(0, FileSetAttr(MarriageFile, Attributes));
     {$ENDIF}
+    Main.RelationshipsFrame.ComboBox11Exit(Main.RelationshipsFrame.ComboBox23);
+    AssertEquals('A source exit must post the edit.', Ord(dsBrowse), Ord(Details.State));
+    AssertTrue('The new title must be offered immediately.',
+      Main.RelationshipsFrame.ComboBox24.Items.IndexOf('Münchner Kirchenbuch') >= 0);
     Main.RelationshipsFrame.TabSheet4Exit(nil);
     AssertEquals(Ord(dsBrowse), Ord(Details.State));
     {$IFDEF WINDOWS}
@@ -5407,6 +5675,22 @@ begin
       TButton(Main.RelationshipsFrame.FindComponent(
         'DiscardRelationshipChangesButton')).Visible);
     {$ENDIF}
+    Main.RelationshipsFrame.ComboBox23.Text := 'Quelle 😀';
+    Rejected := False;
+    try
+      Main.RelationshipsFrame.ComboBox11Exit(Main.RelationshipsFrame.ComboBox23);
+    except
+      on E: EDBParadoxRecordEncodingError do Rejected := True;
+    end;
+    AssertTrue('Unsupported source text must be rejected.', Rejected);
+    AssertEquals('The rejected source must remain editable.',
+      'Quelle 😀', Details.FieldByName('Hqu').AsUTF8String);
+    AssertTrue('A rejected source must offer discard.',
+      TButton(Main.RelationshipsFrame.FindComponent(
+        'DiscardRelationshipChangesButton')).Visible);
+    Main.RelationshipsFrame.DiscardPendingChanges;
+    AssertEquals('Discard reloads the committed source.',
+      'Münchner Kirchenbuch', Main.RelationshipsFrame.ComboBox23.Text);
     Details.Edit;
     Details.FieldByName('Hjahr').AsString := '1957';
     Main.RelationshipsFrame.StringGrid3.OnClick(Main.RelationshipsFrame.StringGrid3);
@@ -5432,12 +5716,24 @@ begin
     begin
       AssertEquals('1953', Query.FieldByName('Hjahr').AsString);
       AssertEquals('München', Query.FieldByName('Hort').AsUTF8String);
-      AssertEquals('Kirchenbuch', Query.FieldByName('Hqu').AsString);
+      AssertEquals('Münchner Kirchenbuch', Query.FieldByName('Hqu').AsUTF8String);
       AssertEquals('Eheschliessung', Query.FieldByName('Verbind').AsString);
       Inc(Count);
       Query.Next;
     end;
     AssertEquals(2, Count);
+    Query.Close;
+    Transaction.Rollback;
+    Query.SQL.Text := 'SELECT * FROM sour2.DB';
+    Query.Open;
+    Count := 0;
+    while not Query.EOF do
+    begin
+      if Query.FieldByName('Titel').AsUTF8String = 'Münchner Kirchenbuch' then
+        Inc(Count);
+      Query.Next;
+    end;
+    AssertEquals('The new source title must be registered once.', 1, Count);
     Query.Close;
     Transaction.Rollback;
     FreeAndNil(Query);
@@ -5455,7 +5751,7 @@ begin
     Expected := Default(TMarriageDetails);
     Expected.Hjahr := '1953';
     Expected.Hort := 'München';
-    Expected.Hqu := 'Kirchenbuch';
+    Expected.Hqu := 'Münchner Kirchenbuch';
     Expected.Sajahr := '1954';
     Expected.Verbind := 'Eheschliessung';
     Concurrent := Expected;
@@ -5464,11 +5760,22 @@ begin
       Details.FieldByName('Numr').AsInteger, 10, 20, Expected, Concurrent);
     Details.Edit;
     Details.FieldByName('Hjahr').AsString := '1955';
+    Details.FieldByName('Hqu').AsUTF8String := 'Konfliktquelle';
     Source.DataSet.Next;
     AssertEquals(Ord(dsEdit), Ord(Details.State));
     AssertEquals('1955', Details.FieldByName('Hjahr').AsString);
     AssertTrue(Pos('Partnerschaftsanzeige fehlgeschlagen:',
       Main.RelationshipsFrame.Label67.Caption) = 1);
+    AssertTrue('The partial registry commit must be reported.',
+      Pos('Quellentitel wurden bereits', Main.RelationshipsFrame.Label67.Caption) > 0);
+    Titles := TStringList.Create;
+    try
+      Module.ReadConfiguredSourceTitles(Titles);
+      AssertTrue('The previously committed title remains visible.',
+        Titles.IndexOf('Konfliktquelle') >= 0);
+    finally
+      Titles.Free;
+    end;
     AssertTrue('The conflicting edit must offer a discard action.',
       TButton(Main.RelationshipsFrame.FindComponent(
         'DiscardRelationshipChangesButton')).Visible);
@@ -5496,6 +5803,11 @@ begin
     Module.Free;
     DeleteFile(PersonFile);
     DeleteFile(SourceFile);
+    DeleteFile(ChangeFileExt(SourceFile, '.PX'));
+    DeleteFile(ChangeFileExt(SourceFile, '.MB'));
+    DeleteFile(ChangeFileExt(SourceFile, '.XG0'));
+    DeleteFile(ChangeFileExt(SourceFile, '.YG0'));
+    DeleteFile(SourceFile + '.dbparadox.lock');
     DeleteFile(PlaceFile);
     DeleteFile(MarriageFile);
     DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
