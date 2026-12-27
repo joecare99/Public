@@ -11,7 +11,7 @@ implementation
 
 uses
   Classes, SysUtils, LazUTF8, Forms, AHNHauptfenster,
-  AboutForm, frm_Splash, Dialogs,
+  AHNUeber, AHNSplash, Dialogs,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
   AHW52StartupDirectory, AHW52CredentialSetupDialog,
   AHW52CredentialStore
@@ -149,14 +149,14 @@ begin
   else
     DataDirectory := SelectedDirectory;
   Application.CreateForm(TAHNHauptfenster, Hauptfenster);
-  Application.CreateForm(TAboutForm, AboutDialog);
+  Application.CreateForm(TForm9, Form9);
   StartupError := '';
   if Trim(DataDirectory) <> '' then
   begin
-    frmSplash := TfrmSplash.Create(Application);
+    Form8 := TForm8.Create(Application);
     try
-      frmSplash.Show;
-      frmSplash.Update;
+      Form8.Show;
+      Form8.Update;
       LogStartup('Mandant wird geöffnet: ' + DataDirectory);
       try
         Hauptfenster.SwitchTenant(DataDirectory);
@@ -170,7 +170,7 @@ begin
         end;
       end;
     finally
-      FreeAndNil(frmSplash);
+      FreeAndNil(Form8);
     end;
     if StartupError <> '' then
       MessageDlg(Format('Der Mandant konnte nicht geöffnet werden: %s%s' +

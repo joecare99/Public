@@ -2893,14 +2893,14 @@ Unresolved field offsets: OFFS_00C8; OFFS_00E8
 }
 procedure TForm1.NamensListeeditieren1Click(Sender : TObject);
 var
-  NameForm: TAHW52NameListForm;
+  NameForm: TForm28;
 begin
   if (FTenantSession = nil) or (FTenantSession.ActiveModule = nil) then
   begin
     ShowMessage('Kein lesender Mandant verfügbar.');
     Exit;
   end;
-  NameForm := TAHW52NameListForm.Create(Self);
+  NameForm := TForm28.Create(Self);
   try
     NameForm.SetViewModel(CreateAHW52NameListViewModel(
       CreateAHW52ConfiguredNameListRepository(FTenantSession)));
@@ -2952,14 +2952,14 @@ end;
 
 procedure TForm1.QuellenListeeditieren1Click(Sender : TObject);
 var
-  SourceForm: TAHW52SourceListForm;
+  SourceForm: TForm29;
 begin
   if (FTenantSession = nil) or (FTenantSession.ActiveModule = nil) then
   begin
     ShowMessage('Kein lesender Mandant verfügbar.');
     Exit;
   end;
-  SourceForm := TAHW52SourceListForm.Create(Self);
+  SourceForm := TForm29.Create(Self);
   try
     SourceForm.SetViewModel(CreateAHW52SourceListViewModel(
       CreateAHW52ConfiguredSourceListRepository(FTenantSession)));

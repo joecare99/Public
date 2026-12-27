@@ -5,7 +5,7 @@ unit AHW52ConfiguredGraphicSources;
 
 interface
 
-uses Classes, DB, GenealogyDataModule, AHNGrafikTextQuelle, AHNGrafikPersonenQuelle,
+uses Classes, DB, AHNDatenmodul, AHNGrafikTextQuelle, AHNGrafikPersonenQuelle,
   AHNVorfahrenGrafikQuelle, AHNNachfahrenGrafikQuelle, AHNFaecherQuelle,
   AHNVorfahrenSpiegelQuelle, AHNNachfahrenSpiegelQuelle,
   AHW52GraphicSnapshot, AHW52PicturesViewModel, AHNVerwandtschaftsLayout,
@@ -26,7 +26,7 @@ type
     FCurrentPerson: Integer;
     FPictures: IAHW52PicturesViewModel;
   public
-    constructor Create(AModule: TGenealogyDataModule; ASource: TDataSource);
+    constructor Create(AModule: TDataModule2; ASource: TDataSource);
     function NewTextSource: TAHW52GraphicTextSource;
     function NewPersonSource: TAHW52GraphicPersonSource;
     function NewAncestorSource: TAHW52AncestorGraphicSource;
@@ -209,7 +209,7 @@ begin
     end;
 end;
 
-constructor TAHW52ConfiguredGraphicSources.Create(AModule: TGenealogyDataModule;
+constructor TAHW52ConfiguredGraphicSources.Create(AModule: TDataModule2;
   ASource: TDataSource);
 begin
   inherited Create;

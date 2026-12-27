@@ -12,26 +12,26 @@ object EheFrame: TEheFrame
   Font.Name = 'Arial'
   Font.Style = [fsBold]
   ParentFont = False
-    object Shape8: TShape
+    object shpWert8: TShape
       Left = 55
       Height = 357
       Top = 316
       Width = 949
       Brush.Style = bsClear
     end
-    object Shape6: TShape
+    object shpWert6: TShape
       Left = 71
       Height = 1
       Top = 448
       Width = 913
     end
-    object Shape7: TShape
+    object shpWert7: TShape
       Left = 71
       Height = 1
       Top = 581
       Width = 915
     end
-    object Label62: TLabel
+    object lblArtderVerbindung: TLabel
       Left = 709
       Height = 33
       Top = 27
@@ -44,7 +44,7 @@ object EheFrame: TEheFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label36: TLabel
+    object lblKirche: TLabel
       Left = 69
       Height = 33
       Top = 333
@@ -57,7 +57,7 @@ object EheFrame: TEheFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label37: TLabel
+    object lblHeirat: TLabel
       Left = 192
       Height = 32
       Top = 333
@@ -69,7 +69,7 @@ object EheFrame: TEheFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label38: TLabel
+    object lblTrauzeugen: TLabel
       Left = 192
       Height = 32
       Top = 376
@@ -81,7 +81,7 @@ object EheFrame: TEheFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label54: TLabel
+    object lblQuelle: TLabel
       Left = 192
       Height = 32
       Top = 411
@@ -93,7 +93,7 @@ object EheFrame: TEheFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label51: TLabel
+    object lblStandesamt: TLabel
       Left = 69
       Height = 33
       Top = 468
@@ -106,7 +106,7 @@ object EheFrame: TEheFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label55: TLabel
+    object lblHeirat2: TLabel
       Left = 192
       Height = 32
       Top = 468
@@ -118,7 +118,7 @@ object EheFrame: TEheFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label56: TLabel
+    object lblTrauzeugen2: TLabel
       Left = 192
       Height = 32
       Top = 508
@@ -130,7 +130,7 @@ object EheFrame: TEheFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label61: TLabel
+    object lblQuelle2: TLabel
       Left = 192
       Height = 32
       Top = 543
@@ -142,7 +142,7 @@ object EheFrame: TEheFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label65: TLabel
+    object lblScheidungTrennung: TLabel
       Left = 69
       Height = 33
       Top = 600
@@ -155,7 +155,7 @@ object EheFrame: TEheFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label66: TLabel
+    object lblQuelle3: TLabel
       Left = 197
       Height = 32
       Top = 635
@@ -167,7 +167,7 @@ object EheFrame: TEheFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label67: TLabel
+    object lblWert67: TLabel
       Left = 59
       Height = 1
       Top = 17
@@ -182,7 +182,7 @@ object EheFrame: TEheFrame
       ParentFont = False
       Transparent = False
     end
-    object Label69: TLabel
+    object lblWochentagKirchlich: TLabel
       Left = 268
       Height = 33
       Top = 333
@@ -197,7 +197,7 @@ object EheFrame: TEheFrame
       ParentFont = False
       Visible = False
     end
-    object Label71: TLabel
+    object lblWochentagTrennung: TLabel
       Left = 269
       Height = 33
       Top = 600
@@ -212,7 +212,7 @@ object EheFrame: TEheFrame
       ParentFont = False
       Visible = False
     end
-    object Label70: TLabel
+    object lblWochentagStandesamt: TLabel
       Left = 268
       Height = 33
       Top = 468
@@ -227,7 +227,7 @@ object EheFrame: TEheFrame
       ParentFont = False
       Visible = False
     end
-    object StringGrid3: TStringGrid
+    object grdPartner: TStringGrid
       Left = 55
       Height = 235
       Hint = 'Datenanzeige durch Click auf Name'
@@ -248,7 +248,7 @@ object EheFrame: TEheFrame
       TitleFont.Color = clBlack
       TitleFont.Height = -21
       TitleFont.Name = 'Arial'
-      OnClick = StringGrid3Click
+      OnClick = grdPartnerClick
       ColWidths = (
         79
         299
@@ -274,7 +274,7 @@ object EheFrame: TEheFrame
       ParentFont = False
       TabOrder = 0
     end
-    object DBEdit36: TTextHintDBEdit
+    object dbeHmonat: TTextHintDBEdit
       Left = 368
       Height = 40
       Top = 329
@@ -290,7 +290,7 @@ object EheFrame: TEheFrame
       ParentFont = False
       TabOrder = 1
     end
-    object DBEdit37: TTextHintDBEdit
+    object dbeHjahr: TTextHintDBEdit
       Left = 405
       Height = 40
       Top = 329
@@ -305,9 +305,9 @@ object EheFrame: TEheFrame
       MaxLength = 0
       ParentFont = False
       TabOrder = 2
-      OnExit = DBEdit37Exit
+      OnExit = HjahrExit
     end
-    object DBEdit38: TTextHintDBEdit
+    object dbeTrauz: TTextHintDBEdit
       Left = 301
       Height = 40
       Top = 369
@@ -340,7 +340,7 @@ object EheFrame: TEheFrame
       ParentFont = False
       TabOrder = 6
     end
-    object DBEdit41: TTextHintDBEdit
+    object dbeSamonat: TTextHintDBEdit
       Left = 368
       Height = 40
       Top = 464
@@ -356,7 +356,7 @@ object EheFrame: TEheFrame
       ParentFont = False
       TabOrder = 7
     end
-    object DBEdit45: TTextHintDBEdit
+    object dbeSajahr: TTextHintDBEdit
       Left = 405
       Height = 40
       Top = 464
@@ -371,9 +371,9 @@ object EheFrame: TEheFrame
       MaxLength = 0
       ParentFont = False
       TabOrder = 8
-      OnExit = DBEdit45Exit
+      OnExit = SajahrExit
     end
-    object DBEdit46: TTextHintDBEdit
+    object dbeSatrauz: TTextHintDBEdit
       Left = 301
       Height = 40
       Top = 504
@@ -389,7 +389,7 @@ object EheFrame: TEheFrame
       ParentFont = False
       TabOrder = 18
     end
-    object DBComboBox1: TTextHintDBComboBox
+    object dbcVerbind: TTextHintDBComboBox
       Left = 711
       Height = 35
       Top = 57
@@ -408,7 +408,7 @@ object EheFrame: TEheFrame
         'andere Beziehung'
       )
       MaxLength = 0
-      OnExit = DBComboBox1Exit
+      OnExit = VerbindExit
       ParentFont = False
       TabOrder = 10
       TabStop = False
@@ -430,7 +430,7 @@ object EheFrame: TEheFrame
       ParentFont = False
       TabOrder = 12
     end
-    object DBEdit62: TTextHintDBEdit
+    object dbeSchmonat: TTextHintDBEdit
       Left = 368
       Height = 40
       Top = 596
@@ -446,7 +446,7 @@ object EheFrame: TEheFrame
       ParentFont = False
       TabOrder = 13
     end
-    object DBEdit63: TTextHintDBEdit
+    object dbeSchjahr: TTextHintDBEdit
       Left = 405
       Height = 40
       Top = 596
@@ -461,9 +461,9 @@ object EheFrame: TEheFrame
       MaxLength = 0
       ParentFont = False
       TabOrder = 14
-      OnExit = DBEdit63Exit
+      OnExit = SchjahrExit
     end
-    object ComboBox20: TComboBox
+    object cmbWert20: TComboBox
       Left = 478
       Height = 23
       Top = 329
@@ -474,12 +474,12 @@ object EheFrame: TEheFrame
       Font.Height = -16
       Font.Name = 'Arial'
       ItemHeight = 27
-      OnEnter = PlaceComboEnter
-      OnExit = ComboBox20Exit
+      OnEnter = OrtsfeldBetreten
+      OnExit = HeiratsortExit
       ParentFont = False
       TabOrder = 3
     end
-    object ComboBox21: TComboBox
+    object cmbWert21: TComboBox
       Left = 478
       Height = 23
       Top = 464
@@ -490,12 +490,12 @@ object EheFrame: TEheFrame
       Font.Height = -16
       Font.Name = 'Arial'
       ItemHeight = 27
-      OnEnter = PlaceComboEnter
-      OnExit = ComboBox20Exit
+      OnEnter = OrtsfeldBetreten
+      OnExit = StandesamtortExit
       ParentFont = False
       TabOrder = 9
     end
-    object ComboBox22: TComboBox
+    object cmbWert22: TComboBox
       Left = 478
       Height = 23
       Top = 596
@@ -506,12 +506,12 @@ object EheFrame: TEheFrame
       Font.Height = -16
       Font.Name = 'Arial'
       ItemHeight = 27
-      OnEnter = PlaceComboEnter
-      OnExit = ComboBox20Exit
+      OnEnter = OrtsfeldBetreten
+      OnExit = ScheidungsortExit
       ParentFont = False
       TabOrder = 15
     end
-    object ComboBox23: TComboBox
+    object cmbWert23: TComboBox
       Left = 301
       Height = 23
       Top = 408
@@ -522,13 +522,13 @@ object EheFrame: TEheFrame
       Font.Name = 'Arial'
       ItemHeight = 27
       MaxLength = 150
-      OnExit = ComboBox11Exit
+      OnExit = HeiratsquelleExit
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 5
     end
-    object ComboBox24: TComboBox
+    object cmbWert24: TComboBox
       Left = 301
       Height = 23
       Top = 543
@@ -539,13 +539,13 @@ object EheFrame: TEheFrame
       Font.Name = 'Arial'
       ItemHeight = 27
       MaxLength = 150
-      OnExit = ComboBox11Exit
+      OnExit = StandesamtsquelleExit
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 11
     end
-    object ComboBox25: TComboBox
+    object cmbWert25: TComboBox
       Left = 301
       Height = 23
       Top = 633
@@ -556,7 +556,7 @@ object EheFrame: TEheFrame
       Font.Name = 'Arial'
       ItemHeight = 27
       MaxLength = 150
-      OnExit = ComboBox11Exit
+      OnExit = ScheidungsquelleExit
       ParentFont = False
       Sorted = True
       Style = csSimple

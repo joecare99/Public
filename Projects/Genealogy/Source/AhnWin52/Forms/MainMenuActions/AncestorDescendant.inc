@@ -16,8 +16,8 @@ Strings/files/dialog text: 'Keine Daten verf�gbar.'; 'Keine Vorfahren gefunden
 procedure OpenConfiguredRelationshipChart(AForm: TForm1;
   AMode: TGrafikmodus);
 var
-  OptionsForm: TAHW52GrafikoptionenForm;
-  ChartForm: TAHW52VerwandtschaftsgrafikForm;
+  OptionsForm: TForm12;
+  ChartForm: TForm13;
   Sources: TAHW52ConfiguredGraphicSources;
   Options: TGrafikoptionen;
 begin
@@ -26,7 +26,7 @@ begin
     not AForm.FTenantSource.DataSet.Active then
     raise EInvalidOperation.Create('Kein aktiver Mandant ausgewählt.');
 
-  OptionsForm := TAHW52GrafikoptionenForm.Create(nil);
+  OptionsForm := TForm12.Create(nil);
   try
     OptionsForm.Konfigurieren(AMode);
     if OptionsForm.ShowModal <> mrOK then Exit;
@@ -38,7 +38,7 @@ begin
   Sources := TAHW52ConfiguredGraphicSources.Create(AForm.FTenantModule,
     AForm.FTenantSource);
   try
-    ChartForm := TAHW52VerwandtschaftsgrafikForm.CreateChart(AForm, Sources,
+    ChartForm := TForm13.CreateChart(AForm, Sources,
       Options);
     try
       ChartForm.ShowModal;

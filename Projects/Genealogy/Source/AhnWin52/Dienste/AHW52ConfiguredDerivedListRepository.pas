@@ -12,12 +12,12 @@ function CreateAHW52ConfiguredDerivedListRepository(
 
 implementation
 
-uses Classes, SysUtils, GenealogyDataModule, AHW52ChangeEvents;
+uses Classes, SysUtils, AHNDatenmodul, AHW52ChangeEvents;
 
 type
   TDerivedListObserver = class(TComponent)
   private
-    FModule: TGenealogyDataModule;
+    FModule: TDataModule2;
     FKind: TAHW52DerivedListKind;
     FOnChanged: TNotifyEvent;
     procedure ModuleChanged(Sender: TObject);
@@ -25,7 +25,7 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     destructor Destroy; override;
-    procedure Observe(AModule: TGenealogyDataModule);
+    procedure Observe(AModule: TDataModule2);
     property Kind: TAHW52DerivedListKind read FKind write FKind;
     property OnChanged: TNotifyEvent read FOnChanged write FOnChanged;
   end;
@@ -37,7 +37,7 @@ type
     FKind: TAHW52DerivedListKind;
     FObserver: TDerivedListObserver;
     FChanges: TAHW52ChangeEvents;
-    function ActiveModule: TGenealogyDataModule;
+    function ActiveModule: TDataModule2;
     procedure ModuleChanged(Sender: TObject);
   public
     constructor Create(const ASession: IConfiguredTenantSession;
@@ -57,7 +57,7 @@ begin
   if (Operation = opRemove) and (AComponent = FModule) then FModule := nil;
 end;
 
-procedure TDerivedListObserver.Observe(AModule: TGenealogyDataModule);
+procedure TDerivedListObserver.Observe(AModule: TDataModule2);
 begin
   if FModule = AModule then Exit;
   if FModule <> nil then
@@ -105,7 +105,7 @@ begin
   inherited Destroy;
 end;
 
-function TConfiguredDerivedListRepository.ActiveModule: TGenealogyDataModule;
+function TConfiguredDerivedListRepository.ActiveModule: TDataModule2;
 begin
   Result := FSession.ActiveModule;
   FObserver.Observe(Result);
@@ -118,7 +118,7 @@ end;
 
 function TConfiguredDerivedListRepository.ReadItems: TAHW52DerivedListItems;
 var
-  Module: TGenealogyDataModule;
+  Module: TDataModule2;
   Values: TStringList;
   I: Integer;
 begin
@@ -141,7 +141,7 @@ begin
 end;
 
 function TConfiguredDerivedListRepository.CanRename: Boolean;
-var Module: TGenealogyDataModule;
+var Module: TDataModule2;
 begin
   Module := ActiveModule;
   Result := (Module <> nil) and FSession.Capabilities.CanEdit and
@@ -150,7 +150,7 @@ end;
 
 procedure TConfiguredDerivedListRepository.RenameItem(const AOldValue,
   ANewValue: string);
-var Module: TGenealogyDataModule;
+var Module: TDataModule2;
 begin
   Module := ActiveModule;
   if Module = nil then

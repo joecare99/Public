@@ -13,7 +13,7 @@ function CreateAHW52ConfiguredFokoAssociationSource(
 
 implementation
 
-uses Classes, SysUtils, GenealogyDataModule;
+uses Classes, SysUtils, AHNDatenmodul;
 
 type
   TConfiguredFokoAssociationSource = class(TInterfacedObject,
@@ -35,7 +35,7 @@ end;
 
 procedure TConfiguredFokoAssociationSource.ReadAssociations(AValues: TStrings);
 var
-  Module: TGenealogyDataModule;
+  Module: TDataModule2;
 begin
   Module := FSession.ActiveModule;
   if Module = nil then

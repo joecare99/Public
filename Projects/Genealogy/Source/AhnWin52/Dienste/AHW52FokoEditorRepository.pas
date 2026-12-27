@@ -19,7 +19,7 @@ function CreateAHW52ConfiguredFokoEditorRepository(
 implementation
 
 uses
-  Classes, SysUtils, GenealogyDataModule;
+  Classes, SysUtils, AHNDatenmodul;
 
 type
   TConfiguredFokoEditorRepository = class(TInterfacedObject,
@@ -81,7 +81,7 @@ begin
   if (Directory = '') or not DirectoryExists(Directory) then
     raise EInvalidOperation.Create('Kein lesender Mandant verfügbar.');
   FileName := ResolveFokoFile(Directory);
-  Result := TGenealogyDataModule.OpenFokoReportData(FileName) as TBufDataset;
+  Result := TDataModule2.OpenFokoReportData(FileName) as TBufDataset;
   if not Result.Active or not Result.ReadOnly then
   begin
     Result.Free;

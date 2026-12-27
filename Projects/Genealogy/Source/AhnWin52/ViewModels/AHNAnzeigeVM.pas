@@ -11,7 +11,7 @@ unit AHNAnzeigeVM;
 interface
 
 uses
-  SysUtils, GenealogyDataModule;
+  SysUtils, AHNDatenmodul;
 
 type
   TAnzeigeVerbindungszeile = record

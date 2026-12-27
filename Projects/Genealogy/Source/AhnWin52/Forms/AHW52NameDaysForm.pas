@@ -27,7 +27,7 @@ type
 
 implementation
 
-uses SysUtils, Dialogs, AHW52NameDayPages, AHW52PrintPreviewForm,
+uses SysUtils, Dialogs, AHW52NameDayPages, AHNDruckvorschau,
   FpPdfReportWriter, AHW52ReportPrinter;
 
 {$R *.lfm}
@@ -82,14 +82,14 @@ end;
 
 procedure TAHW52NameDaysForm.btnDruckenClick(Sender: TObject);
 var
-  Preview: TAHW52PrintPreviewForm;
+  Preview: TDruckvorschauForm;
   Days: TAHW52NameDays;
 begin
   if FSource = nil then Exit;
   try
     Days := FSource.ReadNameDays;
     if Length(Days) = 0 then Exit;
-    Preview := TAHW52PrintPreviewForm.CreatePreview(Self,
+    Preview := TDruckvorschauForm.CreatePreview(Self,
       'Christliche Namenstage', CreateAHW52NameDayPages(Days),
       TFpPdfReportWriter.Create, CreateAHW52ReportPrinter);
     try

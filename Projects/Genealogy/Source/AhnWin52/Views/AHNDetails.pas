@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  GenealogyDataModuleAccess, GenealogyDataModule, AHW52FrameControlState,
+  GenealogyDataModuleAccess, AHNDatenmodul, AHW52FrameControlState,
   AHNTextHint, AHNCodeCombo;
 
 type
@@ -23,110 +23,98 @@ type
 
   TDetailsFrame = class(TFrame)
   published
-    Label35: TLabel;
-    Label41: TLabel;
-    Label63: TLabel;
-    Label29: TLabel;
-    Label30: TLabel;
-    Label31: TLabel;
-    Label32: TLabel;
-    Label52: TLabel;
-    Label33: TLabel;
-    Label34: TLabel;
-    Label39: TLabel;
-    Label40: TLabel;
-    Label42: TLabel;
-    Label43: TLabel;
-    Label60: TLabel;
-    Label59: TLabel;
-    Label58: TLabel;
-    Label57: TLabel;
-    Label50: TLabel;
-    Label44: TLabel;
-    Label45: TLabel;
-    Label46: TLabel;
-    Label47: TLabel;
-    Label49: TLabel;
-    Label48: TLabel;
-    Shape4: TShape;
-    Shape5: TShape;
-    DBText2: TDBText;
-    Label68: TLabel;
-    Label53: TLabel;
-    Label99: TLabel;
-    Edit32: TEdit;
-    DBEdit25: TTextHintDBEdit;
+    lblKindvon: TLabel;
+    lblNr: TLabel;
+    lblID: TLabel;
+    lblName: TLabel;
+    lblVornamen: TLabel;
+    lblBeruf: TLabel;
+    lblGeschlecht: TLabel;
+    lblLebtein: TLabel;
+    lblGeb: TLabel;
+    lblGet: TLabel;
+    lblTaufp: TLabel;
+    lblGest: TLabel;
+    lblTU: TLabel;
+    lblBest: TLabel;
+    lblWochentagBeerdigung: TLabel;
+    lblWochentagTod: TLabel;
+    lblWochentagTaufe: TLabel;
+    lblWochentagGeburt: TLabel;
+    lblAndereNamensschreibweisen: TLabel;
+    lblHeirat: TLabel;
+    lblKirchlich: TLabel;
+    lblTrauzeugen: TLabel;
+    lblStandesamt: TLabel;
+    lblTrauzeugen2: TLabel;
+    lblScheidTrenn: TLabel;
+    shpWert4: TShape;
+    shpWert5: TShape;
+    dbtNummer: TDBText;
+    lblBekenntnis: TLabel;
+    lblQuellen: TLabel;
+    lblRufname: TLabel;
+    edtWert32: TEdit;
+    dbeIDNR: TTextHintDBEdit;
     dbeBegtag: TDatumTagComboBox;
-    DBEdit56: TTextHintDBEdit;
-    DBEdit55: TTextHintDBEdit;
-    DBEdit60: TTextHintDBEdit;
-    DBEdit52: TTextHintDBEdit;
-    DBEdit51: TTextHintDBEdit;
+    dbeBegmonat: TTextHintDBEdit;
+    dbeBegjahr: TTextHintDBEdit;
+    dbeTodesurs: TTextHintDBEdit;
+    dbeStjahr: TTextHintDBEdit;
+    dbeStmonat: TTextHintDBEdit;
     dbeSttag: TDatumTagComboBox;
-    DBEdit59: TTextHintDBEdit;
+    dbeTaufpat: TTextHintDBEdit;
     dbeTauftag: TDatumTagComboBox;
-    DBEdit48: TTextHintDBEdit;
-    DBEdit47: TTextHintDBEdit;
-    DBEdit44: TTextHintDBEdit;
-    DBEdit43: TTextHintDBEdit;
+    dbeTaufmonat: TTextHintDBEdit;
+    dbeTaufjahr: TTextHintDBEdit;
+    dbeGebjahr: TTextHintDBEdit;
+    dbeGebmonat: TTextHintDBEdit;
     dbeGebtag: TDatumTagComboBox;
-    DBEdit26: TTextHintDBEdit;
+    dbeLebensort: TTextHintDBEdit;
     dbeGeschlecht: TGeschlechtComboBox;
     dbcReligion: TReligionComboBox;
-    DBCheckBox2: TDBCheckBox;
-    DBEdit31: TTextHintDBEdit;
-    Edit4: TEdit;
-    Edit30: TEdit;
-    Edit15: TEdit;
-    Panel1: TPanel;
-    Label64: TLabel;
-    ComboBox5: TComboBox;
-    DBEdit32: TTextHintDBEdit;
-    DBEdit33: TTextHintDBEdit;
-    ComboBox1: TComboBox;
-    ComboBox10: TDBComboBox;
-    ComboBox11: TComboBox;
-    ComboBox12: TComboBox;
-    ComboBox13: TComboBox;
-    ComboBox14: TComboBox;
-    ComboBox15: TComboBox;
-    ComboBox16: TDBComboBox;
-    ComboBox17: TDBComboBox;
-    ComboBox18: TDBComboBox;
-    ComboBox19: TDBComboBox;
-    DBEdit19: TTextHintDBEdit;
+    dbcLebt: TDBCheckBox;
+    dbeNamex: TTextHintDBEdit;
+    edtWert4: TEdit;
+    edtWert30: TEdit;
+    edtWert15: TEdit;
+    panWert1: TPanel;
+    lblArtderVerbindung: TLabel;
+    cmbWert5: TComboBox;
+    dbeBeruf: TTextHintDBEdit;
+    dbeVornamen: TTextHintDBEdit;
+    cmbWert1: TComboBox;
+    cmbWert10: TDBComboBox;
+    cmbWert11: TComboBox;
+    cmbWert12: TComboBox;
+    cmbWert13: TComboBox;
+    cmbWert14: TComboBox;
+    cmbWert15: TComboBox;
+    cmbWert16: TDBComboBox;
+    cmbWert17: TDBComboBox;
+    cmbWert18: TDBComboBox;
+    cmbWert19: TDBComboBox;
+    dbeRufname: TTextHintDBEdit;
     procedure TabSheet3Enter(Sender: TObject);
     procedure TabSheet3Exit(Sender: TObject);
-    procedure DBEdit55Exit(Sender: TObject);
-    procedure DBEdit52Exit(Sender: TObject);
-    procedure DBEdit47Exit(Sender: TObject);
-    procedure DBEdit44Exit(Sender: TObject);
-    procedure DBEdit40Exit(Sender: TObject);
+    procedure PersonenDatumJahrVerlassen(Sender: TObject);
+    procedure GeschlechtVerlassen(Sender: TObject);
     procedure DBComboBox7Exit(Sender: TObject);
-    procedure ComboBox5Change(Sender: TObject);
-    procedure ComboBox5Exit(Sender: TObject);
-    procedure DBEdit32Exit(Sender: TObject);
-    procedure DBEdit33Exit(Sender: TObject);
-    procedure ComboBox1Exit(Sender: TObject);
+    procedure VerbindungsartGeaendert(Sender: TObject);
+    procedure VerbindungsartVerlassen(Sender: TObject);
+    procedure BerufVerlassen(Sender: TObject);
+    procedure VornamenVerlassen(Sender: TObject);
+    procedure EheEntwurfsortVerlassen(Sender: TObject);
     procedure ComboBox1KeyPress(Sender: TObject; var Key: Char);
-    procedure ComboBox10Exit(Sender: TObject);
-    procedure ComboBox11Exit(Sender: TObject);
-    procedure ComboBox12Exit(Sender: TObject);
-    procedure ComboBox13Exit(Sender: TObject);
-    procedure ComboBox14Exit(Sender: TObject);
-    procedure ComboBox15Exit(Sender: TObject);
-    procedure ComboBox16Exit(Sender: TObject);
-    procedure ComboBox17Exit(Sender: TObject);
-    procedure ComboBox18Exit(Sender: TObject);
-    procedure ComboBox19Exit(Sender: TObject);
-    procedure DBEdit19Exit(Sender: TObject);
+    procedure NameOderOrtVerlassen(Sender: TObject);
+    procedure QuellenfeldVerlassen(Sender: TObject);
   private
     FReadOnlyDetails: TMemo;
     FReadOnlyControlState: TFrameControlState;
     FDetailsLink: TPersonDetailsDataLink;
     FPersonSource: TDataSource;
     FPersonLink: TPersonDetailsDataLink;
-    FParentModule: TGenealogyDataModule;
+    FParentModule: TDataModule2;
     FGenealogyDataModule: IGenealogyDataModule;
     FParentStatus: TLabel;
     FEditNameButton: TButton;
@@ -152,7 +140,7 @@ type
       const ADataModule: IGenealogyDataModule);
     procedure BindePersonenDaten(ADataSet: TDataSet);
     procedure BindReadOnlySelection(ASource: TDataSource);
-    procedure BindParentNavigation(AModule: TGenealogyDataModule);
+    procedure BindParentNavigation(AModule: TDataModule2);
     procedure SetEditNameAction(AAction: TNotifyEvent);
   end;
 
@@ -313,13 +301,13 @@ begin
         TDBCheckBox(Components[I]).DataSource := FPersonSource
       else if Components[I] is TDBText then
         TDBText(Components[I]).DataSource := FPersonSource;
-    ComboBox1.Enabled := False;
-    ComboBox5.Enabled := False;
-    ComboBox11.Enabled := False;
-    ComboBox12.Enabled := False;
-    ComboBox13.Enabled := False;
-    ComboBox14.Enabled := False;
-    ComboBox15.Enabled := False;
+    cmbWert1.Enabled := False;
+    cmbWert5.Enabled := False;
+    cmbWert11.Enabled := False;
+    cmbWert12.Enabled := False;
+    cmbWert13.Enabled := False;
+    cmbWert14.Enabled := False;
+    cmbWert15.Enabled := False;
   end;
   FPersonSource.DataSet := ADataSet;
   for I := 0 to ComponentCount - 1 do
@@ -400,124 +388,124 @@ begin
   end;
   FVisualControls := nil;
 
-  AddControl(Label41);
-  AddControl(Label63);
-  AddControl(Label29);
-  AddControl(Label30);
-  AddControl(Label31);
-  AddControl(Label32);
-  AddControl(Label52);
-  AddControl(Label33);
-  AddControl(Label34);
-  AddControl(Label39);
-  AddControl(Label40);
-  AddControl(Label42);
-  AddControl(Label43);
-  AddControl(Label60);
-  AddControl(Label59);
-  AddControl(Label58);
-  AddControl(Label57);
-  AddControl(Label50);
-  AddControl(Shape4);
-  Shape4.Height := 2;
-  AddControl(Shape5);
-  AddControl(Label68);
-  AddControl(Label53);
-  AddControl(Label99);
-  AddControl(DBText2);
+  AddControl(lblNr);
+  AddControl(lblID);
+  AddControl(lblName);
+  AddControl(lblVornamen);
+  AddControl(lblBeruf);
+  AddControl(lblGeschlecht);
+  AddControl(lblLebtein);
+  AddControl(lblGeb);
+  AddControl(lblGet);
+  AddControl(lblTaufp);
+  AddControl(lblGest);
+  AddControl(lblTU);
+  AddControl(lblBest);
+  AddControl(lblWochentagBeerdigung);
+  AddControl(lblWochentagTod);
+  AddControl(lblWochentagTaufe);
+  AddControl(lblWochentagGeburt);
+  AddControl(lblAndereNamensschreibweisen);
+  AddControl(shpWert4);
+  shpWert4.Height := 2;
+  AddControl(shpWert5);
+  AddControl(lblBekenntnis);
+  AddControl(lblQuellen);
+  AddControl(lblRufname);
+  AddControl(dbtNummer);
 
-  AddEdit(DBEdit25);
+  AddEdit(dbeIDNR);
   AddCodeCombo(dbeBegtag);
-  AddEdit(DBEdit56);
-  AddEdit(DBEdit55);
-  AddEdit(DBEdit60);
-  AddEdit(DBEdit52);
-  AddEdit(DBEdit51);
+  AddEdit(dbeBegmonat);
+  AddEdit(dbeBegjahr);
+  AddEdit(dbeTodesurs);
+  AddEdit(dbeStjahr);
+  AddEdit(dbeStmonat);
   AddCodeCombo(dbeSttag);
-  AddEdit(DBEdit59);
+  AddEdit(dbeTaufpat);
   AddCodeCombo(dbeTauftag);
-  AddEdit(DBEdit48);
-  AddEdit(DBEdit47);
-  AddEdit(DBEdit44);
-  AddEdit(DBEdit43);
+  AddEdit(dbeTaufmonat);
+  AddEdit(dbeTaufjahr);
+  AddEdit(dbeGebjahr);
+  AddEdit(dbeGebmonat);
   AddCodeCombo(dbeGebtag);
-  AddEdit(DBEdit26);
+  AddEdit(dbeLebensort);
   AddCodeCombo(dbeGeschlecht);
-  AddEdit(DBEdit32);
-  AddEdit(DBEdit33);
-  AddEdit(DBEdit31);
-  AddEdit(DBEdit19);
+  AddEdit(dbeBeruf);
+  AddEdit(dbeVornamen);
+  AddEdit(dbeNamex);
+  AddEdit(dbeRufname);
 
   AddCodeCombo(dbcReligion);
-  AddControl(DBCheckBox2);
-  DBCheckBox2.ReadOnly := True;
-  DBCheckBox2.TabStop := False;
+  AddControl(dbcLebt);
+  dbcLebt.ReadOnly := True;
+  dbcLebt.TabStop := False;
 
-  AddCombo(ComboBox11, False);
-  AddCombo(ComboBox12, False);
-  AddCombo(ComboBox13, False);
-  AddCombo(ComboBox14, False);
-  AddCombo(ComboBox15, False);
-  ComboBox11.Height := DBEdit32.Height;
-  ComboBox12.Height := DBEdit32.Height;
-  ComboBox13.Height := DBEdit32.Height;
-  ComboBox14.Height := DBEdit32.Height;
-  ComboBox15.Height := DBEdit32.Height;
-  AddControl(ComboBox16);
-  ComboBox16.Style := csDropDown;
-  ComboBox16.ReadOnly := True;
-  ComboBox16.TabStop := False;
-  AddControl(ComboBox17);
-  ComboBox17.Style := csDropDown;
-  ComboBox17.ReadOnly := True;
-  ComboBox17.TabStop := False;
-  AddControl(ComboBox18);
-  ComboBox18.Style := csDropDown;
-  ComboBox18.ReadOnly := True;
-  ComboBox18.TabStop := False;
-  AddControl(ComboBox19);
-  ComboBox19.Style := csDropDown;
-  ComboBox19.ReadOnly := True;
-  ComboBox19.TabStop := False;
-  ComboBox16.Height := DBEdit32.Height;
-  ComboBox17.Height := DBEdit32.Height;
-  ComboBox18.Height := DBEdit32.Height;
-  ComboBox19.Height := DBEdit32.Height;
+  AddCombo(cmbWert11, False);
+  AddCombo(cmbWert12, False);
+  AddCombo(cmbWert13, False);
+  AddCombo(cmbWert14, False);
+  AddCombo(cmbWert15, False);
+  cmbWert11.Height := dbeBeruf.Height;
+  cmbWert12.Height := dbeBeruf.Height;
+  cmbWert13.Height := dbeBeruf.Height;
+  cmbWert14.Height := dbeBeruf.Height;
+  cmbWert15.Height := dbeBeruf.Height;
+  AddControl(cmbWert16);
+  cmbWert16.Style := csDropDown;
+  cmbWert16.ReadOnly := True;
+  cmbWert16.TabStop := False;
+  AddControl(cmbWert17);
+  cmbWert17.Style := csDropDown;
+  cmbWert17.ReadOnly := True;
+  cmbWert17.TabStop := False;
+  AddControl(cmbWert18);
+  cmbWert18.Style := csDropDown;
+  cmbWert18.ReadOnly := True;
+  cmbWert18.TabStop := False;
+  AddControl(cmbWert19);
+  cmbWert19.Style := csDropDown;
+  cmbWert19.ReadOnly := True;
+  cmbWert19.TabStop := False;
+  cmbWert16.Height := dbeBeruf.Height;
+  cmbWert17.Height := dbeBeruf.Height;
+  cmbWert18.Height := dbeBeruf.Height;
+  cmbWert19.Height := dbeBeruf.Height;
 
   FNameEdit := TTextHintEdit.Create(Self);
   FNameEdit.Name := 'ReadOnlyNameEdit';
   FNameEdit.Parent := Self;
-  FNameEdit.Font.Assign(DBEdit33.Font);
+  FNameEdit.Font.Assign(dbeVornamen.Font);
   FNameEdit.TextHint := 'Name eingeben';
   FNameEdit.ReadOnly := True;
   FNameEdit.TabStop := False;
-  FNameEdit.SetBounds(ComboBox10.Left, ComboBox10.Top, ComboBox10.Width,
-    DBEdit33.Height);
+  FNameEdit.SetBounds(cmbWert10.Left, cmbWert10.Top, cmbWert10.Width,
+    dbeVornamen.Height);
   AddControl(FNameEdit);
 
   FTitleLabel := TLabel.Create(Self);
   FTitleLabel.Name := 'ReadOnlyTitleLabel';
   FTitleLabel.Parent := Self;
-  FTitleLabel.Font.Assign(Label31.Font);
+  FTitleLabel.Font.Assign(lblBeruf.Font);
   FTitleLabel.Caption := 'Titel';
   FTitleLabel.AutoSize := False;
   FTitleLabel.Transparent := True;
-  FTitleLabel.SetBounds(DBEdit32.Left + DBEdit32.Width + 8,
-    DBEdit32.Top + 4, 60, Label31.Height);
+  FTitleLabel.SetBounds(dbeBeruf.Left + dbeBeruf.Width + 8,
+    dbeBeruf.Top + 4, 60, lblBeruf.Height);
   AddControl(FTitleLabel);
 
   FTitleEdit := TTextHintEdit.Create(Self);
   FTitleEdit.Name := 'ReadOnlyTitleEdit';
   FTitleEdit.Parent := Self;
-  FTitleEdit.Font.Assign(DBEdit32.Font);
+  FTitleEdit.Font.Assign(dbeBeruf.Font);
   FTitleEdit.Hint := 'Mehrere Titel mit Semikolon trennen; Semikolon im Titel als \; eingeben';
   FTitleEdit.ShowHint := True;
   FTitleEdit.TextHint := 'Titel eingeben';
   FTitleEdit.ReadOnly := True;
   FTitleEdit.TabStop := False;
   FTitleEdit.SetBounds(FTitleLabel.Left + FTitleLabel.Width + 8,
-    DBEdit32.Top, DBEdit19.Left + DBEdit19.Width -
-    (FTitleLabel.Left + FTitleLabel.Width + 8), DBEdit32.Height);
+    dbeBeruf.Top, dbeRufname.Left + dbeRufname.Width -
+    (FTitleLabel.Left + FTitleLabel.Width + 8), dbeBeruf.Height);
   AddControl(FTitleEdit);
 end;
 
@@ -536,56 +524,56 @@ begin
   if not FVisualsReady then Exit;
   if (ASource <> nil) and DetailHasField(ASource.DataSet, 'Nummer') then
   begin
-    DBText2.DataField := 'Nummer';
-    DBText2.DataSource := ASource;
+    dbtNummer.DataField := 'Nummer';
+    dbtNummer.DataSource := ASource;
   end
   else
   begin
-    DBText2.DataSource := nil;
-    DBText2.Caption := '';
+    dbtNummer.DataSource := nil;
+    dbtNummer.Caption := '';
   end;
 
-  BindDetailDBEdit(DBEdit25, ASource, 'IDNR');
+  BindDetailDBEdit(dbeIDNR, ASource, 'IDNR');
   BindDetailDBCombo(dbeBegtag, ASource, 'Begtag');
-  BindDetailDBEdit(DBEdit56, ASource, 'Begmonat');
-  BindDetailDBEdit(DBEdit55, ASource, 'Begjahr');
-  BindDetailDBEdit(DBEdit60, ASource, 'Todesurs');
-  BindDetailDBEdit(DBEdit52, ASource, 'Stjahr');
-  BindDetailDBEdit(DBEdit51, ASource, 'Stmonat');
+  BindDetailDBEdit(dbeBegmonat, ASource, 'Begmonat');
+  BindDetailDBEdit(dbeBegjahr, ASource, 'Begjahr');
+  BindDetailDBEdit(dbeTodesurs, ASource, 'Todesurs');
+  BindDetailDBEdit(dbeStjahr, ASource, 'Stjahr');
+  BindDetailDBEdit(dbeStmonat, ASource, 'Stmonat');
   BindDetailDBCombo(dbeSttag, ASource, 'Sttag');
-  BindDetailDBEdit(DBEdit59, ASource, 'Taufpat');
+  BindDetailDBEdit(dbeTaufpat, ASource, 'Taufpat');
   BindDetailDBCombo(dbeTauftag, ASource, 'Tauftag');
-  BindDetailDBEdit(DBEdit48, ASource, 'Taufmonat');
-  BindDetailDBEdit(DBEdit47, ASource, 'Taufjahr');
-  BindDetailDBEdit(DBEdit44, ASource, 'Gebjahr');
-  BindDetailDBEdit(DBEdit43, ASource, 'Gebmonat');
+  BindDetailDBEdit(dbeTaufmonat, ASource, 'Taufmonat');
+  BindDetailDBEdit(dbeTaufjahr, ASource, 'Taufjahr');
+  BindDetailDBEdit(dbeGebjahr, ASource, 'Gebjahr');
+  BindDetailDBEdit(dbeGebmonat, ASource, 'Gebmonat');
   BindDetailDBCombo(dbeGebtag, ASource, 'Gebtag');
-  BindDetailDBEdit(DBEdit26, ASource, 'Lebensort');
+  BindDetailDBEdit(dbeLebensort, ASource, 'Lebensort');
   BindDetailDBCombo(dbeGeschlecht, ASource, 'Geschlecht');
-  BindDetailDBEdit(DBEdit32, ASource, 'Beruf');
-  BindDetailDBEdit(DBEdit33, ASource, 'Vornamen');
-  BindDetailDBEdit(DBEdit31, ASource, 'Namex');
-  BindDetailDBEdit(DBEdit19, ASource, 'Rufname');
+  BindDetailDBEdit(dbeBeruf, ASource, 'Beruf');
+  BindDetailDBEdit(dbeVornamen, ASource, 'Vornamen');
+  BindDetailDBEdit(dbeNamex, ASource, 'Namex');
+  BindDetailDBEdit(dbeRufname, ASource, 'Rufname');
 
   BindDetailDBCombo(dbcReligion, ASource, 'Religion');
-  BindDetailDBCombo(ComboBox16, ASource, 'Gebort');
-  BindDetailDBCombo(ComboBox17, ASource, 'Taufort');
-  BindDetailDBCombo(ComboBox18, ASource, 'Stort');
-  BindDetailDBCombo(ComboBox19, ASource, 'Begort');
-  ComboBox16.Height := DBEdit32.Height;
-  ComboBox17.Height := DBEdit32.Height;
-  ComboBox18.Height := DBEdit32.Height;
-  ComboBox19.Height := DBEdit32.Height;
+  BindDetailDBCombo(cmbWert16, ASource, 'Gebort');
+  BindDetailDBCombo(cmbWert17, ASource, 'Taufort');
+  BindDetailDBCombo(cmbWert18, ASource, 'Stort');
+  BindDetailDBCombo(cmbWert19, ASource, 'Begort');
+  cmbWert16.Height := dbeBeruf.Height;
+  cmbWert17.Height := dbeBeruf.Height;
+  cmbWert18.Height := dbeBeruf.Height;
+  cmbWert19.Height := dbeBeruf.Height;
 
   if (ASource <> nil) and DetailHasField(ASource.DataSet, 'Lebt') then
   begin
-    DBCheckBox2.DataField := 'Lebt';
-    DBCheckBox2.DataSource := ASource;
+    dbcLebt.DataField := 'Lebt';
+    dbcLebt.DataSource := ASource;
   end
   else
   begin
-    DBCheckBox2.DataSource := nil;
-    DBCheckBox2.Checked := False;
+    dbcLebt.DataSource := nil;
+    dbcLebt.Checked := False;
   end;
 end;
 
@@ -602,15 +590,15 @@ begin
     FNameEdit.Text := DetailFieldText(Data, 'Name');
   if FTitleEdit <> nil then
     FTitleEdit.Text := DetailFieldText(Data, 'Kommentar');
-  if ComboBox11 <> nil then ComboBox11.Text := DetailFieldText(Data, 'Quelle');
-  if ComboBox12 <> nil then ComboBox12.Text := DetailFieldText(Data, 'Quellg');
-  if ComboBox13 <> nil then ComboBox13.Text := DetailFieldText(Data, 'Quellt');
-  if ComboBox14 <> nil then ComboBox14.Text := DetailFieldText(Data, 'Quelles');
-  if ComboBox15 <> nil then ComboBox15.Text := DetailFieldText(Data, 'Quelleb');
-  if (DBCheckBox2 <> nil) and (DBCheckBox2.DataSource = nil) then
+  if cmbWert11 <> nil then cmbWert11.Text := DetailFieldText(Data, 'Quelle');
+  if cmbWert12 <> nil then cmbWert12.Text := DetailFieldText(Data, 'Quellg');
+  if cmbWert13 <> nil then cmbWert13.Text := DetailFieldText(Data, 'Quellt');
+  if cmbWert14 <> nil then cmbWert14.Text := DetailFieldText(Data, 'Quelles');
+  if cmbWert15 <> nil then cmbWert15.Text := DetailFieldText(Data, 'Quelleb');
+  if (dbcLebt <> nil) and (dbcLebt.DataSource = nil) then
   begin
     Value := Trim(DetailFieldText(Data, 'Lebt'));
-    DBCheckBox2.Checked := SameText(Value, 'j') or (Value = '1') or
+    dbcLebt.Checked := SameText(Value, 'j') or (Value = '1') or
       SameText(Value, 'true');
   end;
 end;
@@ -655,7 +643,7 @@ begin
   UpdateReadOnlyDetails(Self);
 end;
 
-procedure TDetailsFrame.BindParentNavigation(AModule: TGenealogyDataModule);
+procedure TDetailsFrame.BindParentNavigation(AModule: TDataModule2);
 var
   Panel: TPanel;
   FatherButton, MotherButton: TButton;
@@ -901,23 +889,11 @@ procedure TDetailsFrame.TabSheet3Exit(Sender: TObject);
 begin
 end;
 
-procedure TDetailsFrame.DBEdit55Exit(Sender: TObject);
+procedure TDetailsFrame.PersonenDatumJahrVerlassen(Sender: TObject);
 begin
 end;
 
-procedure TDetailsFrame.DBEdit52Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.DBEdit47Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.DBEdit44Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.DBEdit40Exit(Sender: TObject);
+procedure TDetailsFrame.GeschlechtVerlassen(Sender: TObject);
 begin
 end;
 
@@ -931,7 +907,7 @@ begin
   FGenealogyDataModule.PersonenReligion.AsString := dbcReligion.Text;
 end;
 
-procedure TDetailsFrame.ComboBox5Change(Sender: TObject);
+procedure TDetailsFrame.VerbindungsartGeaendert(Sender: TObject);
 var
   parentForm: TCustomForm;
 begin
@@ -939,27 +915,27 @@ begin
   if parentForm = nil then
     raise EInvalidOperation.Create(
       'The details frame must belong to a form before changing focus.');
-  parentForm.ActiveControl := Edit4;
+  parentForm.ActiveControl := edtWert4;
 end;
 
-procedure TDetailsFrame.ComboBox5Exit(Sender: TObject);
+procedure TDetailsFrame.VerbindungsartVerlassen(Sender: TObject);
 begin
-  if Pos('heschl', ComboBox5.Text) > 0 then
-    ComboBox5.Text := 'Eheschliessung';
+  if Pos('heschl', cmbWert5.Text) > 0 then
+    cmbWert5.Text := 'Eheschliessung';
 
-  if Pos('dere Bez', ComboBox5.Text) > 0 then
-    ComboBox5.Text := 'andere Beziehung';
+  if Pos('dere Bez', cmbWert5.Text) > 0 then
+    cmbWert5.Text := 'andere Beziehung';
 end;
 
-procedure TDetailsFrame.DBEdit32Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.DBEdit33Exit(Sender: TObject);
+procedure TDetailsFrame.BerufVerlassen(Sender: TObject);
 begin
 end;
 
-procedure TDetailsFrame.ComboBox1Exit(Sender: TObject);
+procedure TDetailsFrame.VornamenVerlassen(Sender: TObject);
+begin
+end;
+
+procedure TDetailsFrame.EheEntwurfsortVerlassen(Sender: TObject);
 begin
 end;
 
@@ -968,47 +944,11 @@ procedure TDetailsFrame.ComboBox1KeyPress(Sender: TObject;
 begin
 end;
 
-procedure TDetailsFrame.ComboBox10Exit(Sender: TObject);
+procedure TDetailsFrame.NameOderOrtVerlassen(Sender: TObject);
 begin
 end;
 
-procedure TDetailsFrame.ComboBox11Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.ComboBox12Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.ComboBox13Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.ComboBox14Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.ComboBox15Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.ComboBox16Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.ComboBox17Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.ComboBox18Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.ComboBox19Exit(Sender: TObject);
-begin
-end;
-
-procedure TDetailsFrame.DBEdit19Exit(Sender: TObject);
+procedure TDetailsFrame.QuellenfeldVerlassen(Sender: TObject);
 begin
 end;
 

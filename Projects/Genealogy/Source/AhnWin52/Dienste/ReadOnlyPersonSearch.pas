@@ -6,7 +6,7 @@ unit ReadOnlyPersonSearch;
 interface
 
 uses
-  SysUtils, Generics.Collections, IndexedLookupContract, GenealogyDataModule,
+  SysUtils, Generics.Collections, IndexedLookupContract, AHNDatenmodul,
   ReadOnlyPersonAddress;
 
 type
@@ -87,7 +87,7 @@ type
   end;
 
 procedure ReadSearchSnapshotFromDataModule(
-  DataModule: TGenealogyDataModule; out People: TSearchPeople;
+  DataModule: TDataModule2; out People: TSearchPeople;
   out PartnershipsAvailable, SourceMetadataAvailable: Boolean);
 
 implementation
@@ -295,7 +295,7 @@ begin
 end;
 
 procedure ReadSearchSnapshotFromDataModule(
-  DataModule: TGenealogyDataModule; out People: TSearchPeople;
+  DataModule: TDataModule2; out People: TSearchPeople;
   out PartnershipsAvailable, SourceMetadataAvailable: Boolean);
 type
   TSourceRecord = record

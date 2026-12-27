@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DB,
-  GenealogyDataModule, AHW52PictureGalleryContracts,
+  AHNDatenmodul, AHW52PictureGalleryContracts,
   AHW52PicturesViewModel;
 
 type
@@ -58,7 +58,7 @@ type
   private
     FReadOnlyStatus: TLabel;
     FPicturesLink: TAHW52PicturesDataLink;
-    FPicturesModule: TGenealogyDataModule;
+    FPicturesModule: TDataModule2;
     FPicturesViewModel: IAHW52PicturesViewModel;
     procedure UpdatePersonPictures(Sender: TObject);
     procedure ClearPictureSlots;
@@ -71,7 +71,7 @@ type
     procedure SetPicturesViewModel(
       const AViewModel: IAHW52PicturesViewModel);
     procedure BindReadOnlySelection(ASource: TDataSource;
-      AModule: TGenealogyDataModule);
+      AModule: TDataModule2);
     procedure DisplayPersonPictures(APersonNumber: LongInt;
       const ASurname, AGivenNames: string);
     procedure EnableReadOnlyPlaceholder;
@@ -126,7 +126,7 @@ begin
 end;
 
 procedure TBilderGalerieFrame.BindReadOnlySelection(ASource: TDataSource;
-  AModule: TGenealogyDataModule);
+  AModule: TDataModule2);
 begin
   if (ASource <> nil) and
     ((AModule = nil) or not AModule.IsConfiguredPersonSelection(ASource)) then

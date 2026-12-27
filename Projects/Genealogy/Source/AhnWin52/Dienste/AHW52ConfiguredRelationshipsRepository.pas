@@ -6,10 +6,10 @@ unit AHW52ConfiguredRelationshipsRepository;
 interface
 
 uses
-  DB, AHW52RelationshipsViewModel, GenealogyDataModule;
+  DB, AHW52RelationshipsViewModel, AHNDatenmodul;
 
 function CreateAHW52ConfiguredRelationshipsViewModel(
-  ADataSource: TDataSource; ADataModule: TGenealogyDataModule;
+  ADataSource: TDataSource; ADataModule: TDataModule2;
   out APartnershipDataSource: TDataSource):
   IAHW52RelationshipsViewModel;
 
@@ -43,7 +43,7 @@ type
     IAHW52RelationshipsRepository, IAHW52RelationshipSuggestions)
   private
     FDataSource: TDataSource;
-    FDataModule: TGenealogyDataModule;
+    FDataModule: TDataModule2;
     FPartnershipTable: TSQLTable;
     FPartnershipBuffer: TBufDataset;
     FPartnershipDataSource: TDataSource;
@@ -55,7 +55,7 @@ type
     procedure SaveBuffer(Sender: TDataSet);
   public
     constructor Create(ADataSource: TDataSource;
-      ADataModule: TGenealogyDataModule);
+      ADataModule: TDataModule2);
     destructor Destroy; override;
     function ReadPartnerships(out ARows: TAHW52RelationshipRows):
       TAHW52RelationshipsStatus;
@@ -90,7 +90,7 @@ begin
 end;
 
 constructor TAHW52ConfiguredRelationshipsRepository.Create(
-  ADataSource: TDataSource; ADataModule: TGenealogyDataModule);
+  ADataSource: TDataSource; ADataModule: TDataModule2);
 begin
   inherited Create;
   if ADataSource = nil then
@@ -370,7 +370,7 @@ begin
 end;
 
 function CreateAHW52ConfiguredRelationshipsViewModel(
-  ADataSource: TDataSource; ADataModule: TGenealogyDataModule;
+  ADataSource: TDataSource; ADataModule: TDataModule2;
   out APartnershipDataSource: TDataSource):
   IAHW52RelationshipsViewModel;
 var

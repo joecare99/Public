@@ -12,7 +12,7 @@ object DetailsFrame: TDetailsFrame
   Font.Name = 'Arial'
   Font.Style = [fsBold]
   ParentFont = False
-    object Label35: TLabel
+    object lblKindvon: TLabel
       Left = 8
       Height = 29
       Top = 16
@@ -28,7 +28,7 @@ object DetailsFrame: TDetailsFrame
       Transparent = False
       Visible = False
     end
-    object Label41: TLabel
+    object lblNr: TLabel
       Left = 916
       Height = 27
       Top = 3
@@ -40,7 +40,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label63: TLabel
+    object lblID: TLabel
       Left = 917
       Height = 27
       Top = 29
@@ -52,7 +52,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label29: TLabel
+    object lblName: TLabel
       Left = 8
       Height = 27
       Top = 87
@@ -64,7 +64,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label30: TLabel
+    object lblVornamen: TLabel
       Left = 5
       Height = 27
       Top = 123
@@ -76,7 +76,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label31: TLabel
+    object lblBeruf: TLabel
       Left = 8
       Height = 27
       Top = 160
@@ -88,7 +88,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label32: TLabel
+    object lblGeschlecht: TLabel
       Left = 7
       Height = 27
       Top = 232
@@ -100,7 +100,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label52: TLabel
+    object lblLebtein: TLabel
       Left = 7
       Height = 27
       Top = 195
@@ -112,7 +112,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label33: TLabel
+    object lblGeb: TLabel
       Left = 8
       Height = 27
       Top = 272
@@ -124,7 +124,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label34: TLabel
+    object lblGet: TLabel
       Left = 8
       Height = 27
       Top = 309
@@ -136,7 +136,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label39: TLabel
+    object lblTaufp: TLabel
       Left = 8
       Height = 27
       Top = 345
@@ -148,7 +148,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label40: TLabel
+    object lblGest: TLabel
       Left = 8
       Height = 27
       Top = 385
@@ -160,7 +160,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label42: TLabel
+    object lblTU: TLabel
       Left = 8
       Height = 27
       Top = 421
@@ -172,7 +172,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label43: TLabel
+    object lblBest: TLabel
       Left = 8
       Height = 27
       Top = 459
@@ -184,7 +184,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label60: TLabel
+    object lblWochentagBeerdigung: TLabel
       Left = 520
       Height = 31
       Top = 459
@@ -196,7 +196,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label59: TLabel
+    object lblWochentagTod: TLabel
       Left = 520
       Height = 31
       Top = 385
@@ -208,7 +208,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label58: TLabel
+    object lblWochentagTaufe: TLabel
       Left = 520
       Height = 31
       Top = 308
@@ -220,7 +220,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label57: TLabel
+    object lblWochentagGeburt: TLabel
       Left = 520
       Height = 31
       Top = 269
@@ -232,7 +232,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label50: TLabel
+    object lblAndereNamensschreibweisen: TLabel
       Left = 552
       Height = 27
       Top = 60
@@ -244,7 +244,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label44: TLabel
+    object lblHeirat: TLabel
       Left = 8
       Height = 27
       Top = 511
@@ -257,7 +257,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       Visible = False
     end
-    object Label45: TLabel
+    object lblKirchlich: TLabel
       Left = 61
       Height = 27
       Top = 511
@@ -270,7 +270,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       Visible = False
     end
-    object Label46: TLabel
+    object lblTrauzeugen: TLabel
       Left = 36
       Height = 27
       Top = 544
@@ -283,7 +283,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       Visible = False
     end
-    object Label47: TLabel
+    object lblStandesamt: TLabel
       Left = 8
       Height = 27
       Top = 584
@@ -296,7 +296,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       Visible = False
     end
-    object Label49: TLabel
+    object lblTrauzeugen2: TLabel
       Left = 36
       Height = 27
       Top = 619
@@ -309,7 +309,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       Visible = False
     end
-    object Label48: TLabel
+    object lblScheidTrenn: TLabel
       Left = 8
       Height = 27
       Top = 652
@@ -322,19 +322,19 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       Visible = False
     end
-    object Shape4: TShape
+    object shpWert4: TShape
       Left = 0
       Height = 0
       Top = 497
       Width = 1044
     end
-    object Shape5: TShape
+    object shpWert5: TShape
       Left = 0
       Height = 1
       Top = 60
       Width = 1044
     end
-    object DBText2: TDBText
+    object dbtNummer: TDBText
       Left = 953
       Height = 29
       Top = 0
@@ -351,7 +351,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       Transparent = False
     end
-    object Label68: TLabel
+    object lblBekenntnis: TLabel
       Left = 156
       Height = 27
       Top = 232
@@ -363,7 +363,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label53: TLabel
+    object lblQuellen: TLabel
       Left = 469
       Height = 27
       Top = 235
@@ -375,7 +375,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Label99: TLabel
+    object lblRufname: TLabel
       Left = 552
       Height = 27
       Top = 123
@@ -387,7 +387,7 @@ object DetailsFrame: TDetailsFrame
       ParentColor = False
       ParentFont = False
     end
-    object Edit32: TEdit
+    object edtWert32: TEdit
       Left = 783
       Height = 32
       Top = 615
@@ -401,7 +401,7 @@ object DetailsFrame: TDetailsFrame
       TabOrder = 32
       Visible = False
     end
-    object DBEdit25: TTextHintDBEdit
+    object dbeIDNR: TTextHintDBEdit
       Left = 953
       Height = 31
       Top = 27
@@ -436,7 +436,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 27
     end
-    object DBEdit56: TTextHintDBEdit
+    object dbeBegmonat: TTextHintDBEdit
       Left = 121
       Height = 32
       Top = 455
@@ -452,7 +452,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 28
     end
-    object DBEdit55: TTextHintDBEdit
+    object dbeBegjahr: TTextHintDBEdit
       Left = 153
       Height = 32
       Top = 455
@@ -467,9 +467,9 @@ object DetailsFrame: TDetailsFrame
       MaxLength = 0
       ParentFont = False
       TabOrder = 29
-      OnExit = DBEdit55Exit
+      OnExit = PersonenDatumJahrVerlassen
     end
-    object DBEdit60: TTextHintDBEdit
+    object dbeTodesurs: TTextHintDBEdit
       Left = 60
       Height = 32
       Top = 419
@@ -485,7 +485,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 26
     end
-    object DBEdit52: TTextHintDBEdit
+    object dbeStjahr: TTextHintDBEdit
       Left = 153
       Height = 32
       Top = 381
@@ -500,9 +500,9 @@ object DetailsFrame: TDetailsFrame
       MaxLength = 0
       ParentFont = False
       TabOrder = 23
-      OnExit = DBEdit52Exit
+      OnExit = PersonenDatumJahrVerlassen
     end
-    object DBEdit51: TTextHintDBEdit
+    object dbeStmonat: TTextHintDBEdit
       Left = 121
       Height = 32
       Top = 381
@@ -535,7 +535,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 21
     end
-    object DBEdit59: TTextHintDBEdit
+    object dbeTaufpat: TTextHintDBEdit
       Left = 60
       Height = 32
       Top = 344
@@ -568,7 +568,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 15
     end
-    object DBEdit48: TTextHintDBEdit
+    object dbeTaufmonat: TTextHintDBEdit
       Left = 121
       Height = 32
       Top = 307
@@ -584,7 +584,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 16
     end
-    object DBEdit47: TTextHintDBEdit
+    object dbeTaufjahr: TTextHintDBEdit
       Left = 153
       Height = 32
       Top = 307
@@ -599,9 +599,9 @@ object DetailsFrame: TDetailsFrame
       MaxLength = 0
       ParentFont = False
       TabOrder = 17
-      OnExit = DBEdit47Exit
+      OnExit = PersonenDatumJahrVerlassen
     end
-    object DBEdit44: TTextHintDBEdit
+    object dbeGebjahr: TTextHintDBEdit
       Left = 153
       Height = 32
       Top = 268
@@ -616,9 +616,9 @@ object DetailsFrame: TDetailsFrame
       MaxLength = 0
       ParentFont = False
       TabOrder = 12
-      OnExit = DBEdit44Exit
+      OnExit = PersonenDatumJahrVerlassen
     end
-    object DBEdit43: TTextHintDBEdit
+    object dbeGebmonat: TTextHintDBEdit
       Left = 121
       Height = 32
       Top = 268
@@ -651,7 +651,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 10
     end
-    object DBEdit26: TTextHintDBEdit
+    object dbeLebensort: TTextHintDBEdit
       Left = 93
       Height = 32
       Top = 193
@@ -682,7 +682,7 @@ object DetailsFrame: TDetailsFrame
       MaxLength = 0
       ParentFont = False
       TabOrder = 6
-      OnExit = DBEdit40Exit
+      OnExit = GeschlechtVerlassen
     end
     object dbcReligion: TReligionComboBox
       Left = 261
@@ -699,7 +699,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 7
     end
-    object DBCheckBox2: TDBCheckBox
+    object dbcLebt: TDBCheckBox
       Left = 373
       Height = 32
       Top = 229
@@ -714,7 +714,7 @@ object DetailsFrame: TDetailsFrame
       ValueChecked = 'j'
       ValueUnchecked = 'n'
     end
-    object DBEdit31: TTextHintDBEdit
+    object dbeNamex: TTextHintDBEdit
       Left = 552
       Height = 32
       Top = 80
@@ -731,7 +731,7 @@ object DetailsFrame: TDetailsFrame
       TabOrder = 1
       TabStop = False
     end
-    object Edit4: TEdit
+    object edtWert4: TEdit
       Left = 115
       Height = 24
       Top = 379
@@ -745,7 +745,7 @@ object DetailsFrame: TDetailsFrame
       TabOrder = 32
       Visible = False
     end
-    object Edit30: TEdit
+    object edtWert30: TEdit
       Left = 153
       Height = 32
       Top = 543
@@ -759,7 +759,7 @@ object DetailsFrame: TDetailsFrame
       TabOrder = 36
       Visible = False
     end
-    object Edit15: TEdit
+    object edtWert15: TEdit
       Left = 153
       Height = 32
       Top = 651
@@ -773,7 +773,7 @@ object DetailsFrame: TDetailsFrame
       TabOrder = 35
       Visible = False
     end
-    object Panel1: TPanel
+    object panWert1: TPanel
       Left = 768
       Height = 91
       Top = 504
@@ -785,7 +785,7 @@ object DetailsFrame: TDetailsFrame
       Font.Name = 'Arial'
       ParentFont = False
       TabOrder = 37
-      object Label64: TLabel
+      object lblArtderVerbindung: TLabel
         Left = 20
         Height = 29
         Top = 12
@@ -798,7 +798,7 @@ object DetailsFrame: TDetailsFrame
         ParentColor = False
         ParentFont = False
       end
-      object ComboBox5: TComboBox
+      object cmbWert5: TComboBox
         Left = 25
         Height = 35
         Top = 40
@@ -813,13 +813,13 @@ object DetailsFrame: TDetailsFrame
           'Lebensgemeinschaft'
           'andere Beziehung'
         )
-        OnChange = ComboBox5Change
-        OnExit = ComboBox5Exit
+        OnChange = VerbindungsartGeaendert
+        OnExit = VerbindungsartVerlassen
         ParentFont = False
         TabOrder = 0
       end
     end
-    object DBEdit32: TTextHintDBEdit
+    object dbeBeruf: TTextHintDBEdit
       Left = 93
       Height = 32
       Top = 156
@@ -834,9 +834,9 @@ object DetailsFrame: TDetailsFrame
       MaxLength = 80
       ParentFont = False
       TabOrder = 4
-      OnExit = DBEdit32Exit
+      OnExit = BerufVerlassen
     end
-    object DBEdit33: TTextHintDBEdit
+    object dbeVornamen: TTextHintDBEdit
       Left = 93
       Height = 32
       Top = 117
@@ -852,9 +852,9 @@ object DetailsFrame: TDetailsFrame
       MaxLength = 80
       ParentFont = False
       TabOrder = 2
-      OnExit = DBEdit33Exit
+      OnExit = VornamenVerlassen
     end
-    object ComboBox1: TComboBox
+    object cmbWert1: TComboBox
       Left = 299
       Height = 23
       Hint = 'neuer Ort: re.Maustaste; löschen: ESC'
@@ -865,7 +865,7 @@ object DetailsFrame: TDetailsFrame
       Font.Height = -16
       Font.Name = 'Arial'
       ItemHeight = 27
-      OnExit = ComboBox1Exit
+      OnExit = EheEntwurfsortVerlassen
       OnKeyPress = ComboBox1KeyPress
       ParentFont = False
       ParentShowHint = False
@@ -874,7 +874,7 @@ object DetailsFrame: TDetailsFrame
       Style = csSimple
       TabOrder = 34
     end
-    object ComboBox10: TDBComboBox
+    object cmbWert10: TDBComboBox
       Left = 93
       Height = 23
       Top = 80
@@ -886,13 +886,13 @@ object DetailsFrame: TDetailsFrame
       Font.Name = 'Arial'
       Font.Style = [fsBold]
       ItemHeight = 29
-      OnExit = ComboBox10Exit
+      OnExit = NameOderOrtVerlassen
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 0
     end
-    object ComboBox11: TComboBox
+    object cmbWert11: TComboBox
       Left = 539
       Height = 23
       Top = 232
@@ -903,13 +903,13 @@ object DetailsFrame: TDetailsFrame
       Font.Name = 'Arial'
       ItemHeight = 27
       MaxLength = 150
-      OnExit = ComboBox11Exit
+      OnExit = QuellenfeldVerlassen
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 8
     end
-    object ComboBox12: TComboBox
+    object cmbWert12: TComboBox
       Left = 539
       Height = 23
       Top = 268
@@ -920,13 +920,13 @@ object DetailsFrame: TDetailsFrame
       Font.Name = 'Arial'
       ItemHeight = 27
       MaxLength = 150
-      OnExit = ComboBox12Exit
+      OnExit = QuellenfeldVerlassen
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 14
     end
-    object ComboBox13: TComboBox
+    object cmbWert13: TComboBox
       Left = 537
       Height = 23
       Top = 307
@@ -937,13 +937,13 @@ object DetailsFrame: TDetailsFrame
       Font.Name = 'Arial'
       ItemHeight = 27
       MaxLength = 150
-      OnExit = ComboBox13Exit
+      OnExit = QuellenfeldVerlassen
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 19
     end
-    object ComboBox14: TComboBox
+    object cmbWert14: TComboBox
       Left = 537
       Height = 23
       Top = 381
@@ -954,13 +954,13 @@ object DetailsFrame: TDetailsFrame
       Font.Name = 'Arial'
       ItemHeight = 27
       MaxLength = 150
-      OnExit = ComboBox14Exit
+      OnExit = QuellenfeldVerlassen
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 25
     end
-    object ComboBox15: TComboBox
+    object cmbWert15: TComboBox
       Left = 537
       Height = 23
       Top = 456
@@ -971,13 +971,13 @@ object DetailsFrame: TDetailsFrame
       Font.Name = 'Arial'
       ItemHeight = 27
       MaxLength = 150
-      OnExit = ComboBox15Exit
+      OnExit = QuellenfeldVerlassen
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 31
     end
-    object ComboBox16: TTextHintDBComboBox
+    object cmbWert16: TTextHintDBComboBox
       Left = 221
       Height = 23
       Top = 268
@@ -988,13 +988,13 @@ object DetailsFrame: TDetailsFrame
       Font.Height = -16
       Font.Name = 'Arial'
       ItemHeight = 27
-      OnExit = ComboBox16Exit
+      OnExit = NameOderOrtVerlassen
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 13
     end
-    object ComboBox17: TTextHintDBComboBox
+    object cmbWert17: TTextHintDBComboBox
       Left = 221
       Height = 23
       Top = 307
@@ -1005,13 +1005,13 @@ object DetailsFrame: TDetailsFrame
       Font.Height = -16
       Font.Name = 'Arial'
       ItemHeight = 27
-      OnExit = ComboBox17Exit
+      OnExit = NameOderOrtVerlassen
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 18
     end
-    object ComboBox18: TTextHintDBComboBox
+    object cmbWert18: TTextHintDBComboBox
       Left = 221
       Height = 23
       Top = 381
@@ -1022,13 +1022,13 @@ object DetailsFrame: TDetailsFrame
       Font.Height = -16
       Font.Name = 'Arial'
       ItemHeight = 27
-      OnExit = ComboBox18Exit
+      OnExit = NameOderOrtVerlassen
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 24
     end
-    object ComboBox19: TTextHintDBComboBox
+    object cmbWert19: TTextHintDBComboBox
       Left = 221
       Height = 23
       Top = 456
@@ -1039,13 +1039,13 @@ object DetailsFrame: TDetailsFrame
       Font.Height = -16
       Font.Name = 'Arial'
       ItemHeight = 27
-      OnExit = ComboBox19Exit
+      OnExit = NameOderOrtVerlassen
       ParentFont = False
       Sorted = True
       Style = csSimple
       TabOrder = 30
     end
-    object DBEdit19: TTextHintDBEdit
+    object dbeRufname: TTextHintDBEdit
       Left = 640
       Height = 32
       Top = 117
@@ -1061,6 +1061,6 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 3
       TabStop = False
-      OnExit = DBEdit19Exit
+      OnExit = BerufVerlassen
     end
 end

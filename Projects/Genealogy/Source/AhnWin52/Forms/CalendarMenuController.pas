@@ -5,18 +5,18 @@ unit CalendarMenuController;
 interface
 
 uses
-  GregorianCalendar, FrenchRepublicanCalendarForm;
+  AHNGregorianischerKalender, AHNRevolutionskalender;
 
 type
   TCalendarMenuAction = procedure of object;
   TCalendarMenuSaveAction = procedure(Sender: TObject) of object;
-  TGregorianCalendarFactory = function: TGregorianCalendarForm of object;
+  TGregorianCalendarFactory = function: TForm6 of object;
   TGregorianCalendarAction =
-    procedure(CalendarForm: TGregorianCalendarForm) of object;
+    procedure(CalendarForm: TForm6) of object;
   TFrenchCalendarFactory =
-    function: TFrenchRepublicanCalendarForm of object;
+    function: TForm7 of object;
   TFrenchCalendarAction =
-    procedure(CalendarForm: TFrenchRepublicanCalendarForm) of object;
+    procedure(CalendarForm: TForm7) of object;
 
   { Bind the event sequence to its form adapter; callbacks are required. }
   TCalendarMenuActions = record
@@ -46,7 +46,7 @@ implementation
 procedure ExecuteGregorianCalendarMenuAction(
   const Actions: TCalendarMenuActions; Sender: TObject);
 var
-  calendarForm: TGregorianCalendarForm;
+  calendarForm: TForm6;
 begin
   Actions.ActivateEditTab;
   Actions.SaveCurrentRecord(Sender);
@@ -62,7 +62,7 @@ end;
 procedure ExecuteFrenchCalendarMenuAction(
   const Actions: TCalendarMenuActions; Sender: TObject);
 var
-  calendarForm: TFrenchRepublicanCalendarForm;
+  calendarForm: TForm7;
 begin
   Actions.ActivateEditTab;
   Actions.SaveCurrentRecord(Sender);

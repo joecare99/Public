@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Graphics, Forms, Controls, Menus, StdCtrls, ComCtrls,
-  Dialogs, ExtCtrls, DB, LMessages, GenealogyDataModule, ConfiguredTenantSession,
+  Dialogs, ExtCtrls, DB, LMessages, AHNDatenmodul, ConfiguredTenantSession,
   TenantSessionContracts, AHW52PersonNameWriter,
   AHNAuswahl, AHNBearbeiten, AHNDetails,
   AHNEhe, AHNGeschwister, AHNBilderGalerie,
@@ -17,7 +17,7 @@ type
   TAHNHauptfenster = class(TForm)
   private
     FActiveSession: IConfiguredTenantSession;
-    FActiveModule: TGenealogyDataModule;
+    FActiveModule: TDataModule2;
     FPersonNameWriter: IAHW52PersonNameWriter;
     FRelationshipDataSource: TDataSource;
     FPageControl: TPageControl;
@@ -50,7 +50,7 @@ type
     procedure BasenClick(Sender: TObject);
     procedure ExitClick(Sender: TObject);
     function AddTab(const ACaption, AName: string): TTabSheet;
-    procedure BindFrames(ASource: TDataSource; AModule: TGenealogyDataModule);
+    procedure BindFrames(ASource: TDataSource; AModule: TDataModule2);
     procedure UnbindFrames;
     procedure DetachTenant;
     procedure UpdateTenantDisplay;
@@ -73,9 +73,9 @@ implementation
 
 uses
   AHW52PicturesViewModel, AHW52ConfiguredRelationshipsRepository,
-  AHW52NameListForm, AHW52NameListViewModel,
+  AHNNamensliste, AHW52NameListViewModel,
   AHW52ConfiguredNameListRepository,
-  AHW52SourceListForm, AHW52SourceListViewModel,
+  AHNQuellenliste, AHW52SourceListViewModel,
   AHW52ConfiguredSourceListRepository,
   AHW52DerivedListForm, AHW52DerivedListContracts,
   AHW52ConfiguredDerivedListRepository,
@@ -311,10 +311,10 @@ end;
 
 procedure TAHNHauptfenster.NameListClick(Sender: TObject);
 var
-  Form: TAHW52NameListForm;
+  Form: TForm28;
 begin
   if (FActiveSession = nil) or (FActiveModule = nil) then Exit;
-  Form := TAHW52NameListForm.Create(Self);
+  Form := TForm28.Create(Self);
   try
     Form.SetViewModel(CreateAHW52NameListViewModel(
       CreateAHW52ConfiguredNameListRepository(FActiveSession)));
@@ -326,10 +326,10 @@ end;
 
 procedure TAHNHauptfenster.SourceListClick(Sender: TObject);
 var
-  Form: TAHW52SourceListForm;
+  Form: TForm29;
 begin
   if (FActiveSession = nil) or (FActiveModule = nil) then Exit;
-  Form := TAHW52SourceListForm.Create(Self);
+  Form := TForm29.Create(Self);
   try
     Form.SetViewModel(CreateAHW52SourceListViewModel(
       CreateAHW52ConfiguredSourceListRepository(FActiveSession)));
@@ -393,7 +393,7 @@ begin
 end;
 
 procedure TAHNHauptfenster.BindFrames(ASource: TDataSource;
-  AModule: TGenealogyDataModule);
+  AModule: TDataModule2);
 var
   Data: IGenealogyDataModule;
 begin
@@ -495,7 +495,7 @@ end;
 procedure TAHNHauptfenster.SwitchTenant(const Directory: string);
 var
   CandidateSession, OldSession: IConfiguredTenantSession;
-  CandidateModule, OldModule: TGenealogyDataModule;
+  CandidateModule, OldModule: TDataModule2;
   CandidateWriter, OldWriter: IAHW52PersonNameWriter;
   Source: TDataSource;
 begin
@@ -570,7 +570,7 @@ end;
 
 procedure TAHNHauptfenster.CloseTenant;
 var
-  OldModule: TGenealogyDataModule;
+  OldModule: TDataModule2;
 begin
   if (FActiveModule = nil) and (FActiveSession = nil) then Exit;
   OldModule := FActiveModule;
@@ -596,7 +596,7 @@ end;
 procedure TAHNHauptfenster.SaveSelectedPersonName(ANumber: LongInt;
   const AExpectedName, AExpectedGiven, AName, AGiven: string);
 var
-  Module: TGenealogyDataModule;
+  Module: TDataModule2;
   Source: TDataSource;
 begin
   Module := FActiveModule;
@@ -624,7 +624,7 @@ end;
 
 procedure TAHNHauptfenster.EditSelectedPersonName(Sender: TObject);
 var
-  Module: TGenealogyDataModule;
+  Module: TDataModule2;
   Data: TDataSet;
   Number: LongInt;
   OriginalName, OriginalGiven, NewName, NewGiven: string;

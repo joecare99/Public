@@ -12,19 +12,19 @@ function CreateAHW52ConfiguredNameListRepository(
 
 implementation
 
-uses Classes, SysUtils, GenealogyDataModule, AHW52ChangeEvents;
+uses Classes, SysUtils, AHNDatenmodul, AHW52ChangeEvents;
 
 type
   TNameModuleObserver = class(TComponent)
   private
-    FModule: TGenealogyDataModule;
+    FModule: TDataModule2;
     FOnChanged: TNotifyEvent;
     procedure ModuleChanged(Sender: TObject);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     destructor Destroy; override;
-    procedure Observe(AModule: TGenealogyDataModule);
+    procedure Observe(AModule: TDataModule2);
     property OnChanged: TNotifyEvent read FOnChanged write FOnChanged;
   end;
 
@@ -33,7 +33,7 @@ type
     FSession: IConfiguredTenantSession;
     FObserver: TNameModuleObserver;
     FChanges: TAHW52ChangeEvents;
-    function ActiveModule: TGenealogyDataModule;
+    function ActiveModule: TDataModule2;
     procedure ModuleChanged(Sender: TObject);
   public
     constructor Create(const ASession: IConfiguredTenantSession);
@@ -52,7 +52,7 @@ begin
   if (Operation = opRemove) and (AComponent = FModule) then FModule := nil;
 end;
 
-procedure TNameModuleObserver.Observe(AModule: TGenealogyDataModule);
+procedure TNameModuleObserver.Observe(AModule: TDataModule2);
 begin
   if FModule = AModule then Exit;
   if FModule <> nil then
@@ -98,7 +98,7 @@ begin
   inherited Destroy;
 end;
 
-function TConfiguredNameListRepository.ActiveModule: TGenealogyDataModule;
+function TConfiguredNameListRepository.ActiveModule: TDataModule2;
 begin
   Result := FSession.ActiveModule;
   FObserver.Observe(Result);
@@ -110,7 +110,7 @@ begin
 end;
 
 function TConfiguredNameListRepository.CanRename: Boolean;
-var Module: TGenealogyDataModule;
+var Module: TDataModule2;
 begin
   Module := ActiveModule;
   Result := (Module <> nil) and FSession.Capabilities.CanEdit and
@@ -119,7 +119,7 @@ end;
 
 procedure TConfiguredNameListRepository.RenameName(
   const AOldName, ANewName: string);
-var Module: TGenealogyDataModule;
+var Module: TDataModule2;
 begin
   Module := ActiveModule;
   if Module = nil then
@@ -142,7 +142,7 @@ end;
 
 function TConfiguredNameListRepository.ReadNames: TAHW52Names;
 var
-  Module: TGenealogyDataModule;
+  Module: TDataModule2;
   Values: TStringList;
   I: Integer;
 begin

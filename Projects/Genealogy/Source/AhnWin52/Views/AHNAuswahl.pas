@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, DB, DBGrids, StdCtrls,
-  GenealogyDataModule;
+  AHNDatenmodul;
 
 type
   TAuswahlFrame = class(TFrame)
@@ -18,7 +18,7 @@ type
       Shift: TShiftState);
   private
     FReadOnlyNotice: TLabel;
-    FNumberModule: TGenealogyDataModule;
+    FNumberModule: TDataModule2;
     FNumberEdit: TEdit;
     FNumberStatus: TLabel;
     FSurnameEdit, FGivenNamesEdit: TEdit;
@@ -38,7 +38,7 @@ type
     destructor Destroy; override;
     procedure BindReadOnlySelection(ASource: TDataSource);
     procedure UnbindReadOnlySelection;
-    procedure BindPersonNumberSearch(AModule: TGenealogyDataModule);
+    procedure BindPersonNumberSearch(AModule: TDataModule2);
     procedure IndicateReadOnlyDetailsConnected;
     procedure SelectionTabExit(Sender: TObject);
     procedure SelectionTabMouseDown(Sender: TObject; Button: TMouseButton;
@@ -152,7 +152,7 @@ begin
 end;
 
 procedure TAuswahlFrame.BindPersonNumberSearch(
-  AModule: TGenealogyDataModule);
+  AModule: TDataModule2);
 var
   LabelControl, GivenLabel: TLabel;
   Button, NextButton: TButton;

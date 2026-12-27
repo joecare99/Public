@@ -8,7 +8,7 @@ unit Unit18DataSetExportSource;
 interface
 
 uses
-  Classes, DB, SysUtils, Unit18ExportWorkflow, GenealogyDataModule;
+  Classes, DB, SysUtils, Unit18ExportWorkflow, AHNDatenmodul;
 
 type
   EUnit18ExportSourceUnavailable = class(EDatabaseError);
@@ -17,14 +17,14 @@ type
     IUnit18ExportSource)
   private
     FDataSet: TDataSet;
-    FDataModule: TGenealogyDataModule;
+    FDataModule: TDataModule2;
     FDataAccessGeneration: QWord;
     FHasDataModuleGuard: Boolean;
     FDataSetObserver: TComponent;
     function RequireDataSet: TDataSet;
   public
     constructor Create(DataSet: TDataSet;
-      ADataModule: TGenealogyDataModule = nil);
+      ADataModule: TDataModule2 = nil);
     destructor Destroy; override;
     procedure First;
     function EOF: Boolean;
@@ -62,7 +62,7 @@ begin
 end;
 
 constructor TUnit18DataSetExportSource.Create(DataSet: TDataSet;
-  ADataModule: TGenealogyDataModule);
+  ADataModule: TDataModule2);
 begin
   inherited Create;
   if DataSet = nil then

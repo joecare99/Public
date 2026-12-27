@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, SysUtils, Types, Graphics, LCLType, Forms, Controls, ComCtrls,
-  ExtCtrls, StdCtrls, Buttons, Grids, DbCtrls, DBGrids, DB, GenealogyDataModule,
+  ExtCtrls, StdCtrls, Buttons, Grids, DbCtrls, DBGrids, DB, AHNDatenmodul,
   GenealogyDataModuleAccess, AHNTextHint, AHNCodeCombo, AHNAnzeigeVM,
   AHW52PictureGalleryContracts, AHW52PersonEditViewModel;
 
@@ -142,7 +142,7 @@ type
     FOnHostAction: TPersonEditTabHostActionEvent;
     FOnSaveRequested: TNotifyEvent;
     FChildrenLink: TChildrenDataLink;
-    FChildrenModule: TGenealogyDataModule;
+    FChildrenModule: TDataModule2;
     FGenealogyDataModule: IGenealogyDataModule;
     FChildrenRows: TConfiguredChildren;
     FPartnerships: TConfiguredPartnerships;
@@ -204,7 +204,7 @@ type
     procedure SetGenealogyDataModule(
       const ADataModule: IGenealogyDataModule);
     procedure BindReadOnlyChildren(ASource: TDataSource;
-      AModule: TGenealogyDataModule);
+      AModule: TDataModule2);
     procedure ShowRelativesList(AMale: Boolean);
     procedure FocusPrimaryField;
     procedure ShowSearchGrid;
@@ -720,7 +720,7 @@ begin
 end;
 
 procedure TBearbeitenFrame.BindReadOnlyChildren(ASource: TDataSource;
-  AModule: TGenealogyDataModule);
+  AModule: TDataModule2);
 begin
   if (ASource <> nil) and
     ((AModule = nil) or (ASource.DataSet = nil) or

@@ -52,54 +52,58 @@ type
     procedure DiscardPendingChanges;
     property ReadOnlyMode: Boolean read GetReadOnlyMode;
   published
-    Shape8: TShape;
-    Shape6: TShape;
-    Shape7: TShape;
-    Label62: TLabel;
-    Label36: TLabel;
-    Label37: TLabel;
-    Label38: TLabel;
-    Label54: TLabel;
-    Label51: TLabel;
-    Label55: TLabel;
-    Label56: TLabel;
-    Label61: TLabel;
-    Label65: TLabel;
-    Label66: TLabel;
-    Label67: TLabel;
-    Label69: TLabel;
-    Label71: TLabel;
-    Label70: TLabel;
-    StringGrid3: TStringGrid;
+    shpWert8: TShape;
+    shpWert6: TShape;
+    shpWert7: TShape;
+    lblArtderVerbindung: TLabel;
+    lblKirche: TLabel;
+    lblHeirat: TLabel;
+    lblTrauzeugen: TLabel;
+    lblQuelle: TLabel;
+    lblStandesamt: TLabel;
+    lblHeirat2: TLabel;
+    lblTrauzeugen2: TLabel;
+    lblQuelle2: TLabel;
+    lblScheidungTrennung: TLabel;
+    lblQuelle3: TLabel;
+    lblWert67: TLabel;
+    lblWochentagKirchlich: TLabel;
+    lblWochentagTrennung: TLabel;
+    lblWochentagStandesamt: TLabel;
+    grdPartner: TStringGrid;
     dbeHtag: TDatumTagComboBox;
-    DBEdit36: TTextHintDBEdit;
-    DBEdit37: TTextHintDBEdit;
-    DBEdit38: TTextHintDBEdit;
+    dbeHmonat: TTextHintDBEdit;
+    dbeHjahr: TTextHintDBEdit;
+    dbeTrauz: TTextHintDBEdit;
     dbeSatag: TDatumTagComboBox;
-    DBEdit41: TTextHintDBEdit;
-    DBEdit45: TTextHintDBEdit;
-    DBEdit46: TTextHintDBEdit;
-    DBComboBox1: TDBComboBox;
+    dbeSamonat: TTextHintDBEdit;
+    dbeSajahr: TTextHintDBEdit;
+    dbeSatrauz: TTextHintDBEdit;
+    dbcVerbind: TDBComboBox;
     dbeSchtag: TDatumTagComboBox;
-    DBEdit62: TTextHintDBEdit;
-    DBEdit63: TTextHintDBEdit;
-    ComboBox20: TComboBox;
-    ComboBox21: TComboBox;
-    ComboBox22: TComboBox;
-    ComboBox23: TComboBox;
-    ComboBox24: TComboBox;
-    ComboBox25: TComboBox;
+    dbeSchmonat: TTextHintDBEdit;
+    dbeSchjahr: TTextHintDBEdit;
+    cmbWert20: TComboBox;
+    cmbWert21: TComboBox;
+    cmbWert22: TComboBox;
+    cmbWert23: TComboBox;
+    cmbWert24: TComboBox;
+    cmbWert25: TComboBox;
     procedure TabSheet4Enter(Sender: TObject);
     procedure TabSheet4Exit(Sender: TObject);
     procedure TabSheet4Show(Sender: TObject);
-    procedure StringGrid3Click(Sender: TObject);
-    procedure DBEdit37Exit(Sender: TObject);
-    procedure DBEdit45Exit(Sender: TObject);
-    procedure DBEdit63Exit(Sender: TObject);
-    procedure DBComboBox1Exit(Sender: TObject);
-    procedure ComboBox20Exit(Sender: TObject);
-    procedure ComboBox11Exit(Sender: TObject);
-    procedure PlaceComboEnter(Sender: TObject);
+    procedure grdPartnerClick(Sender: TObject);
+    procedure HjahrExit(Sender: TObject);
+    procedure SajahrExit(Sender: TObject);
+    procedure SchjahrExit(Sender: TObject);
+    procedure VerbindExit(Sender: TObject);
+    procedure HeiratsortExit(Sender: TObject);
+    procedure StandesamtortExit(Sender: TObject);
+    procedure ScheidungsortExit(Sender: TObject);
+    procedure HeiratsquelleExit(Sender: TObject);
+    procedure StandesamtsquelleExit(Sender: TObject);
+    procedure ScheidungsquelleExit(Sender: TObject);
+    procedure OrtsfeldBetreten(Sender: TObject);
   end;
 
 implementation
@@ -142,7 +146,7 @@ begin
     FViewModel := nil;
     if FDiscardButton <> nil then FDiscardButton.Visible := False;
     ClearRows;
-    Label67.Hint := 'Beziehungsdaten nicht verfügbar.';
+    lblWert67.Hint := 'Beziehungsdaten nicht verfügbar.';
   end;
 end;
 
@@ -151,10 +155,10 @@ var
   Col, Row: Integer;
 begin
   FRows := nil;
-  for Row := 0 to StringGrid3.RowCount - 1 do
-    for Col := 0 to StringGrid3.ColCount - 1 do
-      StringGrid3.Cells[Col, Row] := '';
-  StringGrid3.RowCount := 1;
+  for Row := 0 to grdPartner.RowCount - 1 do
+    for Col := 0 to grdPartner.ColCount - 1 do
+      grdPartner.Cells[Col, Row] := '';
+  grdPartner.RowCount := 1;
 end;
 
 function TEheFrame.GetReadOnlyMode: Boolean;
@@ -184,12 +188,12 @@ begin
   end;
   FLink.DataSource := nil;
   if FDiscardButton <> nil then FDiscardButton.Visible := False;
-  ComboBox20.Items.Clear;
-  ComboBox21.Items.Clear;
-  ComboBox22.Items.Clear;
-  ComboBox23.Items.Clear;
-  ComboBox24.Items.Clear;
-  ComboBox25.Items.Clear;
+  cmbWert20.Items.Clear;
+  cmbWert21.Items.Clear;
+  cmbWert22.Items.Clear;
+  cmbWert23.Items.Clear;
+  cmbWert24.Items.Clear;
+  cmbWert25.Items.Clear;
   SetPartnershipDataSource(nil);
   if FPartnershipDataSource <> nil then
     FPartnershipDataSource.RemoveFreeNotification(Self);
@@ -200,14 +204,14 @@ begin
   if FPartnershipDataSource <> nil then
     FPartnershipDataSource.FreeNotification(Self);
   FLink.DataSource := ASource;
-  Label67.Visible := True;
-  Label67.AutoSize := False;
-  Label67.Left := 59;
-  Label67.Top := 17;
-  Label67.Width := 600;
-  Label67.Height := 33;
-  Label67.Transparent := True;
-  Label67.Caption := 'Verbindung(en) von :';
+  lblWert67.Visible := True;
+  lblWert67.AutoSize := False;
+  lblWert67.Left := 59;
+  lblWert67.Top := 17;
+  lblWert67.Width := 600;
+  lblWert67.Height := 33;
+  lblWert67.Transparent := True;
+  lblWert67.Caption := 'Verbindung(en) von :';
   UpdatePartnerships(Self);
   if FViewModel <> nil then LoadChoices(False);
 end;
@@ -216,17 +220,17 @@ procedure TEheFrame.SetPartnershipDataSource(
   ASource: TDataSource);
 begin
   dbeHtag.DataSource := ASource;
-  DBEdit36.DataSource := ASource;
-  DBEdit37.DataSource := ASource;
-  DBEdit38.DataSource := ASource;
+  dbeHmonat.DataSource := ASource;
+  dbeHjahr.DataSource := ASource;
+  dbeTrauz.DataSource := ASource;
   dbeSatag.DataSource := ASource;
-  DBEdit41.DataSource := ASource;
-  DBEdit45.DataSource := ASource;
-  DBEdit46.DataSource := ASource;
-  DBComboBox1.DataSource := ASource;
+  dbeSamonat.DataSource := ASource;
+  dbeSajahr.DataSource := ASource;
+  dbeSatrauz.DataSource := ASource;
+  dbcVerbind.DataSource := ASource;
   dbeSchtag.DataSource := ASource;
-  DBEdit62.DataSource := ASource;
-  DBEdit63.DataSource := ASource;
+  dbeSchmonat.DataSource := ASource;
+  dbeSchjahr.DataSource := ASource;
 end;
 
 procedure TEheFrame.UpdateDetailCombos;
@@ -244,38 +248,38 @@ var
   end;
 begin
   CanEdit := not GetReadOnlyMode;
-  ComboBox20.Enabled := CanEdit;
-  ComboBox21.Enabled := CanEdit;
-  ComboBox22.Enabled := CanEdit;
-  ComboBox23.Enabled := CanEdit;
-  ComboBox24.Enabled := CanEdit;
-  ComboBox25.Enabled := CanEdit;
+  cmbWert20.Enabled := CanEdit;
+  cmbWert21.Enabled := CanEdit;
+  cmbWert22.Enabled := CanEdit;
+  cmbWert23.Enabled := CanEdit;
+  cmbWert24.Enabled := CanEdit;
+  cmbWert25.Enabled := CanEdit;
   if (FPartnershipDataSource = nil) or
     (FPartnershipDataSource.DataSet = nil) or
     not FPartnershipDataSource.DataSet.Active or
     FPartnershipDataSource.DataSet.IsEmpty then
   begin
-    ComboBox20.Text := '';
-    ComboBox21.Text := '';
-    ComboBox22.Text := '';
-    ComboBox23.Text := '';
-    ComboBox24.Text := '';
-    ComboBox25.Text := '';
-    UpdateWeekday(Label69, '', '', '');
-    UpdateWeekday(Label70, '', '', '');
-    UpdateWeekday(Label71, '', '', '');
+    cmbWert20.Text := '';
+    cmbWert21.Text := '';
+    cmbWert22.Text := '';
+    cmbWert23.Text := '';
+    cmbWert24.Text := '';
+    cmbWert25.Text := '';
+    UpdateWeekday(lblWochentagKirchlich, '', '', '');
+    UpdateWeekday(lblWochentagStandesamt, '', '', '');
+    UpdateWeekday(lblWochentagTrennung, '', '', '');
     Exit;
   end;
   DataSet := FPartnershipDataSource.DataSet;
-  ComboBox20.Text := FieldText('Hort');
-  ComboBox21.Text := FieldText('Saort');
-  ComboBox22.Text := FieldText('Schort');
-  ComboBox23.Text := FieldText('Hqu');
-  ComboBox24.Text := FieldText('Saqu');
-  ComboBox25.Text := FieldText('Schqu');
-  UpdateWeekday(Label69, FieldText('Htag'), FieldText('Hmonat'), FieldText('Hjahr'));
-  UpdateWeekday(Label70, FieldText('Satag'), FieldText('Samonat'), FieldText('Sajahr'));
-  UpdateWeekday(Label71, FieldText('Schtag'), FieldText('Schmonat'), FieldText('Schjahr'));
+  cmbWert20.Text := FieldText('Hort');
+  cmbWert21.Text := FieldText('Saort');
+  cmbWert22.Text := FieldText('Schort');
+  cmbWert23.Text := FieldText('Hqu');
+  cmbWert24.Text := FieldText('Saqu');
+  cmbWert25.Text := FieldText('Schqu');
+  UpdateWeekday(lblWochentagKirchlich, FieldText('Htag'), FieldText('Hmonat'), FieldText('Hjahr'));
+  UpdateWeekday(lblWochentagStandesamt, FieldText('Satag'), FieldText('Samonat'), FieldText('Sajahr'));
+  UpdateWeekday(lblWochentagTrennung, FieldText('Schtag'), FieldText('Schmonat'), FieldText('Schjahr'));
 end;
 
 procedure TEheFrame.UpdateWeekday(ALabel: TLabel;
@@ -304,22 +308,22 @@ var
   PersonDataSet: TDataSet;
 begin
   ClearRows;
-  Label67.Hint := '';
+  lblWert67.Hint := '';
   if (FLink = nil) or (FLink.DataSource = nil) then
   begin
-    Label67.Caption := 'Verbindung(en) von :';
-    Label67.Hint := 'Personenauswahl nicht verfügbar.';
+    lblWert67.Caption := 'Verbindung(en) von :';
+    lblWert67.Hint := 'Personenauswahl nicht verfügbar.';
     UpdateDetailCombos;
     Exit;
   end;
   PersonDataSet := FLink.DataSource.DataSet;
   if (PersonDataSet <> nil) and PersonDataSet.Active and
     not PersonDataSet.IsEmpty then
-    Label67.Caption := 'Verbindung(en) von : ' +
+    lblWert67.Caption := 'Verbindung(en) von : ' +
       Trim(PersonDataSet.FieldByName('Name').AsString + ' ' +
         PersonDataSet.FieldByName('Vornamen').AsString)
   else
-    Label67.Caption := 'Verbindung(en) von :';
+    lblWert67.Caption := 'Verbindung(en) von :';
   if FViewModel = nil then Exit;
   try
     FViewModel.Refresh;
@@ -327,38 +331,38 @@ begin
     Status := FViewModel.Status;
     Rows := FViewModel.Rows;
     case Status of
-      arsNoPerson: Label67.Hint := 'Keine Person ausgewählt.';
-      arsInvalidPerson: Label67.Hint := 'Ungültige Personennummer.';
-      arsAmbiguousPerson: Label67.Hint := 'Personennummer nicht eindeutig verfügbar.';
-      arsInvalidTable: Label67.Hint := 'Partnerschaftsdaten sind ungültig.';
+      arsNoPerson: lblWert67.Hint := 'Keine Person ausgewählt.';
+      arsInvalidPerson: lblWert67.Hint := 'Ungültige Personennummer.';
+      arsAmbiguousPerson: lblWert67.Hint := 'Personennummer nicht eindeutig verfügbar.';
+      arsInvalidTable: lblWert67.Hint := 'Partnerschaftsdaten sind ungültig.';
       arsAvailable:
         begin
           if Length(Rows) > 0 then
-            StringGrid3.RowCount := Length(Rows)
+            grdPartner.RowCount := Length(Rows)
           else
-            StringGrid3.RowCount := 1;
+            grdPartner.RowCount := 1;
           for I := 0 to High(Rows) do
           begin
             if Rows[I].PartnerNumber > 0 then
             begin
-              StringGrid3.Cells[0, I] :=
+              grdPartner.Cells[0, I] :=
                 Format('%6s', [IntToStr(Rows[I].PartnerNumber)]);
-              StringGrid3.Cells[1, I] := Trim(Rows[I].Surname + ' ' + Rows[I].GivenNames);
-              StringGrid3.Cells[2, I] := Rows[I].BirthDisplay;
-              StringGrid3.Cells[3, I] := Rows[I].DeathDisplay;
+              grdPartner.Cells[1, I] := Trim(Rows[I].Surname + ' ' + Rows[I].GivenNames);
+              grdPartner.Cells[2, I] := Rows[I].BirthDisplay;
+              grdPartner.Cells[3, I] := Rows[I].DeathDisplay;
             end;
-            StringGrid3.Cells[4, I] := Rows[I].RelationshipDisplay;
+            grdPartner.Cells[4, I] := Rows[I].RelationshipDisplay;
           end;
           FRows := Rows;
           if Length(FRows) > 0 then
             SelectRelationship(0)
           else
           begin
-            Label67.Hint := 'Keine Partnerschaften ermittelt.';
+            lblWert67.Hint := 'Keine Partnerschaften ermittelt.';
             UpdateDetailCombos;
           end;
         end;
-      else Label67.Hint := 'Personenauswahl nicht verfügbar.';
+      else lblWert67.Hint := 'Personenauswahl nicht verfügbar.';
     end;
     if Status <> arsAvailable then UpdateDetailCombos;
   except
@@ -366,8 +370,8 @@ begin
     begin
       ClearRows;
       UpdateDetailCombos;
-      Label67.Hint := 'Partnerschaftsanzeige fehlgeschlagen: ' + E.Message;
-      Label67.Caption := Label67.Hint;
+      lblWert67.Hint := 'Partnerschaftsanzeige fehlgeschlagen: ' + E.Message;
+      lblWert67.Caption := lblWert67.Hint;
       ShowPendingEditRecovery;
     end;
   end;
@@ -380,7 +384,7 @@ begin
   try
     if not FViewModel.SelectRelationship(ARow) then
     begin
-      Label67.Hint := 'Die Beziehung konnte nicht ausgewählt werden.';
+      lblWert67.Hint := 'Die Beziehung konnte nicht ausgewählt werden.';
       UpdateDetailCombos;
       Exit;
     end;
@@ -389,7 +393,7 @@ begin
     raise;
   end;
   if FDiscardButton <> nil then FDiscardButton.Visible := False;
-  Label67.Hint := '';
+  lblWert67.Hint := '';
   UpdateDetailCombos;
 end;
 
@@ -455,36 +459,36 @@ procedure TEheFrame.TabSheet4Show(Sender: TObject);
 begin
 end;
 
-procedure TEheFrame.StringGrid3Click(Sender: TObject);
+procedure TEheFrame.grdPartnerClick(Sender: TObject);
 begin
-  if (Sender = StringGrid3) and (StringGrid3.Row >= 0) and
-    (StringGrid3.Row < Length(FRows)) and
-    (FRows[StringGrid3.Row].PartnerNumber > 0) then
-    SelectRelationship(StringGrid3.Row);
+  if (Sender = grdPartner) and (grdPartner.Row >= 0) and
+    (grdPartner.Row < Length(FRows)) and
+    (FRows[grdPartner.Row].PartnerNumber > 0) then
+    SelectRelationship(grdPartner.Row);
 end;
 
-procedure TEheFrame.DBEdit37Exit(Sender: TObject);
+procedure TEheFrame.HjahrExit(Sender: TObject);
 begin
-  DateExit(Label69, dbeHtag, DBEdit36, DBEdit37);
+  DateExit(lblWochentagKirchlich, dbeHtag, dbeHmonat, dbeHjahr);
 end;
 
-procedure TEheFrame.DBEdit45Exit(Sender: TObject);
+procedure TEheFrame.SajahrExit(Sender: TObject);
 begin
-  DateExit(Label70, dbeSatag, DBEdit41, DBEdit45);
+  DateExit(lblWochentagStandesamt, dbeSatag, dbeSamonat, dbeSajahr);
 end;
 
-procedure TEheFrame.DBEdit63Exit(Sender: TObject);
+procedure TEheFrame.SchjahrExit(Sender: TObject);
 begin
-  DateExit(Label71, dbeSchtag, DBEdit62, DBEdit63);
+  DateExit(lblWochentagTrennung, dbeSchtag, dbeSchmonat, dbeSchjahr);
 end;
 
-procedure TEheFrame.DBComboBox1Exit(Sender: TObject);
+procedure TEheFrame.VerbindExit(Sender: TObject);
 var
   Field: TField;
   Normalized: string;
 begin
   if GetReadOnlyMode then Exit;
-  Field := DBComboBox1.Field;
+  Field := dbcVerbind.Field;
   if (Field = nil) or
     not NormalizeRelationshipKind(Field.AsString, Normalized) then Exit;
   Field.DataSet.Edit;
@@ -498,14 +502,22 @@ begin
   end;
 end;
 
-procedure TEheFrame.ComboBox20Exit(Sender: TObject);
+procedure TEheFrame.HeiratsortExit(Sender: TObject);
 begin
-  if Sender = ComboBox20 then PostCombo(ComboBox20, 'Hort', False)
-  else if Sender = ComboBox21 then PostCombo(ComboBox21, 'Saort', False)
-  else if Sender = ComboBox22 then PostCombo(ComboBox22, 'Schort', False);
+  PostCombo(cmbWert20, 'Hort', False);
 end;
 
-procedure TEheFrame.PlaceComboEnter(Sender: TObject);
+procedure TEheFrame.StandesamtortExit(Sender: TObject);
+begin
+  PostCombo(cmbWert21, 'Saort', False);
+end;
+
+procedure TEheFrame.ScheidungsortExit(Sender: TObject);
+begin
+  PostCombo(cmbWert22, 'Schort', False);
+end;
+
+procedure TEheFrame.OrtsfeldBetreten(Sender: TObject);
 begin
   if FViewModel <> nil then LoadChoices(True);
 end;
@@ -538,30 +550,30 @@ begin
       else FViewModel.ReadSources(Values);
       if APlaces then
       begin
-        Apply(ComboBox20);
-        Apply(ComboBox21);
-        Apply(ComboBox22);
+        Apply(cmbWert20);
+        Apply(cmbWert21);
+        Apply(cmbWert22);
       end
       else
       begin
-        Apply(ComboBox23);
-        Apply(ComboBox24);
-        Apply(ComboBox25);
+        Apply(cmbWert23);
+        Apply(cmbWert24);
+        Apply(cmbWert25);
       end;
     except
       on E: Exception do
       begin
         if APlaces then
         begin
-          SetError(ComboBox20, 'Ortsliste nicht verfügbar: ' + E.Message);
-          SetError(ComboBox21, ComboBox20.Hint);
-          SetError(ComboBox22, ComboBox20.Hint);
+          SetError(cmbWert20, 'Ortsliste nicht verfügbar: ' + E.Message);
+          SetError(cmbWert21, cmbWert20.Hint);
+          SetError(cmbWert22, cmbWert20.Hint);
         end
         else
         begin
-          SetError(ComboBox23, 'Quellenliste nicht verfügbar: ' + E.Message);
-          SetError(ComboBox24, ComboBox23.Hint);
-          SetError(ComboBox25, ComboBox23.Hint);
+          SetError(cmbWert23, 'Quellenliste nicht verfügbar: ' + E.Message);
+          SetError(cmbWert24, cmbWert23.Hint);
+          SetError(cmbWert25, cmbWert23.Hint);
         end;
       end;
     end;
@@ -570,11 +582,19 @@ begin
   end;
 end;
 
-procedure TEheFrame.ComboBox11Exit(Sender: TObject);
+procedure TEheFrame.HeiratsquelleExit(Sender: TObject);
 begin
-  if Sender = ComboBox23 then PostCombo(ComboBox23, 'Hqu', True)
-  else if Sender = ComboBox24 then PostCombo(ComboBox24, 'Saqu', True)
-  else if Sender = ComboBox25 then PostCombo(ComboBox25, 'Schqu', True);
+  PostCombo(cmbWert23, 'Hqu', True);
+end;
+
+procedure TEheFrame.StandesamtsquelleExit(Sender: TObject);
+begin
+  PostCombo(cmbWert24, 'Saqu', True);
+end;
+
+procedure TEheFrame.ScheidungsquelleExit(Sender: TObject);
+begin
+  PostCombo(cmbWert25, 'Schqu', True);
 end;
 
 procedure TEheFrame.PostCombo(ACombo: TComboBox;

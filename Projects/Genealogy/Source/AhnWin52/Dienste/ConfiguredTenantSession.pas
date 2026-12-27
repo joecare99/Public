@@ -6,13 +6,13 @@ unit ConfiguredTenantSession;
 interface
 
 uses
-  Classes, DB, GenealogyDataModule, TenantSessionContracts;
+  Classes, DB, AHNDatenmodul, TenantSessionContracts;
 
 type
   IConfiguredTenantSession = interface(ITenantSessionIdentity)
     ['{E6B9E526-DA68-4D56-8D5A-E42ABF2B4B20}']
     { Borrowed module; the application owner controls its lifetime. }
-    function ActiveModule: TGenealogyDataModule;
+    function ActiveModule: TDataModule2;
   end;
 
 function PrepareConfiguredTenantSession(AOwner: TComponent;
@@ -26,15 +26,15 @@ uses
 type
   TModuleObserver = class(TComponent)
   private
-    FModule: TGenealogyDataModule;
+    FModule: TDataModule2;
     FSource: TDataSource;
   protected
     procedure Notification(AComponent: TComponent;
       Operation: TOperation); override;
   public
     destructor Destroy; override;
-    procedure Observe(AModule: TGenealogyDataModule; ASource: TDataSource);
-    property Module: TGenealogyDataModule read FModule;
+    procedure Observe(AModule: TDataModule2; ASource: TDataSource);
+    property Module: TDataModule2 read FModule;
     property Source: TDataSource read FSource;
   end;
 
@@ -45,7 +45,7 @@ type
   public
     constructor Create(AOwner: TComponent; const Directory: string);
     destructor Destroy; override;
-    function ActiveModule: TGenealogyDataModule;
+    function ActiveModule: TDataModule2;
     function ActiveDirectory: string;
     function Capabilities: TTenantSessionCapabilities;
   end;
@@ -60,7 +60,7 @@ begin
     FSource := nil;
 end;
 
-procedure TModuleObserver.Observe(AModule: TGenealogyDataModule;
+procedure TModuleObserver.Observe(AModule: TDataModule2;
   ASource: TDataSource);
 begin
   if FModule <> nil then FModule.RemoveFreeNotification(Self);
@@ -80,7 +80,7 @@ end;
 constructor TConfiguredTenantSession.Create(AOwner: TComponent;
   const Directory: string);
 var
-  DataModule: TGenealogyDataModule;
+  DataModule: TDataModule2;
   Observer: TModuleObserver;
 begin
   inherited Create;
@@ -89,7 +89,7 @@ begin
   DataModule := nil;
   Observer := nil;
   try
-    DataModule := TGenealogyDataModule.PrepareConfiguredTenantWithSelection(
+    DataModule := TDataModule2.PrepareConfiguredTenantWithSelection(
       AOwner, Directory);
     FDirectory := ExpandFileName(Directory);
     Observer := TModuleObserver.Create(nil);
@@ -112,7 +112,7 @@ begin
   inherited Destroy;
 end;
 
-function TConfiguredTenantSession.ActiveModule: TGenealogyDataModule;
+function TConfiguredTenantSession.ActiveModule: TDataModule2;
 begin
   Result := FObserver.Module;
   if (Result <> nil) and
@@ -131,7 +131,7 @@ end;
 
 function TConfiguredTenantSession.Capabilities: TTenantSessionCapabilities;
 var
-  Module: TGenealogyDataModule;
+  Module: TDataModule2;
 begin
   Module := ActiveModule;
   Result.CanRead := Module <> nil;

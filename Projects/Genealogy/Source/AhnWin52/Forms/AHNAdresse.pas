@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  GenealogyDataModule, AHNAdresseAktionen, AHW52FrameControlState,
+  AHNDatenmodul, AHNAdresseAktionen, AHW52FrameControlState,
   AHNTextHint;
 
 type
@@ -59,7 +59,7 @@ type
     FOrtsfeldBetreten: TNotifyEvent;
     FAddressLink: TAddressDataLink;
     FEditableLink: TAddressDataLink;
-    FAddressModule: TGenealogyDataModule;
+    FAddressModule: TDataModule2;
     FAddressView: TMemo;
     FReadOnlyControlState: TFrameControlState;
     procedure UpdateReadOnlyAddress(Sender: TObject);
@@ -73,7 +73,7 @@ type
     procedure SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
     procedure ZeigeTitel(const AName, AVorname: string);
     procedure BindReadOnlySelection(ASource: TDataSource;
-      AModule: TGenealogyDataModule);
+      AModule: TDataModule2);
     procedure TabSheet8Enter(Sender: TObject);
   end;
 
@@ -176,7 +176,7 @@ begin
 end;
 
 procedure TAdresseFrame.BindReadOnlySelection(ASource: TDataSource;
-  AModule: TGenealogyDataModule);
+  AModule: TDataModule2);
 begin
   if (ASource <> nil) and
     ((AModule = nil) or not AModule.IsConfiguredPersonSelection(ASource)) then

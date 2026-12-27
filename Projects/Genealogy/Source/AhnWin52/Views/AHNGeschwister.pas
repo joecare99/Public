@@ -5,7 +5,7 @@ unit AHNGeschwister;
 interface
 
 uses
-  Classes, Controls, Forms, StdCtrls, Grids, DB, GenealogyDataModule;
+  Classes, Controls, Forms, StdCtrls, Grids, DB, AHNDatenmodul;
 
 type
   TSiblingDataLink = class(TDataLink)
@@ -21,7 +21,7 @@ type
   TGeschwisterFrame = class(TFrame)
   private
     FLink: TSiblingDataLink;
-    FModule: TGenealogyDataModule;
+    FModule: TDataModule2;
     FStatus: TLabel;
     FRows: TConfiguredSiblings;
     FClickRow: Integer;
@@ -39,12 +39,12 @@ type
   public
     destructor Destroy; override;
     procedure BindReadOnlySelection(ASource: TDataSource;
-      AModule: TGenealogyDataModule);
+      AModule: TDataModule2);
   published
-    Label26: TLabel;
-    StringGrid4: TStringGrid;
+    lblWert26: TLabel;
+    grdGeschwister: TStringGrid;
     procedure TabSheet5Enter(Sender: TObject);
-    procedure StringGrid4DblClick(Sender: TObject);
+    procedure GeschwisterDoppelklick(Sender: TObject);
   end;
 
 implementation
@@ -89,14 +89,14 @@ var
 begin
   FRows := nil;
   FClickRow := -1;
-  for Row := 1 to StringGrid4.RowCount - 1 do
-    for Col := 0 to StringGrid4.ColCount - 1 do
-      StringGrid4.Cells[Col, Row] := '';
-  StringGrid4.RowCount := 2;
+  for Row := 1 to grdGeschwister.RowCount - 1 do
+    for Col := 0 to grdGeschwister.ColCount - 1 do
+      grdGeschwister.Cells[Col, Row] := '';
+  grdGeschwister.RowCount := 2;
 end;
 
 procedure TGeschwisterFrame.BindReadOnlySelection(ASource: TDataSource;
-  AModule: TGenealogyDataModule);
+  AModule: TDataModule2);
 var
   LineHeight: Integer;
 begin
@@ -111,11 +111,11 @@ begin
     FLink.OnChange := @UpdateReadOnlySiblings;
     LineHeight := Abs(Screen.MenuFont.Height);
     if LineHeight < 12 then LineHeight := 16;
-    Label26.Align := alTop;
-    Label26.AutoSize := False;
-    Label26.Height := LineHeight + 8;
-    Label26.Font.Assign(Screen.MenuFont);
-    Label26.Caption := 'Geschwister aus gemeinsamen Eltern (unvollständig)';
+    lblWert26.Align := alTop;
+    lblWert26.AutoSize := False;
+    lblWert26.Height := LineHeight + 8;
+    lblWert26.Font.Assign(Screen.MenuFont);
+    lblWert26.Caption := 'Geschwister aus gemeinsamen Eltern (unvollständig)';
     FStatus := TLabel.Create(Self);
     FStatus.Name := 'ReadOnlySiblingStatus';
     FStatus.Parent := Self;
@@ -123,25 +123,25 @@ begin
     FStatus.AutoSize := False;
     FStatus.WordWrap := True;
     FStatus.Height := LineHeight * 2 + 8;
-    FStatus.Top := Label26.Top + Label26.Height;
+    FStatus.Top := lblWert26.Top + lblWert26.Height;
     FStatus.Align := alTop;
     FStatus.Caption := '';
-    StringGrid4.Align := alClient;
-    StringGrid4.Font.Assign(Screen.MenuFont);
-    StringGrid4.TitleFont.Assign(Screen.MenuFont);
-    StringGrid4.DefaultRowHeight := LineHeight * 3 div 2 + 4;
-    StringGrid4.ColCount := 3;
-    StringGrid4.RowCount := 2;
-    StringGrid4.FixedRows := 1;
-    StringGrid4.Cells[0, 0] := 'Nr.';
-    StringGrid4.Cells[1, 0] := 'Name';
-    StringGrid4.Cells[2, 0] := 'Gemeinsame Eltern';
-    StringGrid4.ShowHint := False;
-    StringGrid4.TabStop := True;
-    StringGrid4.OnMouseDown := @SiblingMouseDown;
-    StringGrid4.OnDblClick := @StringGrid4DblClick;
-    StringGrid4.OnKeyDown := @SiblingKeyDown;
-    StringGrid4.Options := StringGrid4.Options - [goEditing];
+    grdGeschwister.Align := alClient;
+    grdGeschwister.Font.Assign(Screen.MenuFont);
+    grdGeschwister.TitleFont.Assign(Screen.MenuFont);
+    grdGeschwister.DefaultRowHeight := LineHeight * 3 div 2 + 4;
+    grdGeschwister.ColCount := 3;
+    grdGeschwister.RowCount := 2;
+    grdGeschwister.FixedRows := 1;
+    grdGeschwister.Cells[0, 0] := 'Nr.';
+    grdGeschwister.Cells[1, 0] := 'Name';
+    grdGeschwister.Cells[2, 0] := 'Gemeinsame Eltern';
+    grdGeschwister.ShowHint := False;
+    grdGeschwister.TabStop := True;
+    grdGeschwister.OnMouseDown := @SiblingMouseDown;
+    grdGeschwister.OnDblClick := @GeschwisterDoppelklick;
+    grdGeschwister.OnKeyDown := @SiblingKeyDown;
+    grdGeschwister.Options := grdGeschwister.Options - [goEditing];
     OnResize := @ReadOnlySiblingsResize;
     LayoutReadOnlySiblings;
   end;
@@ -162,21 +162,21 @@ procedure TGeschwisterFrame.LayoutReadOnlySiblings;
 var
   LineHeight, GridWidth, NumberWidth, ParentsWidth: Integer;
 begin
-  if StringGrid4 = nil then Exit;
+  if grdGeschwister = nil then Exit;
   LineHeight := Abs(Screen.MenuFont.Height);
   if LineHeight < 12 then LineHeight := 16;
   GridWidth := ClientWidth - 2;
   if GridWidth < 120 then GridWidth := 120;
   NumberWidth := LineHeight * 3;
   ParentsWidth := LineHeight * 12;
-  StringGrid4.ColWidths[0] := NumberWidth;
-  StringGrid4.ColWidths[1] := GridWidth - NumberWidth - ParentsWidth;
-  if StringGrid4.ColWidths[1] < LineHeight * 6 then
-    StringGrid4.ColWidths[1] := LineHeight * 6;
-  StringGrid4.ColWidths[2] := GridWidth - NumberWidth -
-    StringGrid4.ColWidths[1];
-  if StringGrid4.ColWidths[2] < LineHeight * 6 then
-    StringGrid4.ColWidths[2] := LineHeight * 6;
+  grdGeschwister.ColWidths[0] := NumberWidth;
+  grdGeschwister.ColWidths[1] := GridWidth - NumberWidth - ParentsWidth;
+  if grdGeschwister.ColWidths[1] < LineHeight * 6 then
+    grdGeschwister.ColWidths[1] := LineHeight * 6;
+  grdGeschwister.ColWidths[2] := GridWidth - NumberWidth -
+    grdGeschwister.ColWidths[1];
+  if grdGeschwister.ColWidths[2] < LineHeight * 6 then
+    grdGeschwister.ColWidths[2] := LineHeight * 6;
 end;
 
 procedure TGeschwisterFrame.UpdateReadOnlySiblings(Sender: TObject);
@@ -221,17 +221,17 @@ begin
             FStatus.Caption := FStatus.Caption + ' Mehrdeutige Personen ausgelassen.';
           if Length(Siblings) = 0 then
             FStatus.Caption := FStatus.Caption + ' Keine Geschwister ermittelt.';
-          if Length(Siblings) > 0 then StringGrid4.RowCount := Length(Siblings) + 1;
+          if Length(Siblings) > 0 then grdGeschwister.RowCount := Length(Siblings) + 1;
           for I := 0 to High(Siblings) do
           begin
-            StringGrid4.Cells[0, I + 1] := IntToStr(Siblings[I].Number);
-            StringGrid4.Cells[1, I + 1] :=
+            grdGeschwister.Cells[0, I + 1] := IntToStr(Siblings[I].Number);
+            grdGeschwister.Cells[1, I + 1] :=
               Trim(Siblings[I].Surname + ' ' + Siblings[I].GivenNames);
             if Siblings[I].SharedFather and Siblings[I].SharedMother then
               Relation := 'Vater und Mutter'
             else if Siblings[I].SharedFather then Relation := 'Vater'
             else Relation := 'Mutter';
-            StringGrid4.Cells[2, I + 1] := Relation;
+            grdGeschwister.Cells[2, I + 1] := Relation;
           end;
           FRows := Siblings;
         end;
@@ -283,11 +283,11 @@ var
   Bounds: TRect;
 begin
   FClickRow := -1;
-  if (Sender <> StringGrid4) or (Button <> mbLeft) then Exit;
-  StringGrid4.MouseToCell(X, Y, Col, Row);
+  if (Sender <> grdGeschwister) or (Button <> mbLeft) then Exit;
+  grdGeschwister.MouseToCell(X, Y, Col, Row);
   if (Col >= 0) and (Row >= 1) and (Row <= Length(FRows)) then
   begin
-    Bounds := StringGrid4.CellRect(Col, Row);
+    Bounds := grdGeschwister.CellRect(Col, Row);
     if PtInRect(Bounds, Point(X, Y)) then FClickRow := Row;
   end;
 end;
@@ -295,10 +295,10 @@ end;
 procedure TGeschwisterFrame.SiblingKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if (Sender = StringGrid4) and (Key = VK_RETURN) and (Shift = []) then
+  if (Sender = grdGeschwister) and (Key = VK_RETURN) and (Shift = []) then
   begin
     Key := 0;
-    SelectSibling(StringGrid4.Row);
+    SelectSibling(grdGeschwister.Row);
   end;
 end;
 
@@ -307,14 +307,14 @@ begin
   if FLink <> nil then UpdateReadOnlySiblings(Self);
 end;
 
-procedure TGeschwisterFrame.StringGrid4DblClick(Sender: TObject);
+procedure TGeschwisterFrame.GeschwisterDoppelklick(Sender: TObject);
 var
   Row: Integer;
 begin
-  if (FLink = nil) or (Sender <> StringGrid4) then Exit;
+  if (FLink = nil) or (Sender <> grdGeschwister) then Exit;
   Row := FClickRow;
   FClickRow := -1;
-  if Row = StringGrid4.Row then SelectSibling(Row);
+  if Row = grdGeschwister.Row then SelectSibling(Row);
 end;
 
 end.

@@ -123,7 +123,7 @@ type
   end;
 
 var
-  GenealogyDataModule: IGenealogyDataModule;
+  AHNDatenmodul: IGenealogyDataModule;
   TemporaryDataModule: ITemporaryDataModule;
 
 function RequireGenealogyDataModule: IGenealogyDataModule;
@@ -156,7 +156,7 @@ end;
 
 function RequireGenealogyDataModule: IGenealogyDataModule;
 begin
-  Result := GenealogyDataModule;
+  Result := AHNDatenmodul;
   if Result = nil then
     raise EDataModuleInterfaceUnavailable.Create(
       'The genealogy data module interface has not been initialized.');

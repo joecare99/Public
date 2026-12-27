@@ -26,7 +26,7 @@ function CreateReadOnlyTenantSession: IReadOnlyTenantSession;
 implementation
 
 uses
-  SysUtils, GenealogyDataModule;
+  SysUtils, AHNDatenmodul;
 
 type
   TReadOnlyTenantSession = class(TInterfacedObject, IReadOnlyTenantSession)
@@ -54,7 +54,7 @@ end;
 
 function TReadOnlyTenantSession.ActiveDirectory: string;
 var
-  DataModule: TGenealogyDataModule;
+  DataModule: TDataModule2;
 begin
   Result := '';
   if FSession = nil then Exit;
@@ -86,7 +86,7 @@ end;
 function TReadOnlyTenantSession.Open(
   const Directory: string): TReadOnlyTenantSnapshot;
 var
-  Candidate: TGenealogyDataModule;
+  Candidate: TDataModule2;
   Session, NewSession: TGenealogyTenantSession;
   People: TSearchPeople;
   Snapshot: TReadOnlyTenantSnapshot;

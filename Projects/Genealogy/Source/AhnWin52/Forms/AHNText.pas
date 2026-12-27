@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  GenealogyDataModule, AHNTextAktionen, AHW52FrameControlState;
+  AHNDatenmodul, AHNTextAktionen, AHW52FrameControlState;
 
 type
   TPersonenKommentarMemo = class(TDBMemo)
@@ -41,7 +41,7 @@ type
     FAktionen: ITextAktionen;
     FTextLink: TPersonTextDataLink;
     FEditableLink: TPersonTextDataLink;
-    FTextModule: TGenealogyDataModule;
+    FTextModule: TDataModule2;
     FReadOnlyText: TMemo;
     FTextStatus: TLabel;
     FTextStatusPanel: TPanel;
@@ -57,7 +57,7 @@ type
     procedure ZeigeTitel(const AName, AVorname, AGebjahr, ATaufjahr,
       AStjahr, ABegjahr: AnsiString);
     procedure BindReadOnlySelection(ASource: TDataSource;
-      AModule: TGenealogyDataModule);
+      AModule: TDataModule2);
   end;
 
 implementation
@@ -181,7 +181,7 @@ begin
 end;
 
 procedure TTextFrame.BindReadOnlySelection(ASource: TDataSource;
-  AModule: TGenealogyDataModule);
+  AModule: TDataModule2);
 var
   LineHeight: Integer;
 begin

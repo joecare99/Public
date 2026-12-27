@@ -9,8 +9,8 @@ uses
   AHNAuswahl, AHNBearbeiten,
   AHNDetails, AHNEhe, AHNGeschwister,
   AHNText, AHNSuche, AHNAdresse,
-  AHNBilderGalerie, GregorianCalendar, FrenchRepublicanCalendarForm,
-  CalendarMenuController, GenealogyDataModule, ConfiguredTenantSession,
+  AHNBilderGalerie, AHNGregorianischerKalender, AHNRevolutionskalender,
+  CalendarMenuController, AHNDatenmodul, ConfiguredTenantSession,
   AHW52PersonNameWriter,
   GenealogyDataModuleAccess, TenantSessionContracts;
 
@@ -482,24 +482,24 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     function ScreenFitWorkArea: TRect; virtual;
     procedure DoBindReadOnlyTenantViews(ASource: TDataSource;
-      AModule: TGenealogyDataModule); virtual;
+      AModule: TDataModule2); virtual;
     procedure ActivateCalendarEditTab; virtual;
     procedure SaveBeforeCalendar(Sender: TObject); virtual;
-    function CreateGregorianCalendarForm: TGregorianCalendarForm; virtual;
+    function CreateGregorianCalendarForm: TForm6; virtual;
     procedure ConfigureGregorianCalendarForm(
-      CalendarForm: TGregorianCalendarForm); virtual;
+      CalendarForm: TForm6); virtual;
     procedure ShowGregorianCalendarForm(
-      CalendarForm: TGregorianCalendarForm); virtual;
+      CalendarForm: TForm6); virtual;
     procedure DisposeGregorianCalendarForm(
-      CalendarForm: TGregorianCalendarForm); virtual;
+      CalendarForm: TForm6); virtual;
     function CreateFrenchRepublicanCalendarForm:
-      TFrenchRepublicanCalendarForm; virtual;
+      TForm7; virtual;
     procedure AssignFrenchCalendarFormReference(
-      CalendarForm: TFrenchRepublicanCalendarForm); virtual;
+      CalendarForm: TForm7); virtual;
     procedure ShowFrenchRepublicanCalendarForm(
-      CalendarForm: TFrenchRepublicanCalendarForm); virtual;
+      CalendarForm: TForm7); virtual;
     procedure ReleaseFrenchRepublicanCalendarForm(
-      CalendarForm: TFrenchRepublicanCalendarForm); virtual;
+      CalendarForm: TForm7); virtual;
     procedure ClearFrenchCalendarFormReference; virtual;
   private
     FPreviousResizeHeight: Integer;
@@ -509,7 +509,7 @@ type
     FScreenFitPending: Boolean;
     FScreenFitShown: Boolean;
     FGenealogyDataModule: IGenealogyDataModule;
-    FTenantModule: TGenealogyDataModule;
+    FTenantModule: TDataModule2;
     FTenantSource: TDataSource;
     FTenantSession: IConfiguredTenantSession;
     FPersonNameWriter: IAHW52PersonNameWriter;
@@ -545,7 +545,7 @@ type
       const APersonNameWriter: IAHW52PersonNameWriter = nil);
     procedure SaveSelectedPersonName(ANumber: LongInt;
       const AExpectedName, AExpectedGiven, AName, AGiven: string);
-    procedure BindReadOnlyTenantViews(AModule: TGenealogyDataModule);
+    procedure BindReadOnlyTenantViews(AModule: TDataModule2);
     procedure UnbindReadOnlyTenantViews;
     procedure SwitchConfiguredTenant(const Directory: string);
     procedure CloseConfiguredTenant;
@@ -588,23 +588,23 @@ ResourceString
 implementation
 
 uses
-  AboutForm,
-  AncestorChartOptionsForm, DateWeekdayAbbreviation, GregorianCalendarViewModel,
+  AHNUeber,
+  DateWeekdayAbbreviation, GregorianCalendarViewModel,
   FormKeyPressBehavior, MainRecordPersistenceBehavior, MainFormCloseBehavior,
   MainFormExitBehavior, ParentUnlinkBehavior, PrivacyModeBehavior,
   PrivacyModeState, AHW52LegacySharedState,
-  AHW52SourceListForm, AHW52SourceListViewModel,
+  AHNQuellenliste, AHW52SourceListViewModel,
   AHW52ConfiguredSourceListRepository,
-  AHW52NameListForm, AHW52NameListViewModel,
+  AHNNamensliste, AHW52NameListViewModel,
   AHW52ConfiguredNameListRepository,
   AHW52DerivedListForm, AHW52DerivedListContracts,
   AHW52ConfiguredDerivedListRepository,
-  AHW52Grafikoptionen, AHW52Verwandtschaftsgrafik,
+  AHNGrafikoptionen, AHNVerwandtschaftsgrafik,
   AHW52ConfiguredGraphicSources, AHW52PicturesViewModel,
   AHW52ConfiguredRelationshipsRepository,
   AHW52RelationshipsViewModel,
-  AHW52FokoCreateForm, AHW52ConfiguredFokoAssociationSource,
-  AHW52FokoEditorForm, AHW52FokoEditorRepository,
+  AHNFokoErstellen, AHW52ConfiguredFokoAssociationSource,
+  AHNFokoBearbeiten, AHW52FokoEditorRepository,
   AHW52NameDaysForm, AHW52NameDaySource,
   Unit1DateDifferenceCore, Unit3SourceTextNormalizer, AHNTextAktionen,
   AHNSucheAktionen, PersonSearchForm
@@ -1128,7 +1128,7 @@ Database/provider: DBTables.TSession.AddPassword(TSession;AnsiString);;
     DBTables.TSession.SetConfigMode(TSession;TConfigMode);; TSession instance
 Global state: GlobalVar_0061DF08; GlobalVar_02535BA4; GlobalVar_02535BA8; GlobalVar_02535BAC
 Unresolved field offsets: OFFS_004C; OFFS_005C; OFFS_0364
-Project calls: class TDataModule2 (reconstructed as TGenealogyDataModule); TForm1.alineu();
+Project calls: class TDataModule2 (reconstructed as TDataModule2); TForm1.alineu();
     Unit_00408494.Proc_00409448; Unit_00408494.Proc_00409B48; Unit_00408494.Proc_00409C60;
     Unit_00408494.Proc_00409DE8; Unit_00408494.Proc_0040A07C; Unit_00408494.Proc_0040A2AC;
     Unit_00408494.Proc_0040A318; Unit_00408494.Proc_0040DA84
@@ -1554,7 +1554,7 @@ begin
 005D511E   A10CC96100             mov     eax, dword ptr [$0061C90C]
 005D5123   8B00                   mov     eax, [eax]
 
-* Reference to class TDataModule2 (reconstructed as TGenealogyDataModule)
+* Reference to class TDataModule2 (reconstructed as TDataModule2)
 |
 005D5125   8B15B4015300           mov     edx, [$005301B4]
 
@@ -2701,7 +2701,7 @@ begin
 end;
 
 procedure TForm1.DoBindReadOnlyTenantViews(ASource: TDataSource;
-  AModule: TGenealogyDataModule);
+  AModule: TDataModule2);
 var
   GenealogyData: IGenealogyDataModule;
   RelationshipsViewModel: IAHW52RelationshipsViewModel;
@@ -2879,7 +2879,7 @@ end;
 procedure TForm1.SaveSelectedPersonName(ANumber: LongInt;
   const AExpectedName, AExpectedGiven, AName, AGiven: string);
 var
-  Module: TGenealogyDataModule;
+  Module: TDataModule2;
   Source: TDataSource;
 begin
   Module := FTenantModule;
@@ -2943,7 +2943,7 @@ end;
 procedure TForm1.BindConfiguredTenant(const Session: IConfiguredTenantSession;
   const APersonNameWriter: IAHW52PersonNameWriter);
 var
-  Module: TGenealogyDataModule;
+  Module: TDataModule2;
   Directory: string;
   Capabilities: TTenantSessionCapabilities;
 begin
@@ -2992,7 +2992,7 @@ begin
   TenantSourceChanged(Self);
 end;
 
-procedure TForm1.BindReadOnlyTenantViews(AModule: TGenealogyDataModule);
+procedure TForm1.BindReadOnlyTenantViews(AModule: TDataModule2);
 var
   Source: TDataSource;
 begin
@@ -3071,7 +3071,7 @@ end;
 procedure TForm1.SwitchConfiguredTenant(const Directory: string);
 var
   CandidateSession, OldSession: IConfiguredTenantSession;
-  CandidateModule, OldModule: TGenealogyDataModule;
+  CandidateModule, OldModule: TDataModule2;
   CandidateWriter, OldWriter: IAHW52PersonNameWriter;
 begin
   if Trim(Directory) = '' then
@@ -3127,7 +3127,7 @@ end;
 
 procedure TForm1.CloseConfiguredTenant;
 var
-  OldModule: TGenealogyDataModule;
+  OldModule: TDataModule2;
 begin
   if (FTenantModule = nil) and (FTenantSession = nil) then Exit;
   OldModule := FTenantModule;
@@ -22450,7 +22450,7 @@ end;
 
 procedure TForm1.TabSheet2Enter(Sender : TObject);
 begin
-  if AncestorChartOptionsForm.GlobalVar_0253592C <> 'dsneu' then
+  if AHNGrafikoptionen.gModus <> 'dsneu' then
     anzeigen(Self);
 end;
 
@@ -44543,7 +44543,7 @@ begin
     end;
   end;
 
-  with EheFrame.StringGrid3 do
+  with EheFrame.grdPartner do
   begin
     ColWidths[0] := Round(Width * 1.3 / 10);
     ColWidths[1] := Round(Width * 4.5 / 10);
@@ -44552,7 +44552,7 @@ begin
     ColWidths[4] := Round(Width * 1.5 / 10);
   end;
 
-  with GeschwisterFrame.StringGrid4 do
+  with GeschwisterFrame.grdGeschwister do
   begin
     if ColCount = 3 then
     begin

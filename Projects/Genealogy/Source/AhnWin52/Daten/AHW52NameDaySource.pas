@@ -10,7 +10,7 @@ function CreateAHW52NameDaySource: IAHW52NameDaySource;
 
 implementation
 
-uses GenealogyDataModule;
+uses AHNDatenmodul;
 
 type
   TAHW52NameDaySource = class(TInterfacedObject, IAHW52NameDaySource)
@@ -20,12 +20,12 @@ type
 
 function TAHW52NameDaySource.ReadNameDays: TAHW52NameDays;
 var
-  Module: TGenealogyDataModule;
+  Module: TDataModule2;
   Entry: TNameDay;
   I, Count: Integer;
 begin
   Result := nil;
-  Module := TGenealogyDataModule.Create(nil);
+  Module := TDataModule2.Create(nil);
   try
     Count := Module.PrepareNameDays;
     SetLength(Result, Count);

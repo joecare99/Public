@@ -182,13 +182,13 @@ begin
   FSiblingsFrame.Align := alTop;
   FSiblingsFrame.Height := 250;
   FSiblingsFrame.BorderSpacing.Around := 12;
-  FSiblingsFrame.Label26.Align := alTop;
-  FSiblingsFrame.Label26.AutoSize := True;
-  FSiblingsFrame.Label26.Caption :=
+  FSiblingsFrame.lblWert26.Align := alTop;
+  FSiblingsFrame.lblWert26.AutoSize := True;
+  FSiblingsFrame.lblWert26.Caption :=
     'Geschwister aus verfügbaren Elternverweisen (unvollständig)';
-  FSiblingsFrame.StringGrid4.Align := alClient;
-  FSiblingsFrame.StringGrid4.ShowHint := False;
-  FSiblingsFrame.StringGrid4.OnDblClick := nil;
+  FSiblingsFrame.grdGeschwister.Align := alClient;
+  FSiblingsFrame.grdGeschwister.ShowHint := False;
+  FSiblingsFrame.grdGeschwister.OnDblClick := nil;
   AddUnavailableTab('tabText', 'Text');
   Tab := AddTab('tabAddress', 'Adresse');
   FAddressDetails := AddReadOnlyMemo(Tab, 'memAddressDetails');
@@ -679,9 +679,9 @@ begin
   FPartnershipDetails.Clear;
   FSiblingDetails.Clear;
   FAddressDetails.Clear;
-  for I := 0 to FSiblingsFrame.StringGrid4.ColCount - 1 do
-    FSiblingsFrame.StringGrid4.Cells[I, 0] := '';
-  FSiblingsFrame.StringGrid4.RowCount := 1;
+  for I := 0 to FSiblingsFrame.grdGeschwister.ColCount - 1 do
+    FSiblingsFrame.grdGeschwister.Cells[I, 0] := '';
+  FSiblingsFrame.grdGeschwister.RowCount := 1;
 end;
 
 procedure TReadOnlyPersonSearchForm.RelatedSelectionChanged(Sender: TObject; User: Boolean);
@@ -985,18 +985,18 @@ begin
     for Sibling in Siblings do
       if FPeople.TryGetPerson(Sibling.Number, SiblingPerson) then
       begin
-        FSiblingsFrame.StringGrid4.RowCount := SiblingRow + 1;
-        FSiblingsFrame.StringGrid4.Cells[0, SiblingRow] := IntToStr(Sibling.Number);
-        FSiblingsFrame.StringGrid4.Cells[1, SiblingRow] :=
+        FSiblingsFrame.grdGeschwister.RowCount := SiblingRow + 1;
+        FSiblingsFrame.grdGeschwister.Cells[0, SiblingRow] := IntToStr(Sibling.Number);
+        FSiblingsFrame.grdGeschwister.Cells[1, SiblingRow] :=
           Trim(SiblingPerson.Surname + ' ' + SiblingPerson.GivenNames);
         if SiblingPerson.BirthYear <> '' then
-          FSiblingsFrame.StringGrid4.Cells[2, SiblingRow] := '* ' + SiblingPerson.BirthYear
+          FSiblingsFrame.grdGeschwister.Cells[2, SiblingRow] := '* ' + SiblingPerson.BirthYear
         else if SiblingPerson.BaptismYear <> '' then
-          FSiblingsFrame.StringGrid4.Cells[2, SiblingRow] := '~ ' + SiblingPerson.BaptismYear;
+          FSiblingsFrame.grdGeschwister.Cells[2, SiblingRow] := '~ ' + SiblingPerson.BaptismYear;
         if SiblingPerson.DeathYear <> '' then
-          FSiblingsFrame.StringGrid4.Cells[3, SiblingRow] := '+ ' + SiblingPerson.DeathYear
+          FSiblingsFrame.grdGeschwister.Cells[3, SiblingRow] := '+ ' + SiblingPerson.DeathYear
         else if SiblingPerson.BurialYear <> '' then
-          FSiblingsFrame.StringGrid4.Cells[3, SiblingRow] := '# ' + SiblingPerson.BurialYear;
+          FSiblingsFrame.grdGeschwister.Cells[3, SiblingRow] := '# ' + SiblingPerson.BurialYear;
         Inc(SiblingRow);
       end;
     if Length(Siblings) = 0 then

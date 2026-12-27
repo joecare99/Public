@@ -4,9 +4,9 @@ unit AHW52ConfiguredGraphicSnapshot;
 
 interface
 
-uses DB, GenealogyDataModule, AHW52GraphicSnapshot;
+uses DB, AHNDatenmodul, AHW52GraphicSnapshot;
 
-function LoadConfiguredGraphicSnapshot(AModule: TGenealogyDataModule;
+function LoadConfiguredGraphicSnapshot(AModule: TDataModule2;
   ASource: TDataSource): IAHW52GraphicSnapshot;
 
 implementation
@@ -159,7 +159,7 @@ begin
   for I := 0 to List.Count - 1 do Result[I] := FPeople[List[I]].Number;
 end;
 
-function LoadConfiguredGraphicSnapshot(AModule: TGenealogyDataModule;
+function LoadConfiguredGraphicSnapshot(AModule: TDataModule2;
   ASource: TDataSource): IAHW52GraphicSnapshot;
 var
   People: TAHW52GraphicPeople;

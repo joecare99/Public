@@ -14,9 +14,9 @@ Strings/files/dialog text: 'Bestehende FOKO-Datei wird �berschr
 }
 procedure TForm1.FOKODateierstellen1Click(Sender : TObject);
 var
-  FokoForm: TAHW52FokoCreateForm;
+  FokoForm: TForm20;
 begin
-  FokoForm := TAHW52FokoCreateForm.Create(Self);
+  FokoForm := TForm20.Create(Self);
   try
     if FTenantSession <> nil then
       FokoForm.SetAssociationSource(
@@ -238,7 +238,7 @@ Strings/files/dialog text: 'Nichts zum Editieren gefunden.'
 }
 procedure TForm1.FOKODateieditieren1Click(Sender : TObject);
 var
-  FokoForm: TAHW52FokoEditorForm;
+  FokoForm: TForm21;
 begin
   if (FTenantSession = nil) or
     (FTenantSession.ActiveModule = nil) then
@@ -246,7 +246,7 @@ begin
     ShowMessage('Kein lesender Mandant verfügbar.');
     Exit;
   end;
-  FokoForm := TAHW52FokoEditorForm.Create(Self);
+  FokoForm := TForm21.Create(Self);
   try
     try
       FokoForm.SetRepository(

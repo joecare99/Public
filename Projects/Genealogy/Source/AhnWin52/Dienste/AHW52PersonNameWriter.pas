@@ -28,7 +28,7 @@ uses
   DB, SQLDB, LazUTF8, DBParadoxConnection, DBParadoxComparator,
   DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
   DBParadoxDBWinUS0Experimental,
-  GenealogyDataModule;
+  AHNDatenmodul;
 
 type
   TPersonNameWriter = class(TInterfacedObject, IAHW52PersonNameWriter)
@@ -93,7 +93,7 @@ end;
 procedure TPersonNameWriter.Save(ANumber: LongInt;
   const AExpectedName, AExpectedGiven, AName, AGiven: string);
 var
-  Module: TGenealogyDataModule;
+  Module: TDataModule2;
   Directory, TableName, OriginalFailure: string;
   Connection: TDBParadoxConnection;
   Comparators: TDBParadoxComparatorFactory;

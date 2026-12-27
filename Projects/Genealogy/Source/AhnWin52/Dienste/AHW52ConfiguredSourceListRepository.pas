@@ -14,7 +14,7 @@ function CreateAHW52ConfiguredSourceListRepository(
 implementation
 
 uses
-  Classes, SysUtils, GenealogyDataModule;
+  Classes, SysUtils, AHNDatenmodul;
 
 type
   TAHW52ConfiguredSourceListRepository = class(TInterfacedObject,
@@ -36,7 +36,7 @@ end;
 
 function TAHW52ConfiguredSourceListRepository.ReadSourceTitles: TAHW52SourceTitles;
 var
-  Module: TGenealogyDataModule;
+  Module: TDataModule2;
   Values: TStringList;
   I: Integer;
 begin

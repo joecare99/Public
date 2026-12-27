@@ -265,7 +265,7 @@ implementation
 {$R *.dfm}
 
 uses
-  AncestorChartOptionsForm;
+  AHNGrafikoptionen;
 
 { ASM listing resource map; extracted from commented binary evidence only.
 UI/forms: Label3 (TLabel); TForm3.Edit1 (TEdit); TForm3.Edit2 (TEdit)
@@ -696,7 +696,7 @@ end;
 
 procedure TPersonSearchForm.BitBtn2Click(Sender : TObject);
 begin
-  if AncestorChartOptionsForm.GlobalVar_0253592C <> 'Verw' then
+  if AHNGrafikoptionen.gModus <> 'Verw' then
     PersonSearchDialog.ModalResult := mrCancel;
 end;
 
