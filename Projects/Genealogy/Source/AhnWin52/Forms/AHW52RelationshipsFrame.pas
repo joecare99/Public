@@ -416,7 +416,17 @@ begin
 end;
 
 procedure TAHW52RelationshipsFrame.DBComboBox1Exit(Sender: TObject);
+var
+  Field: TField;
+  Normalized: string;
 begin
+  if GetReadOnlyMode then Exit;
+  Field := DBComboBox1.Field;
+  if (Field = nil) or
+    not NormalizeRelationshipKind(Field.AsString, Normalized) then Exit;
+  Field.DataSet.Edit;
+  Field.AsString := Normalized;
+  Field.DataSet.Post;
 end;
 
 procedure TAHW52RelationshipsFrame.ComboBox20Exit(Sender: TObject);

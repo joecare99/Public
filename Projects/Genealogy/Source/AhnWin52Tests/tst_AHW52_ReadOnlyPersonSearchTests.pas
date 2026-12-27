@@ -5362,6 +5362,11 @@ begin
     AssertEquals('', Main.RelationshipsFrame.ComboBox20.Text);
     Details := Main.RelationshipsFrame.DBEdit37.DataSource.DataSet;
     Details.Edit;
+    Details.FieldByName('Verbind').AsString := 'Eheschl';
+    Main.RelationshipsFrame.DBComboBox1Exit(nil);
+    AssertEquals('Eheschliessung', Details.FieldByName('Verbind').AsString);
+    AssertEquals(Ord(dsBrowse), Ord(Details.State));
+    Details.Edit;
     Details.FieldByName('Hjahr').AsString := '1953';
     Main.RelationshipsFrame.ComboBox20.Text := 'München';
     Main.RelationshipsFrame.PlaceComboEnter(Main.RelationshipsFrame.ComboBox20);
@@ -5412,6 +5417,7 @@ begin
       AssertEquals('1953', Query.FieldByName('Hjahr').AsString);
       AssertEquals('München', Query.FieldByName('Hort').AsUTF8String);
       AssertEquals('Kirchenbuch', Query.FieldByName('Hqu').AsString);
+      AssertEquals('Eheschliessung', Query.FieldByName('Verbind').AsString);
       Inc(Count);
       Query.Next;
     end;
@@ -5435,6 +5441,7 @@ begin
     Expected.Hort := 'München';
     Expected.Hqu := 'Kirchenbuch';
     Expected.Sajahr := '1954';
+    Expected.Verbind := 'Eheschliessung';
     Concurrent := Expected;
     Concurrent.Hjahr := '1956';
     Module.SaveConfiguredPartnership(Source, Module.DataAccessGeneration,

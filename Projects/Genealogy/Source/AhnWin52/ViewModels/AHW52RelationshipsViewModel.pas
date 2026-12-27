@@ -22,6 +22,8 @@ type
 function CreateAHW52RelationshipsViewModel(
   const ARepository: IAHW52RelationshipsRepository):
   IAHW52RelationshipsViewModel;
+function NormalizeRelationshipKind(const AValue: string;
+  out ANormalized: string): Boolean;
 
 implementation
 
@@ -44,6 +46,19 @@ type
     procedure ReadPlaces(AValues: TStrings);
     procedure ReadSources(AValues: TStrings);
   end;
+
+function NormalizeRelationshipKind(const AValue: string;
+  out ANormalized: string): Boolean;
+begin
+  ANormalized := AValue;
+  if Pos('heschl', AValue) > 0 then
+    ANormalized := 'Eheschliessung'
+  else if Pos('dere Bez', AValue) > 0 then
+    ANormalized := 'andere Beziehung'
+  else
+    Exit(False);
+  Result := True;
+end;
 
 constructor TAHW52RelationshipsViewModel.Create(
   const ARepository: IAHW52RelationshipsRepository);

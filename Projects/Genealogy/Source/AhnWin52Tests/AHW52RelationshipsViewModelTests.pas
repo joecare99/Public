@@ -15,6 +15,7 @@ type
     procedure AmbiguousPartnerRelationshipCanStillBeDisplayed;
     procedure FailedRefreshClearsStaleRows;
     procedure SuggestionsAreObtainedThroughRepository;
+    procedure RelationshipKindFollowsDelphiNormalization;
   end;
 
 implementation
@@ -172,6 +173,22 @@ begin
   finally
     Values.Free;
   end;
+end;
+
+procedure TTestAHW52RelationshipsViewModel.RelationshipKindFollowsDelphiNormalization;
+var
+  Value: string;
+begin
+  AssertTrue(NormalizeRelationshipKind('Eheschl', Value));
+  AssertEquals('Eheschliessung', Value);
+  AssertTrue(NormalizeRelationshipKind('andere Bez', Value));
+  AssertEquals('andere Beziehung', Value);
+  AssertTrue(NormalizeRelationshipKind('andere Beziehung Eheschl', Value));
+  AssertEquals('Eheschliessung', Value);
+  AssertFalse(NormalizeRelationshipKind('EHESCHL', Value));
+  AssertEquals('EHESCHL', Value);
+  AssertFalse(NormalizeRelationshipKind('', Value));
+  AssertEquals('', Value);
 end;
 
 initialization
