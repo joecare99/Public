@@ -875,6 +875,20 @@ These observations precede the new connection-level read-only mode.
   complete Paradox provider conformance and application-level
   backup/restore/import/export remain unverified.
 
+## Relationship frame MVVM slice
+
+The configured `Ehen u.a.` frame receives an injected
+`IAHW52RelationshipsViewModel`; its configured DataModule adapter supplies the
+existing read and unique-person navigation. The frame displays only the
+currently mapped partner and kind/year fields. It remains explicitly
+read-only, and Delphi detail fields, witnesses and source lookups are not
+implemented. See [AW52-0035](Tickets/AW52-0035.md) and
+[Frame-Data-Map](Frame-Data-Map.md).
+
+The Windows product build passed and the isolated ViewModel runner passed
+three tests with zero errors/failures. This is not a full-suite, integration,
+UI-runtime or Linux result; no Delphi-parity or write-capability claim follows.
+
 ## Next evidence gates
 
 1. Make the confirmed DBParadox checkout at

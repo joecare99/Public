@@ -140,7 +140,8 @@ uses
   tst_DBParadoxConnectionTests,
   tst_DBParadoxSQLParserTests,
   tst_DBParadoxWriteBufferTests,
-  tst_AHW52_SiblingListModelTests;
+  tst_AHW52_SiblingListModelTests,
+  AHW52RelationshipsViewModelTests;
 
 var
   TestRunner: TTestRunner;

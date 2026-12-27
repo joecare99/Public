@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, Grids, DB,
-  GenealogyDataModule;
+  AHW52RelationshipsContracts, AHW52RelationshipsViewModel;
 
 type
   TPartnershipDataLink = class(TDataLink)
@@ -22,9 +22,9 @@ type
   TAHW52RelationshipsFrame = class(TFrame)
   private
     FLink: TPartnershipDataLink;
-    FModule: TGenealogyDataModule;
+    FViewModel: IAHW52RelationshipsViewModel;
     FStatus: TLabel;
-    FRows: TConfiguredPartnerships;
+    FRows: TAHW52RelationshipRows;
     FClickRow: Integer;
     FSelecting: Boolean;
     function GetReadOnlyMode: Boolean;
@@ -35,12 +35,10 @@ type
       Shift: TShiftState; X, Y: Integer);
     procedure PartnerDblClick(Sender: TObject);
     procedure PartnerKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-  protected
-    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     destructor Destroy; override;
     procedure BindReadOnlySelection(ASource: TDataSource;
-      AModule: TGenealogyDataModule);
+      const AViewModel: IAHW52RelationshipsViewModel);
     property ReadOnlyMode: Boolean read GetReadOnlyMode;
   published
     Shape8: TShape;
@@ -112,20 +110,8 @@ end;
 
 destructor TAHW52RelationshipsFrame.Destroy;
 begin
-  if FModule <> nil then FModule.RemoveFreeNotification(Self);
   FreeAndNil(FLink);
   inherited Destroy;
-end;
-
-procedure TAHW52RelationshipsFrame.Notification(AComponent: TComponent;
-  Operation: TOperation);
-begin
-  inherited Notification(AComponent, Operation);
-  if (Operation = opRemove) and (AComponent = FModule) then
-  begin
-    FModule := nil;
-    if not (csDestroying in ComponentState) then UpdateReadOnlyPartnerships(Self);
-  end;
 end;
 
 procedure TAHW52RelationshipsFrame.ClearRows;
@@ -146,13 +132,13 @@ begin
 end;
 
 procedure TAHW52RelationshipsFrame.BindReadOnlySelection(ASource: TDataSource;
-  AModule: TGenealogyDataModule);
+  const AViewModel: IAHW52RelationshipsViewModel);
 var
   I, LineHeight: Integer;
   Heading: TLabel;
 begin
   if (ASource <> nil) and
-     ((AModule = nil) or (ASource.DataSet = nil) or
+     ((AViewModel = nil) or (ASource.DataSet = nil) or
       not ASource.DataSet.Active or ASource.AutoEdit or ASource.DataSet.CanModify) then
     raise EInvalidOperation.Create('Lesende Personenauswahl ist nicht verfügbar.');
   if FLink = nil then
@@ -206,28 +192,27 @@ begin
     StringGrid3.Options := StringGrid3.Options - [goEditing];
   end;
   FLink.DataSource := nil;
-  if FModule <> nil then FModule.RemoveFreeNotification(Self);
-  FModule := AModule;
-  if FModule <> nil then FModule.FreeNotification(Self);
+  FViewModel := AViewModel;
   FLink.DataSource := ASource;
   UpdateReadOnlyPartnerships(Self);
 end;
 
 procedure TAHW52RelationshipsFrame.UpdateReadOnlyPartnerships(Sender: TObject);
 var
-  Status: TConfiguredPartnershipStatus;
-  Rows: TConfiguredPartnerships;
+  Status: TAHW52RelationshipsStatus;
+  Rows: TAHW52RelationshipRows;
   I: Integer;
 
-  function PartnerState(AStatus: TConfiguredParentResult): string;
+  function PartnerState(
+    AStatus: TAHW52RelationshipPartnerStatus): string;
   begin
     case AStatus of
-      cprFound: Result := 'verfügbar';
-      cprFieldMissing: Result := 'Feld fehlt';
-      cprNotEntered: Result := 'nicht eingetragen';
-      cprInvalid: Result := 'ungültiger Verweis';
-      cprNotFound: Result := 'nicht gefunden';
-      cprAmbiguous: Result := 'mehrdeutig';
+      arpsFound: Result := 'verfügbar';
+      arpsFieldMissing: Result := 'Feld fehlt';
+      arpsNotEntered: Result := 'nicht eingetragen';
+      arpsInvalid: Result := 'ungültiger Verweis';
+      arpsNotFound: Result := 'nicht gefunden';
+      arpsAmbiguous: Result := 'mehrdeutig';
       else Result := 'nicht verfügbar';
     end;
   end;
@@ -236,15 +221,17 @@ begin
   if FStatus = nil then Exit;
   ClearRows;
   FStatus.Caption := 'Personenauswahl nicht verfügbar.';
-  if (FModule = nil) or (FLink = nil) then Exit;
+  if (FViewModel = nil) or (FLink = nil) then Exit;
   try
-    Status := FModule.GetConfiguredPartnerships(FLink.DataSource, Rows);
+    FViewModel.Refresh;
+    Status := FViewModel.Status;
+    Rows := FViewModel.Rows;
     case Status of
-      cpsNoPerson: FStatus.Caption := 'Keine Person ausgewählt.';
-      cpsInvalidPerson: FStatus.Caption := 'Ungültige Personennummer.';
-      cpsAmbiguousPerson: FStatus.Caption := 'Personennummer nicht eindeutig verfügbar.';
-      cpsInvalidTable: FStatus.Caption := 'Partnerschaftsfeld Nummer fehlt oder ist ungültig.';
-      cpsAvailable:
+      arsNoPerson: FStatus.Caption := 'Keine Person ausgewählt.';
+      arsInvalidPerson: FStatus.Caption := 'Ungültige Personennummer.';
+      arsAmbiguousPerson: FStatus.Caption := 'Personennummer nicht eindeutig verfügbar.';
+      arsInvalidTable: FStatus.Caption := 'Partnerschaftsfeld Nummer fehlt oder ist ungültig.';
+      arsAvailable:
         begin
           FStatus.Caption := 'Partnerschaften aus MRG.DB; nicht vollständig.';
           if Length(Rows) = 0 then
@@ -265,18 +252,20 @@ begin
         end;
     end;
   except
-    ClearRows;
-    FStatus.Caption := 'Partnerschaftsanzeige fehlgeschlagen.';
+    on E: Exception do
+    begin
+      ClearRows;
+      FStatus.Caption := 'Partnerschaftsanzeige fehlgeschlagen: ' + E.Message;
+    end;
   end;
 end;
 
 procedure TAHW52RelationshipsFrame.SelectPartner(ARow: Integer);
 var
-  Number: LongInt;
-  ResultCode: TConfiguredPersonNumberResult;
+  ResultCode: TAHW52PartnerNavigationStatus;
 begin
   if FSelecting or (FStatus = nil) then Exit;
-  if (FModule = nil) or (FLink = nil) or (FLink.DataSource = nil) then
+  if (FViewModel = nil) or (FLink = nil) or (FLink.DataSource = nil) then
   begin
     FStatus.Caption := 'Personenauswahl nicht verfügbar.';
     Exit;
@@ -286,24 +275,24 @@ begin
     FStatus.Caption := 'Keine Partnerschaftszeile ausgewählt.';
     Exit;
   end;
-  if (FRows[ARow - 1].PartnerStatus <> cprFound) or
+  if (FRows[ARow - 1].PartnerStatus <> arpsFound) or
     (FRows[ARow - 1].PartnerNumber <= 0) then
   begin
     FStatus.Caption := 'Partner nicht eindeutig verfügbar.';
     Exit;
   end;
-  Number := FRows[ARow - 1].PartnerNumber;
   FSelecting := True;
   try
     try
-      ResultCode := FModule.SelectConfiguredPersonNumber(FLink.DataSource, Number);
+      ResultCode := FViewModel.SelectPartner(ARow - 1);
       case ResultCode of
-        cpnNotFound: FStatus.Caption := 'Partnerperson nicht gefunden.';
-        cpnAmbiguous: FStatus.Caption := 'Personennummer ist mehrfach vorhanden.';
-        cpnUnavailable: FStatus.Caption := 'Personenauswahl nicht verfügbar.';
+        apnsNotFound: FStatus.Caption := 'Partnerperson nicht gefunden.';
+        apnsAmbiguous: FStatus.Caption := 'Personennummer ist mehrfach vorhanden.';
+        apnsUnavailable: FStatus.Caption := 'Personenauswahl nicht verfügbar.';
       end;
     except
-      FStatus.Caption := 'Partnernavigation fehlgeschlagen.';
+      on E: Exception do
+        FStatus.Caption := 'Partnernavigation fehlgeschlagen: ' + E.Message;
     end;
   finally
     FSelecting := False;

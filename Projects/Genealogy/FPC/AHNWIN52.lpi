@@ -50,7 +50,7 @@
         <PackageName Value="FCL"/>
       </Item5>
     </RequiredPackages>
-    <Units Count="15">
+    <Units Count="18">
       <Unit0>
         <Filename Value="AHNWIN52.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -132,6 +132,18 @@
         <Filename Value="..\Source\AhnWin52\Services\AHW52ConfiguredDerivedListRepository.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit14>
+      <Unit15>
+        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52RelationshipsContracts.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit15>
+      <Unit16>
+        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52RelationshipsViewModel.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit16>
+      <Unit17>
+        <Filename Value="..\Source\AhnWin52\Services\AHW52ConfiguredRelationshipsRepository.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit17>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

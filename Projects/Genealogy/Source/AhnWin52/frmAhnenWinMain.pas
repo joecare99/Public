@@ -595,6 +595,7 @@ uses
   AHW52ConfiguredDerivedListRepository,
   AHW52Grafikoptionen, AHW52Verwandtschaftsgrafik,
   AHW52ConfiguredGraphicSources, AHW52PicturesViewModel,
+  AHW52ConfiguredRelationshipsRepository,
   AHW52FokoCreateForm, AHW52ConfiguredFokoAssociationSource,
   AHW52FokoEditorForm, AHW52FokoEditorRepository,
   AHW52NameDaysForm, AHW52NameDaySource,
@@ -2712,7 +2713,8 @@ begin
   PicturesFrame.SetPicturesViewModel(CreateAHW52PicturesViewModel(
     CreateConfiguredPictureDataModuleAdapter(AModule)));
   SiblingsFrame.BindReadOnlySelection(ASource, AModule);
-  RelationshipsFrame.BindReadOnlySelection(ASource, AModule);
+  RelationshipsFrame.BindReadOnlySelection(ASource,
+    CreateAHW52ConfiguredRelationshipsViewModel(ASource, AModule));
   PersonDetailsFrame.SetGenealogyDataModule(GenealogyData);
   PersonEditFrame.SetGenealogyDataModule(GenealogyData);
   PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
