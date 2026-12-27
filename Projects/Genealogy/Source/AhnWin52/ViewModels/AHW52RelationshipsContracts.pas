@@ -11,17 +11,15 @@ type
   TAHW52RelationshipPartnerStatus = (arpsUnavailable, arpsFound,
     arpsFieldMissing, arpsNotEntered, arpsInvalid, arpsNotFound,
     arpsAmbiguous);
-  TAHW52PartnerNavigationStatus = (apnsSelected, apnsNotFound,
-    apnsAmbiguous, apnsUnavailable);
 
   TAHW52RelationshipRow = record
+    RecordNumber: LongInt;
     PartnerNumber: LongInt;
     Surname: string;
     GivenNames: string;
-    Kind: string;
-    Year: string;
-    KindAvailable: Boolean;
-    YearAvailable: Boolean;
+    BirthDisplay: string;
+    DeathDisplay: string;
+    RelationshipDisplay: string;
     PartnerStatus: TAHW52RelationshipPartnerStatus;
   end;
   TAHW52RelationshipRows = array of TAHW52RelationshipRow;
@@ -30,8 +28,7 @@ type
     ['{73F1CD99-8BA6-4A8C-B16E-54CE4B5313D0}']
     function ReadPartnerships(out ARows: TAHW52RelationshipRows):
       TAHW52RelationshipsStatus;
-    function SelectPartner(APartnerNumber: LongInt):
-      TAHW52PartnerNavigationStatus;
+    function SelectRelationship(ARecordNumber: LongInt): Boolean;
   end;
 
 implementation

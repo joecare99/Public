@@ -15,7 +15,7 @@ type
     procedure TestSeparateFormsKeepSeparateResizeBaselines;
     procedure TestReentrantResizeProcessesLatestHeightOnce;
     procedure TestGridColumnWidthsFollowRecoveredRatios;
-    procedure TestReadOnlyPartnershipColumnsFitViewport;
+    procedure TestReadOnlyPartnershipColumnsUseOriginalRatios;
     procedure TestSmallWorkAreaKeepsContentAndFont;
     procedure TestPositionOnlyFitKeepsNormalLayout;
     procedure TestInvalidWorkAreaRetainsMenuAndLayout;
@@ -266,16 +266,15 @@ begin
   end;
 end;
 
-procedure TTestAHW52MainFormResize.TestReadOnlyPartnershipColumnsFitViewport;
+procedure TTestAHW52MainFormResize.TestReadOnlyPartnershipColumnsUseOriginalRatios;
 var
   MainForm: TForm1;
   Viewport: TScrollBox;
-  I, Total: Integer;
 begin
   Application.Initialize;
   MainForm := TForm1.Create(nil);
   try
-    MainForm.RelationshipsFrame.BindReadOnlySelection(nil, nil);
+    MainForm.RelationshipsFrame.BindSelection(nil, nil, nil);
     Viewport := TScrollBox(MainForm.FindComponent('ScreenFitViewport'));
     AssertNotNull('Screen viewport exists.', Viewport);
     Viewport.Align := alNone;
@@ -283,13 +282,11 @@ begin
     MainForm.RelationshipsFrame.StringGrid3.Align := alNone;
     MainForm.RelationshipsFrame.StringGrid3.Width := 1500;
     MainForm.gridanp;
-    Total := 0;
-    for I := 0 to 4 do
-      Inc(Total, MainForm.RelationshipsFrame.StringGrid3.ColWidths[I]);
-    AssertTrue('All partnership columns fit within the viewport.',
-      Total <= Viewport.ClientWidth - 16);
-    AssertTrue('The status column remains usable.',
-      MainForm.RelationshipsFrame.StringGrid3.ColWidths[4] > 100);
+    AssertEquals(195, MainForm.RelationshipsFrame.StringGrid3.ColWidths[0]);
+    AssertEquals(675, MainForm.RelationshipsFrame.StringGrid3.ColWidths[1]);
+    AssertEquals(180, MainForm.RelationshipsFrame.StringGrid3.ColWidths[2]);
+    AssertEquals(180, MainForm.RelationshipsFrame.StringGrid3.ColWidths[3]);
+    AssertEquals(225, MainForm.RelationshipsFrame.StringGrid3.ColWidths[4]);
   finally
     MainForm.Free;
   end;

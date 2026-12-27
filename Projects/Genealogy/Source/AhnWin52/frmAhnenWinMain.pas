@@ -596,6 +596,7 @@ uses
   AHW52Grafikoptionen, AHW52Verwandtschaftsgrafik,
   AHW52ConfiguredGraphicSources, AHW52PicturesViewModel,
   AHW52ConfiguredRelationshipsRepository,
+  AHW52RelationshipsViewModel,
   AHW52FokoCreateForm, AHW52ConfiguredFokoAssociationSource,
   AHW52FokoEditorForm, AHW52FokoEditorRepository,
   AHW52NameDaysForm, AHW52NameDaySource,
@@ -2696,6 +2697,8 @@ procedure TForm1.DoBindReadOnlyTenantViews(ASource: TDataSource;
   AModule: TGenealogyDataModule);
 var
   GenealogyData: IGenealogyDataModule;
+  RelationshipsViewModel: IAHW52RelationshipsViewModel;
+  RelationshipsDataSource: TDataSource;
 begin
   GenealogyData := CreateGenealogyDataModuleAdapter(AModule);
   FGenealogyDataModule := GenealogyData;
@@ -2713,8 +2716,10 @@ begin
   PicturesFrame.SetPicturesViewModel(CreateAHW52PicturesViewModel(
     CreateConfiguredPictureDataModuleAdapter(AModule)));
   SiblingsFrame.BindReadOnlySelection(ASource, AModule);
-  RelationshipsFrame.BindReadOnlySelection(ASource,
-    CreateAHW52ConfiguredRelationshipsViewModel(ASource, AModule));
+  RelationshipsViewModel := CreateAHW52ConfiguredRelationshipsViewModel(
+    ASource, AModule, RelationshipsDataSource);
+  RelationshipsFrame.BindSelection(ASource, RelationshipsDataSource,
+    RelationshipsViewModel);
   PersonDetailsFrame.SetGenealogyDataModule(GenealogyData);
   PersonEditFrame.SetGenealogyDataModule(GenealogyData);
   PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
@@ -3021,7 +3026,7 @@ begin
   PicturesFrame.BindReadOnlySelection(nil, nil);
   PicturesFrame.SetPicturesViewModel(nil);
   SiblingsFrame.BindReadOnlySelection(nil, nil);
-  RelationshipsFrame.BindReadOnlySelection(nil, nil);
+  RelationshipsFrame.BindSelection(nil, nil, nil);
 end;
 
 {$I Forms\MainMenuActions\FileRecordBackup.inc}
@@ -44384,8 +44389,6 @@ Framework/API calls: Grids.TCustomGrid.SetColWidths(TCustomGrid;Longint;Integer)
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 procedure TForm1.gridanp;
-var
-  PartnershipWidth: Integer;
 begin
   with PersonEditFrame.StringGrid1 do
   begin
@@ -44416,27 +44419,11 @@ begin
 
   with RelationshipsFrame.StringGrid3 do
   begin
-    if RelationshipsFrame.ReadOnlyMode then
-    begin
-      PartnershipWidth := Width;
-      if (FScreenFitViewport <> nil) and
-        (FScreenFitViewport.ClientWidth > 32) and
-        (FScreenFitViewport.ClientWidth - 32 < PartnershipWidth) then
-        PartnershipWidth := FScreenFitViewport.ClientWidth - 32;
-      ColWidths[0] := Round(PartnershipWidth * 0.10);
-      ColWidths[1] := Round(PartnershipWidth * 0.31);
-      ColWidths[2] := Round(PartnershipWidth * 0.15);
-      ColWidths[3] := Round(PartnershipWidth * 0.17);
-      ColWidths[4] := Round(PartnershipWidth * 0.24);
-    end
-    else
-    begin
-      ColWidths[0] := Round(Width * 1.3 / 10);
-      ColWidths[1] := Round(Width * 4.5 / 10);
-      ColWidths[2] := Round(Width * 1.2 / 10);
-      ColWidths[3] := Round(Width * 1.2 / 10);
-      ColWidths[4] := Round(Width * 1.5 / 10);
-    end;
+    ColWidths[0] := Round(Width * 1.3 / 10);
+    ColWidths[1] := Round(Width * 4.5 / 10);
+    ColWidths[2] := Round(Width * 1.2 / 10);
+    ColWidths[3] := Round(Width * 1.2 / 10);
+    ColWidths[4] := Round(Width * 1.5 / 10);
   end;
 
   with SiblingsFrame.StringGrid4 do

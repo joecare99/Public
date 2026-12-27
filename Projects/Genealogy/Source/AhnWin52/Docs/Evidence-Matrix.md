@@ -878,16 +878,20 @@ These observations precede the new connection-level read-only mode.
 ## Relationship frame MVVM slice
 
 The configured `Ehen u.a.` frame receives an injected
-`IAHW52RelationshipsViewModel`; its configured DataModule adapter supplies the
-existing read and unique-person navigation. The frame displays only the
-currently mapped partner and kind/year fields. It remains explicitly
-read-only, and Delphi detail fields, witnesses and source lookups are not
-implemented. See [AW52-0035](Tickets/AW52-0035.md) and
-[Frame-Data-Map](Frame-Data-Map.md).
+`IAHW52RelationshipsViewModel`. The legacy controls are visible, and a
+row click selects a relationship by `MRG.Numr` without changing the person.
+The detail dataset is closed on refresh and reopened for available rows,
+preventing stale details on person changes or read errors. Its present
+configured data-module connection is read-only; no complete relationship
+editing or reciprocal update is implemented.
 
-The Windows product build passed and the isolated ViewModel runner passed
-three tests with zero errors/failures. This is not a full-suite, integration,
-UI-runtime or Linux result; no Delphi-parity or write-capability claim follows.
+An isolated Windows runner built from the test-project configuration passed
+the selection suite (74 cases, four ignored: three absent optional fixtures
+and a Unix-only case), three ViewModel cases, one frame case and eleven resize
+cases. The synthetic MRG integration case covers two rows, displayed fields,
+person change, read failure, detach and cleanup. These results do not prove
+visual parity, writable behavior, Linux behavior or 5.1a interoperability.
+See [AW52-0035](Tickets/AW52-0035.md).
 
 ## Next evidence gates
 

@@ -145,7 +145,7 @@ begin
   Form1.PersonTextFrame.BindReadOnlySelection(nil, nil);
   Form1.AddressFrame.BindReadOnlySelection(nil, nil);
   Form1.SiblingsFrame.BindReadOnlySelection(nil, nil);
-  Form1.RelationshipsFrame.BindReadOnlySelection(nil, nil);
+  Form1.RelationshipsFrame.BindSelection(nil, nil, nil);
   Form1.gridanp;
   try
     Form1.BindConfiguredTenant(ConfiguredSession,

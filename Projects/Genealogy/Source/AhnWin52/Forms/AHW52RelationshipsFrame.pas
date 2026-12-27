@@ -23,21 +23,20 @@ type
   private
     FLink: TPartnershipDataLink;
     FViewModel: IAHW52RelationshipsViewModel;
-    FStatus: TLabel;
+    FPartnershipDataSource: TDataSource;
     FRows: TAHW52RelationshipRows;
-    FClickRow: Integer;
-    FSelecting: Boolean;
     function GetReadOnlyMode: Boolean;
     procedure ClearRows;
-    procedure UpdateReadOnlyPartnerships(Sender: TObject);
-    procedure SelectPartner(ARow: Integer);
-    procedure PartnerMouseDown(Sender: TObject; Button: TMouseButton;
-      Shift: TShiftState; X, Y: Integer);
-    procedure PartnerDblClick(Sender: TObject);
-    procedure PartnerKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure UpdatePartnerships(Sender: TObject);
+    procedure SelectRelationship(ARow: Integer);
+    procedure SetPartnershipDataSource(ASource: TDataSource);
+    procedure UpdateDetailCombos;
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation);
+      override;
   public
     destructor Destroy; override;
-    procedure BindReadOnlySelection(ASource: TDataSource;
+    procedure BindSelection(ASource, APartnershipDataSource: TDataSource;
       const AViewModel: IAHW52RelationshipsViewModel);
     property ReadOnlyMode: Boolean read GetReadOnlyMode;
   published
@@ -94,7 +93,7 @@ implementation
 
 {$R *.lfm}
 
-uses SysUtils, Types, LCLType;
+uses SysUtils;
 
 procedure TPartnershipDataLink.ActiveChanged;
 begin
@@ -110,8 +109,27 @@ end;
 
 destructor TAHW52RelationshipsFrame.Destroy;
 begin
+  SetPartnershipDataSource(nil);
+  if FPartnershipDataSource <> nil then
+    FPartnershipDataSource.RemoveFreeNotification(Self);
+  FPartnershipDataSource := nil;
+  FViewModel := nil;
   FreeAndNil(FLink);
   inherited Destroy;
+end;
+
+procedure TAHW52RelationshipsFrame.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FPartnershipDataSource) then
+  begin
+    SetPartnershipDataSource(nil);
+    FPartnershipDataSource := nil;
+    FViewModel := nil;
+    ClearRows;
+    Label67.Hint := 'Beziehungsdaten nicht verfügbar.';
+  end;
 end;
 
 procedure TAHW52RelationshipsFrame.ClearRows;
@@ -119,225 +137,210 @@ var
   Col, Row: Integer;
 begin
   FRows := nil;
-  FClickRow := -1;
-  for Row := 1 to StringGrid3.RowCount - 1 do
+  for Row := 0 to StringGrid3.RowCount - 1 do
     for Col := 0 to StringGrid3.ColCount - 1 do
       StringGrid3.Cells[Col, Row] := '';
-  StringGrid3.RowCount := 2;
+  StringGrid3.RowCount := 1;
 end;
 
 function TAHW52RelationshipsFrame.GetReadOnlyMode: Boolean;
 begin
-  Result := FLink <> nil;
+  Result := (FPartnershipDataSource = nil) or
+    (FPartnershipDataSource.DataSet = nil) or
+    not FPartnershipDataSource.DataSet.Active or
+    not FPartnershipDataSource.DataSet.CanModify;
 end;
 
-procedure TAHW52RelationshipsFrame.BindReadOnlySelection(ASource: TDataSource;
+procedure TAHW52RelationshipsFrame.BindSelection(ASource,
+  APartnershipDataSource: TDataSource;
   const AViewModel: IAHW52RelationshipsViewModel);
-var
-  I, LineHeight: Integer;
-  Heading: TLabel;
 begin
   if (ASource <> nil) and
-     ((AViewModel = nil) or (ASource.DataSet = nil) or
-      not ASource.DataSet.Active or ASource.AutoEdit or ASource.DataSet.CanModify) then
-    raise EInvalidOperation.Create('Lesende Personenauswahl ist nicht verfügbar.');
+     ((AViewModel = nil) or (APartnershipDataSource = nil) or
+      (ASource.DataSet = nil) or not ASource.DataSet.Active) then
+    raise EInvalidOperation.Create('Die Personenauswahl ist nicht verfügbar.');
+  if (ASource = nil) and
+    ((APartnershipDataSource <> nil) or (AViewModel <> nil)) then
+    raise EInvalidOperation.Create('Die Beziehungsansicht kann nicht gebunden werden.');
   if FLink = nil then
   begin
     FLink := TPartnershipDataLink.Create;
     FLink.ReadOnly := True;
-    FLink.OnChange := @UpdateReadOnlyPartnerships;
-    for I := 0 to ControlCount - 1 do
-      if Controls[I] <> StringGrid3 then
-      begin
-        Controls[I].Visible := False;
-        Controls[I].Enabled := False;
-      end;
-    LineHeight := Abs(Screen.MenuFont.Height);
-    if LineHeight < 12 then LineHeight := 16;
-    Heading := TLabel.Create(Self);
-    Heading.Name := 'ReadOnlyPartnershipHeading';
-    Heading.Parent := Self;
-    Heading.Font.Assign(Screen.MenuFont);
-    Heading.AutoSize := False;
-    Heading.Height := LineHeight + 8;
-    Heading.Caption := 'Partnerschaften (unvollständig)';
-    Heading.Align := alTop;
-    FStatus := TLabel.Create(Self);
-    FStatus.Name := 'ReadOnlyPartnershipStatus';
-    FStatus.Parent := Self;
-    FStatus.Font.Assign(Screen.MenuFont);
-    FStatus.AutoSize := False;
-    FStatus.WordWrap := True;
-    FStatus.Height := LineHeight * 2 + 8;
-    FStatus.Top := Heading.Top + Heading.Height;
-    FStatus.Align := alTop;
-    StringGrid3.Align := alClient;
-    StringGrid3.Font.Assign(Screen.MenuFont);
-    StringGrid3.TitleFont.Assign(Screen.MenuFont);
-    StringGrid3.DefaultRowHeight := LineHeight * 3 div 2 + 4;
-    StringGrid3.ColCount := 5;
-    StringGrid3.RowCount := 2;
-    StringGrid3.FixedRows := 1;
-    StringGrid3.Cells[0, 0] := 'Nr.';
-    StringGrid3.Cells[1, 0] := 'Partner';
-    StringGrid3.Cells[2, 0] := 'Verbindung';
-    StringGrid3.Cells[3, 0] := 'Kirchl. Heirat';
-    StringGrid3.Cells[4, 0] := 'Partnerstatus';
-    StringGrid3.ShowHint := False;
-    StringGrid3.TabStop := True;
-    StringGrid3.OnClick := nil;
-    StringGrid3.OnMouseDown := @PartnerMouseDown;
-    StringGrid3.OnDblClick := @PartnerDblClick;
-    StringGrid3.OnKeyDown := @PartnerKeyDown;
-    StringGrid3.Options := StringGrid3.Options - [goEditing];
+    FLink.OnChange := @UpdatePartnerships;
   end;
   FLink.DataSource := nil;
+  SetPartnershipDataSource(nil);
+  if FPartnershipDataSource <> nil then
+    FPartnershipDataSource.RemoveFreeNotification(Self);
+  FViewModel := nil;
+  FPartnershipDataSource := APartnershipDataSource;
   FViewModel := AViewModel;
+  SetPartnershipDataSource(APartnershipDataSource);
+  if FPartnershipDataSource <> nil then
+    FPartnershipDataSource.FreeNotification(Self);
   FLink.DataSource := ASource;
-  UpdateReadOnlyPartnerships(Self);
+  Label67.Visible := True;
+  Label67.AutoSize := False;
+  Label67.Left := 59;
+  Label67.Top := 17;
+  Label67.Width := 600;
+  Label67.Height := 33;
+  Label67.Transparent := True;
+  Label67.Caption := 'Verbindung(en) von :';
+  UpdatePartnerships(Self);
 end;
 
-procedure TAHW52RelationshipsFrame.UpdateReadOnlyPartnerships(Sender: TObject);
+procedure TAHW52RelationshipsFrame.SetPartnershipDataSource(
+  ASource: TDataSource);
+begin
+  DBEdit35.DataSource := ASource;
+  DBEdit36.DataSource := ASource;
+  DBEdit37.DataSource := ASource;
+  DBEdit38.DataSource := ASource;
+  DBEdit39.DataSource := ASource;
+  DBEdit41.DataSource := ASource;
+  DBEdit45.DataSource := ASource;
+  DBEdit46.DataSource := ASource;
+  DBComboBox1.DataSource := ASource;
+  DBEdit61.DataSource := ASource;
+  DBEdit62.DataSource := ASource;
+  DBEdit63.DataSource := ASource;
+end;
+
+procedure TAHW52RelationshipsFrame.UpdateDetailCombos;
+var
+  DataSet: TDataSet;
+  CanEdit: Boolean;
+
+  function FieldText(const AName: string): string;
+  var
+    Field: TField;
+  begin
+    Field := DataSet.FindField(AName);
+    if (Field = nil) or Field.IsNull then Exit('');
+    Result := Field.AsString;
+  end;
+begin
+  CanEdit := not GetReadOnlyMode;
+  ComboBox20.Enabled := CanEdit;
+  ComboBox21.Enabled := CanEdit;
+  ComboBox22.Enabled := CanEdit;
+  ComboBox23.Enabled := CanEdit;
+  ComboBox24.Enabled := CanEdit;
+  ComboBox25.Enabled := CanEdit;
+  if (FPartnershipDataSource = nil) or
+    (FPartnershipDataSource.DataSet = nil) or
+    not FPartnershipDataSource.DataSet.Active or
+    FPartnershipDataSource.DataSet.IsEmpty then
+  begin
+    ComboBox20.Text := '';
+    ComboBox21.Text := '';
+    ComboBox22.Text := '';
+    ComboBox23.Text := '';
+    ComboBox24.Text := '';
+    ComboBox25.Text := '';
+    Exit;
+  end;
+  DataSet := FPartnershipDataSource.DataSet;
+  ComboBox20.Text := FieldText('Hort');
+  ComboBox21.Text := FieldText('Saort');
+  ComboBox22.Text := FieldText('Schort');
+  ComboBox23.Text := FieldText('Hqu');
+  ComboBox24.Text := FieldText('Saqu');
+  ComboBox25.Text := FieldText('Schqu');
+end;
+
+procedure TAHW52RelationshipsFrame.UpdatePartnerships(Sender: TObject);
 var
   Status: TAHW52RelationshipsStatus;
   Rows: TAHW52RelationshipRows;
   I: Integer;
-
-  function PartnerState(
-    AStatus: TAHW52RelationshipPartnerStatus): string;
-  begin
-    case AStatus of
-      arpsFound: Result := 'verfügbar';
-      arpsFieldMissing: Result := 'Feld fehlt';
-      arpsNotEntered: Result := 'nicht eingetragen';
-      arpsInvalid: Result := 'ungültiger Verweis';
-      arpsNotFound: Result := 'nicht gefunden';
-      arpsAmbiguous: Result := 'mehrdeutig';
-      else Result := 'nicht verfügbar';
-    end;
-  end;
-
+  PersonDataSet: TDataSet;
 begin
-  if FStatus = nil then Exit;
   ClearRows;
-  FStatus.Caption := 'Personenauswahl nicht verfügbar.';
-  if (FViewModel = nil) or (FLink = nil) then Exit;
+  Label67.Hint := '';
+  if (FLink = nil) or (FLink.DataSource = nil) then
+  begin
+    Label67.Caption := 'Verbindung(en) von :';
+    Label67.Hint := 'Personenauswahl nicht verfügbar.';
+    UpdateDetailCombos;
+    Exit;
+  end;
+  PersonDataSet := FLink.DataSource.DataSet;
+  if (PersonDataSet <> nil) and PersonDataSet.Active and
+    not PersonDataSet.IsEmpty then
+    Label67.Caption := 'Verbindung(en) von : ' +
+      Trim(PersonDataSet.FieldByName('Name').AsString + ' ' +
+        PersonDataSet.FieldByName('Vornamen').AsString)
+  else
+    Label67.Caption := 'Verbindung(en) von :';
+  if FViewModel = nil then Exit;
   try
     FViewModel.Refresh;
     Status := FViewModel.Status;
     Rows := FViewModel.Rows;
     case Status of
-      arsNoPerson: FStatus.Caption := 'Keine Person ausgewählt.';
-      arsInvalidPerson: FStatus.Caption := 'Ungültige Personennummer.';
-      arsAmbiguousPerson: FStatus.Caption := 'Personennummer nicht eindeutig verfügbar.';
-      arsInvalidTable: FStatus.Caption := 'Partnerschaftsfeld Nummer fehlt oder ist ungültig.';
+      arsNoPerson: Label67.Hint := 'Keine Person ausgewählt.';
+      arsInvalidPerson: Label67.Hint := 'Ungültige Personennummer.';
+      arsAmbiguousPerson: Label67.Hint := 'Personennummer nicht eindeutig verfügbar.';
+      arsInvalidTable: Label67.Hint := 'Partnerschaftsdaten sind ungültig.';
       arsAvailable:
         begin
-          FStatus.Caption := 'Partnerschaften aus MRG.DB; nicht vollständig.';
-          if Length(Rows) = 0 then
-            FStatus.Caption := FStatus.Caption + ' Keine Partnerschaften ermittelt.';
-          if Length(Rows) > 0 then StringGrid3.RowCount := Length(Rows) + 1;
+          if Length(Rows) > 0 then
+            StringGrid3.RowCount := Length(Rows)
+          else
+            StringGrid3.RowCount := 1;
           for I := 0 to High(Rows) do
           begin
             if Rows[I].PartnerNumber > 0 then
-              StringGrid3.Cells[0, I + 1] := IntToStr(Rows[I].PartnerNumber);
-            StringGrid3.Cells[1, I + 1] := Trim(Rows[I].Surname + ' ' + Rows[I].GivenNames);
-            if Rows[I].KindAvailable then StringGrid3.Cells[2, I + 1] := Rows[I].Kind
-            else StringGrid3.Cells[2, I + 1] := '(Feld fehlt)';
-            if Rows[I].YearAvailable then StringGrid3.Cells[3, I + 1] := Rows[I].Year
-            else StringGrid3.Cells[3, I + 1] := '(Feld fehlt)';
-            StringGrid3.Cells[4, I + 1] := PartnerState(Rows[I].PartnerStatus);
+            begin
+              StringGrid3.Cells[0, I] :=
+                Format('%6s', [IntToStr(Rows[I].PartnerNumber)]);
+              StringGrid3.Cells[1, I] := Trim(Rows[I].Surname + ' ' + Rows[I].GivenNames);
+              StringGrid3.Cells[2, I] := Rows[I].BirthDisplay;
+              StringGrid3.Cells[3, I] := Rows[I].DeathDisplay;
+            end;
+            StringGrid3.Cells[4, I] := Rows[I].RelationshipDisplay;
           end;
           FRows := Rows;
+          if Length(FRows) > 0 then
+            SelectRelationship(0)
+          else
+          begin
+            Label67.Hint := 'Keine Partnerschaften ermittelt.';
+            UpdateDetailCombos;
+          end;
         end;
+      else Label67.Hint := 'Personenauswahl nicht verfügbar.';
     end;
+    if Status <> arsAvailable then UpdateDetailCombos;
   except
     on E: Exception do
     begin
       ClearRows;
-      FStatus.Caption := 'Partnerschaftsanzeige fehlgeschlagen: ' + E.Message;
+      UpdateDetailCombos;
+      Label67.Hint := 'Partnerschaftsanzeige fehlgeschlagen: ' + E.Message;
     end;
   end;
 end;
 
-procedure TAHW52RelationshipsFrame.SelectPartner(ARow: Integer);
-var
-  ResultCode: TAHW52PartnerNavigationStatus;
+procedure TAHW52RelationshipsFrame.SelectRelationship(ARow: Integer);
 begin
-  if FSelecting or (FStatus = nil) then Exit;
-  if (FViewModel = nil) or (FLink = nil) or (FLink.DataSource = nil) then
+  if (FViewModel = nil) or (ARow < 0) or (ARow >= Length(FRows)) then
+    Exit;
+  if not FViewModel.SelectRelationship(ARow) then
   begin
-    FStatus.Caption := 'Personenauswahl nicht verfügbar.';
+    Label67.Hint := 'Die Beziehung konnte nicht ausgewählt werden.';
+    UpdateDetailCombos;
     Exit;
   end;
-  if (ARow < 1) or (ARow > Length(FRows)) then
-  begin
-    FStatus.Caption := 'Keine Partnerschaftszeile ausgewählt.';
-    Exit;
-  end;
-  if (FRows[ARow - 1].PartnerStatus <> arpsFound) or
-    (FRows[ARow - 1].PartnerNumber <= 0) then
-  begin
-    FStatus.Caption := 'Partner nicht eindeutig verfügbar.';
-    Exit;
-  end;
-  FSelecting := True;
-  try
-    try
-      ResultCode := FViewModel.SelectPartner(ARow - 1);
-      case ResultCode of
-        apnsNotFound: FStatus.Caption := 'Partnerperson nicht gefunden.';
-        apnsAmbiguous: FStatus.Caption := 'Personennummer ist mehrfach vorhanden.';
-        apnsUnavailable: FStatus.Caption := 'Personenauswahl nicht verfügbar.';
-      end;
-    except
-      on E: Exception do
-        FStatus.Caption := 'Partnernavigation fehlgeschlagen: ' + E.Message;
-    end;
-  finally
-    FSelecting := False;
-  end;
-end;
-
-procedure TAHW52RelationshipsFrame.PartnerMouseDown(Sender: TObject;
-  Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
-var
-  Col, Row: Integer;
-  Bounds: TRect;
-begin
-  FClickRow := -1;
-  if (Sender <> StringGrid3) or (Button <> mbLeft) then Exit;
-  StringGrid3.MouseToCell(X, Y, Col, Row);
-  if (Col >= 0) and (Row >= 1) and (Row <= Length(FRows)) then
-  begin
-    Bounds := StringGrid3.CellRect(Col, Row);
-    if PtInRect(Bounds, Point(X, Y)) then FClickRow := Row;
-  end;
-end;
-
-procedure TAHW52RelationshipsFrame.PartnerDblClick(Sender: TObject);
-var
-  Row: Integer;
-begin
-  if (FLink = nil) or (Sender <> StringGrid3) then Exit;
-  Row := FClickRow;
-  FClickRow := -1;
-  if Row = StringGrid3.Row then SelectPartner(Row);
-end;
-
-procedure TAHW52RelationshipsFrame.PartnerKeyDown(Sender: TObject;
-  var Key: Word; Shift: TShiftState);
-begin
-  if (Sender = StringGrid3) and (Key = VK_RETURN) and (Shift = []) then
-  begin
-    Key := 0;
-    SelectPartner(StringGrid3.Row);
-  end;
+  Label67.Hint := '';
+  UpdateDetailCombos;
 end;
 
 procedure TAHW52RelationshipsFrame.TabSheet4Enter(Sender: TObject);
 begin
-  if FLink <> nil then UpdateReadOnlyPartnerships(Self);
+  if FLink <> nil then UpdatePartnerships(Self);
 end;
 
 procedure TAHW52RelationshipsFrame.TabSheet4Exit(Sender: TObject);
@@ -350,6 +353,10 @@ end;
 
 procedure TAHW52RelationshipsFrame.StringGrid3Click(Sender: TObject);
 begin
+  if (Sender = StringGrid3) and (StringGrid3.Row >= 0) and
+    (StringGrid3.Row < Length(FRows)) and
+    (FRows[StringGrid3.Row].PartnerNumber > 0) then
+    SelectRelationship(StringGrid3.Row);
 end;
 
 procedure TAHW52RelationshipsFrame.DBEdit37Exit(Sender: TObject);

@@ -11,8 +11,8 @@ uses
 type
   TTestAHW52RelationshipsViewModel = class(TTestCase)
   published
-    procedure RefreshCopiesRowsAndNavigationUsesUniquePartner;
-    procedure UnavailablePartnerCannotBeSelected;
+    procedure RefreshCopiesRowsAndSelectionUsesRelationshipRecord;
+    procedure AmbiguousPartnerRelationshipCanStillBeDisplayed;
     procedure FailedRefreshClearsStaleRows;
   end;
 
@@ -26,15 +26,13 @@ type
     IAHW52RelationshipsRepository)
   public
     Status: TAHW52RelationshipsStatus;
-    PartnerNavigation: TAHW52PartnerNavigationStatus;
     PartnerRows: TAHW52RelationshipRows;
-    SelectedPartnerNumber: LongInt;
+    SelectedRecordNumber: LongInt;
     SelectionCount: Integer;
     RaiseOnRead: Boolean;
     function ReadPartnerships(out ARows: TAHW52RelationshipRows):
       TAHW52RelationshipsStatus;
-    function SelectPartner(APartnerNumber: LongInt):
-      TAHW52PartnerNavigationStatus;
+    function SelectRelationship(ARecordNumber: LongInt): Boolean;
   end;
 
 function TFakeRelationshipsRepository.ReadPartnerships(
@@ -46,16 +44,16 @@ begin
   Result := Status;
 end;
 
-function TFakeRelationshipsRepository.SelectPartner(
-  APartnerNumber: LongInt): TAHW52PartnerNavigationStatus;
+function TFakeRelationshipsRepository.SelectRelationship(
+  ARecordNumber: LongInt): Boolean;
 begin
   Inc(SelectionCount);
-  SelectedPartnerNumber := APartnerNumber;
-  Result := PartnerNavigation;
+  SelectedRecordNumber := ARecordNumber;
+  Result := True;
 end;
 
 procedure TTestAHW52RelationshipsViewModel.
-  RefreshCopiesRowsAndNavigationUsesUniquePartner;
+  RefreshCopiesRowsAndSelectionUsesRelationshipRecord;
 var
   Repository: TFakeRelationshipsRepository;
   RepositoryInterface: IAHW52RelationshipsRepository;
@@ -65,10 +63,13 @@ begin
   Repository := TFakeRelationshipsRepository.Create;
   RepositoryInterface := Repository;
   Repository.Status := arsAvailable;
-  Repository.PartnerNavigation := apnsSelected;
   SetLength(Repository.PartnerRows, 1);
+  Repository.PartnerRows[0].RecordNumber := 17;
   Repository.PartnerRows[0].PartnerNumber := 42;
   Repository.PartnerRows[0].Surname := 'Beispiel';
+  Repository.PartnerRows[0].BirthDisplay := '* 1842';
+  Repository.PartnerRows[0].DeathDisplay := '# 1901';
+  Repository.PartnerRows[0].RelationshipDisplay := 'ooS1900';
   Repository.PartnerRows[0].PartnerStatus := arpsFound;
   ViewModel := CreateAHW52RelationshipsViewModel(RepositoryInterface);
 
@@ -77,14 +78,18 @@ begin
   Rows := ViewModel.Rows;
   AssertEquals(1, Length(Rows));
   AssertEquals('Beispiel', Rows[0].Surname);
+  AssertEquals('* 1842', Rows[0].BirthDisplay);
+  AssertEquals('# 1901', Rows[0].DeathDisplay);
+  AssertEquals('ooS1900', Rows[0].RelationshipDisplay);
   Rows[0].Surname := 'changed';
   AssertEquals('Beispiel', ViewModel.Rows[0].Surname);
-  AssertEquals(Ord(apnsSelected), Ord(ViewModel.SelectPartner(0)));
-  AssertEquals(42, Repository.SelectedPartnerNumber);
+  AssertTrue(ViewModel.SelectRelationship(0));
+  AssertEquals(17, Repository.SelectedRecordNumber);
   AssertEquals(1, Repository.SelectionCount);
 end;
 
-procedure TTestAHW52RelationshipsViewModel.UnavailablePartnerCannotBeSelected;
+procedure TTestAHW52RelationshipsViewModel.
+  AmbiguousPartnerRelationshipCanStillBeDisplayed;
 var
   Repository: TFakeRelationshipsRepository;
   RepositoryInterface: IAHW52RelationshipsRepository;
@@ -94,13 +99,15 @@ begin
   RepositoryInterface := Repository;
   Repository.Status := arsAvailable;
   SetLength(Repository.PartnerRows, 1);
+  Repository.PartnerRows[0].RecordNumber := 99;
   Repository.PartnerRows[0].PartnerNumber := 42;
   Repository.PartnerRows[0].PartnerStatus := arpsAmbiguous;
   ViewModel := CreateAHW52RelationshipsViewModel(RepositoryInterface);
   ViewModel.Refresh;
 
-  AssertEquals(Ord(apnsUnavailable), Ord(ViewModel.SelectPartner(0)));
-  AssertEquals(0, Repository.SelectionCount);
+  AssertTrue(ViewModel.SelectRelationship(0));
+  AssertEquals(99, Repository.SelectedRecordNumber);
+  AssertEquals(1, Repository.SelectionCount);
 end;
 
 procedure TTestAHW52RelationshipsViewModel.FailedRefreshClearsStaleRows;

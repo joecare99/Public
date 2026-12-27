@@ -169,10 +169,10 @@ product. Existing shims and experimental paths remain reference material.
     it scans on the UI thread and is not a cross-query snapshot. The
     configured Geschwister tab lists uniquely identified shared-parent
     siblings and allows selection by double-click or Enter through the
-    existing unique-number lookup. `Ehen u.a.` now shows a bounded read-only
-    data-module partnership list; legacy input controls are hidden and
-    disabled. Eligible partner rows now navigate through the same
-    unique-number lookup by double-click or Enter. The Bearbeiten children
+    existing unique-number lookup. `Ehen u.a.` retains its legacy controls
+    and selects a relationship record on a single click without navigating
+    the person. Relationship editing and full Delphi parity remain open;
+    see AW52-0035. The Bearbeiten children
     grid now shows bounded, read-only parent-reference matches from the data
     module, with its old popup disabled; double-click and Enter navigate via
     the unique-number lookup. A separate read-only context shows the selected

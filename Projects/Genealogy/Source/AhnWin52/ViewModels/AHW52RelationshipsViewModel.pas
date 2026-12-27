@@ -14,8 +14,7 @@ type
     procedure Refresh;
     function Status: TAHW52RelationshipsStatus;
     function Rows: TAHW52RelationshipRows;
-    function SelectPartner(ARowIndex: Integer):
-      TAHW52PartnerNavigationStatus;
+    function SelectRelationship(ARowIndex: Integer): Boolean;
   end;
 
 function CreateAHW52RelationshipsViewModel(
@@ -39,8 +38,7 @@ type
     procedure Refresh;
     function Status: TAHW52RelationshipsStatus;
     function Rows: TAHW52RelationshipRows;
-    function SelectPartner(ARowIndex: Integer):
-      TAHW52PartnerNavigationStatus;
+    function SelectRelationship(ARowIndex: Integer): Boolean;
   end;
 
 constructor TAHW52RelationshipsViewModel.Create(
@@ -70,17 +68,16 @@ begin
   Result := Copy(FRows, 0, Length(FRows));
 end;
 
-function TAHW52RelationshipsViewModel.SelectPartner(ARowIndex: Integer):
-  TAHW52PartnerNavigationStatus;
+function TAHW52RelationshipsViewModel.SelectRelationship(
+  ARowIndex: Integer): Boolean;
 var
   Row: TAHW52RelationshipRow;
 begin
   if (ARowIndex < 0) or (ARowIndex >= Length(FRows)) then
-    Exit(apnsUnavailable);
+    Exit(False);
   Row := FRows[ARowIndex];
-  if (Row.PartnerStatus <> arpsFound) or (Row.PartnerNumber <= 0) then
-    Exit(apnsUnavailable);
-  Result := FRepository.SelectPartner(Row.PartnerNumber);
+  if Row.RecordNumber <= 0 then Exit(False);
+  Result := FRepository.SelectRelationship(Row.RecordNumber);
 end;
 
 function CreateAHW52RelationshipsViewModel(

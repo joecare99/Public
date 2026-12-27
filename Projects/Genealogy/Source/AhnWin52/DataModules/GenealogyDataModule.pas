@@ -28,6 +28,8 @@ type
     Status: TConfiguredParentResult;
     Number: LongInt;
     Surname, GivenNames: string;
+    BirthYear, BaptismYear, DeathYear, BurialYear: string;
+    HasDeathEvent, HasBurialEvent: Boolean;
   end;
   TConfiguredSiblingStatus = (cssAvailable, cssNoPerson, cssInvalidPerson,
     cssAmbiguousPerson, cssUnavailable);
@@ -49,10 +51,15 @@ type
   TConfiguredPartnershipStatus = (cpsAvailable, cpsNoPerson, cpsInvalidPerson,
     cpsAmbiguousPerson, cpsInvalidTable, cpsUnavailable);
   TConfiguredPartnership = record
+    RecordNumber: LongInt;
     PartnerNumber: LongInt;
     PartnerStatus: TConfiguredParentResult;
     Surname, GivenNames, Kind, Year: string;
+    CivilYear, PartnerBirthYear, PartnerBaptismYear: string;
+    PartnerDeathYear, PartnerBurialYear: string;
+    PartnerHasDeathEvent, PartnerHasBurialEvent: Boolean;
     KindAvailable, YearAvailable: Boolean;
+    CivilYearAvailable: Boolean;
   end;
   TConfiguredPartnerships = array of TConfiguredPartnership;
 
@@ -2826,9 +2833,12 @@ var
   People: TConfiguredPersonMap;
   Person: TConfiguredParentInfo;
   Rows: TConfiguredPartnerships;
-  NumberField, SurnameField, GivenField, OwnerField, PartnerField,
-    KindField, YearField: TField;
-  CurrentNumber, Number: Int64;
+  NumberField, SurnameField, GivenField, OwnerField, RecordNumberField,
+    PartnerField,
+    KindField, YearField, CivilYearField, BirthYearField,
+    BaptismYearField, DeathDayField, DeathMonthField, DeathYearField,
+    BurialDayField, BurialMonthField, BurialYearField: TField;
+  CurrentNumber, Number, RecordNumber: Int64;
   Count: Integer;
 
   function IntegerField(Field: TField): Boolean;
@@ -2879,6 +2889,14 @@ begin
       NumberField := Query.FieldByName('Nummer');
       SurnameField := Query.FieldByName('Name');
       GivenField := Query.FieldByName('Vornamen');
+      BirthYearField := Query.FindField('Gebjahr');
+      BaptismYearField := Query.FindField('Taufjahr');
+      DeathDayField := Query.FindField('Sttag');
+      DeathMonthField := Query.FindField('Stmonat');
+      DeathYearField := Query.FindField('Stjahr');
+      BurialDayField := Query.FindField('Begtag');
+      BurialMonthField := Query.FindField('Begmonat');
+      BurialYearField := Query.FindField('Begjahr');
       while not Query.EOF do
       begin
         if not NumberField.IsNull then
@@ -2891,6 +2909,12 @@ begin
               Person.Status := cprAmbiguous;
               Person.Surname := '';
               Person.GivenNames := '';
+              Person.BirthYear := '';
+              Person.BaptismYear := '';
+              Person.DeathYear := '';
+              Person.BurialYear := '';
+              Person.HasDeathEvent := False;
+              Person.HasBurialEvent := False;
               People.Items[LongInt(Number)] := Person;
             end
             else
@@ -2899,6 +2923,16 @@ begin
               Person.Status := cprFound;
               Person.Surname := SafeText(SurnameField);
               Person.GivenNames := SafeText(GivenField);
+              Person.BirthYear := SafeText(BirthYearField);
+              Person.BaptismYear := SafeText(BaptismYearField);
+              Person.DeathYear := SafeText(DeathYearField);
+              Person.BurialYear := SafeText(BurialYearField);
+              Person.HasDeathEvent := (SafeText(DeathDayField) <> '') or
+                (SafeText(DeathMonthField) <> '') or
+                (Person.DeathYear <> '');
+              Person.HasBurialEvent := (SafeText(BurialDayField) <> '') or
+                (SafeText(BurialMonthField) <> '') or
+                (Person.BurialYear <> '');
               People.Add(LongInt(Number), Person);
             end;
           end;
@@ -2919,21 +2953,31 @@ begin
       Query.Open;
       OwnerField := Query.FindField('Nummer');
       if not IntegerField(OwnerField) then Exit(cpsInvalidTable);
+      RecordNumberField := Query.FindField('Numr');
+      if not IntegerField(RecordNumberField) then Exit(cpsInvalidTable);
       PartnerField := Query.FindField('Epnum');
       KindField := Query.FindField('Verbind');
       YearField := Query.FindField('Hjahr');
+      CivilYearField := Query.FindField('Sajahr');
       Count := 0;
       Rows := nil;
       while not Query.EOF do
       begin
         if not OwnerField.IsNull and (OwnerField.AsLargeInt = CurrentNumber) then
         begin
+          if RecordNumberField.IsNull then Exit(cpsInvalidTable);
+          RecordNumber := RecordNumberField.AsLargeInt;
+          if (RecordNumber <= 0) or (RecordNumber > High(LongInt)) then
+            Exit(cpsInvalidTable);
           if Count = Length(Rows) then SetLength(Rows, Count * 2 + 8);
           Rows[Count] := Default(TConfiguredPartnership);
+          Rows[Count].RecordNumber := LongInt(RecordNumber);
           Rows[Count].KindAvailable := KindField <> nil;
           Rows[Count].YearAvailable := YearField <> nil;
+          Rows[Count].CivilYearAvailable := CivilYearField <> nil;
           Rows[Count].Kind := SafeText(KindField);
           Rows[Count].Year := SafeText(YearField);
+          Rows[Count].CivilYear := SafeText(CivilYearField);
           if PartnerField = nil then
             Rows[Count].PartnerStatus := cprFieldMissing
           else if not IntegerField(PartnerField) then
@@ -2954,6 +2998,12 @@ begin
                 Rows[Count].PartnerStatus := Person.Status;
                 Rows[Count].Surname := Person.Surname;
                 Rows[Count].GivenNames := Person.GivenNames;
+                Rows[Count].PartnerBirthYear := Person.BirthYear;
+                Rows[Count].PartnerBaptismYear := Person.BaptismYear;
+                Rows[Count].PartnerDeathYear := Person.DeathYear;
+                Rows[Count].PartnerBurialYear := Person.BurialYear;
+                Rows[Count].PartnerHasDeathEvent := Person.HasDeathEvent;
+                Rows[Count].PartnerHasBurialEvent := Person.HasBurialEvent;
               end
               else Rows[Count].PartnerStatus := cprNotFound;
             end;
