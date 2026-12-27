@@ -23,38 +23,38 @@ type
 
   TBilderGalerieFrame = class(TFrame)
   published
-    Image2: TImage;
-    Image3: TImage;
-    Image4: TImage;
-    Image5: TImage;
-    Image6: TImage;
-    Image7: TImage;
-    Image13: TImage;
-    Image12: TImage;
-    Image11: TImage;
-    Image10: TImage;
-    Image9: TImage;
-    Image8: TImage;
-    Image14: TImage;
-    Image15: TImage;
-    Image16: TImage;
-    Image17: TImage;
-    Image18: TImage;
-    Image19: TImage;
-    Image26: TImage;
-    Image25: TImage;
-    Image24: TImage;
-    Image23: TImage;
-    Image22: TImage;
-    Image21: TImage;
-    Image20: TImage;
-    Label94: TLabel;
-    Label95: TLabel;
-    Label96: TLabel;
-    Label97: TLabel;
-    Label98: TLabel;
-    Label72: TLabel;
-    procedure ImageClick(Sender: TObject);
+    imgGalerie: TImage;
+    imgWert3: TImage;
+    imgWert4: TImage;
+    imgWert5: TImage;
+    imgWert6: TImage;
+    imgWert7: TImage;
+    imgWert13: TImage;
+    imgWert12: TImage;
+    imgWert11: TImage;
+    imgWert10: TImage;
+    imgWert9: TImage;
+    imgWert8: TImage;
+    imgWert14: TImage;
+    imgWert15: TImage;
+    imgWert16: TImage;
+    imgWert17: TImage;
+    imgWert18: TImage;
+    imgWert19: TImage;
+    imgWert26: TImage;
+    imgWert25: TImage;
+    imgWert24: TImage;
+    imgWert23: TImage;
+    imgWert22: TImage;
+    imgWert21: TImage;
+    imgWert20: TImage;
+    lblWert94: TLabel;
+    lblWert95: TLabel;
+    lblWert96: TLabel;
+    lblWert97: TLabel;
+    lblWert98: TLabel;
+    lblWert72: TLabel;
+    procedure BildAngeklickt(Sender: TObject);
   private
     FReadOnlyStatus: TLabel;
     FPicturesLink: TAHW52PicturesDataLink;
@@ -151,7 +151,12 @@ end;
 
 function TBilderGalerieFrame.PictureSlot(ANumber: Integer): TImage;
 begin
-  Result := FindComponent('Image' + IntToStr(ANumber)) as TImage;
+  if ANumber = 2 then
+    Result := imgGalerie
+  else if (ANumber >= 3) and (ANumber <= 26) then
+    Result := FindComponent('imgWert' + IntToStr(ANumber)) as TImage
+  else
+    Result := nil;
 end;
 
 function TBilderGalerieFrame.ReadOnlyStatus: TLabel;
@@ -331,7 +336,7 @@ begin
   FReadOnlyStatus.Visible := True;
 end;
 
-procedure TBilderGalerieFrame.ImageClick(Sender: TObject);
+procedure TBilderGalerieFrame.BildAngeklickt(Sender: TObject);
 begin
 end;
 

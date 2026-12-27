@@ -1393,36 +1393,36 @@ begin
     AssertEquals('The pictures frame should own all 25 images and 6 labels.',
       31, picturesFrame.ComponentCount);
 
-    images[0] := picturesFrame.Image2;
-    images[1] := picturesFrame.Image3;
-    images[2] := picturesFrame.Image4;
-    images[3] := picturesFrame.Image5;
-    images[4] := picturesFrame.Image6;
-    images[5] := picturesFrame.Image7;
-    images[6] := picturesFrame.Image13;
-    images[7] := picturesFrame.Image12;
-    images[8] := picturesFrame.Image11;
-    images[9] := picturesFrame.Image10;
-    images[10] := picturesFrame.Image9;
-    images[11] := picturesFrame.Image8;
-    images[12] := picturesFrame.Image14;
-    images[13] := picturesFrame.Image15;
-    images[14] := picturesFrame.Image16;
-    images[15] := picturesFrame.Image17;
-    images[16] := picturesFrame.Image18;
-    images[17] := picturesFrame.Image19;
-    images[18] := picturesFrame.Image26;
-    images[19] := picturesFrame.Image25;
-    images[20] := picturesFrame.Image24;
-    images[21] := picturesFrame.Image23;
-    images[22] := picturesFrame.Image22;
-    images[23] := picturesFrame.Image21;
-    images[24] := picturesFrame.Image20;
+    images[0] := picturesFrame.imgGalerie;
+    images[1] := picturesFrame.imgWert3;
+    images[2] := picturesFrame.imgWert4;
+    images[3] := picturesFrame.imgWert5;
+    images[4] := picturesFrame.imgWert6;
+    images[5] := picturesFrame.imgWert7;
+    images[6] := picturesFrame.imgWert13;
+    images[7] := picturesFrame.imgWert12;
+    images[8] := picturesFrame.imgWert11;
+    images[9] := picturesFrame.imgWert10;
+    images[10] := picturesFrame.imgWert9;
+    images[11] := picturesFrame.imgWert8;
+    images[12] := picturesFrame.imgWert14;
+    images[13] := picturesFrame.imgWert15;
+    images[14] := picturesFrame.imgWert16;
+    images[15] := picturesFrame.imgWert17;
+    images[16] := picturesFrame.imgWert18;
+    images[17] := picturesFrame.imgWert19;
+    images[18] := picturesFrame.imgWert26;
+    images[19] := picturesFrame.imgWert25;
+    images[20] := picturesFrame.imgWert24;
+    images[21] := picturesFrame.imgWert23;
+    images[22] := picturesFrame.imgWert22;
+    images[23] := picturesFrame.imgWert21;
+    images[24] := picturesFrame.imgWert20;
 
     for imageIndex := Low(images) to High(images) do
     begin
       AssertTrue('Every picture slot should keep the original click handler.',
-        images[imageIndex].OnClick = @picturesFrame.ImageClick);
+        images[imageIndex].OnClick = @picturesFrame.BildAngeklickt);
       AssertTrue('Every picture slot should retain proportional sizing.',
         images[imageIndex].Proportional);
       AssertTrue('Every picture slot should retain stretching.',
@@ -1434,19 +1434,19 @@ begin
     end;
 
     AssertEquals('The first picture slot should retain its original position.',
-      13, picturesFrame.Image2.Left);
+      13, picturesFrame.imgGalerie.Left);
     AssertEquals('The first picture slot should retain its original top.',
-      29, picturesFrame.Image2.Top);
+      29, picturesFrame.imgGalerie.Top);
     AssertEquals('The final picture slot should retain its original position.',
-      909, picturesFrame.Image26.Left);
+      909, picturesFrame.imgWert26.Left);
     AssertEquals('The final picture slot should retain its original top.',
-      533, picturesFrame.Image26.Top);
-    AssertFalse('Label94 should remain initially hidden.',
-      picturesFrame.Label94.Visible);
-    AssertFalse('Label96 should remain initially hidden.',
-      picturesFrame.Label96.Visible);
-    AssertFalse('Label97 should remain initially hidden.',
-      picturesFrame.Label97.Visible);
+      533, picturesFrame.imgWert26.Top);
+    AssertFalse('lblWert94 should remain initially hidden.',
+      picturesFrame.lblWert94.Visible);
+    AssertFalse('lblWert96 should remain initially hidden.',
+      picturesFrame.lblWert96.Visible);
+    AssertFalse('lblWert97 should remain initially hidden.',
+      picturesFrame.lblWert97.Visible);
     AssertTrue('The pictures tab show event should route to the frame.',
       mainForm.TabSheet9.OnShow = @picturesFrame.TabSheet9Show);
     AssertTrue('The pictures tab exit event should route to the frame.',
@@ -1467,8 +1467,8 @@ begin
   MainForm := TForm1.Create(nil);
   try
     Frame := MainForm.BilderGalerieFrame;
-    Frame.Image2.Picture.Bitmap.SetSize(2, 2);
-    Frame.Image26.Picture.Bitmap.SetSize(2, 2);
+    Frame.imgGalerie.Picture.Bitmap.SetSize(2, 2);
+    Frame.imgWert26.Picture.Bitmap.SetSize(2, 2);
     OriginalCount := Frame.ComponentCount;
     Frame.EnableReadOnlyPlaceholder;
     AssertEquals(OriginalCount + 1, Frame.ComponentCount);
@@ -1485,23 +1485,23 @@ begin
           AssertTrue(TImage(Frame.Controls[I]).Picture.Graphic = nil);
       end;
     Frame.TabSheet9Show(nil);
-    Frame.ImageClick(Frame.Image2);
+    Frame.BildAngeklickt(Frame.imgGalerie);
     Frame.TabSheet9Exit(nil);
     Frame.EnableReadOnlyPlaceholder;
     AssertEquals(OriginalCount + 1, Frame.ComponentCount);
-    AssertFalse(Frame.Image26.Visible);
-    AssertTrue(Frame.Image26.Picture.Graphic = nil);
-    Frame.Image26.Picture.Bitmap.SetSize(2, 2);
-    Frame.Image26.Visible := True;
-    Frame.Image26.Enabled := True;
+    AssertFalse(Frame.imgWert26.Visible);
+    AssertTrue(Frame.imgWert26.Picture.Graphic = nil);
+    Frame.imgWert26.Picture.Bitmap.SetSize(2, 2);
+    Frame.imgWert26.Visible := True;
+    Frame.imgWert26.Enabled := True;
     Status.Visible := False;
     Status.Enabled := False;
     Frame.EnableReadOnlyPlaceholder;
     AssertTrue(Status.Visible);
     AssertTrue(Status.Enabled);
-    AssertFalse(Frame.Image26.Visible);
-    AssertFalse(Frame.Image26.Enabled);
-    AssertTrue(Frame.Image26.Picture.Graphic = nil);
+    AssertFalse(Frame.imgWert26.Visible);
+    AssertFalse(Frame.imgWert26.Enabled);
+    AssertTrue(Frame.imgWert26.Picture.Graphic = nil);
     AssertEquals(OriginalCount + 1, Frame.ComponentCount);
   finally
     MainForm.Free;
@@ -1609,25 +1609,25 @@ begin
       Frame.SetPicturesViewModel(ViewModel);
       Frame.DisplayPersonPictures(42, 'Doe', 'Jane');
 
-      AssertTrue(Frame.Image2.Visible);
-      AssertTrue(Frame.Image26.Visible);
-      AssertFalse(Frame.Image3.Visible);
-      AssertFalse(Frame.Image4.Visible);
-      AssertTrue(Frame.Image2.Picture.Graphic <> nil);
-      AssertEquals(4, Frame.Image2.Picture.Width);
-      AssertEquals(3, Frame.Image2.Picture.Height);
+      AssertTrue(Frame.imgGalerie.Visible);
+      AssertTrue(Frame.imgWert26.Visible);
+      AssertFalse(Frame.imgWert3.Visible);
+      AssertFalse(Frame.imgWert4.Visible);
+      AssertTrue(Frame.imgGalerie.Picture.Graphic <> nil);
+      AssertEquals(4, Frame.imgGalerie.Picture.Width);
+      AssertEquals(3, Frame.imgGalerie.Picture.Height);
       AssertEquals('Doe Jane: Einige Bilder konnten nicht geladen werden.',
         (Frame.FindComponent('ReadOnlyPicturesStatus') as TLabel).Caption);
 
-      Frame.ImageClick(Frame.Image2);
+      Frame.BildAngeklickt(Frame.imgGalerie);
       CurrentContent := ReadBytes(FirstFile);
       AssertEquals(Length(OriginalContent), Length(CurrentContent));
       for I := 0 to High(OriginalContent) do
         AssertEquals(OriginalContent[I], CurrentContent[I]);
 
       Frame.DisplayPersonPictures(41, 'Other', 'Person');
-      AssertFalse(Frame.Image2.Visible);
-      AssertFalse(Frame.Image26.Visible);
+      AssertFalse(Frame.imgGalerie.Visible);
+      AssertFalse(Frame.imgWert26.Visible);
       AssertEquals('Other Person: Keine Bilder für diese Person gefunden.',
         (Frame.FindComponent('ReadOnlyPicturesStatus') as TLabel).Caption);
     finally

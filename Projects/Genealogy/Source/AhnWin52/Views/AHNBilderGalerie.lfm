@@ -13,232 +13,232 @@ object BilderGalerieFrame: TBilderGalerieFrame
   Font.Style = [fsBold]
   ParentFont = False
   TabOrder = 0
-  object Image2: TImage
+  object imgGalerie: TImage
     Left = 13
     Height = 129
     Top = 29
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image3: TImage
+  object imgWert3: TImage
     Left = 163
     Height = 129
     Top = 29
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image4: TImage
+  object imgWert4: TImage
     Left = 312
     Height = 129
     Top = 29
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image5: TImage
+  object imgWert5: TImage
     Left = 461
     Height = 129
     Top = 29
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image6: TImage
+  object imgWert6: TImage
     Left = 611
     Height = 129
     Top = 29
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image7: TImage
+  object imgWert7: TImage
     Left = 760
     Height = 129
     Top = 29
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image13: TImage
+  object imgWert13: TImage
     Left = 760
     Height = 129
     Top = 196
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image12: TImage
+  object imgWert12: TImage
     Left = 611
     Height = 129
     Top = 196
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image11: TImage
+  object imgWert11: TImage
     Left = 461
     Height = 129
     Top = 196
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image10: TImage
+  object imgWert10: TImage
     Left = 312
     Height = 129
     Top = 196
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image9: TImage
+  object imgWert9: TImage
     Left = 163
     Height = 129
     Top = 196
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image8: TImage
+  object imgWert8: TImage
     Left = 13
     Height = 129
     Top = 196
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image14: TImage
+  object imgWert14: TImage
     Left = 13
     Height = 129
     Top = 365
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image15: TImage
+  object imgWert15: TImage
     Left = 163
     Height = 129
     Top = 365
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image16: TImage
+  object imgWert16: TImage
     Left = 312
     Height = 129
     Top = 365
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image17: TImage
+  object imgWert17: TImage
     Left = 461
     Height = 129
     Top = 365
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image18: TImage
+  object imgWert18: TImage
     Left = 611
     Height = 129
     Top = 365
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image19: TImage
+  object imgWert19: TImage
     Left = 760
     Height = 129
     Top = 365
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image26: TImage
+  object imgWert26: TImage
     Left = 909
     Height = 129
     Top = 533
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image25: TImage
+  object imgWert25: TImage
     Left = 760
     Height = 129
     Top = 533
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image24: TImage
+  object imgWert24: TImage
     Left = 611
     Height = 129
     Top = 533
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image23: TImage
+  object imgWert23: TImage
     Left = 461
     Height = 129
     Top = 533
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image22: TImage
+  object imgWert22: TImage
     Left = 312
     Height = 129
     Top = 533
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image21: TImage
+  object imgWert21: TImage
     Left = 163
     Height = 129
     Top = 533
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Image20: TImage
+  object imgWert20: TImage
     Left = 13
     Height = 129
     Top = 533
     Width = 119
-    OnClick = ImageClick
+    OnClick = BildAngeklickt
     Proportional = True
     Stretch = True
   end
-  object Label94: TLabel
+  object lblWert94: TLabel
     Left = 917
     Height = 1
     Top = 107
@@ -252,7 +252,7 @@ object BilderGalerieFrame: TBilderGalerieFrame
     ParentFont = False
     Visible = False
   end
-  object Label95: TLabel
+  object lblWert95: TLabel
     Left = 917
     Height = 1
     Top = 21
@@ -264,7 +264,7 @@ object BilderGalerieFrame: TBilderGalerieFrame
     ParentColor = False
     ParentFont = False
   end
-  object Label96: TLabel
+  object lblWert96: TLabel
     Left = 917
     Height = 1
     Top = 149
@@ -278,7 +278,7 @@ object BilderGalerieFrame: TBilderGalerieFrame
     ParentFont = False
     Visible = False
   end
-  object Label97: TLabel
+  object lblWert97: TLabel
     Left = 917
     Height = 1
     Top = 192
@@ -292,7 +292,7 @@ object BilderGalerieFrame: TBilderGalerieFrame
     ParentFont = False
     Visible = False
   end
-  object Label98: TLabel
+  object lblWert98: TLabel
     Left = 917
     Height = 1
     Top = 64
@@ -305,7 +305,7 @@ object BilderGalerieFrame: TBilderGalerieFrame
     ParentColor = False
     ParentFont = False
   end
-  object Label72: TLabel
+  object lblWert72: TLabel
     Left = 11
     Height = 1
     Top = 0
