@@ -11,12 +11,82 @@ type
   TTestAHW52RelationshipsFrame = class(TTestCase)
   published
     procedure TestMainFormStreamsRelationshipsFrameAndPreservesBindings;
+    procedure TestDayFieldsAllowModifiersAndNumbers;
   end;
 
 implementation
 
 uses
-  Forms, frmAhnenWinMain;
+  Classes, DB, BufDataset, DBCtrls, StdCtrls, Forms, frmAhnenWinMain;
+
+type
+  TDayComboProbe = class(TDBComboBox)
+  public
+    procedure EnterText(const AValue: string; ASelect: Boolean);
+  end;
+
+procedure TDayComboProbe.EnterText(const AValue: string; ASelect: Boolean);
+begin
+  if ASelect then
+  begin
+    ItemIndex := Items.IndexOf(AValue);
+    Select;
+  end
+  else
+    Text := AValue;
+  Change;
+  Application.ProcessMessages;
+  EditingDone;
+end;
+
+procedure TTestAHW52RelationshipsFrame.TestDayFieldsAllowModifiersAndNumbers;
+const
+  Codes: array[0..6] of string = ('vo', 'na', 'ab', 'ca', 'um', 'gs', 'er');
+var
+  Main: TForm1;
+  Data: TBufDataset;
+  Source: TDataSource;
+  Fields: array[0..2] of TDBComboBox;
+  I, J: Integer;
+begin
+  Application.Initialize;
+  Main := TForm1.Create(nil);
+  Data := TBufDataset.Create(nil);
+  Source := TDataSource.Create(nil);
+  try
+    for I := 0 to 2 do
+      case I of
+        0: Data.FieldDefs.Add('Htag', ftString, 2);
+        1: Data.FieldDefs.Add('Satag', ftString, 2);
+        2: Data.FieldDefs.Add('Schtag', ftString, 2);
+      end;
+    Data.CreateDataset;
+    Data.Append;
+    Data.Post;
+    Source.DataSet := Data;
+    Fields[0] := Main.RelationshipsFrame.DBEdit35;
+    Fields[1] := Main.RelationshipsFrame.DBEdit39;
+    Fields[2] := Main.RelationshipsFrame.DBEdit61;
+    for I := 0 to High(Fields) do
+    begin
+      Fields[I].DataSource := Source;
+      AssertEquals(Ord(csDropDown), Ord(Fields[I].Style));
+      for J := 0 to High(Codes) do
+        AssertTrue(Fields[I].Name + ': ' + Codes[J],
+          Fields[I].Items.IndexOf(Codes[J]) >= 0);
+      TDayComboProbe(Fields[I]).EnterText('gs', True);
+      Data.CheckBrowseMode;
+      AssertEquals('gs', Data.FieldByName(Fields[I].DataField).AsString);
+      TDayComboProbe(Fields[I]).EnterText('23', False);
+      Data.CheckBrowseMode;
+      AssertEquals('23', Data.FieldByName(Fields[I].DataField).AsString);
+    end;
+  finally
+    Main.Free;
+    Source.Free;
+    Data.Free;
+  end;
+end;
 
 procedure TTestAHW52RelationshipsFrame.
   TestMainFormStreamsRelationshipsFrameAndPreservesBindings;

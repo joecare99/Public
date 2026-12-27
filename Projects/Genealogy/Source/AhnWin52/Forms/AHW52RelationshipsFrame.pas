@@ -34,7 +34,8 @@ type
     procedure StoreCombo(ACombo: TComboBox; const AFieldName: string);
     procedure LoadChoices(APlaces: Boolean);
     procedure UpdateWeekday(ALabel: TLabel; const ADay, AMonth, AYear: string);
-    procedure DateExit(ALabel: TLabel; ADay, AMonth, AYear: TDBEdit);
+    procedure DateExit(ALabel: TLabel; ADay: TDBComboBox;
+      AMonth, AYear: TDBEdit);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation);
       override;
@@ -63,16 +64,16 @@ type
     Label71: TLabel;
     Label70: TLabel;
     StringGrid3: TStringGrid;
-    DBEdit35: TDBEdit;
+    DBEdit35: TDBComboBox;
     DBEdit36: TDBEdit;
     DBEdit37: TDBEdit;
     DBEdit38: TDBEdit;
-    DBEdit39: TDBEdit;
+    DBEdit39: TDBComboBox;
     DBEdit41: TDBEdit;
     DBEdit45: TDBEdit;
     DBEdit46: TDBEdit;
     DBComboBox1: TDBComboBox;
-    DBEdit61: TDBEdit;
+    DBEdit61: TDBComboBox;
     DBEdit62: TDBEdit;
     DBEdit63: TDBEdit;
     ComboBox20: TComboBox;
@@ -277,7 +278,7 @@ begin
 end;
 
 procedure TAHW52RelationshipsFrame.DateExit(ALabel: TLabel;
-  ADay, AMonth, AYear: TDBEdit);
+  ADay: TDBComboBox; AMonth, AYear: TDBEdit);
 var
   MessageText: string;
 begin
