@@ -24,6 +24,7 @@ type
     FLink: TPartnershipDataLink;
     FViewModel: IAHW52RelationshipsViewModel;
     FPartnershipDataSource: TDataSource;
+    FDiscardButton: TButton;
     FRows: TAHW52RelationshipRows;
     function GetReadOnlyMode: Boolean;
     procedure ClearRows;
@@ -36,6 +37,8 @@ type
     procedure UpdateWeekday(ALabel: TLabel; const ADay, AMonth, AYear: string);
     procedure DateExit(ALabel: TLabel; ADay: TDBComboBox;
       AMonth, AYear: TDBEdit);
+    procedure ShowPendingEditRecovery;
+    procedure DiscardButtonClick(Sender: TObject);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation);
       override;
@@ -43,6 +46,7 @@ type
     destructor Destroy; override;
     procedure BindSelection(ASource, APartnershipDataSource: TDataSource;
       const AViewModel: IAHW52RelationshipsViewModel);
+    procedure DiscardPendingChanges;
     property ReadOnlyMode: Boolean read GetReadOnlyMode;
   published
     Shape8: TShape;
@@ -133,6 +137,7 @@ begin
     SetPartnershipDataSource(nil);
     FPartnershipDataSource := nil;
     FViewModel := nil;
+    if FDiscardButton <> nil then FDiscardButton.Visible := False;
     ClearRows;
     Label67.Hint := 'Beziehungsdaten nicht verfügbar.';
   end;
@@ -175,6 +180,7 @@ begin
     FLink.OnChange := @UpdatePartnerships;
   end;
   FLink.DataSource := nil;
+  if FDiscardButton <> nil then FDiscardButton.Visible := False;
   ComboBox20.Items.Clear;
   ComboBox21.Items.Clear;
   ComboBox22.Items.Clear;
@@ -314,6 +320,7 @@ begin
   if FViewModel = nil then Exit;
   try
     FViewModel.Refresh;
+    if FDiscardButton <> nil then FDiscardButton.Visible := False;
     Status := FViewModel.Status;
     Rows := FViewModel.Rows;
     case Status of
@@ -358,6 +365,7 @@ begin
       UpdateDetailCombos;
       Label67.Hint := 'Partnerschaftsanzeige fehlgeschlagen: ' + E.Message;
       Label67.Caption := Label67.Hint;
+      ShowPendingEditRecovery;
     end;
   end;
 end;
@@ -366,14 +374,59 @@ procedure TAHW52RelationshipsFrame.SelectRelationship(ARow: Integer);
 begin
   if (FViewModel = nil) or (ARow < 0) or (ARow >= Length(FRows)) then
     Exit;
-  if not FViewModel.SelectRelationship(ARow) then
-  begin
-    Label67.Hint := 'Die Beziehung konnte nicht ausgewählt werden.';
-    UpdateDetailCombos;
-    Exit;
+  try
+    if not FViewModel.SelectRelationship(ARow) then
+    begin
+      Label67.Hint := 'Die Beziehung konnte nicht ausgewählt werden.';
+      UpdateDetailCombos;
+      Exit;
+    end;
+  except
+    ShowPendingEditRecovery;
+    raise;
   end;
+  if FDiscardButton <> nil then FDiscardButton.Visible := False;
   Label67.Hint := '';
   UpdateDetailCombos;
+end;
+
+procedure TAHW52RelationshipsFrame.ShowPendingEditRecovery;
+var
+  DataSet: TDataSet;
+begin
+  if FPartnershipDataSource = nil then Exit;
+  DataSet := FPartnershipDataSource.DataSet;
+  if (DataSet = nil) or not (DataSet.State in [dsEdit, dsInsert]) then Exit;
+  if FDiscardButton = nil then
+  begin
+    FDiscardButton := TButton.Create(Self);
+    FDiscardButton.Name := 'DiscardRelationshipChangesButton';
+    FDiscardButton.Parent := Self;
+    FDiscardButton.SetBounds(711, 110, 240, 32);
+    FDiscardButton.Caption := 'Änderungen verwerfen';
+    FDiscardButton.OnClick := @DiscardButtonClick;
+  end;
+  FDiscardButton.Visible := True;
+end;
+
+procedure TAHW52RelationshipsFrame.DiscardButtonClick(Sender: TObject);
+begin
+  if MessageDlg('Beziehungsänderungen',
+    'Ungespeicherte Beziehungsänderungen verwerfen?', mtConfirmation,
+    [mbYes, mbNo], 0) = mrYes then
+    DiscardPendingChanges;
+end;
+
+procedure TAHW52RelationshipsFrame.DiscardPendingChanges;
+var
+  DataSet: TDataSet;
+begin
+  if FPartnershipDataSource = nil then Exit;
+  DataSet := FPartnershipDataSource.DataSet;
+  if (DataSet = nil) or not (DataSet.State in [dsEdit, dsInsert]) then Exit;
+  DataSet.Cancel;
+  if FDiscardButton <> nil then FDiscardButton.Visible := False;
+  UpdatePartnerships(Self);
 end;
 
 procedure TAHW52RelationshipsFrame.TabSheet4Enter(Sender: TObject);
@@ -386,7 +439,13 @@ begin
   if (FPartnershipDataSource <> nil) and
     (FPartnershipDataSource.DataSet <> nil) and
     FPartnershipDataSource.DataSet.Active then
-    FPartnershipDataSource.DataSet.CheckBrowseMode;
+    try
+      FPartnershipDataSource.DataSet.CheckBrowseMode;
+      if FDiscardButton <> nil then FDiscardButton.Visible := False;
+    except
+      ShowPendingEditRecovery;
+      raise;
+    end;
 end;
 
 procedure TAHW52RelationshipsFrame.TabSheet4Show(Sender: TObject);

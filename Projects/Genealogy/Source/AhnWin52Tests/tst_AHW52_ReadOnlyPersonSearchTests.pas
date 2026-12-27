@@ -5387,10 +5387,18 @@ begin
     AssertTrue('Write failure must be reported.', Rejected);
     AssertEquals('The edit must remain available.', Ord(dsEdit), Ord(Details.State));
     AssertEquals('München', Details.FieldByName('Hort').AsUTF8String);
+    AssertTrue('A failed post must offer a way to discard the edit.',
+      TButton(Main.RelationshipsFrame.FindComponent(
+        'DiscardRelationshipChangesButton')).Visible);
     AssertEquals(0, FileSetAttr(MarriageFile, Attributes));
     {$ENDIF}
     Main.RelationshipsFrame.TabSheet4Exit(nil);
     AssertEquals(Ord(dsBrowse), Ord(Details.State));
+    {$IFDEF WINDOWS}
+    AssertFalse('A successful retry hides the discard action.',
+      TButton(Main.RelationshipsFrame.FindComponent(
+        'DiscardRelationshipChangesButton')).Visible);
+    {$ENDIF}
     Details.Edit;
     Details.FieldByName('Hjahr').AsString := '1957';
     Main.RelationshipsFrame.StringGrid3.OnClick(Main.RelationshipsFrame.StringGrid3);
@@ -5453,8 +5461,13 @@ begin
     AssertEquals('1955', Details.FieldByName('Hjahr').AsString);
     AssertTrue(Pos('Partnerschaftsanzeige fehlgeschlagen:',
       Main.RelationshipsFrame.Label67.Caption) = 1);
-    Details.Cancel;
-    Main.RelationshipsFrame.TabSheet4Enter(nil);
+    AssertTrue('The conflicting edit must offer a discard action.',
+      TButton(Main.RelationshipsFrame.FindComponent(
+        'DiscardRelationshipChangesButton')).Visible);
+    Main.RelationshipsFrame.DiscardPendingChanges;
+    AssertFalse('Discarding the edit must hide the action.',
+      TButton(Main.RelationshipsFrame.FindComponent(
+        'DiscardRelationshipChangesButton')).Visible);
     Source.DataSet.First;
     AssertEquals('1956', Main.RelationshipsFrame.DBEdit37.Text);
     {$IFDEF WINDOWS}
