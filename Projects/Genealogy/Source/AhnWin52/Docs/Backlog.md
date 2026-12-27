@@ -346,7 +346,7 @@ product. Existing shims and experimental paths remain reference material.
   - Review: reuse the frame for the existing bounded parent-link snapshot,
     without claiming Delphi step-sibling parity or enabling writes.
 - [AW52-0034 — Safe read-only details frame](Tickets/AW52-0034.md) — P1, Blocked.
-- [AW52-0035 — Safe read-only relationship frame](Tickets/AW52-0035.md) — P1, Blocked.
+- [AW52-0035 — Delphi-compatible relationship frame](Tickets/AW52-0035.md) — P1, In progress.
 - [AW52-0036 — Read-only person text tab](Tickets/AW52-0036.md) — P2, Blocked.
 - [AW52-0037 — Read-only address tab](Tickets/AW52-0037.md) — P2, Blocked.
 - [AW52-0038 — Read-only image tab](Tickets/AW52-0038.md) — P2, Blocked.

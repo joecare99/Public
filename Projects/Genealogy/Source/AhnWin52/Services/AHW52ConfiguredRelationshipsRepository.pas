@@ -16,8 +16,14 @@ function CreateAHW52ConfiguredRelationshipsViewModel(
 implementation
 
 uses
-  Classes, SysUtils, GenealogyDataModuleAccess,
+  Classes, SysUtils, BufDataset, GenealogyDataModuleAccess,
   cmp_SQLTable, AHW52RelationshipsContracts;
+
+const
+  DetailNames: array[0..17] of string =
+    ('Htag', 'Hmonat', 'Hjahr', 'Hort', 'Trauz', 'Satag', 'Samonat',
+     'Sajahr', 'Saort', 'Satrauz', 'Verbind', 'Schtag', 'Schmonat',
+     'Schjahr', 'Schort', 'Hqu', 'Saqu', 'Schqu');
 
 type
   TAHW52ConfiguredRelationshipsRepository = class;
@@ -39,8 +45,14 @@ type
     FDataSource: TDataSource;
     FDataModule: TGenealogyDataModule;
     FPartnershipTable: TSQLTable;
+    FPartnershipBuffer: TBufDataset;
     FPartnershipDataSource: TDataSource;
     FObserver: TComponent;
+    FLoading: Boolean;
+    FGeneration: QWord;
+    FExpected: TMarriageDetails;
+    procedure LoadBuffer;
+    procedure SaveBuffer(Sender: TDataSet);
   public
     constructor Create(ADataSource: TDataSource;
       ADataModule: TGenealogyDataModule);
@@ -69,6 +81,8 @@ begin
     FRepository.FDataModule := nil;
   if AComponent = FRepository.FPartnershipTable then
     FRepository.FPartnershipTable := nil;
+  if AComponent = FRepository.FPartnershipBuffer then
+    FRepository.FPartnershipBuffer := nil;
   if AComponent = FRepository.FPartnershipDataSource then
     FRepository.FPartnershipDataSource := nil;
 end;
@@ -89,16 +103,21 @@ begin
     FPartnershipTable.Database := FDataModule.Table5.Database;
     FPartnershipTable.Transaction := FDataModule.Table5.Transaction;
     FPartnershipTable.ReadOnly := FDataModule.Table5.ReadOnly;
+    FGeneration := FDataModule.DataAccessGeneration;
+    FPartnershipBuffer := TBufDataset.Create(FDataModule);
+    FPartnershipBuffer.BeforePost := @SaveBuffer;
     FPartnershipDataSource := TDataSource.Create(FDataModule);
-    FPartnershipDataSource.DataSet := FPartnershipTable;
+    FPartnershipDataSource.DataSet := FPartnershipBuffer;
     FObserver := TAHW52RelationshipsObserver.CreateForRepository(Self);
     FDataSource.FreeNotification(FObserver);
     FDataModule.FreeNotification(FObserver);
     FPartnershipTable.FreeNotification(FObserver);
+    FPartnershipBuffer.FreeNotification(FObserver);
     FPartnershipDataSource.FreeNotification(FObserver);
   except
     FreeAndNil(FObserver);
     FreeAndNil(FPartnershipDataSource);
+    FreeAndNil(FPartnershipBuffer);
     FreeAndNil(FPartnershipTable);
     raise;
   end;
@@ -108,6 +127,7 @@ destructor TAHW52ConfiguredRelationshipsRepository.Destroy;
 var
   Source: TDataSource;
   Table: TSQLTable;
+  Buffer: TBufDataset;
   OwnerDestroying: Boolean;
 begin
   OwnerDestroying := (FDataModule <> nil) and
@@ -120,22 +140,104 @@ begin
       FDataModule.RemoveFreeNotification(FObserver);
     if FPartnershipTable <> nil then
       FPartnershipTable.RemoveFreeNotification(FObserver);
+    if FPartnershipBuffer <> nil then
+      FPartnershipBuffer.RemoveFreeNotification(FObserver);
     if FPartnershipDataSource <> nil then
       FPartnershipDataSource.RemoveFreeNotification(FObserver);
   end;
   Source := FPartnershipDataSource;
   Table := FPartnershipTable;
+  Buffer := FPartnershipBuffer;
   if not OwnerDestroying then
   begin
     if (Source <> nil) and not (csDestroying in Source.ComponentState) then
       Source.DataSet := nil;
     if (Table <> nil) and not (csDestroying in Table.ComponentState) then
       Table.Free;
+    if (Buffer <> nil) and not (csDestroying in Buffer.ComponentState) then
+      Buffer.Free;
     if (Source <> nil) and not (csDestroying in Source.ComponentState) then
       Source.Free;
   end;
   FObserver.Free;
   inherited Destroy;
+end;
+
+function ReadDetails(ADataSet: TDataSet): TMarriageDetails;
+begin
+  Result.Htag := ADataSet.FieldByName('Htag').AsUTF8String;
+  Result.Hmonat := ADataSet.FieldByName('Hmonat').AsUTF8String;
+  Result.Hjahr := ADataSet.FieldByName('Hjahr').AsUTF8String;
+  Result.Hort := ADataSet.FieldByName('Hort').AsUTF8String;
+  Result.Trauz := ADataSet.FieldByName('Trauz').AsUTF8String;
+  Result.Satag := ADataSet.FieldByName('Satag').AsUTF8String;
+  Result.Samonat := ADataSet.FieldByName('Samonat').AsUTF8String;
+  Result.Sajahr := ADataSet.FieldByName('Sajahr').AsUTF8String;
+  Result.Saort := ADataSet.FieldByName('Saort').AsUTF8String;
+  Result.Satrauz := ADataSet.FieldByName('Satrauz').AsUTF8String;
+  Result.Verbind := ADataSet.FieldByName('Verbind').AsUTF8String;
+  Result.Schtag := ADataSet.FieldByName('Schtag').AsUTF8String;
+  Result.Schmonat := ADataSet.FieldByName('Schmonat').AsUTF8String;
+  Result.Schjahr := ADataSet.FieldByName('Schjahr').AsUTF8String;
+  Result.Schort := ADataSet.FieldByName('Schort').AsUTF8String;
+  Result.Hqu := ADataSet.FieldByName('Hqu').AsUTF8String;
+  Result.Saqu := ADataSet.FieldByName('Saqu').AsUTF8String;
+  Result.Schqu := ADataSet.FieldByName('Schqu').AsUTF8String;
+end;
+
+procedure TAHW52ConfiguredRelationshipsRepository.LoadBuffer;
+var
+  I: Integer;
+  Field: TField;
+begin
+  FLoading := True;
+  try
+    FPartnershipBuffer.Close;
+    FPartnershipBuffer.ReadOnly := False;
+    FPartnershipBuffer.FieldDefs.Clear;
+    FPartnershipBuffer.FieldDefs.Add('Numr', ftInteger);
+    FPartnershipBuffer.FieldDefs.Add('Nummer', ftInteger);
+    FPartnershipBuffer.FieldDefs.Add('Epnum', ftInteger);
+    for I := Low(DetailNames) to High(DetailNames) do
+    begin
+      Field := FPartnershipTable.FieldByName(DetailNames[I]);
+      if not (Field is TStringField) then
+        raise EDataModuleWriteUnavailable.CreateFmt(
+          'Das Beziehungsfeld %s ist kein Textfeld.', [DetailNames[I]]);
+      FPartnershipBuffer.FieldDefs.Add(DetailNames[I], ftString, Field.Size * 4);
+    end;
+    FPartnershipBuffer.CreateDataset;
+    FPartnershipBuffer.Append;
+    FPartnershipBuffer.FieldByName('Numr').AsInteger :=
+      FPartnershipTable.FieldByName('Numr').AsInteger;
+    FPartnershipBuffer.FieldByName('Nummer').AsInteger :=
+      FPartnershipTable.FieldByName('Nummer').AsInteger;
+    FPartnershipBuffer.FieldByName('Epnum').AsInteger :=
+      FPartnershipTable.FieldByName('Epnum').AsInteger;
+    for I := Low(DetailNames) to High(DetailNames) do
+      FPartnershipBuffer.FieldByName(DetailNames[I]).AsUTF8String :=
+        FPartnershipTable.FieldByName(DetailNames[I]).AsUTF8String;
+    FPartnershipBuffer.Post;
+    FExpected := ReadDetails(FPartnershipBuffer);
+    FPartnershipBuffer.ReadOnly := not FDataModule.CanWriteConfiguredPartnership;
+  finally
+    FLoading := False;
+  end;
+end;
+
+procedure TAHW52ConfiguredRelationshipsRepository.SaveBuffer(Sender: TDataSet);
+var
+  Details: TMarriageDetails;
+begin
+  if FLoading then Exit;
+  if (FDataModule = nil) or (FDataSource = nil) then
+    raise EDataModuleWriteUnavailable.Create('Der Mandant ist nicht mehr verfügbar.');
+  Details := ReadDetails(Sender);
+  FDataModule.SaveConfiguredPartnership(FDataSource, FGeneration,
+    Sender.FieldByName('Numr').AsInteger,
+    Sender.FieldByName('Nummer').AsInteger,
+    Sender.FieldByName('Epnum').AsInteger, FExpected, Details);
+  FExpected := Details;
 end;
 
 function TAHW52ConfiguredRelationshipsRepository.ReadPartnerships(
@@ -161,6 +263,11 @@ var
 
 begin
   ARows := nil;
+  if (FPartnershipBuffer <> nil) and FPartnershipBuffer.Active then
+  begin
+    FPartnershipBuffer.CheckBrowseMode;
+    FPartnershipBuffer.Close;
+  end;
   if (FPartnershipTable <> nil) and FPartnershipTable.Active then
     FPartnershipTable.Close;
   if (FDataSource = nil) or (FDataModule = nil) then
@@ -224,11 +331,22 @@ function TAHW52ConfiguredRelationshipsRepository.SelectRelationship(
 begin
   if (FPartnershipTable = nil) or not FPartnershipTable.Active or
     (ARecordNumber <= 0) then Exit(False);
+  if (FPartnershipBuffer <> nil) and FPartnershipBuffer.Active then
+    FPartnershipBuffer.CheckBrowseMode;
   try
+    FPartnershipTable.Close;
+    FPartnershipTable.Open;
     Result := FPartnershipTable.Locate('Numr', ARecordNumber, []);
-    if not Result then FPartnershipTable.Close;
+    if Result then
+      LoadBuffer
+    else
+    begin
+      FPartnershipTable.Close;
+      if FPartnershipBuffer <> nil then FPartnershipBuffer.Close;
+    end;
   except
     FPartnershipTable.Close;
+    if FPartnershipBuffer <> nil then FPartnershipBuffer.Close;
     raise;
   end;
 end;

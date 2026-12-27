@@ -826,6 +826,10 @@ type
     function ReadConfiguredPersonPictures(
       APersonNumber: LongInt): TAHW52PictureImages;
     function CanWriteConfiguredPerson: Boolean;
+    function CanWriteConfiguredPartnership: Boolean;
+    procedure SaveConfiguredPartnership(ASource: TDataSource;
+      AGeneration: QWord; ARecordNumber, APersonNumber, APartnerNumber: LongInt;
+      const AExpected, ADetails: TMarriageDetails);
     procedure RefreshConfiguredPersonSelection(ASource: TDataSource;
       ANumber: LongInt);
     function SelectConfiguredPersonNumber(ASource: TDataSource;
@@ -884,7 +888,9 @@ function CreateConfiguredPictureDataModuleAdapter(
 implementation
 
 uses LazUTF8, Generics.Collections, AHW52SurnameRenameSQL, AHW52NameDays,
-  AHW52PictureGalleryRepository;
+  AHW52PictureGalleryRepository, AHW52MarriageWriter, DBParadoxComparator,
+  DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
+  DBParadoxDBWinUS0Experimental;
 
 class function TGenealogyDataModule.OpenFokoReportData(
   const AFileName: string): TDataSet;
@@ -2298,6 +2304,75 @@ begin
   if FileHandle = THandle(-1) then Exit;
   FileClose(FileHandle);
   Result := True;
+end;
+
+function TGenealogyDataModule.CanWriteConfiguredPartnership: Boolean;
+var
+  Directory, TableName: string;
+  FileHandle: THandle;
+begin
+  Result := False;
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if (Directory = '') or (Table5 = nil) then Exit;
+  TableName := Table5.TableName;
+  if (TableName = '') or (ExtractFileName(TableName) <> TableName) then Exit;
+  if ExtractFileExt(TableName) = '' then TableName := TableName + '.DB';
+  TableName := IncludeTrailingPathDelimiter(Directory) + TableName;
+  FileHandle := FileOpen(TableName, fmOpenWrite or fmShareDenyNone);
+  if FileHandle = THandle(-1) then Exit;
+  FileClose(FileHandle);
+  Result := True;
+end;
+
+procedure TGenealogyDataModule.SaveConfiguredPartnership(ASource: TDataSource;
+  AGeneration: QWord; ARecordNumber, APersonNumber, APartnerNumber: LongInt;
+  const AExpected, ADetails: TMarriageDetails);
+var
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  Directory: string;
+begin
+  if not DataAccessGenerationAvailable or
+    (AGeneration <> DataAccessGeneration) or
+    not IsConfiguredPersonSelection(ASource) then
+    raise EDataModuleWriteUnavailable.Create('Der Mandant ist nicht mehr verfügbar.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not CanWriteConfiguredPartnership then
+    raise EDataModuleWriteUnavailable.Create('Die Beziehungsdaten sind schreibgeschützt.');
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Comparators := nil;
+  try
+    Comparators := TDBParadoxComparatorFactory.Create;
+    Comparators.RegisterComparatorForSortOrder('intl850',
+      TDBParadoxIntl850ExperimentalComparator.Create);
+    Comparators.RegisterComparatorForSortOrder('intl',
+      TDBParadoxIntlExperimentalComparator.Create);
+    Comparators.RegisterComparatorForSortOrder('ANSIINTL',
+      TDBParadoxAnsiIntlExperimentalComparator.Create);
+    Comparators.RegisterComparatorForSortOrder('DBWINUS0',
+      TDBParadoxDBWinUS0ExperimentalComparator.Create);
+    Connection.SetSecondaryComparatorFactory(Comparators);
+    FreeAndNil(Comparators);
+    Connection.DatabaseName := Directory;
+    Connection.MemoReadCodePage := 850;
+    Connection.StrictAlphaCodePageWrites := True;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Connection.Connected := True;
+    if not DataAccessGenerationAvailable or
+      (AGeneration <> DataAccessGeneration) or
+      not IsConfiguredPersonSelection(ASource) or
+      (ReadOnlyPersonSelectionDirectory <> Directory) then
+      raise EDataModuleWriteUnavailable.Create('Der Mandant ist nicht mehr verfügbar.');
+    SaveMarriageDetails(Connection, Table5.TableName, ARecordNumber,
+      APersonNumber, APartnerNumber, AExpected, ADetails);
+  finally
+    Comparators.Free;
+    Transaction.Free;
+    Connection.Free;
+  end;
 end;
 
 procedure TGenealogyDataModule.RefreshConfiguredPersonSelection(

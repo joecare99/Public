@@ -66,7 +66,7 @@ or genealogy records in tickets.
 | [AW52-0032](AW52-0032.md) | Read-only tabs in the tenant preview | P1 | Review |
 | [AW52-0033](AW52-0033.md) | Reuse the siblings frame in the read-only preview | P1 | Review |
 | [AW52-0034](AW52-0034.md) | Safe read-only details frame | P1 | Blocked |
-| [AW52-0035](AW52-0035.md) | Safe read-only relationship frame | P1 | Blocked |
+| [AW52-0035](AW52-0035.md) | Delphi-compatible relationship frame | P1 | In progress |
 | [AW52-0036](AW52-0036.md) | Read-only person text tab | P2 | Blocked |
 | [AW52-0037](AW52-0037.md) | Read-only address tab | P2 | Blocked |
 | [AW52-0038](AW52-0038.md) | Read-only image tab | P2 | Blocked |

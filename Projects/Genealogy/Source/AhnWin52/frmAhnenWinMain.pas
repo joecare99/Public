@@ -2774,8 +2774,9 @@ begin
   else
   begin
     PageControl1.Visible := True;
-    if FTenantModule.CanWriteConfiguredPerson then
-      FTenantIndicator.Caption := 'Mandant: ' + Directory + ' (Namen bearbeitbar)'
+    if ((FPersonNameWriter <> nil) and FTenantModule.CanWriteConfiguredPerson) or
+      FTenantModule.CanWriteConfiguredPartnership then
+      FTenantIndicator.Caption := 'Mandant: ' + Directory + ' (teilweise bearbeitbar)'
     else
       FTenantIndicator.Caption := 'Mandant: ' + Directory + ' (nur Lesen)';
     FTenantIndicator.Hint := Directory;

@@ -31,6 +31,7 @@ type
     procedure SelectRelationship(ARow: Integer);
     procedure SetPartnershipDataSource(ASource: TDataSource);
     procedure UpdateDetailCombos;
+    procedure StoreCombo(ACombo: TComboBox; const AFieldName: string);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation);
       override;
@@ -320,6 +321,7 @@ begin
       ClearRows;
       UpdateDetailCombos;
       Label67.Hint := 'Partnerschaftsanzeige fehlgeschlagen: ' + E.Message;
+      Label67.Caption := Label67.Hint;
     end;
   end;
 end;
@@ -345,6 +347,10 @@ end;
 
 procedure TAHW52RelationshipsFrame.TabSheet4Exit(Sender: TObject);
 begin
+  if (FPartnershipDataSource <> nil) and
+    (FPartnershipDataSource.DataSet <> nil) and
+    FPartnershipDataSource.DataSet.Active then
+    FPartnershipDataSource.DataSet.CheckBrowseMode;
 end;
 
 procedure TAHW52RelationshipsFrame.TabSheet4Show(Sender: TObject);
@@ -377,10 +383,30 @@ end;
 
 procedure TAHW52RelationshipsFrame.ComboBox20Exit(Sender: TObject);
 begin
+  if Sender = ComboBox20 then StoreCombo(ComboBox20, 'Hort')
+  else if Sender = ComboBox21 then StoreCombo(ComboBox21, 'Saort')
+  else if Sender = ComboBox22 then StoreCombo(ComboBox22, 'Schort');
 end;
 
 procedure TAHW52RelationshipsFrame.ComboBox11Exit(Sender: TObject);
 begin
+  if Sender = ComboBox23 then StoreCombo(ComboBox23, 'Hqu')
+  else if Sender = ComboBox24 then StoreCombo(ComboBox24, 'Saqu')
+  else if Sender = ComboBox25 then StoreCombo(ComboBox25, 'Schqu');
+end;
+
+procedure TAHW52RelationshipsFrame.StoreCombo(ACombo: TComboBox;
+  const AFieldName: string);
+var
+  DataSet: TDataSet;
+  Field: TField;
+begin
+  if GetReadOnlyMode or (ACombo = nil) then Exit;
+  DataSet := FPartnershipDataSource.DataSet;
+  Field := DataSet.FieldByName(AFieldName);
+  if Field.AsUTF8String = ACombo.Text then Exit;
+  DataSet.Edit;
+  Field.AsUTF8String := ACombo.Text;
 end;
 
 end.

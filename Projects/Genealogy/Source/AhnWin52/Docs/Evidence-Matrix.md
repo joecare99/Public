@@ -880,17 +880,18 @@ These observations precede the new connection-level read-only mode.
 The configured `Ehen u.a.` frame receives an injected
 `IAHW52RelationshipsViewModel`. The legacy controls are visible, and a
 row click selects a relationship by `MRG.Numr` without changing the person.
-The detail dataset is closed on refresh and reopened for available rows,
-preventing stale details on person changes or read errors. Its present
-configured data-module connection is read-only; no complete relationship
-editing or reciprocal update is implemented.
+The read cursor is closed on refresh and reopened for available rows. An
+editable detail buffer saves existing relationships through the data module
+and a separate transaction, updating or creating the reciprocal MRG row.
+The primary connection remains read-only and read-only files remain viewable.
 
 An isolated Windows runner built from the test-project configuration passed
-the selection suite (74 cases, four ignored: three absent optional fixtures
-and a Unix-only case), three ViewModel cases, one frame case and eleven resize
-cases. The synthetic MRG integration case covers two rows, displayed fields,
-person change, read failure, detach and cleanup. These results do not prove
-visual parity, writable behavior, Linux behavior or 5.1a interoperability.
+the selection suite (75 cases, four ignored: three absent optional fixtures
+and a Unix-only case), 17 marriage-adapter cases, three ViewModel cases, one
+frame case and eleven resize cases. Synthetic fixtures cover selected-field
+edits, reciprocal saves, stale and ambiguous records, write failures and
+read-only files; a SQLite trigger tests second-update rollback. These results
+do not prove visual parity, Linux behavior or 5.1a interoperability.
 See [AW52-0035](Tickets/AW52-0035.md).
 
 ## Next evidence gates

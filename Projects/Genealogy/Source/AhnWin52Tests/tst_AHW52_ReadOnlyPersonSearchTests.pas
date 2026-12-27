@@ -63,6 +63,7 @@ type
     procedure ConfiguredParentNavigationPreservesSelection;
     procedure ConfiguredSiblingListPreservesSelection;
     procedure ConfiguredPartnershipListPreservesSelection;
+    procedure ConfiguredPartnershipEditsPersistBothDirections;
     procedure ConfiguredChildrenListPreservesSelection;
     procedure ConfiguredPersonContextFormatsFieldStates;
     procedure ConfiguredPersonTextTracksSelection;
@@ -111,7 +112,8 @@ uses
   AHNTextVM, AHNAdresseVM, AHNVirtuelleFelder,
   GenealogyDataModule, Unit18DataSetExportSource, Unit18ExportWorkflow,
   Unit18GlobalDataSetExportSource,
-  GenealogyDataModuleAccess, frmAhnenWinMain, TenantSessionContracts;
+  GenealogyDataModuleAccess, frmAhnenWinMain, TenantSessionContracts,
+  tst_AHW52_MarriagePairDataModuleAdapterTests;
 
 var
   StartupPickCount: Integer;
@@ -5184,8 +5186,8 @@ begin
     AssertTrue(MainForm.RelationshipsFrame.DBEdit35.Visible);
     AssertTrue(MainForm.RelationshipsFrame.DBComboBox1.Visible);
     AssertTrue(MainForm.RelationshipsFrame.Shape8.Visible);
-    AssertTrue(MainForm.RelationshipsFrame.ReadOnlyMode);
-    AssertFalse(MainForm.RelationshipsFrame.ComboBox20.Enabled);
+    AssertFalse(MainForm.RelationshipsFrame.ReadOnlyMode);
+    AssertTrue(MainForm.RelationshipsFrame.ComboBox20.Enabled);
     AssertTrue(MainForm.RelationshipsFrame.DBEdit35.DataSource.DataSet.Active);
     AssertEquals(1, MainForm.RelationshipsFrame.DBEdit35.DataSource.DataSet.
       FieldByName('Numr').AsInteger);
@@ -5239,6 +5241,155 @@ begin
     if FileExists(AWDFile) then DeleteFile(AWDFile);
     if FileExists(MRGFile) then DeleteFile(MRGFile);
     RemoveDir(DirectoryName);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  ConfiguredPartnershipEditsPersistBothDirections;
+var
+  Id: TGUID;
+  Root, PersonFile, MarriageFile: string;
+  Module: TGenealogyDataModule;
+  Source: TDataSource;
+  Main: TForm1;
+  Details: TDataSet;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Count, Attributes: Integer;
+  Rejected: Boolean;
+  Expected, Concurrent: TMarriageDetails;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-partnership-write-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  PersonFile := IncludeTrailingPathDelimiter(Root) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Root) + 'MRG.DB';
+  Module := nil;
+  Main := nil;
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  Attributes := -1;
+  try
+    WriteSyntheticParentTable(PersonFile, False, False, False, True);
+    CreateSyntheticMarriageFamily(Root, '10', '20');
+    Module := TGenealogyDataModule.Create(nil);
+    Module.InitializeDataAccess(Root);
+    Source := Module.OpenConfiguredPersonSelection;
+    Main := TForm1.Create(nil);
+    BindRelationshipsFrame(Main.RelationshipsFrame, Source, Module);
+    AssertFalse(Main.RelationshipsFrame.ReadOnlyMode);
+    Details := Main.RelationshipsFrame.DBEdit37.DataSource.DataSet;
+    Details.Edit;
+    Details.FieldByName('Hjahr').AsString := '1953';
+    Main.RelationshipsFrame.ComboBox20.Text := 'München';
+    Main.RelationshipsFrame.ComboBox20Exit(Main.RelationshipsFrame.ComboBox20);
+    Main.RelationshipsFrame.ComboBox23.Text := 'Kirchenbuch';
+    Main.RelationshipsFrame.ComboBox11Exit(Main.RelationshipsFrame.ComboBox23);
+    {$IFDEF WINDOWS}
+    Attributes := FileGetAttr(MarriageFile);
+    AssertTrue(Attributes >= 0);
+    AssertEquals(0, FileSetAttr(MarriageFile, Attributes or SysUtils.faReadOnly));
+    Rejected := False;
+    try
+      Main.RelationshipsFrame.TabSheet4Exit(nil);
+    except
+      on E: EDataModuleWriteUnavailable do Rejected := True;
+    end;
+    AssertTrue('Write failure must be reported.', Rejected);
+    AssertEquals('The edit must remain available.', Ord(dsEdit), Ord(Details.State));
+    AssertEquals('München', Details.FieldByName('Hort').AsUTF8String);
+    AssertEquals(0, FileSetAttr(MarriageFile, Attributes));
+    {$ENDIF}
+    Main.RelationshipsFrame.TabSheet4Exit(nil);
+    AssertEquals(Ord(dsBrowse), Ord(Details.State));
+    Details.Edit;
+    Details.FieldByName('Hjahr').AsString := '1957';
+    Main.RelationshipsFrame.StringGrid3.OnClick(Main.RelationshipsFrame.StringGrid3);
+    AssertEquals(Main.RelationshipsFrame.Label67.Hint, '1957',
+      Main.RelationshipsFrame.DBEdit37.Text);
+    Details.Edit;
+    Details.FieldByName('Hjahr').AsString := '1953';
+    Main.RelationshipsFrame.TabSheet4Exit(nil);
+
+    Connection := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.DatabaseName := Root;
+    Connection.ReadOnlyAccess := True;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Query.SQL.Text := 'SELECT * FROM MRG.DB';
+    Query.Open;
+    Count := 0;
+    while not Query.EOF do
+    begin
+      AssertEquals('1953', Query.FieldByName('Hjahr').AsString);
+      AssertEquals('München', Query.FieldByName('Hort').AsUTF8String);
+      AssertEquals('Kirchenbuch', Query.FieldByName('Hqu').AsString);
+      Inc(Count);
+      Query.Next;
+    end;
+    AssertEquals(2, Count);
+    Query.Close;
+    Transaction.Rollback;
+    FreeAndNil(Query);
+    FreeAndNil(Transaction);
+    FreeAndNil(Connection);
+
+    Details.Edit;
+    Details.FieldByName('Sajahr').AsString := '1954';
+    Source.DataSet.Next;
+    AssertEquals('1954', Main.RelationshipsFrame.DBEdit45.Text);
+    Source.DataSet.First;
+    AssertEquals('1953', Main.RelationshipsFrame.DBEdit37.Text);
+    AssertEquals('München', Main.RelationshipsFrame.ComboBox20.Text);
+    AssertEquals('1954', Main.RelationshipsFrame.DBEdit45.Text);
+    Expected := Default(TMarriageDetails);
+    Expected.Hjahr := '1953';
+    Expected.Hort := 'München';
+    Expected.Hqu := 'Kirchenbuch';
+    Expected.Sajahr := '1954';
+    Concurrent := Expected;
+    Concurrent.Hjahr := '1956';
+    Module.SaveConfiguredPartnership(Source, Module.DataAccessGeneration,
+      Details.FieldByName('Numr').AsInteger, 10, 20, Expected, Concurrent);
+    Details.Edit;
+    Details.FieldByName('Hjahr').AsString := '1955';
+    Source.DataSet.Next;
+    AssertEquals(Ord(dsEdit), Ord(Details.State));
+    AssertEquals('1955', Details.FieldByName('Hjahr').AsString);
+    AssertTrue(Pos('Partnerschaftsanzeige fehlgeschlagen:',
+      Main.RelationshipsFrame.Label67.Caption) = 1);
+    Details.Cancel;
+    Main.RelationshipsFrame.TabSheet4Enter(nil);
+    Source.DataSet.First;
+    AssertEquals('1956', Main.RelationshipsFrame.DBEdit37.Text);
+    {$IFDEF WINDOWS}
+    Attributes := FileGetAttr(MarriageFile);
+    AssertTrue(Attributes >= 0);
+    AssertEquals(0, FileSetAttr(MarriageFile, Attributes or SysUtils.faReadOnly));
+    Main.RelationshipsFrame.TabSheet4Enter(nil);
+    AssertTrue(Main.RelationshipsFrame.ReadOnlyMode);
+    AssertFalse(Main.RelationshipsFrame.ComboBox20.Enabled);
+    AssertEquals('1956', Main.RelationshipsFrame.DBEdit37.Text);
+    {$ENDIF}
+  finally
+    if Attributes >= 0 then FileSetAttr(MarriageFile, Attributes);
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    Main.Free;
+    Module.Free;
+    DeleteFile(PersonFile);
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(MarriageFile + '.dbparadox.lock');
     RemoveDir(Root);
   end;
 end;

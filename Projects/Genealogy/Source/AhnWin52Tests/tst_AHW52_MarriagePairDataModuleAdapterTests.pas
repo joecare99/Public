@@ -1,6 +1,7 @@
 unit tst_AHW52_MarriagePairDataModuleAdapterTests;
 
 {$mode objfpc}{$H+}
+{$codepage utf8}
 
 interface
 
@@ -43,13 +44,19 @@ type
     procedure TestListOperationsRejectBlankValues;
     procedure TestMergeRejectsSameValue;
     procedure TestRenameSameValuePassesArgumentValidation;
+    procedure TestMarriageEditMirrorsAndRejectsStaleData;
+    procedure TestMarriageEditRejectsAmbiguousPair;
+    procedure TestMarriageEditRollsBackWhenReverseUpdateFails;
   end;
+
+procedure CreateSyntheticMarriageFamily(const DirectoryName: string;
+  const APersonNumber: string = '303'; const APartnerNumber: string = '404');
 
 implementation
 
 uses
   Classes, Cmp_SQLTable, DB, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
-  Forms, SysUtils, Variants;
+  Forms, SysUtils, Variants, AHW52MarriageWriter, DBParadoxDMLExecutor;
 
 const
   MarriageFieldCount = 23;
@@ -94,6 +101,8 @@ begin
       Length(MarriageFieldNames[I]));
     Inc(FieldNamesOffset, Length(MarriageFieldNames[I]) + 1);
   end;
+  Inc(FieldNamesOffset, MarriageFieldCount * SizeOf(Word));
+  Move('intl850', Result[FieldNamesOffset], Length('intl850'));
 end;
 
 function EmptyMarriagePrimaryIndexTemplate: TBytes;
@@ -136,7 +145,8 @@ begin
   end;
 end;
 
-procedure CreateSyntheticMarriageFamily(const DirectoryName: string);
+procedure CreateSyntheticMarriageFamily(const DirectoryName: string;
+  const APersonNumber, APartnerNumber: string);
 var
   Fields: TDBParadoxRecordFields;
   Rows: TDBParadoxTableRows;
@@ -148,8 +158,8 @@ begin
   SetLength(Values, MarriageFieldCount);
   for I := 0 to MarriageFieldCount - 1 do
     Values[I] := '';
-  Values[1] := '303';
-  Values[2] := '404';
+  Values[1] := APersonNumber;
+  Values[2] := APartnerNumber;
   SetLength(Rows, 1);
   Rows[0] := Values;
   Built := BuildDBParadoxTableFiles(EmptyMarriageDatabaseTemplate,
@@ -530,6 +540,123 @@ begin
   Result := Query.FieldByName('row_count').AsInteger;
   Query.Close;
   Transaction.Rollback;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestMarriageEditMirrorsAndRejectsStaleData;
+var
+  Details, Changed: TMarriageDetails;
+  RecordNumber, Count: Integer;
+  Rejected: Boolean;
+begin
+  try
+    PrepareSyntheticParadoxDataModule;
+    FParadoxConnection.StrictAlphaCodePageWrites := True;
+    FParadoxTransaction.StartTransaction;
+    FDataModule.Table5.Open;
+    RecordNumber := FDataModule.Table5.FieldByName('Numr').AsInteger;
+    FDataModule.Table5.Close;
+    FParadoxTransaction.Rollback;
+    Details := CreateTestDetails;
+    SaveMarriageDetails(FParadoxConnection, 'MRG.DB', RecordNumber, 303, 404,
+      Default(TMarriageDetails), Details);
+
+    Changed := Details;
+    Changed.Hjahr := '1911';
+    SaveMarriageDetails(FParadoxConnection, 'MRG.DB', RecordNumber, 303, 404,
+      Details, Changed);
+
+    Rejected := False;
+    try
+      SaveMarriageDetails(FParadoxConnection, 'MRG.DB', RecordNumber, 303, 404,
+        Details, Details);
+    except
+      on E: EMarriageConflict do Rejected := True;
+    end;
+    AssertTrue('A stale edit must be rejected.', Rejected);
+    Details := Changed;
+    Details.Hort := 'Euro €';
+    Rejected := False;
+    try
+      SaveMarriageDetails(FParadoxConnection, 'MRG.DB', RecordNumber, 303, 404,
+        Changed, Details);
+    except
+      on E: EDBParadoxDMLValidationError do Rejected := True;
+    end;
+    AssertTrue('Unrepresentable data must be rejected.', Rejected);
+    FParadoxTransaction.StartTransaction;
+    FDataModule.Table5.Open;
+    Count := 0;
+    while not FDataModule.Table5.EOF do
+    begin
+      AssertRecordDetails(FDataModule.Table5, Changed, Self);
+      Inc(Count);
+      FDataModule.Table5.Next;
+    end;
+    AssertEquals('Both reciprocal records must be present.', 2, Count);
+  finally
+    CloseSyntheticParadoxDataModule;
+  end;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestMarriageEditRejectsAmbiguousPair;
+var
+  Details: TMarriageDetails;
+  Rejected: Boolean;
+begin
+  try
+    PrepareSyntheticParadoxDataModule;
+    Details := CreateTestDetails;
+    FDataModuleInterface.WriteMarriagePair(303, 404, Details);
+    Rejected := False;
+    try
+      SaveMarriageDetails(FParadoxConnection, 'MRG.DB', 1, 303, 404,
+        Default(TMarriageDetails), Details);
+    except
+      on E: EMarriageConflict do Rejected := True;
+    end;
+    AssertTrue('Duplicate forward records must be rejected.', Rejected);
+  finally
+    CloseSyntheticParadoxDataModule;
+  end;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestMarriageEditRollsBackWhenReverseUpdateFails;
+var
+  Details, Changed: TMarriageDetails;
+  Number: Integer;
+  Rejected: Boolean;
+begin
+  Details := CreateTestDetails;
+  FDataModuleInterface.WriteMarriagePair(101, 202, Details);
+  FSetupQuery.SQL.Text := 'select Numr from marriages where Nummer = 101';
+  FSetupQuery.Open;
+  Number := FSetupQuery.Fields[0].AsInteger;
+  FSetupQuery.Close;
+  FSetupQuery.SQL.Text :=
+    'create trigger fail_reverse before update on marriages ' +
+    'when old.Nummer = 202 begin select raise(fail, ''reverse failure''); end';
+  FSetupQuery.ExecSQL;
+  FTransaction.Commit;
+  Changed := Details;
+  Changed.Hjahr := '1911';
+  Rejected := False;
+  try
+    SaveMarriageDetails(FConnection, 'marriages', Number, 101, 202,
+      Details, Changed);
+  except
+    on E: EDatabaseError do Rejected := True;
+  end;
+  AssertTrue('The second update must fail.', Rejected);
+  FSetupQuery.SQL.Text := 'select Hjahr from marriages order by Nummer';
+  FSetupQuery.Open;
+  AssertEquals('1900', FSetupQuery.Fields[0].AsString);
+  FSetupQuery.Next;
+  AssertEquals('1900', FSetupQuery.Fields[0].AsString);
+  FSetupQuery.Close;
+  FTransaction.Rollback;
 end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.
