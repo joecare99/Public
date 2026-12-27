@@ -13,6 +13,7 @@ type
     FCloseEventCount: Integer;
     procedure RecordFormClose(Sender: TObject; var CloseAction: TCloseAction);
   published
+    procedure TestStreamsReferenceComponentNames;
     procedure TestAboutMetadataLifecycle;
     procedure TestTimerCallbackClosesForm;
     procedure TestUnboundCounterIncrement;
@@ -69,12 +70,12 @@ end;
 
 procedure AddSyntheticAboutLabels(aboutDialog: TForm9);
 begin
-  aboutDialog.Label2 := TLabel.Create(aboutDialog);
-  aboutDialog.Label2.Parent := aboutDialog;
-  aboutDialog.Label8 := TLabel.Create(aboutDialog);
-  aboutDialog.Label8.Parent := aboutDialog;
-  aboutDialog.Label9 := TLabel.Create(aboutDialog);
-  aboutDialog.Label9.Parent := aboutDialog;
+  aboutDialog.lblCopyright := TLabel.Create(aboutDialog);
+  aboutDialog.lblCopyright.Parent := aboutDialog;
+  aboutDialog.lblAusgabev03112000 := TLabel.Create(aboutDialog);
+  aboutDialog.lblAusgabev03112000.Parent := aboutDialog;
+  aboutDialog.lblWert9 := TLabel.Create(aboutDialog);
+  aboutDialog.lblWert9.Parent := aboutDialog;
 end;
 
 var
@@ -84,6 +85,29 @@ var
   originalDirectory, testDirectory: string;
   originalFormatSettings: TFormatSettings;
   executableDate, databaseDate: TDateTime;
+
+procedure TTestAHW52AboutForm.TestStreamsReferenceComponentNames;
+const
+  ReferenceNames: array[0..12] of string = (
+    'lblProgrammname', 'imgPersonenbild', 'lblCopyright', 'lblAutor',
+    'lblStrasse', 'lblOrt', 'lblEmail', 'imgGalerie', 'lblWert9',
+    'lblWert10', 'shpWert1', 'lblAusgabev03112000', 'tmrWert1');
+var
+  Dialog: TForm9;
+  ComponentName: string;
+begin
+  Application.Initialize;
+  Dialog := TForm9.Create(nil);
+  try
+    for ComponentName in ReferenceNames do
+      AssertNotNull(ComponentName, Dialog.FindComponent(ComponentName));
+    AssertEquals('Form9', Dialog.Name);
+    AssertTrue('The timer callback must remain unbound.',
+      not Assigned(Dialog.tmrWert1.OnTimer));
+  finally
+    Dialog.Free;
+  end;
+end;
 
 procedure TTestAHW52AboutForm.TestAboutMetadataLifecycle;
 begin
@@ -126,11 +150,11 @@ begin
           raise EFOpenError.Create('Could not remove synthetic input files.');
         aboutDialog.FormActivate(aboutDialog);
 
-        AssertText('Copyright caption', '© 1998-2014', aboutDialog.Label2.Caption);
+        AssertText('Copyright caption', '© 1998-2014', aboutDialog.lblCopyright.Caption);
         AssertText('Cached issue-date caption', '(Ausgabe vom 11.01.2019)',
-          aboutDialog.Label8.Caption);
+           aboutDialog.lblAusgabev03112000.Caption);
         AssertText('Cached database modification caption',
-          'Letzte Bearbeitung am 15.06.2024', aboutDialog.Label9.Caption);
+           'Letzte Bearbeitung am 15.06.2024', aboutDialog.lblWert9.Caption);
       finally
         AHNUeber.Form9 := nil;
         aboutDialog.Free;
@@ -224,7 +248,7 @@ begin
   aboutDialog := TForm9.CreateNew(nil);
   try
     aboutDialog.OnClose := @RecordFormClose;
-    aboutDialog.Timer1Timer(aboutDialog);
+     aboutDialog.tmrWert1Timer(aboutDialog);
 
     if FCloseEventCount <> 1 then
       raise Exception.CreateFmt('Expected one close event, got %d.',

@@ -987,8 +987,8 @@ if PageControl1.PageCount = 2 then
 005EECD0   E80B62E1FF             call    00404EE0
 005EECD5   8B55FC                 mov     edx, [ebp-$04]  *)
 
-Form9.Label8.Caption :='(Ausgabe vom 11.01.2019)';
-Form9.Label10.Visible := true;
+ Form9.lblAusgabev03112000.Caption :='(Ausgabe vom 11.01.2019)';
+ Form9.lblWert10.Visible := true;
 
 (* Reference to pointer to GlobalVar_0061DF08
 |
@@ -1029,7 +1029,7 @@ Form9.Label10.Visible := true;
 |
 005EED35   E8FADCE5FF             call    0044CA34 *)
 
-Form9.Label10.Caption:='0 Datens�tze';
+ Form9.lblWert10.Caption:='0 Datens�tze';
 Form9.Show;
 (*
 005EED46   33C0                   xor     eax, eax

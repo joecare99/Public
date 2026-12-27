@@ -2974,7 +2974,7 @@ begin
   if FTenantSource <> nil then FTenantSource.RemoveFreeNotification(Self);
   FTenantModule := Module;
   FTenantModule.FreeNotification(Self);
-  FTenantSource := AuswahlFrame.DBGrid1.DataSource;
+  FTenantSource := AuswahlFrame.dbgPersonen.DataSource;
   FTenantSource.FreeNotification(Self);
   FTenantSession := Session;
   FPersonNameWriter := APersonNameWriter;

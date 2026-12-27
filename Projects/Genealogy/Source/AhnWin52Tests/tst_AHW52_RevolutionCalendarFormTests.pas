@@ -56,32 +56,32 @@ const
 var
   index: Integer;
 begin
-  calendarForm.ComboBox1 := TComboBox.Create(calendarForm);
-  calendarForm.ComboBox1.Parent := calendarForm;
+  calendarForm.cmbWert1 := TComboBox.Create(calendarForm);
+  calendarForm.cmbWert1.Parent := calendarForm;
   for index := 1 to 30 do
-    calendarForm.ComboBox1.Items.Add(Format('%2d', [index]));
+    calendarForm.cmbWert1.Items.Add(Format('%2d', [index]));
   for index := 1 to 5 do
-    calendarForm.ComboBox1.Items.Add('jc ' + IntToStr(index));
-  calendarForm.ComboBox1.Items.Add('jrev');
+    calendarForm.cmbWert1.Items.Add('jc ' + IntToStr(index));
+  calendarForm.cmbWert1.Items.Add('jrev');
 
-  calendarForm.ComboBox2 := TComboBox.Create(calendarForm);
-  calendarForm.ComboBox2.Parent := calendarForm;
+  calendarForm.cmbWert2 := TComboBox.Create(calendarForm);
+  calendarForm.cmbWert2.Parent := calendarForm;
   for index := 0 to 11 do
     case index of
-      1: calendarForm.ComboBox2.Items.Add('Brumaire');
-      2: calendarForm.ComboBox2.Items.Add('Frimaire');
-      11: calendarForm.ComboBox2.Items.Add('Fructidor');
+      1: calendarForm.cmbWert2.Items.Add('Brumaire');
+      2: calendarForm.cmbWert2.Items.Add('Frimaire');
+      11: calendarForm.cmbWert2.Items.Add('Fructidor');
     else
-      calendarForm.ComboBox2.Items.Add('Month ' + IntToStr(index));
+      calendarForm.cmbWert2.Items.Add('Month ' + IntToStr(index));
     end;
 
-  calendarForm.ComboBox3 := TComboBox.Create(calendarForm);
-  calendarForm.ComboBox3.Parent := calendarForm;
+  calendarForm.cmbWert3 := TComboBox.Create(calendarForm);
+  calendarForm.cmbWert3.Parent := calendarForm;
   for index := 0 to 13 do
-    calendarForm.ComboBox3.Items.Add(RepublicanYears[index]);
+    calendarForm.cmbWert3.Items.Add(RepublicanYears[index]);
 
-  calendarForm.Edit1 := TEdit.Create(calendarForm);
-  calendarForm.Edit1.Parent := calendarForm;
+  calendarForm.edtName := TEdit.Create(calendarForm);
+  calendarForm.edtName.Parent := calendarForm;
 end;
 
 procedure TTestAHW52RevolutionCalendarForm.
@@ -126,13 +126,13 @@ begin
   calendarForm := TForm7.CreateNew(nil);
   try
     PrepareCalendarInputs(calendarForm);
-    calendarForm.ComboBox1.ItemIndex := 0;
-    calendarForm.ComboBox2.ItemIndex := 1;
-    calendarForm.ComboBox3.ItemIndex := 1;
+    calendarForm.cmbWert1.ItemIndex := 0;
+    calendarForm.cmbWert2.ItemIndex := 1;
+    calendarForm.cmbWert3.ItemIndex := 1;
 
     calendarForm.berechnen;
 
-    AssertEquals('23.10.1793', calendarForm.Edit1.Text);
+    AssertEquals('23.10.1793', calendarForm.edtName.Text);
     AssertEquals(0, CalendarMessageBoxCount);
   finally
     MessageBoxFunction := previousMessageBoxFunction;
@@ -163,16 +163,16 @@ begin
   calendarForm := TForm7.CreateNew(nil);
   try
     PrepareCalendarInputs(calendarForm);
-    calendarForm.ComboBox1.ItemIndex := 0;
-    calendarForm.ComboBox3.ItemIndex := 1;
+    calendarForm.cmbWert1.ItemIndex := 0;
+    calendarForm.cmbWert3.ItemIndex := 1;
 
     for monthIndex := 0 to 11 do
     begin
-      calendarForm.ComboBox2.ItemIndex := monthIndex;
+      calendarForm.cmbWert2.ItemIndex := monthIndex;
       calendarForm.berechnen;
       AssertEquals('Unexpected start date for month index ' +
         IntToStr(monthIndex), ExpectedDates[monthIndex],
-        calendarForm.Edit1.Text);
+        calendarForm.edtName.Text);
     end;
     AssertEquals(0, CalendarMessageBoxCount);
   finally
@@ -201,8 +201,8 @@ begin
   calendarForm := TForm7.CreateNew(nil);
   try
     PrepareCalendarInputs(calendarForm);
-    calendarForm.ComboBox1.ItemIndex := 30;
-    calendarForm.ComboBox2.ItemIndex := 11;
+    calendarForm.cmbWert1.ItemIndex := 30;
+    calendarForm.cmbWert2.ItemIndex := 11;
     expectedDates[2] := '18.09.1795';
     expectedDates[6] := '18.09.1799';
     expectedDates[10] := '19.09.1803';
@@ -211,13 +211,13 @@ begin
     for yearIndex := 2 to 10 do
       if yearIndex in [2, 6, 10] then
       begin
-        calendarForm.ComboBox3.ItemIndex := yearIndex;
+        calendarForm.cmbWert3.ItemIndex := yearIndex;
         calendarForm.berechnen;
         AssertEquals('Unexpected complementary date for year index ' +
           IntToStr(yearIndex), expectedDates[yearIndex],
-          calendarForm.Edit1.Text);
+          calendarForm.edtName.Text);
 
-        calendarForm.ComboBox1.ItemIndex := 35;
+        calendarForm.cmbWert1.ItemIndex := 35;
         case yearIndex of
           2: expectedDates[yearIndex] := '23.09.1795';
           6: expectedDates[yearIndex] := '23.09.1799';
@@ -226,8 +226,8 @@ begin
         calendarForm.berechnen;
         AssertEquals('Unexpected jrev date for year index ' +
           IntToStr(yearIndex), expectedDates[yearIndex],
-          calendarForm.Edit1.Text);
-        calendarForm.ComboBox1.ItemIndex := 30;
+          calendarForm.edtName.Text);
+        calendarForm.cmbWert1.ItemIndex := 30;
       end;
     AssertEquals(0, CalendarMessageBoxCount);
   finally
@@ -254,13 +254,13 @@ begin
   calendarForm := TForm7.CreateNew(nil);
   try
     PrepareCalendarInputs(calendarForm);
-    calendarForm.ComboBox1.ItemIndex := 29;
-    calendarForm.ComboBox2.ItemIndex := 2;
-    calendarForm.ComboBox3.ItemIndex := 13;
+    calendarForm.cmbWert1.ItemIndex := 29;
+    calendarForm.cmbWert2.ItemIndex := 2;
+    calendarForm.cmbWert3.ItemIndex := 13;
 
     calendarForm.berechnen;
 
-    AssertEquals('22.12.1805', calendarForm.Edit1.Text);
+    AssertEquals('22.12.1805', calendarForm.edtName.Text);
     AssertEquals(0, CalendarMessageBoxCount);
   finally
     MessageBoxFunction := previousMessageBoxFunction;
@@ -288,14 +288,14 @@ begin
   calendarForm := TForm7.CreateNew(nil);
   try
     PrepareCalendarInputs(calendarForm);
-    calendarForm.ComboBox1.ItemIndex := 0;
-    calendarForm.ComboBox2.ItemIndex := 4;
-    calendarForm.ComboBox3.ItemIndex := 13;
-    calendarForm.Edit1.Text := 'Previous date';
+    calendarForm.cmbWert1.ItemIndex := 0;
+    calendarForm.cmbWert2.ItemIndex := 4;
+    calendarForm.cmbWert3.ItemIndex := 13;
+    calendarForm.edtName.Text := 'Previous date';
 
     calendarForm.berechnen;
 
-    AssertEquals('', calendarForm.Edit1.Text);
+    AssertEquals('', calendarForm.edtName.Text);
     AssertEquals(1, CalendarMessageBoxCount);
     AssertEquals('Der Revolutionskalender endete am 31.12.1805.',
       CalendarMessageText);
@@ -315,11 +315,11 @@ begin
   calendarForm := TForm7.CreateNew(nil);
   try
     PrepareCalendarInputs(calendarForm);
-    calendarForm.Edit1.Text := 'Existing synthetic output';
+    calendarForm.edtName.Text := 'Existing synthetic output';
 
     calendarForm.berechnen;
 
-    AssertEquals('Existing synthetic output', calendarForm.Edit1.Text);
+    AssertEquals('Existing synthetic output', calendarForm.edtName.Text);
   finally
     calendarForm.Free;
   end;
@@ -332,17 +332,17 @@ var
 begin
   calendarForm := TForm7.CreateNew(nil);
   try
-    calendarForm.ComboBox1 := TComboBox.Create(calendarForm);
-    calendarForm.ComboBox2 := TComboBox.Create(calendarForm);
-    calendarForm.ComboBox3 := TComboBox.Create(calendarForm);
-    calendarForm.Edit1 := TEdit.Create(calendarForm);
-    calendarForm.Edit1.Text := 'Existing synthetic output';
+    calendarForm.cmbWert1 := TComboBox.Create(calendarForm);
+    calendarForm.cmbWert2 := TComboBox.Create(calendarForm);
+    calendarForm.cmbWert3 := TComboBox.Create(calendarForm);
+    calendarForm.edtName := TEdit.Create(calendarForm);
+    calendarForm.edtName.Text := 'Existing synthetic output';
 
-    calendarForm.ComboBox1Change(calendarForm.ComboBox1);
-    calendarForm.ComboBox2Change(calendarForm.ComboBox2);
-    calendarForm.ComboBox3Change(calendarForm.ComboBox3);
+    calendarForm.cmbWert1Change(calendarForm.cmbWert1);
+    calendarForm.cmbWert2Change(calendarForm.cmbWert2);
+    calendarForm.cmbWert3Change(calendarForm.cmbWert3);
 
-    AssertEquals('Existing synthetic output', calendarForm.Edit1.Text);
+    AssertEquals('Existing synthetic output', calendarForm.edtName.Text);
   finally
     calendarForm.Free;
   end;
@@ -362,16 +362,14 @@ begin
   Application.Initialize;
   FCloseEventCount := 0;
   calendarForm := TForm7.CreateNew(nil);
-  AHNRevolutionskalender.Form7 := calendarForm;
   try
     calendarForm.OnClose := @RecordFormClose;
-    calendarForm.BitBtn1Click(calendarForm.BitBtn1);
+    calendarForm.bbtFertigClick(calendarForm.bbtFertig);
 
     if FCloseEventCount <> 1 then
       raise Exception.CreateFmt('Expected one close event, got %d.',
         [FCloseEventCount]);
   finally
-    AHNRevolutionskalender.Form7 := nil;
     calendarForm.Free;
   end;
 end;

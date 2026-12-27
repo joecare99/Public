@@ -26,10 +26,28 @@ type
     procedure TestMenuForwardsSenderToSaveAction;
   end;
 
+  TTestAHNHauptfensterKalender = class(TTestCase)
+  private
+    type TKalenderArt = (kaGregorianisch, kaRevolution, kaNamenstage);
+  private
+    FMain: TForm;
+    FDialogFound, FDialogReady, FTimedOut: Boolean;
+    FKalenderArt: TKalenderArt;
+    function OwnedCalendar: TCustomForm;
+    procedure ClickFinish(Sender: TObject);
+    procedure ForceModalExit(Sender: TObject);
+    procedure CheckCalendarMenu(const AName: string; AArt: TKalenderArt);
+  published
+    procedure GregorianMenuOpensAndClosesWithoutTenant;
+    procedure RepublicanMenuOpensAndClosesWithoutTenant;
+    procedure NameDaysMenuLoadsNamesWithoutTenant;
+  end;
+
 implementation
 
 uses
-  Classes, ComCtrls, SysUtils;
+  Classes, Controls, ComCtrls, SysUtils, ExtCtrls, Menus, AHNHauptfenster,
+  AHW52NameDaysForm;
 
 type
   EInjectedCalendarDialogFailure = class(Exception);
@@ -354,7 +372,118 @@ begin
   end;
 end;
 
+function TTestAHNHauptfensterKalender.OwnedCalendar: TCustomForm;
+var
+  I: Integer;
+begin
+  for I := 0 to FMain.ComponentCount - 1 do
+    if (FMain.Components[I] is TForm6) or (FMain.Components[I] is TForm7) or
+      (FMain.Components[I] is TAHW52NameDaysForm) then
+      Exit(TCustomForm(FMain.Components[I]));
+  Result := nil;
+end;
+
+procedure TTestAHNHauptfensterKalender.ClickFinish(Sender: TObject);
+var
+  Dialog: TCustomForm;
+begin
+  Dialog := OwnedCalendar;
+  FDialogFound := Assigned(Dialog) and (fsModal in Dialog.FormState);
+  if not FDialogFound or not Dialog.Visible then Exit;
+  TTimer(Sender).Enabled := False;
+  if (FKalenderArt = kaGregorianisch) and (Dialog is TForm6) then
+  begin
+    FDialogReady := Assigned(TForm6(Dialog).ViewModel) and
+      (TForm6(Dialog).grdVerbindungen.Cells[0, 0] = 'So');
+    TForm6(Dialog).bbtFertig.Click;
+  end
+  else if (FKalenderArt = kaRevolution) and (Dialog is TForm7) then
+  begin
+    FDialogReady := Assigned(TForm7(Dialog).cmbWert1) and (Form7 = nil);
+    TForm7(Dialog).bbtFertig.Click;
+  end
+  else if (FKalenderArt = kaNamenstage) and (Dialog is TAHW52NameDaysForm) then
+  begin
+    FDialogReady := (TAHW52NameDaysForm(Dialog).grdNamenstage.RowCount = 56) and
+      (TAHW52NameDaysForm(Dialog).grdNamenstage.Cells[0, 0] = 'Achatius, Achaz') and
+      (TAHW52NameDaysForm(Dialog).grdNamenstage.Cells[1, 0] = '22.06.');
+    TAHW52NameDaysForm(Dialog).btnFertig.Click;
+  end;
+end;
+
+procedure TTestAHNHauptfensterKalender.ForceModalExit(Sender: TObject);
+var
+  Dialog: TCustomForm;
+begin
+  TTimer(Sender).Enabled := False;
+  FTimedOut := True;
+  Dialog := OwnedCalendar;
+  if Assigned(Dialog) then
+  begin
+    Dialog.OnClose := nil;
+    Dialog.ModalResult := mrCancel;
+  end;
+end;
+
+procedure TTestAHNHauptfensterKalender.CheckCalendarMenu(const AName: string;
+  AArt: TKalenderArt);
+var
+  Item: TMenuItem;
+  Finish, Timeout: TTimer;
+begin
+  Application.Initialize;
+  FMain := TAHNHauptfenster.Create(nil);
+  try
+    Item := FMain.FindComponent(AName) as TMenuItem;
+    AssertNotNull(AName, Item);
+    AssertEquals('Kalender1', Item.Parent.Name);
+    AssertTrue('Calendar must be available without a tenant.', Item.Enabled);
+    Timeout := TTimer.Create(FMain);
+    Timeout.Enabled := False;
+    Timeout.Interval := 2000;
+    Timeout.OnTimer := @ForceModalExit;
+    Finish := TTimer.Create(FMain);
+    Finish.Enabled := False;
+    Finish.Interval := 50;
+    Finish.OnTimer := @ClickFinish;
+    FDialogFound := False;
+    FDialogReady := False;
+    FTimedOut := False;
+    FKalenderArt := AArt;
+    Finish.Enabled := True;
+    Timeout.Enabled := True;
+    try
+      Item.Click;
+    finally
+      Timeout.Enabled := False;
+      Finish.Enabled := False;
+    end;
+    AssertTrue('Menu must open an owned modal calendar.', FDialogFound);
+    AssertTrue('Calendar must be initialized when displayed.', FDialogReady);
+    AssertFalse('Fertig must close the modal dialog.', FTimedOut);
+    AssertTrue('Calendar must be freed on return.', OwnedCalendar = nil);
+  finally
+    FMain.Free;
+  end;
+end;
+
+procedure TTestAHNHauptfensterKalender.GregorianMenuOpensAndClosesWithoutTenant;
+begin
+  CheckCalendarMenu('GregorianischerKalender1', kaGregorianisch);
+end;
+
+procedure TTestAHNHauptfensterKalender.RepublicanMenuOpensAndClosesWithoutTenant;
+begin
+  CheckCalendarMenu('FrzRevolutionskalender1', kaRevolution);
+end;
+
+procedure TTestAHNHauptfensterKalender.NameDaysMenuLoadsNamesWithoutTenant;
+begin
+  CheckCalendarMenu('ChristlicheNamenstage1', kaNamenstage);
+end;
+
 initialization
   RegisterTest(TTestAHW52CalendarMenuController);
+  RegisterTest(TTestAHNHauptfensterKalender);
 
 end.

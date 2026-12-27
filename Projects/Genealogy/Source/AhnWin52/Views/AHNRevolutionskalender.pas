@@ -7,24 +7,24 @@ uses
   Controls, Forms, Dialogs, StdCtrls, ExtCtrls, Buttons;
 type
   TForm7=class(TForm)
-    Label1: TLabel;
-    Label2: TLabel;
-    Label3: TLabel;
-    Label4: TLabel;
-    Label5: TLabel;
-    Shape1: TShape;
-    ComboBox1: TComboBox;
-    ComboBox2: TComboBox;
-    ComboBox3: TComboBox;
-    Edit1: TEdit;
-    BitBtn1: TBitBtn;
+    lblDatumdesRevolutionskalenders: TLabel;
+    lblTag: TLabel;
+    lblMonat: TLabel;
+    lblJahr: TLabel;
+    lblDatumdesGregorianischenKalen: TLabel;
+    shpWert1: TShape;
+    cmbWert1: TComboBox;
+    cmbWert2: TComboBox;
+    cmbWert3: TComboBox;
+    edtName: TEdit;
+    bbtFertig: TBitBtn;
     procedure berechnen;
     procedure FormCreate(Sender : TObject);
     procedure Button1Click(Sender : TObject);
-    procedure ComboBox1Change(Sender : TObject);
-    procedure ComboBox2Change(Sender : TObject);
-    procedure ComboBox3Change(Sender : TObject);
-    procedure BitBtn1Click(Sender : TObject);
+    procedure cmbWert1Change(Sender : TObject);
+    procedure cmbWert2Change(Sender : TObject);
+    procedure cmbWert3Change(Sender : TObject);
+    procedure bbtFertigClick(Sender : TObject);
     procedure FormKeyDown(Sender: TObject; var key: Word; Shift: TShiftState);
     procedure _PROC_005CF32C(Sender : TObject);
     procedure _PROC_005CF35C(Sender : TObject);
@@ -56,12 +56,12 @@ var
   gregorianYear: Integer;
   invalidComplementaryDay: Boolean;
 begin
-  if (Length(ComboBox1.Text) = 0) or (Length(ComboBox2.Text) = 0) or
-    (Length(ComboBox3.Text) = 0) then
+  if (Length(cmbWert1.Text) = 0) or (Length(cmbWert2.Text) = 0) or
+    (Length(cmbWert3.Text) = 0) then
     Exit;
 
   baseDate := 0;
-  case ComboBox2.ItemIndex of
+  case cmbWert2.ItemIndex of
     0: baseDate := StrToDate('22.09.1792');
     1: baseDate := StrToDate('22.10.1792');
     2: baseDate := StrToDate('21.11.1792');
@@ -76,7 +76,7 @@ begin
     11: baseDate := StrToDate('18.08.1793');
   end;
 
-  republicanYear := Trim(ComboBox3.Text);
+  republicanYear := Trim(cmbWert3.Text);
   if (republicanYear <> 'I') and (republicanYear <> 'II') and
     (republicanYear <> 'III') and (republicanYear <> 'IV') and
     (republicanYear <> 'VI') and (republicanYear <> 'VII') then
@@ -84,15 +84,15 @@ begin
   if republicanYear <> 'XII' then
     baseDate := baseDate + 1;
 
-  republicanDay := Trim(ComboBox1.Text);
+  republicanDay := Trim(cmbWert1.Text);
   invalidComplementaryDay := False;
-  if ComboBox1.ItemIndex < 30 then
+  if cmbWert1.ItemIndex < 30 then
     baseDate := baseDate + StrToInt(republicanDay) - 1
   else
     case ClassifyFrenchRepublicanComplementaryDay(republicanDay,
-      ComboBox2.Text, ComboBox3.ItemIndex) of
+      cmbWert2.Text, cmbWert3.ItemIndex) of
       frcdValid:
-        baseDate := baseDate + ComboBox1.ItemIndex;
+        baseDate := baseDate + cmbWert1.ItemIndex;
       frcdInvalid:
         invalidComplementaryDay := True;
     end;
@@ -100,13 +100,13 @@ begin
   if invalidComplementaryDay then
   begin
     ShowMessage('Diesen Tag gibt es nicht.');
-    Edit1.Text := '';
+    edtName.Text := '';
     Exit;
   end;
 
   formattedDate := FormatDateTime('dd.mm.yyyy', baseDate);
   gregorianYear := StrToInt(Copy(formattedDate, 7, 4)) +
-    ComboBox3.ItemIndex;
+    cmbWert3.ItemIndex;
   formattedDate := Copy(formattedDate, 1, 6) + IntToStr(gregorianYear);
   baseDate := StrToDate(formattedDate);
 
@@ -115,11 +115,11 @@ begin
     Application.MessageBox(
       'Der Revolutionskalender endete am 31.12.1805.',
       'Aus war''s ...', 0);
-    Edit1.Text := '';
+    edtName.Text := '';
     Exit;
   end;
 
-  Edit1.Text := FormatDateTime('dd.mm.yyyy', baseDate);
+  edtName.Text := FormatDateTime('dd.mm.yyyy', baseDate);
 end;
 
 procedure TForm7.FormCreate(Sender : TObject);
@@ -134,27 +134,27 @@ begin
   Close;
 end;
 
-procedure TForm7.ComboBox1Change(Sender : TObject);
+procedure TForm7.cmbWert1Change(Sender : TObject);
 begin
-  if Length(ComboBox1.Text) > 0 then
+  if Length(cmbWert1.Text) > 0 then
     berechnen;
 end;
 
-procedure TForm7.ComboBox2Change(Sender : TObject);
+procedure TForm7.cmbWert2Change(Sender : TObject);
 begin
-  if Length(ComboBox2.Text) > 0 then
+  if Length(cmbWert2.Text) > 0 then
     berechnen;
 end;
 
-procedure TForm7.ComboBox3Change(Sender : TObject);
+procedure TForm7.cmbWert3Change(Sender : TObject);
 begin
-  if Length(ComboBox3.Text) > 0 then
+  if Length(cmbWert3.Text) > 0 then
     berechnen;
 end;
 
-procedure TForm7.BitBtn1Click(Sender : TObject);
+procedure TForm7.bbtFertigClick(Sender : TObject);
 begin
-  Form7.Close;
+  Close;
 end;
 
 procedure TForm7.FormKeyDown(Sender : TObject;var key:Word;Shift:TShiftState);

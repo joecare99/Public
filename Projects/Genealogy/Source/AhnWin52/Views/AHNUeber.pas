@@ -14,19 +14,19 @@ type
   /// The recovered interactions intentionally distinguish hiding on a click
   /// from closing on a mouse press or Escape key.
   TForm9=class(TForm)
-    Label1: TLabel;
-    Image1: TImage;
-    Label2: TLabel;
-    Label3: TLabel;
-    Label4: TLabel;
-    Label5: TLabel;
-    Label7: TLabel;
-    Image2: TImage;
-    Label9: TLabel;
-    Label10: TLabel;
-    Shape1: TShape;
-    Label8: TLabel;
-    Timer1: TTimer;
+    lblProgrammname: TLabel;
+    imgPersonenbild: TImage;
+    lblCopyright: TLabel;
+    lblAutor: TLabel;
+    lblStrasse: TLabel;
+    lblOrt: TLabel;
+    lblEmail: TLabel;
+    imgGalerie: TImage;
+    lblWert9: TLabel;
+    lblWert10: TLabel;
+    shpWert1: TShape;
+    lblAusgabev03112000: TLabel;
+    tmrWert1: TTimer;
     /// Hides the About form after a form click, preserving the form instance.
     /// <param name="Sender">The form that received the click.</param>
     procedure FormClick(Sender : TObject);
@@ -46,15 +46,15 @@ type
     procedure FormMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     /// Closes the About form when invoked.
-    /// The retained DFM/LFM resources do not bind this method to Timer1.OnTimer.
-    procedure Timer1Timer(Sender : TObject);
+    /// The retained DFM/LFM resources do not bind this method to tmrWert1.OnTimer.
+    procedure tmrWert1Timer(Sender : TObject);
     /// Updates the copyright and file-date captions when the form is activated.
     /// <param name="Sender">The form being activated.</param>
     procedure FormActivate(Sender : TObject);
     /// Requests an immediate repaint of the About form after it is shown.
     /// <param name="Sender">The form that has just been shown.</param>
     procedure FormShow(Sender : TObject);
-    /// Captures the global form's client dimensions and local file dates.
+    /// Captures the form's client dimensions and local file dates.
     /// <param name="Sender">The form being created.</param>
     procedure FormCreate(Sender : TObject);
     /// Increments the address-backed counter; resource reachability is unknown.
@@ -135,7 +135,7 @@ begin
   Close;
 end;
 
-procedure TForm9.Timer1Timer(Sender : TObject);
+procedure TForm9.tmrWert1Timer(Sender : TObject);
 begin
   Close;
 end;
@@ -149,16 +149,16 @@ end;
 
 procedure TForm9.FormActivate(Sender : TObject);
 begin
-  Label2.Caption := '© 1998-2014';
+  lblCopyright.Caption := '© 1998-2014';
   if FMetadataError <> '' then
   begin
     MessageService.ShowError(FMetadataError);
     Exit;
   end;
 
-  Label8.Caption := Format(rsIssueDateCaption, [
+  lblAusgabev03112000.Caption := Format(rsIssueDateCaption, [
     DateToStr(FExecutableModificationDate)]);
-  Label9.Caption := Format(rsLastModifiedCaption, [
+  lblWert9.Caption := Format(rsLastModifiedCaption, [
     DateToStr(FDatabaseModificationDate)]);
 end;
 
@@ -169,8 +169,8 @@ end;
 
 procedure TForm9.FormCreate(Sender : TObject);
 begin
-  GlobalVar_02535884 := Form9.ClientWidth;
-  GlobalVar_02535888 := Form9.ClientHeight;
+  GlobalVar_02535884 := ClientWidth;
+  GlobalVar_02535888 := ClientHeight;
 
   if not TryReadFileModificationDate(ApplicationExecutableFileName,
     FExecutableModificationDate) then

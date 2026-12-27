@@ -3,7 +3,7 @@ object Form7: TForm7
   Height = 516
   Top = 114
   Width = 935
-  ActiveControl = ComboBox1
+  ActiveControl = cmbWert1
   BorderIcons = [biSystemMenu]
   BorderStyle = bsSingle
   Caption = 'Frz.Revolutions-Kalender'
@@ -18,7 +18,7 @@ object Form7: TForm7
   OnKeyDown = FormKeyDown
   Position = poScreenCenter
   Visible = False
-  object Label1: TLabel
+  object lblDatumdesRevolutionskalenders: TLabel
     Left = 243
     Height = 30
     Top = 19
@@ -31,7 +31,7 @@ object Form7: TForm7
     ParentColor = False
     ParentFont = False
   end
-  object Label2: TLabel
+  object lblTag: TLabel
     Left = 54
     Height = 30
     Top = 110
@@ -44,7 +44,7 @@ object Form7: TForm7
     ParentColor = False
     ParentFont = False
   end
-  object Label3: TLabel
+  object lblMonat: TLabel
     Left = 245
     Height = 30
     Top = 112
@@ -57,7 +57,7 @@ object Form7: TForm7
     ParentColor = False
     ParentFont = False
   end
-  object Label4: TLabel
+  object lblJahr: TLabel
     Left = 642
     Height = 30
     Top = 112
@@ -70,7 +70,7 @@ object Form7: TForm7
     ParentColor = False
     ParentFont = False
   end
-  object Label5: TLabel
+  object lblDatumdesGregorianischenKalen: TLabel
     Left = 205
     Height = 30
     Top = 224
@@ -83,13 +83,13 @@ object Form7: TForm7
     ParentColor = False
     ParentFont = False
   end
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = 0
     Height = 2
     Top = 404
     Width = 898
   end
-  object ComboBox1: TComboBox
+  object cmbWert1: TComboBox
     Left = 121
     Height = 39
     Top = 103
@@ -136,11 +136,11 @@ object Form7: TForm7
       'jc 5'
       'jrev'
     )
-    OnChange = ComboBox1Change
+    OnChange = cmbWert1Change
     ParentFont = False
     TabOrder = 0
   end
-  object ComboBox2: TComboBox
+  object cmbWert2: TComboBox
     Left = 345
     Height = 39
     Top = 103
@@ -163,11 +163,11 @@ object Form7: TForm7
       'Thermidor'
       'Fructidor'
     )
-    OnChange = ComboBox2Change
+    OnChange = cmbWert2Change
     ParentFont = False
     TabOrder = 1
   end
-  object ComboBox3: TComboBox
+  object cmbWert3: TComboBox
     Left = 719
     Height = 39
     Top = 103
@@ -192,11 +192,11 @@ object Form7: TForm7
       ' XIII'
       ' XIV'
     )
-    OnChange = ComboBox3Change
+    OnChange = cmbWert3Change
     ParentFont = False
     TabOrder = 2
   end
-  object Edit1: TEdit
+  object edtName: TEdit
     Left = 399
     Height = 42
     Top = 310
@@ -212,7 +212,7 @@ object Form7: TForm7
     TabStop = False
     TabOrder = 3
   end
-  object BitBtn1: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 387
     Height = 58
     Top = 429
@@ -243,7 +243,7 @@ object Form7: TForm7
     }
     ModalResult = 1
     NumGlyphs = 2
-    OnClick = BitBtn1Click
+    OnClick = bbtFertigClick
     ParentFont = False
     TabOrder = 4
   end

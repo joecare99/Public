@@ -8,7 +8,7 @@ object AuswahlFrame: TAuswahlFrame
   DesignTimePPI = 128
   ParentFont = False
   TabOrder = 0
-  object DBGrid1: TDBGrid
+  object dbgPersonen: TDBGrid
     Left = 37
     Height = 640
     Hint = 'Auswahl durch Doppelclick auf Name oder <ENTER>;  Schließen auch mit <ESC>'
@@ -90,7 +90,7 @@ object AuswahlFrame: TAuswahlFrame
     TitleFont.Color = clBlack
     TitleFont.Height = -21
     TitleFont.Name = 'Arial'
-    OnDblClick = DBGrid1DblClick
-    OnKeyDown = DBGrid1KeyDown
+    OnDblClick = GridDblClick
+    OnKeyDown = GridKeyDown
   end
 end

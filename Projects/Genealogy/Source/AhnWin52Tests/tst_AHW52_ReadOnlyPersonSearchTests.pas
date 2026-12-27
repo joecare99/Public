@@ -4447,13 +4447,13 @@ var
       NumberLabel.Left + NumberLabel.Width <= NumberEdit.Left);
     AssertTrue('The number edit and button must not overlap.',
       NumberEdit.Left + NumberEdit.Width <= FindButton.Left);
-    Frame.DBGrid1.Canvas.Font.Assign(FindButton.Font);
+    Frame.dbgPersonen.Canvas.Font.Assign(FindButton.Font);
     AssertTrue('The search button must fit its caption.',
-      FindButton.Width >= Frame.DBGrid1.Canvas.TextWidth('Suchen') + 8);
+      FindButton.Width >= Frame.dbgPersonen.Canvas.TextWidth('Suchen') + 8);
     AssertTrue('The status must be below the search controls.',
       StatusLabel.Top >= FindButton.Top + FindButton.Height);
     AssertTrue('The grid must be below the status.',
-      Frame.DBGrid1.Top >= StatusLabel.Top + StatusLabel.Height);
+      Frame.dbgPersonen.Top >= StatusLabel.Top + StatusLabel.Height);
     SurnameLabel := Frame.FindComponent('PersonSurnameLabel') as TLabel;
     SurnameEdit := Frame.FindComponent('PersonSurnameEdit') as TEdit;
     GivenLabel := Frame.FindComponent('PersonGivenNamesLabel') as TLabel;
@@ -4471,7 +4471,7 @@ var
     AssertTrue(FindNameButton.Left + FindNameButton.Width <= NextNameButton.Left);
     AssertTrue(NextNameButton.Left + NextNameButton.Width <= Frame.ClientWidth);
     AssertTrue(NextNameButton.Top + NextNameButton.Height <= NameStatusLabel.Top);
-    AssertTrue(NameStatusLabel.Top + NameStatusLabel.Height <= Frame.DBGrid1.Top);
+    AssertTrue(NameStatusLabel.Top + NameStatusLabel.Height <= Frame.dbgPersonen.Top);
   end;
 
   procedure CheckResizedSelection;
@@ -4491,30 +4491,30 @@ var
     AssertTrue('The tab must fit the page control.',
       MainForms[0].TabSheet1.ClientWidth <= MainForms[0].PageControl1.ClientWidth);
     AssertTrue('The shown grid must fit the selection frame horizontally.',
-      Frame.DBGrid1.Left + Frame.DBGrid1.Width <= Frame.ClientWidth);
+      Frame.dbgPersonen.Left + Frame.dbgPersonen.Width <= Frame.ClientWidth);
     AssertTrue('The shown grid must fit the selection frame vertically.',
-      Frame.DBGrid1.Top + Frame.DBGrid1.Height <= Frame.ClientHeight);
+      Frame.dbgPersonen.Top + Frame.dbgPersonen.Height <= Frame.ClientHeight);
     Frame.Align := alNone;
     Frame.SetBounds(0, 0, 1100, 800);
     Frame.Realign;
     Application.ProcessMessages;
-    GridWidth := Frame.DBGrid1.Width;
-    GridHeight := Frame.DBGrid1.Height;
-    FontHeight := Frame.DBGrid1.Font.Height;
+    GridWidth := Frame.dbgPersonen.Width;
+    GridHeight := Frame.dbgPersonen.Height;
+    FontHeight := Frame.dbgPersonen.Font.Height;
     SelectedNumber := Sources[0].DataSet.FieldByName('Nummer').AsInteger;
     Frame.SetBounds(0, 0, 800, 600);
     Frame.Realign;
     Application.ProcessMessages;
     AssertEquals('The grid follows the narrower selection frame.',
-      GridWidth - 300, Frame.DBGrid1.Width);
+      GridWidth - 300, Frame.dbgPersonen.Width);
     AssertEquals('The grid follows the shorter selection frame.',
-      GridHeight - 200, Frame.DBGrid1.Height);
+      GridHeight - 200, Frame.dbgPersonen.Height);
     AssertTrue('The grid remains within the narrower selection frame.',
-      Frame.DBGrid1.Left + Frame.DBGrid1.Width <= Frame.ClientWidth);
+      Frame.dbgPersonen.Left + Frame.dbgPersonen.Width <= Frame.ClientWidth);
     AssertTrue('The grid remains within the shorter selection frame.',
-      Frame.DBGrid1.Top + Frame.DBGrid1.Height <= Frame.ClientHeight);
+      Frame.dbgPersonen.Top + Frame.dbgPersonen.Height <= Frame.ClientHeight);
     AssertEquals('Resizing the selection frame does not shrink the grid font.',
-      FontHeight, Frame.DBGrid1.Font.Height);
+      FontHeight, Frame.dbgPersonen.Font.Height);
     AssertEquals('Resizing does not change the selected person.',
       SelectedNumber, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     CheckSearchLayout;
@@ -4522,9 +4522,9 @@ var
     Frame.Realign;
     Application.ProcessMessages;
     AssertEquals('The grid grows back when the frame widens.',
-      GridWidth, Frame.DBGrid1.Width);
+      GridWidth, Frame.dbgPersonen.Width);
     AssertEquals('The grid grows back when the frame becomes taller.',
-      GridHeight, Frame.DBGrid1.Height);
+      GridHeight, Frame.dbgPersonen.Height);
     Frame.Align := alClient;
     MainForms[0].Hide;
   end;
@@ -4581,7 +4581,7 @@ begin
     AssertEquals('', Status(0));
     CheckSearchLayout;
     MainForms[0].AuswahlFrame.SelectionTabShow(nil);
-    with MainForms[0].AuswahlFrame.DBGrid1 do
+    with MainForms[0].AuswahlFrame.dbgPersonen do
     begin
       AssertTrue('The birth year column must fit four digits.',
         Columns[3].Width >= Canvas.TextWidth('0000') + 16);
@@ -6717,12 +6717,12 @@ begin
     AssertTrue(TSQLQuery(SourceA.DataSet).ReadOnly);
     AssertFalse(SourceA.DataSet.CanModify);
     AssertFalse(SourceA.AutoEdit);
-    AssertTrue(MainA.AuswahlFrame.DBGrid1.ReadOnly);
-    AssertTrue(MainA.AuswahlFrame.DBGrid1.DataSource = SourceA);
+    AssertTrue(MainA.AuswahlFrame.dbgPersonen.ReadOnly);
+    AssertTrue(MainA.AuswahlFrame.dbgPersonen.DataSource = SourceA);
     AssertNotNull(MainA.AuswahlFrame.FindComponent('ReadOnlySelectionNotice'));
-    AssertTrue(MainA.AuswahlFrame.DBGrid1.Columns[1].Visible);
-    AssertFalse(MainA.AuswahlFrame.DBGrid1.Columns[4].Visible);
-    AssertFalse(MainA.AuswahlFrame.DBGrid1.Columns[8].Visible);
+    AssertTrue(MainA.AuswahlFrame.dbgPersonen.Columns[1].Visible);
+    AssertFalse(MainA.AuswahlFrame.dbgPersonen.Columns[4].Visible);
+    AssertFalse(MainA.AuswahlFrame.dbgPersonen.Columns[8].Visible);
     AssertEquals('Alpha', SourceA.DataSet.FieldByName('Name').AsString);
     AssertEquals('Anna', SourceA.DataSet.FieldByName('Vornamen').AsString);
     SourceA.DataSet.Next;
@@ -6797,7 +6797,7 @@ begin
       on E: Exception do Failed := True;
     end;
     AssertTrue('Invalid candidate must fail before binding.', Failed);
-    AssertTrue(MainA.AuswahlFrame.DBGrid1.DataSource = SourceA);
+    AssertTrue(MainA.AuswahlFrame.dbgPersonen.DataSource = SourceA);
     AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
     AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
 
@@ -6818,7 +6818,7 @@ begin
     AssertEquals(0, Pos('Anton', DetailsA.Text));
     SourceA.DataSet := OriginalData;
     AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
-    AssertEquals('Müller', MainB.AuswahlFrame.DBGrid1.DataSource.DataSet.
+    AssertEquals('Müller', MainB.AuswahlFrame.dbgPersonen.DataSource.DataSet.
       FieldByName('Name').AsString);
     AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
     MainA.AuswahlFrame.BindPersonNumberSearch(ModuleA);
@@ -6831,8 +6831,8 @@ begin
     (MainA.AuswahlFrame.FindComponent('PersonNumberEdit') as TEdit).Text := '20';
     (MainA.AuswahlFrame.FindComponent('PersonSurnameEdit') as TEdit).Text := 'Alpha';
     MainA.UnbindReadOnlyTenantViews;
-    AssertNull(MainA.AuswahlFrame.DBGrid1.DataSource);
-    AssertFalse(MainA.AuswahlFrame.DBGrid1.Enabled);
+    AssertNull(MainA.AuswahlFrame.dbgPersonen.DataSource);
+    AssertFalse(MainA.AuswahlFrame.dbgPersonen.Enabled);
     AssertFalse((MainA.AuswahlFrame.FindComponent('PersonNumberEdit') as TEdit).Enabled);
     AssertFalse((MainA.AuswahlFrame.FindComponent('FindPersonNumberButton') as TButton).Enabled);
     AssertEquals('', (MainA.AuswahlFrame.FindComponent('PersonNumberEdit') as TEdit).Text);
@@ -6856,8 +6856,8 @@ begin
       on E: Exception do Failed := True;
     end;
     AssertTrue('An invalid selection must be rejected before binding.', Failed);
-    AssertNull(MainA.AuswahlFrame.DBGrid1.DataSource);
-    AssertFalse(MainA.AuswahlFrame.DBGrid1.Enabled);
+    AssertNull(MainA.AuswahlFrame.dbgPersonen.DataSource);
+    AssertFalse(MainA.AuswahlFrame.dbgPersonen.Enabled);
     AssertTrue(SourceA.DataSet.Active);
     MainA.FailBinding := True;
     Failed := False;
@@ -6868,8 +6868,8 @@ begin
         Failed := E.Message = 'injected binding failure';
     end;
     AssertTrue('A partial binding failure must propagate.', Failed);
-    AssertNull(MainA.AuswahlFrame.DBGrid1.DataSource);
-    AssertFalse(MainA.AuswahlFrame.DBGrid1.Enabled);
+    AssertNull(MainA.AuswahlFrame.dbgPersonen.DataSource);
+    AssertFalse(MainA.AuswahlFrame.dbgPersonen.Enabled);
     AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
     AssertTrue(Pos('Personenauswahl nicht verfügbar.',
       (MainA.BearbeitenFrame.FindComponent('ReadOnlyPersonContext') as TMemo).Text) > 0);
@@ -6884,15 +6884,15 @@ begin
     finally
       GenealogyDataModuleAccess.AHNDatenmodul := PreviousDataModule;
     end;
-    AssertTrue(MainA.AuswahlFrame.DBGrid1.Enabled);
+    AssertTrue(MainA.AuswahlFrame.dbgPersonen.Enabled);
     AssertTrue((MainA.AuswahlFrame.FindComponent('FindPersonNumberButton') as TButton).Enabled);
     AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
     ModuleA.CloseDataAccess;
-    AssertNull(MainA.AuswahlFrame.DBGrid1.DataSource);
+    AssertNull(MainA.AuswahlFrame.dbgPersonen.DataSource);
     AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
     AssertEquals(0, Pos('Anton', DetailsA.Text));
     AssertTrue(Pos('Name: Müller', DetailsB.Text) > 0);
-    AssertEquals('Müller', MainB.AuswahlFrame.DBGrid1.DataSource.DataSet.
+    AssertEquals('Müller', MainB.AuswahlFrame.dbgPersonen.DataSource.DataSet.
       FieldByName('Name').AsString);
     MainA.UnbindReadOnlyTenantViews;
     FreeAndNil(ModuleA);
@@ -7581,8 +7581,8 @@ begin
           DataModule.OpenConfiguredPersonSelection);
         Details := MainForm.DetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
         AssertTrue(Pos('Keine Person ausgewählt.', Details.Text) > 0);
-        AssertTrue(MainForm.AuswahlFrame.DBGrid1.DataSource.DataSet.IsEmpty);
-        AssertTrue(MainForm.AuswahlFrame.DBGrid1.ReadOnly);
+        AssertTrue(MainForm.AuswahlFrame.dbgPersonen.DataSource.DataSet.IsEmpty);
+        AssertTrue(MainForm.AuswahlFrame.dbgPersonen.ReadOnly);
       finally
         MainForm.Free;
       end;
@@ -10948,7 +10948,7 @@ begin
     Session := PrepareConfiguredTenantSession(Owner, Directory);
     Main := TForm1.Create(nil);
     Main.BindConfiguredTenant(Session);
-    Data := Main.AuswahlFrame.DBGrid1.DataSource.DataSet;
+    Data := Main.AuswahlFrame.dbgPersonen.DataSource.DataSet;
     TextView := Main.PersonTextFrame.FindComponent('ReadOnlyPersonText') as TMemo;
     TextStatus := Main.PersonTextFrame.FindComponent('ReadOnlyPersonTextStatus') as TLabel;
     AddressView := Main.AddressFrame.FindComponent('ReadOnlyPersonAddress') as TMemo;
@@ -11092,11 +11092,11 @@ begin
     AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
     AssertTrue(SwitchItem.Enabled);
     AssertFalse(CreateItem.Enabled);
-    AssertEquals('Adler', Main.AuswahlFrame.DBGrid1.DataSource.
+    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
       DataSet.FieldByName('Name').AsString);
     ExportFactory := TUnit18GlobalDataSetExportSourceFactory.Create;
-    SelectionSource := Main.AuswahlFrame.DBGrid1.DataSource;
-    Query := TSQLQuery(Main.AuswahlFrame.DBGrid1.DataSource.DataSet);
+    SelectionSource := Main.AuswahlFrame.dbgPersonen.DataSource;
+    Query := TSQLQuery(Main.AuswahlFrame.dbgPersonen.DataSource.DataSet);
     Query.Close;
     Rejected := False;
     try
@@ -11122,7 +11122,7 @@ begin
     AssertNull(SessionA.ActiveModule);
     AssertFalse(SessionA.Capabilities.CanRead);
     AssertEquals('Kein Mandant geöffnet.', Indicator.Caption);
-    AssertNull(Main.AuswahlFrame.DBGrid1.DataSource);
+    AssertNull(Main.AuswahlFrame.dbgPersonen.DataSource);
     AssertFalse(Main.PageControl1.Visible);
     AssertFalse(Main.Grafikalt1.Enabled);
     AssertFalse(Main.Grafik1.Enabled);
@@ -11136,7 +11136,7 @@ begin
     AssertTrue('Restoring the validated selection restores the legacy global.',
       DataModule2 = ModuleA);
     AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-    AssertTrue(Main.AuswahlFrame.DBGrid1.DataSource = SelectionSource);
+    AssertTrue(Main.AuswahlFrame.dbgPersonen.DataSource = SelectionSource);
     AssertTrue(Main.PageControl1.Visible);
     AssertTrue(Main.Grafikalt1.Enabled);
     AssertTrue(Main.Grafik1.Enabled);
@@ -11157,20 +11157,20 @@ begin
     AssertTrue('The queued refresh must rebind views before showing the tenant.',
       Main.PageControl1.Visible);
     AssertTrue(DataModule2 = ModuleA);
-    AssertTrue(Main.AuswahlFrame.DBGrid1.DataSource = SelectionSource);
+    AssertTrue(Main.AuswahlFrame.dbgPersonen.DataSource = SelectionSource);
     Query.Close;
     Application.ProcessMessages;
     Query.ReadOnly := False;
     AssertNull(SessionA.ActiveModule);
     AssertEquals('', SessionA.ActiveDirectory);
     AssertTrue(DataModule2 = nil);
-    AssertNull(Main.AuswahlFrame.DBGrid1.DataSource);
+    AssertNull(Main.AuswahlFrame.dbgPersonen.DataSource);
     Query.ReadOnly := True;
     Query.Open;
     Application.ProcessMessages;
     AssertTrue(SessionA.ActiveModule = ModuleA);
     AssertTrue(DataModule2 = ModuleA);
-    AssertTrue(Main.AuswahlFrame.DBGrid1.DataSource = SelectionSource);
+    AssertTrue(Main.AuswahlFrame.dbgPersonen.DataSource = SelectionSource);
 
     Rejected := False;
     try
@@ -11182,7 +11182,7 @@ begin
     AssertTrue(Rejected);
     AssertEquals(1, Owner.ComponentCount);
     AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-    AssertEquals('Adler', Main.AuswahlFrame.DBGrid1.DataSource.
+    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
       DataSet.FieldByName('Name').AsString);
 
     SessionB := PrepareConfiguredTenantSession(Owner, TenantB);
@@ -11203,7 +11203,7 @@ begin
     AssertTrue(DataModule2 = nil);
     AssertEquals('Kein Mandant geöffnet.', Indicator.Caption);
     AssertEquals('', Indicator.Hint);
-    AssertNull(Main.AuswahlFrame.DBGrid1.DataSource);
+    AssertNull(Main.AuswahlFrame.dbgPersonen.DataSource);
     AssertFalse(Main.PageControl1.Visible);
     AssertEquals('Keine Person ausgewählt.',
       Trim((Main.DetailsFrame.FindComponent('ReadOnlyPersonDetails') as
@@ -11226,9 +11226,9 @@ begin
     AssertTrue(SessionA.ActiveModule = ModuleA);
     AssertTrue(DataModule2 = ModuleA);
     AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-    AssertTrue(Main.AuswahlFrame.DBGrid1.DataSource = SelectionSource);
+    AssertTrue(Main.AuswahlFrame.dbgPersonen.DataSource = SelectionSource);
     AssertTrue(Main.PageControl1.Visible);
-    AssertEquals('Adler', Main.AuswahlFrame.DBGrid1.DataSource.
+    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
       DataSet.FieldByName('Name').AsString);
     AssertTrue(Main.Grafikalt1.Enabled);
     AssertTrue(Main.Grafik1.Enabled);
@@ -11245,7 +11245,7 @@ begin
     AssertTrue('A direct bind must not bypass the explicit tenant transition.',
       Rejected);
     AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-    AssertEquals('Adler', Main.AuswahlFrame.DBGrid1.DataSource.
+    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
       DataSet.FieldByName('Name').AsString);
     SessionB := nil;
     AssertEquals('Releasing the interface must not free an application-owned module.',
@@ -11267,7 +11267,7 @@ begin
     AssertEquals('', SessionA.ActiveDirectory);
     AssertEquals('Kein Mandant geöffnet.', Indicator.Caption);
     AssertEquals('', Indicator.Hint);
-    AssertNull(Main.AuswahlFrame.DBGrid1.DataSource);
+    AssertNull(Main.AuswahlFrame.dbgPersonen.DataSource);
     AssertFalse(Main.PageControl1.Visible);
     AssertFalse(Main.Grafikalt1.Enabled);
     AssertFalse(Main.Grafik1.Enabled);
@@ -11924,7 +11924,7 @@ begin
     AssertTrue(SwitchItem.Enabled);
     AssertTrue(CloseItem.Enabled);
     AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-    AssertEquals('Adler', Main.AuswahlFrame.DBGrid1.DataSource.
+    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
       DataSet.FieldByName('Name').AsString);
     ModuleA := DataModule2;
     AssertNotNull(ModuleA);
@@ -11938,7 +11938,7 @@ begin
     AssertTrue('An invalid candidate must be rejected.', Rejected);
     AssertTrue('An invalid candidate must retain the current module.',
       DataModule2 = ModuleA);
-    AssertEquals('Adler', Main.AuswahlFrame.DBGrid1.DataSource.
+    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
       DataSet.FieldByName('Name').AsString);
     AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
 
@@ -11953,14 +11953,14 @@ begin
     AssertTrue('A failed binding must reject the switch.', Rejected);
     AssertTrue('A failed binding must restore the previous module.',
       DataModule2 = ModuleA);
-    AssertEquals('Adler', Main.AuswahlFrame.DBGrid1.DataSource.
+    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
       DataSet.FieldByName('Name').AsString);
     AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
 
     Main.SwitchConfiguredTenant(TenantB);
     AssertTrue('A successful switch must replace the module.',
       (DataModule2 <> nil) and (DataModule2 <> ModuleA));
-    AssertEquals('Berg', Main.AuswahlFrame.DBGrid1.DataSource.
+    AssertEquals('Berg', Main.AuswahlFrame.dbgPersonen.DataSource.
       DataSet.FieldByName('Name').AsString);
     AssertEquals(0, Pos('Adler', Details.Text));
     AssertTrue(Pos(ExpandFileName(TenantB), Indicator.Caption) > 0);
@@ -11969,7 +11969,7 @@ begin
     AssertNull('Closing must clear the legacy module global.', DataModule2);
     AssertEquals('Kein Mandant geöffnet.', Indicator.Caption);
     AssertEquals('', Indicator.Hint);
-    AssertNull(Main.AuswahlFrame.DBGrid1.DataSource);
+    AssertNull(Main.AuswahlFrame.dbgPersonen.DataSource);
     AssertFalse(Main.PageControl1.Visible);
     AssertFalse(CloseItem.Enabled);
     AssertTrue(SwitchItem.Enabled);
@@ -11977,7 +11977,7 @@ begin
 
     Main.SwitchConfiguredTenant(TenantA);
     AssertNotNull(DataModule2);
-    AssertEquals('Adler', Main.AuswahlFrame.DBGrid1.DataSource.
+    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
       DataSet.FieldByName('Name').AsString);
     Main.CloseConfiguredTenant;
     AssertNull(DataModule2);
@@ -12080,7 +12080,7 @@ begin
     AssertTrue(ProfessionItem.Enabled);
     AssertTrue(HouseNameItem.Enabled);
     AssertTrue(Pos(ExpandFileName(TenantA), Status.Caption) > 0);
-    AssertEquals('Adler', Selection.DBGrid1.DataSource.DataSet.
+    AssertEquals('Adler', Selection.dbgPersonen.DataSource.DataSet.
       FieldByName('Name').AsString);
 
     AddrMemo := (Main.FindComponent('AdresseFrame') as TAdresseFrame).
@@ -12120,14 +12120,14 @@ begin
     end;
     AssertTrue('An invalid candidate must be rejected.', Rejected);
     AssertEquals(ExpandFileName(TenantA), Main.ActiveDirectory);
-    AssertEquals('Adler', Selection.DBGrid1.DataSource.DataSet.
+    AssertEquals('Adler', Selection.dbgPersonen.DataSource.DataSet.
       FieldByName('Name').AsString);
 
     Main.SwitchTenant(TenantB);
     AssertEquals(ExpandFileName(TenantB), Main.ActiveDirectory);
-    AssertEquals('Berg', Selection.DBGrid1.DataSource.DataSet.
+    AssertEquals('Berg', Selection.dbgPersonen.DataSource.DataSet.
       FieldByName('Name').AsString);
-    AssertEquals(0, Pos('Adler', Selection.DBGrid1.DataSource.DataSet.
+    AssertEquals(0, Pos('Adler', Selection.dbgPersonen.DataSource.DataSet.
       FieldByName('Name').AsString));
     AssertTrue(Pos(ExpandFileName(TenantB), Status.Caption) > 0);
 
@@ -12140,12 +12140,12 @@ begin
     AssertFalse(SourceItem.Enabled);
     AssertFalse(ProfessionItem.Enabled);
     AssertFalse(HouseNameItem.Enabled);
-    AssertNull(Selection.DBGrid1.DataSource);
+    AssertNull(Selection.dbgPersonen.DataSource);
     AssertTrue(SwitchItem.Enabled);
 
     Main.SwitchTenant(TenantA);
     AssertEquals(ExpandFileName(TenantA), Main.ActiveDirectory);
-    AssertEquals('Adler', Selection.DBGrid1.DataSource.DataSet.
+    AssertEquals('Adler', Selection.dbgPersonen.DataSource.DataSet.
       FieldByName('Name').AsString);
     Main.CloseTenant;
     AssertEquals('', Main.ActiveDirectory);
@@ -12289,7 +12289,7 @@ begin
     AssertTrue('Name edit button visible for writable tenant.', Button.Visible);
     AssertTrue('Name edit button enabled for writable tenant.', Button.Enabled);
     AssertTrue('Name edit button has a handler.', Assigned(Button.OnClick));
-    Source := Selection.DBGrid1.DataSource;
+    Source := Selection.dbgPersonen.DataSource;
     Main.SaveSelectedPersonName(10, 'Adler', 'Anna', 'Müller', 'Béla');
     Application.ProcessMessages;
     AssertEquals('Müller', Source.DataSet.FieldByName('Name').AsUTF8String);
@@ -12413,7 +12413,7 @@ begin
     AssertNotNull(Selection);
     AssertNotNull(EditFrame);
     Main.SwitchTenant(TenantA);
-    Source := Selection.DBGrid1.DataSource;
+    Source := Selection.dbgPersonen.DataSource;
     AssertTrue(Source.DataSet.Locate('Nummer', 6, []));
     EditFrame.TabSheet2Enter(nil);
     AdoptFather := EditFrame.FindComponent('ReadOnlyAdoptFatherEdit') as TEdit;
@@ -12470,7 +12470,7 @@ begin
     AssertEquals(17, Source.DataSet.FieldByName('Nummer').AsInteger);
 
     Main.SwitchTenant(TenantB);
-    Source := Selection.DBGrid1.DataSource;
+    Source := Selection.dbgPersonen.DataSource;
     AssertTrue(Source.DataSet.Locate('Nummer', 10, []));
     EditFrame.TabSheet2Enter(nil);
     Grid := EditFrame.grdVerbindungen;
@@ -12539,7 +12539,7 @@ begin
     AssertNotNull(Selection);
     AssertNotNull(EditFrame);
     Main.SwitchTenant(Tenant);
-    Source := Selection.DBGrid1.DataSource;
+    Source := Selection.dbgPersonen.DataSource;
     ChildGrid := EditFrame.FindComponent('ReadOnlyChildGrid') as TStringGrid;
     AssertNotNull(ChildGrid);
     AssertTrue('Visible child grid is focusable.', ChildGrid.TabStop);
@@ -12789,7 +12789,7 @@ begin
     Main.SwitchTenant(Tenant);
     AssertTrue('Vettern enabled after tenant open.', VetternItem.Enabled);
     AssertTrue('Basen enabled after tenant open.', BasenItem.Enabled);
-    Source := Selection.DBGrid1.DataSource;
+    Source := Selection.dbgPersonen.DataSource;
     AssertTrue('Selected person 6 must exist.', Source.DataSet.Locate('Nummer', 6, []));
 
     // The visual Bearbeiten layout shows the target read-only fields.
@@ -12939,7 +12939,7 @@ begin
     AssertNotNull(Selection);
     AssertNotNull(EditFrame);
     Main.SwitchTenant(Tenant);
-    Source := Selection.DBGrid1.DataSource;
+    Source := Selection.dbgPersonen.DataSource;
     AssertTrue('Person 6 must exist.', Source.DataSet.Locate('Nummer', 6, []));
     EditFrame.TabSheet2Enter(nil);
 
@@ -13074,7 +13074,7 @@ begin
     AssertTrue(Button.Visible and Button.Enabled and Assigned(Button.OnClick));
     Main.SaveSelectedPersonName(10, 'Adler', 'Anna', 'Müller', 'Béla');
     Application.ProcessMessages;
-    Source := Main.AuswahlFrame.DBGrid1.DataSource;
+    Source := Main.AuswahlFrame.dbgPersonen.DataSource;
     AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
     AssertEquals('Müller', Source.DataSet.FieldByName('Name').AsUTF8String);
     AssertEquals('Béla', Source.DataSet.FieldByName('Vornamen').AsUTF8String);

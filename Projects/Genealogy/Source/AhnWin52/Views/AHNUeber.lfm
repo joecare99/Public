@@ -20,7 +20,7 @@ object Form9: TForm9
   OnShow = FormShow
   Position = poOwnerFormCenter
   Visible = False
-  object Label1: TLabel
+  object lblProgrammname: TLabel
     Left = 56
     Height = 56
     Top = 149
@@ -32,7 +32,7 @@ object Form9: TForm9
     ParentColor = False
     ParentFont = False
   end
-  object Image1: TImage
+  object imgPersonenbild: TImage
     Left = 553
     Height = 488
     Top = 37
@@ -2992,7 +2992,7 @@ object Form9: TForm9
     }
     Stretch = True
   end
-  object Label2: TLabel
+  object lblCopyright: TLabel
     Left = 61
     Height = 35
     Top = 282
@@ -3004,7 +3004,7 @@ object Form9: TForm9
     ParentColor = False
     ParentFont = False
   end
-  object Label3: TLabel
+  object lblAutor: TLabel
     Left = 61
     Height = 35
     Top = 348
@@ -3016,7 +3016,7 @@ object Form9: TForm9
     ParentColor = False
     ParentFont = False
   end
-  object Label4: TLabel
+  object lblStrasse: TLabel
     Left = 61
     Height = 35
     Top = 404
@@ -3028,7 +3028,7 @@ object Form9: TForm9
     ParentColor = False
     ParentFont = False
   end
-  object Label5: TLabel
+  object lblOrt: TLabel
     Left = 61
     Height = 35
     Top = 460
@@ -3040,7 +3040,7 @@ object Form9: TForm9
     ParentColor = False
     ParentFont = False
   end
-  object Label7: TLabel
+  object lblEmail: TLabel
     Left = 61
     Height = 35
     Top = 572
@@ -3052,7 +3052,7 @@ object Form9: TForm9
     ParentColor = False
     ParentFont = False
   end
-  object Image2: TImage
+  object imgGalerie: TImage
     Left = 58
     Height = 75
     Top = 35
@@ -4600,7 +4600,7 @@ object Form9: TForm9
     }
     Stretch = True
   end
-  object Label9: TLabel
+  object lblWert9: TLabel
     Left = 63
     Height = 35
     Top = 653
@@ -4612,7 +4612,7 @@ object Form9: TForm9
     ParentColor = False
     ParentFont = False
   end
-  object Label10: TLabel
+  object lblWert10: TLabel
     Left = 63
     Height = 35
     Top = 709
@@ -4624,13 +4624,13 @@ object Form9: TForm9
     ParentColor = False
     ParentFont = False
   end
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = 63
     Height = 2
     Top = 628
     Width = 903
   end
-  object Label8: TLabel
+  object lblAusgabev03112000: TLabel
     Left = 58
     Height = 35
     Top = 212
@@ -4642,7 +4642,7 @@ object Form9: TForm9
     ParentColor = False
     ParentFont = False
   end
-  object Timer1: TTimer
+  object tmrWert1: TTimer
     Interval = 5000
     left = 952
     top = 597

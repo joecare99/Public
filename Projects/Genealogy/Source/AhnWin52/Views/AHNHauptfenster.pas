@@ -48,6 +48,9 @@ type
     procedure HouseNameListClick(Sender: TObject);
     procedure VetternClick(Sender: TObject);
     procedure BasenClick(Sender: TObject);
+    procedure GregorianischerKalender1Click(Sender: TObject);
+    procedure FrzRevolutionskalender1Click(Sender: TObject);
+    procedure ChristlicheNamenstage1Click(Sender: TObject);
     procedure ExitClick(Sender: TObject);
     function AddTab(const ACaption, AName: string): TTabSheet;
     procedure BindFrames(ASource: TDataSource; AModule: TDataModule2);
@@ -79,7 +82,9 @@ uses
   AHW52ConfiguredSourceListRepository,
   AHW52DerivedListForm, AHW52DerivedListContracts,
   AHW52ConfiguredDerivedListRepository,
-  GenealogyDataModuleAccess, AHW52TenantCaption;
+  GenealogyDataModuleAccess, AHW52TenantCaption,
+  AHNGregorianischerKalender, AHNRevolutionskalender, GregorianCalendarViewModel,
+  AHW52NameDaysForm, AHW52NameDaySource;
 
 function TAHNHauptfenster.AddTab(const ACaption, AName: string): TTabSheet;
 begin
@@ -97,7 +102,8 @@ end;
 procedure TAHNHauptfenster.BuildInterface;
 var
   MainMenuControl: TMainMenu;
-  FileMenu, SearchMenu, ListenMenu, ExitItem: TMenuItem;
+  FileMenu, SearchMenu, ListenMenu, Kalender1, KalenderEintrag,
+    ExitItem: TMenuItem;
   Tab: TTabSheet;
 begin
   Caption := AHW52DefaultCaption;
@@ -178,6 +184,26 @@ begin
   FHouseNameItem.Enabled := False;
   FHouseNameItem.OnClick := @HouseNameListClick;
   ListenMenu.Add(FHouseNameItem);
+
+  Kalender1 := TMenuItem.Create(Self);
+  Kalender1.Name := 'Kalender1';
+  Kalender1.Caption := 'Kalender';
+  MainMenuControl.Items.Add(Kalender1);
+  KalenderEintrag := TMenuItem.Create(Self);
+  KalenderEintrag.Name := 'GregorianischerKalender1';
+  KalenderEintrag.Caption := 'Gregorianischer Kalender';
+  KalenderEintrag.OnClick := @GregorianischerKalender1Click;
+  Kalender1.Add(KalenderEintrag);
+  KalenderEintrag := TMenuItem.Create(Self);
+  KalenderEintrag.Name := 'FrzRevolutionskalender1';
+  KalenderEintrag.Caption := 'Frz.Revolutionskalender';
+  KalenderEintrag.OnClick := @FrzRevolutionskalender1Click;
+  Kalender1.Add(KalenderEintrag);
+  KalenderEintrag := TMenuItem.Create(Self);
+  KalenderEintrag.Name := 'ChristlicheNamenstage1';
+  KalenderEintrag.Caption := 'Christliche Namenstage';
+  KalenderEintrag.OnClick := @ChristlicheNamenstage1Click;
+  Kalender1.Add(KalenderEintrag);
 
   FTenantLabel := TLabel.Create(Self);
   FTenantLabel.Name := 'MandantStatus';
@@ -385,6 +411,44 @@ begin
   if (FActiveModule = nil) or (FBearbeitenFrame = nil) then Exit;
   ActivateTab(FTabs[1]);
   FBearbeitenFrame.ShowRelativesList(False);
+end;
+
+procedure TAHNHauptfenster.GregorianischerKalender1Click(Sender: TObject);
+var
+  Kalender: TForm6;
+begin
+  Kalender := TForm6.Create(Self);
+  try
+    Kalender.ViewModel := TGregorianCalendarViewModel.Create;
+    Kalender.ShowModal;
+  finally
+    Kalender.Free;
+  end;
+end;
+
+procedure TAHNHauptfenster.FrzRevolutionskalender1Click(Sender: TObject);
+var
+  Kalender: TForm7;
+begin
+  Kalender := TForm7.Create(Self);
+  try
+    Kalender.ShowModal;
+  finally
+    Kalender.Free;
+  end;
+end;
+
+procedure TAHNHauptfenster.ChristlicheNamenstage1Click(Sender: TObject);
+var
+  Dialog: TAHW52NameDaysForm;
+begin
+  Dialog := TAHW52NameDaysForm.Create(Self);
+  try
+    Dialog.SetSource(CreateAHW52NameDaySource);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TAHNHauptfenster.ExitClick(Sender: TObject);

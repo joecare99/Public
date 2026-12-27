@@ -1017,7 +1017,7 @@ begin
       (EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit));
     MainForm.PageControl1.ActivePage := MainForm.TabSheet1;
     Application.ProcessMessages;
-    MainForm.ActiveControl := MainForm.AuswahlFrame.DBGrid1;
+    MainForm.ActiveControl := MainForm.AuswahlFrame.dbgPersonen;
     PreviousControl := MainForm.ActiveControl;
     MainForm.FormActivate(MainForm);
     AssertTrue('Activating another tab must not steal focus.',

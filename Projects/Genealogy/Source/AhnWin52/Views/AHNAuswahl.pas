@@ -12,9 +12,9 @@ uses
 type
   TAuswahlFrame = class(TFrame)
   published
-    DBGrid1: TDBGrid;
-    procedure DBGrid1DblClick(Sender: TObject);
-    procedure DBGrid1KeyDown(Sender: TObject; var Key: Word;
+    dbgPersonen: TDBGrid;
+    procedure GridDblClick(Sender: TObject);
+    procedure GridKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState);
   private
     FReadOnlyNotice: TLabel;
@@ -89,44 +89,44 @@ begin
   if (ASource = nil) or (ASource.DataSet = nil) or
      not ASource.DataSet.Active or ASource.AutoEdit then
     raise EInvalidOperation.Create('Lesende Personenauswahl ist nicht verfügbar.');
-  DBGrid1.ReadOnly := True;
-  DBGrid1.Font.Assign(Screen.MenuFont);
-  DBGrid1.TitleFont.Assign(Screen.MenuFont);
-  DBGrid1.Hint := 'Personen lesend anzeigen; weitere Ansichten sind noch nicht verbunden.';
-  for Index := 0 to DBGrid1.Columns.Count - 1 do
-    DBGrid1.Columns[Index].Visible := (Index < 8) and
-      (ASource.DataSet.FindField(DBGrid1.Columns[Index].FieldName) <> nil);
-  DBGrid1.DataSource := ASource;
-  DBGrid1.Enabled := True;
+  dbgPersonen.ReadOnly := True;
+  dbgPersonen.Font.Assign(Screen.MenuFont);
+  dbgPersonen.TitleFont.Assign(Screen.MenuFont);
+  dbgPersonen.Hint := 'Personen lesend anzeigen; weitere Ansichten sind noch nicht verbunden.';
+  for Index := 0 to dbgPersonen.Columns.Count - 1 do
+    dbgPersonen.Columns[Index].Visible := (Index < 8) and
+      (ASource.DataSet.FindField(dbgPersonen.Columns[Index].FieldName) <> nil);
+  dbgPersonen.DataSource := ASource;
+  dbgPersonen.Enabled := True;
   if FReadOnlyNotice = nil then
   begin
     FReadOnlyNotice := TLabel.Create(Self);
     FReadOnlyNotice.Name := 'ReadOnlySelectionNotice';
     FReadOnlyNotice.Parent := Self;
-    FReadOnlyNotice.Left := DBGrid1.Left;
-    FReadOnlyNotice.Top := DBGrid1.Top;
+    FReadOnlyNotice.Left := dbgPersonen.Left;
+    FReadOnlyNotice.Top := dbgPersonen.Top;
     FReadOnlyNotice.Caption :=
       'Nur Lesen; die übrigen Ansichten folgen dieser Auswahl noch nicht.';
-    DBGrid1.Top := FReadOnlyNotice.Top + FReadOnlyNotice.Height + 4;
-    DBGrid1.Height := DBGrid1.Height - FReadOnlyNotice.Height - 4;
+    dbgPersonen.Top := FReadOnlyNotice.Top + FReadOnlyNotice.Height + 4;
+    dbgPersonen.Height := dbgPersonen.Height - FReadOnlyNotice.Height - 4;
   end;
   FReadOnlyNotice.Caption :=
     'Nur Lesen; die übrigen Ansichten folgen dieser Auswahl noch nicht.';
-  DBGrid1.Anchors := [akLeft, akTop];
-  GridWidth := ClientWidth - DBGrid1.Left * 2;
-  GridHeight := ClientHeight - DBGrid1.Top - DBGrid1.Left;
+  dbgPersonen.Anchors := [akLeft, akTop];
+  GridWidth := ClientWidth - dbgPersonen.Left * 2;
+  GridHeight := ClientHeight - dbgPersonen.Top - dbgPersonen.Left;
   if GridWidth < 1 then GridWidth := 1;
   if GridHeight < 1 then GridHeight := 1;
-  DBGrid1.SetBounds(DBGrid1.Left, DBGrid1.Top, GridWidth, GridHeight);
-  DBGrid1.Anchors := [akLeft, akTop, akRight, akBottom];
+  dbgPersonen.SetBounds(dbgPersonen.Left, dbgPersonen.Top, GridWidth, GridHeight);
+  dbgPersonen.Anchors := [akLeft, akTop, akRight, akBottom];
 end;
 
 procedure TAuswahlFrame.UnbindReadOnlySelection;
 begin
   if FNumberModule <> nil then FNumberModule.RemoveFreeNotification(Self);
   FNumberModule := nil;
-  DBGrid1.DataSource := nil;
-  DBGrid1.Enabled := False;
+  dbgPersonen.DataSource := nil;
+  dbgPersonen.Enabled := False;
   if FReadOnlyNotice <> nil then
     FReadOnlyNotice.Caption := 'Keine Personenauswahl geöffnet.';
   if FNumberEdit <> nil then
@@ -158,7 +158,7 @@ var
   Button, NextButton: TButton;
   RowTop, RowHeight, OldGridTop: Integer;
 begin
-  if (AModule = nil) or (DBGrid1.DataSource = nil) then
+  if (AModule = nil) or (dbgPersonen.DataSource = nil) then
     raise EInvalidOperation.Create('Lesende Personenauswahl ist nicht verfügbar.');
   if FNumberModule <> nil then FNumberModule.RemoveFreeNotification(Self);
   FNumberModule := AModule;
@@ -174,11 +174,11 @@ begin
     Exit;
   end;
 
-  RowTop := DBGrid1.Top;
+  RowTop := dbgPersonen.Top;
   OldGridTop := RowTop;
   LabelControl := TLabel.Create(Self);
   LabelControl.Parent := Self;
-  LabelControl.Left := DBGrid1.Left;
+  LabelControl.Left := dbgPersonen.Left;
   LabelControl.Top := RowTop + 4;
   LabelControl.Caption := 'Personennummer:';
   LabelControl.Name := 'PersonNumberLabel';
@@ -211,7 +211,7 @@ begin
   FNumberStatus.Parent := Self;
   FNumberStatus.Font.Assign(Screen.MenuFont);
   FNumberStatus.AutoSize := False;
-  FNumberStatus.Left := DBGrid1.Left;
+  FNumberStatus.Left := dbgPersonen.Left;
   RowHeight := FNumberEdit.Height;
   if Button.Height > RowHeight then RowHeight := Button.Height;
   FNumberStatus.Height := RowHeight;
@@ -225,7 +225,7 @@ begin
   LabelControl.Parent := Self;
   LabelControl.Font.Assign(Screen.MenuFont);
   LabelControl.Caption := 'Nachname:';
-  LabelControl.SetBounds(DBGrid1.Left, RowTop + 4, LabelControl.Width,
+  LabelControl.SetBounds(dbgPersonen.Left, RowTop + 4, LabelControl.Width,
     LabelControl.Height);
   FSurnameEdit := TTextHintEdit.Create(Self);
   FSurnameEdit.Name := 'PersonSurnameEdit';
@@ -289,11 +289,11 @@ begin
   FNameStatus.Parent := Self;
   FNameStatus.Font.Assign(Screen.MenuFont);
   FNameStatus.AutoSize := False;
-  FNameStatus.SetBounds(DBGrid1.Left, RowTop + RowHeight + 4,
-    ClientWidth - DBGrid1.Left * 2, RowHeight);
+  FNameStatus.SetBounds(dbgPersonen.Left, RowTop + RowHeight + 4,
+    ClientWidth - dbgPersonen.Left * 2, RowHeight);
   FNameStatus.Anchors := [akLeft, akTop, akRight];
-  DBGrid1.Top := FNameStatus.Top + FNameStatus.Height + 4;
-  DBGrid1.Height := DBGrid1.Height - (DBGrid1.Top - OldGridTop);
+  dbgPersonen.Top := FNameStatus.Top + FNameStatus.Height + 4;
+  dbgPersonen.Height := dbgPersonen.Height - (dbgPersonen.Top - OldGridTop);
   Realign;
 end;
 
@@ -307,7 +307,7 @@ begin
     Exit;
   end;
   try
-    ResultCode := FNumberModule.SelectConfiguredPersonName(DBGrid1.DataSource,
+    ResultCode := FNumberModule.SelectConfiguredPersonName(dbgPersonen.DataSource,
       FSurnameEdit.Text, FGivenNamesEdit.Text, ANext);
     case ResultCode of
       cnsFound: FNameStatus.Caption := 'Passende Person ausgewählt.';
@@ -366,7 +366,7 @@ begin
   end;
   try
     ResultCode := FNumberModule.SelectConfiguredPersonNumber(
-      DBGrid1.DataSource, Number);
+      dbgPersonen.DataSource, Number);
     case ResultCode of
       cpnFound: FNumberStatus.Caption := 'Person ausgewählt.';
       cpnNotFound: FNumberStatus.Caption := 'Personennummer nicht gefunden.';
@@ -395,11 +395,11 @@ begin
       'Nur Lesen; der Details-Tab folgt der Auswahl, weitere Tabs noch nicht.';
 end;
 
-procedure TAuswahlFrame.DBGrid1DblClick(Sender: TObject);
+procedure TAuswahlFrame.GridDblClick(Sender: TObject);
 begin
 end;
 
-procedure TAuswahlFrame.DBGrid1KeyDown(Sender: TObject;
+procedure TAuswahlFrame.GridKeyDown(Sender: TObject;
   var Key: Word; Shift: TShiftState);
 begin
 end;
@@ -425,19 +425,19 @@ var
   I, MinYearWidth, MinNumberWidth: Integer;
 begin
   if FNumberEdit = nil then Exit;
-  DBGrid1.Canvas.Font.Assign(DBGrid1.Font);
-  MinYearWidth := DBGrid1.Canvas.TextWidth('0000') + 16;
-  MinNumberWidth := DBGrid1.Canvas.TextWidth('2147483647') + 16;
-  for I := 0 to DBGrid1.Columns.Count - 1 do
+  dbgPersonen.Canvas.Font.Assign(dbgPersonen.Font);
+  MinYearWidth := dbgPersonen.Canvas.TextWidth('0000') + 16;
+  MinNumberWidth := dbgPersonen.Canvas.TextWidth('2147483647') + 16;
+  for I := 0 to dbgPersonen.Columns.Count - 1 do
   begin
-    if (DBGrid1.Columns[I].FieldName = 'Gebjahr') or
-       (DBGrid1.Columns[I].FieldName = 'Taufjahr') or
-       (DBGrid1.Columns[I].FieldName = 'Stjahr') then
-      if DBGrid1.Columns[I].Width < MinYearWidth then
-        DBGrid1.Columns[I].Width := MinYearWidth;
-    if (DBGrid1.Columns[I].FieldName = 'Nummer') and
-       (DBGrid1.Columns[I].Width < MinNumberWidth) then
-      DBGrid1.Columns[I].Width := MinNumberWidth;
+    if (dbgPersonen.Columns[I].FieldName = 'Gebjahr') or
+       (dbgPersonen.Columns[I].FieldName = 'Taufjahr') or
+       (dbgPersonen.Columns[I].FieldName = 'Stjahr') then
+      if dbgPersonen.Columns[I].Width < MinYearWidth then
+        dbgPersonen.Columns[I].Width := MinYearWidth;
+    if (dbgPersonen.Columns[I].FieldName = 'Nummer') and
+       (dbgPersonen.Columns[I].Width < MinNumberWidth) then
+      dbgPersonen.Columns[I].Width := MinNumberWidth;
   end;
 end;
 

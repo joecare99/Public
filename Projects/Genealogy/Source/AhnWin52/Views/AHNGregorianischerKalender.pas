@@ -17,27 +17,27 @@ type
   /// The form is responsible for rendering controls and presenting navigation feedback;
   /// GregorianCalendarViewModel owns the accepted year and calendar cell values.
   TForm6=class(TForm)
-    Shape1: TShape;
-    StringGrid1: TStringGrid;
-    StringGrid2: TStringGrid;
-    StringGrid3: TStringGrid;
-    edtYear: TEdit;
-    btnFollowYear: TButton;
-    btnPrevYear: TButton;
-    btnOK: TBitBtn;
-    edtJanuary: TEdit;
-    edtFebruary: TEdit;
-    edtMarch: TEdit;
-    edtApril: TEdit;
-    edtMay: TEdit;
-    edtJune: TEdit;
-    edtJuly: TEdit;
-    edtAugust: TEdit;
-    Edit10: TEdit;
-    Edit11: TEdit;
-    Edit12: TEdit;
-    Edit13: TEdit;
-    btnPrintKalender: TSpeedButton;
+    shpWert1: TShape;
+    grdVerbindungen: TStringGrid;
+    grdKinder: TStringGrid;
+    grdPartner: TStringGrid;
+    edtName: TEdit;
+    btnWert1: TButton;
+    btnWert2: TButton;
+    bbtFertig: TBitBtn;
+    edtVorname: TEdit;
+    edtWert3: TEdit;
+    edtWert4: TEdit;
+    edtWert5: TEdit;
+    edtWert6: TEdit;
+    edtWert7: TEdit;
+    edtWert8: TEdit;
+    edtWert9: TEdit;
+    edtWert10: TEdit;
+    edtWert11: TEdit;
+    edtWert12: TEdit;
+    edtWert13: TEdit;
+    sbtWert1: TSpeedButton;
     /// Applies the recovered 640-by-800 scaling and 18-by-23 grid metrics on larger screens.
     /// <param name="Sender">Form-create event source; retained for the LCL event signature.</param>
     procedure FormCreate(Sender : TObject);
@@ -57,22 +57,21 @@ type
     /// Advances the displayed year by one when it is below 2499.
     /// Displays the recovered warning and restores the last accepted year at the upper bound.
     /// <param name="Sender">Button-click event source.</param>
-    procedure btnFollowYearClick(Sender : TObject);
+    procedure btnWert1Click(Sender : TObject);
     /// Moves the displayed year back by one when it is above 1582.
     /// Displays the recovered warning and restores the last accepted year at the lower bound.
     /// <param name="Sender">Button-click event source.</param>
-    procedure btnPrevYearClick(Sender : TObject);
+    procedure btnWert2Click(Sender : TObject);
     /// Recalculates the calendar after a valid four-character year edit.
     /// Invalid-length or non-numeric intermediate text is ignored; out-of-range years warn
     /// and restore the last accepted ViewModel year.
     /// <param name="Sender">Edit-change event source.</param>
-    procedure edtYearChange(Sender : TObject);
-    procedure btnOKClick(Sender : TObject);
+    procedure edtNameChange(Sender : TObject);
+    procedure bbtFertigClick(Sender : TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure edtYearKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure edtNameKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure FormActivate(Sender : TObject);
-    procedure FormClose(Sender : TObject);
-    procedure btnPrintKalenderClick(Sender : TObject);
+    procedure sbtWert1Click(Sender : TObject);
     procedure _PROC_005CE618(Sender : TObject);
     procedure _PROC_005CE648(Sender : TObject);
   private
@@ -116,24 +115,24 @@ begin
 
   ScaleBy(640, 800);
 
-  StringGrid1.DefaultRowHeight := Round(18.0);
-  StringGrid1.DefaultColWidth := Round(23.0);
-  StringGrid2.DefaultRowHeight := Round(18.0);
-  StringGrid2.DefaultColWidth := Round(23.0);
-  StringGrid3.DefaultRowHeight := Round(18.0);
-  StringGrid3.DefaultColWidth := Round(23.0);
+  grdVerbindungen.DefaultRowHeight := Round(18.0);
+  grdVerbindungen.DefaultColWidth := Round(23.0);
+  grdKinder.DefaultRowHeight := Round(18.0);
+  grdKinder.DefaultColWidth := Round(23.0);
+  grdPartner.DefaultRowHeight := Round(18.0);
+  grdPartner.DefaultColWidth := Round(23.0);
 end;
 
 procedure TForm6.gridleeren(Sender : TObject);
 var
   row, column: Integer;
 begin
-  for row := 0 to StringGrid1.RowCount - 1 do
-    for column := 0 to StringGrid1.ColCount - 1 do
+  for row := 0 to grdVerbindungen.RowCount - 1 do
+    for column := 0 to grdVerbindungen.ColCount - 1 do
     begin
-      StringGrid1.Cells[column, row] := '';
-      StringGrid2.Cells[column, row] := '';
-      StringGrid3.Cells[column, row] := '';
+      grdVerbindungen.Cells[column, row] := '';
+      grdKinder.Cells[column, row] := '';
+      grdPartner.Cells[column, row] := '';
     end;
 end;
 
@@ -145,15 +144,15 @@ var
   calendarViewModel: IGregorianCalendarViewModel;
 begin
   calendarViewModel := RequireViewModel;
-  if edtYear.Text = '' then
-    edtYear.Text := IntToStr(calendarViewModel.Year);
+  if edtName.Text = '' then
+    edtName.Text := IntToStr(calendarViewModel.Year);
 
-  calendarViewModel.Year := StrToInt(edtYear.Text);
+  calendarViewModel.Year := StrToInt(edtName.Text);
   gridleeren(Sender);
 
-  grids[0] := StringGrid1;
-  grids[1] := StringGrid2;
-  grids[2] := StringGrid3;
+  grids[0] := grdVerbindungen;
+  grids[1] := grdKinder;
+  grids[2] := grdPartner;
   for gridIndex := Low(grids) to High(grids) do
   begin
     for row := 0 to grids[gridIndex].RowCount - 1 do
@@ -175,52 +174,52 @@ begin
   Kal(Sender);
 end;
 
-procedure TForm6.btnFollowYearClick(Sender : TObject);
+procedure TForm6.btnWert1Click(Sender : TObject);
 var
   currentYear: Longint;
 begin
 
-  currentYear := StrToInt(edtYear.Text);
+  currentYear := StrToInt(edtName.Text);
   if currentYear < 2499 then
   begin
-    edtYear.Text := IntToStr(currentYear + 1);
+    edtName.Text := IntToStr(currentYear + 1);
     Kal(Sender);
   end
   else
   begin
     MessageDlg('Nein, nein ...', 'Das Jahr muss kleiner als 2500 sein.',
       mtWarning, [mbOK], 0);
-    edtYear.Text := IntToStr(RequireViewModel.Year);
+    edtName.Text := IntToStr(RequireViewModel.Year);
   end;
 end;
 
-procedure TForm6.btnPrevYearClick(Sender : TObject);
+procedure TForm6.btnWert2Click(Sender : TObject);
 var
   currentYear: Longint;
 begin
 
-  currentYear := StrToInt(edtYear.Text);
+  currentYear := StrToInt(edtName.Text);
   if currentYear > 1581 then
   begin
-    edtYear.Text := IntToStr(currentYear - 1);
+    edtName.Text := IntToStr(currentYear - 1);
     Kal(Sender);
   end
   else
   begin
     MessageDlg('Nein, nein ...', 'Das Jahr muss größer als 1581 sein.',
       mtWarning, [mbOK], 0);
-    edtYear.Text := IntToStr(RequireViewModel.Year);
+    edtName.Text := IntToStr(RequireViewModel.Year);
   end;
 end;
 
-procedure TForm6.edtYearChange(Sender : TObject);
+procedure TForm6.edtNameChange(Sender : TObject);
 var
   lYear: Longint;
 begin
-  if Length(edtYear.Text) <> 4 then
+  if Length(edtName.Text) <> 4 then
     Exit;
 
-  if not TryStrToInt(edtYear.Text, lYear) then
+  if not TryStrToInt(edtName.Text, lYear) then
     Exit;
 
   if (lYear > 1581) and (lYear < 2500) then
@@ -237,11 +236,11 @@ begin
       MessageDlg('Nein, nein ...', 'Das Jahr muss kleiner als 2500 sein.',
         mtWarning, [mbOK], 0);
 
-    edtYear.Text := IntToStr(RequireViewModel.Year);
+    edtName.Text := IntToStr(RequireViewModel.Year);
   end;
 end;
 
-procedure TForm6.btnOKClick(Sender : TObject);
+procedure TForm6.bbtFertigClick(Sender : TObject);
 begin
 
    Close;
@@ -254,7 +253,7 @@ begin
      Close;
 end;
 
-procedure TForm6.edtYearKeyDown(Sender : TObject;var Key: Word; Shift: TShiftState);
+procedure TForm6.edtNameKeyDown(Sender : TObject;var Key: Word; Shift: TShiftState);
 begin
 
   if Key = VK_ESCAPE then
@@ -266,19 +265,13 @@ begin
 
 end;
 
-procedure TForm6.FormClose(Sender : TObject);
-begin
-
-   ModalResult:= 0;
-end;
-
-procedure TForm6.btnPrintKalenderClick(Sender : TObject);
+procedure TForm6.sbtWert1Click(Sender : TObject);
 begin
 {$IFDEF FPC}
   raise EGregorianCalendarPrintUnsupported.Create('Form.Print');
 {$ELSE}
-  RunGregorianCalendarPrintWorkflow(Self, btnFollowYear, btnPrevYear,
-    btnOK, btnPrintKalender, PrintCalendar);
+  RunGregorianCalendarPrintWorkflow(Self, btnWert1, btnWert2,
+    bbtFertig, sbtWert1, PrintCalendar);
 {$ENDIF}
 end;
 

@@ -3,7 +3,7 @@ object Form6: TForm6
   Height = 999
   Top = 114
   Width = 1375
-  ActiveControl = edtYear
+  ActiveControl = edtName
   BorderIcons = []
   BorderStyle = bsSingle
   Caption = 'Gregorianischer Kalender (ab 1582)'
@@ -14,19 +14,18 @@ object Form6: TForm6
   Font.Color = clWindowText
   Font.Height = -26
   Font.Name = 'MS Sans Serif'
-  OnClose = FormClose
   OnCreate = FormCreate
   OnKeyDown = FormKeyDown
   OnShow = FormShow
   Position = poMainFormCenter
   Visible = False
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = 58
     Height = 2
     Top = 65
     Width = 1283
   end
-  object btnPrintKalender: TSpeedButton
+  object sbtWert1: TSpeedButton
     Left = 63
     Height = 51
     Top = 7
@@ -49,10 +48,10 @@ object Form6: TForm6
       33333337FFFF7733333333300000033333333337777773333333
     }
     NumGlyphs = 2
-    OnClick = btnPrintKalenderClick
+    OnClick = sbtWert1Click
     ParentFont = False
   end
-  object StringGrid1: TStringGrid
+  object grdVerbindungen: TStringGrid
     Left = 56
     Height = 252
     Top = 117
@@ -75,7 +74,7 @@ object Form6: TForm6
     TitleFont.Height = -19
     TitleFont.Name = 'Arial'
   end
-  object StringGrid2: TStringGrid
+  object grdKinder: TStringGrid
     Left = 56
     Height = 252
     Top = 425
@@ -98,7 +97,7 @@ object Form6: TForm6
     TitleFont.Height = -19
     TitleFont.Name = 'Arial'
   end
-  object StringGrid3: TStringGrid
+  object grdPartner: TStringGrid
     Left = 56
     Height = 252
     Top = 733
@@ -121,7 +120,7 @@ object Form6: TForm6
     TitleFont.Height = -19
     TitleFont.Name = 'Arial'
   end
-  object edtYear: TEdit
+  object edtName: TEdit
     Left = 679
     Height = 47
     Top = 5
@@ -130,12 +129,12 @@ object Form6: TForm6
     Font.Color = clBlack
     Font.Height = -26
     Font.Name = 'Arial'
-    OnChange = edtYearChange
-    OnKeyDown = edtYearKeyDown
+    OnChange = edtNameChange
+    OnKeyDown = edtNameKeyDown
     ParentFont = False
     TabOrder = 3
   end
-  object btnFollowYear: TButton
+  object btnWert1: TButton
     Left = 786
     Height = 47
     Top = 5
@@ -144,12 +143,12 @@ object Form6: TForm6
     Font.Color = clBlack
     Font.Height = -26
     Font.Name = 'Arial'
-    OnClick = btnFollowYearClick
+    OnClick = btnWert1Click
     ParentFont = False
     TabOrder = 4
     TabStop = False
   end
-  object btnPrevYear: TButton
+  object btnWert2: TButton
     Left = 614
     Height = 47
     Top = 5
@@ -158,12 +157,12 @@ object Form6: TForm6
     Font.Color = clBlack
     Font.Height = -26
     Font.Name = 'Arial'
-    OnClick = btnPrevYearClick
+    OnClick = btnWert2Click
     ParentFont = False
     TabOrder = 5
     TabStop = False
   end
-  object btnOK: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 1195
     Height = 49
     Top = 5
@@ -193,12 +192,12 @@ object Form6: TForm6
     }
     ModalResult = 1
     NumGlyphs = 2
-    OnClick = btnOKClick
+    OnClick = bbtFertigClick
     ParentFont = False
     TabOrder = 6
     TabStop = False
   end
-  object edtJanuary: TEdit
+  object edtVorname: TEdit
     Left = 238
     Height = 35
     Top = 72
@@ -215,7 +214,7 @@ object Form6: TForm6
     TabOrder = 7
     Text = '    Januar'
   end
-  object edtFebruary: TEdit
+  object edtWert3: TEdit
     Left = 537
     Height = 35
     Top = 72
@@ -232,7 +231,7 @@ object Form6: TForm6
     TabOrder = 8
     Text = '   Februar'
   end
-  object edtMarch: TEdit
+  object edtWert4: TEdit
     Left = 798
     Height = 35
     Top = 72
@@ -249,7 +248,7 @@ object Form6: TForm6
     TabOrder = 9
     Text = '      März'
   end
-  object edtApril: TEdit
+  object edtWert5: TEdit
     Left = 1111
     Height = 35
     Top = 72
@@ -266,7 +265,7 @@ object Form6: TForm6
     TabOrder = 10
     Text = '     April'
   end
-  object edtMay: TEdit
+  object edtWert6: TEdit
     Left = 238
     Height = 35
     Top = 378
@@ -283,7 +282,7 @@ object Form6: TForm6
     TabOrder = 11
     Text = '       Mai  '
   end
-  object edtJune: TEdit
+  object edtWert7: TEdit
     Left = 539
     Height = 35
     Top = 378
@@ -300,7 +299,7 @@ object Form6: TForm6
     TabOrder = 12
     Text = '      Juni'
   end
-  object edtJuly: TEdit
+  object edtWert8: TEdit
     Left = 817
     Height = 35
     Top = 378
@@ -317,7 +316,7 @@ object Form6: TForm6
     TabOrder = 13
     Text = '      Juli'
   end
-  object edtAugust: TEdit
+  object edtWert9: TEdit
     Left = 1111
     Height = 35
     Top = 378
@@ -334,7 +333,7 @@ object Form6: TForm6
     TabOrder = 14
     Text = '   August'
   end
-  object Edit10: TEdit
+  object edtWert10: TEdit
     Left = 238
     Height = 35
     Top = 686
@@ -351,7 +350,7 @@ object Form6: TForm6
     TabOrder = 15
     Text = 'September'
   end
-  object Edit11: TEdit
+  object edtWert11: TEdit
     Left = 539
     Height = 35
     Top = 686
@@ -368,7 +367,7 @@ object Form6: TForm6
     TabOrder = 16
     Text = '  Oktober'
   end
-  object Edit12: TEdit
+  object edtWert12: TEdit
     Left = 824
     Height = 35
     Top = 686
@@ -385,7 +384,7 @@ object Form6: TForm6
     TabOrder = 17
     Text = 'November'
   end
-  object Edit13: TEdit
+  object edtWert13: TEdit
     Left = 1111
     Height = 35
     Top = 686

@@ -30,7 +30,7 @@ type
     procedure SetUp; override;
     procedure TearDown; override;
   published
-    procedure TestCloseResetsModalResult;
+    procedure TestStreamedCalendarControlsAndYearNavigation;
     procedure TestUnsupportedPrintRaisesBeforeAccessingControls;
     procedure TestVisibilityMatchesDuringPrintAndIsRestored;
   end;
@@ -39,20 +39,42 @@ implementation
 
 uses
   AHNGregorianischerKalender,
+  GregorianCalendarViewModel,
   GregorianCalendarPrintCompatibilityError,
   GregorianCalendarPrintWorkflow;
 
-procedure TTestAHW52GregorianCalendarPrint.TestCloseResetsModalResult;
+procedure TTestAHW52GregorianCalendarPrint.TestStreamedCalendarControlsAndYearNavigation;
+const
+  ReferenceNames: array[0..20] of string = (
+    'shpWert1', 'sbtWert1', 'grdVerbindungen', 'grdKinder', 'grdPartner',
+    'edtName', 'btnWert1', 'btnWert2', 'bbtFertig', 'edtVorname',
+    'edtWert3', 'edtWert4', 'edtWert5', 'edtWert6', 'edtWert7', 'edtWert8',
+    'edtWert9', 'edtWert10', 'edtWert11', 'edtWert12', 'edtWert13');
 var
-  calendarForm: TForm6;
+  Calendar: TForm6;
+  ComponentName: string;
 begin
-  calendarForm := TForm6.CreateNew(nil);
+  Application.Initialize;
+  Calendar := TForm6.Create(nil);
   try
-    calendarForm.ModalResult := mrOk;
-    calendarForm.FormClose(calendarForm);
-    AssertEquals(Ord(mrNone), Ord(calendarForm.ModalResult));
+    for ComponentName in ReferenceNames do
+      AssertNotNull(ComponentName, Calendar.FindComponent(ComponentName));
+    AssertTrue('Year input should be the active control.',
+      Calendar.ActiveControl = Calendar.edtName);
+    Calendar.ViewModel := TGregorianCalendarViewModel.Create;
+    Calendar.edtName.Text := '2024';
+    AssertEquals(2024, Calendar.ViewModel.Year);
+    AssertEquals('So', Calendar.grdVerbindungen.Cells[0, 0]);
+    AssertEquals('So', Calendar.grdKinder.Cells[0, 0]);
+    AssertEquals('So', Calendar.grdPartner.Cells[0, 0]);
+    Calendar.btnWert1.Click;
+    AssertEquals('2025', Calendar.edtName.Text);
+    AssertEquals(2025, Calendar.ViewModel.Year);
+    Calendar.btnWert2.Click;
+    AssertEquals('2024', Calendar.edtName.Text);
+    AssertEquals(2024, Calendar.ViewModel.Year);
   finally
-    calendarForm.Free;
+    Calendar.Free;
   end;
 end;
 
@@ -64,7 +86,7 @@ begin
   calendarForm := TForm6.CreateNew(nil);
   try
     try
-      calendarForm.btnPrintKalenderClick(calendarForm);
+      calendarForm.sbtWert1Click(calendarForm);
       Fail('The unsupported native print operation should raise an exception.');
     except
       on error: EGregorianCalendarPrintUnsupported do
