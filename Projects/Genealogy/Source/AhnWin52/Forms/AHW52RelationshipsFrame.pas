@@ -32,6 +32,8 @@ type
     procedure SetPartnershipDataSource(ASource: TDataSource);
     procedure UpdateDetailCombos;
     procedure StoreCombo(ACombo: TComboBox; const AFieldName: string);
+    procedure UpdateWeekday(ALabel: TLabel; const ADay, AMonth, AYear: string);
+    procedure DateExit(ALabel: TLabel; ADay, AMonth, AYear: TDBEdit);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation);
       override;
@@ -94,7 +96,7 @@ implementation
 
 {$R *.lfm}
 
-uses SysUtils;
+uses SysUtils, Dialogs, DateWeekdayAbbreviation;
 
 procedure TPartnershipDataLink.ActiveChanged;
 begin
@@ -240,6 +242,9 @@ begin
     ComboBox23.Text := '';
     ComboBox24.Text := '';
     ComboBox25.Text := '';
+    UpdateWeekday(Label69, '', '', '');
+    UpdateWeekday(Label70, '', '', '');
+    UpdateWeekday(Label71, '', '', '');
     Exit;
   end;
   DataSet := FPartnershipDataSource.DataSet;
@@ -249,6 +254,27 @@ begin
   ComboBox23.Text := FieldText('Hqu');
   ComboBox24.Text := FieldText('Saqu');
   ComboBox25.Text := FieldText('Schqu');
+  UpdateWeekday(Label69, FieldText('Htag'), FieldText('Hmonat'), FieldText('Hjahr'));
+  UpdateWeekday(Label70, FieldText('Satag'), FieldText('Samonat'), FieldText('Sajahr'));
+  UpdateWeekday(Label71, FieldText('Schtag'), FieldText('Schmonat'), FieldText('Schjahr'));
+end;
+
+procedure TAHW52RelationshipsFrame.UpdateWeekday(ALabel: TLabel;
+  const ADay, AMonth, AYear: string);
+begin
+  ALabel.Caption := ResolveDateWeekdayAbbreviation(
+    ADay + '.' + AMonth + '.' + AYear);
+  ALabel.Visible := ALabel.Caption <> '';
+end;
+
+procedure TAHW52RelationshipsFrame.DateExit(ALabel: TLabel;
+  ADay, AMonth, AYear: TDBEdit);
+var
+  MessageText: string;
+begin
+  UpdateWeekday(ALabel, ADay.Text, AMonth.Text, AYear.Text);
+  MessageText := DateValidationMessage(ADay.Text, AMonth.Text, AYear.Text);
+  if MessageText <> '' then ShowMessage(MessageText);
 end;
 
 procedure TAHW52RelationshipsFrame.UpdatePartnerships(Sender: TObject);
@@ -367,14 +393,17 @@ end;
 
 procedure TAHW52RelationshipsFrame.DBEdit37Exit(Sender: TObject);
 begin
+  DateExit(Label69, DBEdit35, DBEdit36, DBEdit37);
 end;
 
 procedure TAHW52RelationshipsFrame.DBEdit45Exit(Sender: TObject);
 begin
+  DateExit(Label70, DBEdit39, DBEdit41, DBEdit45);
 end;
 
 procedure TAHW52RelationshipsFrame.DBEdit63Exit(Sender: TObject);
 begin
+  DateExit(Label71, DBEdit61, DBEdit62, DBEdit63);
 end;
 
 procedure TAHW52RelationshipsFrame.DBComboBox1Exit(Sender: TObject);

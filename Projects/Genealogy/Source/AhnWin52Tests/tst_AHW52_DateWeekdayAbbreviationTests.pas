@@ -15,6 +15,7 @@ type
     procedure TestParsingUsesRegionalShortDateFormat;
     procedure TestDelphiReferenceCenturyAndLeapDates;
     procedure TestDelphiReferenceEmptyAndInvalidMonth;
+    procedure TestDelphiReferenceDateValidationMessage;
   end;
 
 implementation
@@ -101,6 +102,27 @@ begin
     AssertEquals('', ResolveDateWeekdayAbbreviation('01.13.2000'));
   finally
     DefaultFormatSettings := originalSettings;
+  end;
+end;
+
+procedure TTestAHW52DateWeekdayAbbreviation.TestDelphiReferenceDateValidationMessage;
+var
+  OriginalSettings: TFormatSettings;
+begin
+  OriginalSettings := DefaultFormatSettings;
+  try
+    DefaultFormatSettings.ShortDateFormat := 'dd.mm.yyyy';
+    DefaultFormatSettings.DateSeparator := '.';
+    AssertEquals('', DateValidationMessage('', ' ', ''));
+    AssertEquals('', DateValidationMessage('29', '02', '2000'));
+    AssertEquals('Datum : 01..1990   Okay ?',
+      DateValidationMessage('01', '', '1990'));
+    AssertEquals('Datum : 31.02.1990   Okay ?',
+      DateValidationMessage('31', '02', '1990'));
+    AssertEquals('Datum : 29.02.1900   Okay ?',
+      DateValidationMessage('29', '02', '1900'));
+  finally
+    DefaultFormatSettings := OriginalSettings;
   end;
 end;
 

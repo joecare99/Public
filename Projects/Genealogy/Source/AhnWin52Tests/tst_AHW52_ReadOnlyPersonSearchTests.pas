@@ -5130,6 +5130,8 @@ var
   Stream: TFileStream;
   Data: TBytes;
   RecordSize, ComponentsBefore: Integer;
+  OriginalSettings: TFormatSettings;
+  Details: TDataSet;
 begin
   AssertEquals(0, CreateGUID(Id));
   Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
@@ -5142,7 +5144,10 @@ begin
   DataModule := nil;
   PersonSource := nil;
   MainForm := nil;
+  OriginalSettings := DefaultFormatSettings;
   try
+    DefaultFormatSettings.ShortDateFormat := 'dd.mm.yyyy';
+    DefaultFormatSettings.DateSeparator := '.';
     WriteSyntheticParentTable(AWDFile, False, False, False, True);
     WriteSyntheticMarriageTable(MRGFile);
     Stream := TFileStream.Create(MRGFile, fmOpenReadWrite);
@@ -5181,6 +5186,23 @@ begin
     AssertEquals('', Grid.Cells[3, 0]);
     AssertEquals('ooK1950', Grid.Cells[4, 0]);
     AssertEquals('1950', MainForm.RelationshipsFrame.DBEdit37.Text);
+    AssertTrue(MainForm.RelationshipsFrame.Label69.Visible);
+    AssertEquals('Mo', MainForm.RelationshipsFrame.Label69.Caption);
+    MainForm.RelationshipsFrame.DBEdit37Exit(nil);
+    AssertEquals('Mo', MainForm.RelationshipsFrame.Label69.Caption);
+    Details := MainForm.RelationshipsFrame.DBEdit35.DataSource.DataSet;
+    Details.Edit;
+    Details.FieldByName('Satag').AsString := '01';
+    Details.FieldByName('Samonat').AsString := '01';
+    Details.FieldByName('Sajahr').AsString := '2001';
+    Details.FieldByName('Schtag').AsString := '31';
+    Details.FieldByName('Schmonat').AsString := '12';
+    Details.FieldByName('Schjahr').AsString := '1999';
+    MainForm.RelationshipsFrame.DBEdit45Exit(nil);
+    MainForm.RelationshipsFrame.DBEdit63Exit(nil);
+    AssertEquals('Mo', MainForm.RelationshipsFrame.Label70.Caption);
+    AssertEquals('Fr', MainForm.RelationshipsFrame.Label71.Caption);
+    Details.Cancel;
     AssertEquals('Eheschliessung', MainForm.RelationshipsFrame.DBComboBox1.Text);
     AssertTrue(MainForm.RelationshipsFrame.Label67.Visible);
     AssertTrue(MainForm.RelationshipsFrame.DBEdit35.Visible);
@@ -5197,11 +5219,13 @@ begin
     AssertEquals(2, MainForm.RelationshipsFrame.DBEdit35.DataSource.DataSet.
       FieldByName('Numr').AsInteger);
     AssertEquals('1960', MainForm.RelationshipsFrame.DBEdit37.Text);
+    AssertEquals('Sa', MainForm.RelationshipsFrame.Label69.Caption);
     AssertEquals(10, PersonSource.DataSet.FieldByName('Nummer').AsInteger);
     AssertEquals('ooS1988K1960', Grid.Cells[4, 1]);
     PersonSource.DataSet.Next;
     AssertEquals(20, PersonSource.DataSet.FieldByName('Nummer').AsInteger);
     AssertEquals('', Grid.Cells[0, 0]);
+    AssertFalse(MainForm.RelationshipsFrame.Label69.Visible);
     AssertTrue('No details of the preceding person may remain visible.',
       not MainForm.RelationshipsFrame.DBEdit35.DataSource.DataSet.Active or
       MainForm.RelationshipsFrame.DBEdit35.DataSource.DataSet.IsEmpty);
@@ -5236,6 +5260,7 @@ begin
     AssertNull(MainForm.RelationshipsFrame.DBEdit35.DataSource);
     AssertEquals('', Grid.Cells[0, 0]);
   finally
+    DefaultFormatSettings := OriginalSettings;
     MainForm.Free;
     DataModule.Free;
     if FileExists(AWDFile) then DeleteFile(AWDFile);
