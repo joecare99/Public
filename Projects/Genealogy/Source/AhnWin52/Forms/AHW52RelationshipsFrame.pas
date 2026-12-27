@@ -486,7 +486,13 @@ begin
     not NormalizeRelationshipKind(Field.AsString, Normalized) then Exit;
   Field.DataSet.Edit;
   Field.AsString := Normalized;
-  Field.DataSet.Post;
+  try
+    Field.DataSet.Post;
+    if FDiscardButton <> nil then FDiscardButton.Visible := False;
+  except
+    ShowPendingEditRecovery;
+    raise;
+  end;
 end;
 
 procedure TAHW52RelationshipsFrame.ComboBox20Exit(Sender: TObject);

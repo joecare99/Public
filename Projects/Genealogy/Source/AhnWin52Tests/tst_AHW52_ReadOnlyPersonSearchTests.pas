@@ -5378,18 +5378,26 @@ begin
     Attributes := FileGetAttr(MarriageFile);
     AssertTrue(Attributes >= 0);
     AssertEquals(0, FileSetAttr(MarriageFile, Attributes or SysUtils.faReadOnly));
+    Details.FieldByName('Verbind').AsString := 'Eheschl';
+    Rejected := False;
+    try
+      Main.RelationshipsFrame.DBComboBox1Exit(nil);
+    except
+      on E: EDataModuleWriteUnavailable do Rejected := True;
+    end;
+    AssertTrue('Normalization write failure must be reported.', Rejected);
+    AssertEquals('The edit must remain available.', Ord(dsEdit), Ord(Details.State));
+    AssertEquals('München', Details.FieldByName('Hort').AsUTF8String);
+    AssertTrue('A failed post must offer a way to discard the edit.',
+      TButton(Main.RelationshipsFrame.FindComponent(
+        'DiscardRelationshipChangesButton')).Visible);
     Rejected := False;
     try
       Main.RelationshipsFrame.TabSheet4Exit(nil);
     except
       on E: EDataModuleWriteUnavailable do Rejected := True;
     end;
-    AssertTrue('Write failure must be reported.', Rejected);
-    AssertEquals('The edit must remain available.', Ord(dsEdit), Ord(Details.State));
-    AssertEquals('München', Details.FieldByName('Hort').AsUTF8String);
-    AssertTrue('A failed post must offer a way to discard the edit.',
-      TButton(Main.RelationshipsFrame.FindComponent(
-        'DiscardRelationshipChangesButton')).Visible);
+    AssertTrue('Tab exit must report the failed retry.', Rejected);
     AssertEquals(0, FileSetAttr(MarriageFile, Attributes));
     {$ENDIF}
     Main.RelationshipsFrame.TabSheet4Exit(nil);
