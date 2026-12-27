@@ -288,6 +288,7 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
       Top = 329
       Width = 32
       DataField = 'Hmonat'
+      TextHint = 'MM'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
       Font.Color = clWindowText
@@ -303,6 +304,7 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
       Top = 329
       Width = 61
       DataField = 'Hjahr'
+      TextHint = 'JJJJ'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
       Font.Color = clWindowText
@@ -319,6 +321,7 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
       Top = 369
       Width = 679
       DataField = 'Trauz'
+      TextHint = 'Trauzeugen eingeben'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
       Font.Color = clWindowText
@@ -359,6 +362,7 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
       Top = 464
       Width = 32
       DataField = 'Samonat'
+      TextHint = 'MM'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
       Font.Color = clWindowText
@@ -374,6 +378,7 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
       Top = 464
       Width = 61
       DataField = 'Sajahr'
+      TextHint = 'JJJJ'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
       Font.Color = clWindowText
@@ -390,6 +395,7 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
       Top = 504
       Width = 679
       DataField = 'Satrauz'
+      TextHint = 'Trauzeugen eingeben'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
       Font.Color = clWindowText
@@ -453,6 +459,7 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
       Top = 596
       Width = 32
       DataField = 'Schmonat'
+      TextHint = 'MM'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
       Font.Color = clWindowText
@@ -468,6 +475,7 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
       Top = 596
       Width = 61
       DataField = 'Schjahr'
+      TextHint = 'JJJJ'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
       Font.Color = clWindowText

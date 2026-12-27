@@ -134,6 +134,14 @@ begin
       'Schmonat', mainForm.RelationshipsFrame.DBEdit62.DataField);
     AssertEquals('The separation year should retain its field binding.',
       'Schjahr', mainForm.RelationshipsFrame.DBEdit63.DataField);
+    AssertEquals('MM', mainForm.RelationshipsFrame.DBEdit36.TextHint);
+    AssertEquals('MM', mainForm.RelationshipsFrame.DBEdit41.TextHint);
+    AssertEquals('MM', mainForm.RelationshipsFrame.DBEdit62.TextHint);
+    AssertEquals('JJJJ', mainForm.RelationshipsFrame.DBEdit37.TextHint);
+    AssertEquals('JJJJ', mainForm.RelationshipsFrame.DBEdit45.TextHint);
+    AssertEquals('JJJJ', mainForm.RelationshipsFrame.DBEdit63.TextHint);
+    AssertEquals('Trauzeugen eingeben', mainForm.RelationshipsFrame.DBEdit38.TextHint);
+    AssertEquals('Trauzeugen eingeben', mainForm.RelationshipsFrame.DBEdit46.TextHint);
     AssertTrue('The spouse-grid click event should belong to the frame.',
       mainForm.RelationshipsFrame.StringGrid3.OnClick =
         @mainForm.RelationshipsFrame.StringGrid3Click);
