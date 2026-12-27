@@ -1,0 +1,73 @@
+object AHW52SourceListForm: TAHW52SourceListForm
+  Left = 192
+  Height = 566
+  Top = 114
+  Width = 555
+  BorderIcons = [biSystemMenu]
+  BorderStyle = bsSingle
+  Caption = 'Quellen-Verwaltung'
+  ClientHeight = 566
+  ClientWidth = 555
+  Position = poScreenCenter
+  object shpTrennlinie: TShape
+    Left = 0
+    Top = 512
+    Width = 555
+    Height = 1
+  end
+  object sbtFertig: TSpeedButton
+    Left = 440
+    Top = 528
+    Width = 73
+    Height = 25
+    Caption = 'Fertig'
+    OnClick = sbtFertigClick
+  end
+  object btnSuchen: TButton
+    Left = 40
+    Top = 528
+    Width = 75
+    Height = 25
+    Caption = 'Suchen'
+    Enabled = False
+    TabOrder = 0
+  end
+  object chkGenau: TCheckBox
+    Left = 131
+    Top = 532
+    Width = 62
+    Height = 17
+    Caption = 'genau'
+    Enabled = False
+    TabOrder = 1
+  end
+  object lstQuellen: TListBox
+    Left = 40
+    Top = 22
+    Width = 473
+    Height = 473
+    Hint = 'Quellenbearbeitung ist noch nicht verfügbar.'
+    ParentShowHint = False
+    ShowHint = True
+    Sorted = True
+    TabOrder = 2
+    OnClick = lstQuellenClick
+  end
+  object btnSpeichern: TButton
+    Left = 265
+    Top = 529
+    Width = 75
+    Height = 25
+    Caption = 'Speichern'
+    Enabled = False
+    TabOrder = 3
+  end
+  object lblStatus: TLabel
+    Left = 40
+    Top = 498
+    Width = 473
+    Height = 14
+    AutoSize = False
+    Caption = 'Keine Quellenliste verfügbar.'
+  end
+end

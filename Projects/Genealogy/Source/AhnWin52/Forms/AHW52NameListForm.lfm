@@ -1,0 +1,76 @@
+object AHW52NameListForm: TAHW52NameListForm
+  Left = 209
+  Height = 501
+  Top = 114
+  Width = 395
+  BorderIcons = [biSystemMenu]
+  BorderStyle = bsSingle
+  Caption = 'Namens-Verwaltung'
+  ClientHeight = 501
+  ClientWidth = 395
+  Position = poScreenCenter
+  object shpTrennlinie: TShape
+    Left = 0
+    Top = 441
+    Width = 394
+    Height = 1
+  end
+  object lstNamen: TListBox
+    Left = 24
+    Top = 24
+    Width = 345
+    Height = 401
+    Hint = 'Namensbearbeitung ist noch nicht verfügbar.'
+    ParentShowHint = False
+    ShowHint = True
+    Sorted = True
+    TabOrder = 0
+    OnClick = lstNamenClick
+    OnDblClick = lstNamenDblClick
+    OnKeyPress = lstNamenKeyPress
+  end
+  object bbtFertig: TBitBtn
+    Left = 296
+    Top = 460
+    Width = 75
+    Height = 25
+    Caption = 'Fertig'
+    TabOrder = 1
+    OnClick = bbtFertigClick
+  end
+  object btnSuchen: TButton
+    Left = 24
+    Top = 460
+    Width = 75
+    Height = 25
+    Caption = 'Suchen'
+    Enabled = False
+    TabOrder = 2
+  end
+  object chkGenau: TCheckBox
+    Left = 112
+    Top = 464
+    Width = 65
+    Height = 17
+    Caption = 'genau'
+    Enabled = False
+    TabOrder = 3
+  end
+  object btnSpeichern: TButton
+    Left = 193
+    Top = 460
+    Width = 75
+    Height = 25
+    Caption = 'Speichern'
+    Enabled = False
+    TabOrder = 4
+  end
+  object lblStatus: TLabel
+    Left = 24
+    Top = 427
+    Width = 345
+    Height = 14
+    AutoSize = False
+    Caption = 'Keine Namensliste verfügbar.'
+  end
+end

@@ -1,0 +1,78 @@
+object AHW52FokoEditorForm: TAHW52FokoEditorForm
+  Left = 192
+  Top = 114
+  Width = 681
+  Height = 566
+  BorderIcons = [biSystemMenu, biMinimize]
+  BorderStyle = bsSingle
+  Caption = 'FOKO-Datei editieren (nur Lesen)'
+  ClientWidth = 681
+  ClientHeight = 566
+  Position = poScreenCenter
+  object lblStatus: TLabel
+    Left = 18
+    Top = 19
+    Width = 440
+    Height = 20
+    Caption = 'FOKO-Datei noch nicht geladen.'
+  end
+  object sbtFertig: TBitBtn
+    Left = 584
+    Top = 16
+    Width = 74
+    Height = 25
+    Caption = 'Schließen'
+    TabOrder = 0
+    OnClick = sbtSchliessenClick
+  end
+  object dbgFoko: TDBGrid
+    Left = 1
+    Top = 56
+    Width = 679
+    Height = 505
+    Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgTabs, dgConfirmDelete, dgCancelOnExit]
+    ReadOnly = True
+    TabOrder = 1
+    Columns = <
+      item
+        FieldName = 'NAME'
+        Width = 180
+        Visible = True
+      end
+      item
+        FieldName = 'BEKENN'
+        Width = 55
+        Visible = True
+      end
+      item
+        FieldName = 'STAAT'
+        Width = 50
+        Visible = True
+      end
+      item
+        FieldName = 'PLZ_KZ'
+        Width = 65
+        Visible = True
+      end
+      item
+        FieldName = 'ORT'
+        Width = 150
+        Visible = True
+      end
+      item
+        FieldName = 'TER'
+        Width = 50
+        Visible = True
+      end
+      item
+        FieldName = 'VON'
+        Width = 45
+        Visible = True
+      end
+      item
+        FieldName = 'BIS'
+        Width = 45
+        Visible = True
+      end>
+  end
+end
