@@ -20,11 +20,11 @@ type
 implementation
 
 uses
-  Classes, Controls, Forms, StdCtrls, OrtsfamilienbuchOptionsForm;
+  Classes, Controls, Forms, StdCtrls, AHNOFBParameter;
 
-function CreatePresetForm: TOrtsfamilienbuchOptionsForm;
+function CreatePresetForm: TForm24;
 begin
-  Result := TOrtsfamilienbuchOptionsForm.CreateNew(nil);
+  Result := TForm24.CreateNew(nil);
   Result.CheckBox1 := TCheckBox.Create(Result);
   Result.CheckBox2 := TCheckBox.Create(Result);
   Result.CheckBox3 := TCheckBox.Create(Result);
@@ -43,7 +43,7 @@ begin
 end;
 
 procedure AssertPresetValues(TestCase: TTestCase;
-  Form: TOrtsfamilienbuchOptionsForm; Expected: Boolean);
+  Form: TForm24; Expected: Boolean);
 begin
   TestCase.AssertEquals(Expected, Form.CheckBox1.Checked);
   TestCase.AssertEquals(Expected, Form.CheckBox2.Checked);
@@ -61,7 +61,7 @@ end;
 procedure TTestAHW52Unit24RadioPresets.
   TestRadioButton4ChecksAllElevenPresetCheckboxes;
 var
-  Form: TOrtsfamilienbuchOptionsForm;
+  Form: TForm24;
 begin
   Form := CreatePresetForm;
   try
@@ -75,7 +75,7 @@ end;
 procedure TTestAHW52Unit24RadioPresets.
   TestRadioButton5UnchecksAllElevenPresetCheckboxes;
 var
-  Form: TOrtsfamilienbuchOptionsForm;
+  Form: TForm24;
 begin
   Form := CreatePresetForm;
   try
@@ -101,7 +101,7 @@ end;
 procedure TTestAHW52Unit24RadioPresets.
   TestPresetsLeaveOtherCheckboxesUnchanged;
 var
-  Form: TOrtsfamilienbuchOptionsForm;
+  Form: TForm24;
 begin
   Form := CreatePresetForm;
   try
@@ -137,7 +137,7 @@ end;
 procedure TTestAHW52Unit24RadioPresets.
   TestCheckBox17ClickClearsCheckBox18OnlyWhenUnchecked;
 var
-  Form: TOrtsfamilienbuchOptionsForm;
+  Form: TForm24;
 begin
   Form := CreatePresetForm;
   try
@@ -166,7 +166,7 @@ end;
 procedure TTestAHW52Unit24RadioPresets.
   TestCheckBox18ClickClearsCheckBox18OnlyWhenCheckBox17IsUnchecked;
 var
-  Form: TOrtsfamilienbuchOptionsForm;
+  Form: TForm24;
 begin
   Form := CreatePresetForm;
   try

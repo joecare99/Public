@@ -18,7 +18,7 @@ type
 implementation
 
 uses
-  SysUtils, Classes, Interfaces, Forms, PersonEntryChoiceForm;
+  SysUtils, Classes, Interfaces, Forms, AHNKindEinfuegen;
 
 type
   TCloseQueryRecorder = class
@@ -30,7 +30,7 @@ type
   end;
 
 var
-  choiceForm: TPersonEntryChoiceForm;
+  choiceForm: TForm4;
   closeQueryRecorder: TCloseQueryRecorder;
 
 procedure AssertModalResult(const Description: string; Expected, Actual: Integer);
@@ -72,7 +72,7 @@ begin
   Application.Initialize;
     closeQueryRecorder := TCloseQueryRecorder.Create;
     try
-      choiceForm := TPersonEntryChoiceForm.Create(nil);
+      choiceForm := TForm4.Create(nil);
       try
         AssertEventBound('Create-new option',
           choiceForm.CreateNewRadioButton.OnClick);
@@ -128,10 +128,10 @@ end;
 
 procedure TTestAHW52PersonEntryChoice.TestUnboundCounterIncrement;
 var
-  choiceForm: TPersonEntryChoiceForm;
+  choiceForm: TForm4;
 begin
   Application.Initialize;
-  choiceForm := TPersonEntryChoiceForm.CreateNew(nil);
+  choiceForm := TForm4.CreateNew(nil);
   try
     GlobalVar_0253587C := 41;
 
@@ -146,10 +146,10 @@ end;
 
 procedure TTestAHW52PersonEntryChoice.TestUnboundCounterDecrement;
 var
-  choiceForm: TPersonEntryChoiceForm;
+  choiceForm: TForm4;
 begin
   Application.Initialize;
-  choiceForm := TPersonEntryChoiceForm.CreateNew(nil);
+  choiceForm := TForm4.CreateNew(nil);
   try
     GlobalVar_0253587C := 41;
 

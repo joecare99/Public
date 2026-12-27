@@ -5,7 +5,7 @@ unit tst_AHW52_FokoDbfReportDataSetTests;
 interface
 
 uses
-  fpcunit, testregistry, Classes, SysUtils, DB, GenealogyDataModule;
+  fpcunit, testregistry, Classes, SysUtils, DB, AHNDatenmodul;
 
 type
   TTestAHW52FokoDbfReportDataSet = class(TTestCase)
@@ -199,7 +199,7 @@ begin
       Stream.Free;
     end;
 
-    DataSet := TGenealogyDataModule.OpenFokoReportData(FileName);
+    DataSet := TDataModule2.OpenFokoReportData(FileName);
     AssertTrue('The report snapshot should be active.', DataSet.Active);
     AssertEquals('Table20', DataSet.Name);
     AssertFalse('The report snapshot must not be editable.', DataSet.CanModify);
@@ -269,7 +269,7 @@ begin
   try
     WriteSyntheticDbf(FileName, 0, 0);
     try
-      DataSet := TGenealogyDataModule.OpenFokoReportData(FileName);
+      DataSet := TDataModule2.OpenFokoReportData(FileName);
       Fail('A DBF without the expected CP437 language ID must be rejected.');
     except
       on E: EFokoDbfDataSetError do
@@ -294,7 +294,7 @@ begin
   try
     WriteSyntheticDbf(FileName, $0F, 0, 13);
     try
-      DataSet := TGenealogyDataModule.OpenFokoReportData(FileName);
+      DataSet := TDataModule2.OpenFokoReportData(FileName);
     except
       on E: EFokoDbfDataSetError do
         Rejected := Pos('expected 14', E.Message) > 0;
@@ -316,7 +316,7 @@ begin
   DataSet := nil;
   try
     WriteSyntheticDbf(FileName, $0F, 0);
-    DataSet := TGenealogyDataModule.OpenFokoReportData(FileName);
+    DataSet := TDataModule2.OpenFokoReportData(FileName);
     AssertTrue(DataSet.Active);
     AssertEquals(0, DataSet.RecordCount);
     AssertFalse(DataSet.CanModify);
@@ -336,7 +336,7 @@ begin
     'AhnWin52-missing-foko.dbf';
   Raised := False;
   try
-    TGenealogyDataModule.OpenFokoReportData(FileName);
+    TDataModule2.OpenFokoReportData(FileName);
   except
     on E: EFokoDbfDataSetError do
       Raised := Pos('FOKO DBF file not found', E.Message) > 0;

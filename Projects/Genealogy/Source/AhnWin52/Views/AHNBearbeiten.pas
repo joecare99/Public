@@ -29,112 +29,98 @@ type
 
   TBearbeitenFrame = class(TFrame)
   published
-    Shape3: TShape;
-    Label1: TLabel;
-    Label2: TLabel;
-    Label5: TLabel;
-    Label6: TLabel;
-    Label7: TLabel;
-    Shape2: TShape;
-    Label8: TLabel;
-    Label11: TLabel;
-    Label12: TLabel;
-    Label13: TLabel;
-    Label15: TLabel;
-    Label16: TLabel;
-    Label17: TLabel;
-    Label18: TLabel;
-    Label19: TLabel;
-    Label20: TLabel;
-    Label22: TLabel;
-    Label23: TLabel;
-    Label24: TLabel;
-    Label25: TLabel;
-    Label28: TLabel;
-    Image1: TImage;
-    Label3: TLabel;
-    Label10: TLabel;
-    Label4: TLabel;
-    Label79: TLabel;
-    DBText1: TDBText;
-    Label80: TLabel;
-    Label81: TLabel;
-    Edit7: TEdit;
-    Memo1: TMemo;
-    DBNavigator1: TDBNavigator;
-    DBEdit2: TTextHintDBEdit;
-    DBEdit3: TTextHintDBEdit;
-    StringGrid1: TStringGrid;
-    StringGrid2: TStringGrid;
-    DBEdit5: TTextHintDBEdit;
-    DBEdit6: TTextHintDBEdit;
-    Edit1: TEdit;
+    shpWert3: TShape;
+    lblName: TLabel;
+    lblVornamen: TLabel;
+    lblNr: TLabel;
+    lblWert6: TLabel;
+    lblWert7: TLabel;
+    shpWert2: TShape;
+    lblID: TLabel;
+    lblVater: TLabel;
+    lblMutter: TLabel;
+    lblGeb: TLabel;
+    lblGet: TLabel;
+    lblGest: TLabel;
+    lblBest: TLabel;
+    lblWert18: TLabel;
+    lblWert19: TLabel;
+    lblWert20: TLabel;
+    lblWochentagGeburt: TLabel;
+    lblWochentagTaufe: TLabel;
+    lblWochentagTod: TLabel;
+    lblWochentagBeerdigung: TLabel;
+    lblBekenntnis: TLabel;
+    imgPersonenbild: TImage;
+    lblBeruf: TLabel;
+    lblProperty: TLabel;
+    lblGeschlecht: TLabel;
+    lblWert79: TLabel;
+    dbtNummer: TDBText;
+    lblAdoptv: TLabel;
+    lblWert81: TLabel;
+    edtAdoptivVater: TEdit;
+    memKommentar: TMemo;
+    dbnPersonen: TDBNavigator;
+    dbeVornamen: TTextHintDBEdit;
+    dbeBeruf: TTextHintDBEdit;
+    grdVerbindungen: TStringGrid;
+    grdKinder: TStringGrid;
+    dbeIDNR: TTextHintDBEdit;
+    dbeHausname: TTextHintDBEdit;
+    edtName: TEdit;
     dbeGeschlecht: TGeschlechtComboBox;
     dbeGebtag: TDatumTagComboBox;
-    DBEdit9: TTextHintDBEdit;
-    DBEdit10: TTextHintDBEdit;
+    dbeGebmonat: TTextHintDBEdit;
+    dbeGebjahr: TTextHintDBEdit;
     dbeTauftag: TDatumTagComboBox;
-    DBEdit13: TTextHintDBEdit;
-    DBEdit14: TTextHintDBEdit;
+    dbeTaufmonat: TTextHintDBEdit;
+    dbeTaufjahr: TTextHintDBEdit;
     dbeSttag: TDatumTagComboBox;
-    DBEdit17: TTextHintDBEdit;
-    DBEdit18: TTextHintDBEdit;
+    dbeStmonat: TTextHintDBEdit;
+    dbeStjahr: TTextHintDBEdit;
     dbeBegtag: TDatumTagComboBox;
-    DBEdit21: TTextHintDBEdit;
-    DBEdit22: TTextHintDBEdit;
-    DBEdit4: TTextHintDBEdit;
-    DBCheckBox1: TDBCheckBox;
-    UpDown1: TUpDown;
-    DBEdit69: TDBEdit;
+    dbeBegmonat: TTextHintDBEdit;
+    dbeBegjahr: TTextHintDBEdit;
+    dbeAlter: TTextHintDBEdit;
+    dbcLebt: TDBCheckBox;
+    updWert1: TUpDown;
+    dbeNummer: TDBEdit;
     dbcReligion: TReligionComboBox;
-    DBGrid3: TDBGrid;
+    dbgPersonen: TDBGrid;
     dbcKistat: TAdoptionComboBox;
-    ComboBox4: TComboBox;
-    ComboBox6: TTextHintDBComboBox;
-    ComboBox7: TTextHintDBComboBox;
-    ComboBox8: TTextHintDBComboBox;
-    ComboBox9: TTextHintDBComboBox;
-    Edit11: TEdit;
-    StringGrid5: TStringGrid;
-    Edit2: TEdit;
-    procedure DBNavigator1BeforeAction(Sender: TObject; Button: TDBNavButtonType);
-    procedure DBNavigator1Click(Sender: TObject; Button: TDBNavButtonType);
-    procedure DBEdit2Exit(Sender: TObject);
-    procedure DBEdit3Exit(Sender: TObject);
-    procedure StringGrid1DblClick(Sender: TObject);
-    procedure StringGrid2DblClick(Sender: TObject);
-    procedure DBEdit5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
-    procedure DBEdit6Exit(Sender: TObject);
-    procedure Edit1DblClick(Sender: TObject);
-    procedure DBEdit7Exit(Sender: TObject);
-    procedure DBEdit8Change(Sender: TObject);
-    procedure DBEdit8Exit(Sender: TObject);
-    procedure DBEdit9Change(Sender: TObject);
-    procedure DBEdit9Exit(Sender: TObject);
-    procedure DBEdit10Change(Sender: TObject);
-    procedure DBEdit10Exit(Sender: TObject);
-    procedure DBEdit12Exit(Sender: TObject);
-    procedure DBEdit13Exit(Sender: TObject);
-    procedure DBEdit14Exit(Sender: TObject);
-    procedure DBEdit16Exit(Sender: TObject);
-    procedure DBEdit17Exit(Sender: TObject);
-    procedure DBEdit18Exit(Sender: TObject);
-    procedure DBEdit20Exit(Sender: TObject);
-    procedure DBEdit21Exit(Sender: TObject);
-    procedure DBEdit22Exit(Sender: TObject);
-    procedure DBCheckBox1Exit(Sender: TObject);
-    procedure UpDown1Click(Sender: TObject; Button: TUDBtnType);
-    procedure DBEdit69Change(Sender: TObject);
-    procedure DBGrid3DblClick(Sender: TObject);
-    procedure DBGrid3Exit(Sender: TObject);
-    procedure DBGrid3KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure DBComboBox3Change(Sender: TObject);
-    procedure DBComboBox3Exit(Sender: TObject);
-    procedure ComboBox4DblClick(Sender: TObject);
-    procedure ComboBox4Exit(Sender: TObject);
-    procedure StringGrid5DblClick(Sender: TObject);
-    procedure StringGrid5KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure StringGrid5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    cmbWert4: TComboBox;
+    cmbWert6: TTextHintDBComboBox;
+    cmbWert7: TTextHintDBComboBox;
+    cmbWert8: TTextHintDBComboBox;
+    cmbWert9: TTextHintDBComboBox;
+    edtAdoptivMutter: TEdit;
+    grdListe: TStringGrid;
+    edtVorname: TEdit;
+    procedure dbnPersonenBeforeAction(Sender: TObject; Button: TDBNavButtonType);
+    procedure dbnPersonenClick(Sender: TObject; Button: TDBNavButtonType);
+    procedure VornamenVerlassen(Sender: TObject);
+    procedure BerufVerlassen(Sender: TObject);
+    procedure VerbindungenDoppelklick(Sender: TObject);
+    procedure KinderDoppelklick(Sender: TObject);
+    procedure dbeIDNRMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure HofnameVerlassen(Sender: TObject);
+    procedure ElternDoppelklick(Sender: TObject);
+    procedure GeschlechtVerlassen(Sender: TObject);
+    procedure DatumVerlassen(Sender: TObject);
+    procedure LebensstatusVerlassen(Sender: TObject);
+    procedure updWert1Click(Sender: TObject; Button: TUDBtnType);
+    procedure NummerAenderung(Sender: TObject);
+    procedure dbgPersonenDblClick(Sender: TObject);
+    procedure dbgPersonenExit(Sender: TObject);
+    procedure dbgPersonenKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure AdoptionsartGeaendert(Sender: TObject);
+    procedure AdoptionsartVerlassen(Sender: TObject);
+    procedure cmbWert4DblClick(Sender: TObject);
+    procedure NameOderOrtVerlassen(Sender: TObject);
+    procedure ListenDoppelklick(Sender: TObject);
+    procedure ListenTastendruck(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure ListenMausTasteDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure TabSheet2Enter(Sender: TObject);
     procedure TabSheet2Exit(Sender: TObject);
     procedure TabSheet2Show(Sender: TObject);
@@ -165,8 +151,8 @@ type
     procedure OpenJumpTarget(ANumber: LongInt);
     procedure OpenParentJump(AIndex: Integer);
     procedure OpenPartnershipJump(ARow: Integer);
-    procedure EditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure StringGrid1KeyDown(Sender: TObject; var Key: Word;
+    procedure ElternKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure grdVerbindungenKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState);
     procedure UpdateReadOnlyPersonImage;
     procedure ClearReadOnlyPersonImage;
@@ -184,7 +170,7 @@ type
     procedure LayoutReadOnlyChildren;
     procedure AktualisiereSpaltenbreiten;
     procedure ReadOnlyChildrenResize(Sender: TObject);
-    procedure ListenCloseClick(Sender: TObject);
+    procedure ListenSchliessenClick(Sender: TObject);
     procedure SelectRelativeRow(ARow: Integer);
     procedure ClearRelativesList;
     procedure SelectChild(AGrid: TStringGrid; ARow: Integer);
@@ -437,10 +423,10 @@ var
 begin
   FChildrenRows := nil;
   FChildrenClickRow := -1;
-  for Row := 1 to StringGrid2.RowCount - 1 do
-    for Col := 0 to StringGrid2.ColCount - 1 do
-      StringGrid2.Cells[Col, Row] := '';
-  StringGrid2.RowCount := 2;
+  for Row := 1 to grdKinder.RowCount - 1 do
+    for Col := 0 to grdKinder.ColCount - 1 do
+      grdKinder.Cells[Col, Row] := '';
+  grdKinder.RowCount := 2;
 end;
 
 procedure TBearbeitenFrame.SetupReadOnlyVisuals;
@@ -486,7 +472,7 @@ var
       C.ReadOnly := True;
       C.TabStop := False;
       C.TextHint := AHint;
-      C.Height := DBEdit3.Height;
+      C.Height := dbeBeruf.Height;
     end;
   end;
 
@@ -498,8 +484,8 @@ var
     AGrid.RowCount := 1;
     AGrid.Options := [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine,
       goRowSelect];
-    AGrid.Font.Assign(DBEdit3.Font);
-    AGrid.TitleFont.Assign(DBEdit3.Font);
+    AGrid.Font.Assign(dbeBeruf.Font);
+    AGrid.TitleFont.Assign(dbeBeruf.Font);
     AGrid.Color := clWindow;
     AGrid.ScrollBars := ssVertical;
     AGrid.PopupMenu := nil;
@@ -517,174 +503,174 @@ begin
     Controls[I].Enabled := False;
   end;
 
-  ShowControl(Shape2);
-  ShowControl(Shape3);
-  ShowControl(Label1);
-  ShowControl(Label2);
-  ShowControl(Label3);
-  ShowControl(Label4);
-  ShowControl(Label5);
-  ShowControl(Label6);
-  ShowControl(Label8);
-  ShowControl(Label10);
-  ShowControl(Label11);
-  ShowControl(Label12);
-  ShowControl(Label13);
-  ShowControl(Label15);
-  ShowControl(Label16);
-  ShowControl(Label17);
-  ShowControl(Label28);
-  ShowControl(Label80);
-  Label10.Caption := 'Besitz /'#13#10'Hofname:';
-  ShowControl(Edit1);
-  Edit1.ReadOnly := True;
-  Edit1.TabStop := True;
-  Edit1.OnDblClick := @Edit1DblClick;
-  Edit1.OnKeyDown := @EditKeyDown;
-  ShowControl(Edit2);
-  Edit2.ReadOnly := True;
-  Edit2.TabStop := True;
-  Edit2.OnDblClick := @Edit1DblClick;
-  Edit2.OnKeyDown := @EditKeyDown;
-  ShowControl(Image1);
-  Image1.Stretch := True;
-  Image1.Picture.Graphic := nil;
-  UpDown1.Visible := False;
-  UpDown1.Min := 0;
-  UpDown1.Max := 100;
-  UpDown1.Position := 0;
-  UpDown1.OnClick := @UpDown1Click;
+  ShowControl(shpWert2);
+  ShowControl(shpWert3);
+  ShowControl(lblName);
+  ShowControl(lblVornamen);
+  ShowControl(lblBeruf);
+  ShowControl(lblGeschlecht);
+  ShowControl(lblNr);
+  ShowControl(lblWert6);
+  ShowControl(lblID);
+  ShowControl(lblProperty);
+  ShowControl(lblVater);
+  ShowControl(lblMutter);
+  ShowControl(lblGeb);
+  ShowControl(lblGet);
+  ShowControl(lblGest);
+  ShowControl(lblBest);
+  ShowControl(lblBekenntnis);
+  ShowControl(lblAdoptv);
+  lblProperty.Caption := 'Besitz /'#13#10'Hofname:';
+  ShowControl(edtName);
+  edtName.ReadOnly := True;
+  edtName.TabStop := True;
+  edtName.OnDblClick := @ElternDoppelklick;
+  edtName.OnKeyDown := @ElternKeyDown;
+  ShowControl(edtVorname);
+  edtVorname.ReadOnly := True;
+  edtVorname.TabStop := True;
+  edtVorname.OnDblClick := @ElternDoppelklick;
+  edtVorname.OnKeyDown := @ElternKeyDown;
+  ShowControl(imgPersonenbild);
+  imgPersonenbild.Stretch := True;
+  imgPersonenbild.Picture.Graphic := nil;
+  updWert1.Visible := False;
+  updWert1.Min := 0;
+  updWert1.Max := 100;
+  updWert1.Position := 0;
+  updWert1.OnClick := @updWert1Click;
   FEditImages := nil;
   FImageIndex := -1;
   FImageLoaded := False;
   FImagePersonNumber := 0;
-  ShowControl(DBText1);
-  ShowControl(DBNavigator1);
-  DBNavigator1.Options := [];
-  DBNavigator1.VisibleButtons := [nbFirst, nbPrior, nbNext, nbLast];
-  DBNavigator1.DataSource := nil;
+  ShowControl(dbtNummer);
+  ShowControl(dbnPersonen);
+  dbnPersonen.Options := [];
+  dbnPersonen.VisibleButtons := [nbFirst, nbPrior, nbNext, nbLast];
+  dbnPersonen.DataSource := nil;
 
-  ShowEdit(DBEdit2);
-  ShowEdit(DBEdit3);
-  ShowEdit(DBEdit4);
-  ShowEdit(DBEdit5);
-  ShowEdit(DBEdit6);
+  ShowEdit(dbeVornamen);
+  ShowEdit(dbeBeruf);
+  ShowEdit(dbeAlter);
+  ShowEdit(dbeIDNR);
+  ShowEdit(dbeHausname);
   ShowCodeCombo(dbeGeschlecht);
   ShowCodeCombo(dbeGebtag);
-  ShowEdit(DBEdit9);
-  ShowEdit(DBEdit10);
+  ShowEdit(dbeGebmonat);
+  ShowEdit(dbeGebjahr);
   ShowCodeCombo(dbeTauftag);
-  ShowEdit(DBEdit13);
-  ShowEdit(DBEdit14);
+  ShowEdit(dbeTaufmonat);
+  ShowEdit(dbeTaufjahr);
   ShowCodeCombo(dbeSttag);
-  ShowEdit(DBEdit17);
-  ShowEdit(DBEdit18);
+  ShowEdit(dbeStmonat);
+  ShowEdit(dbeStjahr);
   ShowCodeCombo(dbeBegtag);
-  ShowEdit(DBEdit21);
-  ShowEdit(DBEdit22);
+  ShowEdit(dbeBegmonat);
+  ShowEdit(dbeBegjahr);
 
   ShowCodeCombo(dbcReligion);
   dbcReligion.TextHint := '';
   ShowCodeCombo(dbcKistat);
-  ShowControl(DBCheckBox1);
-  DBCheckBox1.ReadOnly := True;
-  DBCheckBox1.TabStop := False;
+  ShowControl(dbcLebt);
+  dbcLebt.ReadOnly := True;
+  dbcLebt.TabStop := False;
 
-  ShowCombo(ComboBox6, 'Geburtsort eingeben');
-  ShowCombo(ComboBox7, 'Taufort eingeben');
-  ShowCombo(ComboBox8, 'Sterbeort eingeben');
-  ShowCombo(ComboBox9, 'Bestattungsort eingeben');
+  ShowCombo(cmbWert6, 'Geburtsort eingeben');
+  ShowCombo(cmbWert7, 'Taufort eingeben');
+  ShowCombo(cmbWert8, 'Sterbeort eingeben');
+  ShowCombo(cmbWert9, 'Bestattungsort eingeben');
 
-  ShowControl(StringGrid1);
-  PrepareGrid(StringGrid1, 'Einfügen/entfernen mit rechter Maustaste');
-  StringGrid1.TabStop := True;
-  StringGrid1.OnDblClick := @StringGrid1DblClick;
-  StringGrid1.OnKeyDown := @StringGrid1KeyDown;
+  ShowControl(grdVerbindungen);
+  PrepareGrid(grdVerbindungen, 'Einfügen/entfernen mit rechter Maustaste');
+  grdVerbindungen.TabStop := True;
+  grdVerbindungen.OnDblClick := @VerbindungenDoppelklick;
+  grdVerbindungen.OnKeyDown := @grdVerbindungenKeyDown;
 
   FNameEdit := TTextHintEdit.Create(Self);
   FNameEdit.Name := 'ReadOnlyNameEdit';
   FNameEdit.Parent := Self;
-  FNameEdit.Font.Assign(ComboBox4.Font);
+  FNameEdit.Font.Assign(cmbWert4.Font);
   FNameEdit.TextHint := 'Name eingeben';
   FNameEdit.ReadOnly := True;
   FNameEdit.TabStop := True;
-  FNameEdit.SetBounds(ComboBox4.Left, ComboBox4.Top, ComboBox4.Width,
-    DBEdit2.Height - 4);
+  FNameEdit.SetBounds(cmbWert4.Left, cmbWert4.Top, cmbWert4.Width,
+    dbeVornamen.Height - 4);
   FNameEdit.Visible := True;
 
-  TotalWidth := Shape3.Left + Shape3.Width - 4 - Edit1.Left;
+  TotalWidth := shpWert3.Left + shpWert3.Width - 4 - edtName.Left;
   HalfWidth := (TotalWidth - 4) div 2;
   FParentTotalWidth := TotalWidth;
   FParentHalfWidth := HalfWidth;
-  Edit1.Width := TotalWidth;
-  Edit2.Width := TotalWidth;
+  edtName.Width := TotalWidth;
+  edtVorname.Width := TotalWidth;
   FAdoptFatherEdit := TEdit.Create(Self);
   FAdoptFatherEdit.Name := 'ReadOnlyAdoptFatherEdit';
   FAdoptFatherEdit.Parent := Self;
-  FAdoptFatherEdit.Font.Assign(Edit1.Font);
+  FAdoptFatherEdit.Font.Assign(edtName.Font);
   FAdoptFatherEdit.ReadOnly := True;
   FAdoptFatherEdit.TabStop := True;
   FAdoptFatherEdit.ShowHint := True;
-  FAdoptFatherEdit.SetBounds(Edit1.Left + HalfWidth + 4, Edit1.Top,
-    TotalWidth - HalfWidth - 4, Edit1.Height);
-  FAdoptFatherEdit.OnDblClick := @Edit1DblClick;
-  FAdoptFatherEdit.OnKeyDown := @EditKeyDown;
+  FAdoptFatherEdit.SetBounds(edtName.Left + HalfWidth + 4, edtName.Top,
+    TotalWidth - HalfWidth - 4, edtName.Height);
+  FAdoptFatherEdit.OnDblClick := @ElternDoppelklick;
+  FAdoptFatherEdit.OnKeyDown := @ElternKeyDown;
   FAdoptFatherEdit.Visible := False;
   FAdoptMotherEdit := TEdit.Create(Self);
   FAdoptMotherEdit.Name := 'ReadOnlyAdoptMotherEdit';
   FAdoptMotherEdit.Parent := Self;
-  FAdoptMotherEdit.Font.Assign(Edit2.Font);
+  FAdoptMotherEdit.Font.Assign(edtVorname.Font);
   FAdoptMotherEdit.ReadOnly := True;
   FAdoptMotherEdit.TabStop := True;
   FAdoptMotherEdit.ShowHint := True;
-  FAdoptMotherEdit.SetBounds(Edit2.Left + HalfWidth + 4, Edit2.Top,
-    TotalWidth - HalfWidth - 4, Edit2.Height);
-  FAdoptMotherEdit.OnDblClick := @Edit1DblClick;
-  FAdoptMotherEdit.OnKeyDown := @EditKeyDown;
+  FAdoptMotherEdit.SetBounds(edtVorname.Left + HalfWidth + 4, edtVorname.Top,
+    TotalWidth - HalfWidth - 4, edtVorname.Height);
+  FAdoptMotherEdit.OnDblClick := @ElternDoppelklick;
+  FAdoptMotherEdit.OnKeyDown := @ElternKeyDown;
   FAdoptMotherEdit.Visible := False;
 
   FChildCaption := TLabel.Create(Self);
   FChildCaption.Name := 'ReadOnlyChildCaption';
   FChildCaption.Parent := Self;
-  FChildCaption.Font.Assign(Label7.Font);
+  FChildCaption.Font.Assign(lblWert7.Font);
   FChildCaption.AutoSize := True;
   FChildCaption.Caption := 'Keine Kinder';
-  FChildCaption.SetBounds(Label7.Left, Label7.Top, Label7.Width, Label7.Height);
+  FChildCaption.SetBounds(lblWert7.Left, lblWert7.Top, lblWert7.Width, lblWert7.Height);
   FChildCaption.Visible := True;
 
   FChildGrid := TStringGrid.Create(Self);
   FChildGrid.Name := 'ReadOnlyChildGrid';
   FChildGrid.Parent := Self;
-  FChildGrid.SetBounds(StringGrid2.Left, StringGrid2.Top, StringGrid2.Width,
-    StringGrid2.Height);
+  FChildGrid.SetBounds(grdKinder.Left, grdKinder.Top, grdKinder.Width,
+    grdKinder.Height);
   PrepareGrid(FChildGrid,
     'A = adoptiert; Entfernen von A und Umsortieren ergänzter Zeilen gesperrt');
-  FChildGrid.DefaultRowHeight := DBEdit2.Height - 2;
+  FChildGrid.DefaultRowHeight := dbeVornamen.Height - 2;
   FChildGrid.TabStop := True;
   FChildGrid.OnMouseDown := @ChildMouseDown;
   FChildGrid.OnDblClick := @ChildDblClick;
   FChildGrid.OnKeyDown := @ChildKeyDown;
   FChildGrid.Visible := True;
 
-  StringGrid5.FixedCols := 0;
-  StringGrid5.FixedRows := 0;
-  StringGrid5.ColCount := 4;
-  StringGrid5.RowCount := 1;
-  StringGrid5.Options := [goFixedVertLine, goFixedHorzLine, goVertLine,
+  grdListe.FixedCols := 0;
+  grdListe.FixedRows := 0;
+  grdListe.ColCount := 4;
+  grdListe.RowCount := 1;
+  grdListe.Options := [goFixedVertLine, goFixedHorzLine, goVertLine,
     goHorzLine, goRangeSelect];
-  StringGrid5.PopupMenu := nil;
-  StringGrid5.Visible := False;
+  grdListe.PopupMenu := nil;
+  grdListe.Visible := False;
 
   FListCloseButton := TSpeedButton.Create(Self);
   FListCloseButton.Name := 'CloseRelativesButton';
-  FListCloseButton.Parent := StringGrid5;
+  FListCloseButton.Parent := grdListe;
   FListCloseButton.Caption := 'X';
   FListCloseButton.Hint := 'Liste schließen';
   FListCloseButton.ShowHint := True;
   FListCloseButton.Flat := True;
-  FListCloseButton.SetBounds(StringGrid5.ClientWidth - 24, 0, 24, 22);
+  FListCloseButton.SetBounds(grdListe.ClientWidth - 24, 0, 24, 22);
   FListCloseButton.Anchors := [akTop, akRight];
-  FListCloseButton.OnClick := @ListenCloseClick;
+  FListCloseButton.OnClick := @ListenSchliessenClick;
   FListCloseButton.Visible := True;
 
   FPersonContext := TMemo.Create(Self);
@@ -695,26 +681,26 @@ begin
   FPersonContext.ScrollBars := ssAutoVertical;
   FPersonContext.Visible := False;
 
-  Label6.Caption := 'Keine Verbindung';
-  Label7.Visible := False;
-  Label7.Font.Assign(Screen.MenuFont);
-  Label7.AutoSize := True;
-  StringGrid2.Visible := False;
-  StringGrid2.DefaultRowHeight := DBEdit2.Height - 2;
-  StringGrid2.ColCount := 3;
-  StringGrid2.RowCount := 2;
-  StringGrid2.FixedCols := 0;
-  StringGrid2.FixedRows := 1;
-  StringGrid2.Cells[0, 0] := 'Nr.';
-  StringGrid2.Cells[1, 0] := 'Name';
-  StringGrid2.Cells[2, 0] := 'Elternverweis';
-  StringGrid2.PopupMenu := nil;
-  StringGrid2.ShowHint := False;
-  StringGrid2.TabStop := True;
-  StringGrid2.OnMouseDown := @ChildMouseDown;
-  StringGrid2.OnDblClick := @ChildDblClick;
-  StringGrid2.OnKeyDown := @ChildKeyDown;
-  StringGrid2.Options := StringGrid2.Options - [goEditing, goRowMoving];
+  lblWert6.Caption := 'Keine Verbindung';
+  lblWert7.Visible := False;
+  lblWert7.Font.Assign(Screen.MenuFont);
+  lblWert7.AutoSize := True;
+  grdKinder.Visible := False;
+  grdKinder.DefaultRowHeight := dbeVornamen.Height - 2;
+  grdKinder.ColCount := 3;
+  grdKinder.RowCount := 2;
+  grdKinder.FixedCols := 0;
+  grdKinder.FixedRows := 1;
+  grdKinder.Cells[0, 0] := 'Nr.';
+  grdKinder.Cells[1, 0] := 'Name';
+  grdKinder.Cells[2, 0] := 'Elternverweis';
+  grdKinder.PopupMenu := nil;
+  grdKinder.ShowHint := False;
+  grdKinder.TabStop := True;
+  grdKinder.OnMouseDown := @ChildMouseDown;
+  grdKinder.OnDblClick := @ChildDblClick;
+  grdKinder.OnKeyDown := @ChildKeyDown;
+  grdKinder.Options := grdKinder.Options - [goEditing, goRowMoving];
   OnResize := @ReadOnlyChildrenResize;
   LayoutReadOnlyChildren;
 end;
@@ -747,54 +733,54 @@ procedure TBearbeitenFrame.ConfigureReadOnlyFields(ASource: TDataSource);
 begin
   if not FVisualsReady then Exit;
   ClearReadOnlyPersonImage;
-  DBNavigator1.DataSource := ASource;
-  DBNavigator1.Enabled := ASource <> nil;
+  dbnPersonen.DataSource := ASource;
+  dbnPersonen.Enabled := ASource <> nil;
   if (ASource <> nil) and DataSetHasField(ASource.DataSet, 'Nummer') then
   begin
-    DBText1.DataField := 'Nummer';
-    DBText1.DataSource := ASource;
+    dbtNummer.DataField := 'Nummer';
+    dbtNummer.DataSource := ASource;
   end
   else
   begin
-    DBText1.DataSource := nil;
-    DBText1.Caption := '';
+    dbtNummer.DataSource := nil;
+    dbtNummer.Caption := '';
   end;
 
-  BindReadOnlyDBEdit(DBEdit2, ASource, 'Vornamen');
-  BindReadOnlyDBEdit(DBEdit3, ASource, 'Beruf');
-  BindReadOnlyDBEdit(DBEdit6, ASource, 'Hausname');
+  BindReadOnlyDBEdit(dbeVornamen, ASource, 'Vornamen');
+  BindReadOnlyDBEdit(dbeBeruf, ASource, 'Beruf');
+  BindReadOnlyDBEdit(dbeHausname, ASource, 'Hausname');
   BindReadOnlyDBCombo(dbeGeschlecht, ASource, 'Geschlecht');
   BindReadOnlyDBCombo(dbeGebtag, ASource, 'Gebtag');
-  BindReadOnlyDBEdit(DBEdit9, ASource, 'Gebmonat');
-  BindReadOnlyDBEdit(DBEdit10, ASource, 'Gebjahr');
+  BindReadOnlyDBEdit(dbeGebmonat, ASource, 'Gebmonat');
+  BindReadOnlyDBEdit(dbeGebjahr, ASource, 'Gebjahr');
   BindReadOnlyDBCombo(dbeTauftag, ASource, 'Tauftag');
-  BindReadOnlyDBEdit(DBEdit13, ASource, 'Taufmonat');
-  BindReadOnlyDBEdit(DBEdit14, ASource, 'Taufjahr');
+  BindReadOnlyDBEdit(dbeTaufmonat, ASource, 'Taufmonat');
+  BindReadOnlyDBEdit(dbeTaufjahr, ASource, 'Taufjahr');
   BindReadOnlyDBCombo(dbeSttag, ASource, 'Sttag');
-  BindReadOnlyDBEdit(DBEdit17, ASource, 'Stmonat');
-  BindReadOnlyDBEdit(DBEdit18, ASource, 'Stjahr');
+  BindReadOnlyDBEdit(dbeStmonat, ASource, 'Stmonat');
+  BindReadOnlyDBEdit(dbeStjahr, ASource, 'Stjahr');
   BindReadOnlyDBCombo(dbeBegtag, ASource, 'Begtag');
-  BindReadOnlyDBEdit(DBEdit21, ASource, 'Begmonat');
-  BindReadOnlyDBEdit(DBEdit22, ASource, 'Begjahr');
-  BindReadOnlyDBEdit(DBEdit4, ASource, 'Alter');
-  BindReadOnlyDBEdit(DBEdit5, ASource, 'IDNR');
-  BindReadOnlyDBCombo(ComboBox6, ASource, 'Gebort');
-  BindReadOnlyDBCombo(ComboBox7, ASource, 'Taufort');
-  BindReadOnlyDBCombo(ComboBox8, ASource, 'Stort');
-  BindReadOnlyDBCombo(ComboBox9, ASource, 'Begort');
+  BindReadOnlyDBEdit(dbeBegmonat, ASource, 'Begmonat');
+  BindReadOnlyDBEdit(dbeBegjahr, ASource, 'Begjahr');
+  BindReadOnlyDBEdit(dbeAlter, ASource, 'Alter');
+  BindReadOnlyDBEdit(dbeIDNR, ASource, 'IDNR');
+  BindReadOnlyDBCombo(cmbWert6, ASource, 'Gebort');
+  BindReadOnlyDBCombo(cmbWert7, ASource, 'Taufort');
+  BindReadOnlyDBCombo(cmbWert8, ASource, 'Stort');
+  BindReadOnlyDBCombo(cmbWert9, ASource, 'Begort');
 
   BindReadOnlyDBCombo(dbcReligion, ASource, 'Religion');
   BindReadOnlyDBCombo(dbcKistat, ASource, 'Kistat');
 
   if (ASource <> nil) and DataSetHasField(ASource.DataSet, 'Lebt') then
   begin
-    DBCheckBox1.DataField := 'Lebt';
-    DBCheckBox1.DataSource := ASource;
+    dbcLebt.DataField := 'Lebt';
+    dbcLebt.DataSource := ASource;
   end
   else
   begin
-    DBCheckBox1.DataSource := nil;
-    DBCheckBox1.Checked := False;
+    dbcLebt.DataSource := nil;
+    dbcLebt.Checked := False;
   end;
 end;
 
@@ -808,16 +794,16 @@ begin
     Data := FChildrenLink.DataSet;
   if FNameEdit <> nil then
     FNameEdit.Text := DataSetFieldText(Data, 'Name');
-  if (ComboBox6 <> nil) and (ComboBox6.DataSource = nil) then
-    ComboBox6.Text := DataSetFieldText(Data, 'Gebort');
-  if (ComboBox7 <> nil) and (ComboBox7.DataSource = nil) then
-    ComboBox7.Text := DataSetFieldText(Data, 'Taufort');
-  if (ComboBox8 <> nil) and (ComboBox8.DataSource = nil) then
-    ComboBox8.Text := DataSetFieldText(Data, 'Stort');
-  if (ComboBox9 <> nil) and (ComboBox9.DataSource = nil) then
-    ComboBox9.Text := DataSetFieldText(Data, 'Begort');
-  if (DBCheckBox1 <> nil) and (DBCheckBox1.DataSource = nil) then
-    DBCheckBox1.Checked := SameText(Trim(DataSetFieldText(Data, 'Lebt')), 'j') or
+  if (cmbWert6 <> nil) and (cmbWert6.DataSource = nil) then
+    cmbWert6.Text := DataSetFieldText(Data, 'Gebort');
+  if (cmbWert7 <> nil) and (cmbWert7.DataSource = nil) then
+    cmbWert7.Text := DataSetFieldText(Data, 'Taufort');
+  if (cmbWert8 <> nil) and (cmbWert8.DataSource = nil) then
+    cmbWert8.Text := DataSetFieldText(Data, 'Stort');
+  if (cmbWert9 <> nil) and (cmbWert9.DataSource = nil) then
+    cmbWert9.Text := DataSetFieldText(Data, 'Begort');
+  if (dbcLebt <> nil) and (dbcLebt.DataSource = nil) then
+    dbcLebt.Checked := SameText(Trim(DataSetFieldText(Data, 'Lebt')), 'j') or
       (Trim(DataSetFieldText(Data, 'Lebt')) = '1') or
       SameText(Trim(DataSetFieldText(Data, 'Lebt')), 'true');
   UpdateReadOnlyPersonImage;
@@ -825,10 +811,10 @@ end;
 
 procedure TBearbeitenFrame.ClearReadOnlyPersonImage;
 begin
-  if Image1 <> nil then
-    Image1.Picture.Graphic := nil;
-  if UpDown1 <> nil then
-    UpDown1.Visible := False;
+  if imgPersonenbild <> nil then
+    imgPersonenbild.Picture.Graphic := nil;
+  if updWert1 <> nil then
+    updWert1.Visible := False;
   FEditImages := nil;
   FImageIndex := -1;
   FImageLoaded := False;
@@ -840,7 +826,7 @@ var
   Factor: Extended;
   Stream: TMemoryStream;
 begin
-  if (Image1 = nil) or (AIndex < 0) or (AIndex >= Length(FEditImages)) then
+  if (imgPersonenbild = nil) or (AIndex < 0) or (AIndex >= Length(FEditImages)) then
   begin
     ClearReadOnlyPersonImage;
     Exit;
@@ -857,18 +843,18 @@ begin
       Stream.WriteBuffer(FEditImages[AIndex].Content[0],
         Length(FEditImages[AIndex].Content));
       Stream.Position := 0;
-      Image1.Picture.LoadFromStream(Stream);
-      if Image1.Picture.Graphic is TJPEGImage then
+      imgPersonenbild.Picture.LoadFromStream(Stream);
+      if imgPersonenbild.Picture.Graphic is TJPEGImage then
       begin
-        Factor := Image1.Height / Image1.Picture.Graphic.Height;
-        Image1.Width := Round(Image1.Picture.Graphic.Width * Factor);
+        Factor := imgPersonenbild.Height / imgPersonenbild.Picture.Graphic.Height;
+        imgPersonenbild.Width := Round(imgPersonenbild.Picture.Graphic.Width * Factor);
       end;
       FImageIndex := AIndex;
       FImageLoaded := True;
-      if UpDown1 <> nil then
+      if updWert1 <> nil then
       begin
-        UpDown1.Position := 0;
-        UpDown1.Visible := True;
+        updWert1.Position := 0;
+        updWert1.Visible := True;
       end;
     except
       ClearReadOnlyPersonImage;
@@ -893,7 +879,7 @@ var
   end;
 
 begin
-  if (Image1 = nil) or not FVisualsReady then Exit;
+  if (imgPersonenbild = nil) or not FVisualsReady then Exit;
   Data := nil;
   if (FChildrenLink <> nil) and FChildrenLink.Active then
     Data := FChildrenLink.DataSet;
@@ -934,8 +920,8 @@ begin
   begin
     FImageLoaded := False;
     FImageIndex := -1;
-    Image1.Picture.Graphic := nil;
-    if UpDown1 <> nil then UpDown1.Visible := False;
+    imgPersonenbild.Picture.Graphic := nil;
+    if updWert1 <> nil then updWert1.Visible := False;
     Exit;
   end;
   InitialIndex := 0;
@@ -955,23 +941,23 @@ var
 
   procedure SetBiologicalWidths;
   begin
-    if Edit1 <> nil then Edit1.Width := FParentTotalWidth;
-    if Edit2 <> nil then Edit2.Width := FParentTotalWidth;
+    if edtName <> nil then edtName.Width := FParentTotalWidth;
+    if edtVorname <> nil then edtVorname.Width := FParentTotalWidth;
     if (FAdoptFatherEdit <> nil) and FAdoptFatherEdit.Visible and
-       (Edit1 <> nil) then
-      Edit1.Width := FAdoptFatherEdit.Left - Edit1.Left - 4;
+       (edtName <> nil) then
+      edtName.Width := FAdoptFatherEdit.Left - edtName.Left - 4;
     if (FAdoptMotherEdit <> nil) and FAdoptMotherEdit.Visible and
-       (Edit2 <> nil) then
-      Edit2.Width := FAdoptMotherEdit.Left - Edit2.Left - 4;
-    if (Edit1 <> nil) and (Edit1.Width < 60) then Edit1.Width := 60;
-    if (Edit2 <> nil) and (Edit2.Width < 60) then Edit2.Width := 60;
+       (edtVorname <> nil) then
+      edtVorname.Width := FAdoptMotherEdit.Left - edtVorname.Left - 4;
+    if (edtName <> nil) and (edtName.Width < 60) then edtName.Width := 60;
+    if (edtVorname <> nil) and (edtVorname.Width < 60) then edtVorname.Width := 60;
   end;
 
 begin
   if not FVisualsReady then Exit;
   if FViewModel <> nil then FViewModel.ElternSprungLeeren;
-  if Edit1 <> nil then Edit1.Text := '';
-  if Edit2 <> nil then Edit2.Text := '';
+  if edtName <> nil then edtName.Text := '';
+  if edtVorname <> nil then edtVorname.Text := '';
   if FAdoptFatherEdit <> nil then
   begin
     FAdoptFatherEdit.Text := '';
@@ -992,8 +978,8 @@ begin
       Exit;
     FChildrenModule.GetConfiguredParentDetails(FChildrenLink.DataSource,
       Father, Mother);
-    Edit1.Text := FormatReadOnlyParent(Father);
-    Edit2.Text := FormatReadOnlyParent(Mother);
+    edtName.Text := FormatReadOnlyParent(Father);
+    edtVorname.Text := FormatReadOnlyParent(Mother);
     if FViewModel <> nil then
     begin
       FViewModel.SetzeElternSprung(0, Father.Number);
@@ -1025,8 +1011,8 @@ begin
     end;
     SetBiologicalWidths;
   except
-    Edit1.Text := '';
-    Edit2.Text := '';
+    edtName.Text := '';
+    edtVorname.Text := '';
     if FAdoptFatherEdit <> nil then FAdoptFatherEdit.Visible := False;
     if FAdoptMotherEdit <> nil then FAdoptMotherEdit.Visible := False;
     SetBiologicalWidths;
@@ -1043,11 +1029,11 @@ begin
   if not FVisualsReady then Exit;
   FPartnerships := nil;
   if FViewModel <> nil then FViewModel.VerbindungsSprungLeeren;
-  for J := 0 to StringGrid1.ColCount - 1 do
-    for I := 0 to StringGrid1.RowCount - 1 do
-      StringGrid1.Cells[J, I] := '';
-  StringGrid1.RowCount := 1;
-  Label6.Caption := 'Keine Verbindung';
+  for J := 0 to grdVerbindungen.ColCount - 1 do
+    for I := 0 to grdVerbindungen.RowCount - 1 do
+      grdVerbindungen.Cells[J, I] := '';
+  grdVerbindungen.RowCount := 1;
+  lblWert6.Caption := 'Keine Verbindung';
   if (FChildrenModule = nil) or (FChildrenLink = nil) or
     (FChildrenLink.DataSource = nil) then Exit;
   try
@@ -1056,19 +1042,19 @@ begin
     if (Status <> cpsAvailable) or (Length(Partnerships) = 0) then Exit;
     FPartnerships := Partnerships;
     Zeilen := TAnzeigeViewModel.Verbindungszeilen(Partnerships);
-    StringGrid1.RowCount := Length(Partnerships);
+    grdVerbindungen.RowCount := Length(Partnerships);
     for I := 0 to High(Partnerships) do
     begin
       for J := 0 to 5 do
-        StringGrid1.Cells[J, I] := Zeilen[I].Spalte[J];
+        grdVerbindungen.Cells[J, I] := Zeilen[I].Spalte[J];
       if (FViewModel <> nil) and (Partnerships[I].PartnerNumber > 0) then
         FViewModel.SetzeVerbindungsSprung(I, Partnerships[I].PartnerNumber);
     end;
-    Label6.Caption := TAnzeigeViewModel.VerbindungenText(Length(Partnerships));
+    lblWert6.Caption := TAnzeigeViewModel.VerbindungenText(Length(Partnerships));
   except
     FPartnerships := nil;
-    StringGrid1.RowCount := 1;
-    Label6.Caption := 'Keine Verbindung';
+    grdVerbindungen.RowCount := 1;
+    lblWert6.Caption := 'Keine Verbindung';
   end;
 end;
 
@@ -1088,14 +1074,14 @@ begin
   FPersonContext.SetBounds(Margin, Margin, ClientWidth - 2 * Margin,
     LineHeight * 7);
   if FPersonContext.Width < 120 then FPersonContext.Width := 120;
-  Label7.Left := Margin;
-  Label7.Top := FPersonContext.Top + FPersonContext.Height + LineHeight;
-  StringGrid2.Left := Margin;
-  StringGrid2.Top := Label7.Top + Label7.Height + LineHeight div 2;
-  StringGrid2.Width := FPersonContext.Width;
-  StringGrid2.Height := ClientHeight - StringGrid2.Top - Margin;
-  if StringGrid2.Height < LineHeight * 4 then
-    StringGrid2.Height := LineHeight * 4;
+  lblWert7.Left := Margin;
+  lblWert7.Top := FPersonContext.Top + FPersonContext.Height + LineHeight;
+  grdKinder.Left := Margin;
+  grdKinder.Top := lblWert7.Top + lblWert7.Height + LineHeight div 2;
+  grdKinder.Width := FPersonContext.Width;
+  grdKinder.Height := ClientHeight - grdKinder.Top - Margin;
+  if grdKinder.Height < LineHeight * 4 then
+    grdKinder.Height := LineHeight * 4;
   if FChildGrid <> nil then
   begin
     FChildGrid.Width := ClientWidth - FChildGrid.Left - 8;
@@ -1103,11 +1089,11 @@ begin
     FChildGrid.Height := ClientHeight - FChildGrid.Top - 8;
     if FChildGrid.Height < LineHeight * 4 then
       FChildGrid.Height := LineHeight * 4;
-    if StringGrid1 <> nil then
+    if grdVerbindungen <> nil then
     begin
-      StringGrid1.Height := FChildGrid.Height;
-      StringGrid1.Width := FChildGrid.Left - StringGrid1.Left - 4;
-      if StringGrid1.Width < 200 then StringGrid1.Width := 200;
+      grdVerbindungen.Height := FChildGrid.Height;
+      grdVerbindungen.Width := FChildGrid.Left - grdVerbindungen.Left - 4;
+      if grdVerbindungen.Width < 200 then grdVerbindungen.Width := 200;
     end;
   end;
   AktualisiereSpaltenbreiten;
@@ -1117,16 +1103,16 @@ procedure TBearbeitenFrame.AktualisiereSpaltenbreiten;
 var
   RowHeight: Integer;
 begin
-  RowHeight := DBEdit2.Height - 2;
+  RowHeight := dbeVornamen.Height - 2;
   if RowHeight < 12 then RowHeight := 12;
-  if StringGrid1 <> nil then
+  if grdVerbindungen <> nil then
   begin
-    StringGrid1.DefaultRowHeight := RowHeight;
-    StringGrid1.ColWidths[1] := Round(StringGrid1.Width * 1.3 / 10);
-    StringGrid1.ColWidths[2] := Round(StringGrid1.Width * 4.5 / 10);
-    StringGrid1.ColWidths[3] := Round(StringGrid1.Width * 1.1 / 10);
-    StringGrid1.ColWidths[4] := Round(StringGrid1.Width * 1.1 / 10);
-    StringGrid1.ColWidths[5] := Round(StringGrid1.Width * 1.4 / 10);
+    grdVerbindungen.DefaultRowHeight := RowHeight;
+    grdVerbindungen.ColWidths[1] := Round(grdVerbindungen.Width * 1.3 / 10);
+    grdVerbindungen.ColWidths[2] := Round(grdVerbindungen.Width * 4.5 / 10);
+    grdVerbindungen.ColWidths[3] := Round(grdVerbindungen.Width * 1.1 / 10);
+    grdVerbindungen.ColWidths[4] := Round(grdVerbindungen.Width * 1.1 / 10);
+    grdVerbindungen.ColWidths[5] := Round(grdVerbindungen.Width * 1.4 / 10);
   end;
   if FChildGrid <> nil then
   begin
@@ -1194,26 +1180,26 @@ begin
   UpdateReadOnlyConnections;
   ClearChildren;
   ClearVisualChildGrid;
-  Label7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
+  lblWert7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
   if FChildrenModule = nil then Exit;
   try
     Status := FChildrenModule.GetConfiguredChildren(FChildrenLink.DataSource,
       FatherField, MotherField, Children, Ambiguous);
     case Status of
-      ccsNoPerson: Label7.Caption := 'Kinder: Keine Person ausgewählt.';
-      ccsInvalidPerson: Label7.Caption := 'Kinder: Ungültige Personennummer.';
-      ccsAmbiguousPerson: Label7.Caption := 'Kinder: Personennummer mehrdeutig.';
+      ccsNoPerson: lblWert7.Caption := 'Kinder: Keine Person ausgewählt.';
+      ccsInvalidPerson: lblWert7.Caption := 'Kinder: Ungültige Personennummer.';
+      ccsAmbiguousPerson: lblWert7.Caption := 'Kinder: Personennummer mehrdeutig.';
       ccsAvailable:
         begin
-          Label7.Caption := 'Kinder (unvollständig): ' + IntToStr(Length(Children)) +
+          lblWert7.Caption := 'Kinder (unvollständig): ' + IntToStr(Length(Children)) +
             FieldWarning('Vater', FatherField) + FieldWarning('Mutter', MotherField);
-          if Ambiguous then Label7.Caption := Label7.Caption + '; Mehrdeutige ausgelassen';
+          if Ambiguous then lblWert7.Caption := lblWert7.Caption + '; Mehrdeutige ausgelassen';
           HatAdoptiv := False;
           for I := 0 to High(Children) do
             if Children[I].IsAdoptive then HatAdoptiv := True;
           if Length(Children) > 0 then
           begin
-            StringGrid2.RowCount := Length(Children) + 1;
+            grdKinder.RowCount := Length(Children) + 1;
             FChildGrid.RowCount := Length(Children);
           end;
           AnzeigeZeilen := TAnzeigeViewModel.Kinderzeilen(Children,
@@ -1222,8 +1208,8 @@ begin
           begin
             if FViewModel <> nil then
               FViewModel.SetzeKinderSprung(I, Children[I].Number);
-            StringGrid2.Cells[0, I + 1] := IntToStr(Children[I].Number);
-            StringGrid2.Cells[1, I + 1] := Trim(Children[I].Surname + ' ' +
+            grdKinder.Cells[0, I + 1] := IntToStr(Children[I].Number);
+            grdKinder.Cells[1, I + 1] := Trim(Children[I].Surname + ' ' +
               Children[I].GivenNames);
             if Children[I].AsFather and Children[I].AsMother then
               Relation := 'Vater und Mutter'
@@ -1231,7 +1217,7 @@ begin
             else if Children[I].AsMother then Relation := 'Mutter'
             else if Children[I].IsAdoptive then Relation := 'Adoptivkind'
             else Relation := '';
-            StringGrid2.Cells[2, I + 1] := Relation;
+            grdKinder.Cells[2, I + 1] := Relation;
             FChildGrid.Cells[0, I] := AnzeigeZeilen[I].Spalte[0];
             FChildGrid.Cells[1, I] := AnzeigeZeilen[I].Spalte[1];
             FChildGrid.Cells[2, I] := AnzeigeZeilen[I].Spalte[2];
@@ -1255,7 +1241,7 @@ begin
   except
     ClearChildren;
     ClearVisualChildGrid;
-    Label7.Caption := 'Kinderanzeige fehlgeschlagen.';
+    lblWert7.Caption := 'Kinderanzeige fehlgeschlagen.';
   end;
 end;
 
@@ -1265,17 +1251,17 @@ var
 begin
   FListNumbers := nil;
   FListClickRow := -1;
-  if StringGrid5 = nil then Exit;
-  for Col := 0 to StringGrid5.ColCount - 1 do
-    for Row := 0 to StringGrid5.RowCount - 1 do
-      StringGrid5.Cells[Col, Row] := '';
-  StringGrid5.RowCount := 1;
-  StringGrid5.Visible := False;
+  if grdListe = nil then Exit;
+  for Col := 0 to grdListe.ColCount - 1 do
+    for Row := 0 to grdListe.RowCount - 1 do
+      grdListe.Cells[Col, Row] := '';
+  grdListe.RowCount := 1;
+  grdListe.Visible := False;
 end;
 
-procedure TBearbeitenFrame.ListenCloseClick(Sender: TObject);
+procedure TBearbeitenFrame.ListenSchliessenClick(Sender: TObject);
 begin
-  if StringGrid5 <> nil then StringGrid5.Visible := False;
+  if grdListe <> nil then grdListe.Visible := False;
 end;
 
 procedure TBearbeitenFrame.ShowRelativesList(AMale: Boolean);
@@ -1295,30 +1281,30 @@ begin
   end;
   if (Status <> cprFound) or (Length(Rows) = 0) then Exit;
   SetLength(FListNumbers, Length(Rows));
-  StringGrid5.RowCount := Length(Rows);
+  grdListe.RowCount := Length(Rows);
   for I := 0 to High(Rows) do
   begin
     FListNumbers[I] := Rows[I].Number;
-    StringGrid5.Cells[0, I] := Rows[I].Column0;
-    StringGrid5.Cells[1, I] := Rows[I].Column1;
-    StringGrid5.Cells[2, I] := Rows[I].Column2;
-    StringGrid5.Cells[3, I] := Rows[I].Column3;
+    grdListe.Cells[0, I] := Rows[I].Column0;
+    grdListe.Cells[1, I] := Rows[I].Column1;
+    grdListe.Cells[2, I] := Rows[I].Column2;
+    grdListe.Cells[3, I] := Rows[I].Column3;
   end;
-  if StringGrid5.ClientWidth > 120 then
+  if grdListe.ClientWidth > 120 then
   begin
-    StringGrid5.ColWidths[0] := StringGrid5.ClientWidth * 13 div 100;
-    StringGrid5.ColWidths[1] := StringGrid5.ClientWidth * 53 div 100;
-    StringGrid5.ColWidths[2] := StringGrid5.ClientWidth * 12 div 100;
-    StringGrid5.ColWidths[3] := StringGrid5.ClientWidth -
-      StringGrid5.ColWidths[0] - StringGrid5.ColWidths[1] -
-      StringGrid5.ColWidths[2];
+    grdListe.ColWidths[0] := grdListe.ClientWidth * 13 div 100;
+    grdListe.ColWidths[1] := grdListe.ClientWidth * 53 div 100;
+    grdListe.ColWidths[2] := grdListe.ClientWidth * 12 div 100;
+    grdListe.ColWidths[3] := grdListe.ClientWidth -
+      grdListe.ColWidths[0] - grdListe.ColWidths[1] -
+      grdListe.ColWidths[2];
   end;
   FListClickRow := -1;
-  StringGrid5.Visible := True;
-  StringGrid5.BringToFront;
-  StringGrid5.Row := 0;
-  StringGrid5.Col := 0;
-  if StringGrid5.CanFocus then StringGrid5.SetFocus;
+  grdListe.Visible := True;
+  grdListe.BringToFront;
+  grdListe.Row := 0;
+  grdListe.Col := 0;
+  if grdListe.CanFocus then grdListe.SetFocus;
   if FListCloseButton <> nil then FListCloseButton.BringToFront;
 end;
 
@@ -1340,7 +1326,7 @@ begin
   end;
   if ResultCode = cpnFound then
   begin
-    StringGrid5.Visible := False;
+    grdListe.Visible := False;
     UpdateReadOnlyChildren(Self);
   end;
 end;
@@ -1354,13 +1340,13 @@ begin
   if FSelectingChild or (FChildrenLink = nil) then Exit;
   if (FChildrenModule = nil) or (FChildrenLink.DataSource = nil) then
   begin
-    Label7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
+    lblWert7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
     Exit;
   end;
   if AGrid = FChildGrid then Index := ARow else Index := ARow - 1;
   if (FViewModel = nil) or not FViewModel.KinderSprung(Index, Number) then
   begin
-    Label7.Caption := 'Keine Kinderzeile ausgewählt.';
+    lblWert7.Caption := 'Keine Kinderzeile ausgewählt.';
     Exit;
   end;
   FSelectingChild := True;
@@ -1369,12 +1355,12 @@ begin
       ResultCode := FChildrenModule.SelectConfiguredPersonNumber(
         FChildrenLink.DataSource, Number);
       case ResultCode of
-        cpnNotFound: Label7.Caption := 'Kindperson nicht gefunden.';
-        cpnAmbiguous: Label7.Caption := 'Personennummer ist mehrfach vorhanden.';
-        cpnUnavailable: Label7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
+        cpnNotFound: lblWert7.Caption := 'Kindperson nicht gefunden.';
+        cpnAmbiguous: lblWert7.Caption := 'Personennummer ist mehrfach vorhanden.';
+        cpnUnavailable: lblWert7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
       end;
     except
-      Label7.Caption := 'Kindernavigation fehlgeschlagen.';
+      lblWert7.Caption := 'Kindernavigation fehlgeschlagen.';
     end;
   finally
     FSelectingChild := False;
@@ -1415,24 +1401,24 @@ begin
   OpenJumpTarget(Number);
 end;
 
-procedure TBearbeitenFrame.EditKeyDown(Sender: TObject; var Key: Word;
+procedure TBearbeitenFrame.ElternKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
   if (Key <> VK_RETURN) or (Shift <> []) then Exit;
   Key := 0;
-  if Sender = Edit1 then OpenParentJump(0)
-  else if Sender = Edit2 then OpenParentJump(1)
+  if Sender = edtName then OpenParentJump(0)
+  else if Sender = edtVorname then OpenParentJump(1)
   else if Sender = FAdoptFatherEdit then OpenParentJump(2)
   else if Sender = FAdoptMotherEdit then OpenParentJump(3);
 end;
 
-procedure TBearbeitenFrame.StringGrid1KeyDown(Sender: TObject;
+procedure TBearbeitenFrame.grdVerbindungenKeyDown(Sender: TObject;
   var Key: Word; Shift: TShiftState);
 begin
-  if (Sender = StringGrid1) and (Key = VK_RETURN) and (Shift = []) then
+  if (Sender = grdVerbindungen) and (Key = VK_RETURN) and (Shift = []) then
   begin
     Key := 0;
-    OpenPartnershipJump(StringGrid1.Row);
+    OpenPartnershipJump(grdVerbindungen.Row);
   end;
 end;
 
@@ -1446,7 +1432,7 @@ begin
   FChildrenClickRow := -1;
   if not (Sender is TStringGrid) or (Button <> mbLeft) then Exit;
   Grid := TStringGrid(Sender);
-  if (Grid <> StringGrid2) and (Grid <> FChildGrid) then Exit;
+  if (Grid <> grdKinder) and (Grid <> FChildGrid) then Exit;
   Grid.MouseToCell(X, Y, Col, Row);
   if Grid = FChildGrid then
   begin
@@ -1470,7 +1456,7 @@ var
 begin
   if (FChildrenLink = nil) or not (Sender is TStringGrid) then Exit;
   Grid := TStringGrid(Sender);
-  if (Grid <> StringGrid2) and (Grid <> FChildGrid) then Exit;
+  if (Grid <> grdKinder) and (Grid <> FChildGrid) then Exit;
   Row := FChildrenClickRow;
   FChildrenClickRow := -1;
   if Grid = FChildGrid then
@@ -1478,13 +1464,13 @@ begin
     if Row < 0 then Row := Grid.Row;
     SelectChild(FChildGrid, Row);
   end
-  else if Row = Grid.Row then SelectChild(StringGrid2, Row);
+  else if Row = Grid.Row then SelectChild(grdKinder, Row);
 end;
 
 procedure TBearbeitenFrame.ChildKeyDown(Sender: TObject;
   var Key: Word; Shift: TShiftState);
 begin
-  if ((Sender = StringGrid2) or (Sender = FChildGrid)) and
+  if ((Sender = grdKinder) or (Sender = FChildGrid)) and
      (Key = VK_RETURN) and (Shift = []) then
   begin
     Key := 0;
@@ -1494,12 +1480,12 @@ end;
 
 function TBearbeitenFrame.GetFatherSearchText: string;
 begin
-  Result := Edit1.Text;
+  Result := edtName.Text;
 end;
 
 function TBearbeitenFrame.GetMotherSearchText: string;
 begin
-  Result := Edit2.Text;
+  Result := edtVorname.Text;
 end;
 
 procedure TBearbeitenFrame.FocusControl(Target: TWinControl);
@@ -1515,7 +1501,7 @@ end;
 
 procedure TBearbeitenFrame.RequirePlaceSearchGrid;
 begin
-  if (StringGrid5 = nil) or (StringGrid5.ColCount < 4) then
+  if (grdListe = nil) or (grdListe.ColCount < 4) then
     raise EInvalidOperation.Create(
       'The place-search grid must provide four columns.');
 end;
@@ -1525,15 +1511,15 @@ begin
   if ReadOnlyChildrenMode then
   begin
     if (FNameEdit <> nil) and FNameEdit.CanFocus then FocusControl(FNameEdit)
-    else if StringGrid2.CanFocus then FocusControl(StringGrid2);
+    else if grdKinder.CanFocus then FocusControl(grdKinder);
   end
-  else FocusControl(DBEdit2);
+  else FocusControl(dbeVornamen);
 end;
 
 procedure TBearbeitenFrame.ShowSearchGrid;
 begin
   if ReadOnlyChildrenMode then Exit;
-  StringGrid5.Show;
+  grdListe.Show;
 end;
 
 procedure TBearbeitenFrame.ResetPlaceSearchGrid;
@@ -1543,17 +1529,17 @@ var
 begin
   RequirePlaceSearchGrid;
 
-  for rowIndex := StringGrid5.RowCount - 1 downto 0 do
+  for rowIndex := grdListe.RowCount - 1 downto 0 do
     for columnIndex := 0 to 3 do
-      StringGrid5.Cells[columnIndex, rowIndex] := '';
-  StringGrid5.RowCount := 1;
+      grdListe.Cells[columnIndex, rowIndex] := '';
+  grdListe.RowCount := 1;
 end;
 
 procedure TBearbeitenFrame.SetPlaceSearchHeader(const Header: string);
 begin
   RequirePlaceSearchGrid;
 
-  StringGrid5.Cells[1, 0] := Header;
+  grdListe.Cells[1, 0] := Header;
 end;
 
 procedure TBearbeitenFrame.AppendPlaceSearchGridRow(const TextCol0,
@@ -1562,143 +1548,87 @@ begin
   RequirePlaceSearchGrid;
 
   Inc(RowIndex);
-  StringGrid5.RowCount := StringGrid5.RowCount + 1;
-  StringGrid5.Cells[0, RowIndex] := TextCol0;
-  StringGrid5.Cells[1, RowIndex] := TextCol1;
-  StringGrid5.Cells[2, RowIndex] := TextCol2;
-  StringGrid5.Cells[3, RowIndex] := TextCol3;
+  grdListe.RowCount := grdListe.RowCount + 1;
+  grdListe.Cells[0, RowIndex] := TextCol0;
+  grdListe.Cells[1, RowIndex] := TextCol1;
+  grdListe.Cells[2, RowIndex] := TextCol2;
+  grdListe.Cells[3, RowIndex] := TextCol3;
 end;
 
 procedure TBearbeitenFrame.ShowProgress;
 begin
   if ReadOnlyChildrenMode then Exit;
-  Label18.Show;
-  Label18.Caption := '0 %';
-  Label18.Refresh;
-  Label19.Show;
-  Label19.Refresh;
+  lblWert18.Show;
+  lblWert18.Caption := '0 %';
+  lblWert18.Refresh;
+  lblWert19.Show;
+  lblWert19.Refresh;
 end;
 
 procedure TBearbeitenFrame.AppendSearchGridRow(const TextCol0,
   TextCol1: string; var RowIndex: Integer);
 begin
   Inc(RowIndex);
-  StringGrid5.RowCount := StringGrid5.RowCount + 1;
-  StringGrid5.Cells[0, RowIndex] := TextCol0;
-  StringGrid5.Cells[1, RowIndex] := TextCol1;
+  grdListe.RowCount := grdListe.RowCount + 1;
+  grdListe.Cells[0, RowIndex] := TextCol0;
+  grdListe.Cells[1, RowIndex] := TextCol1;
 end;
 
-procedure TBearbeitenFrame.DBNavigator1BeforeAction(Sender: TObject; Button: TDBNavButtonType);
+procedure TBearbeitenFrame.dbnPersonenBeforeAction(Sender: TObject; Button: TDBNavButtonType);
 begin
   if ReadOnlyChildrenMode then Exit;
   if Assigned(FOnSaveRequested) then
     FOnSaveRequested(Sender);
 end;
 
-procedure TBearbeitenFrame.DBNavigator1Click(Sender: TObject; Button: TDBNavButtonType);
+procedure TBearbeitenFrame.dbnPersonenClick(Sender: TObject; Button: TDBNavButtonType);
 begin
 end;
 
-procedure TBearbeitenFrame.DBEdit2Exit(Sender: TObject);
+procedure TBearbeitenFrame.VornamenVerlassen(Sender: TObject);
 begin
 end;
 
-procedure TBearbeitenFrame.DBEdit3Exit(Sender: TObject);
+procedure TBearbeitenFrame.BerufVerlassen(Sender: TObject);
 begin
 end;
 
-procedure TBearbeitenFrame.StringGrid1DblClick(Sender: TObject);
+procedure TBearbeitenFrame.VerbindungenDoppelklick(Sender: TObject);
 begin
-  if Sender <> StringGrid1 then Exit;
-  OpenPartnershipJump(StringGrid1.Row);
+  if Sender <> grdVerbindungen then Exit;
+  OpenPartnershipJump(grdVerbindungen.Row);
 end;
 
-procedure TBearbeitenFrame.StringGrid2DblClick(Sender: TObject);
+procedure TBearbeitenFrame.KinderDoppelklick(Sender: TObject);
 begin
-  if Sender = StringGrid2 then SelectChild(StringGrid2, StringGrid2.Row);
+  if Sender = grdKinder then SelectChild(grdKinder, grdKinder.Row);
 end;
 
-procedure TBearbeitenFrame.DBEdit5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit6Exit(Sender: TObject);
+procedure TBearbeitenFrame.dbeIDNRMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
 end;
 
-procedure TBearbeitenFrame.Edit1DblClick(Sender: TObject);
+procedure TBearbeitenFrame.HofnameVerlassen(Sender: TObject);
 begin
-  if Sender = Edit1 then OpenParentJump(0)
-  else if Sender = Edit2 then OpenParentJump(1)
+end;
+
+procedure TBearbeitenFrame.ElternDoppelklick(Sender: TObject);
+begin
+  if Sender = edtName then OpenParentJump(0)
+  else if Sender = edtVorname then OpenParentJump(1)
   else if Sender = FAdoptFatherEdit then OpenParentJump(2)
   else if Sender = FAdoptMotherEdit then OpenParentJump(3);
 end;
 
-procedure TBearbeitenFrame.DBEdit7Exit(Sender: TObject);
+procedure TBearbeitenFrame.GeschlechtVerlassen(Sender: TObject);
 begin
 end;
 
-procedure TBearbeitenFrame.DBEdit8Change(Sender: TObject);
+procedure TBearbeitenFrame.DatumVerlassen(Sender: TObject);
 begin
 end;
 
-procedure TBearbeitenFrame.DBEdit8Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit9Change(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit9Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit10Change(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit10Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit12Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit13Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit14Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit16Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit17Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit18Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit20Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit21Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBEdit22Exit(Sender: TObject);
-begin
-end;
-
-procedure TBearbeitenFrame.DBCheckBox1Exit(Sender: TObject);
+procedure TBearbeitenFrame.LebensstatusVerlassen(Sender: TObject);
 begin
   if ReadOnlyChildrenMode then Exit;
   if FGenealogyDataModule = nil then
@@ -1707,7 +1637,7 @@ begin
   FGenealogyDataModule.PersonenTable.Refresh;
 end;
 
-procedure TBearbeitenFrame.UpDown1Click(Sender: TObject; Button: TUDBtnType);
+procedure TBearbeitenFrame.updWert1Click(Sender: TObject; Button: TUDBtnType);
 var
   NewIndex: Integer;
 begin
@@ -1725,94 +1655,94 @@ begin
   end;
   if NewIndex <> FImageIndex then
     LoadReadOnlyImageEntry(NewIndex);
-  if UpDown1 <> nil then UpDown1.Position := 0;
+  if updWert1 <> nil then updWert1.Position := 0;
   if (FNameEdit <> nil) and FNameEdit.CanFocus then FNameEdit.SetFocus;
 end;
 
-procedure TBearbeitenFrame.DBEdit69Change(Sender: TObject);
+procedure TBearbeitenFrame.NummerAenderung(Sender: TObject);
 begin
   if ReadOnlyChildrenMode then Exit;
   ResetPersonEditSearchState;
 end;
 
-procedure TBearbeitenFrame.DBGrid3DblClick(Sender: TObject);
+procedure TBearbeitenFrame.dbgPersonenDblClick(Sender: TObject);
 begin
 end;
 
-procedure TBearbeitenFrame.DBGrid3Exit(Sender: TObject);
+procedure TBearbeitenFrame.dbgPersonenExit(Sender: TObject);
 begin
   if ReadOnlyChildrenMode then Exit;
-  DBGrid3.Visible := False;
-  Label81.Visible := False;
+  dbgPersonen.Visible := False;
+  lblWert81.Visible := False;
   FocusControl(dbcKistat);
 end;
 
-procedure TBearbeitenFrame.DBGrid3KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TBearbeitenFrame.dbgPersonenKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if ReadOnlyChildrenMode then Exit;
   if Key = VK_ESCAPE then
   begin
     dbcKistat.Text := '';
-    DBGrid3.Visible := False;
-    Label81.Visible := False;
+    dbgPersonen.Visible := False;
+    lblWert81.Visible := False;
     FocusControl(dbcKistat);
   end;
 end;
 
-procedure TBearbeitenFrame.DBComboBox3Change(Sender: TObject);
+procedure TBearbeitenFrame.AdoptionsartGeaendert(Sender: TObject);
 begin
 end;
 
-procedure TBearbeitenFrame.DBComboBox3Exit(Sender: TObject);
+procedure TBearbeitenFrame.AdoptionsartVerlassen(Sender: TObject);
 begin
 end;
 
-procedure TBearbeitenFrame.ComboBox4DblClick(Sender: TObject);
+procedure TBearbeitenFrame.cmbWert4DblClick(Sender: TObject);
 begin
 end;
 
-procedure TBearbeitenFrame.ComboBox4Exit(Sender: TObject);
+procedure TBearbeitenFrame.NameOderOrtVerlassen(Sender: TObject);
 begin
 end;
 
-procedure TBearbeitenFrame.StringGrid5DblClick(Sender: TObject);
+procedure TBearbeitenFrame.ListenDoppelklick(Sender: TObject);
 var
   Row: Integer;
 begin
-  if (Sender <> StringGrid5) or not StringGrid5.Visible then Exit;
+  if (Sender <> grdListe) or not grdListe.Visible then Exit;
   Row := FListClickRow;
   FListClickRow := -1;
-  if Row < 0 then Row := StringGrid5.Row;
+  if Row < 0 then Row := grdListe.Row;
   SelectRelativeRow(Row);
 end;
 
-procedure TBearbeitenFrame.StringGrid5KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TBearbeitenFrame.ListenTastendruck(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if ReadOnlyChildrenMode then
   begin
     if Key = VK_RETURN then
     begin
-      SelectRelativeRow(StringGrid5.Row);
+      SelectRelativeRow(grdListe.Row);
       Key := 0;
     end;
-    if StringGrid5.Visible then StringGrid5.Visible := False;
+    if grdListe.Visible then grdListe.Visible := False;
     Exit;
   end;
   if Key = VK_ESCAPE then
-    StringGrid5.Visible := False;
+    grdListe.Visible := False;
 end;
 
-procedure TBearbeitenFrame.StringGrid5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TBearbeitenFrame.ListenMausTasteDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   Col, Row: Integer;
   Bounds: TRect;
 begin
   FListClickRow := -1;
-  if (Sender <> StringGrid5) or (Button <> mbLeft) then Exit;
-  StringGrid5.MouseToCell(X, Y, Col, Row);
+  if (Sender <> grdListe) or (Button <> mbLeft) then Exit;
+  grdListe.MouseToCell(X, Y, Col, Row);
   if (Col >= 0) and (Row >= 0) and (Row < Length(FListNumbers)) then
   begin
-    Bounds := StringGrid5.CellRect(Col, Row);
+    Bounds := grdListe.CellRect(Col, Row);
     if PtInRect(Bounds, Point(X, Y)) then FListClickRow := Row;
   end;
 end;
@@ -1826,7 +1756,7 @@ end;
 
 procedure TBearbeitenFrame.TabSheet2Exit(Sender: TObject);
 begin
-  if StringGrid5 <> nil then StringGrid5.Visible := False;
+  if grdListe <> nil then grdListe.Visible := False;
 end;
 
 procedure TBearbeitenFrame.TabSheet2Show(Sender: TObject);

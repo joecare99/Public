@@ -22,7 +22,7 @@ type
 implementation
 
 uses
-  SysUtils, Classes, Interfaces, StdCtrls, AboutForm,
+  SysUtils, Classes, Interfaces, StdCtrls, AHNUeber,
   AboutFormMessageServiceIntf;
 
 type
@@ -67,7 +67,7 @@ begin
     raise EFOpenError.CreateFmt('Could not set test file date for "%s".', [FileName]);
 end;
 
-procedure AddSyntheticAboutLabels(aboutDialog: TAboutForm);
+procedure AddSyntheticAboutLabels(aboutDialog: TForm9);
 begin
   aboutDialog.Label2 := TLabel.Create(aboutDialog);
   aboutDialog.Label2.Parent := aboutDialog;
@@ -78,7 +78,7 @@ begin
 end;
 
 var
-  aboutDialog, missingMetadataDialog: TAboutForm;
+  aboutDialog, missingMetadataDialog: TForm9;
   recordingMessageService: TRecordingAboutFormMessageService;
   messageService: IAboutFormMessageService;
   originalDirectory, testDirectory: string;
@@ -106,10 +106,10 @@ begin
       CreateSyntheticFile('awd.db', databaseDate);
 
       Application.Initialize;
-      aboutDialog := TAboutForm.CreateNew(nil);
+      aboutDialog := TForm9.CreateNew(nil);
       AddSyntheticAboutLabels(aboutDialog);
       try
-        AboutForm.AboutDialog := aboutDialog;
+        AHNUeber.Form9 := aboutDialog;
         aboutDialog.ClientWidth := 321;
         aboutDialog.ClientHeight := 123;
         aboutDialog.FormCreate(aboutDialog);
@@ -132,18 +132,18 @@ begin
         AssertText('Cached database modification caption',
           'Letzte Bearbeitung am 15.06.2024', aboutDialog.Label9.Caption);
       finally
-        AboutForm.AboutDialog := nil;
+        AHNUeber.Form9 := nil;
         aboutDialog.Free;
       end;
 
       CreateSyntheticFile('AHNWIN51.exe', executableDate);
       recordingMessageService := TRecordingAboutFormMessageService.Create;
       messageService := recordingMessageService;
-      missingMetadataDialog := TAboutForm.CreateNew(nil);
+      missingMetadataDialog := TForm9.CreateNew(nil);
       AddSyntheticAboutLabels(missingMetadataDialog);
       try
         missingMetadataDialog.MessageService := messageService;
-        AboutForm.AboutDialog := missingMetadataDialog;
+        AHNUeber.Form9 := missingMetadataDialog;
         missingMetadataDialog.FormCreate(missingMetadataDialog);
         missingMetadataDialog.FormActivate(missingMetadataDialog);
         if GlobalVar_02535884 <> missingMetadataDialog.ClientWidth then
@@ -164,7 +164,7 @@ begin
             'Expected the missing database filename in the error, got "%s".',
             [recordingMessageService.LastError]);
       finally
-        AboutForm.AboutDialog := nil;
+        AHNUeber.Form9 := nil;
         missingMetadataDialog.Free;
         messageService := nil;
       end;
@@ -173,11 +173,11 @@ begin
         raise EFOpenError.Create('Could not remove the synthetic executable file.');
       recordingMessageService := TRecordingAboutFormMessageService.Create;
       messageService := recordingMessageService;
-      missingMetadataDialog := TAboutForm.CreateNew(nil);
+      missingMetadataDialog := TForm9.CreateNew(nil);
       AddSyntheticAboutLabels(missingMetadataDialog);
       try
         missingMetadataDialog.MessageService := messageService;
-        AboutForm.AboutDialog := missingMetadataDialog;
+        AHNUeber.Form9 := missingMetadataDialog;
         missingMetadataDialog.FormCreate(missingMetadataDialog);
         missingMetadataDialog.FormActivate(missingMetadataDialog);
         if GlobalVar_02535884 <> missingMetadataDialog.ClientWidth then
@@ -197,7 +197,7 @@ begin
             'Expected the missing executable filename in the error, got "%s".',
             [recordingMessageService.LastError]);
       finally
-        AboutForm.AboutDialog := nil;
+        AHNUeber.Form9 := nil;
         missingMetadataDialog.Free;
         messageService := nil;
       end;
@@ -212,16 +212,16 @@ begin
         originalFormatSettings.ShortDateFormat) or
       (DefaultFormatSettings.DateSeparator <>
         originalFormatSettings.DateSeparator) then
-      raise Exception.Create('The AboutForm test did not restore date formatting.');
+      raise Exception.Create('The AHNUeber test did not restore date formatting.');
 end;
 
 procedure TTestAHW52AboutForm.TestTimerCallbackClosesForm;
 var
-  aboutDialog: TAboutForm;
+  aboutDialog: TForm9;
 begin
   Application.Initialize;
   FCloseEventCount := 0;
-  aboutDialog := TAboutForm.CreateNew(nil);
+  aboutDialog := TForm9.CreateNew(nil);
   try
     aboutDialog.OnClose := @RecordFormClose;
     aboutDialog.Timer1Timer(aboutDialog);
@@ -236,9 +236,9 @@ end;
 
 procedure TTestAHW52AboutForm.TestUnboundCounterIncrement;
 var
-  aboutDialog: TAboutForm;
+  aboutDialog: TForm9;
 begin
-  aboutDialog := TAboutForm.CreateNew(nil);
+  aboutDialog := TForm9.CreateNew(nil);
   try
     GlobalVar_0253588C := 41;
     aboutDialog._PROC_005C6E80(aboutDialog);
@@ -251,9 +251,9 @@ end;
 
 procedure TTestAHW52AboutForm.TestUnboundCounterDecrement;
 var
-  aboutDialog: TAboutForm;
+  aboutDialog: TForm9;
 begin
-  aboutDialog := TAboutForm.CreateNew(nil);
+  aboutDialog := TForm9.CreateNew(nil);
   try
     GlobalVar_0253588C := 41;
     aboutDialog._PROC_005C6EB0(aboutDialog);

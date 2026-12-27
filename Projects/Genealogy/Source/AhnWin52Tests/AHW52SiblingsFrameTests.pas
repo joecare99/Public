@@ -37,35 +37,35 @@ begin
     AssertEquals('The frame should own the original two tab controls.',
       2, mainForm.GeschwisterFrame.ComponentCount);
     AssertEquals('The caption label should retain its original horizontal position.',
-      267, mainForm.GeschwisterFrame.Label26.Left);
+      267, mainForm.GeschwisterFrame.lblWert26.Left);
     AssertEquals('The caption label should retain its original vertical position.',
-      36, mainForm.GeschwisterFrame.Label26.Top);
+      36, mainForm.GeschwisterFrame.lblWert26.Top);
     AssertEquals('The grid should retain its original horizontal position.',
-      260, mainForm.GeschwisterFrame.StringGrid4.Left);
+      260, mainForm.GeschwisterFrame.grdGeschwister.Left);
     AssertEquals('The grid should retain its original vertical position.',
-      105, mainForm.GeschwisterFrame.StringGrid4.Top);
+      105, mainForm.GeschwisterFrame.grdGeschwister.Top);
     AssertEquals('The grid should retain its original width.',
-      531, mainForm.GeschwisterFrame.StringGrid4.Width);
+      531, mainForm.GeschwisterFrame.grdGeschwister.Width);
     AssertEquals('The grid should retain its original height.',
-      408, mainForm.GeschwisterFrame.StringGrid4.Height);
+      408, mainForm.GeschwisterFrame.grdGeschwister.Height);
     AssertEquals('The first column should retain its width.',
-      72, mainForm.GeschwisterFrame.StringGrid4.ColWidths[0]);
+      72, mainForm.GeschwisterFrame.grdGeschwister.ColWidths[0]);
     AssertEquals('The name column should retain its width.',
-      327, mainForm.GeschwisterFrame.StringGrid4.ColWidths[1]);
+      327, mainForm.GeschwisterFrame.grdGeschwister.ColWidths[1]);
     AssertEquals('The birth-year column should retain its width.',
-      85, mainForm.GeschwisterFrame.StringGrid4.ColWidths[2]);
+      85, mainForm.GeschwisterFrame.grdGeschwister.ColWidths[2]);
     AssertEquals('The additional data column should retain its width.',
-      85, mainForm.GeschwisterFrame.StringGrid4.ColWidths[3]);
+      85, mainForm.GeschwisterFrame.grdGeschwister.ColWidths[3]);
     AssertEquals('The ID column should retain its width.',
-      44, mainForm.GeschwisterFrame.StringGrid4.ColWidths[4]);
+      44, mainForm.GeschwisterFrame.grdGeschwister.ColWidths[4]);
     AssertEquals('The grid should retain its activation hint.',
       'Doppelclick auf Name (oder Eingabetaste) wechselt zur ausgewählten Person',
-      mainForm.GeschwisterFrame.StringGrid4.Hint);
+      mainForm.GeschwisterFrame.grdGeschwister.Hint);
     AssertEquals('The grid should retain its initial row count.',
-      1, mainForm.GeschwisterFrame.StringGrid4.RowCount);
+      1, mainForm.GeschwisterFrame.grdGeschwister.RowCount);
     AssertTrue('The grid double-click event should belong to the frame.',
-      mainForm.GeschwisterFrame.StringGrid4.OnDblClick =
-        @mainForm.GeschwisterFrame.StringGrid4DblClick);
+      mainForm.GeschwisterFrame.grdGeschwister.OnDblClick =
+        @mainForm.GeschwisterFrame.GeschwisterDoppelklick);
     AssertTrue('Tab enter should dispatch through the siblings frame.',
       mainForm.TabSheet5.OnEnter =
         @mainForm.GeschwisterFrame.TabSheet5Enter);

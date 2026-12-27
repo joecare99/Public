@@ -42,7 +42,7 @@ type
 implementation
 
 uses
-  BufDataset, Forms, GenealogyDataModule, Grids, LCLType, SQLite3Conn, SQLDB, StdCtrls,
+  BufDataset, Forms, AHNDatenmodul, Grids, LCLType, SQLite3Conn, SQLDB, StdCtrls,
   SysUtils, AHW52PictureGalleryContracts, AHNTextHint,
   GenealogyDataModuleAccess, frmAhnenWinMain;
 
@@ -286,7 +286,7 @@ var
   previousDataModule: IGenealogyDataModule;
 begin
   Application.Initialize;
-  previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
+  previousDataModule := GenealogyDataModuleAccess.AHNDatenmodul;
   editFrame := TBearbeitenFrame.Create(nil);
   dataSet := TRecordingRefreshDataSet.Create(nil);
   dataSet.FieldDefs.Add('VALUE', ftString, 1);
@@ -295,12 +295,12 @@ begin
   try
     editFrame.SetGenealogyDataModule(fakeDataModule);
 
-    editFrame.DBCheckBox1Exit(editFrame.DBCheckBox1);
+    editFrame.LebensstatusVerlassen(editFrame.dbcLebt);
 
     AssertEquals('One checkbox exit should refresh the active dataset once.',
       1, dataSet.RefreshCount);
   finally
-    GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
+    GenealogyDataModuleAccess.AHNDatenmodul := previousDataModule;
     fakeDataModule := nil;
     dataSet.Free;
     editFrame.Free;
@@ -315,13 +315,13 @@ var
   raisedExpectedError: Boolean;
 begin
   Application.Initialize;
-  previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
+  previousDataModule := GenealogyDataModuleAccess.AHNDatenmodul;
   editFrame := TBearbeitenFrame.Create(nil);
   try
-    GenealogyDataModuleAccess.GenealogyDataModule := nil;
+    GenealogyDataModuleAccess.AHNDatenmodul := nil;
     raisedExpectedError := False;
     try
-      editFrame.DBCheckBox1Exit(editFrame.DBCheckBox1);
+      editFrame.LebensstatusVerlassen(editFrame.dbcLebt);
     except
       on EDataModuleInterfaceUnavailable do
         raisedExpectedError := True;
@@ -329,7 +329,7 @@ begin
     AssertTrue('A missing data-module interface must fail explicitly.',
       raisedExpectedError);
   finally
-    GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
+    GenealogyDataModuleAccess.AHNDatenmodul := previousDataModule;
     editFrame.Free;
   end;
 end;
@@ -344,7 +344,7 @@ var
   raisedExpectedError: Boolean;
 begin
   Application.Initialize;
-  previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
+  previousDataModule := GenealogyDataModuleAccess.AHNDatenmodul;
   editFrame := TBearbeitenFrame.Create(nil);
   dataSet := TRecordingRefreshDataSet.Create(nil);
   dataSet.FieldDefs.Add('VALUE', ftString, 1);
@@ -355,7 +355,7 @@ begin
     editFrame.SetGenealogyDataModule(fakeDataModule);
     raisedExpectedError := False;
     try
-      editFrame.DBCheckBox1Exit(editFrame.DBCheckBox1);
+      editFrame.LebensstatusVerlassen(editFrame.dbcLebt);
     except
       on ERefreshTestFailure do
         raisedExpectedError := True;
@@ -366,7 +366,7 @@ begin
     AssertEquals('The failing refresh should still be dispatched once.',
       1, dataSet.RefreshCount);
   finally
-    GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
+    GenealogyDataModuleAccess.AHNDatenmodul := previousDataModule;
     fakeDataModule := nil;
     dataSet.Free;
     editFrame.Free;
@@ -376,13 +376,13 @@ end;
 procedure TTestAHW52PersonEditFrame.
   TestDataModuleAdapterDelegatesTable1;
 var
-  dataModule: TGenealogyDataModule;
+  dataModule: TDataModule2;
   adapter: IGenealogyDataModule;
   temporaryAdapter: ITemporaryDataModule;
   raisedExpectedError: Boolean;
 begin
   Application.Initialize;
-  dataModule := TGenealogyDataModule.Create(nil);
+  dataModule := TDataModule2.Create(nil);
   try
     if dataModule.Table1Nummer = nil then
       dataModule.Table1Nummer := TIntegerField.Create(dataModule);
@@ -451,13 +451,13 @@ procedure TTestAHW52PersonEditFrame.
 var
   adapter: IGenealogyDataModule;
   connection: TSQLite3Connection;
-  dataModule: TGenealogyDataModule;
+  dataModule: TDataModule2;
   transaction: TSQLTransaction;
   details: TMarriageDetails;
   rejected: Boolean;
 begin
   Application.Initialize;
-  dataModule := TGenealogyDataModule.Create(nil);
+  dataModule := TDataModule2.Create(nil);
   connection := TSQLite3Connection.Create(nil);
   transaction := TSQLTransaction.Create(nil);
   try
@@ -504,11 +504,11 @@ procedure TTestAHW52PersonEditFrame.
   TestDataModuleAdapterRequiresConfiguredTransaction;
 var
   adapter: IGenealogyDataModule;
-  dataModule: TGenealogyDataModule;
+  dataModule: TDataModule2;
   raisedExpectedError: Boolean;
 begin
   Application.Initialize;
-  dataModule := TGenealogyDataModule.Create(nil);
+  dataModule := TDataModule2.Create(nil);
   try
     dataModule.Table5.ReadOnly := False;
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
@@ -561,13 +561,13 @@ procedure TTestAHW52PersonEditFrame.TestDataModuleAdapterRejectsDestroyedForm;
 var
   adapter: IGenealogyDataModule;
   temporaryAdapter: ITemporaryDataModule;
-  dataModule: TGenealogyDataModule;
+  dataModule: TDataModule2;
   details: TMarriageDetails;
   index: Integer;
   rejected: Boolean;
 begin
   Application.Initialize;
-  dataModule := TGenealogyDataModule.Create(nil);
+  dataModule := TDataModule2.Create(nil);
   adapter := nil;
   temporaryAdapter := nil;
   try
@@ -616,10 +616,10 @@ procedure TTestAHW52PersonEditFrame.TestDataModuleAdapterCanBeReleasedBeforeForm
 var
   adapter: IGenealogyDataModule;
   temporaryAdapter: ITemporaryDataModule;
-  dataModule: TGenealogyDataModule;
+  dataModule: TDataModule2;
 begin
   Application.Initialize;
-  dataModule := TGenealogyDataModule.Create(nil);
+  dataModule := TDataModule2.Create(nil);
   try
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
     temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
@@ -635,20 +635,20 @@ end;
 
 procedure TTestAHW52PersonEditFrame.TestRetainedAdapterRejectsOldDestroyedForm;
 var
-  oldModule, newModule: TGenealogyDataModule;
+  oldModule, newModule: TDataModule2;
   previousAdapter, oldAdapter: IGenealogyDataModule;
   rejected: Boolean;
 begin
   Application.Initialize;
   oldModule := nil;
   newModule := nil;
-  previousAdapter := GenealogyDataModuleAccess.GenealogyDataModule;
+  previousAdapter := GenealogyDataModuleAccess.AHNDatenmodul;
   try
-    oldModule := TGenealogyDataModule.Create(nil);
-    newModule := TGenealogyDataModule.Create(nil);
+    oldModule := TDataModule2.Create(nil);
+    newModule := TDataModule2.Create(nil);
     oldAdapter := CreateGenealogyDataModuleAdapter(oldModule);
-    GenealogyDataModuleAccess.GenealogyDataModule := oldAdapter;
-    GenealogyDataModuleAccess.GenealogyDataModule :=
+    GenealogyDataModuleAccess.AHNDatenmodul := oldAdapter;
+    GenealogyDataModuleAccess.AHNDatenmodul :=
       CreateGenealogyDataModuleAdapter(newModule);
     FreeAndNil(oldModule);
     rejected := False;
@@ -663,7 +663,7 @@ begin
     AssertTrue('The replacement adapter still resolves its own module.',
       RequireGenealogyDataModule.PersonenTable = newModule.Table1);
   finally
-    GenealogyDataModuleAccess.GenealogyDataModule := previousAdapter;
+    GenealogyDataModuleAccess.AHNDatenmodul := previousAdapter;
     oldAdapter := nil;
     oldModule.Free;
     newModule.Free;
@@ -743,29 +743,29 @@ begin
     AssertTrue('The unused developer-path file browsers must not be streamed.',
       (mainForm.BearbeitenFrame.FindComponent('FileListBox1') = nil) and
       (mainForm.BearbeitenFrame.FindComponent('FileListBox2') = nil));
-    AssertEquals('DBEdit2 should retain its original data field.',
-      'Vornamen', mainForm.BearbeitenFrame.DBEdit2.DataField);
+    AssertEquals('dbeVornamen should retain its original data field.',
+      'Vornamen', mainForm.BearbeitenFrame.dbeVornamen.DataField);
     AssertEquals('dbcKistat should retain its original data field.',
       'Kistat', mainForm.BearbeitenFrame.dbcKistat.DataField);
-    AssertTrue('DBEdit69 should retain its frame-owned reset binding.',
-      mainForm.BearbeitenFrame.DBEdit69.OnChange =
-        @mainForm.BearbeitenFrame.DBEdit69Change);
-    AssertTrue('DBCheckBox1 should retain its frame-owned refresh binding.',
-      mainForm.BearbeitenFrame.DBCheckBox1.OnExit =
-        @mainForm.BearbeitenFrame.DBCheckBox1Exit);
-    AssertTrue('DBGrid3 should retain its double-click binding.',
-      Assigned(mainForm.BearbeitenFrame.DBGrid3.OnDblClick));
+    AssertTrue('dbeNummer should retain its frame-owned reset binding.',
+      mainForm.BearbeitenFrame.dbeNummer.OnChange =
+        @mainForm.BearbeitenFrame.NummerAenderung);
+    AssertTrue('dbcLebt should retain its frame-owned refresh binding.',
+      mainForm.BearbeitenFrame.dbcLebt.OnExit =
+        @mainForm.BearbeitenFrame.LebensstatusVerlassen);
+    AssertTrue('dbgPersonen should retain its double-click binding.',
+      Assigned(mainForm.BearbeitenFrame.dbgPersonen.OnDblClick));
     AssertFalse('The transient lookup grid is hidden at startup.',
-      mainForm.BearbeitenFrame.DBGrid3.Visible);
+      mainForm.BearbeitenFrame.dbgPersonen.Visible);
     AssertFalse('The transient lookup label is hidden at startup.',
-      mainForm.BearbeitenFrame.Label81.Visible);
-    AssertTrue('DBGrid3 should retain its key-down binding.',
-      Assigned(mainForm.BearbeitenFrame.DBGrid3.OnKeyDown));
+      mainForm.BearbeitenFrame.lblWert81.Visible);
+    AssertTrue('dbgPersonen should retain its key-down binding.',
+      Assigned(mainForm.BearbeitenFrame.dbgPersonen.OnKeyDown));
     AssertTrue('The grid should retain its lifecycle event bindings.',
-      Assigned(mainForm.BearbeitenFrame.DBGrid3.OnExit));
+      Assigned(mainForm.BearbeitenFrame.dbgPersonen.OnExit));
     AssertTrue('The navigator should retain its before-action binding.',
-      mainForm.BearbeitenFrame.DBNavigator1.BeforeAction =
-        @mainForm.BearbeitenFrame.DBNavigator1BeforeAction);
+      mainForm.BearbeitenFrame.dbnPersonen.BeforeAction =
+        @mainForm.BearbeitenFrame.dbnPersonenBeforeAction);
     AssertTrue('The navigator save request should use the shared save workflow.',
       mainForm.BearbeitenFrame.OnSaveRequested = @mainForm.speich1);
     AssertTrue('Tab enter should dispatch through the frame.',
@@ -801,7 +801,7 @@ begin
     GlobalVar_0061E0A0 := 'first synthetic value';
     GlobalVar_0061E0A4 := 'second synthetic value';
     GlobalVar_02535B58 := 'third synthetic value';
-    editFrame.DBEdit69.OnChange(editFrame.DBEdit69);
+    editFrame.dbeNummer.OnChange(editFrame.dbeNummer);
     AssertEquals('The reset must not dispatch another host action.',
       Ord(peaTabSheet2Enter), FLastAction);
     AssertEquals(1, FHostActionCount);
@@ -811,19 +811,19 @@ begin
     AssertEquals('', GlobalVar_0061E0A4);
     AssertEquals('', GlobalVar_02535B58);
 
-    editFrame.DBEdit12Exit(editFrame.dbeTauftag);
-    editFrame.DBEdit13Exit(editFrame.DBEdit13);
-    editFrame.DBEdit20Exit(editFrame.dbeBegtag);
-    editFrame.DBEdit21Exit(editFrame.DBEdit21);
+    editFrame.DatumVerlassen(editFrame.dbeTauftag);
+    editFrame.DatumVerlassen(editFrame.dbeTaufmonat);
+    editFrame.DatumVerlassen(editFrame.dbeBegtag);
+    editFrame.DatumVerlassen(editFrame.dbeBegmonat);
     AssertEquals('Listing-only field exits should not dispatch to the host.',
       Ord(peaTabSheet2Enter), FLastAction);
     AssertEquals(1, FHostActionCount);
     AssertTrue('Inert exits should not replace the active host sender.',
       FLastSender = editFrame);
 
-    editFrame.DBNavigator1.BeforeAction(editFrame.DBNavigator1, nbPost);
+    editFrame.dbnPersonen.BeforeAction(editFrame.dbnPersonen, nbPost);
     AssertTrue('Navigator save request should preserve the navigator sender.',
-      FLastSender = editFrame.DBNavigator1);
+      FLastSender = editFrame.dbnPersonen);
     AssertEquals('Navigator save should not dispatch through the tab host.',
       Ord(peaTabSheet2Enter), FLastAction);
     AssertEquals('Navigator save should not invoke the tab host action.',
@@ -851,9 +851,9 @@ begin
     GlobalVar_0061E0A4 := 'search state two';
     GlobalVar_02535B58 := 'shared image state';
 
-    editFrame.DBEdit69Change(editFrame.DBEdit69);
+    editFrame.NummerAenderung(editFrame.dbeNummer);
 
-    AssertEquals('DBEdit69Change should not call the host dispatcher.',
+    AssertEquals('NummerAenderung should not call the host dispatcher.',
       -1, FLastAction);
     AssertEquals('', GlobalVar_0061E0A0);
     AssertEquals('', GlobalVar_0061E0A4);
@@ -878,39 +878,39 @@ begin
   try
     editFrame := mainForm.BearbeitenFrame;
 
-    editFrame.DBGrid3.Visible := True;
-    editFrame.Label81.Visible := True;
-    editFrame.DBGrid3Exit(editFrame.DBGrid3);
-    AssertFalse(editFrame.DBGrid3.Visible);
-    AssertFalse(editFrame.Label81.Visible);
+    editFrame.dbgPersonen.Visible := True;
+    editFrame.lblWert81.Visible := True;
+    editFrame.dbgPersonenExit(editFrame.dbgPersonen);
+    AssertFalse(editFrame.dbgPersonen.Visible);
+    AssertFalse(editFrame.lblWert81.Visible);
     AssertTrue('Leaving the grid should focus dbcKistat on the form.',
       mainForm.ActiveControl = editFrame.dbcKistat);
 
-    editFrame.DBGrid3.Visible := True;
-    editFrame.Label81.Visible := True;
+    editFrame.dbgPersonen.Visible := True;
+    editFrame.lblWert81.Visible := True;
     editFrame.dbcKistat.Text := 'synthetic value';
     key := VK_ESCAPE;
-    editFrame.DBGrid3KeyDown(editFrame.DBGrid3, key, []);
+    editFrame.dbgPersonenKeyDown(editFrame.dbgPersonen, key, []);
     AssertEquals('', editFrame.dbcKistat.Text);
-    AssertFalse(editFrame.DBGrid3.Visible);
-    AssertFalse(editFrame.Label81.Visible);
+    AssertFalse(editFrame.dbgPersonen.Visible);
+    AssertFalse(editFrame.lblWert81.Visible);
     AssertTrue('Escape should focus dbcKistat on the form.',
       mainForm.ActiveControl = editFrame.dbcKistat);
     AssertEquals('The frame should not consume the Escape key.',
       VK_ESCAPE, key);
 
-    editFrame.StringGrid5.Visible := True;
+    editFrame.grdListe.Visible := True;
     key := VK_ESCAPE;
-    editFrame.StringGrid5KeyDown(editFrame.StringGrid5, key, []);
-    AssertFalse(editFrame.StringGrid5.Visible);
+    editFrame.ListenTastendruck(editFrame.grdListe, key, []);
+    AssertFalse(editFrame.grdListe.Visible);
     AssertEquals('The string grid handler should not consume Escape.',
       VK_ESCAPE, key);
 
-    editFrame.StringGrid5.Visible := True;
+    editFrame.grdListe.Visible := True;
     key := Ord('A');
-    editFrame.StringGrid5KeyDown(editFrame.StringGrid5, key, []);
+    editFrame.ListenTastendruck(editFrame.grdListe, key, []);
     AssertTrue('Ordinary keys should leave the string grid visible.',
-      editFrame.StringGrid5.Visible);
+      editFrame.grdListe.Visible);
     AssertEquals(Ord('A'), key);
   finally
     mainForm.Free;
@@ -927,11 +927,11 @@ begin
   try
     mainForm.TabSheet2.OnShow(mainForm.TabSheet2);
     AssertTrue('Showing the edit tab should focus its primary field locally.',
-      mainForm.ActiveControl = mainForm.BearbeitenFrame.DBEdit2);
+      mainForm.ActiveControl = mainForm.BearbeitenFrame.dbeVornamen);
     mainForm.ActiveControl := nil;
     mainForm.FormActivate(mainForm);
     AssertTrue('Form activation should focus the primary field locally.',
-      mainForm.ActiveControl = mainForm.BearbeitenFrame.DBEdit2);
+      mainForm.ActiveControl = mainForm.BearbeitenFrame.dbeVornamen);
   finally
     mainForm.Free;
   end;
@@ -958,8 +958,8 @@ begin
     MainForm.Show;
     MainForm.PageControl1.ActivePage := MainForm.TabSheet2;
     Application.ProcessMessages;
-    MainForm.ActiveControl := EditFrame.DBCheckBox1;
-    AssertTrue(MainForm.ActiveControl = EditFrame.DBCheckBox1);
+    MainForm.ActiveControl := EditFrame.dbcLebt;
+    AssertTrue(MainForm.ActiveControl = EditFrame.dbcLebt);
     FHostActionCount := 0;
     FLastSender := nil;
     EditFrame.BindReadOnlyChildren(nil, nil);
@@ -969,45 +969,45 @@ begin
     AssertFalse('The compatibility memo is hidden behind the visual layout.',
       Context.Visible);
     AssertFalse('The compatibility child grid is hidden behind the visual grid.',
-      EditFrame.StringGrid2.Visible);
+      EditFrame.grdKinder.Visible);
     AssertTrue('The visual name field is shown read-only.',
       (EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit).Visible);
     AssertTrue((EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit).ReadOnly);
-    AssertTrue(EditFrame.DBEdit2.Visible and EditFrame.DBEdit2.ReadOnly);
-    AssertEquals('Vornamen eingeben', EditFrame.DBEdit2.TextHint);
-    AssertEquals('Geburtsort eingeben', EditFrame.ComboBox6.TextHint);
+    AssertTrue(EditFrame.dbeVornamen.Visible and EditFrame.dbeVornamen.ReadOnly);
+    AssertEquals('Vornamen eingeben', EditFrame.dbeVornamen.TextHint);
+    AssertEquals('Geburtsort eingeben', EditFrame.cmbWert6.TextHint);
     AssertTrue('Place combos stream as reference text-hint combos.',
-      EditFrame.ComboBox6 is TTextHintDBComboBox);
+      EditFrame.cmbWert6 is TTextHintDBComboBox);
     AssertEquals('Name eingeben',
       (EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit).TextHint);
-    AssertTrue(EditFrame.StringGrid1.Visible);
+    AssertTrue(EditFrame.grdVerbindungen.Visible);
     AssertTrue((EditFrame.FindComponent('ReadOnlyChildGrid') as TStringGrid).Visible);
     AssertTrue((EditFrame.FindComponent('ReadOnlyChildGrid') as TStringGrid).ShowHint);
     AssertTrue(Pos('A = adoptiert',
       (EditFrame.FindComponent('ReadOnlyChildGrid') as TStringGrid).Hint) = 1);
-    AssertFalse(EditFrame.DBGrid3.Visible);
+    AssertFalse(EditFrame.dbgPersonen.Visible);
     AssertTrue('The person image area stays visible like the reference.',
-      EditFrame.Image1.Visible);
+      EditFrame.imgPersonenbild.Visible);
     AssertFalse('The image switch stays hidden without an image.',
-      EditFrame.UpDown1.Visible);
-    AssertFalse(EditFrame.DBEdit69.Visible);
-    AssertFalse(EditFrame.Memo1.Visible);
+      EditFrame.updWert1.Visible);
+    AssertFalse(EditFrame.dbeNummer.Visible);
+    AssertFalse(EditFrame.memKommentar.Visible);
     EditFrame.TabSheet2Enter(EditFrame);
-    EditFrame.DBNavigator1BeforeAction(EditFrame.DBNavigator1, nbPost);
+    EditFrame.dbnPersonenBeforeAction(EditFrame.dbnPersonen, nbPost);
     AssertEquals(0, FHostActionCount);
     AssertTrue(FLastSender = nil);
-    EditFrame.DBCheckBox1Exit(EditFrame.DBCheckBox1);
+    EditFrame.LebensstatusVerlassen(EditFrame.dbcLebt);
     GlobalVar_0061E0A0 := 'read-only sentinel';
-    EditFrame.DBEdit69Change(EditFrame.DBEdit69);
+    EditFrame.NummerAenderung(EditFrame.dbeNummer);
     AssertEquals('read-only sentinel', GlobalVar_0061E0A0);
     EditFrame.ShowSearchGrid;
     EditFrame.ShowProgress;
-    AssertFalse(EditFrame.StringGrid5.Visible);
-    AssertFalse(EditFrame.Label18.Visible);
-    AssertFalse(EditFrame.Label19.Visible);
+    AssertFalse(EditFrame.grdListe.Visible);
+    AssertFalse(EditFrame.lblWert18.Visible);
+    AssertFalse(EditFrame.lblWert19.Visible);
     Key := VK_ESCAPE;
-    EditFrame.DBGrid3KeyDown(EditFrame.DBGrid3, Key, []);
-    EditFrame.DBGrid3Exit(EditFrame.DBGrid3);
+    EditFrame.dbgPersonenKeyDown(EditFrame.dbgPersonen, Key, []);
+    EditFrame.dbgPersonenExit(EditFrame.dbgPersonen);
     AssertEquals(VK_ESCAPE, Key);
     Application.ProcessMessages;
     AssertTrue('The read-only name field should be focusable.',

@@ -77,17 +77,17 @@ begin
   try
     mainForm.BearbeitenFrame := TBearbeitenFrame.Create(mainForm);
     mainForm.BearbeitenFrame.Parent := mainForm;
-    mainForm.BearbeitenFrame.Label18.Caption := 'stale progress';
-    mainForm.BearbeitenFrame.Label18.Visible := False;
-    mainForm.BearbeitenFrame.Label19.Caption := 'unchanged';
-    mainForm.BearbeitenFrame.Label19.Visible := False;
+    mainForm.BearbeitenFrame.lblWert18.Caption := 'stale progress';
+    mainForm.BearbeitenFrame.lblWert18.Visible := False;
+    mainForm.BearbeitenFrame.lblWert19.Caption := 'unchanged';
+    mainForm.BearbeitenFrame.lblWert19.Visible := False;
 
     mainForm.lab18ein(mainForm);
 
-    AssertTrue(mainForm.BearbeitenFrame.Label18.Visible);
-    AssertEquals('0 %', mainForm.BearbeitenFrame.Label18.Caption);
-    AssertTrue(mainForm.BearbeitenFrame.Label19.Visible);
-    AssertEquals('unchanged', mainForm.BearbeitenFrame.Label19.Caption);
+    AssertTrue(mainForm.BearbeitenFrame.lblWert18.Visible);
+    AssertEquals('0 %', mainForm.BearbeitenFrame.lblWert18.Caption);
+    AssertTrue(mainForm.BearbeitenFrame.lblWert19.Visible);
+    AssertEquals('unchanged', mainForm.BearbeitenFrame.lblWert19.Caption);
   finally
     mainForm.Free;
   end;

@@ -5,20 +5,20 @@ unit tst_AHW52_ChoiceDialogCheckboxPresetTests;
 interface
 
 uses
-  fpcunit, testregistry, Forms, GenealogyListOptionsForm;
+  fpcunit, testregistry, Forms, AHNFokoFeldauswahl;
 
 type
   TTestAHW52ChoiceDialogCheckboxPresets = class(TTestCase)
   private
     FCloseEventCount: Integer;
     FHideEventCount: Integer;
-    function CreateDialogWithCheckBoxes: TGenealogyListOptionsForm;
+    function CreateDialogWithCheckBoxes: TForm31;
     procedure MakeTestFormInvisible(form: TCustomForm);
     procedure RecordFormClose(Sender: TObject; var CloseAction: TCloseAction);
     procedure RecordFormHide(Sender: TObject);
-    procedure SetCheckBoxes(dialog: TGenealogyListOptionsForm; checked: Boolean);
-    procedure AssertMarkAllPreset(dialog: TGenealogyListOptionsForm);
-    procedure AssertCheckBoxes(dialog: TGenealogyListOptionsForm; expected: Boolean);
+    procedure SetCheckBoxes(dialog: TForm31; checked: Boolean);
+    procedure AssertMarkAllPreset(dialog: TForm31);
+    procedure AssertCheckBoxes(dialog: TForm31; expected: Boolean);
   published
     procedure TestMarkAllChecksEveryOptionExceptClearAll;
     procedure TestClearAllUnchecksEveryOption;
@@ -40,9 +40,9 @@ begin
 end;
 
 function TTestAHW52ChoiceDialogCheckboxPresets.CreateDialogWithCheckBoxes:
-  TGenealogyListOptionsForm;
+  TForm31;
 begin
-  Result := TGenealogyListOptionsForm.CreateNew(nil);
+  Result := TForm31.CreateNew(nil);
   Result.CheckBox1 := TCheckBox.Create(Result);
   Result.CheckBox2 := TCheckBox.Create(Result);
   Result.CheckBox3 := TCheckBox.Create(Result);
@@ -61,7 +61,7 @@ begin
   Result.CheckBox16 := TCheckBox.Create(Result);
 end;
 
-procedure TTestAHW52ChoiceDialogCheckboxPresets.SetCheckBoxes(dialog: TGenealogyListOptionsForm;
+procedure TTestAHW52ChoiceDialogCheckboxPresets.SetCheckBoxes(dialog: TForm31;
   checked: Boolean);
 begin
   dialog.CheckBox1.Checked := checked;
@@ -95,7 +95,7 @@ begin
 end;
 
 procedure TTestAHW52ChoiceDialogCheckboxPresets.AssertCheckBoxes(
-  dialog: TGenealogyListOptionsForm; expected: Boolean);
+  dialog: TForm31; expected: Boolean);
 var
   checkBoxes: array[0..15] of TCheckBox;
   index: Integer;
@@ -122,7 +122,7 @@ begin
 end;
 
 procedure TTestAHW52ChoiceDialogCheckboxPresets.AssertMarkAllPreset(
-  dialog: TGenealogyListOptionsForm);
+  dialog: TForm31);
 var
   checkBoxes: array[0..15] of TCheckBox;
   index: Integer;
@@ -151,7 +151,7 @@ end;
 procedure TTestAHW52ChoiceDialogCheckboxPresets.
   TestMarkAllChecksEveryOptionExceptClearAll;
 var
-  dialog: TGenealogyListOptionsForm;
+  dialog: TForm31;
 begin
   dialog := CreateDialogWithCheckBoxes;
   try
@@ -165,7 +165,7 @@ end;
 
 procedure TTestAHW52ChoiceDialogCheckboxPresets.TestClearAllUnchecksEveryOption;
 var
-  dialog: TGenealogyListOptionsForm;
+  dialog: TForm31;
 begin
   dialog := CreateDialogWithCheckBoxes;
   try
@@ -179,14 +179,14 @@ end;
 
 procedure TTestAHW52ChoiceDialogCheckboxPresets.TestFinishHandlerHidesGlobalForm;
 var
-  receiver: TGenealogyListOptionsForm;
-  target: TGenealogyListOptionsForm;
+  receiver: TForm31;
+  target: TForm31;
 begin
   Application.Initialize;
   FHideEventCount := 0;
-  target := TGenealogyListOptionsForm.CreateNew(nil);
-  receiver := TGenealogyListOptionsForm.CreateNew(nil);
-  GenealogyListOptionsForm.Form31 := target;
+  target := TForm31.CreateNew(nil);
+  receiver := TForm31.CreateNew(nil);
+  AHNFokoFeldauswahl.Form31 := target;
   try
     MakeTestFormInvisible(target);
     MakeTestFormInvisible(receiver);
@@ -200,7 +200,7 @@ begin
     AssertFalse('The global target should be hidden.', target.Visible);
     AssertTrue('The method receiver should remain visible.', receiver.Visible);
   finally
-    GenealogyListOptionsForm.Form31 := nil;
+    AHNFokoFeldauswahl.Form31 := nil;
     receiver.Free;
     target.Free;
   end;
@@ -208,14 +208,14 @@ end;
 
 procedure TTestAHW52ChoiceDialogCheckboxPresets.TestCancelHandlerClosesGlobalForm;
 var
-  receiver: TGenealogyListOptionsForm;
-  target: TGenealogyListOptionsForm;
+  receiver: TForm31;
+  target: TForm31;
 begin
   Application.Initialize;
   FCloseEventCount := 0;
-  target := TGenealogyListOptionsForm.CreateNew(nil);
-  receiver := TGenealogyListOptionsForm.CreateNew(nil);
-  GenealogyListOptionsForm.Form31 := target;
+  target := TForm31.CreateNew(nil);
+  receiver := TForm31.CreateNew(nil);
+  AHNFokoFeldauswahl.Form31 := target;
   try
     MakeTestFormInvisible(target);
     MakeTestFormInvisible(receiver);
@@ -230,7 +230,7 @@ begin
       target.Visible);
     AssertTrue('The method receiver should remain visible.', receiver.Visible);
   finally
-    GenealogyListOptionsForm.Form31 := nil;
+    AHNFokoFeldauswahl.Form31 := nil;
     receiver.Free;
     target.Free;
   end;

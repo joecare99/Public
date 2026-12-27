@@ -20,7 +20,7 @@ implementation
 
 uses
   Classes, DB, MemDS, SysUtils, Unit18DataSetExportSource,
-  Unit18ExportWorkflow, GenealogyDataModule;
+  Unit18ExportWorkflow, AHNDatenmodul;
 
 type
   TDestroyingWriter = class(TInterfacedObject, IUnit18TextWriter)
@@ -142,11 +142,11 @@ end;
 
 procedure TTestAHW52Unit18ExportSourceLifetime.DataModuleCloseInvalidatesBoundSource;
 var
-  DataModule: TGenealogyDataModule;
+  DataModule: TDataModule2;
   Source: IUnit18ExportSource;
   Rejected: Boolean;
 begin
-  DataModule := TGenealogyDataModule.Create(nil);
+  DataModule := TDataModule2.Create(nil);
   Source := nil;
   try
     AssertTrue('The data module must provide Table16.', DataModule.Table16 <> nil);

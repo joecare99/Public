@@ -21,7 +21,7 @@ type
 implementation
 
 uses
-  Classes, DB, DBCtrls, Forms, BufDataset, GenealogyDataModule,
+  Classes, DB, DBCtrls, Forms, BufDataset, AHNDatenmodul,
   GenealogyDataModuleAccess, MemDS, AHNTextHint,
   frmAhnenWinMain;
 
@@ -64,35 +64,35 @@ begin
     for FieldName in Fields do Data.FieldDefs.Add(FieldName, ftString, 80);
     for FieldName in OtherFields do Data.FieldDefs.Add(FieldName, ftString, 80);
     Frame.BindePersonenDaten(Data);
-    AssertTrue(Frame.DBEdit33.ReadOnly);
+    AssertTrue(Frame.dbeVornamen.ReadOnly);
     Data.CreateDataset;
     Data.Append;
     Data.FieldByName('Nummer').AsInteger := 1;
     Data.FieldByName('Vornamen').AsString := 'Alt';
     Data.Post;
-    AssertFalse(Frame.DBEdit33.ReadOnly);
-    AssertFalse(Frame.ComboBox16.ReadOnly);
-    AssertFalse(Frame.DBCheckBox2.ReadOnly);
+    AssertFalse(Frame.dbeVornamen.ReadOnly);
+    AssertFalse(Frame.cmbWert16.ReadOnly);
+    AssertFalse(Frame.dbcLebt.ReadOnly);
     AssertFalse('Unbound source controls must not imply persistence.',
-      Frame.ComboBox11.Enabled);
+      Frame.cmbWert11.Enabled);
     Host.Show;
     Application.ProcessMessages;
-    Frame.DBEdit33.SetFocus;
+    Frame.dbeVornamen.SetFocus;
     Data.Edit;
-    Frame.DBEdit33.Text := 'Neuer Vorname';
+    Frame.dbeVornamen.Text := 'Neuer Vorname';
     Data.Post;
     AssertEquals('Neuer Vorname', Data.FieldByName('Vornamen').AsString);
-    Frame.ComboBox10.SetFocus;
+    Frame.cmbWert10.SetFocus;
     Data.Edit;
-    Frame.ComboBox10.Text := 'Neuer Name';
-    TTestDBComboBox(Frame.ComboBox10).SimulateUserChange;
+    Frame.cmbWert10.Text := 'Neuer Name';
+    TTestDBComboBox(Frame.cmbWert10).SimulateUserChange;
     Application.ProcessMessages;
     Data.Post;
     AssertEquals('Neuer Name', Data.FieldByName('Name').AsString);
-    Frame.ComboBox16.SetFocus;
+    Frame.cmbWert16.SetFocus;
     Data.Edit;
-    Frame.ComboBox16.Text := 'Neuer Geburtsort';
-    TTestDBComboBox(Frame.ComboBox16).SimulateUserChange;
+    Frame.cmbWert16.Text := 'Neuer Geburtsort';
+    TTestDBComboBox(Frame.cmbWert16).SimulateUserChange;
     Application.ProcessMessages;
     Data.Post;
     AssertEquals('Neuer Geburtsort', Data.FieldByName('Gebort').AsString);
@@ -108,29 +108,29 @@ begin
     AssertEquals('Neuer Geburtsort', Reopened.FieldByName('Gebort').AsString);
     Data.ReadOnly := True;
     Frame.BindePersonenDaten(Data);
-    AssertTrue(Frame.DBEdit33.ReadOnly);
-    AssertTrue(Frame.ComboBox16.ReadOnly);
-    AssertTrue(Frame.DBCheckBox2.ReadOnly);
+    AssertTrue(Frame.dbeVornamen.ReadOnly);
+    AssertTrue(Frame.cmbWert16.ReadOnly);
+    AssertTrue(Frame.dbcLebt.ReadOnly);
     AssertEquals('Neuer Name', Data.FieldByName('Name').AsString);
     Data.ReadOnly := False;
     Frame.BindePersonenDaten(Data);
-    AssertFalse(Frame.DBEdit33.ReadOnly);
+    AssertFalse(Frame.dbeVornamen.ReadOnly);
     Frame.BindReadOnlySelection(nil);
-    AssertFalse(Frame.DBEdit33.Visible);
+    AssertFalse(Frame.dbeVornamen.Visible);
     Frame.BindePersonenDaten(Data);
-    AssertTrue(Frame.DBEdit33.Visible);
+    AssertTrue(Frame.dbeVornamen.Visible);
     AssertFalse('The originally hidden Delphi control remains hidden.',
-      Frame.Edit4.Visible);
+      Frame.edtWert4.Visible);
     AssertNull(Frame.FindComponent('ReadOnlyPersonDetails'));
-    Frame.DBEdit33.SetFocus;
+    Frame.dbeVornamen.SetFocus;
     Data.Edit;
-    Frame.DBEdit33.Text := 'Nach dem Wechsel';
+    Frame.dbeVornamen.Text := 'Nach dem Wechsel';
     Data.Post;
     AssertEquals('Nach dem Wechsel', Data.FieldByName('Vornamen').AsString);
     Data.Close;
-    AssertTrue(Frame.DBEdit33.ReadOnly);
+    AssertTrue(Frame.dbeVornamen.ReadOnly);
     Frame.BindReadOnlySelection(nil);
-    AssertFalse(Frame.DBEdit33.Visible);
+    AssertFalse(Frame.dbeVornamen.Visible);
     Host.Hide;
   finally
     Host.Free;
@@ -142,7 +142,7 @@ end;
 
 procedure TTestAHW52PersonDetailsFrame.TestReligionExitUsesGenealogyInterface;
 var
-  dataModule: TGenealogyDataModule;
+  dataModule: TDataModule2;
   dataSet: TMemDataset;
   frame: TDetailsFrame;
 begin
@@ -152,7 +152,7 @@ begin
   dataSet.CreateTable;
   dataSet.Open;
   dataSet.Append;
-  dataModule := TGenealogyDataModule.CreateNew(nil);
+  dataModule := TDataModule2.CreateNew(nil);
   frame := TDetailsFrame.Create(nil);
   try
     dataModule.Table1Religion :=
@@ -179,15 +179,15 @@ var
   previousDataModule: IGenealogyDataModule;
 begin
   Application.Initialize;
-  previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
+  previousDataModule := GenealogyDataModuleAccess.AHNDatenmodul;
   frame := TDetailsFrame.Create(nil);
   try
-    GenealogyDataModuleAccess.GenealogyDataModule := nil;
+    GenealogyDataModuleAccess.AHNDatenmodul := nil;
     frame.BindReadOnlySelection(nil);
     frame.dbcReligion.Text := 'Must not be written';
     frame.DBComboBox7Exit(frame.dbcReligion);
   finally
-    GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
+    GenealogyDataModuleAccess.AHNDatenmodul := previousDataModule;
     frame.Free;
   end;
 end;
@@ -206,36 +206,36 @@ begin
       mainForm.DetailsFrame.Parent = mainForm.TabSheet3);
     AssertEquals('The details tab caption should remain unchanged.',
       'Details', mainForm.TabSheet3.Caption);
-    AssertEquals('The frame should own the original 71 controls and Edit4.',
+    AssertEquals('The frame should own the original 71 controls and edtWert4.',
       72, mainForm.DetailsFrame.ComponentCount);
-    AssertTrue('Edit4 should stream as a standard TEdit.',
-      mainForm.DetailsFrame.Edit4 is TEdit);
-    AssertEquals(115, mainForm.DetailsFrame.Edit4.Left);
-    AssertEquals(379, mainForm.DetailsFrame.Edit4.Top);
-    AssertEquals(25, mainForm.DetailsFrame.Edit4.Width);
-    AssertEquals(24, mainForm.DetailsFrame.Edit4.Height);
-    AssertEquals(2, mainForm.DetailsFrame.Edit4.MaxLength);
-    AssertFalse(mainForm.DetailsFrame.Edit4.AutoSize);
-    AssertFalse(mainForm.DetailsFrame.Edit4.Visible);
+    AssertTrue('edtWert4 should stream as a standard TEdit.',
+      mainForm.DetailsFrame.edtWert4 is TEdit);
+    AssertEquals(115, mainForm.DetailsFrame.edtWert4.Left);
+    AssertEquals(379, mainForm.DetailsFrame.edtWert4.Top);
+    AssertEquals(25, mainForm.DetailsFrame.edtWert4.Width);
+    AssertEquals(24, mainForm.DetailsFrame.edtWert4.Height);
+    AssertEquals(2, mainForm.DetailsFrame.edtWert4.MaxLength);
+    AssertFalse(mainForm.DetailsFrame.edtWert4.AutoSize);
+    AssertFalse(mainForm.DetailsFrame.edtWert4.Visible);
     AssertEquals('The religion combo should retain its original horizontal position.',
       261, mainForm.DetailsFrame.dbcReligion.Left);
     AssertEquals('The religion combo should retain its original vertical position.',
       229, mainForm.DetailsFrame.dbcReligion.Top);
     AssertEquals('dbcReligion should retain its religion field binding.',
       'Religion', mainForm.DetailsFrame.dbcReligion.DataField);
-    AssertEquals('DBEdit33 should retain its given-name field binding.',
-      'Vornamen', mainForm.DetailsFrame.DBEdit33.DataField);
+    AssertEquals('dbeVornamen should retain its given-name field binding.',
+      'Vornamen', mainForm.DetailsFrame.dbeVornamen.DataField);
     AssertTrue('The bound combo exit event should belong to the frame.',
       mainForm.DetailsFrame.dbcReligion.OnExit =
         @mainForm.DetailsFrame.DBComboBox7Exit);
     AssertTrue('The relationship combo change event should belong to frame.',
-      mainForm.DetailsFrame.ComboBox5.OnChange =
-        @mainForm.DetailsFrame.ComboBox5Change);
+      mainForm.DetailsFrame.cmbWert5.OnChange =
+        @mainForm.DetailsFrame.VerbindungsartGeaendert);
     AssertTrue('The relationship combo exit event should belong to frame.',
-      mainForm.DetailsFrame.ComboBox5.OnExit =
-        @mainForm.DetailsFrame.ComboBox5Exit);
+      mainForm.DetailsFrame.cmbWert5.OnExit =
+        @mainForm.DetailsFrame.VerbindungsartVerlassen);
     AssertTrue('The hidden legacy key handler should retain a typed binding.',
-      mainForm.DetailsFrame.ComboBox1.OnKeyPress =
+      mainForm.DetailsFrame.cmbWert1.OnKeyPress =
         @mainForm.DetailsFrame.ComboBox1KeyPress);
     AssertTrue('Tab enter should dispatch through the details frame.',
       mainForm.TabSheet3.OnEnter =
@@ -258,23 +258,23 @@ begin
   try
     AssertTrue('The Details frame should be streamed.',
       Assigned(mainForm.DetailsFrame));
-    mainForm.DetailsFrame.ComboBox5Change(
-      mainForm.DetailsFrame.ComboBox5);
-    AssertTrue('Relationship change should focus the frame-owned Edit4.',
-      mainForm.ActiveControl = mainForm.DetailsFrame.Edit4);
+    mainForm.DetailsFrame.VerbindungsartGeaendert(
+      mainForm.DetailsFrame.cmbWert5);
+    AssertTrue('Relationship change should focus the frame-owned edtWert4.',
+      mainForm.ActiveControl = mainForm.DetailsFrame.edtWert4);
 
     mainForm.DetailsFrame.TabSheet3Enter(
       mainForm.DetailsFrame);
-    mainForm.DetailsFrame.DBEdit55Exit(
-      mainForm.DetailsFrame.DBEdit55);
-    mainForm.DetailsFrame.ComboBox1Exit(
-      mainForm.DetailsFrame.ComboBox1);
-    mainForm.DetailsFrame.ComboBox10Exit(
-      mainForm.DetailsFrame.ComboBox10);
-    mainForm.DetailsFrame.ComboBox11Exit(
-      mainForm.DetailsFrame.ComboBox11);
-    mainForm.DetailsFrame.ComboBox19Exit(
-      mainForm.DetailsFrame.ComboBox19);
+    mainForm.DetailsFrame.PersonenDatumJahrVerlassen(
+      mainForm.DetailsFrame.dbeBegjahr);
+    mainForm.DetailsFrame.EheEntwurfsortVerlassen(
+      mainForm.DetailsFrame.cmbWert1);
+    mainForm.DetailsFrame.NameOderOrtVerlassen(
+      mainForm.DetailsFrame.cmbWert10);
+    mainForm.DetailsFrame.QuellenfeldVerlassen(
+      mainForm.DetailsFrame.cmbWert11);
+    mainForm.DetailsFrame.NameOderOrtVerlassen(
+      mainForm.DetailsFrame.cmbWert19);
   finally
     mainForm.Free;
   end;
@@ -289,10 +289,10 @@ begin
   Frame := TDetailsFrame.Create(nil);
   try
     AssertTrue('Details edits stream as reference text-hint edits.',
-      Frame.DBEdit33 is TTextHintDBEdit);
-    AssertEquals('Vornamen eingeben', Frame.DBEdit33.TextHint);
-    AssertEquals('Todesursache eingeben', Frame.DBEdit60.TextHint);
-    AssertEquals('Geburtsort eingeben', Frame.ComboBox16.TextHint);
+      Frame.dbeVornamen is TTextHintDBEdit);
+    AssertEquals('Vornamen eingeben', Frame.dbeVornamen.TextHint);
+    AssertEquals('Todesursache eingeben', Frame.dbeTodesurs.TextHint);
+    AssertEquals('Geburtsort eingeben', Frame.cmbWert16.TextHint);
     Frame.BindReadOnlySelection(nil);
     NameEdit := Frame.FindComponent('ReadOnlyNameEdit') as TEdit;
     TitleEdit := Frame.FindComponent('ReadOnlyTitleEdit') as TEdit;

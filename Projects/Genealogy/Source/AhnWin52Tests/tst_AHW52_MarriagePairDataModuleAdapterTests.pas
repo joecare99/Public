@@ -6,14 +6,14 @@ unit tst_AHW52_MarriagePairDataModuleAdapterTests;
 interface
 
 uses
-  fpcunit, testregistry, GenealogyDataModule, GenealogyDataModuleAccess,
+  fpcunit, testregistry, AHNDatenmodul, GenealogyDataModuleAccess,
   DBParadoxConnection, SQLite3Conn, SQLDB;
 
 type
   TTestAHW52MarriagePairDataModuleAdapter = class(TTestCase)
   private
     FConnection: TSQLite3Connection;
-    FDataModule: TGenealogyDataModule;
+    FDataModule: TDataModule2;
     FDataModuleInterface: IGenealogyDataModule;
     FSetupQuery: TSQLQuery;
     FTransaction: TSQLTransaction;
@@ -356,7 +356,7 @@ begin
   FConnection := TSQLite3Connection.Create(nil);
   FTransaction := TSQLTransaction.Create(nil);
   FSetupQuery := TSQLQuery.Create(nil);
-  FDataModule := TGenealogyDataModule.Create(nil);
+  FDataModule := TDataModule2.Create(nil);
   try
     FConnection.DatabaseName := ':memory:';
     FConnection.OpenFlags := [sofReadWrite, sofCreate, sofMemory];
@@ -451,7 +451,7 @@ begin
   FDataModule.Table5.Database := nil;
   FDataModule.Free;
 
-  FDataModule := TGenealogyDataModule.Create(nil);
+  FDataModule := TDataModule2.Create(nil);
   FParadoxDirectory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
     'AHW52MarriagePair-' + IntToStr(GetTickCount64);
   if not ForceDirectories(FParadoxDirectory) then
@@ -692,7 +692,7 @@ begin
   AssertFalse('The operation leaves Table5 closed after committing.',
     FDataModule.Table5.Active);
   AssertEquals(2, CountPersistedRows);
-  DataSet := TGenealogyDataModule(FDataModule).Table5;
+  DataSet := TDataModule2(FDataModule).Table5;
   DataSet.Close;
   DataSet.Open;
   AssertTrue(DataSet.Locate('Nummer;Epnum', VarArrayOf([101, 202]), []));
@@ -928,7 +928,7 @@ var
   RaisedExpectedError: Boolean;
   DataSet: TSQLTable;
 begin
-  DataSet := TSQLTable(TGenealogyDataModule(FDataModule).Table5);
+  DataSet := TSQLTable(TDataModule2(FDataModule).Table5);
   DataSet.Open;
   DataSet.Edit;
   RaisedExpectedError := False;

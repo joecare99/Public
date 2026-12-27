@@ -107,80 +107,80 @@ begin
     AssertEquals('The frame should own the original 37 tab controls.',
       37, mainForm.EheFrame.ComponentCount);
     AssertEquals('The spouse grid should retain its original horizontal position.',
-      55, mainForm.EheFrame.StringGrid3.Left);
+      55, mainForm.EheFrame.grdPartner.Left);
     AssertEquals('The spouse grid should retain its original width.',
-      531, mainForm.EheFrame.StringGrid3.Width);
+      531, mainForm.EheFrame.grdPartner.Width);
     AssertEquals('The church marriage day should retain its field binding.',
       'Htag', mainForm.EheFrame.dbeHtag.DataField);
     AssertEquals('The church marriage month should retain its field binding.',
-      'Hmonat', mainForm.EheFrame.DBEdit36.DataField);
+      'Hmonat', mainForm.EheFrame.dbeHmonat.DataField);
     AssertEquals('The church marriage year should retain its field binding.',
-      'Hjahr', mainForm.EheFrame.DBEdit37.DataField);
+      'Hjahr', mainForm.EheFrame.dbeHjahr.DataField);
     AssertEquals('The church witnesses should retain their field binding.',
-      'Trauz', mainForm.EheFrame.DBEdit38.DataField);
+      'Trauz', mainForm.EheFrame.dbeTrauz.DataField);
     AssertEquals('The civil marriage day should retain its field binding.',
       'Satag', mainForm.EheFrame.dbeSatag.DataField);
     AssertEquals('The civil marriage month should retain its field binding.',
-      'Samonat', mainForm.EheFrame.DBEdit41.DataField);
+      'Samonat', mainForm.EheFrame.dbeSamonat.DataField);
     AssertEquals('The civil marriage year should retain its field binding.',
-      'Sajahr', mainForm.EheFrame.DBEdit45.DataField);
+      'Sajahr', mainForm.EheFrame.dbeSajahr.DataField);
     AssertEquals('The civil witnesses should retain their field binding.',
-      'Satrauz', mainForm.EheFrame.DBEdit46.DataField);
+      'Satrauz', mainForm.EheFrame.dbeSatrauz.DataField);
     AssertEquals('The relationship type should retain its field binding.',
-      'Verbind', mainForm.EheFrame.DBComboBox1.DataField);
+      'Verbind', mainForm.EheFrame.dbcVerbind.DataField);
     AssertEquals('The separation day should retain its field binding.',
       'Schtag', mainForm.EheFrame.dbeSchtag.DataField);
     AssertEquals('The separation month should retain its field binding.',
-      'Schmonat', mainForm.EheFrame.DBEdit62.DataField);
+      'Schmonat', mainForm.EheFrame.dbeSchmonat.DataField);
     AssertEquals('The separation year should retain its field binding.',
-      'Schjahr', mainForm.EheFrame.DBEdit63.DataField);
-    AssertEquals('MM', mainForm.EheFrame.DBEdit36.TextHint);
-    AssertEquals('MM', mainForm.EheFrame.DBEdit41.TextHint);
-    AssertEquals('MM', mainForm.EheFrame.DBEdit62.TextHint);
-    AssertEquals('JJJJ', mainForm.EheFrame.DBEdit37.TextHint);
-    AssertEquals('JJJJ', mainForm.EheFrame.DBEdit45.TextHint);
-    AssertEquals('JJJJ', mainForm.EheFrame.DBEdit63.TextHint);
-    AssertEquals('Trauzeugen eingeben', mainForm.EheFrame.DBEdit38.TextHint);
-    AssertEquals('Trauzeugen eingeben', mainForm.EheFrame.DBEdit46.TextHint);
+      'Schjahr', mainForm.EheFrame.dbeSchjahr.DataField);
+    AssertEquals('MM', mainForm.EheFrame.dbeHmonat.TextHint);
+    AssertEquals('MM', mainForm.EheFrame.dbeSamonat.TextHint);
+    AssertEquals('MM', mainForm.EheFrame.dbeSchmonat.TextHint);
+    AssertEquals('JJJJ', mainForm.EheFrame.dbeHjahr.TextHint);
+    AssertEquals('JJJJ', mainForm.EheFrame.dbeSajahr.TextHint);
+    AssertEquals('JJJJ', mainForm.EheFrame.dbeSchjahr.TextHint);
+    AssertEquals('Trauzeugen eingeben', mainForm.EheFrame.dbeTrauz.TextHint);
+    AssertEquals('Trauzeugen eingeben', mainForm.EheFrame.dbeSatrauz.TextHint);
     AssertEquals('Kirchlichen Heiratsort eingeben',
-      mainForm.EheFrame.ComboBox20.TextHint);
+      mainForm.EheFrame.cmbWert20.TextHint);
     AssertEquals('Standesamtort eingeben',
-      mainForm.EheFrame.ComboBox21.TextHint);
+      mainForm.EheFrame.cmbWert21.TextHint);
     AssertEquals('Scheidungsort eingeben',
-      mainForm.EheFrame.ComboBox22.TextHint);
+      mainForm.EheFrame.cmbWert22.TextHint);
     AssertTrue('The spouse-grid click event should belong to the frame.',
-      mainForm.EheFrame.StringGrid3.OnClick =
-        @mainForm.EheFrame.StringGrid3Click);
+      mainForm.EheFrame.grdPartner.OnClick =
+        @mainForm.EheFrame.grdPartnerClick);
     AssertTrue('The church-marriage year exit event should belong to the frame.',
-      mainForm.EheFrame.DBEdit37.OnExit =
-        @mainForm.EheFrame.DBEdit37Exit);
+      mainForm.EheFrame.dbeHjahr.OnExit =
+        @mainForm.EheFrame.HjahrExit);
     AssertTrue('The civil-marriage year exit event should belong to the frame.',
-      mainForm.EheFrame.DBEdit45.OnExit =
-        @mainForm.EheFrame.DBEdit45Exit);
+      mainForm.EheFrame.dbeSajahr.OnExit =
+        @mainForm.EheFrame.SajahrExit);
     AssertTrue('The separation-year exit event should belong to the frame.',
-      mainForm.EheFrame.DBEdit63.OnExit =
-        @mainForm.EheFrame.DBEdit63Exit);
+      mainForm.EheFrame.dbeSchjahr.OnExit =
+        @mainForm.EheFrame.SchjahrExit);
     AssertTrue('The relationship-type exit event should belong to the frame.',
-      mainForm.EheFrame.DBComboBox1.OnExit =
-        @mainForm.EheFrame.DBComboBox1Exit);
+      mainForm.EheFrame.dbcVerbind.OnExit =
+        @mainForm.EheFrame.VerbindExit);
     AssertTrue('The church-marriage date combo should retain its exit event.',
-      mainForm.EheFrame.ComboBox20.OnExit =
-        @mainForm.EheFrame.ComboBox20Exit);
+      mainForm.EheFrame.cmbWert20.OnExit =
+        @mainForm.EheFrame.HeiratsortExit);
     AssertTrue('The civil-marriage date combo should retain its exit event.',
-      mainForm.EheFrame.ComboBox21.OnExit =
-        @mainForm.EheFrame.ComboBox20Exit);
+      mainForm.EheFrame.cmbWert21.OnExit =
+        @mainForm.EheFrame.StandesamtortExit);
     AssertTrue('The separation date combo should retain its exit event.',
-      mainForm.EheFrame.ComboBox22.OnExit =
-        @mainForm.EheFrame.ComboBox20Exit);
+      mainForm.EheFrame.cmbWert22.OnExit =
+        @mainForm.EheFrame.ScheidungsortExit);
     AssertTrue('The church-witness combo should retain its exit event.',
-      mainForm.EheFrame.ComboBox23.OnExit =
-        @mainForm.EheFrame.ComboBox11Exit);
+      mainForm.EheFrame.cmbWert23.OnExit =
+        @mainForm.EheFrame.HeiratsquelleExit);
     AssertTrue('The civil-witness combo should retain its exit event.',
-      mainForm.EheFrame.ComboBox24.OnExit =
-        @mainForm.EheFrame.ComboBox11Exit);
+      mainForm.EheFrame.cmbWert24.OnExit =
+        @mainForm.EheFrame.StandesamtsquelleExit);
     AssertTrue('The separation-source combo should retain its exit event.',
-      mainForm.EheFrame.ComboBox25.OnExit =
-        @mainForm.EheFrame.ComboBox11Exit);
+      mainForm.EheFrame.cmbWert25.OnExit =
+        @mainForm.EheFrame.ScheidungsquelleExit);
     AssertTrue('Tab enter should dispatch through the relationships frame.',
       mainForm.TabSheet4.OnEnter =
         @mainForm.EheFrame.TabSheet4Enter);

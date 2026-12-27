@@ -838,9 +838,9 @@ procedure TMainFormPrivacyModeActions.SetPrivacyHighlight(
   const Enabled: Boolean);
 begin
   if Enabled then
-    FForm.BearbeitenFrame.DBText1.Color := clYellow
+    FForm.BearbeitenFrame.dbtNummer.Color := clYellow
   else
-    FForm.BearbeitenFrame.DBText1.Color := clSilver;
+    FForm.BearbeitenFrame.dbtNummer.Color := clSilver;
 end;
 
 procedure TMainFormPrivacyModeActions.SetDataSetFilter(
@@ -934,7 +934,7 @@ var
   CurrentPersonField: TField;
   PersonDataSet: TDataSet;
 begin
-  CurrentPersonField := FForm.BearbeitenFrame.DBText1.Field;
+  CurrentPersonField := FForm.BearbeitenFrame.dbtNummer.Field;
   if CurrentPersonField = nil then
     raise EInvalidOperation.Create('DBText1 has no bound field during close.');
   if CurrentPersonField.AsString <> '' then
@@ -1183,8 +1183,8 @@ begin
 
   if Assigned(BearbeitenFrame) then
   begin
-    BearbeitenFrame.DBGrid3.Visible := False;
-    BearbeitenFrame.Label81.Visible := False;
+    BearbeitenFrame.dbgPersonen.Visible := False;
+    BearbeitenFrame.lblWert81.Visible := False;
     BearbeitenFrame.OnHostAction := @HandlePersonEditHostAction;
     BearbeitenFrame.OnSaveRequested := @speich1;
     TabSheet2.OnEnter := @BearbeitenFrame.TabSheet2Enter;
@@ -44516,7 +44516,7 @@ Framework/API calls: Grids.TCustomGrid.SetColWidths(TCustomGrid;Longint;Integer)
 }
 procedure TForm1.gridanp;
 begin
-  with BearbeitenFrame.StringGrid1 do
+  with BearbeitenFrame.grdVerbindungen do
   begin
     ColWidths[1] := Round(Width * 1.3 / 10);
     ColWidths[2] := Round(Width * 4.5 / 10);
@@ -44525,7 +44525,7 @@ begin
     ColWidths[5] := Round(Width * 1.4 / 10);
   end;
 
-  with BearbeitenFrame.StringGrid2 do
+  with BearbeitenFrame.grdKinder do
   begin
     if BearbeitenFrame.ReadOnlyChildrenMode then
     begin
@@ -44570,7 +44570,7 @@ begin
     end;
   end;
 
-  with BearbeitenFrame.StringGrid5 do
+  with BearbeitenFrame.grdListe do
   begin
     ColWidths[0] := Round(Width * 1.3 / 10);
     ColWidths[1] := Round(Width * 5.3 / 10);

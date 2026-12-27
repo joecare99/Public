@@ -16,12 +16,12 @@ type
 implementation
 
 uses
-  Controls, StdCtrls, OrtsfamilienbuchOptionsForm;
+  Controls, StdCtrls, AHNOFBParameter;
 
 procedure TTestAHW52FieldListFormClose.
   TestFormCloseSerializesListsAndStoresSelectionFlags;
 var
-  fieldListForm: TOrtsfamilienbuchOptionsForm;
+  fieldListForm: TForm24;
   checkBoxes: array[1..18] of TCheckBox;
   previousFlags: array[1..18] of LongInt;
   previousFieldList: string;
@@ -49,7 +49,7 @@ begin
   previousFlags[17] := GlobalVar_02535420;
   previousFlags[18] := GlobalVar_02535424;
 
-  fieldListForm := TOrtsfamilienbuchOptionsForm.CreateNew(nil);
+  fieldListForm := TForm24.CreateNew(nil);
   try
     fieldListForm.ListBox3 := TListBox.Create(fieldListForm);
     fieldListForm.ListBox3.Parent := fieldListForm;

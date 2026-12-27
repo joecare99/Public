@@ -5,14 +5,14 @@ unit tst_AHW52_CalendarMenuControllerTests;
 interface
 
 uses
-  fpcunit, testregistry, Forms, frmAhnenWinMain, GregorianCalendar,
-  FrenchRepublicanCalendarForm;
+  fpcunit, testregistry, Forms, frmAhnenWinMain, AHNGregorianischerKalender,
+  AHNRevolutionskalender;
 
 type
   TTestAHW52CalendarMenuController = class(TTestCase)
   private
     FMainForm: TForm1;
-    FPreviousForm7: TFrenchRepublicanCalendarForm;
+    FPreviousForm7: TForm7;
     procedure PrepareMainForm;
   protected
     procedure SetUp; override;
@@ -37,8 +37,8 @@ type
   TRecordingMainForm = class(TForm1)
   private
     FCalls: TStringList;
-    FDialog: TFrenchRepublicanCalendarForm;
-    FGregorianDialog: TGregorianCalendarForm;
+    FDialog: TForm7;
+    FGregorianDialog: TForm6;
     FFailDuringShow: Boolean;
     FFailDuringGregorianShow: Boolean;
     FFailDuringSave: Boolean;
@@ -51,28 +51,28 @@ type
   protected
     procedure ActivateCalendarEditTab; override;
     procedure SaveBeforeCalendar(Sender: TObject); override;
-    function CreateGregorianCalendarForm: TGregorianCalendarForm; override;
+    function CreateGregorianCalendarForm: TForm6; override;
     procedure ConfigureGregorianCalendarForm(
-      CalendarForm: TGregorianCalendarForm); override;
+      CalendarForm: TForm6); override;
     procedure ShowGregorianCalendarForm(
-      CalendarForm: TGregorianCalendarForm); override;
+      CalendarForm: TForm6); override;
     procedure DisposeGregorianCalendarForm(
-      CalendarForm: TGregorianCalendarForm); override;
+      CalendarForm: TForm6); override;
     function CreateFrenchRepublicanCalendarForm:
-      TFrenchRepublicanCalendarForm; override;
+      TForm7; override;
     procedure AssignFrenchCalendarFormReference(
-      CalendarForm: TFrenchRepublicanCalendarForm); override;
+      CalendarForm: TForm7); override;
     procedure ShowFrenchRepublicanCalendarForm(
-      CalendarForm: TFrenchRepublicanCalendarForm); override;
+      CalendarForm: TForm7); override;
     procedure ReleaseFrenchRepublicanCalendarForm(
-      CalendarForm: TFrenchRepublicanCalendarForm); override;
+      CalendarForm: TForm7); override;
     procedure ClearFrenchCalendarFormReference; override;
   public
     destructor Destroy; override;
     procedure InitializeRecorder;
     property Calls: TStringList read FCalls;
-    property Dialog: TFrenchRepublicanCalendarForm read FDialog;
-    property GregorianDialog: TGregorianCalendarForm read FGregorianDialog;
+    property Dialog: TForm7 read FDialog;
+    property GregorianDialog: TForm6 read FGregorianDialog;
     property FailDuringShow: Boolean
       read FFailDuringShow write FFailDuringShow;
     property FailDuringGregorianShow: Boolean
@@ -116,15 +116,15 @@ begin
 end;
 
 function TRecordingMainForm.CreateGregorianCalendarForm:
-  TGregorianCalendarForm;
+  TForm6;
 begin
   FCalls.Add('create-gregorian');
-  FGregorianDialog := TGregorianCalendarForm.CreateNew(Self);
+  FGregorianDialog := TForm6.CreateNew(Self);
   Result := FGregorianDialog;
 end;
 
 procedure TRecordingMainForm.ConfigureGregorianCalendarForm(
-  CalendarForm: TGregorianCalendarForm);
+  CalendarForm: TForm6);
 begin
   inherited ConfigureGregorianCalendarForm(CalendarForm);
   FCalls.Add('configure-gregorian');
@@ -133,7 +133,7 @@ begin
 end;
 
 procedure TRecordingMainForm.ShowGregorianCalendarForm(
-  CalendarForm: TGregorianCalendarForm);
+  CalendarForm: TForm6);
 begin
   FCalls.Add('show-gregorian');
   if FFailDuringGregorianShow then
@@ -141,7 +141,7 @@ begin
 end;
 
 procedure TRecordingMainForm.DisposeGregorianCalendarForm(
-  CalendarForm: TGregorianCalendarForm);
+  CalendarForm: TForm6);
 begin
   FCalls.Add('free-gregorian');
   inherited DisposeGregorianCalendarForm(CalendarForm);
@@ -149,33 +149,33 @@ begin
 end;
 
 function TRecordingMainForm.CreateFrenchRepublicanCalendarForm:
-  TFrenchRepublicanCalendarForm;
+  TForm7;
 begin
   FCalls.Add('create');
-  FDialog := TFrenchRepublicanCalendarForm.CreateNew(Self);
+  FDialog := TForm7.CreateNew(Self);
   Result := FDialog;
 end;
 
 procedure TRecordingMainForm.AssignFrenchCalendarFormReference(
-  CalendarForm: TFrenchRepublicanCalendarForm);
+  CalendarForm: TForm7);
 begin
   FCalls.Add('assign-reference');
   inherited AssignFrenchCalendarFormReference(CalendarForm);
 end;
 
 procedure TRecordingMainForm.ShowFrenchRepublicanCalendarForm(
-  CalendarForm: TFrenchRepublicanCalendarForm);
+  CalendarForm: TForm7);
 begin
   FCalls.Add('show');
   FGlobalReferenceWasSet :=
-    FrenchRepublicanCalendarForm.Form7 = CalendarForm;
+    AHNRevolutionskalender.Form7 = CalendarForm;
   FOwnerWasMainForm := CalendarForm.Owner = Self;
   if FFailDuringShow then
     raise EInjectedCalendarDialogFailure.Create('Injected modal failure.');
 end;
 
 procedure TRecordingMainForm.ReleaseFrenchRepublicanCalendarForm(
-  CalendarForm: TFrenchRepublicanCalendarForm);
+  CalendarForm: TForm7);
 begin
   FCalls.Add('release');
   CalendarForm.Free;
@@ -192,8 +192,8 @@ procedure TTestAHW52CalendarMenuController.SetUp;
 begin
   inherited SetUp;
   Application.Initialize;
-  FPreviousForm7 := FrenchRepublicanCalendarForm.Form7;
-  FrenchRepublicanCalendarForm.Form7 := nil;
+  FPreviousForm7 := AHNRevolutionskalender.Form7;
+  AHNRevolutionskalender.Form7 := nil;
   FMainForm := TRecordingMainForm.CreateNew(nil);
   TRecordingMainForm(FMainForm).InitializeRecorder;
   PrepareMainForm;
@@ -202,7 +202,7 @@ end;
 procedure TTestAHW52CalendarMenuController.TearDown;
 begin
   FMainForm.Free;
-  FrenchRepublicanCalendarForm.Form7 := TFrenchRepublicanCalendarForm(
+  AHNRevolutionskalender.Form7 := TForm7(
     FPreviousForm7);
   inherited TearDown;
 end;
@@ -239,7 +239,7 @@ begin
   AssertFalse('The dialog is released after the modal call.',
     Assigned(recordingForm.Dialog));
   AssertFalse('The global form reference is cleared after release.',
-    Assigned(FrenchRepublicanCalendarForm.Form7));
+    Assigned(AHNRevolutionskalender.Form7));
 end;
 
 procedure TTestAHW52CalendarMenuController.
@@ -265,7 +265,7 @@ begin
   AssertFalse('The dialog is released after the failure.',
     Assigned(recordingForm.Dialog));
   AssertFalse('The global form reference is cleared after failure.',
-    Assigned(FrenchRepublicanCalendarForm.Form7));
+    Assigned(AHNRevolutionskalender.Form7));
 end;
 
 procedure TTestAHW52CalendarMenuController.

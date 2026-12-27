@@ -26,7 +26,7 @@ type
 implementation
 
 uses
-  SysUtils, GenealogyDataModule, AHNAnzeigeVM;
+  SysUtils, AHNDatenmodul, AHNAnzeigeVM;
 
 procedure TAnzeigeViewModelTests.TestVerbindungenText;
 begin

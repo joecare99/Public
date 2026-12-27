@@ -38,15 +38,15 @@ type
 implementation
 
 uses
-  GregorianCalendar,
+  AHNGregorianischerKalender,
   GregorianCalendarPrintCompatibilityError,
   GregorianCalendarPrintWorkflow;
 
 procedure TTestAHW52GregorianCalendarPrint.TestCloseResetsModalResult;
 var
-  calendarForm: TGregorianCalendarForm;
+  calendarForm: TForm6;
 begin
-  calendarForm := TGregorianCalendarForm.CreateNew(nil);
+  calendarForm := TForm6.CreateNew(nil);
   try
     calendarForm.ModalResult := mrOk;
     calendarForm.FormClose(calendarForm);
@@ -59,9 +59,9 @@ end;
 procedure TTestAHW52GregorianCalendarPrint.
   TestUnsupportedPrintRaisesBeforeAccessingControls;
 var
-  calendarForm: TGregorianCalendarForm;
+  calendarForm: TForm6;
 begin
-  calendarForm := TGregorianCalendarForm.CreateNew(nil);
+  calendarForm := TForm6.CreateNew(nil);
   try
     try
       calendarForm.btnPrintKalenderClick(calendarForm);

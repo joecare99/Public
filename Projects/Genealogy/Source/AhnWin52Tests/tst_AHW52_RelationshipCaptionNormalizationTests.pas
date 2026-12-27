@@ -25,7 +25,7 @@ function CreateDetailsFrameWithRelationshipComboBox(
   out relationshipComboBox: TComboBox): TDetailsFrame;
 begin
   Result := TDetailsFrame.Create(nil);
-  relationshipComboBox := Result.ComboBox5;
+  relationshipComboBox := Result.cmbWert5;
 end;
 
 procedure TTestAHW52RelationshipCaptionNormalization.TestNormalizesMarriageCaption;
@@ -38,7 +38,7 @@ begin
   try
     relationshipComboBox.Text := 'vorherige heschl. Verbindung';
 
-    detailsFrame.ComboBox5Exit(relationshipComboBox);
+    detailsFrame.VerbindungsartVerlassen(relationshipComboBox);
 
     AssertEquals('Eheschliessung', relationshipComboBox.Text);
   finally
@@ -56,7 +56,7 @@ begin
   try
     relationshipComboBox.Text := 'andere Bez. zur Familie';
 
-    detailsFrame.ComboBox5Exit(relationshipComboBox);
+    detailsFrame.VerbindungsartVerlassen(relationshipComboBox);
 
     AssertEquals('andere Beziehung', relationshipComboBox.Text);
   finally
@@ -74,7 +74,7 @@ begin
   try
     relationshipComboBox.Text := 'Verlobung';
 
-    detailsFrame.ComboBox5Exit(relationshipComboBox);
+    detailsFrame.VerbindungsartVerlassen(relationshipComboBox);
 
     AssertEquals('Verlobung', relationshipComboBox.Text);
   finally
@@ -92,7 +92,7 @@ begin
   try
     relationshipComboBox.Text := 'Heschl. Verbindung';
 
-    detailsFrame.ComboBox5Exit(relationshipComboBox);
+    detailsFrame.VerbindungsartVerlassen(relationshipComboBox);
 
     AssertEquals('Heschl. Verbindung', relationshipComboBox.Text);
   finally
