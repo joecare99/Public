@@ -6,10 +6,10 @@ uses
   {$IFNDEF FPC} Windows, Messages,  {$ENDIF}SysUtils, DateUtils, StrUtils, Classes, Types, Graphics, Controls, Forms, Menus,
   Dialogs, StdCtrls, ExtCtrls, Buttons, ComCtrls, DBGrids, DbCtrls, FileCtrl,
   ExtDlgs, PrintersDlgs, DB, BufDataset, sqldb,
-  AHW52PersonSelectionFrame, AHW52PersonEditFrame,
-  AHW52PersonDetailsFrame, AHW52RelationshipsFrame, AHW52SiblingsFrame,
+  AHNAuswahl, AHNBearbeiten,
+  AHNDetails, AHNEhe, AHNGeschwister,
   AHNText, AHNSuche, AHNAdresse,
-  AHW52PicturesFrame, GregorianCalendar, FrenchRepublicanCalendarForm,
+  AHNBilderGalerie, GregorianCalendar, FrenchRepublicanCalendarForm,
   CalendarMenuController, GenealogyDataModule, ConfiguredTenantSession,
   AHW52PersonNameWriter,
   GenealogyDataModuleAccess, TenantSessionContracts;
@@ -50,15 +50,15 @@ type
 	
     PageControl1: TPageControl;
     TabSheet1: TTabSheet;
-    PersonSelectionFrame: TAHW52PersonSelectionFrame;
+    AuswahlFrame: TAuswahlFrame;
     TabSheet2: TTabSheet;
-    PersonEditFrame: TAHW52PersonEditFrame;
+    BearbeitenFrame: TBearbeitenFrame;
     TabSheet3: TTabSheet;
-    PersonDetailsFrame: TAHW52PersonDetailsFrame;
+    DetailsFrame: TDetailsFrame;
     TabSheet4: TTabSheet;
-    RelationshipsFrame: TAHW52RelationshipsFrame;
+    EheFrame: TEheFrame;
     TabSheet5: TTabSheet;
-    SiblingsFrame: TAHW52SiblingsFrame;
+    GeschwisterFrame: TGeschwisterFrame;
     TabSheet6: TTabSheet;
     PersonTextFrame: TTextFrame;
     Label9: TLabel;
@@ -228,7 +228,7 @@ type
     Vettern1: TMenuItem;
     Basen1: TMenuItem;
     TabSheet9: TTabSheet;
-    PicturesFrame: TAHW52PicturesFrame;
+    BilderGalerieFrame: TBilderGalerieFrame;
     ColorDialog1: TColorDialog;
     GebDatumTaufdatum1: TMenuItem;
     N32: TMenuItem;
@@ -518,10 +518,13 @@ type
     FConfiguredTenantRefreshPending: Boolean;
     FConfiguredTenantBindingEstablished: Boolean;
     FTenantIndicator: TLabel;
-    FTenantSwitchItem, FTenantCreateItem: TMenuItem;
+    FTenantSwitchItem, FTenantCreateItem, FTenantCloseItem: TMenuItem;
+    FAllowTenantTransition: Boolean;
     {$IFDEF LCLGTK2}
     FDeferredMainMenu: TMainMenu;
     {$ENDIF}
+    procedure ConfiguredTenantSwitchClick(Sender: TObject);
+    procedure ConfiguredTenantCloseClick(Sender: TObject);
     function CurrentConfiguredTenantDirectory: string;
     procedure QueueScreenFit;
     procedure FitScreenWindow(Data: PtrInt);
@@ -531,6 +534,7 @@ type
       HostAction: TPersonEditTabHostAction);
     procedure EditSelectedPersonName(Sender: TObject);
     procedure TenantSourceChanged(Sender: TObject);
+    procedure EnsureTenantMenu;
     procedure QueueConfiguredTenantViewRefresh;
     procedure RefreshConfiguredTenantViews(Data: PtrInt);
     procedure UnbindReadOnlyTenantViewBindings;
@@ -543,6 +547,8 @@ type
       const AExpectedName, AExpectedGiven, AName, AGiven: string);
     procedure BindReadOnlyTenantViews(AModule: TGenealogyDataModule);
     procedure UnbindReadOnlyTenantViews;
+    procedure SwitchConfiguredTenant(const Directory: string);
+    procedure CloseConfiguredTenant;
   end ;
 
 var
@@ -761,15 +767,15 @@ end;
 
 procedure TMainFormParentUnlinkActions.EditCurrentPerson;
 begin
-  FForm.RequireBoundGenealogyDataModule.Table1.Edit;
+  FForm.RequireBoundGenealogyDataModule.PersonenTable.Edit;
 end;
 
 procedure TMainFormParentUnlinkActions.ClearParentReference(
   const Parent: TParentRole);
 begin
   case Parent of
-    prFather: FForm.RequireBoundGenealogyDataModule.Table1Vater.AsInteger := 0;
-    prMother: FForm.RequireBoundGenealogyDataModule.Table1Mutter.AsInteger := 0;
+    prFather: FForm.RequireBoundGenealogyDataModule.PersonenVater.AsInteger := 0;
+    prMother: FForm.RequireBoundGenealogyDataModule.PersonenMutter.AsInteger := 0;
   else
     raise EArgumentOutOfRangeException.Create('Parent');
   end;
@@ -777,7 +783,7 @@ end;
 
 procedure TMainFormParentUnlinkActions.PostCurrentPerson;
 begin
-  FForm.RequireBoundGenealogyDataModule.Table1.Post;
+  FForm.RequireBoundGenealogyDataModule.PersonenTable.Post;
 end;
 
 procedure TMainFormParentUnlinkActions.RefreshMainView;
@@ -797,12 +803,12 @@ function TMainFormPrivacyModeActions.GetDataSet(
   const DataSet: TPrivacyDataSet): TDataSet;
 begin
   case DataSet of
-    pdsTable1: Result := FForm.RequireBoundGenealogyDataModule.Table1;
-    pdsTable5: Result := FForm.RequireBoundGenealogyDataModule.Table5;
-    pdsTable7: Result := FForm.RequireBoundGenealogyDataModule.Table7;
-    pdsTable8: Result := FForm.RequireBoundGenealogyDataModule.Table8;
-    pdsTable9: Result := FForm.RequireBoundGenealogyDataModule.Table9;
-    pdsTable17: Result := FForm.RequireBoundGenealogyDataModule.Table17;
+    pdsTable1: Result := FForm.RequireBoundGenealogyDataModule.PersonenTable;
+    pdsTable5: Result := FForm.RequireBoundGenealogyDataModule.EheTable;
+    pdsTable7: Result := FForm.RequireBoundGenealogyDataModule.PersonenAuswahlTable;
+    pdsTable8: Result := FForm.RequireBoundGenealogyDataModule.PersonenAuswahlTable;
+    pdsTable9: Result := FForm.RequireBoundGenealogyDataModule.PersonenAuswahlTable;
+    pdsTable17: Result := FForm.RequireBoundGenealogyDataModule.PersonenAuswahlTable;
   else
     raise EArgumentOutOfRangeException.Create('DataSet');
   end;
@@ -832,9 +838,9 @@ procedure TMainFormPrivacyModeActions.SetPrivacyHighlight(
   const Enabled: Boolean);
 begin
   if Enabled then
-    FForm.PersonEditFrame.DBText1.Color := clYellow
+    FForm.BearbeitenFrame.DBText1.Color := clYellow
   else
-    FForm.PersonEditFrame.DBText1.Color := clSilver;
+    FForm.BearbeitenFrame.DBText1.Color := clSilver;
 end;
 
 procedure TMainFormPrivacyModeActions.SetDataSetFilter(
@@ -867,12 +873,12 @@ end;
 
 function TMainFormPrivacyModeActions.GetCurrentPersonNumber: Integer;
 begin
-  Result := FForm.RequireBoundGenealogyDataModule.Table1Nummer.AsInteger;
+  Result := FForm.RequireBoundGenealogyDataModule.PersonenNummer.AsInteger;
 end;
 
 procedure TMainFormPrivacyModeActions.LocatePersonNumber(const Number: Integer);
 begin
-  FForm.RequireBoundGenealogyDataModule.Table1.Locate('Nummer', Number, []);
+  FForm.RequireBoundGenealogyDataModule.PersonenTable.Locate('Nummer', Number, []);
 end;
 
 procedure TMainFormPrivacyModeActions.RefreshMainView;
@@ -928,12 +934,12 @@ var
   CurrentPersonField: TField;
   PersonDataSet: TDataSet;
 begin
-  CurrentPersonField := FForm.PersonEditFrame.DBText1.Field;
+  CurrentPersonField := FForm.BearbeitenFrame.DBText1.Field;
   if CurrentPersonField = nil then
     raise EInvalidOperation.Create('DBText1 has no bound field during close.');
   if CurrentPersonField.AsString <> '' then
   begin
-    PersonDataSet := FForm.RequireBoundGenealogyDataModule.Table1;
+    PersonDataSet := FForm.RequireBoundGenealogyDataModule.PersonenTable;
     if Ord(PersonDataSet.State) < Ord(dsSetKey) then
       PostDataSetOrReportError(PersonDataSet, 'die aktuelle Person');
   end;
@@ -944,15 +950,15 @@ var
   MarriageDataModule: IGenealogyDataModule;
 begin
   MarriageDataModule := FForm.RequireBoundGenealogyDataModule;
-  if (Ord(MarriageDataModule.Table5.State) < Ord(dsSetKey)) and
-    (MarriageDataModule.Table5Numr.AsInteger <= 0) and
-    (MarriageDataModule.Table5Epnum.AsInteger <= 0) then
-    PostDataSetOrReportError(MarriageDataModule.Table5, 'die aktuelle Ehe');
+  if (Ord(MarriageDataModule.EheTable.State) < Ord(dsSetKey)) and
+    (MarriageDataModule.EheNumr.AsInteger <= 0) and
+    (MarriageDataModule.EheEpnum.AsInteger <= 0) then
+    PostDataSetOrReportError(MarriageDataModule.EheTable, 'die aktuelle Ehe');
 end;
 
 procedure TMainFormCloseActions.CreateBackupWhenPersonExists;
 begin
-  if FForm.RequireBoundGenealogyDataModule.Table1Nummer.AsInteger > 0 then
+  if FForm.RequireBoundGenealogyDataModule.PersonenNummer.AsInteger > 0 then
     FForm.datsich(FForm);
 end;
 
@@ -1168,40 +1174,40 @@ begin
   PageControl1.Align := alClient;
   SetChildZPosition(FScreenFitViewport, PageZOrder);
 
-  if Assigned(PersonSelectionFrame) then
+  if Assigned(AuswahlFrame) then
   begin
-    TabSheet1.OnExit := @PersonSelectionFrame.SelectionTabExit;
-    TabSheet1.OnMouseDown := @PersonSelectionFrame.SelectionTabMouseDown;
-    TabSheet1.OnShow := @PersonSelectionFrame.SelectionTabShow;
+    TabSheet1.OnExit := @AuswahlFrame.SelectionTabExit;
+    TabSheet1.OnMouseDown := @AuswahlFrame.SelectionTabMouseDown;
+    TabSheet1.OnShow := @AuswahlFrame.SelectionTabShow;
   end;
 
-  if Assigned(PersonEditFrame) then
+  if Assigned(BearbeitenFrame) then
   begin
-    PersonEditFrame.DBGrid3.Visible := False;
-    PersonEditFrame.Label81.Visible := False;
-    PersonEditFrame.OnHostAction := @HandlePersonEditHostAction;
-    PersonEditFrame.OnSaveRequested := @speich1;
-    TabSheet2.OnEnter := @PersonEditFrame.TabSheet2Enter;
-    TabSheet2.OnExit := @PersonEditFrame.TabSheet2Exit;
-    TabSheet2.OnShow := @PersonEditFrame.TabSheet2Show;
+    BearbeitenFrame.DBGrid3.Visible := False;
+    BearbeitenFrame.Label81.Visible := False;
+    BearbeitenFrame.OnHostAction := @HandlePersonEditHostAction;
+    BearbeitenFrame.OnSaveRequested := @speich1;
+    TabSheet2.OnEnter := @BearbeitenFrame.TabSheet2Enter;
+    TabSheet2.OnExit := @BearbeitenFrame.TabSheet2Exit;
+    TabSheet2.OnShow := @BearbeitenFrame.TabSheet2Show;
   end;
 
-  if Assigned(PersonDetailsFrame) then
+  if Assigned(DetailsFrame) then
   begin
-    TabSheet3.OnEnter := @PersonDetailsFrame.TabSheet3Enter;
-    TabSheet3.OnExit := @PersonDetailsFrame.TabSheet3Exit;
+    TabSheet3.OnEnter := @DetailsFrame.TabSheet3Enter;
+    TabSheet3.OnExit := @DetailsFrame.TabSheet3Exit;
   end;
 
-  if Assigned(RelationshipsFrame) then
+  if Assigned(EheFrame) then
   begin
-    TabSheet4.OnEnter := @RelationshipsFrame.TabSheet4Enter;
-    TabSheet4.OnExit := @RelationshipsFrame.TabSheet4Exit;
-    TabSheet4.OnShow := @RelationshipsFrame.TabSheet4Show;
+    TabSheet4.OnEnter := @EheFrame.TabSheet4Enter;
+    TabSheet4.OnExit := @EheFrame.TabSheet4Exit;
+    TabSheet4.OnShow := @EheFrame.TabSheet4Show;
   end;
 
-  if Assigned(SiblingsFrame) then
+  if Assigned(GeschwisterFrame) then
   begin
-    TabSheet5.OnEnter := @SiblingsFrame.TabSheet5Enter;
+    TabSheet5.OnEnter := @GeschwisterFrame.TabSheet5Enter;
   end;
 
   if Assigned(PersonTextFrame) then
@@ -1222,10 +1228,10 @@ begin
     TabSheet8.OnEnter := @AddressFrame.TabSheet8Enter;
   end;
 
-  if Assigned(PicturesFrame) then
+  if Assigned(BilderGalerieFrame) then
   begin
-    TabSheet9.OnShow := @PicturesFrame.TabSheet9Show;
-    TabSheet9.OnExit := @PicturesFrame.TabSheet9Exit;
+    TabSheet9.OnShow := @BilderGalerieFrame.TabSheet9Show;
+    TabSheet9.OnExit := @BilderGalerieFrame.TabSheet9Exit;
   end;
 
   GlobalVar_02535BA8 := Screen.Height;
@@ -2672,6 +2678,7 @@ begin
 005D58C4   E8F776EFFF             call    004CCFC0
 005D58C9   50                     push    eax
 *)
+  EnsureTenantMenu;
 end;
 
 procedure TForm1.FormClose(Sender: TObject; var CloseAction: TCloseAction);
@@ -2702,27 +2709,27 @@ var
 begin
   GenealogyData := CreateGenealogyDataModuleAdapter(AModule);
   FGenealogyDataModule := GenealogyData;
-  PersonSelectionFrame.BindReadOnlySelection(ASource);
-  PersonDetailsFrame.BindReadOnlySelection(ASource);
-  PersonEditFrame.BindReadOnlyChildren(ASource, AModule);
+  AuswahlFrame.BindReadOnlySelection(ASource);
+  DetailsFrame.BindReadOnlySelection(ASource);
+  BearbeitenFrame.BindReadOnlyChildren(ASource, AModule);
   PersonTextFrame.BindReadOnlySelection(ASource, AModule);
   AddressFrame.BindReadOnlySelection(ASource, AModule);
-  PersonSelectionFrame.BindPersonNumberSearch(AModule);
-  PersonDetailsFrame.BindParentNavigation(AModule);
+  AuswahlFrame.BindPersonNumberSearch(AModule);
+  DetailsFrame.BindParentNavigation(AModule);
   if (FPersonNameWriter <> nil) and (FTenantSession <> nil) and
     (FTenantModule = AModule) then
-    PersonDetailsFrame.SetEditNameAction(@EditSelectedPersonName);
-  PicturesFrame.BindReadOnlySelection(ASource, AModule);
-  PicturesFrame.SetPicturesViewModel(CreateAHW52PicturesViewModel(
+    DetailsFrame.SetEditNameAction(@EditSelectedPersonName);
+  BilderGalerieFrame.BindReadOnlySelection(ASource, AModule);
+  BilderGalerieFrame.SetPicturesViewModel(CreateAHW52PicturesViewModel(
     CreateConfiguredPictureDataModuleAdapter(AModule)));
-  SiblingsFrame.BindReadOnlySelection(ASource, AModule);
+  GeschwisterFrame.BindReadOnlySelection(ASource, AModule);
   RelationshipsViewModel := CreateAHW52ConfiguredRelationshipsViewModel(
     ASource, AModule, RelationshipsDataSource);
-  RelationshipsFrame.BindSelection(ASource, RelationshipsDataSource,
+  EheFrame.BindSelection(ASource, RelationshipsDataSource,
     RelationshipsViewModel);
-  PersonDetailsFrame.SetGenealogyDataModule(GenealogyData);
-  PersonEditFrame.SetGenealogyDataModule(GenealogyData);
-  PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
+  DetailsFrame.SetGenealogyDataModule(GenealogyData);
+  BearbeitenFrame.SetGenealogyDataModule(GenealogyData);
+  AuswahlFrame.IndicateReadOnlyDetailsConnected;
   FConfiguredTenantViewsBound := True;
 end;
 
@@ -2757,8 +2764,8 @@ begin
     FTenantIndicator.Hint := '';
     SetRelationshipChartActionsEnabled(False);
     FGenealogyDataModule := nil;
-    PersonDetailsFrame.SetGenealogyDataModule(nil);
-    PersonEditFrame.SetGenealogyDataModule(nil);
+    DetailsFrame.SetGenealogyDataModule(nil);
+    BearbeitenFrame.SetGenealogyDataModule(nil);
     if FConfiguredTenantViewsBound then
       QueueConfiguredTenantViewRefresh;
   end
@@ -2782,6 +2789,38 @@ begin
     FTenantIndicator.Hint := Directory;
     SetRelationshipChartActionsEnabled(True);
   end;
+end;
+
+procedure TForm1.EnsureTenantMenu;
+begin
+  if FTenantIndicator <> nil then Exit;
+  FTenantIndicator := TLabel.Create(Self);
+  FTenantIndicator.Name := 'ConfiguredTenantIndicator';
+  FTenantIndicator.Parent := Self;
+  FTenantIndicator.Align := alTop;
+  FTenantIndicator.AutoSize := False;
+  FTenantIndicator.Height := Scale96ToFont(24);
+  FTenantIndicator.Layout := tlCenter;
+  FTenantIndicator.ShowHint := True;
+  FTenantIndicator.BringToFront;
+  FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
+  FTenantSwitchItem := TMenuItem.Create(Self);
+  FTenantSwitchItem.Name := 'ConfiguredTenantSwitch';
+  FTenantSwitchItem.Caption := 'Mandant öffnen/wechseln';
+  FTenantSwitchItem.OnClick := @ConfiguredTenantSwitchClick;
+  FTenantSwitchItem.Enabled := True;
+  if Datei1 <> nil then Datei1.Insert(0, FTenantSwitchItem);
+  FTenantCreateItem := TMenuItem.Create(Self);
+  FTenantCreateItem.Name := 'ConfiguredTenantCreate';
+  FTenantCreateItem.Caption := 'Mandant erstellen (noch nicht verfügbar)';
+  FTenantCreateItem.Enabled := False;
+  if Datei1 <> nil then Datei1.Insert(1, FTenantCreateItem);
+  FTenantCloseItem := TMenuItem.Create(Self);
+  FTenantCloseItem.Name := 'ConfiguredTenantClose';
+  FTenantCloseItem.Caption := 'Mandant schließen';
+  FTenantCloseItem.OnClick := @ConfiguredTenantCloseClick;
+  FTenantCloseItem.Enabled := False;
+  if Datei1 <> nil then Datei1.Insert(2, FTenantCloseItem);
 end;
 
 procedure TForm1.QueueConfiguredTenantViewRefresh;
@@ -2923,44 +2962,26 @@ begin
     raise EInvalidOperation.Create(
       'Ein anderer Mandant ist noch global an die Legacy-Ansichten gebunden.');
   if ((FTenantModule <> nil) and (FTenantModule <> Module)) or
-    (FConfiguredTenantBindingEstablished and (FTenantModule = nil)) then
+    (FConfiguredTenantBindingEstablished and (FTenantModule = nil) and
+     not FAllowTenantTransition) then
     raise EInvalidOperation.Create(
-      'Der Wechsel im Hauptfenster ist noch nicht verfügbar.');
+      'Der Mandant muss vor einem erneuten Binden ausdrücklich umgestellt werden.');
   BindReadOnlyTenantViews(Module);
-  if FTenantIndicator = nil then
-  begin
-    FTenantIndicator := TLabel.Create(Self);
-    FTenantIndicator.Name := 'ConfiguredTenantIndicator';
-    FTenantIndicator.Parent := Self;
-    FTenantIndicator.Align := alTop;
-    FTenantIndicator.AutoSize := False;
-    FTenantIndicator.Height := Scale96ToFont(24);
-    FTenantIndicator.Layout := tlCenter;
-    FTenantIndicator.ShowHint := True;
-    FTenantIndicator.BringToFront;
-    FTenantSwitchItem := TMenuItem.Create(Self);
-    FTenantSwitchItem.Name := 'ConfiguredTenantSwitch';
-    FTenantSwitchItem.Caption := 'Mandant öffnen/wechseln (noch nicht verfügbar)';
-    FTenantSwitchItem.Enabled := False;
-    Datei1.Insert(0, FTenantSwitchItem);
-    FTenantCreateItem := TMenuItem.Create(Self);
-    FTenantCreateItem.Name := 'ConfiguredTenantCreate';
-    FTenantCreateItem.Caption := 'Mandant erstellen (noch nicht verfügbar)';
-    FTenantCreateItem.Enabled := False;
-    Datei1.Insert(1, FTenantCreateItem);
-  end;
+  EnsureTenantMenu;
+  if FTenantSwitchItem <> nil then FTenantSwitchItem.Enabled := True;
+  if FTenantCloseItem <> nil then FTenantCloseItem.Enabled := True;
   if FTenantModule <> nil then FTenantModule.RemoveFreeNotification(Self);
   if FTenantSource <> nil then FTenantSource.RemoveFreeNotification(Self);
   FTenantModule := Module;
   FTenantModule.FreeNotification(Self);
-  FTenantSource := PersonSelectionFrame.DBGrid1.DataSource;
+  FTenantSource := AuswahlFrame.DBGrid1.DataSource;
   FTenantSource.FreeNotification(Self);
   FTenantSession := Session;
   FPersonNameWriter := APersonNameWriter;
   if FPersonNameWriter <> nil then
-    PersonDetailsFrame.SetEditNameAction(@EditSelectedPersonName)
+    DetailsFrame.SetEditNameAction(@EditSelectedPersonName)
   else
-    PersonDetailsFrame.SetEditNameAction(nil);
+    DetailsFrame.SetEditNameAction(nil);
   if FTenantLink = nil then
   begin
     FTenantLink := TConfiguredTenantLink.Create;
@@ -2997,8 +3018,8 @@ begin
   FTenantModule := nil;
   FTenantSource := nil;
   FGenealogyDataModule := nil;
-  PersonDetailsFrame.SetGenealogyDataModule(nil);
-  PersonEditFrame.SetGenealogyDataModule(nil);
+  DetailsFrame.SetGenealogyDataModule(nil);
+  BearbeitenFrame.SetGenealogyDataModule(nil);
   if FTenantLink <> nil then FTenantLink.DataSource := nil;
   FPersonNameWriter := nil;
   FTenantSession := nil;
@@ -3009,25 +3030,128 @@ begin
     FTenantIndicator.Caption := 'Kein Mandant geöffnet.';
     FTenantIndicator.Hint := '';
   end;
+  if FTenantSwitchItem <> nil then FTenantSwitchItem.Enabled := True;
+  if FTenantCloseItem <> nil then FTenantCloseItem.Enabled := False;
   UnbindReadOnlyTenantViewBindings;
+end;
+
+procedure TForm1.ConfiguredTenantSwitchClick(Sender: TObject);
+var
+  Dialog: TSelectDirectoryDialog;
+  Directory: string;
+begin
+  Dialog := TSelectDirectoryDialog.Create(Self);
+  try
+    Dialog.Title := 'Mandant auswählen';
+    if not Dialog.Execute then Exit;
+    Directory := Dialog.FileName;
+  finally
+    Dialog.Free;
+  end;
+  try
+    SwitchConfiguredTenant(Directory);
+  except
+    on E: Exception do
+      MessageDlg('Der Mandant konnte nicht geöffnet werden: ' + E.Message,
+        mtError, [mbOK], 0);
+  end;
+end;
+
+procedure TForm1.ConfiguredTenantCloseClick(Sender: TObject);
+begin
+  try
+    CloseConfiguredTenant;
+  except
+    on E: Exception do
+      MessageDlg('Der Mandant konnte nicht geschlossen werden: ' + E.Message,
+        mtError, [mbOK], 0);
+  end;
+end;
+
+procedure TForm1.SwitchConfiguredTenant(const Directory: string);
+var
+  CandidateSession, OldSession: IConfiguredTenantSession;
+  CandidateModule, OldModule: TGenealogyDataModule;
+  CandidateWriter, OldWriter: IAHW52PersonNameWriter;
+begin
+  if Trim(Directory) = '' then
+    raise EInvalidOperation.Create('Für den Mandantenwechsel ist ein Verzeichnis erforderlich.');
+  CandidateSession := PrepareConfiguredTenantSession(Application, Directory);
+  CandidateModule := CandidateSession.ActiveModule;
+  CandidateWriter := nil;
+  OldSession := nil;
+  OldModule := nil;
+  OldWriter := nil;
+  try
+    CandidateWriter := CreatePersonNameWriter(CandidateSession);
+    OldSession := FTenantSession;
+    OldModule := FTenantModule;
+    OldWriter := FPersonNameWriter;
+    FAllowTenantTransition := True;
+    try
+      if OldModule <> nil then
+        UnbindReadOnlyTenantViews;
+      try
+        BindConfiguredTenant(CandidateSession, CandidateWriter);
+      except
+        if FTenantModule <> nil then
+          UnbindReadOnlyTenantViews;
+        if OldSession <> nil then
+          try
+            BindConfiguredTenant(OldSession, OldWriter);
+          except
+            on E: Exception do
+              raise EInvalidOperation.CreateFmt(
+                'Der bisherige Mandant konnte nach einem fehlgeschlagenen Wechsel nicht wiederhergestellt werden: %s',
+                [E.Message]);
+          end;
+        raise;
+      end;
+    finally
+      FAllowTenantTransition := False;
+    end;
+    CandidateSession := nil;
+    CandidateWriter := nil;
+    OldSession := nil;
+    OldWriter := nil;
+    if (OldModule <> nil) and (OldModule <> CandidateModule) then
+      FreeAndNil(OldModule);
+  except
+    CandidateWriter := nil;
+    CandidateSession := nil;
+    if (CandidateModule <> nil) and (CandidateModule <> FTenantModule) then
+      FreeAndNil(CandidateModule);
+    raise;
+  end;
+end;
+
+procedure TForm1.CloseConfiguredTenant;
+var
+  OldModule: TGenealogyDataModule;
+begin
+  if (FTenantModule = nil) and (FTenantSession = nil) then Exit;
+  OldModule := FTenantModule;
+  UnbindReadOnlyTenantViews;
+  if OldModule <> nil then
+    FreeAndNil(OldModule);
 end;
 
 procedure TForm1.UnbindReadOnlyTenantViewBindings;
 begin
   FConfiguredTenantViewsBound := False;
   FGenealogyDataModule := nil;
-  PersonDetailsFrame.SetEditNameAction(nil);
-  PersonDetailsFrame.SetGenealogyDataModule(nil);
-  PersonEditFrame.SetGenealogyDataModule(nil);
-  PersonSelectionFrame.UnbindReadOnlySelection;
-  PersonDetailsFrame.BindReadOnlySelection(nil);
-  PersonEditFrame.BindReadOnlyChildren(nil, nil);
+  DetailsFrame.SetEditNameAction(nil);
+  DetailsFrame.SetGenealogyDataModule(nil);
+  BearbeitenFrame.SetGenealogyDataModule(nil);
+  AuswahlFrame.UnbindReadOnlySelection;
+  DetailsFrame.BindReadOnlySelection(nil);
+  BearbeitenFrame.BindReadOnlyChildren(nil, nil);
   PersonTextFrame.BindReadOnlySelection(nil, nil);
   AddressFrame.BindReadOnlySelection(nil, nil);
-  PicturesFrame.BindReadOnlySelection(nil, nil);
-  PicturesFrame.SetPicturesViewModel(nil);
-  SiblingsFrame.BindReadOnlySelection(nil, nil);
-  RelationshipsFrame.BindSelection(nil, nil, nil);
+  BilderGalerieFrame.BindReadOnlySelection(nil, nil);
+  BilderGalerieFrame.SetPicturesViewModel(nil);
+  GeschwisterFrame.BindReadOnlySelection(nil, nil);
+  EheFrame.BindSelection(nil, nil, nil);
 end;
 
 {$I Forms\MainMenuActions\FileRecordBackup.inc}
@@ -3036,19 +3160,20 @@ var
   GenealogyData: IGenealogyDataModule;
 begin
   GenealogyData := RequireBoundGenealogyDataModule;
-  if DeleteEmptyPersonRecordIfNeeded(GenealogyData.Table1,
-    GenealogyData.Table1Name.AsString, GenealogyData.Table1Vornamen.AsString) then
+  if DeleteEmptyPersonRecordIfNeeded(GenealogyData.PersonenTable,
+    GenealogyData.PersonenName.AsString, GenealogyData.PersonenVornamen.AsString) then
     Exit;
 
-  if GenealogyData.Table1.State <> dsInsert then
+  if GenealogyData.PersonenTable.State <> dsInsert then
     Exit;
 
-  if PostPersonIfNumberAvailable(GenealogyData.Table1, GenealogyData.Table3,
-    GenealogyData.Table1Nummer.AsInteger) = pioDuplicateNumber then
+  if PostPersonIfNumberAvailable(GenealogyData.PersonenTable,
+    GenealogyData.PersonenPruefTable,
+    GenealogyData.PersonenNummer.AsInteger) = pioDuplicateNumber then
   begin
-    // The listing formats the low word of the Table1 component reference here.
+    // The listing formats the low word of the person table reference here.
     ShowMessage(rsSaveDSNotPossib +
-      IntToStr(Word(PtrUInt(Pointer(GenealogyData.Table1)) and $FFFF)) +
+      IntToStr(Word(PtrUInt(Pointer(GenealogyData.PersonenTable)) and $FFFF)) +
       rsCloseBr);
   end
 end;
@@ -5981,7 +6106,7 @@ end;
 
 procedure TForm1.lab18ein(Sender : TObject);
 begin
-  PersonEditFrame.ShowProgress;
+  BearbeitenFrame.ShowProgress;
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.
@@ -15591,14 +15716,14 @@ end;
 
 procedure TForm1.tabdisab(Sender : TObject);
 begin
-  RequireBoundGenealogyDataModule.Table1.DisableControls;
-  RequireBoundGenealogyDataModule.Table5.DisableControls;
+  RequireBoundGenealogyDataModule.PersonenTable.DisableControls;
+  RequireBoundGenealogyDataModule.EheTable.DisableControls;
 end;
 
 procedure TForm1.tabenab(Sender : TObject);
 begin
-  RequireBoundGenealogyDataModule.Table1.EnableControls;
-  RequireBoundGenealogyDataModule.Table5.EnableControls;
+  RequireBoundGenealogyDataModule.PersonenTable.EnableControls;
+  RequireBoundGenealogyDataModule.EheTable.EnableControls;
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.
@@ -42952,7 +43077,7 @@ end;
 
 procedure TForm1.FormActivate(Sender : TObject);
 begin
-  PersonEditFrame.FocusPrimaryField;
+  BearbeitenFrame.FocusPrimaryField;
 end;
 
 {$IFNDEF FPC}
@@ -44391,7 +44516,7 @@ Framework/API calls: Grids.TCustomGrid.SetColWidths(TCustomGrid;Longint;Integer)
 }
 procedure TForm1.gridanp;
 begin
-  with PersonEditFrame.StringGrid1 do
+  with BearbeitenFrame.StringGrid1 do
   begin
     ColWidths[1] := Round(Width * 1.3 / 10);
     ColWidths[2] := Round(Width * 4.5 / 10);
@@ -44400,9 +44525,9 @@ begin
     ColWidths[5] := Round(Width * 1.4 / 10);
   end;
 
-  with PersonEditFrame.StringGrid2 do
+  with BearbeitenFrame.StringGrid2 do
   begin
-    if PersonEditFrame.ReadOnlyChildrenMode then
+    if BearbeitenFrame.ReadOnlyChildrenMode then
     begin
       ColWidths[0] := Round(Width * 0.14);
       ColWidths[1] := Round(Width * 0.48);
@@ -44418,7 +44543,7 @@ begin
     end;
   end;
 
-  with RelationshipsFrame.StringGrid3 do
+  with EheFrame.StringGrid3 do
   begin
     ColWidths[0] := Round(Width * 1.3 / 10);
     ColWidths[1] := Round(Width * 4.5 / 10);
@@ -44427,7 +44552,7 @@ begin
     ColWidths[4] := Round(Width * 1.5 / 10);
   end;
 
-  with SiblingsFrame.StringGrid4 do
+  with GeschwisterFrame.StringGrid4 do
   begin
     if ColCount = 3 then
     begin
@@ -44445,7 +44570,7 @@ begin
     end;
   end;
 
-  with PersonEditFrame.StringGrid5 do
+  with BearbeitenFrame.StringGrid5 do
   begin
     ColWidths[0] := Round(Width * 1.3 / 10);
     ColWidths[1] := Round(Width * 5.3 / 10);
@@ -64247,7 +64372,7 @@ end;
 
 procedure TForm1.Proc_005D97B8(const TextCol0, TextCol1: string; var RowIndex: Integer);
 begin
-  PersonEditFrame.AppendSearchGridRow(TextCol0, TextCol1, RowIndex);
+  BearbeitenFrame.AppendSearchGridRow(TextCol0, TextCol1, RowIndex);
 end;
 
 

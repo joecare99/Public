@@ -55,7 +55,7 @@ procedure CreateSyntheticMarriageFamily(const DirectoryName: string;
 implementation
 
 uses
-  Classes, Cmp_SQLTable, DB, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
+  Classes, cmp_SQLTable, DB, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
   Forms, SysUtils, Variants, AHW52MarriageWriter, DBParadoxDMLExecutor;
 
 const

@@ -1,11 +1,11 @@
-unit AHW52PersonDetailsFrameTests;
+﻿unit AHW52PersonDetailsFrameTests;
 
 {$mode objfpc}{$H+}
 
 interface
 
 uses
-  AHW52PersonDetailsFrame, Controls, fpcunit, StdCtrls, testregistry;
+  AHNDetails, Controls, fpcunit, StdCtrls, testregistry;
 
 type
   TTestAHW52PersonDetailsFrame = class(TTestCase)
@@ -15,13 +15,14 @@ type
     procedure TestReadOnlyReligionExitDoesNotUseGlobalInterface;
     procedure TestRelationshipChangeFocusesLocalEditControl;
     procedure TestPersonBindingFollowsDatasetAndPersistsEdits;
+    procedure TestDetailsTextHints;
   end;
 
 implementation
 
 uses
   Classes, DB, DBCtrls, Forms, BufDataset, GenealogyDataModule,
-  GenealogyDataModuleAccess, MemDS,
+  GenealogyDataModuleAccess, MemDS, AHNTextHint,
   frmAhnenWinMain;
 
 type
@@ -46,7 +47,7 @@ const
   OtherFields: array[0..2] of string = ('Taufort', 'Stort', 'Begort');
 var
   Host: TForm;
-  Frame: TAHW52PersonDetailsFrame;
+  Frame: TDetailsFrame;
   Data, Reopened: TBufDataset;
   Stream: TMemoryStream;
   FieldName: string;
@@ -57,7 +58,7 @@ begin
   Reopened := TBufDataset.Create(nil);
   Stream := TMemoryStream.Create;
   try
-    Frame := TAHW52PersonDetailsFrame.Create(Host);
+    Frame := TDetailsFrame.Create(Host);
     Frame.Parent := Host;
     Data.FieldDefs.Add('Nummer', ftInteger);
     for FieldName in Fields do Data.FieldDefs.Add(FieldName, ftString, 80);
@@ -143,7 +144,7 @@ procedure TTestAHW52PersonDetailsFrame.TestReligionExitUsesGenealogyInterface;
 var
   dataModule: TGenealogyDataModule;
   dataSet: TMemDataset;
-  frame: TAHW52PersonDetailsFrame;
+  frame: TDetailsFrame;
 begin
   Application.Initialize;
   dataSet := TMemDataset.Create(nil);
@@ -152,15 +153,15 @@ begin
   dataSet.Open;
   dataSet.Append;
   dataModule := TGenealogyDataModule.CreateNew(nil);
-  frame := TAHW52PersonDetailsFrame.Create(nil);
+  frame := TDetailsFrame.Create(nil);
   try
     dataModule.Table1Religion :=
       dataSet.FieldByName('Religion') as TStringField;
     frame.SetGenealogyDataModule(
       CreateGenealogyDataModuleAdapter(dataModule));
-    frame.DBComboBox7.Text := 'Synthetic religion';
+    frame.dbcReligion.Text := 'Synthetic religion';
 
-    frame.DBComboBox7Exit(frame.DBComboBox7);
+    frame.DBComboBox7Exit(frame.dbcReligion);
 
     AssertEquals('The religion value is written through the interface-backed field.',
       'Synthetic religion', dataSet.FieldByName('Religion').AsString);
@@ -174,17 +175,17 @@ end;
 procedure TTestAHW52PersonDetailsFrame.
   TestReadOnlyReligionExitDoesNotUseGlobalInterface;
 var
-  frame: TAHW52PersonDetailsFrame;
+  frame: TDetailsFrame;
   previousDataModule: IGenealogyDataModule;
 begin
   Application.Initialize;
   previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
-  frame := TAHW52PersonDetailsFrame.Create(nil);
+  frame := TDetailsFrame.Create(nil);
   try
     GenealogyDataModuleAccess.GenealogyDataModule := nil;
     frame.BindReadOnlySelection(nil);
-    frame.DBComboBox7.Text := 'Must not be written';
-    frame.DBComboBox7Exit(frame.DBComboBox7);
+    frame.dbcReligion.Text := 'Must not be written';
+    frame.DBComboBox7Exit(frame.dbcReligion);
   finally
     GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
     frame.Free;
@@ -200,48 +201,48 @@ begin
   mainForm := TForm1.Create(nil);
   try
     AssertTrue('TabSheet3 should stream its production details frame.',
-      Assigned(mainForm.PersonDetailsFrame));
+      Assigned(mainForm.DetailsFrame));
     AssertTrue('The details frame should be parented by TabSheet3.',
-      mainForm.PersonDetailsFrame.Parent = mainForm.TabSheet3);
+      mainForm.DetailsFrame.Parent = mainForm.TabSheet3);
     AssertEquals('The details tab caption should remain unchanged.',
       'Details', mainForm.TabSheet3.Caption);
     AssertEquals('The frame should own the original 71 controls and Edit4.',
-      72, mainForm.PersonDetailsFrame.ComponentCount);
+      72, mainForm.DetailsFrame.ComponentCount);
     AssertTrue('Edit4 should stream as a standard TEdit.',
-      mainForm.PersonDetailsFrame.Edit4 is TEdit);
-    AssertEquals(115, mainForm.PersonDetailsFrame.Edit4.Left);
-    AssertEquals(379, mainForm.PersonDetailsFrame.Edit4.Top);
-    AssertEquals(25, mainForm.PersonDetailsFrame.Edit4.Width);
-    AssertEquals(24, mainForm.PersonDetailsFrame.Edit4.Height);
-    AssertEquals(2, mainForm.PersonDetailsFrame.Edit4.MaxLength);
-    AssertFalse(mainForm.PersonDetailsFrame.Edit4.AutoSize);
-    AssertFalse(mainForm.PersonDetailsFrame.Edit4.Visible);
+      mainForm.DetailsFrame.Edit4 is TEdit);
+    AssertEquals(115, mainForm.DetailsFrame.Edit4.Left);
+    AssertEquals(379, mainForm.DetailsFrame.Edit4.Top);
+    AssertEquals(25, mainForm.DetailsFrame.Edit4.Width);
+    AssertEquals(24, mainForm.DetailsFrame.Edit4.Height);
+    AssertEquals(2, mainForm.DetailsFrame.Edit4.MaxLength);
+    AssertFalse(mainForm.DetailsFrame.Edit4.AutoSize);
+    AssertFalse(mainForm.DetailsFrame.Edit4.Visible);
     AssertEquals('The religion combo should retain its original horizontal position.',
-      261, mainForm.PersonDetailsFrame.DBComboBox7.Left);
+      261, mainForm.DetailsFrame.dbcReligion.Left);
     AssertEquals('The religion combo should retain its original vertical position.',
-      229, mainForm.PersonDetailsFrame.DBComboBox7.Top);
-    AssertEquals('DBComboBox7 should retain its religion field binding.',
-      'Religion', mainForm.PersonDetailsFrame.DBComboBox7.DataField);
+      229, mainForm.DetailsFrame.dbcReligion.Top);
+    AssertEquals('dbcReligion should retain its religion field binding.',
+      'Religion', mainForm.DetailsFrame.dbcReligion.DataField);
     AssertEquals('DBEdit33 should retain its given-name field binding.',
-      'Vornamen', mainForm.PersonDetailsFrame.DBEdit33.DataField);
+      'Vornamen', mainForm.DetailsFrame.DBEdit33.DataField);
     AssertTrue('The bound combo exit event should belong to the frame.',
-      mainForm.PersonDetailsFrame.DBComboBox7.OnExit =
-        @mainForm.PersonDetailsFrame.DBComboBox7Exit);
+      mainForm.DetailsFrame.dbcReligion.OnExit =
+        @mainForm.DetailsFrame.DBComboBox7Exit);
     AssertTrue('The relationship combo change event should belong to frame.',
-      mainForm.PersonDetailsFrame.ComboBox5.OnChange =
-        @mainForm.PersonDetailsFrame.ComboBox5Change);
+      mainForm.DetailsFrame.ComboBox5.OnChange =
+        @mainForm.DetailsFrame.ComboBox5Change);
     AssertTrue('The relationship combo exit event should belong to frame.',
-      mainForm.PersonDetailsFrame.ComboBox5.OnExit =
-        @mainForm.PersonDetailsFrame.ComboBox5Exit);
+      mainForm.DetailsFrame.ComboBox5.OnExit =
+        @mainForm.DetailsFrame.ComboBox5Exit);
     AssertTrue('The hidden legacy key handler should retain a typed binding.',
-      mainForm.PersonDetailsFrame.ComboBox1.OnKeyPress =
-        @mainForm.PersonDetailsFrame.ComboBox1KeyPress);
+      mainForm.DetailsFrame.ComboBox1.OnKeyPress =
+        @mainForm.DetailsFrame.ComboBox1KeyPress);
     AssertTrue('Tab enter should dispatch through the details frame.',
       mainForm.TabSheet3.OnEnter =
-        @mainForm.PersonDetailsFrame.TabSheet3Enter);
+        @mainForm.DetailsFrame.TabSheet3Enter);
     AssertTrue('Tab exit should dispatch through the details frame.',
       mainForm.TabSheet3.OnExit =
-        @mainForm.PersonDetailsFrame.TabSheet3Exit);
+        @mainForm.DetailsFrame.TabSheet3Exit);
   finally
     mainForm.Free;
   end;
@@ -256,26 +257,53 @@ begin
   mainForm := TForm1.Create(nil);
   try
     AssertTrue('The Details frame should be streamed.',
-      Assigned(mainForm.PersonDetailsFrame));
-    mainForm.PersonDetailsFrame.ComboBox5Change(
-      mainForm.PersonDetailsFrame.ComboBox5);
+      Assigned(mainForm.DetailsFrame));
+    mainForm.DetailsFrame.ComboBox5Change(
+      mainForm.DetailsFrame.ComboBox5);
     AssertTrue('Relationship change should focus the frame-owned Edit4.',
-      mainForm.ActiveControl = mainForm.PersonDetailsFrame.Edit4);
+      mainForm.ActiveControl = mainForm.DetailsFrame.Edit4);
 
-    mainForm.PersonDetailsFrame.TabSheet3Enter(
-      mainForm.PersonDetailsFrame);
-    mainForm.PersonDetailsFrame.DBEdit55Exit(
-      mainForm.PersonDetailsFrame.DBEdit55);
-    mainForm.PersonDetailsFrame.ComboBox1Exit(
-      mainForm.PersonDetailsFrame.ComboBox1);
-    mainForm.PersonDetailsFrame.ComboBox10Exit(
-      mainForm.PersonDetailsFrame.ComboBox10);
-    mainForm.PersonDetailsFrame.ComboBox11Exit(
-      mainForm.PersonDetailsFrame.ComboBox11);
-    mainForm.PersonDetailsFrame.ComboBox19Exit(
-      mainForm.PersonDetailsFrame.ComboBox19);
+    mainForm.DetailsFrame.TabSheet3Enter(
+      mainForm.DetailsFrame);
+    mainForm.DetailsFrame.DBEdit55Exit(
+      mainForm.DetailsFrame.DBEdit55);
+    mainForm.DetailsFrame.ComboBox1Exit(
+      mainForm.DetailsFrame.ComboBox1);
+    mainForm.DetailsFrame.ComboBox10Exit(
+      mainForm.DetailsFrame.ComboBox10);
+    mainForm.DetailsFrame.ComboBox11Exit(
+      mainForm.DetailsFrame.ComboBox11);
+    mainForm.DetailsFrame.ComboBox19Exit(
+      mainForm.DetailsFrame.ComboBox19);
   finally
     mainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDetailsFrame.TestDetailsTextHints;
+var
+  Frame: TDetailsFrame;
+  NameEdit, TitleEdit: TEdit;
+begin
+  Application.Initialize;
+  Frame := TDetailsFrame.Create(nil);
+  try
+    AssertTrue('Details edits stream as reference text-hint edits.',
+      Frame.DBEdit33 is TTextHintDBEdit);
+    AssertEquals('Vornamen eingeben', Frame.DBEdit33.TextHint);
+    AssertEquals('Todesursache eingeben', Frame.DBEdit60.TextHint);
+    AssertEquals('Geburtsort eingeben', Frame.ComboBox16.TextHint);
+    Frame.BindReadOnlySelection(nil);
+    NameEdit := Frame.FindComponent('ReadOnlyNameEdit') as TEdit;
+    TitleEdit := Frame.FindComponent('ReadOnlyTitleEdit') as TEdit;
+    AssertNotNull(NameEdit);
+    AssertNotNull(TitleEdit);
+    AssertEquals('Name eingeben', NameEdit.TextHint);
+    AssertEquals('Titel eingeben', TitleEdit.TextHint);
+    AssertTrue(TitleEdit.ShowHint);
+    AssertTrue(Pos('Mehrere Titel mit Semikolon trennen', TitleEdit.Hint) = 1);
+  finally
+    Frame.Free;
   end;
 end;
 

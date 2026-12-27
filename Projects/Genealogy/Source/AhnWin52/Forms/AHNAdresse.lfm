@@ -274,7 +274,7 @@ object AdresseFrame: TAdresseFrame
       ParentColor = False
       ParentFont = False
     end
-    object dbeAnschrift1: TDBEdit
+    object dbeAnschrift1: TTextHintDBEdit
       Left = 139
       Height = 25
       Top = 53
@@ -282,6 +282,7 @@ object AdresseFrame: TAdresseFrame
       DataField = 'Adr1'
       DataSource = dscAdresse
       ReadOnly = True
+      TextHint = 'Straße und Hausnummer'
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -291,7 +292,7 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 0
     end
-    object dbeAnschrift2: TDBEdit
+    object dbeAnschrift2: TTextHintDBEdit
       Left = 139
       Height = 27
       Top = 107
@@ -299,6 +300,7 @@ object AdresseFrame: TAdresseFrame
       DataField = 'Adr2'
       DataSource = dscAdresse
       ReadOnly = True
+      TextHint = 'Weitere Anschrift'
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -308,7 +310,7 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 1
     end
-    object dbePostleitzahl: TDBEdit
+    object dbePostleitzahl: TTextHintDBEdit
       Left = 139
       Height = 25
       Top = 160
@@ -316,6 +318,7 @@ object AdresseFrame: TAdresseFrame
       DataField = 'PLZ'
       DataSource = dscAdresse
       ReadOnly = True
+      TextHint = 'Postleitzahl eingeben'
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -325,7 +328,7 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 2
     end
-    object dbeAdresszusatz: TDBEdit
+    object dbeAdresszusatz: TTextHintDBEdit
       Left = 139
       Height = 25
       Top = 267
@@ -333,6 +336,7 @@ object AdresseFrame: TAdresseFrame
       DataField = 'Adrzus'
       DataSource = dscAdresse
       ReadOnly = True
+      TextHint = 'Adresszusatz eingeben'
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -342,7 +346,7 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 4
     end
-    object dbeTelefon: TDBEdit
+    object dbeTelefon: TTextHintDBEdit
       Left = 139
       Height = 25
       Top = 341
@@ -350,6 +354,7 @@ object AdresseFrame: TAdresseFrame
       DataField = 'Tel'
       DataSource = dscAdresse
       ReadOnly = True
+      TextHint = 'Telefonnummer eingeben'
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -359,7 +364,7 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 5
     end
-    object dbeEmail: TDBEdit
+    object dbeEmail: TTextHintDBEdit
       Left = 139
       Height = 25
       Top = 384
@@ -367,6 +372,7 @@ object AdresseFrame: TAdresseFrame
       DataField = 'Ema'
       DataSource = dscAdresse
       ReadOnly = True
+      TextHint = 'name@beispiel.de'
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -376,7 +382,7 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 6
     end
-    object dbeWebAdresse: TDBEdit
+    object dbeWebAdresse: TTextHintDBEdit
       Left = 139
       Height = 25
       Top = 427
@@ -384,6 +390,7 @@ object AdresseFrame: TAdresseFrame
       DataField = 'Ur'
       DataSource = dscAdresse
       ReadOnly = True
+      TextHint = 'https://beispiel.de'
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -393,7 +400,7 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 7
     end
-    object cmbAdressort: TDBComboBox
+    object cmbAdressort: TTextHintDBComboBox
       Left = 139
       Height = 24
       Top = 209
@@ -401,6 +408,7 @@ object AdresseFrame: TAdresseFrame
       DataField = 'Ort'
       DataSource = dscAdresse
       ReadOnly = True
+      TextHint = 'Ort eingeben'
       Font.Color = clBlack
       Font.Height = -17
       Font.Name = 'Arial'

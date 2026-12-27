@@ -6,7 +6,7 @@ unit AHW52PicturesFrameTests;
 interface
 
 uses
-  AHW52PicturesFrame, ExtCtrls, StdCtrls, fpcunit, testregistry;
+  AHNBilderGalerie, ExtCtrls, StdCtrls, fpcunit, testregistry;
 
 type
   TTestAHW52PicturesFrame = class(TTestCase)
@@ -1374,14 +1374,14 @@ procedure TTestAHW52PicturesFrame.
   TestMainFormStreamsPicturesFrameAndPreservesLayout;
 var
   mainForm: TForm1;
-  picturesFrame: TAHW52PicturesFrame;
+  picturesFrame: TBilderGalerieFrame;
   images: array[0..24] of TImage;
   imageIndex: Integer;
 begin
   Application.Initialize;
   mainForm := TForm1.Create(nil);
   try
-    picturesFrame := mainForm.PicturesFrame;
+    picturesFrame := mainForm.BilderGalerieFrame;
     AssertTrue('TabSheet9 should stream its production pictures frame.',
       Assigned(picturesFrame));
     AssertTrue('The pictures frame should be parented by TabSheet9.',
@@ -1459,14 +1459,14 @@ end;
 procedure TTestAHW52PicturesFrame.TestReadOnlyPlaceholderHidesAndClearsAllSlots;
 var
   MainForm: TForm1;
-  Frame: TAHW52PicturesFrame;
+  Frame: TBilderGalerieFrame;
   Status: TLabel;
   I, OriginalCount: Integer;
 begin
   Application.Initialize;
   MainForm := TForm1.Create(nil);
   try
-    Frame := MainForm.PicturesFrame;
+    Frame := MainForm.BilderGalerieFrame;
     Frame.Image2.Picture.Bitmap.SetSize(2, 2);
     Frame.Image26.Picture.Bitmap.SetSize(2, 2);
     OriginalCount := Frame.ComponentCount;
@@ -1513,7 +1513,7 @@ var
   Id: TGUID;
   Root, Pictures, FirstFile, LastFile, BrokenFile, OversizedFile: string;
   FrameHost: TForm1;
-  Frame: TAHW52PicturesFrame;
+  Frame: TBilderGalerieFrame;
   Reader: IAHW52PictureGalleryRepository;
   ViewModel: IAHW52PicturesViewModel;
   Image: TFPMemoryImage;
@@ -1603,7 +1603,7 @@ begin
     Application.Initialize;
     FrameHost := TForm1.Create(nil);
     try
-      Frame := FrameHost.PicturesFrame;
+      Frame := FrameHost.BilderGalerieFrame;
       Reader := CreateAHW52PictureGalleryRepository(Root);
       ViewModel := CreateAHW52PicturesViewModel(Reader);
       Frame.SetPicturesViewModel(ViewModel);

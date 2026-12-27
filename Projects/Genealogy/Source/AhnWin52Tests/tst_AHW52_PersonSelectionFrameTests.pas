@@ -18,14 +18,14 @@ type
 implementation
 
 uses
-  AHW52PersonSelectionFrame, ComCtrls, Forms, frmAhnenWinMain;
+  AHNAuswahl, ComCtrls, Forms, frmAhnenWinMain;
 
 procedure TTestAHW52PersonSelectionFrame.TestFrameStreamsSelectionGridAndEvents;
 var
-  selectionFrame: TAHW52PersonSelectionFrame;
+  selectionFrame: TAuswahlFrame;
 begin
   Application.Initialize;
-  selectionFrame := TAHW52PersonSelectionFrame.Create(nil);
+  selectionFrame := TAuswahlFrame.Create(nil);
   try
     AssertEquals('The selection grid should retain all nine columns.',
       9, selectionFrame.DBGrid1.Columns.Count);
@@ -53,7 +53,7 @@ var
   mainForm: TForm1;
   pageControl: TPageControl;
   selectionTab: TTabSheet;
-  selectionFrame: TAHW52PersonSelectionFrame;
+  selectionFrame: TAuswahlFrame;
 begin
   Application.Initialize;
   mainForm := TForm1.CreateNew(nil);
@@ -62,12 +62,12 @@ begin
     pageControl.Parent := mainForm;
     selectionTab := TTabSheet.Create(mainForm);
     selectionTab.PageControl := pageControl;
-    selectionFrame := TAHW52PersonSelectionFrame.Create(mainForm);
+    selectionFrame := TAuswahlFrame.Create(mainForm);
     selectionFrame.Parent := selectionTab;
     selectionFrame.Align := alClient;
     mainForm.PageControl1 := pageControl;
     mainForm.TabSheet1 := selectionTab;
-    mainForm.PersonSelectionFrame := selectionFrame;
+    mainForm.AuswahlFrame := selectionFrame;
 
     mainForm.FormCreate(mainForm);
 
@@ -91,24 +91,24 @@ begin
   mainForm := TForm1.Create(nil);
   try
     AssertTrue('The main form should stream the selection frame.',
-      Assigned(mainForm.PersonSelectionFrame));
+      Assigned(mainForm.AuswahlFrame));
     AssertTrue('The frame should be parented by the selection tab.',
-      mainForm.PersonSelectionFrame.Parent = mainForm.TabSheet1);
+      mainForm.AuswahlFrame.Parent = mainForm.TabSheet1);
     AssertEquals('The selection tab caption should remain unchanged.',
       'Auswahl', mainForm.TabSheet1.Caption);
     AssertEquals('The streamed selection grid should retain its columns.',
-      9, mainForm.PersonSelectionFrame.DBGrid1.Columns.Count);
+      9, mainForm.AuswahlFrame.DBGrid1.Columns.Count);
     AssertEquals('The original grid left position should remain unchanged.',
-      37, mainForm.PersonSelectionFrame.DBGrid1.Left);
+      37, mainForm.AuswahlFrame.DBGrid1.Left);
     AssertEquals('The original grid top position should remain unchanged.',
-      13, mainForm.PersonSelectionFrame.DBGrid1.Top);
+      13, mainForm.AuswahlFrame.DBGrid1.Top);
     AssertEquals('The original grid width should remain unchanged.',
-      987, mainForm.PersonSelectionFrame.DBGrid1.Width);
+      987, mainForm.AuswahlFrame.DBGrid1.Width);
     AssertEquals('The original grid height should remain unchanged.',
-      640, mainForm.PersonSelectionFrame.DBGrid1.Height);
+      640, mainForm.AuswahlFrame.DBGrid1.Height);
     AssertTrue('The streamed tab lifecycle should route through the frame.',
       mainForm.TabSheet1.OnShow =
-        @mainForm.PersonSelectionFrame.SelectionTabShow);
+        @mainForm.AuswahlFrame.SelectionTabShow);
   finally
     mainForm.Free;
   end;

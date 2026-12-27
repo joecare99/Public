@@ -216,8 +216,6 @@ begin
     FReadOnlyText.Font.Assign(Screen.MenuFont);
     FReadOnlyText.ReadOnly := True;
     FReadOnlyText.ScrollBars := ssAutoVertical;
-    FReadOnlyText.Constraints.MaxWidth := LineHeight * 60;
-    FReadOnlyText.Constraints.MaxHeight := LineHeight * 40;
     FReadOnlyText.Align := alClient;
     FReadOnlyText.BorderSpacing.Around := 12;
   end;

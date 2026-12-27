@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, Forms, StdCtrls, ComCtrls, IndexedLookupContract, ReadOnlyPersonSearch,
-  AHW52SiblingsFrame, ReadOnlyTenantSession, ReadOnlyPersonAddress, Menus,
+  AHNGeschwister, ReadOnlyTenantSession, ReadOnlyPersonAddress, Menus,
   TenantSessionContracts;
 
 type
@@ -25,7 +25,7 @@ type
     FSearchButton, FResetButton, FOpenRelated, FBack: TButton;
     FDetail: TMemo;
     FPersonDetails, FPartnershipDetails, FSiblingDetails, FAddressDetails: TMemo;
-    FSiblingsFrame: TAHW52SiblingsFrame;
+    FSiblingsFrame: TGeschwisterFrame;
     FSelectionTab: TTabSheet;
     FStatus: TLabel;
     FActiveTenantLabel: TLabel;
@@ -176,7 +176,7 @@ begin
   FPartnershipDetails := AddReadOnlyMemo(Tab, 'memPartnershipDetails');
   Tab := AddTab('tabSiblings', 'Geschwister');
   FSiblingDetails := AddReadOnlyMemo(Tab, 'memSiblingDetails');
-  FSiblingsFrame := TAHW52SiblingsFrame.Create(Self);
+  FSiblingsFrame := TGeschwisterFrame.Create(Self);
   FSiblingsFrame.Name := 'previewSiblingsFrame';
   FSiblingsFrame.Parent := Tab;
   FSiblingsFrame.Align := alTop;

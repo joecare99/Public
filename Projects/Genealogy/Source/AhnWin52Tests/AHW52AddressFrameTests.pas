@@ -6,7 +6,7 @@ unit AHW52AddressFrameTests;
 interface
 
 uses
-  AHNAdresse, AHNAdresseAktionen, StdCtrls, fpcunit, testregistry;
+  AHNAdresse, AHNAdresseAktionen, AHNTextHint, StdCtrls, fpcunit, testregistry;
 
 type
   TTestAHW52AddressFrame = class(TTestCase)
@@ -20,6 +20,7 @@ type
     procedure TestReadOnlyBindingDetachesLegacyDataSource;
     procedure TestInjectedAddressExit;
     procedure TestEditableAddressBinding;
+    procedure TestAddressTextHints;
   end;
 
 implementation
@@ -139,6 +140,28 @@ begin
     MainForm.Hide;
   finally
     MainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52AddressFrame.TestAddressTextHints;
+var
+  Frame: TAdresseFrame;
+begin
+  Application.Initialize;
+  Frame := TAdresseFrame.Create(nil);
+  try
+    AssertTrue('Address edits stream as reference text-hint edits.',
+      Frame.dbeAnschrift1 is TTextHintDBEdit);
+    AssertEquals('Straße und Hausnummer', Frame.dbeAnschrift1.TextHint);
+    AssertEquals('Weitere Anschrift', Frame.dbeAnschrift2.TextHint);
+    AssertEquals('Postleitzahl eingeben', Frame.dbePostleitzahl.TextHint);
+    AssertEquals('Adresszusatz eingeben', Frame.dbeAdresszusatz.TextHint);
+    AssertEquals('Telefonnummer eingeben', Frame.dbeTelefon.TextHint);
+    AssertEquals('name@beispiel.de', Frame.dbeEmail.TextHint);
+    AssertEquals('https://beispiel.de', Frame.dbeWebAdresse.TextHint);
+    AssertEquals('Ort eingeben', Frame.cmbAdressort.TextHint);
+  finally
+    Frame.Free;
   end;
 end;
 

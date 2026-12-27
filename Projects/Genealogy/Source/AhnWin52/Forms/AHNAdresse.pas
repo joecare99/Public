@@ -7,7 +7,8 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  GenealogyDataModule, AHNAdresseAktionen, AHW52FrameControlState;
+  GenealogyDataModule, AHNAdresseAktionen, AHW52FrameControlState,
+  AHNTextHint;
 
 type
   TAddressDataLink = class(TDataLink)
@@ -43,13 +44,13 @@ type
     lblBeispielOrt: TLabel;
     lblBeispielAdresszusatz: TLabel;
     lblBeispiele: TLabel;
-    dbeAnschrift1: TDBEdit;
-    dbeAnschrift2: TDBEdit;
-    dbePostleitzahl: TDBEdit;
-    dbeAdresszusatz: TDBEdit;
-    dbeTelefon: TDBEdit;
-    dbeEmail: TDBEdit;
-    dbeWebAdresse: TDBEdit;
+    dbeAnschrift1: TTextHintDBEdit;
+    dbeAnschrift2: TTextHintDBEdit;
+    dbePostleitzahl: TTextHintDBEdit;
+    dbeAdresszusatz: TTextHintDBEdit;
+    dbeTelefon: TTextHintDBEdit;
+    dbeEmail: TTextHintDBEdit;
+    dbeWebAdresse: TTextHintDBEdit;
     cmbAdressort: TDBComboBox;
     procedure cmbAdressortExit(Sender: TObject);
     procedure OrtsfeldBetreten(Sender: TObject);
@@ -176,8 +177,6 @@ end;
 
 procedure TAdresseFrame.BindReadOnlySelection(ASource: TDataSource;
   AModule: TGenealogyDataModule);
-var
-  LineHeight: Integer;
 begin
   if (ASource <> nil) and
     ((AModule = nil) or not AModule.IsConfiguredPersonSelection(ASource)) then
@@ -189,16 +188,12 @@ begin
     FAddressLink.FOnChange := @UpdateReadOnlyAddress;
     FReadOnlyControlState := TFrameControlState.Create(Self);
     FReadOnlyControlState.CaptureAndHide(Self, True);
-    LineHeight := Abs(Screen.MenuFont.Height);
-    if LineHeight < 12 then LineHeight := 16;
     FAddressView := TMemo.Create(Self);
     FAddressView.Name := 'ReadOnlyPersonAddress';
     FAddressView.Parent := Self;
     FAddressView.Font.Assign(Screen.MenuFont);
     FAddressView.ReadOnly := True;
     FAddressView.ScrollBars := ssAutoVertical;
-    FAddressView.Constraints.MaxWidth := LineHeight * 60;
-    FAddressView.Constraints.MaxHeight := LineHeight * 25;
     FAddressView.Align := alClient;
     FAddressView.BorderSpacing.Around := 12;
   end;

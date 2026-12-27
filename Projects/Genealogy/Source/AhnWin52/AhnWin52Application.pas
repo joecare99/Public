@@ -10,13 +10,50 @@ procedure RunAhnWin52;
 implementation
 
 uses
-  Classes, SysUtils, LazUTF8, Forms, frmAhnenWinMain, GenealogyDataModule,
+  Classes, SysUtils, LazUTF8, Forms, AHNHauptfenster,
   AboutForm, frm_Splash, Dialogs,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
-  ConfiguredTenantSession, AHW52PersonNameWriter, AHW52StartupDirectory,
-  AHW52CredentialSetupDialog,
+  AHW52StartupDirectory, AHW52CredentialSetupDialog,
   AHW52CredentialStore
   {$IFDEF UNIX}, clocale{$ENDIF};
+
+procedure LogStartup(const AText: string);
+var
+  FileName: string;
+  Stream: TFileStream;
+  Data: RawByteString;
+begin
+  FileName := IncludeTrailingPathDelimiter(
+    GetEnvironmentVariableUTF8('LOCALAPPDATA')) + 'AHNWIN52\AHNWIN52.log';
+  try
+    ForceDirectories(ExtractFileDir(FileName));
+    if FileExists(FileName) then
+      Stream := TFileStream.Create(FileName, fmOpenReadWrite or fmShareDenyNone)
+    else
+      Stream := TFileStream.Create(FileName, fmCreate or fmShareDenyNone);
+    try
+      Stream.Seek(0, soEnd);
+      Data := UTF8Encode(FormatDateTime('yyyy-mm-dd hh:nn:ss.zzz', Now) +
+        ' ' + AText + LineEnding);
+      if Data <> '' then
+        Stream.WriteBuffer(Data[1], Length(Data));
+    finally
+      Stream.Free;
+    end;
+  except
+    // Logging must never prevent startup.
+  end;
+end;
+
+type
+  TStartupLog = class
+    procedure HandleException(Sender: TObject; E: Exception);
+  end;
+
+procedure TStartupLog.HandleException(Sender: TObject; E: Exception);
+begin
+  LogStartup('Exception: ' + E.ClassName + ': ' + E.Message);
+end;
 
 function PickStartupTenantDirectory(out ADirectory: string): Boolean;
 var
@@ -59,12 +96,14 @@ end;
 procedure RunAhnWin52;
 var
   DataDirectory, SelectedDirectory, StartupError: string;
-  TenantOpenFailed: Boolean;
-  ConfiguredSession: IConfiguredTenantSession;
+  StartupLog: TStartupLog;
 begin
+  LogStartup('RunAhnWin52 start; ParamCount=' + IntToStr(ParamCount));
   Application.Scaled := True;
   RequireDerivedFormResource := True;
   Application.Initialize;
+  StartupLog := TStartupLog.Create;
+  Application.OnException := @StartupLog.HandleException;
   Application.Title := 'AHNENWIN 5.2';
   if ParamStr(1) = '--set-passwd' then
   begin
@@ -104,64 +143,43 @@ begin
   end;
   if ParamCount = 1 then
     DataDirectory := ParamStrUTF8(1);
-  repeat
-    if not ResolveStartupDirectory(DataDirectory, @PickStartupTenantDirectory,
-      SelectedDirectory) then Exit;
+  if not ResolveStartupDirectory(DataDirectory, @PickStartupTenantDirectory,
+    SelectedDirectory) then
+    DataDirectory := ''
+  else
     DataDirectory := SelectedDirectory;
-    TenantOpenFailed := False;
-    StartupError := '';
+  Application.CreateForm(TAHNHauptfenster, Hauptfenster);
+  Application.CreateForm(TAboutForm, AboutDialog);
+  StartupError := '';
+  if Trim(DataDirectory) <> '' then
+  begin
     frmSplash := TfrmSplash.Create(Application);
     try
       frmSplash.Show;
       frmSplash.Update;
+      LogStartup('Mandant wird geöffnet: ' + DataDirectory);
       try
-        ConfiguredSession := PrepareConfiguredTenantSession(Application,
-          DataDirectory);
-        DataModule2 := ConfiguredSession.ActiveModule;
+        Hauptfenster.SwitchTenant(DataDirectory);
+        LogStartup('Mandant geöffnet: ' + Hauptfenster.ActiveDirectory);
       except
         on E: Exception do
         begin
-          TenantOpenFailed := True;
           StartupError := E.Message;
+          LogStartup('Mandant konnte nicht geöffnet werden: ' + E.ClassName +
+            ': ' + E.Message);
         end;
       end;
-      if not TenantOpenFailed then
-        Application.CreateForm(TForm1, Form1);
     finally
       FreeAndNil(frmSplash);
     end;
-    if TenantOpenFailed then
-    begin
-      FreeAndNil(DataModule2);
-      MessageDlg(Format('Der Mandant konnte nicht geöffnet werden: ' +
-        '%s%sBitte wählen Sie einen Mandanten aus.', [StartupError, LineEnding]),
+    if StartupError <> '' then
+      MessageDlg(Format('Der Mandant konnte nicht geöffnet werden: %s%s' +
+        'Die Anwendung startet ohne Mandant; über "Mandant öffnen/wechseln" ' +
+        'kann ein Verzeichnis gewählt werden.', [StartupError, LineEnding]),
         mtWarning, [mbOK], 0);
-      DataDirectory := '';
-    end;
-  until not TenantOpenFailed;
-  Application.CreateForm(TAboutForm, AboutDialog);
-  Form1.PersonDetailsFrame.BindReadOnlySelection(nil);
-  Form1.PersonEditFrame.BindReadOnlyChildren(nil, nil);
-  Form1.PersonTextFrame.BindReadOnlySelection(nil, nil);
-  Form1.AddressFrame.BindReadOnlySelection(nil, nil);
-  Form1.SiblingsFrame.BindReadOnlySelection(nil, nil);
-  Form1.RelationshipsFrame.BindSelection(nil, nil, nil);
-  Form1.gridanp;
-  try
-    Form1.BindConfiguredTenant(ConfiguredSession,
-      CreatePersonNameWriter(ConfiguredSession));
-  except
-    on E: Exception do
-    begin
-      MessageDlg('Die Personenauswahl konnte nicht geladen werden: ' +
-        E.Message + LineEnding +
-        'Die Anwendung wird beendet, statt teilweise gebundene Ansichten ' +
-        'anzuzeigen.', mtError, [mbOK], 0);
-      ExitCode := 1;
-      Exit;
-    end;
   end;
   Application.Run;
+  LogStartup('Anwendung beendet');
 end;
 
 end.

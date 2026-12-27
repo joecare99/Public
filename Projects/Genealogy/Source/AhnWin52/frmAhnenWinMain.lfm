@@ -105,7 +105,7 @@ object Form1: TForm1
       Font.Name = 'Arial'
       Font.Style = [fsBold]
       ParentFont = False
-      inline PersonSelectionFrame: TAHW52PersonSelectionFrame
+      inline AuswahlFrame: TAuswahlFrame
         Height = 1255
         Width = 1877
         Align = alClient
@@ -125,7 +125,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 1
       ParentFont = False
-      inline PersonEditFrame: TAHW52PersonEditFrame
+      inline BearbeitenFrame: TBearbeitenFrame
         Height = 1230
         Width = 1877
         Align = alClient
@@ -145,7 +145,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 2
       ParentFont = False
-      inline PersonDetailsFrame: TAHW52PersonDetailsFrame
+      inline DetailsFrame: TDetailsFrame
         Height = 1259
         Width = 1877
         Align = alClient
@@ -165,7 +165,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 3
       ParentFont = False
-      inline RelationshipsFrame: TAHW52RelationshipsFrame
+      inline EheFrame: TEheFrame
         Height = 1255
         Width = 1877
         Align = alClient
@@ -185,7 +185,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 4
       ParentFont = False
-      inline SiblingsFrame: TAHW52SiblingsFrame
+      inline GeschwisterFrame: TGeschwisterFrame
         Height = 1255
         Width = 1877
         Align = alClient
@@ -267,7 +267,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 8
       ParentFont = False
-      inline PicturesFrame: TAHW52PicturesFrame
+      inline BilderGalerieFrame: TBilderGalerieFrame
         Height = 1255
         Width = 1877
         Align = alClient

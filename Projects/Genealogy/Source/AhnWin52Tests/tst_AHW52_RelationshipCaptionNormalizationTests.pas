@@ -19,18 +19,18 @@ type
 implementation
 
 uses
-  AHW52PersonDetailsFrame, StdCtrls;
+  AHNDetails, StdCtrls;
 
 function CreateDetailsFrameWithRelationshipComboBox(
-  out relationshipComboBox: TComboBox): TAHW52PersonDetailsFrame;
+  out relationshipComboBox: TComboBox): TDetailsFrame;
 begin
-  Result := TAHW52PersonDetailsFrame.Create(nil);
+  Result := TDetailsFrame.Create(nil);
   relationshipComboBox := Result.ComboBox5;
 end;
 
 procedure TTestAHW52RelationshipCaptionNormalization.TestNormalizesMarriageCaption;
 var
-  detailsFrame: TAHW52PersonDetailsFrame;
+  detailsFrame: TDetailsFrame;
   relationshipComboBox: TComboBox;
 begin
   detailsFrame :=
@@ -48,7 +48,7 @@ end;
 
 procedure TTestAHW52RelationshipCaptionNormalization.TestNormalizesOtherRelationshipCaption;
 var
-  detailsFrame: TAHW52PersonDetailsFrame;
+  detailsFrame: TDetailsFrame;
   relationshipComboBox: TComboBox;
 begin
   detailsFrame :=
@@ -66,7 +66,7 @@ end;
 
 procedure TTestAHW52RelationshipCaptionNormalization.TestLeavesUnmatchedCaptionUnchanged;
 var
-  detailsFrame: TAHW52PersonDetailsFrame;
+  detailsFrame: TDetailsFrame;
   relationshipComboBox: TComboBox;
 begin
   detailsFrame :=
@@ -84,7 +84,7 @@ end;
 
 procedure TTestAHW52RelationshipCaptionNormalization.TestMatchingIsCaseSensitive;
 var
-  detailsFrame: TAHW52PersonDetailsFrame;
+  detailsFrame: TDetailsFrame;
   relationshipComboBox: TComboBox;
 begin
   detailsFrame :=
