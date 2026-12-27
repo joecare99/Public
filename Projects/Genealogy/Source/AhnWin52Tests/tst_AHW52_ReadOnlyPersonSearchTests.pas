@@ -1163,6 +1163,42 @@ begin
   end;
 end;
 
+procedure WriteSyntheticPlaceTable(const FileName: string);
+const
+  HeaderSize = $800;
+  Width = 40;
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  Offset: Integer;
+begin
+  SetLength(Data, $1000);
+  Data[0] := Width;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 2;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := 1;
+  Data[$39] := $0C;
+  Data[$78] := $01;
+  Data[$79] := Width;
+  Offset := $78 + 6 + 4 + 261;
+  Move('Ort', Data[Offset], 3);
+  Inc(Offset, 4 + SizeOf(Word));
+  Move('intl850', Data[Offset], 7);
+  Data[HeaderSize + 4] := Width;
+  Move('Bonn', Data[HeaderSize + 6], 4);
+  Move('K'#148'ln', Data[HeaderSize + 6 + Width], 4);
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
 procedure WriteSyntheticSwitchTable(const FileName, Surname, ChildName,
   FatherName: string; SecondNumber: Integer = 20;
   const SortOrder: RawByteString = 'DBWINUS0');
@@ -5177,6 +5213,12 @@ begin
     MainForm.PersonDetailsFrame.BindReadOnlySelection(PersonSource);
     BindRelationshipsFrame(MainForm.RelationshipsFrame, PersonSource,
       DataModule);
+    AssertTrue('Missing source lists must not prevent the view from opening.',
+      MainForm.RelationshipsFrame.ComboBox23.ShowHint);
+    MainForm.RelationshipsFrame.PlaceComboEnter(
+      MainForm.RelationshipsFrame.ComboBox20);
+    AssertTrue('Missing place lists must not prevent editing.',
+      MainForm.RelationshipsFrame.ComboBox20.ShowHint);
 
     Grid := MainForm.RelationshipsFrame.StringGrid3;
     AssertEquals(MainForm.RelationshipsFrame.Label67.Hint, 2, Grid.RowCount);
@@ -5274,7 +5316,7 @@ procedure TTestAHW52ReadOnlyPersonSearch.
   ConfiguredPartnershipEditsPersistBothDirections;
 var
   Id: TGUID;
-  Root, PersonFile, MarriageFile: string;
+  Root, PersonFile, MarriageFile, SourceFile, PlaceFile: string;
   Module: TGenealogyDataModule;
   Source: TDataSource;
   Main: TForm1;
@@ -5292,6 +5334,8 @@ begin
   AssertTrue(CreateDir(Root));
   PersonFile := IncludeTrailingPathDelimiter(Root) + 'AWD.DB';
   MarriageFile := IncludeTrailingPathDelimiter(Root) + 'MRG.DB';
+  SourceFile := IncludeTrailingPathDelimiter(Root) + 'sour2.DB';
+  PlaceFile := IncludeTrailingPathDelimiter(Root) + 'LOC.db';
   Module := nil;
   Main := nil;
   Connection := nil;
@@ -5301,16 +5345,27 @@ begin
   try
     WriteSyntheticParentTable(PersonFile, False, False, False, True);
     CreateSyntheticMarriageFamily(Root, '10', '20');
+    WriteSyntheticSourceTable(SourceFile, $16, 4, 'Kirchenbuch', 'Standesamt');
+    WriteSyntheticPlaceTable(PlaceFile);
     Module := TGenealogyDataModule.Create(nil);
     Module.InitializeDataAccess(Root);
     Source := Module.OpenConfiguredPersonSelection;
     Main := TForm1.Create(nil);
     BindRelationshipsFrame(Main.RelationshipsFrame, Source, Module);
     AssertFalse(Main.RelationshipsFrame.ReadOnlyMode);
+    AssertTrue(Main.RelationshipsFrame.ComboBox23.Items.IndexOf('Kirchenbuch') >= 0);
+    AssertTrue(Main.RelationshipsFrame.ComboBox24.Items.IndexOf('Standesamt') >= 0);
+    AssertEquals(Ord(csDropDown), Ord(Main.RelationshipsFrame.ComboBox20.Style));
+    Main.RelationshipsFrame.PlaceComboEnter(Main.RelationshipsFrame.ComboBox20);
+    AssertTrue(Main.RelationshipsFrame.ComboBox20.Items.IndexOf('Bonn') >= 0);
+    AssertTrue(Main.RelationshipsFrame.ComboBox21.Items.IndexOf('Köln') >= 0);
+    AssertEquals('', Main.RelationshipsFrame.ComboBox20.Text);
     Details := Main.RelationshipsFrame.DBEdit37.DataSource.DataSet;
     Details.Edit;
     Details.FieldByName('Hjahr').AsString := '1953';
     Main.RelationshipsFrame.ComboBox20.Text := 'München';
+    Main.RelationshipsFrame.PlaceComboEnter(Main.RelationshipsFrame.ComboBox20);
+    AssertEquals('München', Main.RelationshipsFrame.ComboBox20.Text);
     Main.RelationshipsFrame.ComboBox20Exit(Main.RelationshipsFrame.ComboBox20);
     Main.RelationshipsFrame.ComboBox23.Text := 'Kirchenbuch';
     Main.RelationshipsFrame.ComboBox11Exit(Main.RelationshipsFrame.ComboBox23);
@@ -5412,6 +5467,8 @@ begin
     Main.Free;
     Module.Free;
     DeleteFile(PersonFile);
+    DeleteFile(SourceFile);
+    DeleteFile(PlaceFile);
     DeleteFile(MarriageFile);
     DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
     DeleteFile(MarriageFile + '.dbparadox.lock');

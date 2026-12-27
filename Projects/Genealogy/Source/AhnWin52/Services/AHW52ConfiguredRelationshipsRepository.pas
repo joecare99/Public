@@ -40,7 +40,7 @@ type
   end;
 
   TAHW52ConfiguredRelationshipsRepository = class(TInterfacedObject,
-    IAHW52RelationshipsRepository)
+    IAHW52RelationshipsRepository, IAHW52RelationshipSuggestions)
   private
     FDataSource: TDataSource;
     FDataModule: TGenealogyDataModule;
@@ -60,6 +60,8 @@ type
     function ReadPartnerships(out ARows: TAHW52RelationshipRows):
       TAHW52RelationshipsStatus;
     function SelectRelationship(ARecordNumber: LongInt): Boolean;
+    procedure ReadPlaces(AValues: TStrings);
+    procedure ReadSources(AValues: TStrings);
     property PartnershipDataSource: TDataSource read FPartnershipDataSource;
   end;
 
@@ -349,6 +351,22 @@ begin
     if FPartnershipBuffer <> nil then FPartnershipBuffer.Close;
     raise;
   end;
+end;
+
+procedure TAHW52ConfiguredRelationshipsRepository.ReadPlaces(AValues: TStrings);
+begin
+  if (FDataModule = nil) or (FDataSource = nil) or
+    not FDataModule.IsConfiguredPersonSelection(FDataSource) then
+    raise EDataModuleInterfaceUnavailable.Create('Der Mandant ist nicht verfügbar.');
+  FDataModule.ReadConfiguredPlaceSuggestions(AValues);
+end;
+
+procedure TAHW52ConfiguredRelationshipsRepository.ReadSources(AValues: TStrings);
+begin
+  if (FDataModule = nil) or (FDataSource = nil) or
+    not FDataModule.IsConfiguredPersonSelection(FDataSource) then
+    raise EDataModuleInterfaceUnavailable.Create('Der Mandant ist nicht verfügbar.');
+  FDataModule.ReadConfiguredSourceTitles(AValues);
 end;
 
 function CreateAHW52ConfiguredRelationshipsViewModel(

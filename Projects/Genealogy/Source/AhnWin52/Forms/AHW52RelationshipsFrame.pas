@@ -32,6 +32,7 @@ type
     procedure SetPartnershipDataSource(ASource: TDataSource);
     procedure UpdateDetailCombos;
     procedure StoreCombo(ACombo: TComboBox; const AFieldName: string);
+    procedure LoadChoices(APlaces: Boolean);
     procedure UpdateWeekday(ALabel: TLabel; const ADay, AMonth, AYear: string);
     procedure DateExit(ALabel: TLabel; ADay, AMonth, AYear: TDBEdit);
   protected
@@ -90,6 +91,7 @@ type
     procedure DBComboBox1Exit(Sender: TObject);
     procedure ComboBox20Exit(Sender: TObject);
     procedure ComboBox11Exit(Sender: TObject);
+    procedure PlaceComboEnter(Sender: TObject);
   end;
 
 implementation
@@ -172,6 +174,12 @@ begin
     FLink.OnChange := @UpdatePartnerships;
   end;
   FLink.DataSource := nil;
+  ComboBox20.Items.Clear;
+  ComboBox21.Items.Clear;
+  ComboBox22.Items.Clear;
+  ComboBox23.Items.Clear;
+  ComboBox24.Items.Clear;
+  ComboBox25.Items.Clear;
   SetPartnershipDataSource(nil);
   if FPartnershipDataSource <> nil then
     FPartnershipDataSource.RemoveFreeNotification(Self);
@@ -191,6 +199,7 @@ begin
   Label67.Transparent := True;
   Label67.Caption := 'Verbindung(en) von :';
   UpdatePartnerships(Self);
+  if FViewModel <> nil then LoadChoices(False);
 end;
 
 procedure TAHW52RelationshipsFrame.SetPartnershipDataSource(
@@ -415,6 +424,71 @@ begin
   if Sender = ComboBox20 then StoreCombo(ComboBox20, 'Hort')
   else if Sender = ComboBox21 then StoreCombo(ComboBox21, 'Saort')
   else if Sender = ComboBox22 then StoreCombo(ComboBox22, 'Schort');
+end;
+
+procedure TAHW52RelationshipsFrame.PlaceComboEnter(Sender: TObject);
+begin
+  if FViewModel <> nil then LoadChoices(True);
+end;
+
+procedure TAHW52RelationshipsFrame.LoadChoices(APlaces: Boolean);
+var
+  Values: TStringList;
+
+  procedure Apply(ACombo: TComboBox);
+  var
+    OldText: string;
+  begin
+    OldText := ACombo.Text;
+    ACombo.Items.Assign(Values);
+    ACombo.Text := OldText;
+    ACombo.Hint := '';
+    ACombo.ShowHint := False;
+  end;
+
+  procedure SetError(ACombo: TComboBox; const AText: string);
+  begin
+    ACombo.Hint := AText;
+    ACombo.ShowHint := True;
+  end;
+begin
+  Values := TStringList.Create;
+  try
+    try
+      if APlaces then FViewModel.ReadPlaces(Values)
+      else FViewModel.ReadSources(Values);
+      if APlaces then
+      begin
+        Apply(ComboBox20);
+        Apply(ComboBox21);
+        Apply(ComboBox22);
+      end
+      else
+      begin
+        Apply(ComboBox23);
+        Apply(ComboBox24);
+        Apply(ComboBox25);
+      end;
+    except
+      on E: Exception do
+      begin
+        if APlaces then
+        begin
+          SetError(ComboBox20, 'Ortsliste nicht verfügbar: ' + E.Message);
+          SetError(ComboBox21, ComboBox20.Hint);
+          SetError(ComboBox22, ComboBox20.Hint);
+        end
+        else
+        begin
+          SetError(ComboBox23, 'Quellenliste nicht verfügbar: ' + E.Message);
+          SetError(ComboBox24, ComboBox23.Hint);
+          SetError(ComboBox25, ComboBox23.Hint);
+        end;
+      end;
+    end;
+  finally
+    Values.Free;
+  end;
 end;
 
 procedure TAHW52RelationshipsFrame.ComboBox11Exit(Sender: TObject);

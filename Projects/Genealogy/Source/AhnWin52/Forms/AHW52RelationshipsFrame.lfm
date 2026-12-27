@@ -458,9 +458,9 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
       Font.Height = -16
       Font.Name = 'Arial'
       ItemHeight = 27
+      OnEnter = PlaceComboEnter
       OnExit = ComboBox20Exit
       ParentFont = False
-      Style = csSimple
       TabOrder = 3
     end
     object ComboBox21: TComboBox
@@ -473,9 +473,9 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
       Font.Height = -16
       Font.Name = 'Arial'
       ItemHeight = 27
+      OnEnter = PlaceComboEnter
       OnExit = ComboBox20Exit
       ParentFont = False
-      Style = csSimple
       TabOrder = 9
     end
     object ComboBox22: TComboBox
@@ -488,9 +488,9 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
       Font.Height = -16
       Font.Name = 'Arial'
       ItemHeight = 27
+      OnEnter = PlaceComboEnter
       OnExit = ComboBox20Exit
       ParentFont = False
-      Style = csSimple
       TabOrder = 15
     end
     object ComboBox23: TComboBox

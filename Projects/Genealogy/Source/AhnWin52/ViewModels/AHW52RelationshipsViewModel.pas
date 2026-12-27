@@ -6,7 +6,7 @@ unit AHW52RelationshipsViewModel;
 interface
 
 uses
-  AHW52RelationshipsContracts;
+  Classes, AHW52RelationshipsContracts;
 
 type
   IAHW52RelationshipsViewModel = interface
@@ -15,6 +15,8 @@ type
     function Status: TAHW52RelationshipsStatus;
     function Rows: TAHW52RelationshipRows;
     function SelectRelationship(ARowIndex: Integer): Boolean;
+    procedure ReadPlaces(AValues: TStrings);
+    procedure ReadSources(AValues: TStrings);
   end;
 
 function CreateAHW52RelationshipsViewModel(
@@ -39,6 +41,8 @@ type
     function Status: TAHW52RelationshipsStatus;
     function Rows: TAHW52RelationshipRows;
     function SelectRelationship(ARowIndex: Integer): Boolean;
+    procedure ReadPlaces(AValues: TStrings);
+    procedure ReadSources(AValues: TStrings);
   end;
 
 constructor TAHW52RelationshipsViewModel.Create(
@@ -78,6 +82,26 @@ begin
   Row := FRows[ARowIndex];
   if Row.RecordNumber <= 0 then Exit(False);
   Result := FRepository.SelectRelationship(Row.RecordNumber);
+end;
+
+procedure TAHW52RelationshipsViewModel.ReadPlaces(AValues: TStrings);
+var
+  Suggestions: IAHW52RelationshipSuggestions;
+begin
+  if AValues = nil then raise EArgumentNilException.Create('AValues');
+  AValues.Clear;
+  if Supports(FRepository, IAHW52RelationshipSuggestions, Suggestions) then
+    Suggestions.ReadPlaces(AValues);
+end;
+
+procedure TAHW52RelationshipsViewModel.ReadSources(AValues: TStrings);
+var
+  Suggestions: IAHW52RelationshipSuggestions;
+begin
+  if AValues = nil then raise EArgumentNilException.Create('AValues');
+  AValues.Clear;
+  if Supports(FRepository, IAHW52RelationshipSuggestions, Suggestions) then
+    Suggestions.ReadSources(AValues);
 end;
 
 function CreateAHW52RelationshipsViewModel(

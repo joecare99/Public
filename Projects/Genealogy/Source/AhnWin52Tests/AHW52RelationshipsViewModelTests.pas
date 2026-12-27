@@ -14,16 +14,17 @@ type
     procedure RefreshCopiesRowsAndSelectionUsesRelationshipRecord;
     procedure AmbiguousPartnerRelationshipCanStillBeDisplayed;
     procedure FailedRefreshClearsStaleRows;
+    procedure SuggestionsAreObtainedThroughRepository;
   end;
 
 implementation
 
 uses
-  SysUtils, AHW52RelationshipsContracts, AHW52RelationshipsViewModel;
+  Classes, SysUtils, AHW52RelationshipsContracts, AHW52RelationshipsViewModel;
 
 type
   TFakeRelationshipsRepository = class(TInterfacedObject,
-    IAHW52RelationshipsRepository)
+    IAHW52RelationshipsRepository, IAHW52RelationshipSuggestions)
   public
     Status: TAHW52RelationshipsStatus;
     PartnerRows: TAHW52RelationshipRows;
@@ -33,6 +34,18 @@ type
     function ReadPartnerships(out ARows: TAHW52RelationshipRows):
       TAHW52RelationshipsStatus;
     function SelectRelationship(ARecordNumber: LongInt): Boolean;
+    procedure ReadPlaces(AValues: TStrings);
+    procedure ReadSources(AValues: TStrings);
+  end;
+
+  procedure TFakeRelationshipsRepository.ReadPlaces(AValues: TStrings);
+  begin
+    AValues.Add('Bonn');
+  end;
+
+  procedure TFakeRelationshipsRepository.ReadSources(AValues: TStrings);
+  begin
+    AValues.Add('Kirchenbuch');
   end;
 
 function TFakeRelationshipsRepository.ReadPartnerships(
@@ -137,6 +150,28 @@ begin
   AssertTrue('Repository failures must be surfaced to the view.', Failed);
   AssertEquals(Ord(arsUnavailable), Ord(ViewModel.Status));
   AssertEquals(0, Length(ViewModel.Rows));
+end;
+
+procedure TTestAHW52RelationshipsViewModel.SuggestionsAreObtainedThroughRepository;
+var
+  Repository: IAHW52RelationshipsRepository;
+  ViewModel: IAHW52RelationshipsViewModel;
+  Values: TStringList;
+begin
+  Repository := TFakeRelationshipsRepository.Create;
+  ViewModel := CreateAHW52RelationshipsViewModel(Repository);
+  Values := TStringList.Create;
+  try
+    Values.Add('stale');
+    ViewModel.ReadPlaces(Values);
+    AssertEquals(1, Values.Count);
+    AssertEquals('Bonn', Values[0]);
+    ViewModel.ReadSources(Values);
+    AssertEquals(1, Values.Count);
+    AssertEquals('Kirchenbuch', Values[0]);
+  finally
+    Values.Free;
+  end;
 end;
 
 initialization

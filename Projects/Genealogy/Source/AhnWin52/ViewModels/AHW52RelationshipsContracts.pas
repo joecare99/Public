@@ -5,6 +5,9 @@ unit AHW52RelationshipsContracts;
 
 interface
 
+uses
+  Classes;
+
 type
   TAHW52RelationshipsStatus = (arsUnavailable, arsNoPerson,
     arsInvalidPerson, arsAmbiguousPerson, arsInvalidTable, arsAvailable);
@@ -29,6 +32,12 @@ type
     function ReadPartnerships(out ARows: TAHW52RelationshipRows):
       TAHW52RelationshipsStatus;
     function SelectRelationship(ARecordNumber: LongInt): Boolean;
+  end;
+
+  IAHW52RelationshipSuggestions = interface
+    ['{043D4235-FA80-48D0-9BEA-8A5332BE4A75}']
+    procedure ReadPlaces(AValues: TStrings);
+    procedure ReadSources(AValues: TStrings);
   end;
 
 implementation

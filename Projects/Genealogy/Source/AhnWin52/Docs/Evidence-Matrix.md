@@ -887,7 +887,7 @@ The primary connection remains read-only and read-only files remain viewable.
 
 An isolated Windows runner built from the test-project configuration passed
 the selection suite (75 cases, four ignored: three absent optional fixtures
-and a Unix-only case), 17 marriage-adapter cases, three ViewModel cases, one
+and a Unix-only case), 17 marriage-adapter cases, four ViewModel cases, one
 frame case and eleven resize cases. Synthetic fixtures cover selected-field
 edits, reciprocal saves, stale and ambiguous records, write failures and
 read-only files; a SQLite trigger tests second-update rollback. These results

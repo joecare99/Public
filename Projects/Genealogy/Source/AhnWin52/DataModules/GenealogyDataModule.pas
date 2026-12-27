@@ -798,6 +798,7 @@ type
     procedure ReadConfiguredProfessions(AValues: TStrings);
     procedure ReadConfiguredHouseNames(AValues: TStrings);
     procedure ReadConfiguredPlaces(AValues: TStrings);
+    procedure ReadConfiguredPlaceSuggestions(AValues: TStrings);
     procedure RefreshConfiguredDerivedLists;
     function PrepareNameDays: Integer;
     function ReadNameDay(ANumber: Integer): TNameDay;
@@ -1802,6 +1803,28 @@ procedure TGenealogyDataModule.ReadConfiguredPlaces(AValues: TStrings);
 begin
   if not Table13.Active then Table13.Open;
   CopyTextFieldValues(Table13, AValues, 'Ort', 'Ort');
+end;
+
+procedure TGenealogyDataModule.ReadConfiguredPlaceSuggestions(AValues: TStrings);
+var
+  Query: TSQLQuery;
+  Directory, PlaceTable: string;
+begin
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if Directory = '' then
+    raise EDatabaseError.Create('Kein lesender Mandant verfügbar.');
+  PlaceTable := ResolveTenantTableName(Directory, 'LOC.db', True);
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := FParadoxConnection;
+    Query.SQLTransaction := FParadoxTransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + PlaceTable;
+    Query.Open;
+    CopyTextFieldValues(Query, AValues, 'Ort', 'Ort');
+  finally
+    Query.Free;
+  end;
 end;
 
 procedure TGenealogyDataModule.RefreshConfiguredDerivedLists;
