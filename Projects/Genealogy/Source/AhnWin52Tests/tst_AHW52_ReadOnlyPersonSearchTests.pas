@@ -99,6 +99,7 @@ type
     procedure NewMainWindowEditContextMenus;
     procedure NewMainWindowGraphicMenuActions;
     procedure NewMainWindowListAndInfoActions;
+    procedure NewMainWindowPictureMenuActions;
     procedure ConfiguredGraphicSourcesCreateChart;
     procedure StartupUsesConfiguredOrSelectedTenant;
     procedure PictureDataModuleAdapterTracksTenantLifecycle;
@@ -123,7 +124,7 @@ uses
   ReadOnlyPersonSearch, ReadOnlyPersonSearchLegacyReader,
   ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
   ConfiguredTenantSession, AHW52PersonNameWriter, AHW52StartupDirectory,
-  AHW52PictureGalleryContracts, AHW52PicturesViewModel,
+  AHNBilderGalerie, AHW52PictureGalleryContracts, AHW52PicturesViewModel,
   AHW52ConfiguredGraphicSources, AHNVerwandtschaftsLayout,
   AHNGrafikoptionen, AHNVerwandtschaftsgrafik,
   ReadOnlyPersonAddress,
@@ -13321,6 +13322,116 @@ begin
   finally
     Main.CloseTenant;
     Main.Free;
+    DeleteFile(SourceFile);
+    DeleteFile(MarriageFile);
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.NewMainWindowPictureMenuActions;
+var
+  Id: TGUID;
+  Root, Tenant, SourceFile, MarriageFile, SourceDir, SourceJpg: string;
+  ImageDir, ImageFile, ArchiveFile: string;
+  Main: TAHNHauptfenster;
+  EditFrame: TBearbeitenFrame;
+  GalleryFrame: TBilderGalerieFrame;
+  Einfgen1, Entfernen1: TMenuItem;
+  Res: TAHW52PictureWriteResult;
+  Stream: TFileStream;
+  JPEG: TFPMemoryImage;
+  Writer: TFPWriterJPEG;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-picture-menu-' + GUIDToString(Id);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  SourceFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  SourceDir := IncludeTrailingPathDelimiter(Root) + 'source';
+  SourceJpg := IncludeTrailingPathDelimiter(SourceDir) + 'neu.jpg';
+  ImageDir := IncludeTrailingPathDelimiter(Tenant) + 'bilder';
+  ImageFile := IncludeTrailingPathDelimiter(ImageDir) + 'b6a.jpg';
+  ArchiveFile := IncludeTrailingPathDelimiter(ImageDir) + '_6a.jpg';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  AssertTrue(CreateDir(SourceDir));
+  WriteSyntheticRelativesTable(SourceFile);
+  WriteSyntheticMarriageTable(MarriageFile);
+  Stream := TFileStream.Create(SourceJpg, fmCreate);
+  try
+    JPEG := TFPMemoryImage.Create(2, 2);
+    Writer := TFPWriterJPEG.Create;
+    try
+      JPEG.SaveToStream(Stream, Writer);
+    finally
+      Writer.Free;
+      JPEG.Free;
+    end;
+  finally
+    Stream.Free;
+  end;
+  Application.Initialize;
+  Main := TAHNHauptfenster.Create(nil);
+  try
+    Einfgen1 := Main.FindComponent('einfgen1') as TMenuItem;
+    Entfernen1 := Main.FindComponent('entfernen1') as TMenuItem;
+    EditFrame := Main.FindComponent('BearbeitenFrame') as TBearbeitenFrame;
+    GalleryFrame := Main.FindComponent('BilderGalerieFrame') as
+      TBilderGalerieFrame;
+    AssertNotNull(Einfgen1);
+    AssertNotNull(Entfernen1);
+    AssertNotNull(EditFrame);
+    AssertNotNull(GalleryFrame);
+    AssertTrue(Assigned(Einfgen1.OnClick));
+    AssertTrue(Assigned(Entfernen1.OnClick));
+    AssertFalse('Insert picture is disabled without tenant.',
+      Einfgen1.Enabled);
+    AssertFalse('Remove picture is disabled without tenant.',
+      Entfernen1.Enabled);
+
+    Main.SwitchTenant(Tenant);
+    AssertTrue('Insert picture is enabled for a writable tenant.',
+      Einfgen1.Enabled);
+    AssertFalse('Remove picture is disabled without a picture.',
+      Entfernen1.Enabled);
+
+    Res := Main.BildHinzufuegen(SourceJpg);
+    AssertTrue(Res.Success);
+    AssertEquals(1, Res.Slot);
+    AssertEquals('b6a.jpg', Res.FileName);
+    AssertTrue('The added picture must be stored by the data module.',
+      FileExists(ImageFile));
+    AssertTrue('Remove picture is enabled after adding.',
+      Entfernen1.Enabled);
+    AssertNotNull('The edit frame must show the added picture.',
+      EditFrame.imgPersonenbild.Picture.Graphic);
+    AssertEquals(1, EditFrame.SelectedPictureSlot);
+    AssertTrue('The gallery must show the added picture.',
+      GalleryFrame.imgGalerie.Visible);
+
+    Res := Main.BildEntfernen;
+    AssertTrue(Res.Success);
+    AssertEquals('_6a.jpg', Res.FileName);
+    AssertFalse('The original picture file must be removed.',
+      FileExists(ImageFile));
+    AssertTrue('The picture must be archived without deletion.',
+      FileExists(ArchiveFile));
+    AssertNull('The edit frame must clear the removed picture.',
+      EditFrame.imgPersonenbild.Picture.Graphic);
+    AssertFalse('Remove picture is disabled after removing.',
+      Entfernen1.Enabled);
+    AssertTrue('Insert picture stays enabled after removing.',
+      Einfgen1.Enabled);
+  finally
+    Main.CloseTenant;
+    Main.Free;
+    if FileExists(SourceJpg) then SysUtils.DeleteFile(SourceJpg);
+    if FileExists(ImageFile) then SysUtils.DeleteFile(ImageFile);
+    if FileExists(ArchiveFile) then SysUtils.DeleteFile(ArchiveFile);
+    RemoveDir(ImageDir);
+    RemoveDir(SourceDir);
     DeleteFile(SourceFile);
     DeleteFile(MarriageFile);
     RemoveDir(Tenant);

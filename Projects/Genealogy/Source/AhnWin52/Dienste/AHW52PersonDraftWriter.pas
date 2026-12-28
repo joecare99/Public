@@ -26,7 +26,7 @@ function CommitPersonDraft(AConnection: TSQLConnection;
 implementation
 
 uses
-  Classes, SysUtils, DB, LazUTF8;
+  Classes, SysUtils, DB, LazUTF8, DBParadoxConnection;
 
 const
   MarriageDetailNames: array[0..17] of string =
@@ -254,6 +254,255 @@ begin
           [MarriageDetailNames[I]]);
   finally
     AQuery.Close;
+  end;
+end;
+
+procedure RollbackQuietly(ATransaction: TSQLTransaction);
+begin
+  try
+    if (ATransaction <> nil) and ATransaction.Active then
+      ATransaction.Rollback;
+  except
+    on E: Exception do ;
+  end;
+end;
+
+function CommitPersonDraftSplit(AConnection: TSQLConnection;
+  const APersonTableName, AMarriageTableName, AReservationTableName: string;
+  ABezugspersonNummer: LongInt; ABeziehung: TNeuePersonBeziehung;
+  const ADaten: TPersonenEntwurfDaten; ANewNumber: Integer;
+  const ASchemaFieldNames: TStrings; AHasReservedNumber,
+  AMustUpdateCurrent: Boolean; const AUpdateField: string;
+  ACurrentVater, ACurrentMutter: Integer): LongInt;
+var
+  Transaction: TSQLTransaction;
+  Query, UpdateQuery: TSQLQuery;
+  Values: TPersonFieldValues;
+  ReservationDeleted: Boolean;
+
+  procedure CompensatePerson;
+  var
+    CompTransaction: TSQLTransaction;
+    CompQuery: TSQLQuery;
+    OldValue: Integer;
+  begin
+    CompTransaction := TSQLTransaction.Create(nil);
+    CompQuery := TSQLQuery.Create(nil);
+    try
+      CompTransaction.Options := [stoExplicitStart];
+      CompTransaction.SQLConnection := AConnection;
+      CompQuery.SQLConnection := AConnection;
+      CompQuery.SQLTransaction := CompTransaction;
+      CompQuery.ReadOnly := False;
+      CompTransaction.StartTransaction;
+      try
+        CompQuery.SQL.Text := 'DELETE FROM ' + APersonTableName +
+          ' WHERE Nummer = :nummer';
+        CompQuery.ParamByName('nummer').AsInteger := ANewNumber;
+        CompQuery.ExecSQL;
+        if AMustUpdateCurrent then
+        begin
+          if SameText(AUpdateField, 'Vater') then
+            OldValue := ACurrentVater
+          else
+            OldValue := ACurrentMutter;
+          CompQuery.SQL.Text := 'UPDATE ' + APersonTableName + ' SET ' +
+            AUpdateField + ' = :alt WHERE Nummer = :bezug';
+          CompQuery.ParamByName('alt').AsInteger := OldValue;
+          CompQuery.ParamByName('bezug').AsInteger := ABezugspersonNummer;
+          CompQuery.ExecSQL;
+          if CompQuery.RowsAffected <> 1 then
+            raise EPersonDraftConflict.Create(
+              'Die Bezugsperson konnte nicht zurueckgesetzt werden.');
+        end;
+        CompTransaction.Commit;
+      except
+        RollbackQuietly(CompTransaction);
+        raise;
+      end;
+    finally
+      CompQuery.Free;
+      CompTransaction.Free;
+    end;
+  end;
+
+  procedure RestoreReservation;
+  var
+    ResTransaction: TSQLTransaction;
+    ResQuery: TSQLQuery;
+  begin
+    if not ReservationDeleted then Exit;
+    ResTransaction := TSQLTransaction.Create(nil);
+    ResQuery := TSQLQuery.Create(nil);
+    try
+      ResTransaction.Options := [stoExplicitStart];
+      ResTransaction.SQLConnection := AConnection;
+      ResQuery.SQLConnection := AConnection;
+      ResQuery.SQLTransaction := ResTransaction;
+      ResQuery.ReadOnly := False;
+      ResTransaction.StartTransaction;
+      try
+        ResQuery.SQL.Text := 'INSERT INTO ' + AReservationTableName +
+          ' (Num) VALUES (:nummer)';
+        ResQuery.ParamByName('nummer').AsInteger := ANewNumber;
+        ResQuery.ExecSQL;
+        if ResQuery.RowsAffected <> 1 then
+          raise EPersonDraftWrite.Create(
+            'Die Reservierung konnte nicht wiederhergestellt werden.');
+        ResTransaction.Commit;
+      except
+        RollbackQuietly(ResTransaction);
+        raise;
+      end;
+    finally
+      ResQuery.Free;
+      ResTransaction.Free;
+    end;
+  end;
+
+begin
+  Result := ANewNumber;
+  Values := CreatePersonValues(ADaten, ANewNumber);
+  ReservationDeleted := False;
+
+  { DBParadox veröffentlicht pro Transaktion genau eine Tabelle. Deshalb
+    werden Person, Reservierung und Beziehung in getrennten Transaktionen
+    geschrieben; Fehler in späteren Schritten werden durch Kompensation
+    der bereits geschriebenen Schritte rueckgaengig gemacht. }
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Transaction.Options := [stoExplicitStart];
+    Transaction.SQLConnection := AConnection;
+    Query.SQLConnection := AConnection;
+    Query.SQLTransaction := Transaction;
+    Query.ReadOnly := False;
+    try
+      Transaction.StartTransaction;
+      InsertPersonRow(Query, APersonTableName, ASchemaFieldNames, Values);
+      if AMustUpdateCurrent then
+      begin
+        Query.SQL.Text := 'UPDATE ' + APersonTableName + ' SET ' +
+          AUpdateField + ' = :neue WHERE Nummer = :bezug';
+        Query.ParamByName('neue').AsInteger := ANewNumber;
+        Query.ParamByName('bezug').AsInteger := ABezugspersonNummer;
+        Query.ExecSQL;
+        if Query.RowsAffected <> 1 then
+          raise EPersonDraftConflict.Create(
+            'Die Bezugsperson konnte nicht eindeutig aktualisiert werden.');
+      end;
+      Transaction.Commit;
+    except
+      RollbackQuietly(Transaction);
+      raise;
+    end;
+  finally
+    Query.Free;
+    Transaction.Free;
+  end;
+
+  if AHasReservedNumber then
+  begin
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    try
+      try
+        Transaction.Options := [stoExplicitStart];
+        Transaction.SQLConnection := AConnection;
+        Query.SQLConnection := AConnection;
+        Query.SQLTransaction := Transaction;
+        Query.ReadOnly := False;
+        try
+          Transaction.StartTransaction;
+          Query.SQL.Text := 'DELETE FROM ' + AReservationTableName +
+            ' WHERE Num = :nummer';
+          Query.ParamByName('nummer').AsInteger := ANewNumber;
+          Query.ExecSQL;
+          Transaction.Commit;
+          ReservationDeleted := True;
+        except
+          RollbackQuietly(Transaction);
+          raise;
+        end;
+      except
+        on E: Exception do
+        begin
+          try
+            CompensatePerson;
+          except
+            on R: Exception do
+              raise EPersonDraftWrite.CreateFmt(
+                'Personenentwurf konnte nicht gespeichert werden (%s); ' +
+                'Ruecksetzen ebenfalls fehlgeschlagen (%s).',
+                [E.ClassName + ': ' + E.Message, R.ClassName + ': ' + R.Message]);
+          end;
+          raise;
+        end;
+      end;
+    finally
+      Query.Free;
+      Transaction.Free;
+    end;
+  end;
+
+  if ABeziehung in [npbPartnerMann, npbPartnerFrau, npbPartner] then
+  begin
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    UpdateQuery := TSQLQuery.Create(nil);
+    try
+      try
+        Transaction.Options := [stoExplicitStart];
+        Transaction.SQLConnection := AConnection;
+        Query.SQLConnection := AConnection;
+        Query.SQLTransaction := Transaction;
+        Query.ReadOnly := True;
+        UpdateQuery.SQLConnection := AConnection;
+        UpdateQuery.SQLTransaction := Transaction;
+        UpdateQuery.ReadOnly := False;
+        try
+          Transaction.StartTransaction;
+          EnsureMarriageSchema(Query, AMarriageTableName);
+          if ABezugspersonNummer < ANewNumber then
+          begin
+            InsertMarriageRow(UpdateQuery, AMarriageTableName,
+              ABezugspersonNummer, ANewNumber);
+            InsertMarriageRow(UpdateQuery, AMarriageTableName,
+              ANewNumber, ABezugspersonNummer);
+          end
+          else
+          begin
+            InsertMarriageRow(UpdateQuery, AMarriageTableName,
+              ANewNumber, ABezugspersonNummer);
+            InsertMarriageRow(UpdateQuery, AMarriageTableName,
+              ABezugspersonNummer, ANewNumber);
+          end;
+          Transaction.Commit;
+        except
+          RollbackQuietly(Transaction);
+          raise;
+        end;
+      except
+        on E: Exception do
+        begin
+          try
+            CompensatePerson;
+            RestoreReservation;
+          except
+            on R: Exception do
+              raise EPersonDraftWrite.CreateFmt(
+                'Personenentwurf konnte nicht gespeichert werden (%s); ' +
+                'Ruecksetzen ebenfalls fehlgeschlagen (%s).',
+                [E.ClassName + ': ' + E.Message, R.ClassName + ': ' + R.Message]);
+          end;
+          raise;
+        end;
+      end;
+    finally
+      UpdateQuery.Free;
+      Query.Free;
+      Transaction.Free;
+    end;
   end;
 end;
 
@@ -503,6 +752,16 @@ begin
       end;
       if NewNumber <= 0 then
         raise EPersonDraftWrite.Create('Es konnte keine freie Personennummer ermittelt werden.');
+
+      if AConnection is TDBParadoxConnection then
+      begin
+        Transaction.Rollback;
+        Result := CommitPersonDraftSplit(AConnection, PersonTable,
+          MarriageTable, ReservationTable, ABezugspersonNummer, ABeziehung,
+          Data, NewNumber, SchemaFieldNames, HasReservedNumber,
+          MustUpdateCurrent, UpdateField, CurrentVater, CurrentMutter);
+        Exit;
+      end;
 
       if HasReservedNumber then
       begin

@@ -205,6 +205,8 @@ type
       AMother: TPopupMenu);
     function SelectedChildNumber(out ANumber: LongInt): Boolean;
     function SelectedPartnershipNumber(out ANumber: LongInt): Boolean;
+    function SelectedPictureSlot: Integer;
+    procedure RefreshPersonPicture;
     property OnHostAction: TPersonEditTabHostActionEvent
       read FOnHostAction write FOnHostAction;
     property OnSaveRequested: TNotifyEvent
@@ -854,6 +856,19 @@ begin
     dbcLebt.Checked := SameText(Trim(DataSetFieldText(Data, 'Lebt')), 'j') or
       (Trim(DataSetFieldText(Data, 'Lebt')) = '1') or
       SameText(Trim(DataSetFieldText(Data, 'Lebt')), 'true');
+  UpdateReadOnlyPersonImage;
+end;
+
+function TBearbeitenFrame.SelectedPictureSlot: Integer;
+begin
+  if not FImageLoaded or (FImageIndex < 0) or
+     (FImageIndex >= Length(FEditImages)) then Exit(0);
+  Result := FEditImages[FImageIndex].Slot;
+end;
+
+procedure TBearbeitenFrame.RefreshPersonPicture;
+begin
+  ClearReadOnlyPersonImage;
   UpdateReadOnlyPersonImage;
 end;
 

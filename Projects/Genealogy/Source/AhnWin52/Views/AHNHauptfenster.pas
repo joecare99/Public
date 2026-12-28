@@ -12,7 +12,8 @@ uses
   AHNAuswahl, AHNBearbeiten, AHNDetails,
   AHNEhe, AHNGeschwister, AHNBilderGalerie,
   AHNText, AHNAdresse, AHNFamilienVerknuepfungVertrag,
-  AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterViewModel;
+  AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterViewModel,
+  AHW52PictureGalleryContracts;
 
 type
   TAHW52MenuEintrag = class(TMenuItem)
@@ -47,6 +48,7 @@ type
     FSwitchItem, FCloseItem, FNameListItem, FSourceListItem,
       FProfessionItem, FHouseNameItem, FVetternItem, FBasenItem: TMenuItem;
     Listenaktualisieren1, Hilfe1, Fenstertitelndern1: TMenuItem;
+    Einfgen1, Entfernen1: TMenuItem;
     Datensatz1, neu1, mniNeuAllgemein, mniNeuVater, mniNeuMutter,
       mniNeuKind, mniNeuPartner, mniNeuGeschwister: TMenuItem;
     mniVerbinden, mniVerbindenVater, mniVerbindenMutter,
@@ -83,6 +85,8 @@ type
     procedure LoeschenClick(Sender: TObject);
     procedure DatensatzNrClick(Sender: TObject);
     procedure ListenAktualisierenClick(Sender: TObject);
+    procedure Einfgen1Click(Sender: TObject);
+    procedure Entfernen1Click(Sender: TObject);
     procedure HilfeClick(Sender: TObject);
     procedure FensterTitelAendernClick(Sender: TObject);
     procedure ProgrammInfoClick(Sender: TObject);
@@ -127,6 +131,9 @@ type
     procedure CloseTenant;
     procedure SaveSelectedPersonName(ANumber: LongInt;
       const AExpectedName, AExpectedGiven, AName, AGiven: string);
+    function BildHinzufuegen(
+      const ADatei: string): TAHW52PictureWriteResult;
+    function BildEntfernen: TAHW52PictureWriteResult;
     function ActiveDirectory: string;
   end;
 
@@ -364,8 +371,10 @@ begin
     @ChristlicheNamenstage1Click);
 
   PicturesMenu := TopMenu('Bilder1', 'Bilder');
-  AddItem(PicturesMenu, 'einfgen1', 'einfügen', nil, False);
-  AddItem(PicturesMenu, 'entfernen1', 'entfernen', nil, False);
+  Einfgen1 := AddItem(PicturesMenu, 'einfgen1', 'einfügen',
+    @Einfgen1Click, False);
+  Entfernen1 := AddItem(PicturesMenu, 'entfernen1', 'entfernen',
+    @Entfernen1Click, False);
   AddSeparator(PicturesMenu, 'N17');
   AddItem(PicturesMenu, 'bmpjpg1', 'bmp -> jpg', nil, False);
   AddSeparator(PicturesMenu, 'N16');
@@ -559,6 +568,7 @@ var
   Zustand: TFamilienMenueZustand;
   KindSprungziel, VerbindungsSprungziel: Boolean;
   DummyNumber: LongInt;
+  Bilder: TAHW52BilderPruefung;
 
   procedure FillActionMenu(AItem: TMenuItem; ATrennen: Boolean);
   var
@@ -640,6 +650,13 @@ begin
   FillActionMenu(mniGeheZu, False);
   schen1.Enabled := Anzeige.MandantOffen and Anzeige.PersonAktiv and
     Anzeige.Schreibbar;
+  Bilder := FViewModel.PruefeBilder;
+  if Einfgen1 <> nil then
+    Einfgen1.Enabled := Bilder.MandantOffen and Bilder.Schreibbar and
+      Anzeige.PersonAktiv;
+  if Entfernen1 <> nil then
+    Entfernen1.Enabled := Bilder.MandantOffen and Bilder.Schreibbar and
+      Anzeige.PersonAktiv and Bilder.BildVorhanden;
 end;
 
 procedure TAHNHauptfenster.DatensatzMenuClick(Sender: TObject);
@@ -1018,6 +1035,111 @@ begin
       RefreshMenu;
     end;
   end;
+end;
+
+function TAHNHauptfenster.BildHinzufuegen(
+  const ADatei: string): TAHW52PictureWriteResult;
+begin
+  Result := Default(TAHW52PictureWriteResult);
+  if (FViewModel = nil) or (FActiveModule = nil) then
+  begin
+    Result.Message := 'Es ist kein Mandant geöffnet.';
+    Exit;
+  end;
+  try
+    Result := FViewModel.FuegeBildHinzu(ADatei);
+    if Result.Success then
+    begin
+      if FBearbeitenFrame <> nil then FBearbeitenFrame.RefreshPersonPicture;
+      if FBilderGalerieFrame <> nil then
+        FBilderGalerieFrame.RefreshPersonPictures;
+    end;
+  finally
+    RefreshMenu;
+  end;
+end;
+
+function TAHNHauptfenster.BildEntfernen: TAHW52PictureWriteResult;
+var
+  Slot: Integer;
+begin
+  Result := Default(TAHW52PictureWriteResult);
+  if (FViewModel = nil) or (FActiveModule = nil) then
+  begin
+    Result.Message := 'Es ist kein Mandant geöffnet.';
+    Exit;
+  end;
+  if FBearbeitenFrame = nil then
+  begin
+    Result.Message := 'Die Bildansicht ist nicht verfügbar.';
+    Exit;
+  end;
+  Slot := FBearbeitenFrame.SelectedPictureSlot;
+  if Slot <= 0 then
+  begin
+    Result.Message := 'Kein Bild ausgewählt.';
+    Exit;
+  end;
+  try
+    Result := FViewModel.EntferneBild(Slot);
+    if Result.Success then
+    begin
+      FBearbeitenFrame.RefreshPersonPicture;
+      if FBilderGalerieFrame <> nil then
+        FBilderGalerieFrame.RefreshPersonPictures;
+    end;
+  finally
+    RefreshMenu;
+  end;
+end;
+
+procedure TAHNHauptfenster.Einfgen1Click(Sender: TObject);
+var
+  Dialog: TOpenDialog;
+  Result: TAHW52PictureWriteResult;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  Dialog := TOpenDialog.Create(Self);
+  try
+    Dialog.Title := 'Bild auswählen';
+    Dialog.Filter := 'Bilder (*.jpg, *.jpeg, *.bmp)|*.jpg;*.jpeg;*.bmp|' +
+      'JPEG (*.jpg, *.jpeg)|*.jpg;*.jpeg|Bitmap (*.bmp)|*.bmp';
+    Dialog.Options := [ofFileMustExist, ofEnableSizing];
+    if not Dialog.Execute then Exit;
+    try
+      Result := BildHinzufuegen(Dialog.FileName);
+    except
+      on E: Exception do
+      begin
+        MessageDlg(E.Message, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
+    if not Result.Success then
+      MessageDlg(Result.Message, mtError, [mbOK], 0);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TAHNHauptfenster.Entfernen1Click(Sender: TObject);
+var
+  Result: TAHW52PictureWriteResult;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  try
+    Result := BildEntfernen;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      Exit;
+    end;
+  end;
+  if not Result.Success then
+    MessageDlg(Result.Message, mtError, [mbOK], 0);
 end;
 
 procedure TAHNHauptfenster.HilfeClick(Sender: TObject);

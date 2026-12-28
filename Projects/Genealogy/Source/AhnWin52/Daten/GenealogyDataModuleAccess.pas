@@ -113,6 +113,12 @@ type
       APersonNumber: LongInt): TAHW52PictureImages;
     function ReadConfiguredPersonEditPictures(
       APersonNumber: LongInt): TAHW52EditPictureImages;
+    { Bild-Schreiboperationen bleiben vollstaendig im Datenmodul; die UI
+      uebergibt nur die externe Quelldatei bzw. den gewaehlten Bildplatz. }
+    function AddConfiguredPersonPicture(APersonNumber: LongInt;
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemoveConfiguredPersonPicture(APersonNumber: LongInt;
+      ASlot: Integer): TAHW52PictureWriteResult;
     { Legt zur aktuellen Person einen unverknuepften Personenentwurf an und
       liefert den besitzgebundenen Entwurfsvertrag. Schreibgeschuetzte
       Mandanten, eine fehlende/abweichende Personenauswahl und parallele

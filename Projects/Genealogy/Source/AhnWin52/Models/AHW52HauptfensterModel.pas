@@ -7,7 +7,7 @@ interface
 
 uses
   SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
-  AHNWinModel;
+  AHNWinModel, AHW52PictureGalleryContracts;
 
 type
   TAHW52GrafikArt = (gaVorfahrenHorizontal, gaVorfahrenVertikal,
@@ -16,6 +16,10 @@ type
   TAHW52GrafikPruefung = record
     Moeglich: Boolean;
     Hinweis: string;
+  end;
+
+  TAHW52BilderPruefung = record
+    MandantOffen, Schreibbar, PersonAktiv, BildVorhanden: Boolean;
   end;
 
   { Modell des Hauptfensters: liest den Menuekontext ueber das
@@ -41,6 +45,10 @@ type
     procedure EntferneBiologischeEltern(ANummer: LongInt);
     procedure LoeschePerson(ANummer: LongInt);
     procedure AktualisiereListen;
+    function PruefeBilder: TAHW52BilderPruefung;
+    function FuegeBildHinzu(
+      const AQuelle: string): TAHW52PictureWriteResult;
+    function EntferneBild(ASlot: Integer): TAHW52PictureWriteResult;
     class function PruefeGrafikKontext(const AContext: TAHW52MenuContext;
       AModus: TAHW52GrafikArt): TAHW52GrafikPruefung; static;
     function PruefeGrafik(AModus: TAHW52GrafikArt): TAHW52GrafikPruefung;
@@ -169,6 +177,63 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'Es ist kein Mandant geöffnet.');
   FData.RefreshConfiguredDerivedLists;
+end;
+
+function TAHW52HauptfensterModel.PruefeBilder: TAHW52BilderPruefung;
+var
+  Context: TAHW52MenuContext;
+  Images: TAHW52EditPictureImages;
+  I: Integer;
+begin
+  Result := Default(TAHW52BilderPruefung);
+  Context := ReadContext;
+  Result.MandantOffen := Context.MandantOffen;
+  Result.Schreibbar := Context.Schreibbar;
+  Result.PersonAktiv := Context.PersonAktiv;
+  if (FData = nil) or not Context.MandantOffen or
+     not Context.PersonAktiv or (Context.PersonNummer <= 0) then Exit;
+  try
+    Images := FData.ReadConfiguredPersonEditPictures(Context.PersonNummer);
+  except
+    Exit;
+  end;
+  for I := 0 to High(Images) do
+    if (Images[I].ErrorMessage = '') and
+       (Length(Images[I].Content) > 0) then
+    begin
+      Result.BildVorhanden := True;
+      Break;
+    end;
+end;
+
+function TAHW52HauptfensterModel.FuegeBildHinzu(
+  const AQuelle: string): TAHW52PictureWriteResult;
+var
+  Context: TAHW52MenuContext;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Context := ReadContext;
+  if not Context.PersonAktiv or (Context.PersonNummer <= 0) then
+    raise EDataModuleWriteRequestInvalid.Create(
+      'Für ein Bild muss eine Person ausgewählt sein.');
+  Result := FData.AddConfiguredPersonPicture(Context.PersonNummer, AQuelle);
+end;
+
+function TAHW52HauptfensterModel.EntferneBild(
+  ASlot: Integer): TAHW52PictureWriteResult;
+var
+  Context: TAHW52MenuContext;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Context := ReadContext;
+  if not Context.PersonAktiv or (Context.PersonNummer <= 0) then
+    raise EDataModuleWriteRequestInvalid.Create(
+      'Für ein Bild muss eine Person ausgewählt sein.');
+  Result := FData.RemoveConfiguredPersonPicture(Context.PersonNummer, ASlot);
 end;
 
 class function TAHW52HauptfensterModel.PruefeGrafikKontext(

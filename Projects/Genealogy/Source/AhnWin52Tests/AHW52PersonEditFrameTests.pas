@@ -92,6 +92,10 @@ type
       APersonNumber: LongInt): TAHW52PictureImages;
     function ReadConfiguredPersonEditPictures(
       APersonNumber: LongInt): TAHW52EditPictureImages;
+    function AddConfiguredPersonPicture(APersonNumber: LongInt;
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemoveConfiguredPersonPicture(APersonNumber: LongInt;
+      ASlot: Integer): TAHW52PictureWriteResult;
     function GetPersonenTable: TDataSet;
     function GetPersonenNummer: TField;
     function GetPersonenVater: TField;
@@ -235,6 +239,21 @@ function TFakeGenealogyDataModule.ReadConfiguredPersonEditPictures(
   APersonNumber: LongInt): TAHW52EditPictureImages;
 begin
   Result := nil;
+end;
+
+function TFakeGenealogyDataModule.AddConfiguredPersonPicture(
+  APersonNumber: LongInt;
+  const ASourceFileName: string): TAHW52PictureWriteResult;
+begin
+  Result := Default(TAHW52PictureWriteResult);
+  Result.Message := 'Synthetic picture writes are unavailable.';
+end;
+
+function TFakeGenealogyDataModule.RemoveConfiguredPersonPicture(
+  APersonNumber: LongInt; ASlot: Integer): TAHW52PictureWriteResult;
+begin
+  Result := Default(TAHW52PictureWriteResult);
+  Result.Message := 'Synthetic picture writes are unavailable.';
 end;
 
 function TFakeGenealogyDataModule.GetPersonenNummer: TField;

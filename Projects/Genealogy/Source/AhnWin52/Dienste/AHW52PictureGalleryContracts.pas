@@ -25,6 +25,15 @@ type
   end;
   TAHW52EditPictureImages = array of TAHW52EditPictureImage;
 
+  { Ergebnis einer Bild-Schreiboperation. FileName ist der vergebene oder
+    archivierte Dateiname ohne Mandantenpfad. }
+  TAHW52PictureWriteResult = record
+    Success: Boolean;
+    Slot: Integer;
+    FileName: string;
+    Message: string;
+  end;
+
   { Implementations may load from files, a media table, or another provider. }
   IAHW52PictureGalleryRepository = interface
     ['{73F5343D-AC93-44A7-ACB5-01EB392CE149}']
@@ -35,6 +44,14 @@ type
     ['{9F1D6B0C-4E0A-4D8F-B5A7-7D4B8F6C2A11}']
     function ReadPersonEditPictures(
       APersonNumber: LongInt): TAHW52EditPictureImages;
+  end;
+
+  IAHW52PictureWriteRepository = interface
+    ['{6C3A8E21-7B4D-4C9F-9A52-2D8E1F4B7C90}']
+    function AddPersonPicture(APersonNumber: LongInt;
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemovePersonPicture(APersonNumber: LongInt;
+      ASlot: Integer): TAHW52PictureWriteResult;
   end;
 
 implementation

@@ -24,6 +24,7 @@ type
     procedure TestAdapterRefusesDraftWithoutWritableTenant;
     procedure TestAdapterDraftParallelCursorCancelAndCommit;
     procedure TestMainWindowDraftEditsFieldsAndConfirms;
+    procedure TestMainWindowFamilyDraftsAndRelations;
   end;
 
 implementation
@@ -746,7 +747,8 @@ begin
   end;
 end;
 
-procedure WriteSyntheticFullDraftPersonTable(const FileName: string);
+procedure WriteSyntheticFullDraftPersonTable(const FileName: string;
+  IncludeChild: Boolean = False);
 const
   FieldCount = 39;
   FieldNames: array[0..FieldCount - 1] of string = (
@@ -814,7 +816,7 @@ begin
     if I < 3 then Fields[I].TypeCode := $04 else Fields[I].TypeCode := $01;
     Fields[I].Length := FieldWidths[I];
   end;
-  SetLength(Rows, 2);
+  if IncludeChild then SetLength(Rows, 3) else SetLength(Rows, 2);
   SetLength(Rows[0], FieldCount);
   for I := 0 to FieldCount - 1 do Rows[0][I] := '';
   Rows[0][0] := '10';
@@ -827,6 +829,17 @@ begin
   Rows[1][3] := 'Schmidt';
   Rows[1][4] := 'Paul';
   Rows[1][5] := 'M';
+  if IncludeChild then
+  begin
+    SetLength(Rows[2], FieldCount);
+    for I := 0 to FieldCount - 1 do Rows[2][I] := '';
+    Rows[2][0] := '30';
+    Rows[2][1] := '10';
+    Rows[2][2] := '20';
+    Rows[2][3] := 'Kind';
+    Rows[2][4] := 'Lena';
+    Rows[2][5] := 'W';
+  end;
   Built := BuildDBParadoxTableFiles(Template, IndexTemplate, Fields, 0, Rows);
 
   Stream := TFileStream.Create(FileName, fmCreate);
@@ -1111,6 +1124,184 @@ begin
     AssertTrue(Pos('!Titel: Prof. Test',
       Selection.dbgPersonen.DataSource.DataSet
         .FieldByName('Kommentar').AsString) > 0);
+  finally
+    if Main <> nil then
+    begin
+      Main.CloseTenant;
+      Main.Free;
+    end;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PlaceFile);
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    DeleteFile(PlaceFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestMainWindowFamilyDraftsAndRelations;
+var
+  Root, Tenant, PersonFile, MarriageFile, PlaceFile: string;
+  Main: TAHNHauptfenster;
+  Selection: TAuswahlFrame;
+  Details: TDetailsFrame;
+  NewVater, NewMutter, NewKind, NewPartner, NewGeschwister,
+    GeheZu: TMenuItem;
+  Data, DraftData: TDataSet;
+  I: Integer;
+  FoundPartnerTarget: Boolean;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52FamilyDraftMain-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  PlaceFile := IncludeTrailingPathDelimiter(Tenant) + 'LOC.db';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic family draft tenant.');
+  Main := nil;
+  try
+    WriteSyntheticFullDraftPersonTable(PersonFile, True);
+    CreateSyntheticMarriageFamily(Tenant, '10', '20');
+    WriteSyntheticDraftPlaceTable(PlaceFile);
+    Main := TAHNHauptfenster.Create(nil);
+    Main.SwitchTenant(Tenant);
+    Selection := Main.FindComponent('AuswahlFrame') as TAuswahlFrame;
+    Details := Main.FindComponent('DetailsFrame') as TDetailsFrame;
+    NewVater := Main.FindComponent('mniNeuVater') as TMenuItem;
+    NewMutter := Main.FindComponent('mniNeuMutter') as TMenuItem;
+    NewKind := Main.FindComponent('mniNeuKind') as TMenuItem;
+    NewPartner := Main.FindComponent('mniNeuPartner') as TMenuItem;
+    NewGeschwister := Main.FindComponent('mniNeuGeschwister') as TMenuItem;
+    GeheZu := Main.FindComponent('mniGeheZu') as TMenuItem;
+    AssertNotNull(Selection);
+    AssertNotNull(Details);
+    AssertNotNull(NewVater);
+    AssertNotNull(NewMutter);
+    AssertNotNull(NewKind);
+    AssertNotNull(NewPartner);
+    AssertNotNull(NewGeschwister);
+    AssertNotNull(GeheZu);
+    Data := Selection.dbgPersonen.DataSource.DataSet;
+    AssertEquals('The first person must be selected.', 10,
+      Data.FieldByName('Nummer').AsInteger);
+    AssertTrue('Father draft must be available.', NewVater.Enabled);
+    AssertTrue('Mother draft must be available.', NewMutter.Enabled);
+    AssertTrue('Child draft must be available.', NewKind.Enabled);
+    AssertTrue('Partner draft must be available.', NewPartner.Enabled);
+    AssertFalse('Person 10 has no parents for a sibling draft.',
+      NewGeschwister.Enabled);
+
+    { Vater }
+    NewVater.OnClick(NewVater);
+    AssertTrue(Details.PersonenEntwurfAktiv);
+    DraftData := Details.cmbWert10.DataSource.DataSet;
+    AssertEquals('Mueller', DraftData.FieldByName('Name').AsString);
+    AssertEquals('m', DraftData.FieldByName('Geschlecht').AsString);
+    DraftData.Edit;
+    DraftData.FieldByName('Vornamen').AsString := 'Vater';
+    DraftData.Post;
+    Details.BeendePersonenEntwurf(True);
+    AssertEquals('The reference person stays selected after a father draft.',
+      10, Data.FieldByName('Nummer').AsInteger);
+    AssertEquals('The new father must be linked.', 31,
+      Data.FieldByName('Vater').AsInteger);
+    AssertFalse('Father draft must be disabled after linking.', NewVater.Enabled);
+    AssertTrue('Mother draft must stay available.', NewMutter.Enabled);
+    AssertTrue('The new father must be in the selection.',
+      Data.Locate('Nummer', 31, []));
+    AssertEquals('Vater', Data.FieldByName('Vornamen').AsString);
+    AssertTrue(Data.Locate('Nummer', 10, []));
+
+    { Mutter }
+    NewMutter.OnClick(NewMutter);
+    DraftData := Details.cmbWert10.DataSource.DataSet;
+    AssertEquals('(Mueller)', DraftData.FieldByName('Name').AsString);
+    AssertEquals('w', DraftData.FieldByName('Geschlecht').AsString);
+    DraftData.Edit;
+    DraftData.FieldByName('Vornamen').AsString := 'Mutter';
+    DraftData.Post;
+    Details.BeendePersonenEntwurf(True);
+    AssertEquals(10, Data.FieldByName('Nummer').AsInteger);
+    AssertEquals('The new mother must be linked.', 32,
+      Data.FieldByName('Mutter').AsInteger);
+    AssertFalse('Mother draft must be disabled after linking.',
+      NewMutter.Enabled);
+    AssertTrue('Sibling draft must now be available.', NewGeschwister.Enabled);
+    AssertTrue(Data.Locate('Nummer', 32, []));
+    AssertEquals('Mutter', Data.FieldByName('Vornamen').AsString);
+    AssertTrue(Data.Locate('Nummer', 10, []));
+
+    { Kind mit eindeutiger Partnerschaft 10/20 }
+    NewKind.OnClick(NewKind);
+    DraftData := Details.cmbWert10.DataSource.DataSet;
+    AssertEquals('Mueller', DraftData.FieldByName('Name').AsString);
+    AssertEquals('The known partner must become the father.', 20,
+      DraftData.FieldByName('Vater').AsInteger);
+    AssertEquals('The reference mother must be entered.', 10,
+      DraftData.FieldByName('Mutter').AsInteger);
+    AssertEquals('', DraftData.FieldByName('Geschlecht').AsString);
+    DraftData.Edit;
+    DraftData.FieldByName('Vornamen').AsString := 'Kind';
+    DraftData.FieldByName('Geschlecht').AsString := 'w';
+    DraftData.Post;
+    Details.BeendePersonenEntwurf(True);
+    AssertEquals(10, Data.FieldByName('Nummer').AsInteger);
+    AssertTrue('The new child must be in the selection.',
+      Data.Locate('Nummer', 33, []));
+    AssertEquals('Mueller', Data.FieldByName('Name').AsString);
+    AssertEquals('Kind', Data.FieldByName('Vornamen').AsString);
+    AssertEquals(20, Data.FieldByName('Vater').AsInteger);
+    AssertEquals(10, Data.FieldByName('Mutter').AsInteger);
+    AssertTrue(Data.Locate('Nummer', 10, []));
+
+    { Partner }
+    NewPartner.OnClick(NewPartner);
+    DraftData := Details.cmbWert10.DataSource.DataSet;
+    AssertEquals('(Mueller)', DraftData.FieldByName('Name').AsString);
+    AssertEquals('m', DraftData.FieldByName('Geschlecht').AsString);
+    DraftData.Edit;
+    DraftData.FieldByName('Vornamen').AsString := 'Partner';
+    DraftData.Post;
+    Details.BeendePersonenEntwurf(True);
+    AssertEquals(10, Data.FieldByName('Nummer').AsInteger);
+    AssertTrue('The new partner must be in the selection.',
+      Data.Locate('Nummer', 34, []));
+    AssertEquals('Partner', Data.FieldByName('Vornamen').AsString);
+    AssertTrue(Data.Locate('Nummer', 10, []));
+    FoundPartnerTarget := False;
+    for I := 0 to GeheZu.Count - 1 do
+      if Pos('(34)', GeheZu.Items[I].Caption) > 0 then
+        FoundPartnerTarget := True;
+    AssertTrue('The new partner must appear in the dynamic Gehe zu menu.',
+      FoundPartnerTarget);
+
+    { Geschwister der Person 30 mit Eltern 10/20 }
+    AssertTrue(Data.Locate('Nummer', 30, []));
+    AssertTrue('Sibling draft must be available for person 30.',
+      NewGeschwister.Enabled);
+    NewGeschwister.OnClick(NewGeschwister);
+    DraftData := Details.cmbWert10.DataSource.DataSet;
+    AssertEquals('Kind', DraftData.FieldByName('Name').AsString);
+    AssertEquals(10, DraftData.FieldByName('Vater').AsInteger);
+    AssertEquals(20, DraftData.FieldByName('Mutter').AsInteger);
+    DraftData.Edit;
+    DraftData.FieldByName('Vornamen').AsString := 'Geschwister';
+    DraftData.FieldByName('Geschlecht').AsString := 'w';
+    DraftData.Post;
+    Details.BeendePersonenEntwurf(True);
+    AssertEquals(30, Data.FieldByName('Nummer').AsInteger);
+    AssertTrue('The new sibling must be in the selection.',
+      Data.Locate('Nummer', 35, []));
+    AssertEquals('Kind', Data.FieldByName('Name').AsString);
+    AssertEquals('Geschwister', Data.FieldByName('Vornamen').AsString);
+    AssertEquals(10, Data.FieldByName('Vater').AsInteger);
+    AssertEquals(20, Data.FieldByName('Mutter').AsInteger);
   finally
     if Main <> nil then
     begin

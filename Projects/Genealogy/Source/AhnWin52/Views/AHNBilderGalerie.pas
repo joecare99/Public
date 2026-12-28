@@ -70,6 +70,7 @@ type
     destructor Destroy; override;
     procedure SetPicturesViewModel(
       const AViewModel: IAHW52PicturesViewModel);
+    procedure RefreshPersonPictures;
     procedure BindReadOnlySelection(ASource: TDataSource;
       AModule: TDataModule2);
     procedure DisplayPersonPictures(APersonNumber: LongInt;
@@ -122,6 +123,11 @@ procedure TBilderGalerieFrame.SetPicturesViewModel(
   const AViewModel: IAHW52PicturesViewModel);
 begin
   FPicturesViewModel := AViewModel;
+  UpdatePersonPictures(Self);
+end;
+
+procedure TBilderGalerieFrame.RefreshPersonPictures;
+begin
   UpdatePersonPictures(Self);
 end;
 

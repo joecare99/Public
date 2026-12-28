@@ -7,7 +7,8 @@ interface
 
 uses
   SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
-  AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterModel;
+  AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterModel,
+  AHW52PictureGalleryContracts;
 
 type
   TAHW52HauptfensterMenuAnzeige = record
@@ -39,6 +40,10 @@ type
     procedure EntferneBiologischeEltern(ANummer: LongInt);
     procedure LoescheAktuellePerson;
     procedure AktualisiereListen;
+    function PruefeBilder: TAHW52BilderPruefung;
+    function FuegeBildHinzu(
+      const AQuelle: string): TAHW52PictureWriteResult;
+    function EntferneBild(ASlot: Integer): TAHW52PictureWriteResult;
     function PruefeGrafik(AModus: TAHW52GrafikArt): TAHW52GrafikPruefung;
     property LetzterKontext: TAHW52MenuContext read FLetzterKontext;
   end;
@@ -199,6 +204,23 @@ end;
 procedure TAHW52HauptfensterViewModel.AktualisiereListen;
 begin
   FModel.AktualisiereListen;
+end;
+
+function TAHW52HauptfensterViewModel.PruefeBilder: TAHW52BilderPruefung;
+begin
+  Result := FModel.PruefeBilder;
+end;
+
+function TAHW52HauptfensterViewModel.FuegeBildHinzu(
+  const AQuelle: string): TAHW52PictureWriteResult;
+begin
+  Result := FModel.FuegeBildHinzu(AQuelle);
+end;
+
+function TAHW52HauptfensterViewModel.EntferneBild(
+  ASlot: Integer): TAHW52PictureWriteResult;
+begin
+  Result := FModel.EntferneBild(ASlot);
 end;
 
 function TAHW52HauptfensterViewModel.PruefeGrafik(

@@ -845,6 +845,10 @@ type
       APersonNumber: LongInt): TAHW52PictureImages;
     function ReadConfiguredPersonEditPictures(
       APersonNumber: LongInt): TAHW52EditPictureImages;
+    function AddConfiguredPersonPicture(APersonNumber: LongInt;
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemoveConfiguredPersonPicture(APersonNumber: LongInt;
+      ASlot: Integer): TAHW52PictureWriteResult;
     function CanWriteConfiguredPerson: Boolean;
     function CanWriteConfiguredPartnership: Boolean;
     procedure SaveConfiguredPartnership(ASource: TDataSource;
@@ -1139,6 +1143,10 @@ type
       APersonNumber: LongInt): TAHW52PictureImages;
     function ReadConfiguredPersonEditPictures(
       APersonNumber: LongInt): TAHW52EditPictureImages;
+    function AddConfiguredPersonPicture(APersonNumber: LongInt;
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemoveConfiguredPersonPicture(APersonNumber: LongInt;
+      ASlot: Integer): TAHW52PictureWriteResult;
     function GetPersonenTable: TDataSet;
     function GetPersonenNummer: TField;
     function GetPersonenVater: TField;
@@ -1713,6 +1721,21 @@ function TGenealogyDataModuleAdapter.ReadConfiguredPersonEditPictures(
   APersonNumber: LongInt): TAHW52EditPictureImages;
 begin
   Result := RequireDataModule.ReadConfiguredPersonEditPictures(APersonNumber);
+end;
+
+function TGenealogyDataModuleAdapter.AddConfiguredPersonPicture(
+  APersonNumber: LongInt;
+  const ASourceFileName: string): TAHW52PictureWriteResult;
+begin
+  Result := RequireDataModule.AddConfiguredPersonPicture(APersonNumber,
+    ASourceFileName);
+end;
+
+function TGenealogyDataModuleAdapter.RemoveConfiguredPersonPicture(
+  APersonNumber: LongInt; ASlot: Integer): TAHW52PictureWriteResult;
+begin
+  Result := RequireDataModule.RemoveConfiguredPersonPicture(APersonNumber,
+    ASlot);
 end;
 
 function CreateConfiguredPictureDataModuleAdapter(
@@ -3007,6 +3030,42 @@ begin
       'Für Bilder ist ein geöffneter Mandant erforderlich.');
   Repository := CreateAHW52EditPictureRepository(Directory);
   Result := Repository.ReadPersonEditPictures(APersonNumber);
+end;
+
+function TDataModule2.AddConfiguredPersonPicture(APersonNumber: LongInt;
+  const ASourceFileName: string): TAHW52PictureWriteResult;
+var
+  Directory: string;
+  Repository: IAHW52PictureWriteRepository;
+begin
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) or
+     (Directory = '') then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Für Bilder ist ein geöffneter Mandant erforderlich.');
+  if not IsConfiguredTenantWritable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist schreibgeschützt.');
+  Repository := CreateAHW52PictureWriteRepository(Directory);
+  Result := Repository.AddPersonPicture(APersonNumber, ASourceFileName);
+end;
+
+function TDataModule2.RemoveConfiguredPersonPicture(APersonNumber: LongInt;
+  ASlot: Integer): TAHW52PictureWriteResult;
+var
+  Directory: string;
+  Repository: IAHW52PictureWriteRepository;
+begin
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) or
+     (Directory = '') then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Für Bilder ist ein geöffneter Mandant erforderlich.');
+  if not IsConfiguredTenantWritable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist schreibgeschützt.');
+  Repository := CreateAHW52PictureWriteRepository(Directory);
+  Result := Repository.RemovePersonPicture(APersonNumber, ASlot);
 end;
 
 function TDataModule2.CanWriteConfiguredPerson: Boolean;

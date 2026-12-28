@@ -12,6 +12,8 @@ function CreateAHW52PictureGalleryRepository(
   const ATenantDirectory: string): IAHW52PictureGalleryRepository;
 function CreateAHW52EditPictureRepository(
   const ATenantDirectory: string): IAHW52EditPictureRepository;
+function CreateAHW52PictureWriteRepository(
+  const ATenantDirectory: string): IAHW52PictureWriteRepository;
 
 implementation
 
@@ -57,7 +59,8 @@ function AHW52OpenAt(AParent: cint; AName: PChar; AFlags: cint): cint; cdecl;
 
 type
   TAHW52PictureGalleryRepository = class(TInterfacedObject,
-    IAHW52PictureGalleryRepository, IAHW52EditPictureRepository)
+    IAHW52PictureGalleryRepository, IAHW52EditPictureRepository,
+    IAHW52PictureWriteRepository)
   private
     FTenantDirectory: string;
     function OpenTenantDirectory(const APath: string): PtrInt;
@@ -67,11 +70,17 @@ type
     function IsExpectedHandle(AHandle: PtrInt; ADirectory: Boolean): Boolean;
     function HandleSize(AHandle: PtrInt): QWord;
     function ReadHandle(AHandle: PtrInt; ASize: LongInt): TBytes;
+    function ResolvePictureFolder(ACreate: Boolean): string;
+    function UniqueArchivePath(const AFolder, AFileName: string): string;
   public
     constructor Create(const ATenantDirectory: string);
     function ReadPersonPictures(APersonNumber: LongInt): TAHW52PictureImages;
     function ReadPersonEditPictures(
       APersonNumber: LongInt): TAHW52EditPictureImages;
+    function AddPersonPicture(APersonNumber: LongInt;
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemovePersonPicture(APersonNumber: LongInt;
+      ASlot: Integer): TAHW52PictureWriteResult;
   end;
 
 constructor TAHW52PictureGalleryRepository.Create(
@@ -453,6 +462,188 @@ begin
   end;
 end;
 
+function TAHW52PictureGalleryRepository.ResolvePictureFolder(
+  ACreate: Boolean): string;
+var
+  Lower, Upper: string;
+begin
+  Lower := IncludeTrailingPathDelimiter(FTenantDirectory) + 'bilder';
+  Upper := IncludeTrailingPathDelimiter(FTenantDirectory) + 'Bilder';
+  if DirectoryExists(Lower) then Exit(Lower);
+  if DirectoryExists(Upper) then Exit(Upper);
+  if not ACreate then Exit('');
+  if not ForceDirectories(Lower) then
+    raise EFOpenError.Create('Bilderverzeichnis kann nicht angelegt werden.');
+  Result := Lower;
+end;
+
+function TAHW52PictureGalleryRepository.UniqueArchivePath(
+  const AFolder, AFileName: string): string;
+var
+  Stem, Ext, Candidate: string;
+  Index: Integer;
+begin
+  Stem := '_' + Copy(ChangeFileExt(AFileName, ''), 2, MaxInt);
+  Ext := ExtractFileExt(AFileName);
+  Candidate := IncludeTrailingPathDelimiter(AFolder) + Stem + Ext;
+  Index := 1;
+  while FileExists(Candidate) do
+  begin
+    Candidate := IncludeTrailingPathDelimiter(AFolder) + Stem + '_' +
+      IntToStr(Index) + Ext;
+    Inc(Index);
+  end;
+  Result := Candidate;
+end;
+
+function TAHW52PictureGalleryRepository.AddPersonPicture(
+  APersonNumber: LongInt; const ASourceFileName: string): TAHW52PictureWriteResult;
+var
+  SourceExt, Folder, DestName, DestPath, Letter: string;
+  Source: TFileStream;
+  Content: TBytes;
+  I, Slot: Integer;
+begin
+  Result := Default(TAHW52PictureWriteResult);
+  try
+    if APersonNumber <= 0 then
+    begin
+      Result.Message := 'Ungültige Personennummer.';
+      Exit;
+    end;
+    SourceExt := LowerCase(ExtractFileExt(ASourceFileName));
+    if SourceExt = '.jpeg' then SourceExt := '.jpg';
+    if (SourceExt <> '.jpg') and (SourceExt <> '.bmp') then
+    begin
+      Result.Message := 'Nur JPG- und BMP-Bilder werden unterstützt.';
+      Exit;
+    end;
+    if not FileExists(ASourceFileName) then
+    begin
+      Result.Message := 'Die ausgewählte Bilddatei wurde nicht gefunden.';
+      Exit;
+    end;
+    Source := TFileStream.Create(ASourceFileName, fmOpenRead or fmShareDenyWrite);
+    try
+      if (Source.Size <= 0) or (Source.Size > MaxPictureBytes) then
+      begin
+        Result.Message := 'Die Bilddateigröße liegt außerhalb des erlaubten Bereichs.';
+        Exit;
+      end;
+      SetLength(Content, Source.Size);
+      Source.ReadBuffer(Content[0], Length(Content));
+    finally
+      Source.Free;
+    end;
+
+    Folder := ResolvePictureFolder(True);
+    Slot := 0;
+    Letter := '';
+    for I := 0 to 25 do
+    begin
+      Letter := Chr(Ord('a') + I);
+      if not FileExists(IncludeTrailingPathDelimiter(Folder) + 'b' +
+        IntToStr(APersonNumber) + Letter + '.jpg') and
+        not FileExists(IncludeTrailingPathDelimiter(Folder) + 'b' +
+        IntToStr(APersonNumber) + Letter + '.bmp') then
+      begin
+        Slot := I + 1;
+        Break;
+      end;
+    end;
+    if Slot = 0 then
+    begin
+      Result.Message := 'Alle 26 Bildplätze dieser Person sind belegt.';
+      Exit;
+    end;
+    DestName := 'b' + IntToStr(APersonNumber) + Letter + SourceExt;
+    DestPath := IncludeTrailingPathDelimiter(Folder) + DestName;
+    if FileExists(DestPath) then
+    begin
+      Result.Message := 'Die Zieldatei ist bereits vorhanden.';
+      Exit;
+    end;
+    try
+      Source := TFileStream.Create(DestPath, fmCreate);
+      try
+        Source.WriteBuffer(Content[0], Length(Content));
+      finally
+        Source.Free;
+      end;
+    except
+      if FileExists(DestPath) then SysUtils.DeleteFile(DestPath);
+      raise;
+    end;
+    Result.Success := True;
+    Result.Slot := Slot;
+    Result.FileName := DestName;
+  except
+    on E: Exception do
+    begin
+      Result.Success := False;
+      Result.Message := 'Bild konnte nicht übernommen werden: ' + E.Message;
+    end;
+  end;
+end;
+
+function TAHW52PictureGalleryRepository.RemovePersonPicture(
+  APersonNumber: LongInt; ASlot: Integer): TAHW52PictureWriteResult;
+var
+  Folder, Letter, Ext, FileName, SourcePath, ArchivePath, Archived: string;
+  I: Integer;
+begin
+  Result := Default(TAHW52PictureWriteResult);
+  try
+    if APersonNumber <= 0 then
+    begin
+      Result.Message := 'Ungültige Personennummer.';
+      Exit;
+    end;
+    if (ASlot < 1) or (ASlot > 26) then
+    begin
+      Result.Message := 'Ungültiger Bildplatz.';
+      Exit;
+    end;
+    Folder := ResolvePictureFolder(False);
+    if Folder = '' then
+    begin
+      Result.Message := 'Kein Bilderverzeichnis vorhanden.';
+      Exit;
+    end;
+    Letter := Chr(Ord('a') + ASlot - 1);
+    Archived := '';
+    for I := 0 to 1 do
+    begin
+      if I = 0 then Ext := '.jpg' else Ext := '.bmp';
+      FileName := 'b' + IntToStr(APersonNumber) + Letter + Ext;
+      SourcePath := IncludeTrailingPathDelimiter(Folder) + FileName;
+      if not FileExists(SourcePath) then Continue;
+      ArchivePath := UniqueArchivePath(Folder, FileName);
+      if not RenameFile(SourcePath, ArchivePath) then
+      begin
+        Result.Message := 'Bild konnte nicht archiviert werden: ' + FileName;
+        Exit;
+      end;
+      if Archived <> '' then Archived := Archived + '; ';
+      Archived := Archived + ExtractFileName(ArchivePath);
+    end;
+    if Archived = '' then
+    begin
+      Result.Message := 'Kein Bild vorhanden.';
+      Exit;
+    end;
+    Result.Success := True;
+    Result.Slot := ASlot;
+    Result.FileName := Archived;
+  except
+    on E: Exception do
+    begin
+      Result.Success := False;
+      Result.Message := 'Bild konnte nicht entfernt werden: ' + E.Message;
+    end;
+  end;
+end;
+
 function CreateAHW52PictureGalleryRepository(
   const ATenantDirectory: string): IAHW52PictureGalleryRepository;
 begin
@@ -461,6 +652,12 @@ end;
 
 function CreateAHW52EditPictureRepository(
   const ATenantDirectory: string): IAHW52EditPictureRepository;
+begin
+  Result := TAHW52PictureGalleryRepository.Create(ATenantDirectory);
+end;
+
+function CreateAHW52PictureWriteRepository(
+  const ATenantDirectory: string): IAHW52PictureWriteRepository;
 begin
   Result := TAHW52PictureGalleryRepository.Create(ATenantDirectory);
 end;

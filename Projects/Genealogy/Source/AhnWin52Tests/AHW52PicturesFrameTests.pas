@@ -22,6 +22,7 @@ type
     procedure TestSyntheticImageRootParentSymlink;
     procedure TestSyntheticImageDirectoryPermissionDenied;
     procedure TestSyntheticJPEGIsolatedProcess;
+    procedure TestPictureWriteRepositoryAddsAndArchives;
   end;
 
 implementation
@@ -1683,6 +1684,108 @@ begin
     if FileExists(TargetFile) then SysUtils.DeleteFile(TargetFile);
     RemoveDir(Pictures);
     RemoveDir(OutsideDir);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestPictureWriteRepositoryAddsAndArchives;
+var
+  Id: TGUID;
+  Root, SourceDir, Pictures, SourceJpg, SourceBmp, SourceTxt: string;
+  Writer: IAHW52PictureWriteRepository;
+  Res: TAHW52PictureWriteResult;
+
+  function ReadByte(const FileName: string): Byte;
+  var
+    Stream: TFileStream;
+  begin
+    Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
+    try
+      if Stream.Size <> 1 then
+        raise Exception.Create('Synthetic picture must have one byte.');
+      Stream.ReadBuffer(Result, 1);
+    finally
+      Stream.Free;
+    end;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-picture-write-' + GUIDToString(Id);
+  SourceDir := Root + PathDelim + 'source';
+  Pictures := Root + PathDelim + 'bilder';
+  SourceJpg := SourceDir + PathDelim + 'photo.jpg';
+  SourceBmp := SourceDir + PathDelim + 'photo.bmp';
+  SourceTxt := SourceDir + PathDelim + 'photo.txt';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(SourceDir));
+  Writer := nil;
+  try
+    TestWriteByteFile(SourceJpg, 11);
+    TestWriteByteFile(SourceBmp, 22);
+    TestWriteByteFile(SourceTxt, 33);
+    Writer := CreateAHW52PictureWriteRepository(Root);
+
+    Res := Writer.AddPersonPicture(42, SourceJpg);
+    AssertTrue(Res.Success);
+    AssertEquals(1, Res.Slot);
+    AssertEquals('b42a.jpg', Res.FileName);
+    AssertTrue(FileExists(Pictures + PathDelim + 'b42a.jpg'));
+    AssertEquals(11, ReadByte(Pictures + PathDelim + 'b42a.jpg'));
+
+    Res := Writer.AddPersonPicture(42, SourceBmp);
+    AssertTrue(Res.Success);
+    AssertEquals(2, Res.Slot);
+    AssertEquals('b42b.bmp', Res.FileName);
+    AssertTrue(FileExists(Pictures + PathDelim + 'b42b.bmp'));
+
+    Res := Writer.RemovePersonPicture(42, 1);
+    AssertTrue(Res.Success);
+    AssertEquals('_42a.jpg', Res.FileName);
+    AssertFalse(FileExists(Pictures + PathDelim + 'b42a.jpg'));
+    AssertTrue(FileExists(Pictures + PathDelim + '_42a.jpg'));
+    AssertEquals(11, ReadByte(Pictures + PathDelim + '_42a.jpg'));
+
+    Res := Writer.RemovePersonPicture(42, 1);
+    AssertFalse(Res.Success);
+    AssertEquals('Kein Bild vorhanden.', Res.Message);
+
+    Res := Writer.AddPersonPicture(42, SourceJpg);
+    AssertTrue(Res.Success);
+    AssertEquals(1, Res.Slot);
+    Res := Writer.RemovePersonPicture(42, 1);
+    AssertTrue(Res.Success);
+    AssertEquals('_42a_1.jpg', Res.FileName);
+    AssertTrue(FileExists(Pictures + PathDelim + '_42a.jpg'));
+    AssertTrue(FileExists(Pictures + PathDelim + '_42a_1.jpg'));
+
+    Res := Writer.RemovePersonPicture(42, 2);
+    AssertTrue(Res.Success);
+    AssertEquals('_42b.bmp', Res.FileName);
+    AssertFalse(FileExists(Pictures + PathDelim + 'b42b.bmp'));
+    AssertTrue(FileExists(Pictures + PathDelim + '_42b.bmp'));
+
+    Res := Writer.AddPersonPicture(42, SourceTxt);
+    AssertFalse(Res.Success);
+    AssertTrue(Pos('JPG', Res.Message) > 0);
+  finally
+    Writer := nil;
+    if FileExists(Pictures + PathDelim + 'b42a.jpg') then
+      SysUtils.DeleteFile(Pictures + PathDelim + 'b42a.jpg');
+    if FileExists(Pictures + PathDelim + 'b42b.bmp') then
+      SysUtils.DeleteFile(Pictures + PathDelim + 'b42b.bmp');
+    if FileExists(Pictures + PathDelim + '_42a.jpg') then
+      SysUtils.DeleteFile(Pictures + PathDelim + '_42a.jpg');
+    if FileExists(Pictures + PathDelim + '_42a_1.jpg') then
+      SysUtils.DeleteFile(Pictures + PathDelim + '_42a_1.jpg');
+    if FileExists(Pictures + PathDelim + '_42b.bmp') then
+      SysUtils.DeleteFile(Pictures + PathDelim + '_42b.bmp');
+    if FileExists(SourceJpg) then SysUtils.DeleteFile(SourceJpg);
+    if FileExists(SourceBmp) then SysUtils.DeleteFile(SourceBmp);
+    if FileExists(SourceTxt) then SysUtils.DeleteFile(SourceTxt);
+    RemoveDir(Pictures);
+    RemoveDir(SourceDir);
     RemoveDir(Root);
   end;
 end;
