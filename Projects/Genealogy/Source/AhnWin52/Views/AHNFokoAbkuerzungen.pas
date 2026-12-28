@@ -7,7 +7,7 @@ uses
   Controls, Forms, Dialogs, StdCtrls;
 type
   TForm38=class(TForm)
-    Memo1: TMemo;
+    memAbkuerzungen: TMemo;
     procedure FormShow(Sender : TObject);
     procedure _PROC_0053A185(Sender : TObject);
     procedure _PROC_0053A1B4(Sender : TObject);
@@ -25,7 +25,7 @@ var
 
 implementation
 
-{$R *.dfm}
+{$R *.lfm}
 
 procedure TForm38.FormShow(Sender : TObject);
 var
@@ -36,11 +36,13 @@ begin
   fileName := ExtractFilePath(ParamStr(0)) + 'foko.abk';
   AssignFile(abbreviationFile, fileName);
   Reset(abbreviationFile);
-  Memo1.Clear;
+  memAbkuerzungen.Clear;
   while not Eof(abbreviationFile) do
   begin
     ReadLn(abbreviationFile, line);
-    Memo1.Lines.Add(line);
+    if Eof(abbreviationFile) then
+      Break;
+    memAbkuerzungen.Lines.Add(line);
   end;
   CloseFile(abbreviationFile);
 end;

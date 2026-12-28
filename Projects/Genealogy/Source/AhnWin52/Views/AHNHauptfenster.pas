@@ -50,6 +50,7 @@ type
     procedure BasenClick(Sender: TObject);
     procedure GregorianischerKalender1Click(Sender: TObject);
     procedure FrzRevolutionskalender1Click(Sender: TObject);
+    procedure Osterberechnung1Click(Sender: TObject);
     procedure ChristlicheNamenstage1Click(Sender: TObject);
     procedure ExitClick(Sender: TObject);
     function AddTab(const ACaption, AName: string): TTabSheet;
@@ -84,7 +85,7 @@ uses
   AHW52ConfiguredDerivedListRepository,
   GenealogyDataModuleAccess, AHW52TenantCaption,
   AHNGregorianischerKalender, AHNRevolutionskalender, GregorianCalendarViewModel,
-  AHW52NameDaysForm, AHW52NameDaySource;
+  AHW52NameDaysForm, AHW52NameDaySource, AHNBrowserOstern;
 
 function TAHNHauptfenster.AddTab(const ACaption, AName: string): TTabSheet;
 begin
@@ -198,6 +199,11 @@ begin
   KalenderEintrag.Name := 'FrzRevolutionskalender1';
   KalenderEintrag.Caption := 'Frz.Revolutionskalender';
   KalenderEintrag.OnClick := @FrzRevolutionskalender1Click;
+  Kalender1.Add(KalenderEintrag);
+  KalenderEintrag := TMenuItem.Create(Self);
+  KalenderEintrag.Name := 'Osterberechnung1';
+  KalenderEintrag.Caption := 'Osterberechnung';
+  KalenderEintrag.OnClick := @Osterberechnung1Click;
   Kalender1.Add(KalenderEintrag);
   KalenderEintrag := TMenuItem.Create(Self);
   KalenderEintrag.Name := 'ChristlicheNamenstage1';
@@ -435,6 +441,18 @@ begin
     Kalender.ShowModal;
   finally
     Kalender.Free;
+  end;
+end;
+
+procedure TAHNHauptfenster.Osterberechnung1Click(Sender: TObject);
+var
+  Dialog: TForm10;
+begin
+  Dialog := TForm10.Create(Self);
+  try
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
   end;
 end;
 

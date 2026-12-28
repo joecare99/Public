@@ -10,6 +10,7 @@ uses fpcunit, testregistry;
 type
   TGrafikoptionenTests = class(TTestCase)
   published
+    procedure StreamtReferenzKomponenten;
     procedure SichtbarkeitWieDelphi;
     procedure MarkierungenUndGrenzen;
     procedure FaecherGrenzenUndAbbruch;
@@ -19,6 +20,29 @@ implementation
 
 uses
   Forms, Controls, AHNGrafikoptionen;
+
+procedure TGrafikoptionenTests.StreamtReferenzKomponenten;
+const
+  ReferenceNames: array[0..14] of string = (
+    'lblAnzahlGenerationen', 'lblBeginnmitKekNr', 'sbtFertig', 'sbtAbbruch',
+    'chkBilder', 'chkKekul233Nr', 'chkDatensatzNr', 'chkID', 'chkBeruf',
+    'chkHofname', 'chkBekenntnis', 'panAllemarkieren', 'radAllemarkieren',
+    'radMarkierungenl246schen', 'SpinEdit1');
+var
+  Form: TForm12;
+  Name: string;
+begin
+  Application.Initialize;
+  Form := TForm12.Create(nil);
+  try
+    for Name in ReferenceNames do
+      AssertNotNull(Name, Form.FindComponent(Name));
+    AssertNotNull('SpinEdit2', Form.FindComponent('SpinEdit2'));
+    AssertNotNull('chkLeereBoxenzeichnen', Form.FindComponent('chkLeereBoxenzeichnen'));
+  finally
+    Form.Free;
+  end;
+end;
 
 procedure TGrafikoptionenTests.SichtbarkeitWieDelphi;
 var
@@ -30,23 +54,23 @@ begin
     Form.Konfigurieren(gmVorfahrenHorizontal);
     Form.FormShow(nil);
     AssertTrue(Form.chkBilder.Visible);
-    AssertTrue(Form.chkKekule.Visible);
-    AssertTrue(Form.spnKekule.Visible);
-    AssertFalse(Form.chkLeereBoxen.Visible);
+    AssertTrue(Form.chkKekul233Nr.Visible);
+    AssertTrue(Form.SpinEdit2.Visible);
+    AssertFalse(Form.chkLeereBoxenzeichnen.Visible);
 
     Form.Konfigurieren(gmNachfahrenVertikal);
     Form.FormShow(nil);
     AssertTrue(Form.chkBilder.Visible);
-    AssertFalse(Form.chkKekule.Visible);
-    AssertFalse(Form.lblKekule.Visible);
-    AssertFalse(Form.spnKekule.Visible);
+    AssertFalse(Form.chkKekul233Nr.Visible);
+    AssertFalse(Form.lblBeginnmitKekNr.Visible);
+    AssertFalse(Form.SpinEdit2.Visible);
 
     Form.Konfigurieren(gmFaecher);
     Form.FormShow(nil);
-    AssertEquals(6, Form.spnGenerationen.Value);
+    AssertEquals(6, Form.SpinEdit1.Value);
     AssertFalse(Form.chkBilder.Visible);
-    AssertFalse(Form.chkKekule.Visible);
-    AssertFalse(Form.panMarkieren.Visible);
+    AssertFalse(Form.chkKekul233Nr.Visible);
+    AssertFalse(Form.panAllemarkieren.Visible);
   finally
     Form.Free;
   end;
@@ -61,31 +85,31 @@ begin
   Form := TForm12.Create(nil);
   try
     Form.Konfigurieren(gmVorfahrenVertikal);
-    Form.radAlleClick(nil);
-    AssertTrue(Form.chkBilder.Checked and Form.chkKekule.Checked and
+    Form.radAllemarkierenClick(nil);
+    AssertTrue(Form.chkBilder.Checked and Form.chkKekul233Nr.Checked and
       Form.chkDatensatzNr.Checked and Form.chkID.Checked and
       Form.chkBeruf.Checked and Form.chkHofname.Checked and
-      Form.chkBekenntnis.Checked and Form.chkLeereBoxen.Checked);
-    Form.spnGenerationen.Value := 14;
-    Form.spnKekule.Value := 25;
+      Form.chkBekenntnis.Checked and Form.chkLeereBoxenzeichnen.Checked);
+    Form.SpinEdit1.Value := 14;
+    Form.SpinEdit2.Value := 25;
     AssertTrue(Form.Uebernehmen(Fehler));
     AssertEquals('', Fehler);
     AssertEquals(14, Form.Ergebnis.Generationen);
     AssertEquals(25, Form.Ergebnis.KekuleStart);
     AssertTrue(Form.Ergebnis.Bilder and Form.Ergebnis.Kekule and
       Form.Ergebnis.LeereBoxen);
-    Form.spnGenerationen.Value := 15;
+    Form.SpinEdit1.Value := 15;
     AssertFalse(Form.Uebernehmen(Fehler));
     AssertTrue(Fehler <> '');
     AssertEquals(14, Form.Ergebnis.Generationen);
     Form.Konfigurieren(gmNachfahrenHorizontal);
     AssertTrue(Form.Uebernehmen(Fehler));
     AssertEquals(15, Form.Ergebnis.Generationen);
-    Form.radKeineClick(nil);
-    AssertFalse(Form.chkBilder.Checked or Form.chkKekule.Checked or
+    Form.radMarkierungenl246schenClick(nil);
+    AssertFalse(Form.chkBilder.Checked or Form.chkKekul233Nr.Checked or
       Form.chkDatensatzNr.Checked or Form.chkID.Checked or
       Form.chkBeruf.Checked or Form.chkHofname.Checked or
-      Form.chkBekenntnis.Checked or Form.chkLeereBoxen.Checked);
+      Form.chkBekenntnis.Checked or Form.chkLeereBoxenzeichnen.Checked);
   finally
     Form.Free;
   end;
@@ -100,14 +124,14 @@ begin
   Form := TForm12.Create(nil);
   try
     Form.Konfigurieren(gmFaecher);
-    Form.radAlleClick(nil);
-    Form.spnGenerationen.Value := 8;
+    Form.radAllemarkierenClick(nil);
+    Form.SpinEdit1.Value := 8;
     AssertTrue(Form.Uebernehmen(Fehler));
     AssertFalse(Form.Ergebnis.Bilder or Form.Ergebnis.Kekule or
       Form.Ergebnis.DatensatzNr or Form.Ergebnis.ID or
       Form.Ergebnis.Beruf or Form.Ergebnis.Hofname or
       Form.Ergebnis.Bekenntnis or Form.Ergebnis.LeereBoxen);
-    Form.spnGenerationen.Value := 9;
+    Form.SpinEdit1.Value := 9;
     AssertFalse(Form.Uebernehmen(Fehler));
     AssertTrue(Fehler <> '');
     AssertEquals(8, Form.Ergebnis.Generationen);

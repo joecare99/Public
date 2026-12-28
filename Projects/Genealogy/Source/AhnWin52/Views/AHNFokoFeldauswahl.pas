@@ -7,31 +7,31 @@ uses
   Controls, Forms, Dialogs, StdCtrls, ExtCtrls, Buttons;
 type
   TForm31=class(TForm)
-    BitBtn1: TBitBtn;
-    BitBtn2: TBitBtn;
-    Panel1: TPanel;
-    CheckBox2: TCheckBox;
-    CheckBox1: TCheckBox;
-    CheckBox3: TCheckBox;
-    CheckBox4: TCheckBox;
-    CheckBox5: TCheckBox;
-    CheckBox6: TCheckBox;
-    CheckBox12: TCheckBox;
-    CheckBox13: TCheckBox;
-    CheckBox14: TCheckBox;
-    CheckBox15: TCheckBox;
-    CheckBox16: TCheckBox;
-    Panel2: TPanel;
-    CheckBox7: TCheckBox;
-    CheckBox8: TCheckBox;
-    CheckBox11: TCheckBox;
-    Panel3: TPanel;
-    CheckBox9: TCheckBox;
-    CheckBox10: TCheckBox;
-    procedure CheckBox9Click(Sender : TObject);
-    procedure CheckBox10Click(Sender : TObject);
-    procedure BitBtn1Click(Sender : TObject);
-    procedure BitBtn2Click(Sender : TObject);
+    bbtFertig: TBitBtn;
+    bbtWert2: TBitBtn;
+    panQuellen: TPanel;
+    chkQuellen: TCheckBox;
+    chkIDs: TCheckBox;
+    chkTexte: TCheckBox;
+    chkBeruf: TCheckBox;
+    chkBekenntnis: TCheckBox;
+    chkTodesursachen: TCheckBox;
+    chkHausname: TCheckBox;
+    chkTaufpaten: TCheckBox;
+    chkTrauzeugen: TCheckBox;
+    chkLebensorte: TCheckBox;
+    chkB252rgerorte: TCheckBox;
+    panAlphabetischeListe: TPanel;
+    chkAlphabetischeListe: TCheckBox;
+    chkAhnenschwundber252cks: TCheckBox;
+    chkNichtehelNachkommen: TCheckBox;
+    panAllemarkieren: TPanel;
+    chkAllemarkieren: TCheckBox;
+    chkAllel246schen: TCheckBox;
+    procedure chkAllemarkierenClick(Sender : TObject);
+    procedure chkAllel246schenClick(Sender : TObject);
+    procedure bbtFertigClick(Sender : TObject);
+    procedure bbtWert2Click(Sender : TObject);
     procedure _PROC_00563108(Sender : TObject);
     procedure _PROC_00563138(Sender : TObject);
   private
@@ -48,56 +48,54 @@ var
 
 implementation
 
-{$IFDEF FPC} {$R *.dfm} {$ELSE} {$R *.DFM} {$ENDIF}
+{$IFDEF FPC} {$R *.lfm} {$ELSE} {$R *.DFM} {$ENDIF}
 
-procedure TForm31.CheckBox9Click(Sender : TObject);
+procedure TForm31.chkAllemarkierenClick(Sender : TObject);
 begin
-  CheckBox1.Checked := True;
-  CheckBox2.Checked := True;
-  CheckBox3.Checked := True;
-  CheckBox4.Checked := True;
-  CheckBox5.Checked := True;
-  CheckBox6.Checked := True;
-  CheckBox7.Checked := True;
-  CheckBox8.Checked := True;
-  CheckBox9.Checked := True;
-  CheckBox11.Checked := True;
-  CheckBox12.Checked := True;
-  CheckBox13.Checked := True;
-  CheckBox14.Checked := True;
-  CheckBox15.Checked := True;
-  CheckBox16.Checked := True;
-  CheckBox10.Checked := False;
+  chkIDs.Checked := True;
+  chkQuellen.Checked := True;
+  chkTexte.Checked := True;
+  chkBeruf.Checked := True;
+  chkBekenntnis.Checked := True;
+  chkTodesursachen.Checked := True;
+  chkAlphabetischeListe.Checked := True;
+  chkAhnenschwundber252cks.Checked := True;
+  chkNichtehelNachkommen.Checked := True;
+  chkHausname.Checked := True;
+  chkTaufpaten.Checked := True;
+  chkTrauzeugen.Checked := True;
+  chkLebensorte.Checked := True;
+  chkB252rgerorte.Checked := True;
+  chkAllel246schen.Checked := True;
 end;
 
-procedure TForm31.CheckBox10Click(Sender : TObject);
+procedure TForm31.chkAllel246schenClick(Sender : TObject);
 begin
-  CheckBox1.Checked := False;
-  CheckBox2.Checked := False;
-  CheckBox3.Checked := False;
-  CheckBox4.Checked := False;
-  CheckBox5.Checked := False;
-  CheckBox6.Checked := False;
-  CheckBox7.Checked := False;
-  CheckBox8.Checked := False;
-  CheckBox9.Checked := False;
-  CheckBox11.Checked := False;
-  CheckBox12.Checked := False;
-  CheckBox13.Checked := False;
-  CheckBox14.Checked := False;
-  CheckBox15.Checked := False;
-  CheckBox16.Checked := False;
-  CheckBox10.Checked := False;
+  chkIDs.Checked := False;
+  chkQuellen.Checked := False;
+  chkTexte.Checked := False;
+  chkBeruf.Checked := False;
+  chkBekenntnis.Checked := False;
+  chkTodesursachen.Checked := False;
+  chkAlphabetischeListe.Checked := False;
+  chkAhnenschwundber252cks.Checked := False;
+  chkAllemarkieren.Checked := False;
+  chkNichtehelNachkommen.Checked := False;
+  chkHausname.Checked := False;
+  chkTaufpaten.Checked := False;
+  chkTrauzeugen.Checked := False;
+  chkLebensorte.Checked := False;
+  chkB252rgerorte.Checked := False;
 end;
 
-procedure TForm31.BitBtn1Click(Sender : TObject);
+procedure TForm31.bbtFertigClick(Sender : TObject);
 begin
-  Form31.Hide;
+  Hide;
 end;
 
-procedure TForm31.BitBtn2Click(Sender : TObject);
+procedure TForm31.bbtWert2Click(Sender : TObject);
 begin
-  Form31.Close;
+  Close;
 end;
 
 procedure TForm31._PROC_00563108(Sender : TObject);

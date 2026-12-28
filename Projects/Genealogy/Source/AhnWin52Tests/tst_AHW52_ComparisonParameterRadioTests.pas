@@ -10,7 +10,6 @@ uses
 type
   TTestAHW52ComparisonParameterRadio = class(TTestCase)
   private
-    function CreateDialogWithControls: TForm35;
     procedure SetCheckBoxes(dialog: TForm35; checked: Boolean);
     procedure AssertCheckBoxes(dialog: TForm35; expected: Boolean);
   published
@@ -23,36 +22,19 @@ implementation
 uses
   Forms, StdCtrls, SysUtils;
 
-function TTestAHW52ComparisonParameterRadio.CreateDialogWithControls: TForm35;
-begin
-  Result := TForm35.CreateNew(nil);
-  Result.CheckBox1 := TCheckBox.Create(Result);
-  Result.CheckBox2 := TCheckBox.Create(Result);
-  Result.CheckBox3 := TCheckBox.Create(Result);
-  Result.CheckBox4 := TCheckBox.Create(Result);
-  Result.CheckBox5 := TCheckBox.Create(Result);
-  Result.CheckBox6 := TCheckBox.Create(Result);
-  Result.CheckBox7 := TCheckBox.Create(Result);
-  Result.CheckBox8 := TCheckBox.Create(Result);
-  Result.CheckBox9 := TCheckBox.Create(Result);
-  Result.CheckBox10 := TCheckBox.Create(Result);
-  Result.RadioButton1 := TRadioButton.Create(Result);
-  Result.RadioButton2 := TRadioButton.Create(Result);
-end;
-
 procedure TTestAHW52ComparisonParameterRadio.SetCheckBoxes(dialog: TForm35;
   checked: Boolean);
 begin
-  dialog.CheckBox1.Checked := checked;
-  dialog.CheckBox2.Checked := checked;
-  dialog.CheckBox3.Checked := checked;
-  dialog.CheckBox4.Checked := checked;
-  dialog.CheckBox5.Checked := checked;
-  dialog.CheckBox6.Checked := checked;
-  dialog.CheckBox7.Checked := checked;
-  dialog.CheckBox8.Checked := checked;
-  dialog.CheckBox9.Checked := checked;
-  dialog.CheckBox10.Checked := checked;
+  dialog.chkGeburtsjahr.Checked := checked;
+  dialog.chkGeburtsort.Checked := checked;
+  dialog.chkTaufjahr.Checked := checked;
+  dialog.chkTaufort.Checked := checked;
+  dialog.chkSterbejahr.Checked := checked;
+  dialog.chkSterbeort.Checked := checked;
+  dialog.chkBestattungsjahr.Checked := checked;
+  dialog.chkBestattungsort.Checked := checked;
+  dialog.chkBeruf.Checked := checked;
+  dialog.chkID.Checked := checked;
 end;
 
 procedure TTestAHW52ComparisonParameterRadio.AssertCheckBoxes(dialog: TForm35;
@@ -61,16 +43,16 @@ var
   checkBoxes: array[0..9] of TCheckBox;
   index: Integer;
 begin
-  checkBoxes[0] := dialog.CheckBox1;
-  checkBoxes[1] := dialog.CheckBox2;
-  checkBoxes[2] := dialog.CheckBox3;
-  checkBoxes[3] := dialog.CheckBox4;
-  checkBoxes[4] := dialog.CheckBox5;
-  checkBoxes[5] := dialog.CheckBox6;
-  checkBoxes[6] := dialog.CheckBox7;
-  checkBoxes[7] := dialog.CheckBox8;
-  checkBoxes[8] := dialog.CheckBox9;
-  checkBoxes[9] := dialog.CheckBox10;
+  checkBoxes[0] := dialog.chkGeburtsjahr;
+  checkBoxes[1] := dialog.chkGeburtsort;
+  checkBoxes[2] := dialog.chkTaufjahr;
+  checkBoxes[3] := dialog.chkTaufort;
+  checkBoxes[4] := dialog.chkSterbejahr;
+  checkBoxes[5] := dialog.chkSterbeort;
+  checkBoxes[6] := dialog.chkBestattungsjahr;
+  checkBoxes[7] := dialog.chkBestattungsort;
+  checkBoxes[8] := dialog.chkBeruf;
+  checkBoxes[9] := dialog.chkID;
   for index := Low(checkBoxes) to High(checkBoxes) do
     AssertTrue(Format('CheckBox%d expected Checked=%s.', [index + 1,
       BoolToStr(expected, True)]), checkBoxes[index].Checked = expected);
@@ -81,17 +63,14 @@ procedure TTestAHW52ComparisonParameterRadio.
 var
   comparisonDialog: TForm35;
 begin
-  comparisonDialog := CreateDialogWithControls;
+  comparisonDialog := TForm35.Create(nil);
   try
     SetCheckBoxes(comparisonDialog, False);
-    comparisonDialog.RadioButton1.Checked := True;
-    comparisonDialog.RadioButton2.Checked := True;
-
-    comparisonDialog.RadioButton1Click(comparisonDialog.RadioButton1);
+    comparisonDialog.radAllemarkieren.Checked := True;
 
     AssertCheckBoxes(comparisonDialog, True);
-    AssertFalse(comparisonDialog.RadioButton1.Checked);
-    AssertFalse(comparisonDialog.RadioButton2.Checked);
+    AssertFalse(comparisonDialog.radAllemarkieren.Checked);
+    AssertFalse(comparisonDialog.radMarkierungenl246schen.Checked);
   finally
     comparisonDialog.Free;
   end;
@@ -102,17 +81,14 @@ procedure TTestAHW52ComparisonParameterRadio.
 var
   comparisonDialog: TForm35;
 begin
-  comparisonDialog := CreateDialogWithControls;
+  comparisonDialog := TForm35.Create(nil);
   try
     SetCheckBoxes(comparisonDialog, True);
-    comparisonDialog.RadioButton1.Checked := True;
-    comparisonDialog.RadioButton2.Checked := True;
-
-    comparisonDialog.RadioButton2Click(comparisonDialog.RadioButton2);
+    comparisonDialog.radMarkierungenl246schen.Checked := True;
 
     AssertCheckBoxes(comparisonDialog, False);
-    AssertFalse(comparisonDialog.RadioButton1.Checked);
-    AssertFalse(comparisonDialog.RadioButton2.Checked);
+    AssertFalse(comparisonDialog.radAllemarkieren.Checked);
+    AssertFalse(comparisonDialog.radMarkierungenl246schen.Checked);
   finally
     comparisonDialog.Free;
   end;

@@ -21,25 +21,25 @@ type
 
   TForm12 = class(TForm)
     chkBilder: TCheckBox;
-    chkKekule: TCheckBox;
+    chkKekul233Nr: TCheckBox;
     chkDatensatzNr: TCheckBox;
     chkID: TCheckBox;
     chkBeruf: TCheckBox;
     chkHofname: TCheckBox;
     chkBekenntnis: TCheckBox;
-    chkLeereBoxen: TCheckBox;
-    lblGenerationen: TLabel;
-    lblKekule: TLabel;
-    panMarkieren: TPanel;
-    radAlle: TRadioButton;
-    radKeine: TRadioButton;
-    spnGenerationen: TSpinEdit;
-    spnKekule: TSpinEdit;
+    chkLeereBoxenzeichnen: TCheckBox;
+    lblAnzahlGenerationen: TLabel;
+    lblBeginnmitKekNr: TLabel;
+    panAllemarkieren: TPanel;
+    radAllemarkieren: TRadioButton;
+    radMarkierungenl246schen: TRadioButton;
+    SpinEdit1: TSpinEdit;
+    SpinEdit2: TSpinEdit;
     sbtFertig: TSpeedButton;
     sbtAbbruch: TSpeedButton;
     procedure FormShow(Sender: TObject);
-    procedure radAlleClick(Sender: TObject);
-    procedure radKeineClick(Sender: TObject);
+    procedure radAllemarkierenClick(Sender: TObject);
+    procedure radMarkierungenl246schenClick(Sender: TObject);
     procedure sbtFertigClick(Sender: TObject);
     procedure sbtAbbruchClick(Sender: TObject);
   private
@@ -72,7 +72,7 @@ begin
     gmNachfahrenVertikal: Caption := 'Nachfahren-Grafik vert.';
     gmFaecher: Caption := 'Vorfahren-Fächerdiagramm';
   end;
-  if FModus = gmFaecher then spnGenerationen.Value := 6;
+  if FModus = gmFaecher then SpinEdit1.Value := 6;
 end;
 
 procedure TForm12.FormShow(Sender: TObject);
@@ -82,37 +82,37 @@ begin
   Faecher := FModus = gmFaecher;
   Nachfahren := FModus in [gmNachfahrenHorizontal, gmNachfahrenVertikal];
   chkBilder.Visible := not Faecher;
-  chkKekule.Visible := not (Faecher or Nachfahren);
-  lblKekule.Visible := not (Faecher or Nachfahren);
-  spnKekule.Visible := not (Faecher or Nachfahren);
+  chkKekul233Nr.Visible := not (Faecher or Nachfahren);
+  lblBeginnmitKekNr.Visible := not (Faecher or Nachfahren);
+  SpinEdit2.Visible := not (Faecher or Nachfahren);
   chkDatensatzNr.Visible := not Faecher;
   chkID.Visible := not Faecher;
   chkBeruf.Visible := not Faecher;
   chkHofname.Visible := not Faecher;
   chkBekenntnis.Visible := not Faecher;
-  chkLeereBoxen.Visible := False;
-  panMarkieren.Visible := not Faecher;
-  ActiveControl := spnGenerationen;
+  chkLeereBoxenzeichnen.Visible := False;
+  panAllemarkieren.Visible := not Faecher;
+  ActiveControl := SpinEdit1;
 end;
 
 procedure TForm12.SetzeMarkierungen(AWert: Boolean);
 begin
   chkBilder.Checked := AWert;
-  chkKekule.Checked := AWert;
+  chkKekul233Nr.Checked := AWert;
   chkDatensatzNr.Checked := AWert;
   chkID.Checked := AWert;
   chkBeruf.Checked := AWert;
   chkHofname.Checked := AWert;
   chkBekenntnis.Checked := AWert;
-  chkLeereBoxen.Checked := AWert;
+  chkLeereBoxenzeichnen.Checked := AWert;
 end;
 
-procedure TForm12.radAlleClick(Sender: TObject);
+procedure TForm12.radAllemarkierenClick(Sender: TObject);
 begin
   SetzeMarkierungen(True);
 end;
 
-procedure TForm12.radKeineClick(Sender: TObject);
+procedure TForm12.radMarkierungenl246schenClick(Sender: TObject);
 begin
   SetzeMarkierungen(False);
 end;
@@ -123,27 +123,27 @@ var
 begin
   AFehler := '';
   if (FModus = gmFaecher) and
-    ((spnGenerationen.Value < 1) or
-     (spnGenerationen.Value > FaecherMaxGenerationen)) then
+    ((SpinEdit1.Value < 1) or
+     (SpinEdit1.Value > FaecherMaxGenerationen)) then
     AFehler := Format('Das Fächerdiagramm erlaubt 1 bis %d Generationen.',
       [FaecherMaxGenerationen])
   else if (FModus in [gmVorfahrenHorizontal, gmVorfahrenVertikal]) and
-    (spnGenerationen.Value >= 15) then
+    (SpinEdit1.Value >= 15) then
     AFehler := 'Maximal 14 Generationen möglich';
   Result := AFehler = '';
   if not Result then Exit;
 
   Optionen.Modus := FModus;
-  Optionen.Generationen := spnGenerationen.Value;
-  Optionen.KekuleStart := spnKekule.Value;
+  Optionen.Generationen := SpinEdit1.Value;
+  Optionen.KekuleStart := SpinEdit2.Value;
   Optionen.Bilder := (FModus <> gmFaecher) and chkBilder.Checked;
-  Optionen.Kekule := (FModus <> gmFaecher) and chkKekule.Checked;
+  Optionen.Kekule := (FModus <> gmFaecher) and chkKekul233Nr.Checked;
   Optionen.DatensatzNr := (FModus <> gmFaecher) and chkDatensatzNr.Checked;
   Optionen.ID := (FModus <> gmFaecher) and chkID.Checked;
   Optionen.Beruf := (FModus <> gmFaecher) and chkBeruf.Checked;
   Optionen.Hofname := (FModus <> gmFaecher) and chkHofname.Checked;
   Optionen.Bekenntnis := (FModus <> gmFaecher) and chkBekenntnis.Checked;
-  Optionen.LeereBoxen := (FModus <> gmFaecher) and chkLeereBoxen.Checked;
+  Optionen.LeereBoxen := (FModus <> gmFaecher) and chkLeereBoxenzeichnen.Checked;
   FErgebnis := Optionen;
 end;
 

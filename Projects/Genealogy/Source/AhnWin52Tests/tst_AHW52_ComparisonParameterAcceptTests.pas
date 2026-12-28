@@ -10,7 +10,6 @@ uses
 type
   TTestAHW52ComparisonParameterAccept = class(TTestCase)
   private
-    function CreateDialogWithCheckBoxes: TForm35;
     procedure SetCheckBoxes(dialog: TForm35; checked: Boolean);
   published
     procedure TestAcceptCollectsSelectedFieldsAndFlags;
@@ -20,37 +19,21 @@ type
 implementation
 
 uses
-  Controls, Forms, StdCtrls;
-
-function TTestAHW52ComparisonParameterAccept.CreateDialogWithCheckBoxes:
-  TForm35;
-begin
-  Result := TForm35.CreateNew(nil);
-  Result.CheckBox1 := TCheckBox.Create(Result);
-  Result.CheckBox2 := TCheckBox.Create(Result);
-  Result.CheckBox3 := TCheckBox.Create(Result);
-  Result.CheckBox4 := TCheckBox.Create(Result);
-  Result.CheckBox5 := TCheckBox.Create(Result);
-  Result.CheckBox6 := TCheckBox.Create(Result);
-  Result.CheckBox7 := TCheckBox.Create(Result);
-  Result.CheckBox8 := TCheckBox.Create(Result);
-  Result.CheckBox9 := TCheckBox.Create(Result);
-  Result.CheckBox10 := TCheckBox.Create(Result);
-end;
+  Controls, Forms;
 
 procedure TTestAHW52ComparisonParameterAccept.SetCheckBoxes(
   dialog: TForm35; checked: Boolean);
 begin
-  dialog.CheckBox1.Checked := checked;
-  dialog.CheckBox2.Checked := checked;
-  dialog.CheckBox3.Checked := checked;
-  dialog.CheckBox4.Checked := checked;
-  dialog.CheckBox5.Checked := checked;
-  dialog.CheckBox6.Checked := checked;
-  dialog.CheckBox7.Checked := checked;
-  dialog.CheckBox8.Checked := checked;
-  dialog.CheckBox9.Checked := checked;
-  dialog.CheckBox10.Checked := checked;
+  dialog.chkGeburtsjahr.Checked := checked;
+  dialog.chkGeburtsort.Checked := checked;
+  dialog.chkTaufjahr.Checked := checked;
+  dialog.chkTaufort.Checked := checked;
+  dialog.chkSterbejahr.Checked := checked;
+  dialog.chkSterbeort.Checked := checked;
+  dialog.chkBestattungsjahr.Checked := checked;
+  dialog.chkBestattungsort.Checked := checked;
+  dialog.chkBeruf.Checked := checked;
+  dialog.chkID.Checked := checked;
 end;
 
 procedure TTestAHW52ComparisonParameterAccept.
@@ -58,8 +41,7 @@ procedure TTestAHW52ComparisonParameterAccept.
 var
   comparisonDialog: TForm35;
 begin
-  comparisonDialog := CreateDialogWithCheckBoxes;
-  Form35 := comparisonDialog;
+  comparisonDialog := TForm35.Create(nil);
   try
     SetCheckBoxes(comparisonDialog, True);
     GlobalVar_02535B90 := 0;
@@ -75,7 +57,7 @@ begin
     GlobalVar_02535B80 := 0;
     GlobalVar_02535B84 := 0;
 
-    comparisonDialog.BitBtn3Click(nil);
+    comparisonDialog.bbtOK.Click;
 
     AssertEquals(1, GlobalVar_02535B90);
     AssertEquals(1, GlobalVar_02535B8C);
@@ -92,7 +74,6 @@ begin
       'St.Jahr, St.Ort, Best.Jahr, Best.Ort', GlobalVar_02535B98);
     AssertEquals(mrCancel, comparisonDialog.ModalResult);
   finally
-    Form35 := nil;
     GlobalVar_02535B90 := 0;
     GlobalVar_02535B98 := '';
     GlobalVar_02535B8C := 0;
@@ -114,15 +95,14 @@ procedure TTestAHW52ComparisonParameterAccept.
 var
   comparisonDialog: TForm35;
 begin
-  comparisonDialog := CreateDialogWithCheckBoxes;
-  Form35 := comparisonDialog;
+  comparisonDialog := TForm35.Create(nil);
   try
     SetCheckBoxes(comparisonDialog, False);
     GlobalVar_02535B90 := 0;
     GlobalVar_02535B98 := 'stale';
     GlobalVar_02535B68 := 7;
 
-    comparisonDialog.BitBtn3Click(nil);
+    comparisonDialog.bbtOK.Click;
 
     AssertEquals(1, GlobalVar_02535B90);
     AssertEquals('', GlobalVar_02535B98);
@@ -130,7 +110,6 @@ begin
       GlobalVar_02535B68);
     AssertEquals(mrCancel, comparisonDialog.ModalResult);
   finally
-    Form35 := nil;
     GlobalVar_02535B90 := 0;
     GlobalVar_02535B98 := '';
     GlobalVar_02535B68 := 0;

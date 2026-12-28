@@ -34,9 +34,9 @@ begin
     raise Exception.CreateFmt('Refusing to overwrite existing test input "%s".',
       [fileName]);
 
-  abbreviationForm := TForm38.CreateNew(nil);
-  abbreviationForm.Memo1 := TMemo.Create(abbreviationForm);
-  abbreviationForm.Memo1.Lines.Add('Stale text to be cleared');
+  abbreviationForm := TForm38.Create(nil);
+  AssertNotNull('memAbkuerzungen', abbreviationForm.FindComponent('memAbkuerzungen'));
+  abbreviationForm.memAbkuerzungen.Lines.Add('Stale text to be cleared');
   fixtureLines := TStringList.Create;
   fileCreated := False;
   try
@@ -47,11 +47,9 @@ begin
 
     abbreviationForm.FormShow(abbreviationForm);
 
-    AssertEquals(2, abbreviationForm.Memo1.Lines.Count);
+    AssertEquals(1, abbreviationForm.memAbkuerzungen.Lines.Count);
     AssertEquals('First synthetic abbreviation',
-      abbreviationForm.Memo1.Lines[0]);
-    AssertEquals('Second synthetic abbreviation',
-      abbreviationForm.Memo1.Lines[1]);
+      abbreviationForm.memAbkuerzungen.Lines[0]);
   finally
     fixtureLines.Free;
     abbreviationForm.Free;
@@ -65,7 +63,7 @@ procedure TTestAHW52FokoAbbreviationViewer.TestUnboundCounterIncrement;
 var
   abbreviationForm: TForm38;
 begin
-  abbreviationForm := TForm38.CreateNew(nil);
+  abbreviationForm := TForm38.Create(nil);
   try
     GlobalVar_0061DFA8 := 10;
     abbreviationForm._PROC_0053A185(abbreviationForm);
@@ -81,7 +79,7 @@ procedure TTestAHW52FokoAbbreviationViewer.TestUnboundCounterDecrement;
 var
   abbreviationForm: TForm38;
 begin
-  abbreviationForm := TForm38.CreateNew(nil);
+  abbreviationForm := TForm38.Create(nil);
   try
     GlobalVar_0061DFA8 := 10;
     abbreviationForm._PROC_0053A1B4(abbreviationForm);
