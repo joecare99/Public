@@ -37,6 +37,7 @@ type
     procedure TestTemporaryDataModuleCanBeSubstituted;
     procedure TestTemporaryDataModuleRequiresInitialization;
     procedure TestDBEdit69ChangeResetsSharedStateWithoutHostDispatch;
+    procedure TestViewModelRefreshesDerivedLists;
   end;
 
 implementation
@@ -44,7 +45,8 @@ implementation
 uses
   BufDataset, Forms, AHNDatenmodul, Grids, LCLType, SQLite3Conn, SQLDB, StdCtrls,
   SysUtils, AHW52PictureGalleryContracts, AHNTextHint,
-  GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag, frmAhnenWinMain;
+  GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag, frmAhnenWinMain,
+  AHW52HauptfensterViewModel;
 
 type
   ERefreshTestFailure = class(Exception);
@@ -106,6 +108,7 @@ type
     function GetOrteOrt: TField;
     procedure SetOrteIndex(const AIndexName: string);
   public
+    DerivedListsRefreshCount: Integer;
     constructor Create(ATable1: TDataSet);
   end;
 
@@ -215,8 +218,7 @@ end;
 
 procedure TFakeGenealogyDataModule.RefreshConfiguredDerivedLists;
 begin
-  raise EInvalidOperation.Create(
-    'The synthetic module has no configured derived lists.');
+  Inc(DerivedListsRefreshCount);
 end;
 
 procedure TFakeGenealogyDataModule.CloseApplicationDataSets;
@@ -1087,6 +1089,27 @@ begin
       raisedExpectedError);
   finally
     editFrame.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonEditFrame.TestViewModelRefreshesDerivedLists;
+var
+  FakeObject: TFakeGenealogyDataModule;
+  Fake: IGenealogyDataModule;
+  ViewModel: TAHW52HauptfensterViewModel;
+begin
+  FakeObject := TFakeGenealogyDataModule.Create(nil);
+  Fake := FakeObject;
+  ViewModel := TAHW52HauptfensterViewModel.Create;
+  try
+    ViewModel.SetDataModule(Fake);
+    ViewModel.AktualisiereListen;
+    AssertEquals(1, FakeObject.DerivedListsRefreshCount);
+    ViewModel.AktualisiereListen;
+    AssertEquals(2, FakeObject.DerivedListsRefreshCount);
+  finally
+    ViewModel.Free;
+    Fake := nil;
   end;
 end;
 

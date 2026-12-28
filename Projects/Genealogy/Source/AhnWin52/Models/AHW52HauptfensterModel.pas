@@ -40,6 +40,7 @@ type
       AArt: TFamilienVerknuepfung);
     procedure EntferneBiologischeEltern(ANummer: LongInt);
     procedure LoeschePerson(ANummer: LongInt);
+    procedure AktualisiereListen;
     class function PruefeGrafikKontext(const AContext: TAHW52MenuContext;
       AModus: TAHW52GrafikArt): TAHW52GrafikPruefung; static;
     function PruefeGrafik(AModus: TAHW52GrafikArt): TAHW52GrafikPruefung;
@@ -160,6 +161,14 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'Es ist kein Mandant geöffnet.');
   FData.LoeschePerson(ANummer);
+end;
+
+procedure TAHW52HauptfensterModel.AktualisiereListen;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.RefreshConfiguredDerivedLists;
 end;
 
 class function TAHW52HauptfensterModel.PruefeGrafikKontext(

@@ -23,6 +23,7 @@ type
     procedure TestWriterRollsBackPersonWhenMarriageInsertFails;
     procedure TestAdapterRefusesDraftWithoutWritableTenant;
     procedure TestAdapterDraftParallelCursorCancelAndCommit;
+    procedure TestMainWindowDraftEditsFieldsAndConfirms;
   end;
 
 implementation
@@ -30,7 +31,8 @@ implementation
 uses
   Classes, SysUtils, DB, BufDataset, SQLDB, SQLite3Conn, Forms,
   GenealogyDataModuleAccess, AHNPersonenDaten, AHW52PersonDraft,
-  AHW52PersonDraftWriter, AHNDatenmodul, AHNDetails, DBCtrls,
+  AHW52PersonDraftWriter, AHNDatenmodul, AHNDetails, DBCtrls, Menus,
+  ComCtrls, StdCtrls, AHNHauptfenster, AHNAuswahl,
   DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
   tst_AHW52_MarriagePairDataModuleAdapterTests;
 
@@ -744,6 +746,162 @@ begin
   end;
 end;
 
+procedure WriteSyntheticFullDraftPersonTable(const FileName: string);
+const
+  FieldCount = 39;
+  FieldNames: array[0..FieldCount - 1] of string = (
+    'Nummer', 'Vater', 'Mutter', 'Name', 'Vornamen', 'Geschlecht',
+    'Religion', 'Beruf', 'Gebtag', 'Gebmonat', 'Gebjahr', 'Gebort',
+    'Tauftag', 'Taufmonat', 'Taufjahr', 'Taufort', 'Taufpat', 'Lebensort',
+    'Sttag', 'Stmonat', 'Stjahr', 'Stort', 'Todesurs', 'Begtag', 'Begmonat',
+    'Begjahr', 'Begort', 'Quelleg', 'Quellet', 'Quelles', 'Quelleb',
+    'Quelle', 'Lebt', 'Namex', 'IDNR', 'Kistat', 'Hausname', 'Rufname',
+    'Kommentar');
+  FieldWidths: array[0..FieldCount - 1] of Byte = (
+    4, 4, 4, 15, 15, 1, 2, 20, 2, 2, 4, 20,
+    2, 2, 4, 20, 20, 20, 2, 2, 4, 20, 20, 2, 2, 4, 20,
+    20, 20, 20, 20, 20, 1, 20, 10, 2, 20, 20, 80);
+var
+  Template, IndexTemplate: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Built: TDBParadoxBuiltFiles;
+  Stream: TFileStream;
+  I, RecordSize, TableNameOffset, FieldNamesOffset: SizeInt;
+begin
+  RecordSize := 0;
+  for I := 0 to FieldCount - 1 do
+    Inc(RecordSize, FieldWidths[I]);
+  SetLength(Template, $800);
+  FillChar(Template[0], Length(Template), 0);
+  Template[0] := Byte(RecordSize);
+  Template[1] := Byte(RecordSize shr 8);
+  Template[3] := 8;
+  Template[5] := 2;
+  Template[$21] := FieldCount;
+  Template[$23] := 1;
+  Template[$39] := $0C;
+  TableNameOffset := $78 + FieldCount * 2 + 4 + FieldCount * 4;
+  Move('SyntheticPerson'#0, Template[TableNameOffset],
+    Length('SyntheticPerson') + 1);
+  FieldNamesOffset := TableNameOffset + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I < 3 then Template[$78 + I * 2] := $04
+    else Template[$78 + I * 2] := $01;
+    Template[$79 + I * 2] := FieldWidths[I];
+    Move(FieldNames[I][1], Template[FieldNamesOffset],
+      Length(FieldNames[I]));
+    Inc(FieldNamesOffset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(FieldNamesOffset, FieldCount * SizeOf(Word));
+  Move('intl850', Template[FieldNamesOffset], Length('intl850'));
+
+  SetLength(IndexTemplate, $800);
+  FillChar(IndexTemplate[0], Length(IndexTemplate), 0);
+  IndexTemplate[0] := 10;
+  IndexTemplate[3] := 8;
+  IndexTemplate[4] := 1;
+  IndexTemplate[5] := 2;
+  IndexTemplate[$21] := 1;
+  IndexTemplate[$58] := $04;
+  IndexTemplate[$59] := 4;
+
+  SetLength(Fields, FieldCount);
+  for I := 0 to FieldCount - 1 do
+  begin
+    Fields[I].Name := FieldNames[I];
+    if I < 3 then Fields[I].TypeCode := $04 else Fields[I].TypeCode := $01;
+    Fields[I].Length := FieldWidths[I];
+  end;
+  SetLength(Rows, 2);
+  SetLength(Rows[0], FieldCount);
+  for I := 0 to FieldCount - 1 do Rows[0][I] := '';
+  Rows[0][0] := '10';
+  Rows[0][3] := 'Mueller';
+  Rows[0][4] := 'Anna';
+  Rows[0][5] := 'W';
+  SetLength(Rows[1], FieldCount);
+  for I := 0 to FieldCount - 1 do Rows[1][I] := '';
+  Rows[1][0] := '20';
+  Rows[1][3] := 'Schmidt';
+  Rows[1][4] := 'Paul';
+  Rows[1][5] := 'M';
+  Built := BuildDBParadoxTableFiles(Template, IndexTemplate, Fields, 0, Rows);
+
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Built.DatabaseFile[0], Length(Built.DatabaseFile));
+  finally
+    Stream.Free;
+  end;
+  Stream := TFileStream.Create(ChangeFileExt(FileName, '.PX'), fmCreate);
+  try
+    Stream.WriteBuffer(Built.PrimaryIndexFile[0],
+      Length(Built.PrimaryIndexFile));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticDraftPlaceTable(const FileName: string);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  FieldCount = 13;
+  FieldNames: array[0..FieldCount - 1] of string = (
+    'Ort', 'PLZ', 'Land', 'RegBez', 'Gov', 'Bland', 'Gde', 'Pfr', 'Lkr',
+    'Abk', 'Lg', 'Bg', 'Maid');
+  FieldWidths: array[0..FieldCount - 1] of Byte = (
+    40, 10, 50, 50, 30, 50, 50, 50, 50, 30, 30, 30, 10);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  I, Offset, RecordSize, TableNameOffset: Integer;
+begin
+  RecordSize := 0;
+  for I := 0 to FieldCount - 1 do
+    Inc(RecordSize, FieldWidths[I]);
+  SetLength(Data, HeaderSize + BlockSize);
+  FillChar(Data[0], Length(Data), 0);
+  Data[0] := Byte(RecordSize);
+  Data[1] := Byte(RecordSize shr 8);
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 2;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := FieldWidths[I];
+  end;
+  TableNameOffset := $78 + FieldCount * 2 + 4 + FieldCount * 4;
+  Move('SyntheticPlace'#0, Data[TableNameOffset],
+    Length('SyntheticPlace') + 1);
+  Offset := TableNameOffset + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('intl850', Data[Offset], 7);
+  Data[HeaderSize + 4] := Byte(RecordSize and $FF);
+  Data[HeaderSize + 5] := Byte(RecordSize shr 8);
+  Move('Bonn', Data[HeaderSize + 6], 4);
+  Move('Koeln', Data[HeaderSize + 6 + RecordSize], 5);
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
 procedure TTestAHW52PersonDraft.TestAdapterDraftParallelCursorCancelAndCommit;
 var
   Root: string;
@@ -849,6 +1007,126 @@ begin
     Adapter := nil;
   finally
     DataModule.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestMainWindowDraftEditsFieldsAndConfirms;
+var
+  Root, Tenant, PersonFile, MarriageFile, PlaceFile: string;
+  Main: TAHNHauptfenster;
+  Selection: TAuswahlFrame;
+  Details: TDetailsFrame;
+  NewItem: TMenuItem;
+  Data: TDataSet;
+  CommentEdit: TDBEdit;
+  StoredComment: string;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52DraftMain-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  PlaceFile := IncludeTrailingPathDelimiter(Tenant) + 'LOC.db';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic draft tenant.');
+  Main := nil;
+  try
+    WriteSyntheticFullDraftPersonTable(PersonFile);
+    CreateSyntheticMarriageFamily(Tenant, '10', '20');
+    WriteSyntheticDraftPlaceTable(PlaceFile);
+    Main := TAHNHauptfenster.Create(nil);
+    Main.SwitchTenant(Tenant);
+    Selection := Main.FindComponent('AuswahlFrame') as TAuswahlFrame;
+    Details := Main.FindComponent('DetailsFrame') as TDetailsFrame;
+    AssertNotNull(Selection);
+    AssertNotNull(Details);
+    AssertEquals(10, Selection.dbgPersonen.DataSource.DataSet
+      .FieldByName('Nummer').AsInteger);
+    AssertTrue('Surname choices must be loaded through the data module.',
+      Details.cmbWert10.Items.IndexOf('Mueller') >= 0);
+    AssertTrue('Place choices must be loaded through the data module.',
+      Details.cmbWert16.Items.IndexOf('Bonn') >= 0);
+    AssertTrue('Place choices must contain every synthetic place.',
+      Details.cmbWert16.Items.IndexOf('Koeln') >= 0);
+
+    NewItem := Main.FindComponent('mniNeuAllgemein') as TMenuItem;
+    AssertNotNull(NewItem);
+    NewItem.OnClick(NewItem);
+    AssertTrue('New free person opens a draft in details.',
+      Details.PersonenEntwurfAktiv);
+    AssertTrue('The draft name field must be visible in the main window.',
+      Details.cmbWert10.Visible);
+    Data := Details.cmbWert10.DataSource.DataSet;
+    AssertNotNull(Data);
+
+    Data.Edit;
+    Data.FieldByName('Name').AsString := 'Frei';
+    Data.FieldByName('Vornamen').AsString := 'Neu';
+    Data.FieldByName('Geschlecht').AsString := 'w';
+    Data.FieldByName('Gebtag').AsString := '01';
+    Data.FieldByName('Gebmonat').AsString := '01';
+    Data.FieldByName('Gebjahr').AsString := '2024';
+    Data.FieldByName('Gebort').AsString := 'Bonn';
+    Data.FieldByName('Quelle').AsString := 'Kirchenbuch';
+    Data.FieldByName('Kommentar').AsString :=
+      '!Titel: Dr. Test'#13#10'Notiz';
+    Data.Post;
+
+    CommentEdit := Details.FindComponent('dbeTitel') as TDBEdit;
+    AssertNotNull('The title edit must be available in the draft.',
+      CommentEdit);
+    AssertTrue('The title edit must use the draft DataSource.',
+      CommentEdit.DataSource.DataSet = Data);
+    AssertEquals('Dr. Test', CommentEdit.Text);
+    Data.Edit;
+    CommentEdit.Text := 'Prof. Test';
+    Data.CheckBrowseMode;
+    StoredComment := Data.FieldByName('Kommentar').AsString;
+    AssertTrue('Changing the title must update the virtual title line.',
+      Pos('!Titel: Prof. Test', StoredComment) > 0);
+    AssertTrue('Changing the title must preserve the visible comment.',
+      Pos('Notiz', StoredComment) > 0);
+
+    Details.PersonenDatumJahrVerlassen(Details.dbeGebjahr);
+    AssertEquals('Mo', Details.lblWochentagGeburt.Caption);
+    AssertFalse('Source fields stay read-only in the first draft slice.',
+      Details.cmbWert11.Enabled);
+
+    Details.BeendePersonenEntwurf(True);
+    AssertFalse('Confirm must end the draft.',
+      Details.PersonenEntwurfAktiv);
+    AssertEquals('The new free person must be selected.', 21,
+      Selection.dbgPersonen.DataSource.DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals('Frei', Selection.dbgPersonen.DataSource.DataSet
+      .FieldByName('Name').AsString);
+    AssertEquals('Neu', Selection.dbgPersonen.DataSource.DataSet
+      .FieldByName('Vornamen').AsString);
+    AssertEquals('2024', Selection.dbgPersonen.DataSource.DataSet
+      .FieldByName('Gebjahr').AsString);
+    AssertEquals('Bonn', Selection.dbgPersonen.DataSource.DataSet
+      .FieldByName('Gebort').AsString);
+    AssertEquals('Kirchenbuch', Selection.dbgPersonen.DataSource.DataSet
+      .FieldByName('Quelle').AsString);
+    AssertTrue(Pos('!Titel: Prof. Test',
+      Selection.dbgPersonen.DataSource.DataSet
+        .FieldByName('Kommentar').AsString) > 0);
+  finally
+    if Main <> nil then
+    begin
+      Main.CloseTenant;
+      Main.Free;
+    end;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PlaceFile);
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    DeleteFile(PlaceFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
   end;
 end;
 

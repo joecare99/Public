@@ -38,6 +38,7 @@ type
     procedure Verbinde(ABezug, AZiel: LongInt; AArt: TFamilienVerknuepfung);
     procedure EntferneBiologischeEltern(ANummer: LongInt);
     procedure LoescheAktuellePerson;
+    procedure AktualisiereListen;
     function PruefeGrafik(AModus: TAHW52GrafikArt): TAHW52GrafikPruefung;
     property LetzterKontext: TAHW52MenuContext read FLetzterKontext;
   end;
@@ -193,6 +194,11 @@ begin
     raise EDataModuleWriteRequestInvalid.Create(
       'Keine Person ausgewählt.');
   FModel.LoeschePerson(Context.PersonNummer);
+end;
+
+procedure TAHW52HauptfensterViewModel.AktualisiereListen;
+begin
+  FModel.AktualisiereListen;
 end;
 
 function TAHW52HauptfensterViewModel.PruefeGrafik(

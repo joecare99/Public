@@ -8,9 +8,14 @@ interface
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
   GenealogyDataModuleAccess, AHNDatenmodul, AHW52FrameControlState,
-  AHNTextHint, AHNCodeCombo;
+  AHNTextHint, AHNCodeCombo, AHNVirtuelleEditoren;
 
 type
+  TDetailTabStop = record
+    Control: TWinControl;
+    TabStop: Boolean;
+  end;
+
   TPersonDetailsDataLink = class(TDataLink)
   private
     FOnChange: TNotifyEvent;
@@ -122,10 +127,12 @@ type
     FEditNameButton: TButton;
     FOnEditName: TNotifyEvent;
     FNameEdit, FTitleEdit: TEdit;
+    FCommentEdit: TPersonenTitelEdit;
     FTitleLabel: TLabel;
     FEntwurfBestaetigenButton, FEntwurfAbbrechenButton: TButton;
     FOnPersonenEntwurfBeendet: TNotifyEvent;
     FVisualControls: array of TControl;
+    FRememberedTabStops: array of TDetailTabStop;
     FVisualsReady: Boolean;
     procedure EntwurfBestaetigenClick(Sender: TObject);
     procedure EntwurfAbbrechenClick(Sender: TObject);
@@ -135,6 +142,10 @@ type
     procedure ConfigureReadOnlyDetailFields(ASource: TDataSource);
     procedure UpdateReadOnlyDetailVisuals;
     procedure UpdatePersonEditability(Sender: TObject);
+    procedure RememberTabStop(AControl: TWinControl);
+    procedure RestoreTabStop(AControl: TWinControl; AEditable: Boolean);
+    procedure LadePersonenlisten;
+    procedure SetzeQuellenfelderLesend;
     procedure UpdateReadOnlyDetails(Sender: TObject);
     procedure SelectFather(Sender: TObject);
     procedure SelectMother(Sender: TObject);
@@ -149,6 +160,7 @@ type
     procedure BindePersonenEntwurf(const AEntwurf: IPersonenEntwurf);
     procedure BeendePersonenEntwurf(AUebernehmen: Boolean);
     function PersonenEntwurfAktiv: Boolean;
+    procedure FocusPrimaryField;
     procedure BindReadOnlySelection(ASource: TDataSource);
     procedure BindParentNavigation(AModule: TDataModule2);
     procedure SetEditNameAction(AAction: TNotifyEvent);
@@ -282,7 +294,105 @@ begin
   begin
     FParentModule := nil;
     FGenealogyDataModule := nil;
-    if not (csDestroying in ComponentState) then UpdateReadOnlyDetails(Self);
+    if not (csDestroying in ComponentState) then
+    begin
+      LadePersonenlisten;
+      UpdateReadOnlyDetails(Self);
+    end;
+  end;
+end;
+
+procedure TDetailsFrame.RememberTabStop(AControl: TWinControl);
+var
+  I: Integer;
+begin
+  if AControl = nil then Exit;
+  for I := 0 to High(FRememberedTabStops) do
+    if FRememberedTabStops[I].Control = AControl then Exit;
+  SetLength(FRememberedTabStops, Length(FRememberedTabStops) + 1);
+  FRememberedTabStops[High(FRememberedTabStops)].Control := AControl;
+  FRememberedTabStops[High(FRememberedTabStops)].TabStop := AControl.TabStop;
+end;
+
+procedure TDetailsFrame.RestoreTabStop(AControl: TWinControl;
+  AEditable: Boolean);
+var
+  I: Integer;
+begin
+  if AControl = nil then Exit;
+  for I := 0 to High(FRememberedTabStops) do
+    if FRememberedTabStops[I].Control = AControl then
+    begin
+      AControl.TabStop := AEditable and FRememberedTabStops[I].TabStop;
+      Exit;
+    end;
+end;
+
+procedure TDetailsFrame.LadePersonenlisten;
+var
+  Values: TStringList;
+
+  procedure ApplyCombo(Combo: TComboBox);
+  var
+    OldText: string;
+  begin
+    if Combo = nil then Exit;
+    OldText := Combo.Text;
+    Combo.Items.Assign(Values);
+    Combo.Text := OldText;
+  end;
+
+  procedure ApplyDBCombo(Combo: TDBComboBox);
+  var
+    OldText: string;
+  begin
+    if Combo = nil then Exit;
+    OldText := Combo.Text;
+    Combo.Items.Assign(Values);
+    Combo.Text := OldText;
+  end;
+
+begin
+  if (cmbWert10 = nil) or (cmbWert16 = nil) or (cmbWert17 = nil) or
+     (cmbWert18 = nil) or (cmbWert19 = nil) then Exit;
+  Values := TStringList.Create;
+  try
+    Values.Clear;
+    if FGenealogyDataModule <> nil then
+      try
+        FGenealogyDataModule.ReadConfiguredSurnames(Values);
+      except
+        on E: Exception do Values.Clear;
+      end;
+    ApplyDBCombo(cmbWert10);
+    Values.Clear;
+    if FGenealogyDataModule <> nil then
+      try
+        FGenealogyDataModule.ReadConfiguredPlaces(Values);
+      except
+        on E: Exception do Values.Clear;
+      end;
+    ApplyDBCombo(cmbWert16);
+    ApplyDBCombo(cmbWert17);
+    ApplyDBCombo(cmbWert18);
+    ApplyDBCombo(cmbWert19);
+  finally
+    Values.Free;
+  end;
+end;
+
+procedure TDetailsFrame.SetzeQuellenfelderLesend;
+var
+  Combo: TComboBox;
+  I: Integer;
+begin
+  for I := 11 to 15 do
+  begin
+    Combo := FindComponent('cmbWert' + IntToStr(I)) as TComboBox;
+    if Combo = nil then Continue;
+    Combo.ReadOnly := True;
+    Combo.Enabled := False;
+    Combo.TabStop := False;
   end;
 end;
 
@@ -290,6 +400,7 @@ procedure TDetailsFrame.SetGenealogyDataModule(
   const ADataModule: IGenealogyDataModule);
 begin
   FGenealogyDataModule := ADataModule;
+  LadePersonenlisten;
 end;
 
 procedure TDetailsFrame.BindePersonenDaten(ADataSet: TDataSet);
@@ -327,6 +438,8 @@ begin
     FPersonLink.OnChange := @UpdatePersonEditability;
     FPersonLink.DataSource := FPersonSource;
     for I := 0 to ComponentCount - 1 do
+    begin
+      if Components[I] = FCommentEdit then Continue;
       if Components[I] is TDBEdit then
         TDBEdit(Components[I]).DataSource := FPersonSource
       else if Components[I] is TDBComboBox then
@@ -335,6 +448,7 @@ begin
         TDBCheckBox(Components[I]).DataSource := FPersonSource
       else if Components[I] is TDBText then
         TDBText(Components[I]).DataSource := FPersonSource;
+    end;
     cmbWert1.Enabled := False;
     cmbWert5.Enabled := False;
     cmbWert11.Enabled := False;
@@ -345,6 +459,8 @@ begin
   end;
   FPersonSource.DataSet := ADataSet;
   for I := 0 to ComponentCount - 1 do
+  begin
+    if Components[I] = FCommentEdit then Continue;
     if Components[I] is TDBEdit then
       TDBEdit(Components[I]).DataSource := FPersonSource
     else if Components[I] is TDBComboBox then
@@ -353,8 +469,16 @@ begin
       TDBCheckBox(Components[I]).DataSource := FPersonSource
     else if Components[I] is TDBText then
       TDBText(Components[I]).DataSource := FPersonSource;
+  end;
+  if FCommentEdit <> nil then
+  begin
+    FCommentEdit.DataSource := nil;
+    FCommentEdit.Visible := False;
+  end;
+  if cmbWert10 <> nil then cmbWert10.Visible := True;
   if FVisualsReady then SetReadOnlyVisualsVisible(True);
   UpdatePersonEditability(Self);
+  UpdateReadOnlyDetailVisuals;
 end;
 
 procedure TDetailsFrame.BindePersonenEntwurf(
@@ -369,6 +493,7 @@ begin
       'Der Personenentwurf ist nicht aktiv oder hat kein DataSet.');
   if (FEntwurf <> nil) and FEntwurf.Aktiv then
     raise EInvalidOperation.Create('Es ist bereits ein Personenentwurf gebunden.');
+  if not FVisualsReady then SetupReadOnlyVisuals;
   FEntwurf := AEntwurf;
   if (FDetailsLink <> nil) and (FDetailsLink.DataSource <> nil) then
   begin
@@ -425,12 +550,30 @@ begin
         TDBText(Components[I]).DataSource := nil;
     end;
   end;
+  if FVisualsReady then SetReadOnlyVisualsVisible(True);
   if FNameEdit <> nil then FNameEdit.Visible := False;
   if FTitleEdit <> nil then FTitleEdit.Visible := False;
+  if cmbWert10 <> nil then
+  begin
+    cmbWert10.Visible := True;
+    cmbWert10.Enabled := True;
+  end;
+  if FCommentEdit <> nil then
+  begin
+    FCommentEdit.Visible := FCommentEdit.DataSource <> nil;
+    FCommentEdit.Enabled := FCommentEdit.DataSource <> nil;
+    if FCommentEdit.Visible then
+    begin
+      RememberTabStop(FCommentEdit);
+      FCommentEdit.TabStop := True;
+    end;
+  end;
   if FReadOnlyDetails <> nil then FReadOnlyDetails.Visible := False;
+  LadePersonenlisten;
+  SetzeQuellenfelderLesend;
   EnsureEntwurfButtons;
-  if FVisualsReady then SetReadOnlyVisualsVisible(True);
   UpdatePersonEditability(Self);
+  UpdateReadOnlyDetailVisuals;
 end;
 
 procedure TDetailsFrame.EnsureEntwurfButtons;
@@ -496,11 +639,20 @@ begin
     BindReadOnlySelection(VorherigeQuelle)
   else
   begin
+    if FCommentEdit <> nil then
+    begin
+      FCommentEdit.DataSource := nil;
+      FCommentEdit.Visible := False;
+    end;
     if FPersonSource <> nil then
     begin
       FPersonSource.DataSet := nil;
       UpdatePersonEditability(Self);
     end;
+    if cmbWert10 <> nil then cmbWert10.Visible := False;
+    if FNameEdit <> nil then FNameEdit.Visible := True;
+    if FTitleEdit <> nil then FTitleEdit.Visible := True;
+    UpdateReadOnlyDetailVisuals;
   end;
   if FEntwurfBestaetigenButton <> nil then
     FreeAndNil(FEntwurfBestaetigenButton);
@@ -516,6 +668,15 @@ begin
   Result := (FEntwurf <> nil) and FEntwurf.Aktiv;
 end;
 
+procedure TDetailsFrame.FocusPrimaryField;
+begin
+  if not PersonenEntwurfAktiv then Exit;
+  if (cmbWert10 <> nil) and cmbWert10.CanFocus then
+    cmbWert10.SetFocus
+  else if (dbeVornamen <> nil) and dbeVornamen.CanFocus then
+    dbeVornamen.SetFocus;
+end;
+
 procedure TDetailsFrame.UpdatePersonEditability(Sender: TObject);
 var
   I: Integer;
@@ -526,11 +687,23 @@ begin
     not FPersonSource.DataSet.CanModify;
   for I := 0 to ComponentCount - 1 do
     if Components[I] is TDBEdit then
-      TDBEdit(Components[I]).ReadOnly := Schreibgeschuetzt
+    begin
+      TDBEdit(Components[I]).ReadOnly := Schreibgeschuetzt;
+      RestoreTabStop(TWinControl(Components[I]), not Schreibgeschuetzt);
+    end
     else if Components[I] is TDBComboBox then
-      TDBComboBox(Components[I]).ReadOnly := Schreibgeschuetzt
+    begin
+      TDBComboBox(Components[I]).ReadOnly := Schreibgeschuetzt;
+      RestoreTabStop(TWinControl(Components[I]), not Schreibgeschuetzt);
+    end
     else if Components[I] is TDBCheckBox then
+    begin
       TDBCheckBox(Components[I]).ReadOnly := Schreibgeschuetzt;
+      RestoreTabStop(TWinControl(Components[I]), not Schreibgeschuetzt);
+    end;
+  if FCommentEdit <> nil then
+    FCommentEdit.ReadOnly := Schreibgeschuetzt;
+  UpdateReadOnlyDetailVisuals;
 end;
 
 procedure TDetailsFrame.SetupReadOnlyVisuals;
@@ -574,6 +747,10 @@ var
 begin
   if FVisualsReady then Exit;
   FVisualsReady := True;
+  for I := 0 to ComponentCount - 1 do
+    if (Components[I] is TDBEdit) or (Components[I] is TDBComboBox) or
+       (Components[I] is TDBCheckBox) then
+      RememberTabStop(TWinControl(Components[I]));
   for I := 0 to ControlCount - 1 do
   begin
     Controls[I].Visible := False;
@@ -700,6 +877,22 @@ begin
     dbeBeruf.Top, dbeRufname.Left + dbeRufname.Width -
     (FTitleLabel.Left + FTitleLabel.Width + 8), dbeBeruf.Height);
   AddControl(FTitleEdit);
+
+  { Schreibbarer Titel-/Kommentar-Entwurf: In der lesenden Ansicht zeigt
+    FTitleEdit den Text, im Entwurf uebernimmt das gebundene Referenzfeld
+    dbeTitel dieselbe Flaeche. }
+  FCommentEdit := TPersonenTitelEdit.Create(Self);
+  FCommentEdit.Name := 'dbeTitel';
+  FCommentEdit.Parent := Self;
+  FCommentEdit.Font.Assign(dbeBeruf.Font);
+  FCommentEdit.Hint :=
+    'Mehrere Titel mit Semikolon trennen; Semikolon im Titel als \; eingeben';
+  FCommentEdit.ShowHint := True;
+  FCommentEdit.TextHint := 'Titel eingeben';
+  FCommentEdit.DataField := 'Kommentar';
+  FCommentEdit.Visible := False;
+  FCommentEdit.SetBounds(FTitleEdit.Left, FTitleEdit.Top,
+    FTitleEdit.Width, FTitleEdit.Height);
 end;
 
 procedure TDetailsFrame.SetReadOnlyVisualsVisible(AVisible: Boolean);
@@ -777,15 +970,21 @@ var
 begin
   if not FVisualsReady then Exit;
   Data := nil;
-  if (FDetailsLink <> nil) and FDetailsLink.Active then
-    Data := FDetailsLink.DataSet;
+  if (FEntwurf <> nil) and FEntwurf.Aktiv and (FPersonSource <> nil) and
+     (FPersonSource.DataSet <> nil) and FPersonSource.DataSet.Active then
+    Data := FPersonSource.DataSet
+  else if (FDetailsLink <> nil) and FDetailsLink.Active then
+    Data := FDetailsLink.DataSet
+  else if (FEntwurf = nil) and (FPersonSource <> nil) and
+     (FPersonSource.DataSet <> nil) and FPersonSource.DataSet.Active then
+    Data := FPersonSource.DataSet;
   if FNameEdit <> nil then
     FNameEdit.Text := DetailFieldText(Data, 'Name');
   if FTitleEdit <> nil then
     FTitleEdit.Text := DetailFieldText(Data, 'Kommentar');
   if cmbWert11 <> nil then cmbWert11.Text := DetailFieldText(Data, 'Quelle');
-  if cmbWert12 <> nil then cmbWert12.Text := DetailFieldText(Data, 'Quellg');
-  if cmbWert13 <> nil then cmbWert13.Text := DetailFieldText(Data, 'Quellt');
+  if cmbWert12 <> nil then cmbWert12.Text := DetailFieldText(Data, 'Quelleg');
+  if cmbWert13 <> nil then cmbWert13.Text := DetailFieldText(Data, 'Quellet');
   if cmbWert14 <> nil then cmbWert14.Text := DetailFieldText(Data, 'Quelles');
   if cmbWert15 <> nil then cmbWert15.Text := DetailFieldText(Data, 'Quelleb');
   if (dbcLebt <> nil) and (dbcLebt.DataSource = nil) then
@@ -830,9 +1029,16 @@ begin
     FDetailsLink.ReadOnly := True;
     FDetailsLink.OnChange := @UpdateReadOnlyDetails;
   end;
+  if FCommentEdit <> nil then
+  begin
+    FCommentEdit.DataSource := nil;
+    FCommentEdit.Visible := False;
+  end;
+  if cmbWert10 <> nil then cmbWert10.Visible := False;
   FDetailsLink.DataSource := ASource;
   SetReadOnlyVisualsVisible(ASource <> nil);
   ConfigureReadOnlyDetailFields(ASource);
+  LadePersonenlisten;
   UpdateReadOnlyDetails(Self);
 end;
 
@@ -1168,6 +1374,13 @@ end;
 
 procedure TDetailsFrame.NameOderOrtVerlassen(Sender: TObject);
 begin
+  { Im Personenentwurf entspricht der Namens-Exit dem Setzen des
+    Entwurfsnamens in der Referenz. Der Schreibpfad bleibt die lokale
+    DataSource des Entwurfs. }
+  if PersonenEntwurfAktiv and (Sender = cmbWert10) and
+     (FPersonSource <> nil) and (FPersonSource.DataSet <> nil) and
+     FPersonSource.DataSet.Active then
+    FPersonSource.DataSet.CheckBrowseMode;
 end;
 
 procedure TDetailsFrame.QuellenfeldVerlassen(Sender: TObject);

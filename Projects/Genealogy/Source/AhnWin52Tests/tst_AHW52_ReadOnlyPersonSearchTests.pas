@@ -98,6 +98,7 @@ type
     procedure NewMainWindowDatasetMenuDynamicActions;
     procedure NewMainWindowEditContextMenus;
     procedure NewMainWindowGraphicMenuActions;
+    procedure NewMainWindowListAndInfoActions;
     procedure ConfiguredGraphicSourcesCreateChart;
     procedure StartupUsesConfiguredOrSelectedTenant;
     procedure PictureDataModuleAdapterTracksTenantLifecycle;
@@ -13267,6 +13268,56 @@ begin
       GrafikI1.Enabled);
     AssertTrue('Descendant chart vertical enabled with tenant.',
       Grafikneu1.Enabled);
+  finally
+    Main.CloseTenant;
+    Main.Free;
+    DeleteFile(SourceFile);
+    DeleteFile(MarriageFile);
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.NewMainWindowListAndInfoActions;
+var
+  Id: TGUID;
+  Root, Tenant, SourceFile, MarriageFile: string;
+  Main: TAHNHauptfenster;
+  Listenaktualisieren1, Hilfe1, Fenstertitelndern1: TMenuItem;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-list-info-menu-' + GUIDToString(Id);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  SourceFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  WriteSyntheticRelativesTable(SourceFile);
+  WriteSyntheticMarriageTable(MarriageFile);
+  Application.Initialize;
+  Main := TAHNHauptfenster.Create(nil);
+  try
+    Listenaktualisieren1 :=
+      Main.FindComponent('Listenaktualisieren1') as TMenuItem;
+    Hilfe1 := Main.FindComponent('Hilfe1') as TMenuItem;
+    Fenstertitelndern1 :=
+      Main.FindComponent('Fenstertitelndern1') as TMenuItem;
+    AssertNotNull(Listenaktualisieren1);
+    AssertNotNull(Hilfe1);
+    AssertNotNull(Fenstertitelndern1);
+    AssertTrue(Assigned(Listenaktualisieren1.OnClick));
+    AssertTrue(Assigned(Hilfe1.OnClick));
+    AssertTrue(Assigned(Fenstertitelndern1.OnClick));
+    AssertFalse('List refresh is disabled without tenant.',
+      Listenaktualisieren1.Enabled);
+    AssertTrue('Help is available without tenant.', Hilfe1.Enabled);
+    AssertTrue('Window title action is available without tenant.',
+      Fenstertitelndern1.Enabled);
+
+    Main.SwitchTenant(Tenant);
+    AssertTrue('List refresh is enabled with tenant.',
+      Listenaktualisieren1.Enabled);
   finally
     Main.CloseTenant;
     Main.Free;

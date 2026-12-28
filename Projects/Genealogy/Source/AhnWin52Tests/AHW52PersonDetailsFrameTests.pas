@@ -18,6 +18,9 @@ type
     procedure TestDetailsTextHints;
     procedure TestDateYearExitUpdatesWeekdayLabels;
     procedure TestDraftBindingUsesLocalDataSourceAndRestoresReadOnlySelection;
+    procedure TestDraftBindsReferenceFieldsCommentAndSources;
+    procedure TestDraftCancelRestoresReadOnlyAndTabStops;
+    procedure TestDraftFocusPrimaryField;
   end;
 
 implementation
@@ -52,6 +55,54 @@ end;
 procedure TTestDBComboBox.SimulateUserChange;
 begin
   Change;
+end;
+
+function CreateFullDraftSchema: TBufDataset;
+const
+  TextFields: array[0..34] of string = (
+    'Name', 'Vornamen', 'Geschlecht', 'Religion', 'Beruf', 'IDNR',
+    'Gebtag', 'Gebmonat', 'Gebjahr', 'Gebort',
+    'Tauftag', 'Taufmonat', 'Taufjahr', 'Taufort', 'Taufpat', 'Lebensort',
+    'Sttag', 'Stmonat', 'Stjahr', 'Stort', 'Todesurs',
+    'Begtag', 'Begmonat', 'Begjahr', 'Begort',
+    'Quelle', 'Quelleg', 'Quellet', 'Quelles', 'Quelleb',
+    'Lebt', 'Namex', 'Rufname', 'Kistat', 'Hausname');
+var
+  I: Integer;
+begin
+  Result := TBufDataset.Create(nil);
+  Result.FieldDefs.Add('Nummer', ftInteger);
+  Result.FieldDefs.Add('Vater', ftInteger);
+  Result.FieldDefs.Add('Mutter', ftInteger);
+  for I := Low(TextFields) to High(TextFields) do
+    Result.FieldDefs.Add(TextFields[I], ftString, 80);
+  Result.FieldDefs.Add('Kommentar', ftMemo);
+  Result.CreateDataset;
+  Result.Open;
+  Result.Append;
+  Result.Post;
+end;
+
+function CreateReadOnlyPersonData: TBufDataset;
+begin
+  Result := TBufDataset.Create(nil);
+  Result.FieldDefs.Add('Nummer', ftInteger);
+  Result.FieldDefs.Add('Name', ftString, 45);
+  Result.FieldDefs.Add('Vornamen', ftString, 45);
+  Result.FieldDefs.Add('Geschlecht', ftString, 1);
+  Result.FieldDefs.Add('Kommentar', ftMemo);
+  Result.FieldDefs.Add('Quelle', ftString, 150);
+  Result.CreateDataset;
+  Result.Open;
+  Result.Append;
+  Result.FieldByName('Nummer').AsInteger := 10;
+  Result.FieldByName('Name').AsString := 'Müller';
+  Result.FieldByName('Vornamen').AsString := 'Anna';
+  Result.FieldByName('Geschlecht').AsString := 'W';
+  Result.FieldByName('Kommentar').AsString := 'Alter Titel';
+  Result.FieldByName('Quelle').AsString := 'Alte Quelle';
+  Result.Post;
+  Result.ReadOnly := True;
 end;
 
 procedure TTestAHW52PersonDetailsFrame.
@@ -452,6 +503,231 @@ begin
     Probe.Free;
     SelectionSource.Free;
     SelectionData.Free;
+    DraftSchema.Free;
+    Host.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDetailsFrame.
+  TestDraftBindsReferenceFieldsCommentAndSources;
+var
+  Host: TForm;
+  Frame: TDetailsFrame;
+  SelectionData, DraftSchema: TBufDataset;
+  SelectionSource: TDataSource;
+  Probe: TDetailsDraftCommitProbe;
+  Draft: TPersonenEntwurf;
+  CommentEdit: TDBEdit;
+  TitleEdit: TEdit;
+begin
+  Application.Initialize;
+  Host := TForm.Create(nil);
+  SelectionData := CreateReadOnlyPersonData;
+  DraftSchema := CreateFullDraftSchema;
+  SelectionSource := TDataSource.Create(nil);
+  Probe := TDetailsDraftCommitProbe.Create;
+  Draft := nil;
+  try
+    SelectionSource.AutoEdit := False;
+    SelectionSource.DataSet := SelectionData;
+    Frame := TDetailsFrame.Create(Host);
+    Frame.Parent := Host;
+    Frame.BindReadOnlySelection(SelectionSource);
+    Draft := TPersonenEntwurf.Create(DraftSchema, 10, npbVater, 'W',
+      'Müller', 0, 0, 0, True, @Probe.Commit);
+    Draft.Dataset.Edit;
+    Draft.Dataset.FieldByName('Quelle').AsString := 'Kirchenbuch';
+    Draft.Dataset.FieldByName('Quelleg').AsString := 'Geburtsregister';
+    Draft.Dataset.FieldByName('Quellet').AsString := 'Taufregister';
+    Draft.Dataset.FieldByName('Quelles').AsString := 'Sterberegister';
+    Draft.Dataset.FieldByName('Quelleb').AsString := 'Bestattungsregister';
+    Draft.Dataset.FieldByName('Kommentar').AsString :=
+      '!Titel: Dr. Test'#13#10'Notiz';
+    Draft.Dataset.Post;
+    Frame.BindePersonenEntwurf(Draft);
+
+    AssertTrue('The draft must bind the surname combo to its local DataSource.',
+      Frame.cmbWert10.DataSource.DataSet = Draft.Dataset);
+    AssertEquals('Name', Frame.cmbWert10.DataField);
+    AssertFalse('The draft name field must be editable.',
+      Frame.cmbWert10.ReadOnly);
+    AssertTrue('The draft name field must be reachable with Tab.',
+      Frame.cmbWert10.TabStop);
+    AssertTrue('The draft given-name field must use the draft DataSource.',
+      Frame.dbeVornamen.DataSource.DataSet = Draft.Dataset);
+    AssertFalse('The draft given-name field must be editable.',
+      Frame.dbeVornamen.ReadOnly);
+    AssertTrue('The draft given-name field must be reachable with Tab.',
+      Frame.dbeVornamen.TabStop);
+    AssertFalse('Date tag combos must be editable in a draft.',
+      Frame.dbeGebtag.ReadOnly);
+    AssertTrue('Date tag combos must be reachable with Tab in a draft.',
+      Frame.dbeGebtag.TabStop);
+    AssertFalse('Place combos must be editable in a draft.',
+      Frame.cmbWert16.ReadOnly);
+    AssertTrue('Place combos must be reachable with Tab in a draft.',
+      Frame.cmbWert16.TabStop);
+    AssertTrue('The draft place combo must use the draft DataSource.',
+      Frame.cmbWert16.DataSource.DataSet = Draft.Dataset);
+    AssertFalse('The reference TabStop=False of dbeRufname must be preserved.',
+      Frame.dbeRufname.TabStop);
+
+    CommentEdit := Frame.FindComponent('dbeTitel') as TDBEdit;
+    AssertNotNull('The bound title edit must exist in the draft view.',
+      CommentEdit);
+    AssertTrue('The bound title edit must be visible during a draft.',
+      CommentEdit.Visible);
+    AssertTrue('The title edit must bind to the draft DataSource.',
+      CommentEdit.DataSource.DataSet = Draft.Dataset);
+    AssertEquals('Kommentar', CommentEdit.DataField);
+    AssertFalse('The title field must be editable during a draft.',
+      CommentEdit.ReadOnly);
+    AssertEquals('Dr. Test', CommentEdit.Text);
+    AssertEquals('Titel eingeben', CommentEdit.TextHint);
+    TitleEdit := Frame.FindComponent('ReadOnlyTitleEdit') as TEdit;
+    AssertNotNull(TitleEdit);
+    AssertFalse('The read-only title edit must yield to dbeTitel in a draft.',
+      TitleEdit.Visible);
+
+    AssertEquals('Kirchenbuch', Frame.cmbWert11.Text);
+    AssertEquals('Geburtsregister', Frame.cmbWert12.Text);
+    AssertEquals('Taufregister', Frame.cmbWert13.Text);
+    AssertEquals('Sterberegister', Frame.cmbWert14.Text);
+    AssertEquals('Bestattungsregister', Frame.cmbWert15.Text);
+    AssertFalse('Source fields stay read-only in the first draft slice.',
+      Frame.cmbWert11.Enabled);
+    AssertTrue(Frame.cmbWert11.ReadOnly);
+
+    Host.Show;
+    Application.ProcessMessages;
+    Draft.Dataset.Edit;
+    Frame.cmbWert10.Text := 'Neu';
+    TTestDBComboBox(Frame.cmbWert10).SimulateUserChange;
+    Application.ProcessMessages;
+    Frame.NameOderOrtVerlassen(Frame.cmbWert10);
+    AssertEquals('The name exit must post the draft name.',
+      'Neu', Draft.Dataset.FieldByName('Name').AsString);
+    AssertEquals(Ord(dsBrowse), Ord(Draft.Dataset.State));
+
+    Frame.BeendePersonenEntwurf(False);
+    Draft := nil;
+    Host.Hide;
+  finally
+    Frame.Free;
+    Probe.Free;
+    SelectionSource.Free;
+    SelectionData.Free;
+    DraftSchema.Free;
+    Host.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDetailsFrame.
+  TestDraftCancelRestoresReadOnlyAndTabStops;
+var
+  Host: TForm;
+  Frame: TDetailsFrame;
+  SelectionData, DraftSchema: TBufDataset;
+  SelectionSource: TDataSource;
+  Probe: TDetailsDraftCommitProbe;
+  Draft: TPersonenEntwurf;
+  CommentEdit: TDBEdit;
+  TitleEdit: TEdit;
+  CancelButton: TButton;
+begin
+  Application.Initialize;
+  Host := TForm.Create(nil);
+  SelectionData := CreateReadOnlyPersonData;
+  DraftSchema := CreateFullDraftSchema;
+  SelectionSource := TDataSource.Create(nil);
+  Probe := TDetailsDraftCommitProbe.Create;
+  Draft := nil;
+  try
+    SelectionSource.AutoEdit := False;
+    SelectionSource.DataSet := SelectionData;
+    Frame := TDetailsFrame.Create(Host);
+    Frame.Parent := Host;
+    Frame.BindReadOnlySelection(SelectionSource);
+    CommentEdit := Frame.FindComponent('dbeTitel') as TDBEdit;
+    TitleEdit := Frame.FindComponent('ReadOnlyTitleEdit') as TEdit;
+    AssertNotNull(CommentEdit);
+    AssertNotNull(TitleEdit);
+    AssertTrue(Frame.dbeVornamen.ReadOnly);
+    AssertFalse(Frame.dbeVornamen.TabStop);
+    AssertFalse('The bound title edit is hidden in read-only mode.',
+      CommentEdit.Visible);
+    AssertTrue(TitleEdit.Visible);
+
+    Draft := TPersonenEntwurf.Create(DraftSchema, 10, npbVater, 'W',
+      'Müller', 0, 0, 0, True, @Probe.Commit);
+    Frame.BindePersonenEntwurf(Draft);
+    AssertTrue(CommentEdit.Visible);
+    AssertTrue(Frame.dbeVornamen.TabStop);
+    Draft.Dataset.Edit;
+    Frame.dbeVornamen.Text := 'Entwurf';
+    Draft.Dataset.Post;
+    AssertEquals('Entwurf', Draft.Dataset.FieldByName('Vornamen').AsString);
+
+    CancelButton := Frame.FindComponent('btnPersonAbbrechen') as TButton;
+    AssertNotNull(CancelButton);
+    CancelButton.Click;
+    AssertFalse('Cancel must end the draft.', Frame.PersonenEntwurfAktiv);
+    AssertEquals('Cancel must not commit.', 0, Probe.Calls);
+    AssertEquals('The selected person must stay unchanged.',
+      'Anna', SelectionData.FieldByName('Vornamen').AsString);
+    AssertTrue('The read-only binding must be restored.',
+      Frame.dbeVornamen.DataSource = SelectionSource);
+    AssertTrue(Frame.dbeVornamen.ReadOnly);
+    AssertFalse('Read-only controls must not remain tab stops.',
+      Frame.dbeVornamen.TabStop);
+    AssertFalse('The bound title edit must hide again after cancel.',
+      CommentEdit.Visible);
+    AssertTrue('The read-only title edit must return after cancel.',
+      TitleEdit.Visible);
+    Draft := nil;
+  finally
+    Frame.Free;
+    Probe.Free;
+    SelectionSource.Free;
+    SelectionData.Free;
+    DraftSchema.Free;
+    Host.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDetailsFrame.TestDraftFocusPrimaryField;
+var
+  Host: TForm;
+  Frame: TDetailsFrame;
+  DraftSchema: TBufDataset;
+  Probe: TDetailsDraftCommitProbe;
+  Draft: TPersonenEntwurf;
+begin
+  Application.Initialize;
+  Host := TForm.Create(nil);
+  DraftSchema := CreateFullDraftSchema;
+  Probe := TDetailsDraftCommitProbe.Create;
+  Draft := nil;
+  try
+    Host.SetBounds(0, 0, 900, 700);
+    Frame := TDetailsFrame.Create(Host);
+    Frame.Parent := Host;
+    Frame.Align := alClient;
+    Host.Show;
+    Application.ProcessMessages;
+    Draft := TPersonenEntwurf.Create(DraftSchema, 0, npbAllgemein, '',
+      '', 0, 0, 0, True, @Probe.Commit);
+    Frame.BindePersonenEntwurf(Draft);
+    Application.ProcessMessages;
+    Frame.FocusPrimaryField;
+    AssertTrue('Starting a draft must focus the primary name field.',
+      Host.ActiveControl = Frame.cmbWert10);
+    Frame.BeendePersonenEntwurf(False);
+    Draft := nil;
+    Host.Hide;
+  finally
+    Frame.Free;
+    Probe.Free;
     DraftSchema.Free;
     Host.Free;
   end;

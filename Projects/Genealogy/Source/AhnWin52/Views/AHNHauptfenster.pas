@@ -46,6 +46,7 @@ type
     FTenantLabel: TLabel;
     FSwitchItem, FCloseItem, FNameListItem, FSourceListItem,
       FProfessionItem, FHouseNameItem, FVetternItem, FBasenItem: TMenuItem;
+    Listenaktualisieren1, Hilfe1, Fenstertitelndern1: TMenuItem;
     Datensatz1, neu1, mniNeuAllgemein, mniNeuVater, mniNeuMutter,
       mniNeuKind, mniNeuPartner, mniNeuGeschwister: TMenuItem;
     mniVerbinden, mniVerbindenVater, mniVerbindenMutter,
@@ -81,6 +82,9 @@ type
     procedure Verbindunglschen1Click(Sender: TObject);
     procedure LoeschenClick(Sender: TObject);
     procedure DatensatzNrClick(Sender: TObject);
+    procedure ListenAktualisierenClick(Sender: TObject);
+    procedure HilfeClick(Sender: TObject);
+    procedure FensterTitelAendernClick(Sender: TObject);
     procedure ProgrammInfoClick(Sender: TObject);
     procedure PersonenEntwurfBeendet(Sender: TObject);
     procedure SelectionChanged(Sender: TObject);
@@ -324,8 +328,8 @@ begin
   FHouseNameItem := AddItem(ListenMenu, 'HofnamenVerwaltung1',
     'Hofnamen-Verwaltung', @HouseNameListClick, False);
   AddSeparator(ListenMenu, 'N26');
-  AddItem(ListenMenu, 'Listenaktualisieren1', 'Listen aktualisieren', nil,
-    False);
+  Listenaktualisieren1 := AddItem(ListenMenu, 'Listenaktualisieren1',
+    'Listen aktualisieren', @ListenAktualisierenClick, False);
 
   AncestorsMenu := TopMenu('Vorfahren1', 'Vorfahren');
   AddItem(AncestorsMenu, 'Listen2', 'Listen', nil, False);
@@ -385,12 +389,13 @@ begin
   AddItem(SubMenu, 'aus1', 'aus', nil, False);
 
   InfoMenu := TopMenu('Info1', 'Info');
-  AddItem(InfoMenu, 'Hilfe1', 'Hilfe', nil, False);
+  Hilfe1 := AddItem(InfoMenu, 'Hilfe1', 'Hilfe', @HilfeClick);
   AddSeparator(InfoMenu, 'N10');
   Item := AddItem(InfoMenu, 'mnuProgrammInfo', 'Über AHNENWIN',
     @ProgrammInfoClick);
   AddSeparator(InfoMenu, 'N31');
-  AddItem(InfoMenu, 'Fenstertitelndern1', 'Fenstertitel ändern', nil, False);
+  Fenstertitelndern1 := AddItem(InfoMenu, 'Fenstertitelndern1',
+    'Fenstertitel ändern', @FensterTitelAendernClick);
 
   BackupMenu := TopMenu('Datensicherung1', 'Sicherung');
   AddItem(BackupMenu, 'Datensichern1', 'Daten sichern', nil, False);
@@ -683,6 +688,7 @@ begin
     FDetailsFrame.BindePersonenEntwurf(Draft);
     Draft := nil;
     ActivateTab(FTabs[2]);
+    FDetailsFrame.FocusPrimaryField;
     RefreshMenu;
   except
     on E: Exception do
@@ -998,6 +1004,39 @@ begin
   end;
 end;
 
+procedure TAHNHauptfenster.ListenAktualisierenClick(Sender: TObject);
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  try
+    FViewModel.AktualisiereListen;
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.HilfeClick(Sender: TObject);
+begin
+  MessageDlg('Bitte die beiliegende Datei "Handbuch.pdf" benutzen',
+    mtInformation, [mbOK], 0);
+end;
+
+procedure TAHNHauptfenster.FensterTitelAendernClick(Sender: TObject);
+const
+  MaxFenstertitelLaenge = 50;
+var
+  Value: string;
+begin
+  Value := Copy(Caption, 1, MaxFenstertitelLaenge);
+  if not InputQuery('Fenstertitel', 'Neuer Fenstertitel: ', Value) then Exit;
+  ApplyWindowTitle(Copy(Value, 1, MaxFenstertitelLaenge));
+end;
+
 procedure TAHNHauptfenster.ProgrammInfoClick(Sender: TObject);
 var
   Dialog: TForm9;
@@ -1310,6 +1349,8 @@ begin
     if GrafikFaecher <> nil then GrafikFaecher.Enabled := False;
     if GrafikI1 <> nil then GrafikI1.Enabled := False;
     if Grafikneu1 <> nil then Grafikneu1.Enabled := False;
+    if Listenaktualisieren1 <> nil then
+      Listenaktualisieren1.Enabled := False;
   end
   else
   begin
@@ -1331,6 +1372,8 @@ begin
     if GrafikFaecher <> nil then GrafikFaecher.Enabled := True;
     if GrafikI1 <> nil then GrafikI1.Enabled := True;
     if Grafikneu1 <> nil then Grafikneu1.Enabled := True;
+    if Listenaktualisieren1 <> nil then
+      Listenaktualisieren1.Enabled := True;
   end;
   RefreshMenu;
 end;
