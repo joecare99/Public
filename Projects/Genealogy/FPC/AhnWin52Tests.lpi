@@ -583,6 +583,10 @@
         <Filename Value="..\Source\AhnWin52Tests\TestAnzeige.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit152>
+      <Unit153>
+        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_SplashFormTests.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit153>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

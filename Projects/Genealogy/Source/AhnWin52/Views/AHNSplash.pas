@@ -11,16 +11,16 @@ type
   { TForm8 }
 
   TForm8=class(TForm)
-    lblProgname: TLabel;
-    lblAuthor: TLabel;
-    lblStreet: TLabel;
-    lblPlace: TLabel;
-    lblEMail: TLabel;
-    imgIcon: TImage;
+    lblProgrammname: TLabel;
+    lblAutor: TLabel;
+    lblStrasse: TLabel;
+    lblOrt: TLabel;
+    lblEmail: TLabel;
+    imgGalerie: TImage;
     lblCopyright: TLabel;
-    tmrAutoclose: TTimer;
-    imgImage: TImage;
-    procedure Timer1OnTimer(Sender : TObject);
+    tmrWert1: TTimer;
+    imgPersonenbild: TImage;
+    procedure tmrWert1Timer(Sender : TObject);
   private
     { Private declarations }
   public
@@ -38,7 +38,7 @@ implementation
 {$R *.dfm}
 {$ENDIF}
 
-procedure TForm8.Timer1OnTimer(Sender : TObject);
+procedure TForm8.tmrWert1Timer(Sender : TObject);
 begin
   Close;
 end;

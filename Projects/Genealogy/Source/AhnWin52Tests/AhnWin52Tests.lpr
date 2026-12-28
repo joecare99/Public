@@ -8,6 +8,7 @@ uses
   {$ENDIF}
   Interfaces, Forms, consoletestrunner,
   tst_AHW52_AboutFormTests,
+  tst_AHW52_SplashFormTests,
   tst_AHW52_DateWeekdayAbbreviationTests,
   tst_AHW52_GenealogyAgeTextTests,
   tst_AHW52_GenealogyDateValidationTests,

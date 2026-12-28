@@ -14,12 +14,12 @@ type
     panDaten: TPanel;
     lblVerein: TLabel;
     lblMitgliedsnummer: TLabel;
-    cmbVerein: TComboBox;
+    lkcVerein: TComboBox;
     edtMitgliedsnummer: TEdit;
     bbtFertig: TBitBtn;
     bbtAbbruch: TBitBtn;
     lblStatus: TLabel;
-    procedure cmbVereinChange(Sender: TObject);
+    procedure lkcVereinChange(Sender: TObject);
     procedure bbtAbbruchClick(Sender: TObject);
   private
     FSource: IAHW52FokoAssociationSource;
@@ -39,8 +39,8 @@ var
   Values: TStringList;
 begin
   FSource := ASource;
-  cmbVerein.Clear;
-  cmbVerein.Enabled := False;
+  lkcVerein.Clear;
+  lkcVerein.Enabled := False;
   bbtFertig.Enabled := False;
   if FSource = nil then
   begin
@@ -51,8 +51,8 @@ begin
   try
     try
       FSource.ReadAssociations(Values);
-      cmbVerein.Items.Assign(Values);
-      cmbVerein.Enabled := Values.Count > 0;
+      lkcVerein.Items.Assign(Values);
+      lkcVerein.Enabled := Values.Count > 0;
       lblStatus.Caption := 'FOKO-Erstellung ist noch nicht verfügbar.';
     except
       on E: Exception do
@@ -63,7 +63,7 @@ begin
   end;
 end;
 
-procedure TForm20.cmbVereinChange(Sender: TObject);
+procedure TForm20.lkcVereinChange(Sender: TObject);
 begin
   if edtMitgliedsnummer.CanFocus then edtMitgliedsnummer.SetFocus;
 end;

@@ -16,7 +16,7 @@ object Form8: TForm8
   Position = poScreenCenter
   ShowInTaskBar = stNever
   Visible = False
-  object lblProgname: TLabel
+  object lblProgrammname: TLabel
     Left = 224
     Height = 65
     Top = 75
@@ -28,7 +28,7 @@ object Form8: TForm8
     ParentColor = False
     ParentFont = False
   end
-  object lblAuthor: TLabel
+  object lblAutor: TLabel
     Left = 69
     Height = 35
     Top = 306
@@ -40,7 +40,7 @@ object Form8: TForm8
     ParentColor = False
     ParentFont = False
   end
-  object lblStreet: TLabel
+  object lblStrasse: TLabel
     Left = 69
     Height = 35
     Top = 362
@@ -52,7 +52,7 @@ object Form8: TForm8
     ParentColor = False
     ParentFont = False
   end
-  object lblPlace: TLabel
+  object lblOrt: TLabel
     Left = 69
     Height = 35
     Top = 418
@@ -64,7 +64,7 @@ object Form8: TForm8
     ParentColor = False
     ParentFont = False
   end
-  object lblEMail: TLabel
+  object lblEmail: TLabel
     Left = 69
     Height = 35
     Top = 530
@@ -76,7 +76,7 @@ object Form8: TForm8
     ParentColor = False
     ParentFont = False
   end
-  object imgIcon: TImage
+  object imgGalerie: TImage
     Left = 69
     Height = 128
     Top = 75
@@ -1637,7 +1637,7 @@ object Form8: TForm8
     ParentColor = False
     ParentFont = False
   end
-  object imgImage: TImage
+  object imgPersonenbild: TImage
     Left = 672
     Height = 488
     Top = 75
@@ -2499,9 +2499,9 @@ object Form8: TForm8
     }
     Stretch = True
   end
-  object tmrAutoclose: TTimer
+  object tmrWert1: TTimer
     Interval = 5000
-    OnTimer = Timer1OnTimer
+    OnTimer = tmrWert1Timer
     left = 426
     top = 257
   end

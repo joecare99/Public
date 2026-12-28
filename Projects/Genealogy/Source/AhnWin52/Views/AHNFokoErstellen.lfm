@@ -24,7 +24,7 @@ object Form20: TForm20
       Top = 88
       Caption = 'Ihre Mitgliedsnummer :'
     end
-    object cmbVerein: TComboBox
+    object lkcVerein: TComboBox
       Left = 8
       Top = 40
       Width = 401
@@ -32,7 +32,7 @@ object Form20: TForm20
       Style = csDropDownList
       Enabled = False
       TabOrder = 0
-      OnChange = cmbVereinChange
+      OnChange = lkcVereinChange
     end
     object edtMitgliedsnummer: TEdit
       Left = 8

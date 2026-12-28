@@ -46,12 +46,12 @@ begin
   try
     Form.SetAssociationSource(Source);
     AssertEquals('FOKO-Datei erstellen', Form.Caption);
-    AssertEquals(2, Form.cmbVerein.Items.Count);
-    AssertEquals('Verein Alpha', Form.cmbVerein.Items[0]);
-    AssertTrue(Form.cmbVerein.Enabled);
+    AssertEquals(2, Form.lkcVerein.Items.Count);
+    AssertEquals('Verein Alpha', Form.lkcVerein.Items[0]);
+    AssertTrue(Form.lkcVerein.Enabled);
     AssertFalse(Form.bbtFertig.Enabled);
     AssertTrue(Pos('noch nicht verfügbar', Form.lblStatus.Caption) > 0);
-    Form.cmbVerein.ItemIndex := 1;
+    Form.lkcVerein.ItemIndex := 1;
     Form.edtMitgliedsnummer.Text := '123';
     AssertFalse(Form.bbtFertig.Enabled);
   finally
@@ -74,13 +74,13 @@ begin
     Form.SetAssociationSource(Source);
     SourceObject.Fail := True;
     Form.SetAssociationSource(Source);
-    AssertEquals(0, Form.cmbVerein.Items.Count);
-    AssertFalse(Form.cmbVerein.Enabled);
+    AssertEquals(0, Form.lkcVerein.Items.Count);
+    AssertFalse(Form.lkcVerein.Enabled);
     AssertFalse(Form.bbtFertig.Enabled);
     AssertTrue(Pos('Testfehler', Form.lblStatus.Caption) > 0);
     Form.SetAssociationSource(nil);
-    AssertEquals(0, Form.cmbVerein.Items.Count);
-    AssertFalse(Form.cmbVerein.Enabled);
+    AssertEquals(0, Form.lkcVerein.Items.Count);
+    AssertFalse(Form.lkcVerein.Enabled);
     AssertFalse(Form.bbtFertig.Enabled);
   finally
     Form.Free;
