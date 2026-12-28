@@ -29,7 +29,7 @@ procedure ErzeugeGrafiktexte(const APerson: TGrafikPerson;
 
 implementation
 
-uses SysUtils, AHNVerwandtschaftsFormat;
+uses SysUtils, AHNVerwandtschaftsFormat, AHNVorfahrenUIStrings;
 
 procedure ErzeugeGrafiktexte(const APerson: TGrafikPerson;
   const AVerbindungen: TGrafikVerbindungen;
@@ -70,7 +70,7 @@ var
         if HatDaten(AVerbindungen[I].Standesamt) then
         begin
           Prefix := Verbindung + ' ';
-          if ANachfahren then Prefix := Verbindung + ' (S) ';
+          if ANachfahren then Prefix := Verbindung + ' ' + VorfahrenStandesamtPraefix;
           EreignisHinzufuegen(Prefix, AVerbindungen[I].Standesamt);
         end
         else if HatDaten(AVerbindungen[I].Kirche) then

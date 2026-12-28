@@ -20,7 +20,7 @@ procedure ZeichneNachfahrenGrafik(ACanvas: TCanvas; var AOriginal, AZiel: TChart
 implementation
 
 uses SysUtils, AHNVerwandtschaftsFormat, AHNVerwandtschaftsLinienDienst,
-  AHNVerwandtschaftsPersonZeichner;
+  AHNVerwandtschaftsPersonZeichner, AHNImportExportUIStrings;
 
 procedure ZeichneNachfahrenGrafik(ACanvas: TCanvas; var AOriginal, AZiel: TChartRows; var ATexte: TChartTexts; const APersonen: TChartPersons;
   AQuelle: TGrafikPersonenQuelle; const AOptionen: TNachfahrenZeichenOptionen;
@@ -40,7 +40,7 @@ begin
   end;
   AQuelle.Positioniere(AZiel[1][3]);
   GrafikGrossbuchstaben(AQuelle.Name, Name);
-  Titel := 'Nachfahren von ' + Name + ' ' + AQuelle.Vornamen;
+  Titel := IENachfahrenVon + ' ' + Name + ' ' + AQuelle.Vornamen;
   ACanvas.TextOut(Round(AOptionen.Skala * 30) - AOptionen.RasterMasse.ScrollX,
     Round(AOptionen.Skala * 5) - AOptionen.RasterMasse.ScrollY, Titel);
   AMaxX := 0;

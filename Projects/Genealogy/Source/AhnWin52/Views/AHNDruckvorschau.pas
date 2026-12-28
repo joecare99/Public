@@ -5,29 +5,45 @@ unit AHNDruckvorschau;
 
 interface
 
-uses Classes, Forms, Controls, StdCtrls, ExtCtrls, Spin, Dialogs,
-  ReportPdfContracts, AHW52ReportPrinter;
+uses Classes, Forms, Controls, StdCtrls, ExtCtrls, Spin, Dialogs, Buttons,
+  Graphics, ReportPdfContracts, AHW52ReportPrinter;
 
 type
   TDruckvorschauForm = class(TForm)
+    shpWert1: TShape;
+    panWert2: TPanel;
+    panVorschau: TPanel;
+    lblAnzeige: TLabel;
+    lblZoom: TLabel;
+    bvlWert1: TBevel;
+    bvlWert2: TBevel;
+    lblWert2: TLabel;
+    cmbWert1: TComboBox;
+    SpinEdit1: TSpinEdit;
+    btnWert1: TButton;
+    btnWert2: TButton;
+    btnWert3: TButton;
+    btnWert4: TButton;
+    sbtWert2: TSpeedButton;
+    sbtWert3: TSpeedButton;
+    sbtPDF: TSpeedButton;
+    sbtWert1: TSpeedButton;
+    imgVorschau: TImage;
+    procedure SpinEdit1Change(Sender: TObject);
+    procedure btnWert1Click(Sender: TObject);
+    procedure btnWert2Click(Sender: TObject);
+    procedure btnWert3Click(Sender: TObject);
+    procedure btnWert4Click(Sender: TObject);
+    procedure sbtWert2Click(Sender: TObject);
+    procedure sbtWert3Click(Sender: TObject);
+    procedure sbtPDFClick(Sender: TObject);
+    procedure sbtWert1Click(Sender: TObject);
   private
     FPages: IReportPageSource;
     FWriter: IReportPdfWriter;
     FPrinter: IAHW52ReportPrinter;
     FPage: Integer;
     FTitle: string;
-    FToolbar: TPanel;
-    FScroll: TScrollBox;
-    FImage: TImage;
-    FStatus: TLabel;
-    FPrevious, FNext, FPdf, FPrint, FClose: TButton;
-    FZoom: TSpinEdit;
-    procedure PreviousClick(Sender: TObject);
-    procedure NextClick(Sender: TObject);
-    procedure ZoomChanged(Sender: TObject);
-    procedure PdfClick(Sender: TObject);
-    procedure PrintClick(Sender: TObject);
-    procedure CloseClick(Sender: TObject);
     procedure UpdatePage;
   public
     constructor CreatePreview(AOwner: TComponent; const ATitle: string;
@@ -38,31 +54,22 @@ type
     procedure ExportPdf(const AFileName: string);
     function PrintReport: Boolean;
     property PageIndex: Integer read FPage;
-    property StatusLabel: TLabel read FStatus;
-    property PrintButton: TButton read FPrint;
-    property PdfButton: TButton read FPdf;
+    property StatusLabel: TLabel read lblWert2;
+    property PrintButton: TSpeedButton read sbtWert2;
+    property PdfButton: TSpeedButton read sbtPDF;
   end;
 
 implementation
 
-uses SysUtils, Graphics, Types;
+{$R *.lfm}
+
+uses SysUtils, Types;
 
 constructor TDruckvorschauForm.CreatePreview(AOwner: TComponent;
   const ATitle: string; const APages: IReportPageSource;
   const AWriter: IReportPdfWriter; const APrinter: IAHW52ReportPrinter);
-  function AddButton(const ACaption: string; ALeft, AWidth: Integer;
-    AClick: TNotifyEvent): TButton;
-  begin
-    Result := TButton.Create(Self);
-    Result.Parent := FToolbar;
-    Result.SetBounds(ALeft, 7, AWidth, 27);
-    Result.Caption := ACaption;
-    Result.OnClick := AClick;
-  end;
-var
-  ZoomLabel: TLabel;
 begin
-  inherited CreateNew(AOwner);
+  inherited Create(AOwner);
   if APages = nil then raise EArgumentNilException.Create('APages');
   if APages.GetPageCount <= 0 then
     raise EReportPdfError.Create('Der Bericht enthält keine Seiten.');
@@ -71,42 +78,9 @@ begin
   FPrinter := APrinter;
   FTitle := ATitle;
   Caption := 'Druckvorschau';
-  Position := poScreenCenter;
-  ClientWidth := 792;
-  ClientHeight := 545;
-  FToolbar := TPanel.Create(Self);
-  FToolbar.Parent := Self;
-  FToolbar.Align := alTop;
-  FToolbar.Height := 58;
-  FPrevious := AddButton('<', 8, 36, @PreviousClick);
-  FNext := AddButton('>', 48, 36, @NextClick);
-  FStatus := TLabel.Create(Self);
-  FStatus.Parent := FToolbar;
-  FStatus.SetBounds(95, 14, 105, 20);
-  FStatus.AutoSize := False;
-  ZoomLabel := TLabel.Create(Self);
-  ZoomLabel.Parent := FToolbar;
-  ZoomLabel.SetBounds(210, 14, 55, 20);
-  ZoomLabel.Caption := 'Zoom %';
-  FZoom := TSpinEdit.Create(Self);
-  FZoom.Parent := FToolbar;
-  FZoom.SetBounds(265, 7, 65, 27);
-  FZoom.MinValue := 25;
-  FZoom.MaxValue := 200;
-  FZoom.Value := 100;
-  FZoom.OnChange := @ZoomChanged;
-  FPrint := AddButton('Drucken', 340, 80, @PrintClick);
-  FPrint.Enabled := FPrinter <> nil;
-  FPdf := AddButton('PDF', 425, 65, @PdfClick);
-  FPdf.Enabled := FWriter <> nil;
-  FClose := AddButton('Fertig', 695, 80, @CloseClick);
-  FClose.Anchors := [akTop, akRight];
-  FScroll := TScrollBox.Create(Self);
-  FScroll.Parent := Self;
-  FScroll.Align := alClient;
-  FImage := TImage.Create(Self);
-  FImage.Parent := FScroll;
-  FImage.SetBounds(8, 8, 10, 10);
+  sbtWert2.Enabled := FPrinter <> nil;
+  sbtWert3.Enabled := FWriter <> nil;
+  sbtPDF.Enabled := FWriter <> nil;
   UpdatePage;
 end;
 
@@ -116,25 +90,28 @@ var
   Bitmap: TBitmap;
   W, H: Integer;
 begin
+  if FPages = nil then Exit;
   Definition := FPages.GetPageDefinition(FPage);
   ValidateReportPageDefinition(Definition);
-  W := Round(Definition.WidthPoints * (96.0 / 72.0) * FZoom.Value / 100);
-  H := Round(Definition.HeightPoints * (96.0 / 72.0) * FZoom.Value / 100);
+  W := Round(Definition.WidthPoints * (96.0 / 72.0) * SpinEdit1.Value / 100);
+  H := Round(Definition.HeightPoints * (96.0 / 72.0) * SpinEdit1.Value / 100);
   if (W < 1) or (H < 1) or (W > 4000) or (H > 4000) then
     raise EReportPdfError.Create('Die Vorschauseite ist zu groß.');
   Bitmap := TBitmap.Create;
   try
     Bitmap.SetSize(W, H);
     FPages.RenderPage(FPage, Bitmap.Canvas, Rect(0, 0, W, H));
-    FImage.Picture.Assign(Bitmap);
-    FImage.Width := W;
-    FImage.Height := H;
+    imgVorschau.Picture.Assign(Bitmap);
+    imgVorschau.Width := W;
+    imgVorschau.Height := H;
   finally
     Bitmap.Free;
   end;
-  FStatus.Caption := Format('Seite %d von %d', [FPage + 1, FPages.GetPageCount]);
-  FPrevious.Enabled := FPage > 0;
-  FNext.Enabled := FPage + 1 < FPages.GetPageCount;
+  lblWert2.Caption := Format('Seite %d von %d', [FPage + 1, FPages.GetPageCount]);
+  btnWert2.Enabled := FPage > 0;
+  btnWert3.Enabled := FPage + 1 < FPages.GetPageCount;
+  btnWert1.Enabled := FPage > 0;
+  btnWert4.Enabled := FPage + 1 < FPages.GetPageCount;
 end;
 
 procedure TDruckvorschauForm.SetPage(AIndex: Integer);
@@ -157,7 +134,7 @@ procedure TDruckvorschauForm.SetZoom(APercent: Integer);
 begin
   if (APercent < 25) or (APercent > 200) then
     raise ERangeError.Create('Ungültiger Zoom.');
-  FZoom.Value := APercent;
+  SpinEdit1.Value := APercent;
 end;
 
 procedure TDruckvorschauForm.ExportPdf(const AFileName: string);
@@ -177,22 +154,33 @@ begin
   Result := FPrinter.Print(FTitle, FPages);
 end;
 
-procedure TDruckvorschauForm.PreviousClick(Sender: TObject);
-begin
-  if FPage > 0 then SetPage(FPage - 1);
-end;
-
-procedure TDruckvorschauForm.NextClick(Sender: TObject);
-begin
-  if FPage + 1 < FPages.GetPageCount then SetPage(FPage + 1);
-end;
-
-procedure TDruckvorschauForm.ZoomChanged(Sender: TObject);
+procedure TDruckvorschauForm.SpinEdit1Change(Sender: TObject);
 begin
   UpdatePage;
 end;
 
-procedure TDruckvorschauForm.PdfClick(Sender: TObject);
+procedure TDruckvorschauForm.btnWert1Click(Sender: TObject);
+begin
+  if FPage > 0 then SetPage(0);
+end;
+
+procedure TDruckvorschauForm.btnWert2Click(Sender: TObject);
+begin
+  if FPage > 0 then SetPage(FPage - 1);
+end;
+
+procedure TDruckvorschauForm.btnWert3Click(Sender: TObject);
+begin
+  if FPage + 1 < FPages.GetPageCount then SetPage(FPage + 1);
+end;
+
+procedure TDruckvorschauForm.btnWert4Click(Sender: TObject);
+begin
+  if FPage + 1 < FPages.GetPageCount then
+    SetPage(FPages.GetPageCount - 1);
+end;
+
+procedure TDruckvorschauForm.sbtPDFClick(Sender: TObject);
 var
   Dialog: TSaveDialog;
 begin
@@ -212,7 +200,12 @@ begin
   end;
 end;
 
-procedure TDruckvorschauForm.PrintClick(Sender: TObject);
+procedure TDruckvorschauForm.sbtWert3Click(Sender: TObject);
+begin
+  sbtPDFClick(Sender);
+end;
+
+procedure TDruckvorschauForm.sbtWert2Click(Sender: TObject);
 begin
   try
     PrintReport;
@@ -221,7 +214,7 @@ begin
   end;
 end;
 
-procedure TDruckvorschauForm.CloseClick(Sender: TObject);
+procedure TDruckvorschauForm.sbtWert1Click(Sender: TObject);
 begin
   ModalResult := mrClose;
   Close;

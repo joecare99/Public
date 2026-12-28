@@ -45,7 +45,7 @@ type
 implementation
 
 uses
-  Unit16PreviewActions, Unit16ExportCompatibilityError;
+  Unit16PreviewActions, Unit16ExportCompatibilityError, AHNImportExportUIStrings;
 
 type
   TFakeSaveDialog = class(TSaveDialog)
@@ -171,7 +171,7 @@ begin
 
     ConfigureUnit16SaveDialog(saveDialog);
 
-    AssertEquals('Text-Dateien ( *.txt)|*.txt', saveDialog.Filter);
+    AssertEquals(IETextDateifilter, saveDialog.Filter);
 {$IFDEF FPC}
     AssertEquals('.txt', saveDialog.DefaultExt);
 {$ELSE}
@@ -334,7 +334,7 @@ begin
 
     AssertTrue(ExecuteUnit16SaveDialog(saveDialog, @RecordExportFile));
     AssertEquals('report.txt', FExportedFileName);
-    AssertEquals('Text-Dateien ( *.txt)|*.txt', saveDialog.Filter);
+    AssertEquals(IETextDateifilter, saveDialog.Filter);
   finally
     saveDialog.Free;
   end;

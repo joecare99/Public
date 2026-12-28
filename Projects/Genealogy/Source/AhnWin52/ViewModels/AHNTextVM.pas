@@ -15,20 +15,20 @@ type
 implementation
 
 uses
-  SysUtils;
+  SysUtils, AHNLebensdatenUIStrings;
 
 class function TTextViewModel.Titel(const AName, AVorname, AGebjahr,
   ATaufjahr, AStjahr, ABegjahr: AnsiString): AnsiString;
 begin
   Result := 'Text zu:  ' + AName + ' ' + AVorname;
   if Trim(AGebjahr) <> '' then
-    Result := Result + ' * ' + AGebjahr
+    Result := Result + LebensdatenGeburt + AGebjahr
   else if Trim(ATaufjahr) <> '' then
-    Result := Result + ' ~ ' + ATaufjahr
+    Result := Result + LebensdatenTaufe + ATaufjahr
   else if Trim(AStjahr) <> '' then
-    Result := Result + ' + ' + AStjahr
+    Result := Result + LebensdatenTod + AStjahr
   else if Trim(ABegjahr) <> '' then
-    Result := Result + ' # ' + ABegjahr;
+    Result := Result + LebensdatenBestattung + ABegjahr;
 end;
 
 end.

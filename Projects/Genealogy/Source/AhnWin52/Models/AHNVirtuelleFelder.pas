@@ -5,7 +5,7 @@ unit AHNVirtuelleFelder;
 
 interface
 
-uses Classes, SysUtils;
+uses Classes, SysUtils, AHNGedcomTags;
 
 procedure TrenneKommentar(const AKommentar: string; out AVirtuell,
   ASichtbar: string);
@@ -44,11 +44,11 @@ function IstKopf(const AZeile, ATag: string): Boolean;
 begin
   Result := SameText(Copy(AZeile, 1, Length('!GEDCOM ' + ATag + ':')),
     '!GEDCOM ' + ATag + ':');
-  if SameText(ATag, 'UID') or SameText(ATag, '_UID') then
+  if SameText(ATag, GedTagUID) or SameText(ATag, GedTagExtUID) then
     Result := Result or SameText(Copy(AZeile, 1, Length('!UID:')), '!UID:')
-  else if SameText(ATag, 'TITL') then
+  else if SameText(ATag, GedTagTITL) then
     Result := Result or SameText(Copy(AZeile, 1, Length('!Titel:')), '!Titel:')
-  else if SameText(ATag, 'CHAN') then
+  else if SameText(ATag, GedTagCHAN) then
     Result := Result or SameText(Copy(AZeile, 1, Length('!Letzte Aenderung:')),
       '!Letzte Aenderung:');
 end;
@@ -214,15 +214,15 @@ begin
   begin
     NaechsteZeile(Virtuell, P, Zeile, Roh);
     Wert := Trim(Copy(Zeile, Pos(':', Zeile) + 1, MaxInt));
-    if IstKopf(Zeile, 'TITL') and (Wert <> '') then
+    if IstKopf(Zeile, GedTagTITL) and (Wert <> '') then
     begin
       if Titel <> '' then Titel := Titel + '; ';
       Titel := Titel + Wert;
     end
     else if AMitUID and (UID = '') and
-      (IstKopf(Zeile, 'UID') or IstKopf(Zeile, '_UID')) then
+      (IstKopf(Zeile, GedTagUID) or IstKopf(Zeile, GedTagExtUID)) then
       UID := Wert
-    else if AMitAenderung and (Aenderung = '') and IstKopf(Zeile, 'CHAN') then
+    else if AMitAenderung and (Aenderung = '') and IstKopf(Zeile, GedTagCHAN) then
     begin
       Aenderung := Wert;
       if Aenderung = '' then Aenderung := ChanUnterwerte(Virtuell, P);
@@ -253,12 +253,16 @@ begin
   while P <= Length(Virtuell) do
   begin
     NaechsteZeile(Virtuell, P, Zeile, Roh);
-    if SameText(Copy(Zeile, 1, 12), '!GEDCOM UID:') or
-       SameText(Copy(Zeile, 1, 13), '!GEDCOM _UID:') then
+    if SameText(Copy(Zeile, 1, Length('!GEDCOM ' + GedTagUID + ':')),
+         '!GEDCOM ' + GedTagUID + ':') or
+       SameText(Copy(Zeile, 1, Length('!GEDCOM ' + GedTagExtUID + ':')),
+         '!GEDCOM ' + GedTagExtUID + ':') then
       Roh := '!UID:' + Copy(Roh, Pos(':', Zeile) + 1, MaxInt)
-    else if SameText(Copy(Zeile, 1, 13), '!GEDCOM TITL:') then
+    else if SameText(Copy(Zeile, 1, Length('!GEDCOM ' + GedTagTITL + ':')),
+      '!GEDCOM ' + GedTagTITL + ':') then
       Roh := '!Titel:' + Copy(Roh, Pos(':', Zeile) + 1, MaxInt)
-    else if SameText(Copy(Zeile, 1, 13), '!GEDCOM CHAN:') then
+    else if SameText(Copy(Zeile, 1, Length('!GEDCOM ' + GedTagCHAN + ':')),
+      '!GEDCOM ' + GedTagCHAN + ':') then
     begin
       Wert := Trim(Copy(Zeile, Pos(':', Zeile) + 1, MaxInt));
       if Wert = '' then Wert := ChanUnterwerte(Virtuell, P);
@@ -283,7 +287,7 @@ begin
   while P <= Length(Virtuell) do
   begin
     NaechsteZeile(Virtuell, P, Zeile, Roh);
-    if IstKopf(Zeile, 'UID') or IstKopf(Zeile, '_UID') then
+    if IstKopf(Zeile, GedTagUID) or IstKopf(Zeile, GedTagExtUID) then
     begin
       Result := Trim(Copy(Zeile, Pos(':', Zeile) + 1, MaxInt));
       if Result <> '' then Exit;
@@ -307,7 +311,7 @@ begin
   while P <= Length(Virtuell) do
   begin
     NaechsteZeile(Virtuell, P, Zeile, Roh);
-    if IstKopf(Zeile, 'CHAN') then
+    if IstKopf(Zeile, GedTagCHAN) then
     begin
       Result := Trim(Copy(Zeile, Pos(':', Zeile) + 1, MaxInt)) <> '';
       if not Result then Result := ChanUnterwerte(Virtuell, P) <> '';
@@ -354,7 +358,7 @@ begin
   while P <= Length(Virtuell) do
   begin
     NaechsteZeile(Virtuell, P, Zeile, Roh);
-    if IstKopf(Zeile, 'CHAN') then
+    if IstKopf(Zeile, GedTagCHAN) then
     begin
       InChan := True;
       if not Geschrieben then
@@ -430,7 +434,7 @@ begin
   while P <= Length(Virtuell) do
   begin
     NaechsteZeile(Virtuell, P, Zeile, Roh);
-    if IstKopf(Zeile, 'TITL') then
+    if IstKopf(Zeile, GedTagTITL) then
     begin
       Titel := Trim(Copy(Zeile, Pos(':', Zeile) + 1, MaxInt));
       if Result <> '' then Result := Result + '; ';
@@ -468,7 +472,7 @@ begin
     while P <= Length(Virtuell) do
     begin
       NaechsteZeile(Virtuell, P, Zeile, Roh);
-      if IstKopf(Zeile, 'TITL') then
+      if IstKopf(Zeile, GedTagTITL) then
       begin
         if NaechstenTitel(NeueTitel) then
           NeuVirtuell := NeuVirtuell + '!Titel: ' + NeueTitel +

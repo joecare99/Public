@@ -13,8 +13,8 @@ type
   TForm21 = class(TForm)
     dbgFoko: TDBGrid;
     lblStatus: TLabel;
-    sbtFertig: TBitBtn;
-    procedure sbtSchliessenClick(Sender: TObject);
+    sbtFertig: TSpeedButton;
+    procedure sbtFertigClick(Sender: TObject);
   private
     FDataSet: TBufDataset;
     FDataSource: TDataSource;
@@ -81,7 +81,7 @@ begin
   end;
 end;
 
-procedure TForm21.sbtSchliessenClick(Sender: TObject);
+procedure TForm21.sbtFertigClick(Sender: TObject);
 begin
   ModalResult := mrOK;
   Close;

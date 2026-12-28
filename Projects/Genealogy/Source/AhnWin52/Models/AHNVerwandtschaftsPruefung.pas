@@ -29,16 +29,16 @@ function FormatiereVerwandtschaftsperson(
 
 implementation
 
-uses SysUtils, AHNVerwandtschaftsFormat;
+uses SysUtils, AHNVerwandtschaftsFormat, AHNLebensdatenUIStrings;
 
 function FormatiereVerwandtschaftsperson(
   const APerson: TVerwandtschaftAnzeigePerson): AnsiString;
 begin
   Result := APerson.Name + ' ' + APerson.Vornamen;
   if Trim(APerson.Geburtsjahr) <> '' then
-    Result := Result + ' * ' + APerson.Geburtsjahr
+    Result := Result + LebensdatenGeburt + APerson.Geburtsjahr
   else if Trim(APerson.Taufjahr) <> '' then
-    Result := Result + ' ~ ' + APerson.Taufjahr;
+    Result := Result + LebensdatenTaufe + APerson.Taufjahr;
   Result := Result + ' [DS: ' + IntToStr(APerson.Nummer) + ']';
 end;
 

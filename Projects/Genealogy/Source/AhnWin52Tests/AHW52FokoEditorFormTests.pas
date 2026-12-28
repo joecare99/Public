@@ -10,6 +10,7 @@ uses fpcunit, testregistry;
 type
   TAHW52FokoEditorFormTests = class(TTestCase)
   published
+    procedure StreamsReferenceFinishButton;
     procedure DisplaysRowsReadOnly;
     procedure ReportsEmptyFokoFile;
     procedure RejectsWritableDataSet;
@@ -18,7 +19,7 @@ type
 implementation
 
 uses
-  Classes, SysUtils, DB, BufDataset, Forms,
+  Classes, SysUtils, DB, BufDataset, Forms, Buttons,
   AHNFokoBearbeiten, AHW52FokoEditorRepository;
 
 type
@@ -70,6 +71,20 @@ begin
     Result.Post;
   end;
   Result.ReadOnly := True;
+end;
+
+procedure TAHW52FokoEditorFormTests.StreamsReferenceFinishButton;
+var
+  Form: TForm21;
+begin
+  Application.Initialize;
+  Form := TForm21.Create(nil);
+  try
+    AssertTrue(Form.FindComponent('sbtFertig') is TSpeedButton);
+    AssertTrue(Assigned(Form.sbtFertig.OnClick));
+  finally
+    Form.Free;
+  end;
 end;
 
 procedure TAHW52FokoEditorFormTests.DisplaysRowsReadOnly;

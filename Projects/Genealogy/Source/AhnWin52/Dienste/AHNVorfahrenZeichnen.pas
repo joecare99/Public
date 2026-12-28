@@ -28,7 +28,7 @@ procedure ZeichneVorfahrenPersonen(ACanvas: TCanvas; var ARaster: TChartRows; va
 implementation
 
 uses AHNVerwandtschaftsFormat, AHNVerwandtschaftsPersonZeichner,
-  AHNVerwandtschaftsLinienDienst;
+  AHNVerwandtschaftsLinienDienst, AHNImportExportUIStrings;
 
 procedure ZeichneVorfahrenGrafik(ACanvas: TCanvas; var AOriginal, AZiel: TChartRows; var ATexte: TChartTexts; const APersonen: TChartPersons;
   AQuelle: TGrafikPersonenQuelle; const AOptionen: TVorfahrenZeichenOptionen;
@@ -42,7 +42,7 @@ var
     ACanvas.Pen.Color := 0;
     AQuelle.Positioniere(AOptionen.Proband);
     GrafikGrossbuchstaben(AQuelle.Name, Name);
-    Titel := 'Vorfahren von ' + Name + ' ' + AQuelle.Vornamen;
+    Titel := IEVorfahrenVon + ' ' + Name + ' ' + AQuelle.Vornamen;
     ACanvas.TextOut(Round(AOptionen.Personen.Skala * 30) -
       AOptionen.Personen.RasterMasse.ScrollX - 8,
       Round(AOptionen.Personen.Skala * 5) -
