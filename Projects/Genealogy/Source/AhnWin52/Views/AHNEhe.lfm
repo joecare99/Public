@@ -12,6 +12,10 @@ object EheFrame: TEheFrame
   Font.Name = 'Arial'
   Font.Style = [fsBold]
   ParentFont = False
+    object dscEhe: TDataSource
+      Left = 8
+      Top = 8
+    end
     object shpWert8: TShape
       Left = 55
       Height = 357
@@ -263,6 +267,7 @@ object EheFrame: TEheFrame
       Top = 329
       Width = 60
       DataField = 'Htag'
+      DataSource = dscEhe
       TextHint = 'TT'
       Hint = 'vo = vor; na = nach; ab = ab; ca/um = ungefähr; gs = geschätzt; er = errechnet'
       ShowHint = True
@@ -280,6 +285,7 @@ object EheFrame: TEheFrame
       Top = 329
       Width = 32
       DataField = 'Hmonat'
+      DataSource = dscEhe
       TextHint = 'MM'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
@@ -296,6 +302,7 @@ object EheFrame: TEheFrame
       Top = 329
       Width = 61
       DataField = 'Hjahr'
+      DataSource = dscEhe
       TextHint = 'JJJJ'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
@@ -313,6 +320,7 @@ object EheFrame: TEheFrame
       Top = 369
       Width = 679
       DataField = 'Trauz'
+      DataSource = dscEhe
       TextHint = 'Trauzeugen eingeben'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
@@ -329,6 +337,7 @@ object EheFrame: TEheFrame
       Top = 464
       Width = 60
       DataField = 'Satag'
+      DataSource = dscEhe
       TextHint = 'TT'
       Hint = 'vo = vor; na = nach; ab = ab; ca/um = ungefähr; gs = geschätzt; er = errechnet'
       ShowHint = True
@@ -346,6 +355,7 @@ object EheFrame: TEheFrame
       Top = 464
       Width = 32
       DataField = 'Samonat'
+      DataSource = dscEhe
       TextHint = 'MM'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
@@ -362,6 +372,7 @@ object EheFrame: TEheFrame
       Top = 464
       Width = 61
       DataField = 'Sajahr'
+      DataSource = dscEhe
       TextHint = 'JJJJ'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
@@ -379,6 +390,7 @@ object EheFrame: TEheFrame
       Top = 504
       Width = 679
       DataField = 'Satrauz'
+      DataSource = dscEhe
       TextHint = 'Trauzeugen eingeben'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
@@ -395,6 +407,7 @@ object EheFrame: TEheFrame
       Top = 57
       Width = 241
       DataField = 'Verbind'
+      DataSource = dscEhe
       TextHint = 'Verbindung eingeben oder auswählen'
       Font.CharSet = ANSI_CHARSET
       Font.Color = clWindowText
@@ -419,6 +432,7 @@ object EheFrame: TEheFrame
       Top = 596
       Width = 60
       DataField = 'Schtag'
+      DataSource = dscEhe
       TextHint = 'TT'
       Hint = 'vo = vor; na = nach; ab = ab; ca/um = ungefähr; gs = geschätzt; er = errechnet'
       ShowHint = True
@@ -436,6 +450,7 @@ object EheFrame: TEheFrame
       Top = 596
       Width = 32
       DataField = 'Schmonat'
+      DataSource = dscEhe
       TextHint = 'MM'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET
@@ -452,6 +467,7 @@ object EheFrame: TEheFrame
       Top = 596
       Width = 61
       DataField = 'Schjahr'
+      DataSource = dscEhe
       TextHint = 'JJJJ'
       CharCase = ecNormal
       Font.CharSet = ANSI_CHARSET

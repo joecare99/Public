@@ -537,6 +537,8 @@
       </Unit140>
       <Unit141>
         <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_MarriagePairDataModuleAdapterTests.pas"/>
+        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_PersonDraftTests.pas"/>
+        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_MenuModelTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit141>
       <Unit142>
@@ -587,6 +589,10 @@
         <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_SplashFormTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit153>
+      <Unit154>
+        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_VerwandtschaftsgrafikFormTests.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit154>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

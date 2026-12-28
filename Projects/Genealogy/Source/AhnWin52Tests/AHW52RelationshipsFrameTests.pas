@@ -104,8 +104,12 @@ begin
       'Ehen u.a.', mainForm.TabSheet4.Caption);
     AssertEquals('The relationships tab image index should remain unchanged.',
       3, mainForm.TabSheet4.ImageIndex);
-    AssertEquals('The frame should own the original 37 tab controls.',
-      37, mainForm.EheFrame.ComponentCount);
+    AssertEquals('The frame should own the original 38 tab controls.',
+      38, mainForm.EheFrame.ComponentCount);
+    AssertTrue('The frame should own the reference relationship DataSource.',
+      mainForm.EheFrame.FindComponent('dscEhe') is TDataSource);
+    AssertTrue('The DB fields should be bound to the frame DataSource.',
+      mainForm.EheFrame.dbeHtag.DataSource = mainForm.EheFrame.dscEhe);
     AssertEquals('The spouse grid should retain its original horizontal position.',
       55, mainForm.EheFrame.grdPartner.Left);
     AssertEquals('The spouse grid should retain its original width.',

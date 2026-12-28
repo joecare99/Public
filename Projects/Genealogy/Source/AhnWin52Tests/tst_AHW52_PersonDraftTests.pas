@@ -1,0 +1,858 @@
+unit tst_AHW52_PersonDraftTests;
+
+{$mode objfpc}{$H+}
+{$codepage utf8}
+
+interface
+
+uses
+  fpcunit, testregistry;
+
+type
+  TTestAHW52PersonDraft = class(TTestCase)
+  published
+    procedure TestDraftDefaultsAndMemoryPostCancel;
+    procedure TestDraftRejectsEmptyNameAndKeepsDraft;
+    procedure TestDraftRejectsInvalidRelationInputs;
+    procedure TestFreeDraftAndWriterCreateUnlinkedPerson;
+    procedure TestWriterCreatesFatherAndUpdatesCurrentPerson;
+    procedure TestWriterRejectsOccupiedParentSlot;
+    procedure TestWriterCreatesSiblingWithParents;
+    procedure TestWriterCreatesChildWithBothParents;
+    procedure TestWriterCreatesCanonicalMarriageRowsWithLowerOwner;
+    procedure TestWriterRollsBackPersonWhenMarriageInsertFails;
+    procedure TestAdapterRefusesDraftWithoutWritableTenant;
+    procedure TestAdapterDraftParallelCursorCancelAndCommit;
+  end;
+
+implementation
+
+uses
+  Classes, SysUtils, DB, BufDataset, SQLDB, SQLite3Conn, Forms,
+  GenealogyDataModuleAccess, AHNPersonenDaten, AHW52PersonDraft,
+  AHW52PersonDraftWriter, AHNDatenmodul, AHNDetails, DBCtrls,
+  DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
+  tst_AHW52_MarriagePairDataModuleAdapterTests;
+
+type
+  TCommitProbe = class
+  public
+    Calls: Integer;
+    LastData: TPersonenEntwurfDaten;
+    NextNumber: LongInt;
+    function Commit(const AEntwurf: IPersonenEntwurf;
+      const ADaten: TPersonenEntwurfDaten): LongInt;
+  end;
+
+function TCommitProbe.Commit(const AEntwurf: IPersonenEntwurf;
+  const ADaten: TPersonenEntwurfDaten): LongInt;
+begin
+  Inc(Calls);
+  LastData := ADaten;
+  Result := NextNumber;
+end;
+
+function CreateDraftSchema: TBufDataset;
+const
+  TextFields: array[0..5] of string =
+    ('Name', 'Vornamen', 'Religion', 'Beruf', 'Gebort', 'Lebensort');
+var
+  I: Integer;
+begin
+  Result := TBufDataset.Create(nil);
+  Result.FieldDefs.Add('Nummer', ftInteger);
+  Result.FieldDefs.Add('Vater', ftInteger);
+  Result.FieldDefs.Add('Mutter', ftInteger);
+  for I := Low(TextFields) to High(TextFields) do
+    Result.FieldDefs.Add(TextFields[I], ftString, 45);
+  Result.FieldDefs.Add('Geschlecht', ftString, 1);
+  Result.FieldDefs.Add('Lebt', ftString, 1);
+  Result.FieldDefs.Add('Kommentar', ftMemo);
+  Result.CreateDataset;
+  Result.Open;
+  Result.Append;
+  Result.Post;
+end;
+
+function NewDraftWithProbe(ASchema: TDataSet; ANumber: LongInt;
+  ABeziehung: TNeuePersonBeziehung; const AGender, AName: string;
+  AVater, AMutter, APartner: Integer; AProbe: TCommitProbe;
+  AVaterSurname: Boolean = True): TPersonenEntwurf;
+begin
+  Result := TPersonenEntwurf.Create(ASchema, ANumber, ABeziehung,
+    AGender, AName, AVater, AMutter, APartner, AVaterSurname,
+    @AProbe.Commit);
+end;
+
+function SqliteConnection: TSQLite3Connection;
+begin
+  Result := TSQLite3Connection.Create(nil);
+  Result.DatabaseName := ':memory:';
+  Result.OpenFlags := [sofReadWrite, sofCreate, sofMemory];
+  Result.Connected := True;
+end;
+
+procedure ExecSql(AConnection: TSQLConnection; const ASQL: string);
+var
+  Query: TSQLQuery;
+  Transaction: TSQLTransaction;
+begin
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Transaction.SQLConnection := AConnection;
+    Query.SQLConnection := AConnection;
+    Query.SQLTransaction := Transaction;
+    Transaction.StartTransaction;
+    Query.SQL.Text := ASQL;
+    Query.ExecSQL;
+    Transaction.Commit;
+  finally
+    Query.Free;
+    Transaction.Free;
+  end;
+end;
+
+procedure CreatePersonSchema(AConnection: TSQLConnection);
+begin
+  ExecSql(AConnection,
+    'create table persons (' +
+    'Nummer integer primary key, Vater integer, Mutter integer, ' +
+    'Name varchar(45), Vornamen varchar(45), Geschlecht varchar(1), ' +
+    'Religion varchar(2), Beruf varchar(70), Gebtag varchar(2), ' +
+    'Gebmonat varchar(2), Gebjahr varchar(4), Gebort varchar(40), ' +
+    'Tauftag varchar(2), Taufmonat varchar(2), Taufjahr varchar(4), ' +
+    'Taufort varchar(40), Taufpat varchar(120), Lebensort varchar(80), ' +
+    'Sttag varchar(2), Stmonat varchar(2), Stjahr varchar(4), ' +
+    'Stort varchar(40), Todesurs varchar(40), Begtag varchar(2), ' +
+    'Begmonat varchar(2), Begjahr varchar(4), Begort varchar(40), ' +
+    'Quelleg varchar(150), Quellet varchar(150), Quelles varchar(150), ' +
+    'Quelleb varchar(150), Quelle varchar(150), Lebt varchar(1), ' +
+    'Namex varchar(60), IDNR varchar(10), Kistat varchar(2), ' +
+    'Hausname varchar(70), Rufname varchar(40), Kommentar text)');
+end;
+
+procedure CreateMarriageSchema(AConnection: TSQLConnection);
+begin
+  ExecSql(AConnection,
+    'create table marriages (' +
+    'Numr integer primary key autoincrement, ' +
+    'Nummer integer not null, Epnum integer not null, ' +
+    'Htag varchar(2), Hmonat varchar(2), Hjahr varchar(4), ' +
+    'Hort varchar(40), Trauz varchar(120), ' +
+    'Satag varchar(2), Samonat varchar(2), Sajahr varchar(4), ' +
+    'Saort varchar(40), Satrauz varchar(120), Verbind varchar(20), ' +
+    'Schtag varchar(2), Schmonat varchar(2), Schjahr varchar(4), ' +
+    'Schort varchar(40), Hqu varchar(150), Saqu varchar(150), ' +
+    'Schqu varchar(150), Indj varchar(4), Indm varchar(2))');
+end;
+
+procedure InsertPerson(AConnection: TSQLConnection; ANumber: Integer;
+  const AName, AGiven, AGender: string; AVater: Integer = 0;
+  AMutter: Integer = 0);
+begin
+  ExecSql(AConnection, Format(
+    'insert into persons (Nummer, Vater, Mutter, Name, Vornamen, Geschlecht, Lebt) ' +
+    'values (%d, %d, %d, %s, %s, %s, ''n'')',
+    [ANumber, AVater, AMutter, QuotedStr(AName), QuotedStr(AGiven),
+     QuotedStr(AGender)]));
+end;
+
+function ScalarInt(AConnection: TSQLConnection; const ASQL: string): Integer;
+var
+  Query: TSQLQuery;
+  Transaction: TSQLTransaction;
+begin
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Transaction.SQLConnection := AConnection;
+    Query.SQLConnection := AConnection;
+    Query.SQLTransaction := Transaction;
+    Transaction.StartTransaction;
+    Query.SQL.Text := ASQL;
+    Query.Open;
+    if Query.IsEmpty then Result := -1 else Result := Query.Fields[0].AsInteger;
+    Query.Close;
+    Transaction.Commit;
+  finally
+    Query.Free;
+    Transaction.Free;
+  end;
+end;
+
+function ScalarText(AConnection: TSQLConnection; const ASQL: string): string;
+var
+  Query: TSQLQuery;
+  Transaction: TSQLTransaction;
+begin
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Transaction.SQLConnection := AConnection;
+    Query.SQLConnection := AConnection;
+    Query.SQLTransaction := Transaction;
+    Transaction.StartTransaction;
+    Query.SQL.Text := ASQL;
+    Query.Open;
+    if Query.IsEmpty then Result := '' else Result := Query.Fields[0].AsString;
+    Query.Close;
+    Transaction.Commit;
+  finally
+    Query.Free;
+    Transaction.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestDraftDefaultsAndMemoryPostCancel;
+var
+  Schema: TBufDataset;
+  Probe: TCommitProbe;
+  Draft: TPersonenEntwurf;
+  Data: TPersonenEntwurfDaten;
+  Number: LongInt;
+begin
+  Schema := CreateDraftSchema;
+  Probe := TCommitProbe.Create;
+  try
+    Probe.NextNumber := 99;
+
+    Draft := NewDraftWithProbe(Schema, 42, npbVater, 'W', 'Müller', 0, 0, 0,
+      Probe);
+    try
+      AssertEquals('m', Draft.Dataset.FieldByName('Geschlecht').AsString);
+      AssertEquals('Müller', Draft.Dataset.FieldByName('Name').AsString);
+      AssertEquals(0, Draft.Dataset.FieldByName('Vater').AsInteger);
+      AssertTrue(Draft.DataSource.DataSet = Draft.Dataset);
+    finally
+      Draft.Free;
+      Draft := nil;
+    end;
+
+    Draft := NewDraftWithProbe(Schema, 42, npbVater, 'W', 'Müller', 0, 0, 0,
+      Probe, False);
+    try
+      AssertEquals('', Draft.Dataset.FieldByName('Name').AsString);
+    finally
+      Draft.Free;
+      Draft := nil;
+    end;
+
+    Draft := NewDraftWithProbe(Schema, 42, npbMutter, 'M', 'Müller', 0, 0, 0,
+      Probe);
+    try
+      AssertEquals('w', Draft.Dataset.FieldByName('Geschlecht').AsString);
+      AssertEquals('(Müller)', Draft.Dataset.FieldByName('Name').AsString);
+    finally
+      Draft.Free;
+      Draft := nil;
+    end;
+
+    Draft := NewDraftWithProbe(Schema, 42, npbPartnerFrau, 'M', 'Müller',
+      0, 0, 0, Probe);
+    try
+      AssertEquals('w', Draft.Dataset.FieldByName('Geschlecht').AsString);
+      AssertEquals('(Müller)', Draft.Dataset.FieldByName('Name').AsString);
+    finally
+      Draft.Free;
+      Draft := nil;
+    end;
+
+    Draft := NewDraftWithProbe(Schema, 42, npbKind, 'W', 'Müller', 10, 11, 77,
+      Probe);
+    try
+      AssertEquals(77, Draft.Dataset.FieldByName('Vater').AsInteger);
+      AssertEquals(42, Draft.Dataset.FieldByName('Mutter').AsInteger);
+      AssertEquals('Müller', Draft.Dataset.FieldByName('Name').AsString);
+    finally
+      Draft.Free;
+      Draft := nil;
+    end;
+
+    Draft := NewDraftWithProbe(Schema, 42, npbGeschwister, 'W', 'Müller',
+      10, 11, 0, Probe);
+    try
+      AssertEquals(10, Draft.Dataset.FieldByName('Vater').AsInteger);
+      AssertEquals(11, Draft.Dataset.FieldByName('Mutter').AsInteger);
+      AssertEquals('Müller', Draft.Dataset.FieldByName('Name').AsString);
+    finally
+      Draft.Free;
+      Draft := nil;
+    end;
+
+    Draft := NewDraftWithProbe(Schema, 42, npbVater, 'W', 'Müller', 0, 0, 0,
+      Probe);
+    try
+      Draft.Dataset.Edit;
+      Draft.Dataset.FieldByName('Name').AsString := 'PostOnly';
+      Draft.Dataset.Post;
+      AssertEquals(0, Probe.Calls);
+      AssertEquals('PostOnly', Draft.Dataset.FieldByName('Name').AsString);
+      Draft.Dataset.Edit;
+      Draft.Dataset.FieldByName('Name').AsString := 'CancelOnly';
+      Draft.Dataset.Cancel;
+      AssertEquals('PostOnly', Draft.Dataset.FieldByName('Name').AsString);
+      Draft.Dataset.Edit;
+      Draft.Dataset.FieldByName('Name').AsString := 'Müller';
+      Draft.Dataset.FieldByName('Vornamen').AsString := 'Hans';
+      Draft.Dataset.Post;
+      Number := Draft.Bestaetigen;
+      AssertEquals(99, Number);
+      AssertEquals(1, Probe.Calls);
+      Data := Probe.LastData;
+      AssertEquals('Müller', Data.Name);
+      AssertEquals('Hans', Data.Vornamen);
+      AssertEquals('m', Data.Geschlecht);
+      AssertFalse('Draft must be inactive after commit.', Draft.Aktiv);
+      AssertEquals(0, Draft.Dataset.RecordCount);
+    finally
+      Draft.Free;
+      Draft := nil;
+    end;
+  finally
+    Probe.Free;
+    Schema.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestDraftRejectsEmptyNameAndKeepsDraft;
+var
+  Schema: TBufDataset;
+  Probe: TCommitProbe;
+  Draft: TPersonenEntwurf;
+  Rejected: Boolean;
+begin
+  Schema := CreateDraftSchema;
+  Probe := TCommitProbe.Create;
+  try
+    Probe.NextNumber := 7;
+    Draft := NewDraftWithProbe(Schema, 42, npbVater, 'W', '', 0, 0, 0,
+      Probe, False);
+    try
+      Draft.Dataset.Edit;
+      Draft.Dataset.FieldByName('Name').AsString := '';
+      Draft.Dataset.FieldByName('Vornamen').AsString := '';
+      Draft.Dataset.Post;
+      Rejected := False;
+      try
+        Draft.Bestaetigen;
+      except
+        on E: EDataModuleWriteRequestInvalid do Rejected := True;
+      end;
+      AssertTrue('Empty name and given name must be rejected.', Rejected);
+      AssertEquals(0, Probe.Calls);
+      AssertTrue('Failed commit must keep draft active.', Draft.Aktiv);
+      AssertEquals(1, Draft.Dataset.RecordCount);
+    finally
+      Draft.Free;
+      Draft := nil;
+    end;
+  finally
+    Probe.Free;
+    Schema.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestDraftRejectsInvalidRelationInputs;
+var
+  Schema: TBufDataset;
+  Probe: TCommitProbe;
+  Rejected: Boolean;
+begin
+  Schema := CreateDraftSchema;
+  Probe := TCommitProbe.Create;
+  try
+    Rejected := False;
+    try
+      TPersonenEntwurf.Create(Schema, 42, npbGeschwister, 'W', 'Müller',
+        0, 0, 0, True, @Probe.Commit);
+    except
+      on E: EDataModuleWriteRequestInvalid do Rejected := True;
+    end;
+    AssertTrue('Sibling without a parent must be rejected.', Rejected);
+
+    Rejected := False;
+    try
+      TPersonenEntwurf.Create(Schema, 42, npbKind, '', 'Müller',
+        0, 0, 0, True, @Probe.Commit);
+    except
+      on E: EDataModuleWriteRequestInvalid do Rejected := True;
+    end;
+    AssertTrue('Child with unknown reference gender must be rejected.', Rejected);
+
+    Rejected := False;
+    try
+      TPersonenEntwurf.Create(Schema, 0, npbVater, 'W', 'Müller',
+        0, 0, 0, True, @Probe.Commit);
+    except
+      on E: EDataModuleWriteRequestInvalid do Rejected := True;
+    end;
+    AssertTrue('Draft without current person must be rejected.', Rejected);
+  finally
+    Probe.Free;
+    Schema.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestFreeDraftAndWriterCreateUnlinkedPerson;
+var
+  Schema: TBufDataset;
+  Probe: TCommitProbe;
+  Draft: TPersonenEntwurf;
+  Connection: TSQLite3Connection;
+  Data: TPersonenEntwurfDaten;
+  NewNumber: LongInt;
+begin
+  Schema := CreateDraftSchema;
+  Probe := TCommitProbe.Create;
+  Connection := SqliteConnection;
+  try
+    Probe.NextNumber := 12;
+    Draft := NewDraftWithProbe(Schema, 0, npbAllgemein, '', '', 0, 0, 0,
+      Probe);
+    try
+      AssertTrue('A free draft must be active.', Draft.Aktiv);
+      AssertEquals('', Draft.Dataset.FieldByName('Name').AsString);
+      AssertEquals('', Draft.Dataset.FieldByName('Geschlecht').AsString);
+      AssertEquals(0, Draft.Dataset.FieldByName('Vater').AsInteger);
+      AssertEquals(0, Draft.Dataset.FieldByName('Mutter').AsInteger);
+      Draft.Dataset.Edit;
+      Draft.Dataset.FieldByName('Name').AsString := 'Frei';
+      Draft.Dataset.FieldByName('Vornamen').AsString := 'Neu';
+      Draft.Dataset.Post;
+      AssertEquals(12, Draft.Bestaetigen);
+      AssertEquals('Frei', Probe.LastData.Name);
+    finally
+      Draft.Free;
+    end;
+
+    CreatePersonSchema(Connection);
+    CreateMarriageSchema(Connection);
+    InsertPerson(Connection, 10, 'Mueller', 'Anna', 'W');
+    Data := Default(TPersonenEntwurfDaten);
+    Data.Name := 'Frei';
+    Data.Vornamen := 'Neu';
+    Data.Geschlecht := 'w';
+    NewNumber := CommitPersonDraft(Connection, 'persons', '', '', 0,
+      npbAllgemein, '', 0, 0, 0, Data);
+    AssertEquals(11, NewNumber);
+    AssertEquals('Frei', ScalarText(Connection,
+      'select Name from persons where Nummer = 11'));
+    AssertEquals(0, ScalarInt(Connection,
+      'select Vater from persons where Nummer = 11'));
+    AssertEquals(0, ScalarInt(Connection,
+      'select Mutter from persons where Nummer = 11'));
+    AssertEquals(0, ScalarInt(Connection,
+      'select Vater from persons where Nummer = 10'));
+  finally
+    Connection.Free;
+    Probe.Free;
+    Schema.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestWriterCreatesFatherAndUpdatesCurrentPerson;
+var
+  Connection: TSQLite3Connection;
+  Data: TPersonenEntwurfDaten;
+  NewNumber: LongInt;
+begin
+  Connection := SqliteConnection;
+  try
+    CreatePersonSchema(Connection);
+    CreateMarriageSchema(Connection);
+    InsertPerson(Connection, 10, 'Müller', 'Anna', 'W');
+    Data := Default(TPersonenEntwurfDaten);
+    Data.Name := 'Müller';
+    Data.Vornamen := 'Hans';
+    Data.Geschlecht := 'm';
+    Data.Beruf := 'Lehrer';
+    Data.Gebjahr := '1900';
+    Data.Kommentar := 'Synthetisch';
+    NewNumber := CommitPersonDraft(Connection, 'persons', '', '', 10,
+      npbVater, 'W', 0, 0, 0, Data);
+    AssertEquals(11, NewNumber);
+    AssertEquals(11, ScalarInt(Connection,
+      'select Vater from persons where Nummer = 10'));
+    AssertEquals('Müller', ScalarText(Connection,
+      'select Name from persons where Nummer = 11'));
+    AssertEquals('Hans', ScalarText(Connection,
+      'select Vornamen from persons where Nummer = 11'));
+    AssertEquals('m', ScalarText(Connection,
+      'select Geschlecht from persons where Nummer = 11'));
+    AssertEquals('Lehrer', ScalarText(Connection,
+      'select Beruf from persons where Nummer = 11'));
+    AssertEquals('1900', ScalarText(Connection,
+      'select Gebjahr from persons where Nummer = 11'));
+    AssertEquals('Synthetisch', ScalarText(Connection,
+      'select Kommentar from persons where Nummer = 11'));
+    AssertEquals(0, ScalarInt(Connection,
+      'select count(*) from marriages'));
+  finally
+    Connection.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestWriterRejectsOccupiedParentSlot;
+var
+  Connection: TSQLite3Connection;
+  Data: TPersonenEntwurfDaten;
+  Rejected: Boolean;
+begin
+  Connection := SqliteConnection;
+  try
+    CreatePersonSchema(Connection);
+    CreateMarriageSchema(Connection);
+    InsertPerson(Connection, 10, 'Müller', 'Anna', 'W', 5, 0);
+    Data := Default(TPersonenEntwurfDaten);
+    Data.Name := 'Müller';
+    Data.Vornamen := 'Hans';
+    Data.Geschlecht := 'm';
+    Rejected := False;
+    try
+      CommitPersonDraft(Connection, 'persons', '', '', 10, npbVater,
+        'W', 5, 0, 0, Data);
+    except
+      on E: EPersonDraftConflict do Rejected := True;
+    end;
+    AssertTrue('Occupied parent slot must be rejected.', Rejected);
+    AssertEquals(1, ScalarInt(Connection,
+      'select count(*) from persons'));
+    AssertEquals(5, ScalarInt(Connection,
+      'select Vater from persons where Nummer = 10'));
+  finally
+    Connection.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestWriterCreatesSiblingWithParents;
+var
+  Connection: TSQLite3Connection;
+  Data: TPersonenEntwurfDaten;
+  NewNumber: LongInt;
+begin
+  Connection := SqliteConnection;
+  try
+    CreatePersonSchema(Connection);
+    CreateMarriageSchema(Connection);
+    InsertPerson(Connection, 10, 'Müller', 'Anna', 'W', 5, 6);
+    Data := Default(TPersonenEntwurfDaten);
+    Data.Name := 'Müller';
+    Data.Vornamen := 'Lena';
+    Data.Geschlecht := 'w';
+    Data.Vater := 99;
+    Data.Mutter := 98;
+    NewNumber := CommitPersonDraft(Connection, 'persons', '', '', 10,
+      npbGeschwister, 'W', 5, 6, 0, Data);
+    AssertEquals(11, NewNumber);
+    AssertEquals(5, ScalarInt(Connection,
+      'select Vater from persons where Nummer = 11'));
+    AssertEquals(6, ScalarInt(Connection,
+      'select Mutter from persons where Nummer = 11'));
+  finally
+    Connection.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestWriterCreatesChildWithBothParents;
+var
+  Connection: TSQLite3Connection;
+  Data: TPersonenEntwurfDaten;
+  NewNumber: LongInt;
+begin
+  Connection := SqliteConnection;
+  try
+    CreatePersonSchema(Connection);
+    CreateMarriageSchema(Connection);
+    InsertPerson(Connection, 10, 'Müller', 'Anna', 'W');
+    InsertPerson(Connection, 20, 'Schmidt', 'Paul', 'M');
+    Data := Default(TPersonenEntwurfDaten);
+    Data.Name := 'Müller';
+    Data.Vornamen := 'Kind';
+    Data.Geschlecht := 'w';
+    NewNumber := CommitPersonDraft(Connection, 'persons', '', '', 10,
+      npbKind, 'W', 0, 0, 20, Data);
+    AssertEquals(21, NewNumber);
+    AssertEquals(20, ScalarInt(Connection,
+      'select Vater from persons where Nummer = 21'));
+    AssertEquals(10, ScalarInt(Connection,
+      'select Mutter from persons where Nummer = 21'));
+  finally
+    Connection.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestWriterCreatesCanonicalMarriageRowsWithLowerOwner;
+var
+  Connection: TSQLite3Connection;
+  Data: TPersonenEntwurfDaten;
+  NewNumber: LongInt;
+begin
+  Connection := SqliteConnection;
+  try
+    CreatePersonSchema(Connection);
+    CreateMarriageSchema(Connection);
+    InsertPerson(Connection, 10, 'Müller', 'Anna', 'W');
+    ExecSql(Connection, 'create table reservations (Num integer)');
+    ExecSql(Connection, 'insert into reservations (Num) values (5)');
+    Data := Default(TPersonenEntwurfDaten);
+    Data.Name := '(Müller)';
+    Data.Vornamen := 'Paul';
+    Data.Geschlecht := 'm';
+    NewNumber := CommitPersonDraft(Connection, 'persons', 'marriages',
+      'reservations', 10, npbPartnerMann, 'W', 0, 0, 0, Data);
+    AssertEquals(5, NewNumber);
+    AssertEquals(0, ScalarInt(Connection,
+      'select count(*) from reservations'));
+    AssertEquals(2, ScalarInt(Connection,
+      'select count(*) from marriages'));
+    AssertEquals(1, ScalarInt(Connection,
+      'select count(*) from marriages where Nummer = 5 and Epnum = 10'));
+    AssertEquals(1, ScalarInt(Connection,
+      'select count(*) from marriages where Nummer = 10 and Epnum = 5'));
+    AssertEquals('Eheschliessung', ScalarText(Connection,
+      'select Verbind from marriages where Nummer = 5 and Epnum = 10'));
+  finally
+    Connection.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestWriterRollsBackPersonWhenMarriageInsertFails;
+var
+  Connection: TSQLite3Connection;
+  Data: TPersonenEntwurfDaten;
+  Rejected: Boolean;
+begin
+  Connection := SqliteConnection;
+  try
+    CreatePersonSchema(Connection);
+    CreateMarriageSchema(Connection);
+    InsertPerson(Connection, 10, 'Müller', 'Anna', 'W');
+    ExecSql(Connection,
+      'create trigger fail_marriage before insert on marriages ' +
+      'begin select raise(fail, ''synthetic failure''); end');
+    Data := Default(TPersonenEntwurfDaten);
+    Data.Name := '(Müller)';
+    Data.Vornamen := 'Paul';
+    Data.Geschlecht := 'm';
+    Rejected := False;
+    try
+      CommitPersonDraft(Connection, 'persons', 'marriages', '', 10,
+        npbPartnerMann, 'W', 0, 0, 0, Data);
+    except
+      on E: Exception do Rejected := True;
+    end;
+    AssertTrue('Marriage failure must abort the draft commit.', Rejected);
+    AssertEquals(1, ScalarInt(Connection,
+      'select count(*) from persons'));
+    AssertEquals(0, ScalarInt(Connection,
+      'select count(*) from marriages'));
+  finally
+    Connection.Free;
+  end;
+end;
+
+procedure WriteSyntheticDraftPersonTable(const FileName: string);
+const
+  FieldCount = 6;
+  FieldNames: array[0..FieldCount - 1] of string =
+    ('Nummer', 'Vater', 'Mutter', 'Name', 'Vornamen', 'Geschlecht');
+  FieldTypes: array[0..FieldCount - 1] of Byte =
+    ($04, $04, $04, $01, $01, $01);
+  FieldWidths: array[0..FieldCount - 1] of Byte = (4, 4, 4, 45, 45, 1);
+var
+  Template, IndexTemplate: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Built: TDBParadoxBuiltFiles;
+  Stream: TFileStream;
+  I, RecordSize, TableNameOffset, FieldNamesOffset: SizeInt;
+begin
+  RecordSize := 0;
+  for I := 0 to FieldCount - 1 do
+    Inc(RecordSize, FieldWidths[I]);
+  SetLength(Template, $800);
+  FillChar(Template[0], Length(Template), 0);
+  Template[0] := Byte(RecordSize);
+  Template[1] := Byte(RecordSize shr 8);
+  Template[3] := 8;
+  Template[5] := 2;
+  Template[$21] := FieldCount;
+  Template[$23] := 1;
+  Template[$39] := $0C;
+  TableNameOffset := $78 + FieldCount * 2 + 4 + FieldCount * 4;
+  Move('SyntheticPerson'#0, Template[TableNameOffset],
+    Length('SyntheticPerson') + 1);
+  FieldNamesOffset := TableNameOffset + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Template[$78 + I * 2] := FieldTypes[I];
+    Template[$79 + I * 2] := FieldWidths[I];
+    Move(FieldNames[I][1], Template[FieldNamesOffset],
+      Length(FieldNames[I]));
+    Inc(FieldNamesOffset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(FieldNamesOffset, FieldCount * SizeOf(Word));
+  Move('intl850', Template[FieldNamesOffset], Length('intl850'));
+
+  SetLength(IndexTemplate, $800);
+  FillChar(IndexTemplate[0], Length(IndexTemplate), 0);
+  IndexTemplate[0] := 10;
+  IndexTemplate[3] := 8;
+  IndexTemplate[4] := 1;
+  IndexTemplate[5] := 2;
+  IndexTemplate[$21] := 1;
+  IndexTemplate[$58] := $04;
+  IndexTemplate[$59] := 4;
+
+  SetLength(Fields, FieldCount);
+  for I := 0 to FieldCount - 1 do
+  begin
+    Fields[I].Name := FieldNames[I];
+    Fields[I].TypeCode := FieldTypes[I];
+    Fields[I].Length := FieldWidths[I];
+  end;
+  SetLength(Rows, 2);
+  SetLength(Rows[0], FieldCount);
+  Rows[0][0] := '10';
+  Rows[0][1] := '0';
+  Rows[0][2] := '0';
+  Rows[0][3] := 'Mueller';
+  Rows[0][4] := 'Anna';
+  Rows[0][5] := 'W';
+  SetLength(Rows[1], FieldCount);
+  Rows[1][0] := '20';
+  Rows[1][1] := '0';
+  Rows[1][2] := '0';
+  Rows[1][3] := 'Schmidt';
+  Rows[1][4] := 'Paul';
+  Rows[1][5] := 'M';
+  Built := BuildDBParadoxTableFiles(Template, IndexTemplate, Fields, 0, Rows);
+
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Built.DatabaseFile[0], Length(Built.DatabaseFile));
+  finally
+    Stream.Free;
+  end;
+  Stream := TFileStream.Create(ChangeFileExt(FileName, '.PX'), fmCreate);
+  try
+    Stream.WriteBuffer(Built.PrimaryIndexFile[0],
+      Length(Built.PrimaryIndexFile));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestAdapterDraftParallelCursorCancelAndCommit;
+var
+  Root: string;
+  Module: TDataModule2;
+  Adapter: IGenealogyDataModule;
+  Selection: TDataSource;
+  Draft: IPersonenEntwurf;
+  Rejected: Boolean;
+  NewNumber: LongInt;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52DraftTenant-' + IntToStr(GetTickCount64);
+  if not ForceDirectories(Root) then
+    raise Exception.Create('Could not create synthetic draft tenant.');
+  Module := nil;
+  Adapter := nil;
+  Draft := nil;
+  try
+    WriteSyntheticDraftPersonTable(
+      IncludeTrailingPathDelimiter(Root) + 'AWD.DB');
+    CreateSyntheticMarriageFamily(Root, '10', '20');
+    Module := TDataModule2.PrepareConfiguredTenantWithSelection(nil, Root);
+    Selection := Module.OpenConfiguredPersonSelection;
+    Adapter := CreateGenealogyDataModuleAdapter(Module);
+    AssertEquals(10, Selection.DataSet.FieldByName('Nummer').AsInteger);
+
+    Draft := Adapter.BeginnePersonenEntwurf(10, npbVater, 'W', 0, 0);
+    AssertTrue('Draft must be active.', Draft.Aktiv);
+    AssertEquals('Mueller',
+      Draft.DataSource.DataSet.FieldByName('Name').AsString);
+    AssertEquals('m',
+      Draft.DataSource.DataSet.FieldByName('Geschlecht').AsString);
+
+    Rejected := False;
+    try
+      Adapter.BeginnePersonenEntwurf(10, npbMutter, 'W', 0, 0);
+    except
+      on E: EDataModuleWriteState do Rejected := True;
+    end;
+    AssertTrue('A second parallel draft must be rejected.', Rejected);
+
+    Selection.DataSet.Locate('Nummer', 20, []);
+    AssertFalse('A person cursor change must cancel the draft.',
+      Draft.Aktiv);
+    AssertEquals(0, Draft.DataSource.DataSet.RecordCount);
+
+    Draft := nil;
+    Draft := Adapter.BeginnePersonenEntwurf(20, npbVater, 'M', 0, 0);
+    Draft.DataSource.DataSet.Edit;
+    Draft.DataSource.DataSet.FieldByName('Name').AsString := 'Schmidt';
+    Draft.DataSource.DataSet.FieldByName('Vornamen').AsString := 'Neu';
+    Draft.DataSource.DataSet.Post;
+    NewNumber := Draft.Bestaetigen;
+    AssertEquals(21, NewNumber);
+    AssertFalse(Draft.Aktiv);
+    AssertEquals(21, Selection.DataSet.FieldByName('Vater').AsInteger);
+    Draft := nil;
+
+    Draft := Adapter.BeginnePersonenEntwurf(0, npbAllgemein, '', 0, 0);
+    Draft.DataSource.DataSet.Edit;
+    Draft.DataSource.DataSet.FieldByName('Name').AsString := 'Frei';
+    Draft.DataSource.DataSet.FieldByName('Vornamen').AsString := 'Neu';
+    Draft.DataSource.DataSet.FieldByName('Geschlecht').AsString := 'w';
+    Draft.DataSource.DataSet.Post;
+    NewNumber := Draft.Bestaetigen;
+    AssertEquals(22, NewNumber);
+    AssertEquals('The new free person becomes selected.', 22,
+      Selection.DataSet.FieldByName('Nummer').AsInteger);
+    Draft := nil;
+  finally
+    Draft := nil;
+    Adapter := nil;
+    if Module <> nil then Module.Free;
+    DeleteFile(IncludeTrailingPathDelimiter(Root) + 'AWD.DB');
+    DeleteFile(IncludeTrailingPathDelimiter(Root) + 'AWD.PX');
+    DeleteFile(IncludeTrailingPathDelimiter(Root) + 'MRG.DB');
+    DeleteFile(IncludeTrailingPathDelimiter(Root) + 'MRG.PX');
+    DeleteFile(IncludeTrailingPathDelimiter(Root) + 'AWD.DB.dbparadox.lock');
+    DeleteFile(IncludeTrailingPathDelimiter(Root) + 'MRG.DB.dbparadox.lock');
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestAdapterRefusesDraftWithoutWritableTenant;
+var
+  DataModule: TDataModule2;
+  Adapter: IGenealogyDataModule;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  DataModule := TDataModule2.Create(nil);
+  try
+    Adapter := CreateGenealogyDataModuleAdapter(DataModule);
+    Rejected := False;
+    try
+      Adapter.BeginnePersonenEntwurf(1, npbVater, 'M', 0, 0);
+    except
+      on E: EDataModuleWriteUnavailable do Rejected := True;
+    end;
+    AssertTrue('A non-writable/unconfigured tenant must refuse drafts.',
+      Rejected);
+    Adapter := nil;
+  finally
+    DataModule.Free;
+  end;
+end;
+
+initialization
+  RegisterTest(TTestAHW52PersonDraft);
+
+end.

@@ -12,6 +12,10 @@ type
   EMarriageWrite = class(EDataModuleWriteUnavailable);
   EMarriageConflict = class(EMarriageWrite);
 
+{ Speichert die Beziehungsdetails fuer das Personenpaar. Der Datensatz mit
+  der kleineren Personennummer ist immer der Hauptsatz; der Ruecksatz wird
+  fuer Legacy-/Kompatibilitaetszwecke mitgeschrieben. Beide Datensaetze
+  werden in derselben Transaktion aktualisiert oder angelegt. }
 procedure SaveMarriageDetails(AConnection: TSQLConnection;
   const ATableName: string; ARecordNumber, APersonNumber,
   APartnerNumber: LongInt; const AExpected, ADetails: TMarriageDetails);
@@ -68,6 +72,17 @@ begin
       raise EMarriageWrite.Create('Die Zeichenkodierung ist nicht verfügbar.');
 end;
 
+function RowMatchesDetails(AQuery: TSQLQuery;
+  const AExpected: TDetailValues): Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  for I := Low(DetailNames) to High(DetailNames) do
+    if FieldText(AQuery.FieldByName(DetailNames[I])) <> AExpected[I] then
+      Exit(False);
+end;
+
 procedure SaveMarriageDetails(AConnection: TSQLConnection;
   const ATableName: string; ARecordNumber, APersonNumber,
   APartnerNumber: LongInt; const AExpected, ADetails: TMarriageDetails);
@@ -76,10 +91,12 @@ var
   Query, UpdateQuery: TSQLQuery;
   Expected, Values: TDetailValues;
   I, ForwardCount, ReverseCount, ReverseNumber: Integer;
+  MainOwner, MirrorOwner, MainNumber, MirrorNumber, SelectedRowNumber: Integer;
+  SelectedIsMain, SelectedIsMirror, MainExists, MirrorExists: Boolean;
   TableName, Columns, Parameters, Assignments, OriginalFailure: string;
 begin
-  if (AConnection = nil) or (ARecordNumber <= 0) or (APersonNumber <= 0) or
-    (APartnerNumber <= 0) or (APersonNumber = APartnerNumber) then
+  if (AConnection = nil) or (APersonNumber <= 0) or (APartnerNumber <= 0) or
+    (APersonNumber = APartnerNumber) then
     raise EMarriageWrite.Create('Die Beziehung ist ungültig.');
   TableName := ATableName;
   if TableName = '' then
@@ -94,6 +111,19 @@ begin
       ((Values[I] <> '') and
        (FindInvalidUTF8Codepoint(PChar(Values[I]), Length(Values[I])) <> -1)) then
       raise EMarriageWrite.Create('Die Beziehung enthält ungültige Zeichen.');
+
+  { Der Datensatz mit der kleineren 1. Personennummer ist immer der
+    Hauptsatz. Der Ruecksatz bleibt als Spiegel fuer Legacy-Zugriffe erhalten. }
+  if APersonNumber < APartnerNumber then
+  begin
+    MainOwner := APersonNumber;
+    MirrorOwner := APartnerNumber;
+  end
+  else
+  begin
+    MainOwner := APartnerNumber;
+    MirrorOwner := APersonNumber;
+  end;
 
   Transaction := TSQLTransaction.Create(nil);
   Query := TSQLQuery.Create(nil);
@@ -112,31 +142,67 @@ begin
       Query.Open;
       ForwardCount := 0;
       ReverseCount := 0;
-      ReverseNumber := 0;
+      MainNumber := 0;
+      MirrorNumber := 0;
+      SelectedRowNumber := 0;
+      SelectedIsMain := False;
+      SelectedIsMirror := False;
       while not Query.EOF do
       begin
-        if (Query.FieldByName('Nummer').AsInteger = APersonNumber) and
-          (Query.FieldByName('Epnum').AsInteger = APartnerNumber) then
+        if (Query.FieldByName('Nummer').AsInteger = MainOwner) and
+          (Query.FieldByName('Epnum').AsInteger = MirrorOwner) then
         begin
           Inc(ForwardCount);
-          if Query.FieldByName('Numr').AsInteger <> ARecordNumber then
-            raise EMarriageConflict.Create('Die Beziehung wurde geändert.');
-          for I := Low(DetailNames) to High(DetailNames) do
-            if FieldText(Query.FieldByName(DetailNames[I])) <> Expected[I] then
-              raise EMarriageConflict.Create('Die Beziehung wurde zwischenzeitlich geändert.');
+          if ForwardCount = 1 then
+            MainNumber := Query.FieldByName('Numr').AsInteger;
         end
-        else if (Query.FieldByName('Nummer').AsInteger = APartnerNumber) and
-          (Query.FieldByName('Epnum').AsInteger = APersonNumber) then
+        else if (Query.FieldByName('Nummer').AsInteger = MirrorOwner) and
+          (Query.FieldByName('Epnum').AsInteger = MainOwner) then
         begin
           Inc(ReverseCount);
-          ReverseNumber := Query.FieldByName('Numr').AsInteger;
+          if ReverseCount = 1 then
+            MirrorNumber := Query.FieldByName('Numr').AsInteger;
+        end;
+        if (ARecordNumber > 0) and
+          (Query.FieldByName('Numr').AsInteger = ARecordNumber) then
+        begin
+          SelectedRowNumber := Query.FieldByName('Numr').AsInteger;
+          SelectedIsMain :=
+            (Query.FieldByName('Nummer').AsInteger = MainOwner) and
+            (Query.FieldByName('Epnum').AsInteger = MirrorOwner);
+          SelectedIsMirror :=
+            (Query.FieldByName('Nummer').AsInteger = MirrorOwner) and
+            (Query.FieldByName('Epnum').AsInteger = MainOwner);
+          if not RowMatchesDetails(Query, Expected) then
+            raise EMarriageConflict.Create(
+              'Die Beziehung wurde zwischenzeitlich geändert.');
         end;
         Query.Next;
       end;
       Query.Close;
-      if (ForwardCount <> 1) or (ReverseCount > 1) or
-        ((ReverseCount = 1) and (ReverseNumber <= 0)) then
+
+      if (ForwardCount > 1) or (ReverseCount > 1) then
+        raise EMarriageConflict.Create(
+          'Die Beziehung ist mehrfach vorhanden und kann nicht eindeutig gespiegelt werden.');
+      if (ForwardCount = 1) and (MainNumber <= 0) then
         raise EMarriageConflict.Create('Die Beziehung ist nicht eindeutig.');
+      if (ReverseCount = 1) and (MirrorNumber <= 0) then
+        raise EMarriageConflict.Create('Die Gegenbeziehung ist nicht eindeutig.');
+
+      MainExists := ForwardCount = 1;
+      MirrorExists := ReverseCount = 1;
+
+      if ARecordNumber > 0 then
+      begin
+        if (SelectedRowNumber <= 0) or
+          (not SelectedIsMain and not SelectedIsMirror) then
+          raise EMarriageConflict.Create('Die Beziehung wurde geändert.');
+      end
+      else
+      begin
+        if MainExists or MirrorExists then
+          raise EMarriageConflict.Create('Die Verbindung besteht bereits.');
+      end;
 
       Columns := 'Nummer, Epnum';
       Parameters := ':owner, :partner';
@@ -148,33 +214,63 @@ begin
         if Assignments <> '' then Assignments := Assignments + ', ';
         Assignments := Assignments + DetailNames[I] + ' = :' + DetailNames[I];
       end;
-      UpdateQuery.SQL.Text := 'UPDATE ' + TableName + ' SET ' + Assignments +
-        ' WHERE Numr = :recordnumber';
-      for I := Low(DetailNames) to High(DetailNames) do
-        UpdateQuery.ParamByName(DetailNames[I]).AsUnicodeString :=
-          UTF8Decode(Values[I]);
-      UpdateQuery.ParamByName('recordnumber').AsInteger := ARecordNumber;
-      UpdateQuery.ExecSQL;
-      if UpdateQuery.RowsAffected <> 1 then
-        raise EMarriageConflict.Create('Die Beziehung konnte nicht eindeutig gespeichert werden.');
-      if ReverseCount = 1 then
+
+      if MainExists then
       begin
-        UpdateQuery.ParamByName('recordnumber').AsInteger := ReverseNumber;
+        UpdateQuery.SQL.Text := 'UPDATE ' + TableName + ' SET ' + Assignments +
+          ' WHERE Numr = :recordnumber';
+        for I := Low(DetailNames) to High(DetailNames) do
+          UpdateQuery.ParamByName(DetailNames[I]).AsUnicodeString :=
+            UTF8Decode(Values[I]);
+        UpdateQuery.ParamByName('recordnumber').AsInteger := MainNumber;
         UpdateQuery.ExecSQL;
         if UpdateQuery.RowsAffected <> 1 then
-          raise EMarriageConflict.Create('Die Gegenbeziehung konnte nicht eindeutig gespeichert werden.');
+          raise EMarriageConflict.Create(
+            'Die Beziehung konnte nicht eindeutig gespeichert werden.');
       end
       else
       begin
         UpdateQuery.SQL.Text := 'INSERT INTO ' + TableName + ' (' + Columns +
           ') VALUES (' + Parameters + ')';
-        UpdateQuery.ParamByName('owner').AsInteger := APartnerNumber;
-        UpdateQuery.ParamByName('partner').AsInteger := APersonNumber;
+        UpdateQuery.ParamByName('owner').AsInteger := MainOwner;
+        UpdateQuery.ParamByName('partner').AsInteger := MirrorOwner;
         for I := Low(DetailNames) to High(DetailNames) do
           UpdateQuery.ParamByName(DetailNames[I]).AsUnicodeString :=
             UTF8Decode(Values[I]);
         UpdateQuery.ExecSQL;
+        if UpdateQuery.RowsAffected <> 1 then
+          raise EMarriageConflict.Create(
+            'Der Hauptsatz der Beziehung konnte nicht angelegt werden.');
       end;
+
+      if MirrorExists then
+      begin
+        UpdateQuery.SQL.Text := 'UPDATE ' + TableName + ' SET ' + Assignments +
+          ' WHERE Numr = :recordnumber';
+        for I := Low(DetailNames) to High(DetailNames) do
+          UpdateQuery.ParamByName(DetailNames[I]).AsUnicodeString :=
+            UTF8Decode(Values[I]);
+        UpdateQuery.ParamByName('recordnumber').AsInteger := MirrorNumber;
+        UpdateQuery.ExecSQL;
+        if UpdateQuery.RowsAffected <> 1 then
+          raise EMarriageConflict.Create(
+            'Die Gegenbeziehung konnte nicht eindeutig gespeichert werden.');
+      end
+      else
+      begin
+        UpdateQuery.SQL.Text := 'INSERT INTO ' + TableName + ' (' + Columns +
+          ') VALUES (' + Parameters + ')';
+        UpdateQuery.ParamByName('owner').AsInteger := MirrorOwner;
+        UpdateQuery.ParamByName('partner').AsInteger := MainOwner;
+        for I := Low(DetailNames) to High(DetailNames) do
+          UpdateQuery.ParamByName(DetailNames[I]).AsUnicodeString :=
+            UTF8Decode(Values[I]);
+        UpdateQuery.ExecSQL;
+        if UpdateQuery.RowsAffected <> 1 then
+          raise EMarriageConflict.Create(
+            'Der Ruecksatz der Beziehung konnte nicht angelegt werden.');
+      end;
+
       Transaction.Commit;
     except
       on E: Exception do

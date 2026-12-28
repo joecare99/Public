@@ -51,6 +51,7 @@ object GeschwisterFrame: TGeschwisterFrame
       TitleFont.Color = clBlack
       TitleFont.Height = -21
       TitleFont.Name = 'Arial'
+      PopupMenu = pmnGeschwister
       OnDblClick = GeschwisterDoppelklick
       ColWidths = (
         72
@@ -59,5 +60,18 @@ object GeschwisterFrame: TGeschwisterFrame
         85
         44
       )
+    end
+    object pmnGeschwister: TPopupMenu
+      OnPopup = pmnGeschwisterPopup
+      Left = 616
+      Top = 79
+      object mniBruderHinzufuegen: TMenuItem
+        Caption = 'Bruder hinzufügen'
+        OnClick = BruderHinzufuegenClick
+      end
+      object mniSchwesterHinzufuegen: TMenuItem
+        Caption = 'Schwester hinzufügen'
+        OnClick = SchwesterHinzufuegenClick
+      end
     end
 end

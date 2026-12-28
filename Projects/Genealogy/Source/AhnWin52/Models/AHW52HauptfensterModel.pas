@@ -1,0 +1,220 @@
+unit AHW52HauptfensterModel;
+
+{$mode objfpc}{$H+}
+{$codepage utf8}
+
+interface
+
+uses
+  SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
+  AHNWinModel;
+
+type
+  TAHW52GrafikArt = (gaVorfahrenHorizontal, gaVorfahrenVertikal,
+    gaNachfahrenHorizontal, gaNachfahrenVertikal, gaFaecher);
+
+  TAHW52GrafikPruefung = record
+    Moeglich: Boolean;
+    Hinweis: string;
+  end;
+
+  { Modell des Hauptfensters: liest den Menuekontext ueber das
+    Datenmodul-Interface und fuehrt die Datenoperationen aus. Die View
+    spricht ausschliesslich mit dem ViewModel, nie mit diesem Modell. }
+  TAHW52HauptfensterModel = class
+  private
+    FData: IGenealogyDataModule;
+  public
+    procedure SetDataModule(const AData: IGenealogyDataModule);
+    function ReadContext: TAHW52MenuContext;
+    procedure BuildActions(const AContext: TAHW52MenuContext;
+      AActions: TFamilienAktionenModel);
+    function BeginneEntwurf(ABezugspersonNummer: Integer;
+      ABeziehung: TNeuePersonBeziehung;
+      const ABezugspersonGeschlecht: string;
+      AVaterNummer, AMutterNummer: Integer): IPersonenEntwurf;
+    procedure SelectPerson(ANumber: LongInt);
+    procedure TrenneBeziehung(ABezug, AZiel: LongInt;
+      AArt: TFamilienMenueArt);
+    procedure VerbindeBeziehung(ABezug, AZiel: LongInt;
+      AArt: TFamilienVerknuepfung);
+    procedure EntferneBiologischeEltern(ANummer: LongInt);
+    procedure LoeschePerson(ANummer: LongInt);
+    class function PruefeGrafikKontext(const AContext: TAHW52MenuContext;
+      AModus: TAHW52GrafikArt): TAHW52GrafikPruefung; static;
+    function PruefeGrafik(AModus: TAHW52GrafikArt): TAHW52GrafikPruefung;
+  end;
+
+implementation
+
+procedure TAHW52HauptfensterModel.SetDataModule(
+  const AData: IGenealogyDataModule);
+begin
+  FData := AData;
+end;
+
+function TAHW52HauptfensterModel.ReadContext: TAHW52MenuContext;
+begin
+  Result := Default(TAHW52MenuContext);
+  if FData = nil then Exit;
+  Result := FData.ReadMenuContext;
+end;
+
+function RelationCaption(const ARelation: TAHW52MenuRelation): string;
+begin
+  Result := Trim(ARelation.Name + ' ' + ARelation.Vornamen);
+  if Result = '' then
+    Result := 'unbekannt';
+end;
+
+procedure TAHW52HauptfensterModel.BuildActions(
+  const AContext: TAHW52MenuContext; AActions: TFamilienAktionenModel);
+var
+  I: Integer;
+  Relation: TAHW52MenuRelation;
+  Caption: string;
+begin
+  if AActions = nil then Exit;
+  AActions.Leeren;
+  if not AContext.PersonAktiv or (AContext.PersonNummer <= 0) then Exit;
+
+  if AContext.VaterNummer > 0 then
+  begin
+    Caption := Trim(AContext.VaterName);
+    if Caption = '' then Caption := 'unbekannt';
+    AActions.Paar(AContext.PersonNummer, AContext.VaterNummer, fmVater,
+      'V', Caption, True);
+  end;
+  if AContext.MutterNummer > 0 then
+  begin
+    Caption := Trim(AContext.MutterName);
+    if Caption = '' then Caption := 'unbekannt';
+    AActions.Paar(AContext.PersonNummer, AContext.MutterNummer, fmMutter,
+      'M', Caption, True);
+  end;
+  for I := 0 to High(AContext.Relationen) do
+  begin
+    Relation := AContext.Relationen[I];
+    if Relation.ZielNummer <= 0 then Continue;
+    Caption := RelationCaption(Relation);
+    case Relation.Art of
+      fmPartner:
+        AActions.Paar(AContext.PersonNummer, Relation.ZielNummer, fmPartner,
+          'P', Caption, Relation.Verbunden);
+      fmKindBiologisch:
+        AActions.Paar(AContext.PersonNummer, Relation.ZielNummer,
+          fmKindBiologisch, 'K', Caption, True);
+    end;
+  end;
+end;
+
+function TAHW52HauptfensterModel.BeginneEntwurf(
+  ABezugspersonNummer: Integer; ABeziehung: TNeuePersonBeziehung;
+  const ABezugspersonGeschlecht: string;
+  AVaterNummer, AMutterNummer: Integer): IPersonenEntwurf;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.BeginnePersonenEntwurf(ABezugspersonNummer, ABeziehung,
+    ABezugspersonGeschlecht, AVaterNummer, AMutterNummer);
+end;
+
+procedure TAHW52HauptfensterModel.SelectPerson(ANumber: LongInt);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.SelectPersonNumber(ANumber);
+end;
+
+procedure TAHW52HauptfensterModel.TrenneBeziehung(ABezug, AZiel: LongInt;
+  AArt: TFamilienMenueArt);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.TrenneFamilienbeziehung(ABezug, AZiel, AArt);
+end;
+
+procedure TAHW52HauptfensterModel.VerbindeBeziehung(ABezug, AZiel: LongInt;
+  AArt: TFamilienVerknuepfung);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.VerbindeFamilienperson(ABezug, AZiel, AArt);
+end;
+
+procedure TAHW52HauptfensterModel.EntferneBiologischeEltern(ANummer: LongInt);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant ge��ffnet.');
+  FData.EntferneBiologischeEltern(ANummer);
+end;
+
+procedure TAHW52HauptfensterModel.LoeschePerson(ANummer: LongInt);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.LoeschePerson(ANummer);
+end;
+
+class function TAHW52HauptfensterModel.PruefeGrafikKontext(
+  const AContext: TAHW52MenuContext;
+  AModus: TAHW52GrafikArt): TAHW52GrafikPruefung;
+var
+  I: Integer;
+  HasChild: Boolean;
+begin
+  Result := Default(TAHW52GrafikPruefung);
+  if not AContext.MandantOffen or not AContext.PersonAktiv or
+     (AContext.PersonNummer <= 0) then
+  begin
+    Result.Hinweis := 'Keine Daten verfügbar.';
+    Exit;
+  end;
+  case AModus of
+    gaVorfahrenHorizontal, gaVorfahrenVertikal:
+      if (AContext.VaterNummer <= 0) and
+         (AContext.MutterNummer <= 0) then
+      begin
+        Result.Hinweis := 'Keine Vorfahren gefunden.';
+        Exit;
+      end;
+    gaNachfahrenHorizontal, gaNachfahrenVertikal:
+      begin
+        HasChild := False;
+        for I := 0 to High(AContext.Relationen) do
+          if (AContext.Relationen[I].Art = fmKindBiologisch) and
+             (AContext.Relationen[I].ZielNummer > 0) then
+          begin
+            HasChild := True;
+            Break;
+          end;
+        if not HasChild then
+        begin
+          Result.Hinweis := 'Keine Nachfahren gefunden.';
+          Exit;
+        end;
+      end;
+    gaFaecher: ;
+  end;
+  Result.Moeglich := True;
+end;
+
+function TAHW52HauptfensterModel.PruefeGrafik(
+  AModus: TAHW52GrafikArt): TAHW52GrafikPruefung;
+begin
+  if FData = nil then
+  begin
+    Result := Default(TAHW52GrafikPruefung);
+    Result.Hinweis := 'Keine Daten verfügbar.';
+    Exit;
+  end;
+  Result := PruefeGrafikKontext(FData.ReadMenuContext, AModus);
+end;
+
+end.

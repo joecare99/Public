@@ -330,6 +330,8 @@ end;
 
 function TAHW52ConfiguredRelationshipsRepository.SelectRelationship(
   ARecordNumber: LongInt): Boolean;
+var
+  OwnerNumber, PartnerNumber, MainOwner, MirrorOwner: LongInt;
 begin
   if (FPartnershipTable = nil) or not FPartnershipTable.Active or
     (ARecordNumber <= 0) then Exit(False);
@@ -338,7 +340,54 @@ begin
   try
     FPartnershipTable.Close;
     FPartnershipTable.Open;
-    Result := FPartnershipTable.Locate('Numr', ARecordNumber, []);
+    if not FPartnershipTable.Locate('Numr', ARecordNumber, []) then
+    begin
+      FPartnershipTable.Close;
+      if FPartnershipBuffer <> nil then FPartnershipBuffer.Close;
+      Exit(False);
+    end;
+    OwnerNumber := FPartnershipTable.FieldByName('Nummer').AsInteger;
+    PartnerNumber := FPartnershipTable.FieldByName('Epnum').AsInteger;
+    if (OwnerNumber > 0) and (PartnerNumber > 0) and
+      (OwnerNumber <> PartnerNumber) then
+    begin
+      if OwnerNumber < PartnerNumber then
+      begin
+        MainOwner := OwnerNumber;
+        MirrorOwner := PartnerNumber;
+      end
+      else
+      begin
+        MainOwner := PartnerNumber;
+        MirrorOwner := OwnerNumber;
+      end;
+      { Die Ehe-DataSource arbeitet immer auf dem Hauptsatz mit der
+        kleineren 1. Personennummer. Der Ruecksatz bleibt in der Tabelle. }
+      if (MainOwner <> OwnerNumber) or (MirrorOwner <> PartnerNumber) then
+      begin
+        FPartnershipTable.First;
+        Result := False;
+        while not FPartnershipTable.EOF do
+        begin
+          if (FPartnershipTable.FieldByName('Nummer').AsInteger = MainOwner) and
+             (FPartnershipTable.FieldByName('Epnum').AsInteger = MirrorOwner) then
+          begin
+            Result := True;
+            Break;
+          end;
+          FPartnershipTable.Next;
+        end;
+        if not Result then
+        begin
+          FPartnershipTable.First;
+          Result := FPartnershipTable.Locate('Numr', ARecordNumber, []);
+        end;
+      end
+      else
+        Result := True;
+    end
+    else
+      Result := True;
     if Result then
       LoadBuffer
     else

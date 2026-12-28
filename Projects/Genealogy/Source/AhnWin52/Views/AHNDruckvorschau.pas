@@ -63,7 +63,7 @@ implementation
 
 {$R *.lfm}
 
-uses SysUtils, Types;
+uses SysUtils, Types, AHNProgrammUIStrings;
 
 constructor TDruckvorschauForm.CreatePreview(AOwner: TComponent;
   const ATitle: string; const APages: IReportPageSource;
@@ -143,7 +143,7 @@ var
 begin
   Metadata := Default(TReportPdfMetadata);
   Metadata.Title := FTitle;
-  Metadata.Creator := 'AhnenWin 5.2';
+  Metadata.Creator := ProgrammName;
   ExportReportToPdf(Metadata, FPages, FWriter, AFileName);
 end;
 

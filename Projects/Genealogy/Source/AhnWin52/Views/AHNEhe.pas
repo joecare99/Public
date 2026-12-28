@@ -52,6 +52,7 @@ type
     procedure DiscardPendingChanges;
     property ReadOnlyMode: Boolean read GetReadOnlyMode;
   published
+    dscEhe: TDataSource;
     shpWert8: TShape;
     shpWert6: TShape;
     shpWert7: TShape;
@@ -219,18 +220,22 @@ end;
 procedure TEheFrame.SetPartnershipDataSource(
   ASource: TDataSource);
 begin
-  dbeHtag.DataSource := ASource;
-  dbeHmonat.DataSource := ASource;
-  dbeHjahr.DataSource := ASource;
-  dbeTrauz.DataSource := ASource;
-  dbeSatag.DataSource := ASource;
-  dbeSamonat.DataSource := ASource;
-  dbeSajahr.DataSource := ASource;
-  dbeSatrauz.DataSource := ASource;
-  dbcVerbind.DataSource := ASource;
-  dbeSchtag.DataSource := ASource;
-  dbeSchmonat.DataSource := ASource;
-  dbeSchjahr.DataSource := ASource;
+  if ASource = nil then
+    dscEhe.DataSet := nil
+  else
+    dscEhe.DataSet := ASource.DataSet;
+  dbeHtag.DataSource := dscEhe;
+  dbeHmonat.DataSource := dscEhe;
+  dbeHjahr.DataSource := dscEhe;
+  dbeTrauz.DataSource := dscEhe;
+  dbeSatag.DataSource := dscEhe;
+  dbeSamonat.DataSource := dscEhe;
+  dbeSajahr.DataSource := dscEhe;
+  dbeSatrauz.DataSource := dscEhe;
+  dbcVerbind.DataSource := dscEhe;
+  dbeSchtag.DataSource := dscEhe;
+  dbeSchmonat.DataSource := dscEhe;
+  dbeSchjahr.DataSource := dscEhe;
 end;
 
 procedure TEheFrame.UpdateDetailCombos;

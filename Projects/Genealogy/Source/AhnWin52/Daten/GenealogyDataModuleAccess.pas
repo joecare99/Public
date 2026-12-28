@@ -5,7 +5,8 @@ unit GenealogyDataModuleAccess;
 interface
 
 uses
-  Classes, DB, SysUtils, AHW52PictureGalleryContracts;
+  Classes, DB, SysUtils, AHW52PictureGalleryContracts,
+  AHNFamilienVerknuepfungVertrag;
 
 type
   EDataModuleInterfaceUnavailable = class(Exception);
@@ -15,6 +16,51 @@ type
   EDataModuleWriteUnavailable = class(Exception);
   EDataModuleWriteState = class(EDataModuleWriteUnavailable);
   EDataModuleWriteRequestInvalid = class(Exception);
+
+  { Geschwister ersetzt die frueheren Einzelarten Bruder/Schwester. }
+  TNeuePersonBeziehung = (
+    npbVater,
+    npbMutter,
+    npbPartnerMann,
+    npbPartnerFrau,
+    npbKind,
+    npbGeschwister,
+    npbPartner,
+    npbAllgemein);
+
+  TAHW52MenuRelation = record
+    ZielNummer: LongInt;
+    Name, Vornamen: string;
+    Art: TFamilienMenueArt;
+    Verbunden: Boolean;
+  end;
+  TAHW52MenuRelations = array of TAHW52MenuRelation;
+
+  TAHW52MenuContext = record
+    MandantOffen, Schreibbar, PersonAktiv: Boolean;
+    PersonNummer, VaterNummer, MutterNummer: LongInt;
+    Name, Vornamen, Geschlecht, VaterName, MutterName: string;
+    Relationen: TAHW52MenuRelations;
+  end;
+
+  { Besitzgebundener Vertrag fuer einen Personenentwurf. Post/Cancel der
+    DataSource wirken nur auf das Memory-DataSet; erst Bestaetigen schreibt
+    atomar in die Personentabelle und die Beziehungstabellen. Verwerfen
+    verwirft den Entwurf ohne Datenbankaenderung. Der Datenmodul-Adapter
+    besitzt den aktiven Entwurf und verhindert parallele Entwuerfe. }
+  IPersonenEntwurf = interface(IInterface)
+    ['{C7A2E3D0-6D4B-4F0A-9C6E-2B7D8F1A5E34}']
+    function GetDataSource: TDataSource;
+    function GetAktiv: Boolean;
+    function GetBeziehung: TNeuePersonBeziehung;
+    function GetBezugspersonNummer: LongInt;
+    function Bestaetigen: LongInt;
+    procedure Verwerfen;
+    property DataSource: TDataSource read GetDataSource;
+    property Aktiv: Boolean read GetAktiv;
+    property Beziehung: TNeuePersonBeziehung read GetBeziehung;
+    property BezugspersonNummer: LongInt read GetBezugspersonNummer;
+  end;
 
   TMarriageDetails = record
     Htag: string;
@@ -67,9 +113,25 @@ type
       APersonNumber: LongInt): TAHW52PictureImages;
     function ReadConfiguredPersonEditPictures(
       APersonNumber: LongInt): TAHW52EditPictureImages;
-    { Owns both reciprocal appends and their transaction; refuses ambient work. }
-    procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
-      const Details: TMarriageDetails);
+    { Legt zur aktuellen Person einen unverknuepften Personenentwurf an und
+      liefert den besitzgebundenen Entwurfsvertrag. Schreibgeschuetzte
+      Mandanten, eine fehlende/abweichende Personenauswahl und parallele
+      aktive Entwuerfe werden abgelehnt. Ein Personenwechsel verwirft den
+      aktiven Entwurf. }
+    function BeginnePersonenEntwurf(ABezugspersonNummer: Integer;
+      ABeziehung: TNeuePersonBeziehung; const ABezugspersonGeschlecht: string;
+      AVaterNummer, AMutterNummer: Integer): IPersonenEntwurf;
+    { Menue-/Navigationsmodell: liest den aktuellen Personenkontext und
+      fuehrt die Datenoperationen aus, die das Hauptfenster ueber sein
+      ViewModel anfordert. }
+    function ReadMenuContext: TAHW52MenuContext;
+    procedure SelectPersonNumber(ANumber: LongInt);
+    procedure TrenneFamilienbeziehung(ABezug, AZiel: LongInt;
+      AArt: TFamilienMenueArt);
+    procedure VerbindeFamilienperson(ABezug, AZiel: LongInt;
+      AArt: TFamilienVerknuepfung);
+    procedure EntferneBiologischeEltern(ANummer: LongInt);
+    procedure LoeschePerson(ANummer: LongInt);
     { Current person cursor. Classes ask for the person table/fields, never
       for an internal component number. }
     function GetPersonenTable: TDataSet;
@@ -78,7 +140,6 @@ type
     function GetPersonenMutter: TField;
     function GetPersonenName: TField;
     function GetPersonenVornamen: TField;
-    function GetPersonenReligion: TField;
     { Current marriage cursor. }
     function GetEheTable: TDataSet;
     function GetEheNumr: TField;
@@ -96,7 +157,6 @@ type
     property PersonenMutter: TField read GetPersonenMutter;
     property PersonenName: TField read GetPersonenName;
     property PersonenVornamen: TField read GetPersonenVornamen;
-    property PersonenReligion: TField read GetPersonenReligion;
     property EheTable: TDataSet read GetEheTable;
     property EheNumr: TField read GetEheNumr;
     property EheEpnum: TField read GetEheEpnum;

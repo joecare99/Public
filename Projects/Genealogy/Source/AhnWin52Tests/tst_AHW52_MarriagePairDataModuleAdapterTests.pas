@@ -47,6 +47,7 @@ type
     procedure TestMarriageEditMirrorsAndRejectsStaleData;
     procedure TestMarriageEditRejectsAmbiguousPair;
     procedure TestMarriageEditRollsBackWhenReverseUpdateFails;
+    procedure TestMarriageEditCreatesCanonicalMainRowFromLegacyMirror;
   end;
 
 procedure CreateSyntheticMarriageFamily(const DirectoryName: string;
@@ -608,7 +609,7 @@ begin
   try
     PrepareSyntheticParadoxDataModule;
     Details := CreateTestDetails;
-    FDataModuleInterface.WriteMarriagePair(303, 404, Details);
+    FDataModule.WriteMarriagePair(303, 404, Details);
     Rejected := False;
     try
       SaveMarriageDetails(FParadoxConnection, 'MRG.DB', 1, 303, 404,
@@ -623,6 +624,61 @@ begin
 end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestMarriageEditCreatesCanonicalMainRowFromLegacyMirror;
+var
+  Details: TMarriageDetails;
+  RecordNumber: Integer;
+begin
+  Details := CreateTestDetails;
+  FSetupQuery.SQL.Text :=
+    'insert into marriages (Nummer, Epnum) values (404, 303)';
+  FSetupQuery.ExecSQL;
+  FTransaction.Commit;
+  FSetupQuery.SQL.Text :=
+    'select Numr from marriages where Nummer = 404 and Epnum = 303';
+  FSetupQuery.Open;
+  RecordNumber := FSetupQuery.Fields[0].AsInteger;
+  FSetupQuery.Close;
+  if FTransaction.Active then
+    FTransaction.Rollback;
+
+  SaveMarriageDetails(FConnection, 'marriages', RecordNumber, 404, 303,
+    Default(TMarriageDetails), Details);
+
+  FTransaction.StartTransaction;
+  FSetupQuery.SQL.Text := 'select count(*) as row_count from marriages';
+  FSetupQuery.Open;
+  AssertEquals('Exactly two reciprocal rows may exist.',
+    2, FSetupQuery.FieldByName('row_count').AsInteger);
+  FSetupQuery.Close;
+  FSetupQuery.SQL.Text :=
+    'select Nummer, Epnum from marriages order by Nummer';
+  FSetupQuery.Open;
+  AssertEquals('The canonical main row must have the lower owner number.',
+    303, FSetupQuery.FieldByName('Nummer').AsInteger);
+  AssertEquals(404, FSetupQuery.FieldByName('Epnum').AsInteger);
+  FSetupQuery.Next;
+  AssertEquals('The legacy mirror row must remain present.',
+    404, FSetupQuery.FieldByName('Nummer').AsInteger);
+  AssertEquals(303, FSetupQuery.FieldByName('Epnum').AsInteger);
+  FSetupQuery.Next;
+  AssertTrue('Only the canonical pair may exist.', FSetupQuery.EOF);
+  FSetupQuery.Close;
+
+  FSetupQuery.SQL.Text :=
+    'select * from marriages where Nummer = 303 and Epnum = 404';
+  FSetupQuery.Open;
+  AssertRecordDetails(FSetupQuery, Details, Self);
+  FSetupQuery.Close;
+  FSetupQuery.SQL.Text :=
+    'select * from marriages where Nummer = 404 and Epnum = 303';
+  FSetupQuery.Open;
+  AssertRecordDetails(FSetupQuery, Details, Self);
+  FSetupQuery.Close;
+  FTransaction.Rollback;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
   TestMarriageEditRollsBackWhenReverseUpdateFails;
 var
   Details, Changed: TMarriageDetails;
@@ -630,7 +686,7 @@ var
   Rejected: Boolean;
 begin
   Details := CreateTestDetails;
-  FDataModuleInterface.WriteMarriagePair(101, 202, Details);
+  FDataModule.WriteMarriagePair(101, 202, Details);
   FSetupQuery.SQL.Text := 'select Numr from marriages where Nummer = 101';
   FSetupQuery.Open;
   Number := FSetupQuery.Fields[0].AsInteger;
@@ -670,7 +726,7 @@ begin
     FTransaction.StartTransaction;
   Rejected := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on E: EDataModuleWriteUnavailable do
       Rejected := True;
@@ -687,7 +743,7 @@ var
   Details: TMarriageDetails;
 begin
   Details := CreateTestDetails;
-  FDataModuleInterface.WriteMarriagePair(101, 202, Details);
+  FDataModule.WriteMarriagePair(101, 202, Details);
 
   AssertFalse('The operation leaves Table5 closed after committing.',
     FDataModule.Table5.Active);
@@ -718,7 +774,7 @@ begin
     AssertEquals(1, FDataModule.Table5.RecordCount);
     AssertEquals(303, FDataModule.Table5.FieldByName('Nummer').AsInteger);
 
-    FDataModuleInterface.WriteMarriagePair(101, 202, Details);
+    FDataModule.WriteMarriagePair(101, 202, Details);
 
     AssertTrue('The source transaction remains active.',
       FParadoxTransaction.Active);
@@ -799,7 +855,7 @@ begin
     FDataModule.Table5.TableName := 'MissingMarriage.DB';
     RaisedFailure := False;
     try
-      FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+      FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
     except
       on E: Exception do
       begin
@@ -841,7 +897,7 @@ begin
   TSQLTransaction(FTransaction).Commit;
   RaisedFailure := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on E: EDataModuleTransactionRollbackFailure do
       raise Exception.CreateFmt(
@@ -880,7 +936,7 @@ begin
 
   Rejected := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on EDataModuleTransactionUnavailable do
       Rejected := True;
@@ -908,7 +964,7 @@ begin
     FTransaction.Active);
   Rejected := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on EDataModuleTransactionUnavailable do
       Rejected := True;
@@ -933,7 +989,7 @@ begin
   DataSet.Edit;
   RaisedExpectedError := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on EDataModuleWriteState do
       RaisedExpectedError := True;
@@ -950,7 +1006,7 @@ var
 begin
   RaisedExpectedError := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 101, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 101, CreateTestDetails);
   except
     on EDataModuleWriteRequestInvalid do
       RaisedExpectedError := True;
@@ -977,7 +1033,7 @@ begin
 
   RaisedExpectedError := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on EDatabaseError do
       RaisedExpectedError := True;

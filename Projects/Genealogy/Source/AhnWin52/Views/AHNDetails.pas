@@ -114,6 +114,8 @@ type
     FDetailsLink: TPersonDetailsDataLink;
     FPersonSource: TDataSource;
     FPersonLink: TPersonDetailsDataLink;
+    FEntwurf: IPersonenEntwurf;
+    FEntwurfVorherigeQuelle: TDataSource;
     FParentModule: TDataModule2;
     FGenealogyDataModule: IGenealogyDataModule;
     FParentStatus: TLabel;
@@ -121,8 +123,13 @@ type
     FOnEditName: TNotifyEvent;
     FNameEdit, FTitleEdit: TEdit;
     FTitleLabel: TLabel;
+    FEntwurfBestaetigenButton, FEntwurfAbbrechenButton: TButton;
+    FOnPersonenEntwurfBeendet: TNotifyEvent;
     FVisualControls: array of TControl;
     FVisualsReady: Boolean;
+    procedure EntwurfBestaetigenClick(Sender: TObject);
+    procedure EntwurfAbbrechenClick(Sender: TObject);
+    procedure EnsureEntwurfButtons;
     procedure SetupReadOnlyVisuals;
     procedure SetReadOnlyVisualsVisible(AVisible: Boolean);
     procedure ConfigureReadOnlyDetailFields(ASource: TDataSource);
@@ -139,14 +146,35 @@ type
     procedure SetGenealogyDataModule(
       const ADataModule: IGenealogyDataModule);
     procedure BindePersonenDaten(ADataSet: TDataSet);
+    procedure BindePersonenEntwurf(const AEntwurf: IPersonenEntwurf);
+    procedure BeendePersonenEntwurf(AUebernehmen: Boolean);
+    function PersonenEntwurfAktiv: Boolean;
     procedure BindReadOnlySelection(ASource: TDataSource);
     procedure BindParentNavigation(AModule: TDataModule2);
     procedure SetEditNameAction(AAction: TNotifyEvent);
+    property OnPersonenEntwurfBeendet: TNotifyEvent
+      read FOnPersonenEntwurfBeendet write FOnPersonenEntwurfBeendet;
   end;
 
 implementation
 
 {$R *.lfm}
+
+uses Dialogs, DateWeekdayAbbreviation;
+
+procedure UpdateDetailWeekday(ALabel: TLabel; const ADay, AMonth, AYear: string);
+begin
+  ALabel.Caption := ResolveDateWeekdayAbbreviation(
+    ADay + '.' + AMonth + '.' + AYear);
+end;
+
+procedure ValidateDetailDate(const ADay, AMonth, AYear: string);
+var
+  MessageText: string;
+begin
+  MessageText := DateValidationMessage(ADay, AMonth, AYear);
+  if MessageText <> '' then ShowMessage(MessageText);
+end;
 
 function DetailHasField(ADataSet: TDataSet; const AFieldName: string): Boolean;
 begin
@@ -234,6 +262,12 @@ end;
 
 destructor TDetailsFrame.Destroy;
 begin
+  FOnPersonenEntwurfBeendet := nil;
+  if FEntwurf <> nil then
+  begin
+    FEntwurf.Verwerfen;
+    FEntwurf := nil;
+  end;
   if FParentModule <> nil then FParentModule.RemoveFreeNotification(Self);
   FreeAndNil(FPersonLink);
   FreeAndNil(FDetailsLink);
@@ -321,6 +355,165 @@ begin
       TDBText(Components[I]).DataSource := FPersonSource;
   if FVisualsReady then SetReadOnlyVisualsVisible(True);
   UpdatePersonEditability(Self);
+end;
+
+procedure TDetailsFrame.BindePersonenEntwurf(
+  const AEntwurf: IPersonenEntwurf);
+var
+  I: Integer;
+begin
+  if (AEntwurf = nil) or not AEntwurf.Aktiv or
+     (AEntwurf.DataSource = nil) or (AEntwurf.DataSource.DataSet = nil) or
+     not AEntwurf.DataSource.DataSet.Active then
+    raise EInvalidOperation.Create(
+      'Der Personenentwurf ist nicht aktiv oder hat kein DataSet.');
+  if (FEntwurf <> nil) and FEntwurf.Aktiv then
+    raise EInvalidOperation.Create('Es ist bereits ein Personenentwurf gebunden.');
+  FEntwurf := AEntwurf;
+  if (FDetailsLink <> nil) and (FDetailsLink.DataSource <> nil) then
+  begin
+    FEntwurfVorherigeQuelle := FDetailsLink.DataSource;
+    FDetailsLink.DataSource := nil;
+  end
+  else
+    FEntwurfVorherigeQuelle := nil;
+
+  if FPersonSource = nil then
+  begin
+    FPersonSource := TDataSource.Create(Self);
+    FPersonLink := TPersonDetailsDataLink.Create;
+    FPersonLink.OnChange := @UpdatePersonEditability;
+    FPersonLink.DataSource := FPersonSource;
+  end;
+  FPersonSource.DataSet := AEntwurf.DataSource.DataSet;
+  for I := 0 to ComponentCount - 1 do
+  begin
+    if Components[I] is TDBEdit then
+    begin
+      if (TDBEdit(Components[I]).DataField <> '') and
+         (FPersonSource.DataSet.FindField(
+           TDBEdit(Components[I]).DataField) <> nil) then
+        TDBEdit(Components[I]).DataSource := FPersonSource
+      else
+        TDBEdit(Components[I]).DataSource := nil;
+    end
+    else if Components[I] is TDBComboBox then
+    begin
+      if (TDBComboBox(Components[I]).DataField <> '') and
+         (FPersonSource.DataSet.FindField(
+           TDBComboBox(Components[I]).DataField) <> nil) then
+        TDBComboBox(Components[I]).DataSource := FPersonSource
+      else
+        TDBComboBox(Components[I]).DataSource := nil;
+    end
+    else if Components[I] is TDBCheckBox then
+    begin
+      if (TDBCheckBox(Components[I]).DataField <> '') and
+         (FPersonSource.DataSet.FindField(
+           TDBCheckBox(Components[I]).DataField) <> nil) then
+        TDBCheckBox(Components[I]).DataSource := FPersonSource
+      else
+        TDBCheckBox(Components[I]).DataSource := nil;
+    end
+    else if Components[I] is TDBText then
+    begin
+      if (TDBText(Components[I]).DataField <> '') and
+         (FPersonSource.DataSet.FindField(
+           TDBText(Components[I]).DataField) <> nil) then
+        TDBText(Components[I]).DataSource := FPersonSource
+      else
+        TDBText(Components[I]).DataSource := nil;
+    end;
+  end;
+  if FNameEdit <> nil then FNameEdit.Visible := False;
+  if FTitleEdit <> nil then FTitleEdit.Visible := False;
+  if FReadOnlyDetails <> nil then FReadOnlyDetails.Visible := False;
+  EnsureEntwurfButtons;
+  if FVisualsReady then SetReadOnlyVisualsVisible(True);
+  UpdatePersonEditability(Self);
+end;
+
+procedure TDetailsFrame.EnsureEntwurfButtons;
+begin
+  if FEntwurfBestaetigenButton = nil then
+  begin
+    FEntwurfBestaetigenButton := TButton.Create(Self);
+    FEntwurfBestaetigenButton.Name := 'btnPersonBestaetigen';
+    FEntwurfBestaetigenButton.Parent := Self;
+    FEntwurfBestaetigenButton.Caption := 'Bestätigen';
+    FEntwurfBestaetigenButton.OnClick := @EntwurfBestaetigenClick;
+    FEntwurfBestaetigenButton.Anchors := [akRight, akBottom];
+    FEntwurfBestaetigenButton.SetBounds(ClientWidth - 220,
+      ClientHeight - 40, 100, 28);
+  end;
+  if FEntwurfAbbrechenButton = nil then
+  begin
+    FEntwurfAbbrechenButton := TButton.Create(Self);
+    FEntwurfAbbrechenButton.Name := 'btnPersonAbbrechen';
+    FEntwurfAbbrechenButton.Parent := Self;
+    FEntwurfAbbrechenButton.Caption := 'Abbrechen';
+    FEntwurfAbbrechenButton.OnClick := @EntwurfAbbrechenClick;
+    FEntwurfAbbrechenButton.Anchors := [akRight, akBottom];
+    FEntwurfAbbrechenButton.SetBounds(ClientWidth - 110,
+      ClientHeight - 40, 100, 28);
+  end;
+  FEntwurfBestaetigenButton.Visible := True;
+  FEntwurfAbbrechenButton.Visible := True;
+  FEntwurfBestaetigenButton.BringToFront;
+  FEntwurfAbbrechenButton.BringToFront;
+end;
+
+procedure TDetailsFrame.EntwurfBestaetigenClick(Sender: TObject);
+begin
+  try
+    BeendePersonenEntwurf(True);
+  except
+    on E: Exception do
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+  end;
+end;
+
+procedure TDetailsFrame.EntwurfAbbrechenClick(Sender: TObject);
+begin
+  BeendePersonenEntwurf(False);
+end;
+
+procedure TDetailsFrame.BeendePersonenEntwurf(AUebernehmen: Boolean);
+var
+  Entwurf: IPersonenEntwurf;
+  VorherigeQuelle: TDataSource;
+begin
+  Entwurf := FEntwurf;
+  if Entwurf = nil then Exit;
+  if AUebernehmen then
+    Entwurf.Bestaetigen
+  else
+    Entwurf.Verwerfen;
+  VorherigeQuelle := FEntwurfVorherigeQuelle;
+  FEntwurfVorherigeQuelle := nil;
+  FEntwurf := nil;
+  if VorherigeQuelle <> nil then
+    BindReadOnlySelection(VorherigeQuelle)
+  else
+  begin
+    if FPersonSource <> nil then
+    begin
+      FPersonSource.DataSet := nil;
+      UpdatePersonEditability(Self);
+    end;
+  end;
+  if FEntwurfBestaetigenButton <> nil then
+    FreeAndNil(FEntwurfBestaetigenButton);
+  if FEntwurfAbbrechenButton <> nil then
+    FreeAndNil(FEntwurfAbbrechenButton);
+  if Assigned(FOnPersonenEntwurfBeendet) and
+    not (csDestroying in ComponentState) then
+    FOnPersonenEntwurfBeendet(Self);
+end;
+
+function TDetailsFrame.PersonenEntwurfAktiv: Boolean;
+begin
+  Result := (FEntwurf <> nil) and FEntwurf.Aktiv;
 end;
 
 procedure TDetailsFrame.UpdatePersonEditability(Sender: TObject);
@@ -891,20 +1084,49 @@ end;
 
 procedure TDetailsFrame.PersonenDatumJahrVerlassen(Sender: TObject);
 begin
+  if Sender = dbeGebjahr then
+  begin
+    UpdateDetailWeekday(lblWochentagGeburt, dbeGebtag.Text,
+      dbeGebmonat.Text, dbeGebjahr.Text);
+    ValidateDetailDate(dbeGebtag.Text, dbeGebmonat.Text, dbeGebjahr.Text);
+  end
+  else if Sender = dbeTaufjahr then
+  begin
+    UpdateDetailWeekday(lblWochentagTaufe, dbeTauftag.Text,
+      dbeTaufmonat.Text, dbeTaufjahr.Text);
+    ValidateDetailDate(dbeTauftag.Text, dbeTaufmonat.Text, dbeTaufjahr.Text);
+  end
+  else if Sender = dbeStjahr then
+  begin
+    UpdateDetailWeekday(lblWochentagTod, dbeSttag.Text,
+      dbeStmonat.Text, dbeStjahr.Text);
+    ValidateDetailDate(dbeSttag.Text, dbeStmonat.Text, dbeStjahr.Text);
+  end
+  else if Sender = dbeBegjahr then
+  begin
+    UpdateDetailWeekday(lblWochentagBeerdigung, dbeBegtag.Text,
+      dbeBegmonat.Text, dbeBegjahr.Text);
+    ValidateDetailDate(dbeBegtag.Text, dbeBegmonat.Text, dbeBegjahr.Text);
+  end;
 end;
 
 procedure TDetailsFrame.GeschlechtVerlassen(Sender: TObject);
 begin
+  if (dbeGeschlecht.Text <> '') and
+    ((Length(dbeGeschlecht.Text) <> 1) or
+     (Pos(UpperCase(dbeGeschlecht.Text), 'MWDX') = 0)) then
+    ShowMessage('Geschlecht: ' + dbeGeschlecht.Text + '  Okay ?');
 end;
 
 procedure TDetailsFrame.DBComboBox7Exit(Sender: TObject);
 begin
-  if (FDetailsLink <> nil) or (FPersonSource <> nil) or
-     (Trim(dbcReligion.Text) = '') then Exit;
-  if FGenealogyDataModule = nil then
-    raise EDataModuleInterfaceUnavailable.Create(
-      'The genealogy data module interface has not been initialized.');
-  FGenealogyDataModule.PersonenReligion.AsString := dbcReligion.Text;
+  { Die Bekenntnis-ComboBox schreibt ausschliesslich ueber ihre lokale
+    DataSource in das aktive DataSet. Ein direkter Feldzugriff auf das
+    Datenmodul ist nicht zulaessig; die Pruefung bleibt lokale View-Aufgabe. }
+  if (FPersonSource = nil) or (FPersonSource.DataSet = nil) or
+     not FPersonSource.DataSet.Active or
+     not FPersonSource.DataSet.CanModify then Exit;
+  if Trim(dbcReligion.Text) = '' then Exit;
 end;
 
 procedure TDetailsFrame.VerbindungsartGeaendert(Sender: TObject);

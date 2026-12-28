@@ -34,8 +34,17 @@ begin
       'Geschwister', mainForm.TabSheet5.Caption);
     AssertEquals('The siblings tab image index should remain unchanged.',
       4, mainForm.TabSheet5.ImageIndex);
-    AssertEquals('The frame should own the original two tab controls.',
-      2, mainForm.GeschwisterFrame.ComponentCount);
+    AssertEquals('The frame should own the original five tab controls.',
+      5, mainForm.GeschwisterFrame.ComponentCount);
+    AssertTrue('The grid should use the reference popup menu.',
+      mainForm.GeschwisterFrame.grdGeschwister.PopupMenu =
+        mainForm.GeschwisterFrame.pmnGeschwister);
+    AssertTrue('The brother item should be bound to the reference handler.',
+      mainForm.GeschwisterFrame.mniBruderHinzufuegen.OnClick =
+        @mainForm.GeschwisterFrame.BruderHinzufuegenClick);
+    AssertTrue('The sister item should be bound to the reference handler.',
+      mainForm.GeschwisterFrame.mniSchwesterHinzufuegen.OnClick =
+        @mainForm.GeschwisterFrame.SchwesterHinzufuegenClick);
     AssertEquals('The caption label should retain its original horizontal position.',
       267, mainForm.GeschwisterFrame.lblWert26.Left);
     AssertEquals('The caption label should retain its original vertical position.',

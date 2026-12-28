@@ -9,9 +9,10 @@ uses
   SysUtils;
 
 const
-  AHW52DefaultCaption = 'AHNENWIN 5.2';
   AHW52TenantCaptionFile = 'par.cfg';
   AHW52TenantCaptionMaxLength = 50;
+
+function AHW52DefaultCaption: string;
 
 { Reads the legacy 51-byte ShortString[50] window caption from the tenant's
   par.cfg without modifying the file. Missing, short or invalid files yield
@@ -22,7 +23,12 @@ function ReadTenantCaption(const TenantDirectory,
 implementation
 
 uses
-  Classes;
+  Classes, AHNProgrammUIStrings;
+
+function AHW52DefaultCaption: string;
+begin
+  Result := ProgrammName;
+end;
 
 function ReadTenantCaption(const TenantDirectory,
   DefaultCaption: string): string;

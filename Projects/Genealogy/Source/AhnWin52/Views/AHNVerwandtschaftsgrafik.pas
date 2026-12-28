@@ -24,15 +24,21 @@ type
     FFanSource: TAHW52FanGraphicSource;
     FFanPersons: TFaecherPersonen;
     FMeasureBitmap: TBitmap;
-    FCanvasBox: TPaintBox;
-    FScrollX, FScrollY: TScrollBar;
-    FStatus: TLabel;
     FState: TGrafikErmittlungZustand;
     FCalculated: Boolean;
     procedure BuildChart;
     procedure UpdateScrollBars(const ABounds: TGrafikScrollGrenzen);
     procedure ScrollChanged(Sender: TObject);
-    procedure PaintChart(Sender: TObject);
+  published
+    pntGrafik: TPaintBox;
+    panSteuerung: TPanel;
+    scrHorizontal: TScrollBar;
+    scrVertikal: TScrollBar;
+    memNotizen: TMemo;
+    lblStatus: TLabel;
+    procedure pntGrafikPaint(Sender: TObject);
+    procedure scrHorizontalChange(Sender: TObject);
+    procedure scrVertikalChange(Sender: TObject);
   public
     constructor CreateChart(AOwner: TComponent;
       ASources: TAHW52ConfiguredGraphicSources;
@@ -45,58 +51,19 @@ implementation
 uses
   Math, AHNGrafikVorbereitungModell, AHNFaecherZeichnen;
 
+{$R *.lfm}
+
 constructor TForm13.CreateChart(AOwner: TComponent;
   ASources: TAHW52ConfiguredGraphicSources; const AOptions: TGrafikoptionen);
 var
-  TopPanel: TPanel;
-  CloseButton: TButton;
   Initial: TGrafikInitialwerte;
 begin
-  inherited CreateNew(AOwner, 1);
+  inherited Create(AOwner);
   if ASources = nil then
     raise EArgumentNilException.Create('ASources');
   FSources := ASources;
   FOptions := AOptions;
-  Caption := 'Verwandtschaftsgrafik';
-  Position := poScreenCenter;
-  Width := 920;
-  Height := 680;
-
-  TopPanel := TPanel.Create(Self);
-  TopPanel.Parent := Self;
-  TopPanel.Align := alTop;
-  TopPanel.Height := 34;
-  TopPanel.BevelOuter := bvNone;
-
-  FStatus := TLabel.Create(Self);
-  FStatus.Parent := TopPanel;
-  FStatus.Align := alClient;
-  FStatus.Layout := tlCenter;
-  FStatus.Caption := 'Grafik wird vorbereitet...';
-
-  CloseButton := TButton.Create(Self);
-  CloseButton.Parent := TopPanel;
-  CloseButton.Align := alRight;
-  CloseButton.Caption := 'Schließen';
-  CloseButton.ModalResult := mrClose;
-  CloseButton.Width := 90;
-
-  FScrollY := TScrollBar.Create(Self);
-  FScrollY.Parent := Self;
-  FScrollY.Align := alRight;
-  FScrollY.Kind := sbVertical;
-  FScrollY.OnChange := @ScrollChanged;
-
-  FScrollX := TScrollBar.Create(Self);
-  FScrollX.Parent := Self;
-  FScrollX.Align := alBottom;
-  FScrollX.Kind := sbHorizontal;
-  FScrollX.OnChange := @ScrollChanged;
-
-  FCanvasBox := TPaintBox.Create(Self);
-  FCanvasBox.Parent := Self;
-  FCanvasBox.Align := alClient;
-  FCanvasBox.OnPaint := @PaintChart;
+  lblStatus.Caption := 'Grafik wird vorbereitet...';
 
   FMeasureBitmap := TBitmap.Create;
   FMeasureBitmap.SetSize(1, 1);
@@ -129,8 +96,8 @@ begin
   if FOptions.Modus = gmFaecher then
   begin
     Caption := 'Vorfahren-Fächerdiagramm';
-    FScrollX.Visible := False;
-    FScrollY.Visible := False;
+    scrVertikal.Visible := False;
+    scrHorizontal.Visible := False;
   end;
 end;
 
@@ -150,6 +117,7 @@ begin
   if FState.Layout.QuellY <> nil then Dispose(FState.Layout.QuellY);
   if FState.Layout.VorfahrenKoordinaten <> nil then
     Dispose(FState.Layout.VorfahrenKoordinaten);
+  FSources.Free;
   inherited Destroy;
 end;
 
@@ -167,7 +135,7 @@ begin
     FState.Gefunden := (Length(FFanPersons) > 1) and
       (FFanPersons[1].Nummer = FSources.CurrentPerson);
     FState.Erfolgreich := True;
-    FStatus.Caption := Format('%d Generationen', [FOptions.Generationen]);
+    lblStatus.Caption := Format('%d Generationen', [FOptions.Generationen]);
     Exit;
   end;
   New(FState.Layout.Zeichnen.RasterA);
@@ -196,34 +164,44 @@ begin
   else
   begin
     FDescendantSource := FSources.NewDescendantSource;
-    ErmittleNachfahrenInSitzung(FCanvasBox.Canvas, FDescendantSource, FState);
+    ErmittleNachfahrenInSitzung(pntGrafik.Canvas, FDescendantSource, FState);
   end;
   if not FState.Erfolgreich then
     raise Exception.Create('Die Verwandtschaftsgrafik konnte nicht berechnet werden.');
   if not FState.Gefunden then
-    FStatus.Caption := 'Keine passenden Personen gefunden.'
+    lblStatus.Caption := 'Keine passenden Personen gefunden.'
   else
-    FStatus.Caption := Format('%d Generationen, %d Personen',
+    lblStatus.Caption := Format('%d Generationen, %d Personen',
       [FState.Layout.Zeichnen.Generationen, FState.Layout.Zeichnen.Anzahl]);
 end;
 
 procedure TForm13.UpdateScrollBars(
   const ABounds: TGrafikScrollGrenzen);
 begin
-  FScrollX.Max := Max(0, ABounds.X - FCanvasBox.ClientWidth);
-  FScrollY.Max := Max(0, ABounds.Y - FCanvasBox.ClientHeight);
-  FScrollX.PageSize := FCanvasBox.ClientWidth;
-  FScrollY.PageSize := FCanvasBox.ClientHeight;
-  FScrollX.SmallChange := Max(1, FState.Layout.Zeichnen.Masse.BoxBreite div 4);
-  FScrollY.SmallChange := Max(1, FState.Layout.Zeichnen.Masse.Zeilenhoehe);
+  scrVertikal.Max := Max(0, ABounds.X - pntGrafik.ClientWidth);
+  scrHorizontal.Max := Max(0, ABounds.Y - pntGrafik.ClientHeight);
+  scrVertikal.PageSize := pntGrafik.ClientWidth;
+  scrHorizontal.PageSize := pntGrafik.ClientHeight;
+  scrVertikal.SmallChange := Max(1, FState.Layout.Zeichnen.Masse.BoxBreite div 4);
+  scrHorizontal.SmallChange := Max(1, FState.Layout.Zeichnen.Masse.Zeilenhoehe);
 end;
 
 procedure TForm13.ScrollChanged(Sender: TObject);
 begin
-  if FCalculated then FCanvasBox.Invalidate;
+  if FCalculated then pntGrafik.Invalidate;
 end;
 
-procedure TForm13.PaintChart(Sender: TObject);
+procedure TForm13.scrHorizontalChange(Sender: TObject);
+begin
+  ScrollChanged(Sender);
+end;
+
+procedure TForm13.scrVertikalChange(Sender: TObject);
+begin
+  ScrollChanged(Sender);
+end;
+
+procedure TForm13.pntGrafikPaint(Sender: TObject);
 var
   IsAncestor, IsVertical: Boolean;
   Bounds: TGrafikScrollGrenzen;
@@ -232,8 +210,8 @@ begin
     BuildChart;
     if FOptions.Modus = gmFaecher then
     begin
-      ZeichneFaecher(FCanvasBox.Canvas, FCanvasBox.ClientWidth,
-        FCanvasBox.ClientHeight, FFanPersons, FOptions.Generationen,
+      ZeichneFaecher(pntGrafik.Canvas, pntGrafik.ClientWidth,
+        pntGrafik.ClientHeight, FFanPersons, FOptions.Generationen,
         FState.Layout.Schrift);
       Exit;
     end;
@@ -242,18 +220,18 @@ begin
       gmVorfahrenVertikal];
     IsVertical := FOptions.Modus in [gmVorfahrenVertikal,
       gmNachfahrenVertikal];
-    BereiteGrafikSitzungVor(FCanvasBox.Canvas, FCanvasBox.Canvas,
+    BereiteGrafikSitzungVor(pntGrafik.Canvas, pntGrafik.Canvas,
       FMeasureBitmap.Canvas, FTextSource, IsAncestor, IsVertical, True,
-      FScrollX.Position, FScrollY.Position, FState.Layout);
-    ZeichneGrafikSitzung(FCanvasBox.Canvas, FPersonSource, IsAncestor,
+      scrVertikal.Position, scrHorizontal.Position, FState.Layout);
+    ZeichneGrafikSitzung(pntGrafik.Canvas, FPersonSource, IsAncestor,
       IsVertical, True, FState.Layout.Zeichnen, Bounds);
     UpdateScrollBars(Bounds);
   except
     on E: Exception do
     begin
-      FStatus.Caption := 'Grafikfehler: ' + E.Message;
-      FCanvasBox.Canvas.Brush.Color := clWhite;
-      FCanvasBox.Canvas.FillRect(FCanvasBox.ClientRect);
+      lblStatus.Caption := 'Grafikfehler: ' + E.Message;
+      pntGrafik.Canvas.Brush.Color := clWhite;
+      pntGrafik.Canvas.FillRect(pntGrafik.ClientRect);
     end;
   end;
 end;

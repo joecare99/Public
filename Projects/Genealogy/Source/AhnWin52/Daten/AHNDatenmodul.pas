@@ -6,7 +6,8 @@ uses
    SysUtils, Classes, Graphics, GenealogyDataModuleAccess,
   Controls, Forms, Dialogs, StdCtrls, DB, BufDataset, sqldb, IBConnection, cmp_SQLTable,
   DBParadoxConnection, FokoDbfReportDataSet, AHW52ChangeEvents,
-  AHW52DerivedListContracts, AHW52GraphicSnapshot, AHW52PictureGalleryContracts;
+  AHW52DerivedListContracts, AHW52GraphicSnapshot, AHW52PictureGalleryContracts,
+  AHNPersonenDaten, AHNFamilienVerknuepfungVertrag;
 
 type
   EFokoDbfDataSetError = FokoDbfReportDataSet.EFokoDbfDataSetError;
@@ -775,6 +776,7 @@ type
     FConfiguredSelectionSource: TDataSource;
     FConfiguredSelectionSearchActive: Boolean;
     FConfiguredTenantWritable: Boolean;
+    FPersonenEntwurfVaterNachnameUebernehmen: Boolean;
     FDataAccessGeneration: QWord;
     FDataAccessGenerationExhausted: Boolean;
     FPreviewPersonQuery, FPreviewMarriageQuery,
@@ -795,6 +797,10 @@ type
       ACreate: Boolean): TAHW52ChangeEvents;
     procedure RenameConfiguredListValue(AKind: TAHW52DerivedListKind;
       const AOldValue, ANewValue: string);
+    procedure ValidateMarriageSchema(DataSet: TDataSet);
+    procedure AppendMarriageRecord(Query: TSQLQuery; const TableName: string;
+      const PersonNumber, PartnerNumber: Integer;
+      const Details: TMarriageDetails);
   protected
     procedure NotifySurnamesChanged;
   public
@@ -844,6 +850,27 @@ type
     procedure SaveConfiguredPartnership(ASource: TDataSource;
       AGeneration: QWord; ARecordNumber, APersonNumber, APartnerNumber: LongInt;
       const AExpected, ADetails: TMarriageDetails);
+    function CommitConfiguredPersonDraft(ASource: TDataSource;
+      AGeneration: QWord; ABezugspersonNummer: Integer;
+      ABeziehung: TNeuePersonBeziehung; const ABezugspersonGeschlecht: string;
+      AVaterNummer, AMutterNummer, APartnerNummer: Integer;
+      const ADaten: TPersonenEntwurfDaten): LongInt;
+    { Interne Datenmodul-Operation; die UI kennt nur den Entwurfsvertrag. }
+    procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
+      const Details: TMarriageDetails);
+    procedure TrenneConfiguredFamilienbeziehung(ASource: TDataSource;
+      AGeneration: QWord; ABezug, AZiel: LongInt; AArt: TFamilienMenueArt);
+    procedure VerbindeConfiguredFamilienperson(ASource: TDataSource;
+      AGeneration: QWord; ABezug, AZiel: LongInt;
+      AArt: TFamilienVerknuepfung);
+    procedure EntferneConfiguredBiologischeEltern(ASource: TDataSource;
+      AGeneration: QWord; ANumber: LongInt);
+    procedure LoescheConfiguredPerson(ASource: TDataSource;
+      AGeneration: QWord; APersonNumber: LongInt);
+    procedure ReloadConfiguredPersonSelection(ASource: TDataSource);
+    property PersonenEntwurfVaterNachnameUebernehmen: Boolean
+      read FPersonenEntwurfVaterNachnameUebernehmen
+      write FPersonenEntwurfVaterNachnameUebernehmen;
     procedure RefreshConfiguredPersonSelection(ASource: TDataSource;
       ANumber: LongInt);
     function SelectConfiguredPersonNumber(ASource: TDataSource;
@@ -907,6 +934,7 @@ implementation
 
 uses LazUTF8, Generics.Collections, AHW52SurnameRenameSQL, AHW52NameDays,
   AHW52PictureGalleryRepository, AHW52MarriageWriter, AHW52SourceRegistryWriter,
+  AHW52PersonDraft, AHW52PersonDraftWriter, AHW52FamilyRelationWriter,
   DBParadoxComparator,
   DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
   DBParadoxDBWinUS0Experimental
@@ -1041,6 +1069,18 @@ type
 {$ENDIF}
 
 type
+  TEntwurfSelectionLink = class(TDataLink)
+  private
+    FOnChange: TNotifyEvent;
+  protected
+    procedure ActiveChanged; override;
+    procedure RecordChanged(Field: TField); override;
+    procedure DataSetChanged; override;
+    procedure DataSetScrolled(Distance: Integer); override;
+  public
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
   TGenealogyDataModuleAdapter = class(TInterfacedObject,
     IGenealogyDataModule, ITemporaryDataModule, IAHW52PictureGalleryRepository)
   private
@@ -1049,14 +1089,33 @@ type
     FPictureDirectory: string;
     FPictureSelection: TDataSource;
     FPictureGeneration: QWord;
+    FEntwurf: IPersonenEntwurf;
+    FEntwurfSelectionLink: TEntwurfSelectionLink;
+    FEntwurfSelectionSource: TDataSource;
+    FEntwurfGeneration: QWord;
+    FEntwurfBezugspersonVater: Integer;
+    FEntwurfBezugspersonMutter: Integer;
+    FEntwurfBezugspersonGeschlecht: string;
+    FEntwurfPartner: Integer;
+    procedure DetachEntwurfSelection;
+    procedure EntwurfSelectionChanged(Sender: TObject);
+    function ResolveDraftPartner(DataModule: TDataModule2;
+      Selection: TDataSource; APersonNumber: Integer): Integer;
+    function CommitPersonenEntwurf(const AEntwurf: IPersonenEntwurf;
+      const ADaten: TPersonenEntwurfDaten): LongInt;
     function ReadPersonPictures(APersonNumber: LongInt): TAHW52PictureImages;
     function RequireDataModule: TDataModule2;
-    procedure ValidateMarriageSchema(DataSet: TDataSet);
-    procedure AppendMarriageRecord(Query: TSQLQuery; const TableName: string;
-      const PersonNumber, PartnerNumber: Integer;
-      const Details: TMarriageDetails);
-    procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
-      const Details: TMarriageDetails);
+    function BeginnePersonenEntwurf(ABezugspersonNummer: Integer;
+      ABeziehung: TNeuePersonBeziehung; const ABezugspersonGeschlecht: string;
+      AVaterNummer, AMutterNummer: Integer): IPersonenEntwurf;
+    function ReadMenuContext: TAHW52MenuContext;
+    procedure SelectPersonNumber(ANumber: LongInt);
+    procedure TrenneFamilienbeziehung(ABezug, AZiel: LongInt;
+      AArt: TFamilienMenueArt);
+    procedure VerbindeFamilienperson(ABezug, AZiel: LongInt;
+      AArt: TFamilienVerknuepfung);
+    procedure EntferneBiologischeEltern(ANummer: LongInt);
+    procedure LoeschePerson(ANummer: LongInt);
     procedure RenameVorname(const OldValue, NewValue: string);
     procedure MergeVorname(const OldValue, NewValue: string);
     procedure RenameNachname(const OldValue, NewValue: string);
@@ -1086,7 +1145,6 @@ type
     function GetPersonenMutter: TField;
     function GetPersonenName: TField;
     function GetPersonenVornamen: TField;
-    function GetPersonenReligion: TField;
     function GetEheTable: TDataSet;
     function GetEheNumr: TField;
     function GetEheEpnum: TField;
@@ -1126,6 +1184,67 @@ begin
     FAdapter.FDataModule := nil;
 end;
 
+procedure TEntwurfSelectionLink.ActiveChanged;
+begin
+  inherited ActiveChanged;
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TEntwurfSelectionLink.RecordChanged(Field: TField);
+begin
+  inherited RecordChanged(Field);
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TEntwurfSelectionLink.DataSetChanged;
+begin
+  inherited DataSetChanged;
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TEntwurfSelectionLink.DataSetScrolled(Distance: Integer);
+begin
+  inherited DataSetScrolled(Distance);
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+function MenuFieldText(AField: TField): string;
+var
+  I: SizeInt;
+begin
+  if AField = nil then Exit('');
+  if not (AField.DataType in [ftString, ftFixedChar, ftWideString,
+    ftFixedWideChar]) then Exit('');
+  if AField.IsNull then Exit('');
+  Result := TrimRight(AField.AsString);
+  if (AField is TStringField) and
+     (TStringField(AField).CodePage <> CP_UTF8) then
+    for I := 1 to Length(Result) do
+      if Ord(Result[I]) > 127 then
+        raise EDatabaseError.Create(
+          'Nicht-ASCII-Text im Personenkontext wird nicht unterstützt.');
+end;
+
+function SelectionAktuelleNummer(Selection: TDataSource;
+  out ANumber: LongInt; out AName: string): Boolean;
+var
+  DataSet: TDataSet;
+  Field: TField;
+begin
+  Result := False;
+  ANumber := 0;
+  AName := '';
+  if (Selection = nil) or (Selection.DataSet = nil) or
+     not Selection.DataSet.Active or Selection.DataSet.IsEmpty then Exit;
+  DataSet := Selection.DataSet;
+  Field := DataSet.FindField('Nummer');
+  if (Field = nil) or Field.IsNull then Exit;
+  ANumber := Field.AsLargeInt;
+  Field := DataSet.FindField('Name');
+  if (Field <> nil) and not Field.IsNull then AName := Field.AsString;
+  Result := ANumber > 0;
+end;
+
 constructor TGenealogyDataModuleAdapter.Create(
   ADataModule: TDataModule2);
 begin
@@ -1136,10 +1255,18 @@ begin
   FDataModule := ADataModule;
   FDataModuleObserver := TGenealogyDataModuleObserver.CreateForAdapter(Self);
   FDataModule.FreeNotification(FDataModuleObserver);
+  FEntwurfSelectionLink := TEntwurfSelectionLink.Create;
 end;
 
 destructor TGenealogyDataModuleAdapter.Destroy;
 begin
+  DetachEntwurfSelection;
+  if FEntwurf <> nil then
+  begin
+    FEntwurf.Verwerfen;
+    FEntwurf := nil;
+  end;
+  FreeAndNil(FEntwurfSelectionLink);
   if (FDataModule <> nil) and (FDataModuleObserver <> nil) then
     FDataModule.RemoveFreeNotification(FDataModuleObserver);
   FDataModuleObserver.Free;
@@ -1152,6 +1279,412 @@ begin
   if Result = nil then
     raise EDataModuleInterfaceUnavailable.Create(
       'The genealogy data module is no longer available.');
+end;
+
+procedure TGenealogyDataModuleAdapter.DetachEntwurfSelection;
+begin
+  if FEntwurfSelectionLink <> nil then
+  begin
+    FEntwurfSelectionLink.OnChange := nil;
+    FEntwurfSelectionLink.DataSource := nil;
+  end;
+  FEntwurfSelectionSource := nil;
+  FEntwurfGeneration := 0;
+end;
+
+procedure TGenealogyDataModuleAdapter.EntwurfSelectionChanged(Sender: TObject);
+var
+  Number: LongInt;
+  PersonName: string;
+  SelectionValid: Boolean;
+begin
+  if (FEntwurf = nil) or not FEntwurf.Aktiv then
+  begin
+    DetachEntwurfSelection;
+    Exit;
+  end;
+  SelectionValid := (FDataModule <> nil) and
+    FDataModule.IsConfiguredPersonSelection(FEntwurfSelectionSource) and
+    SelectionAktuelleNummer(FEntwurfSelectionSource, Number, PersonName) and
+    (Number = FEntwurf.BezugspersonNummer) and
+    FDataModule.DataAccessGenerationAvailable and
+    (FDataModule.DataAccessGeneration = FEntwurfGeneration);
+  if not SelectionValid then
+  begin
+    FEntwurf.Verwerfen;
+    DetachEntwurfSelection;
+  end;
+end;
+
+function TGenealogyDataModuleAdapter.ResolveDraftPartner(
+  DataModule: TDataModule2; Selection: TDataSource;
+  APersonNumber: Integer): Integer;
+var
+  Rows: TConfiguredPartnerships;
+  Status: TConfiguredPartnershipStatus;
+  I: Integer;
+  Partner: Integer;
+  Found: Boolean;
+begin
+  Result := 0;
+  if (DataModule = nil) or (Selection = nil) then Exit;
+  try
+    Status := DataModule.GetConfiguredPartnerships(Selection, Rows);
+  except
+    Exit(0);
+  end;
+  if Status <> cpsAvailable then Exit;
+  Found := False;
+  for I := 0 to High(Rows) do
+  begin
+    Partner := Rows[I].PartnerNumber;
+    if (Partner <= 0) or (Partner = APersonNumber) then Continue;
+    if not Found then
+    begin
+      Result := Partner;
+      Found := True;
+    end
+    else if Partner <> Result then
+      Exit(0);
+  end;
+end;
+
+function TGenealogyDataModuleAdapter.CommitPersonenEntwurf(
+  const AEntwurf: IPersonenEntwurf;
+  const ADaten: TPersonenEntwurfDaten): LongInt;
+var
+  DataModule: TDataModule2;
+  Number: LongInt;
+  PersonName: string;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  if (AEntwurf = nil) or (FEntwurf = nil) or (AEntwurf <> FEntwurf) then
+    raise EDataModuleWriteState.Create(
+      'Der Personenentwurf ist nicht mehr aktiv.');
+  if not DataModule.IsConfiguredTenantWritable or
+     not DataModule.CanWriteConfiguredPerson then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist schreibgeschützt.');
+  if not DataModule.IsConfiguredPersonSelection(FEntwurfSelectionSource) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personenauswahl ist für den Entwurf nicht verfügbar.');
+  if AEntwurf.Beziehung <> npbAllgemein then
+  begin
+    if not SelectionAktuelleNummer(FEntwurfSelectionSource, Number,
+      PersonName) or (Number <> AEntwurf.BezugspersonNummer) then
+    begin
+      FEntwurf.Verwerfen;
+      DetachEntwurfSelection;
+      raise EDataModuleWriteState.Create(
+        'Die Bezugsperson wurde gewechselt; der Personenentwurf wurde verworfen.');
+    end;
+  end;
+  Selection := FEntwurfSelectionSource;
+  Result := DataModule.CommitConfiguredPersonDraft(Selection,
+    FEntwurfGeneration, AEntwurf.BezugspersonNummer, AEntwurf.Beziehung,
+    FEntwurfBezugspersonGeschlecht, FEntwurfBezugspersonVater,
+    FEntwurfBezugspersonMutter, FEntwurfPartner, ADaten);
+  { Die Auswahl bleibt bei Personenentwuerfen auf der Bezugsperson; ein
+    freier Datensatz wird anschliessend selbst ausgewaehlt. }
+  DetachEntwurfSelection;
+  try
+    if AEntwurf.Beziehung = npbAllgemein then
+    begin
+      DataModule.ReloadConfiguredPersonSelection(Selection);
+      DataModule.SelectConfiguredPersonNumber(Selection, Result);
+    end
+    else
+      DataModule.RefreshConfiguredPersonSelection(Selection,
+        AEntwurf.BezugspersonNummer);
+  except
+    { Der Commit ist bereits erfolgreich; ein fehlgeschlagenes Neuladen darf
+      nicht als Schreibfehler gemeldet werden. }
+  end;
+end;
+
+function TGenealogyDataModuleAdapter.BeginnePersonenEntwurf(
+  ABezugspersonNummer: Integer; ABeziehung: TNeuePersonBeziehung;
+  const ABezugspersonGeschlecht: string; AVaterNummer,
+  AMutterNummer: Integer): IPersonenEntwurf;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+  Number: LongInt;
+  PersonName, Gender: string;
+  Partner: Integer;
+  Bezug, Vater, Mutter: Integer;
+begin
+  DataModule := RequireDataModule;
+  if not DataModule.IsConfiguredTenantWritable or
+     not DataModule.CanWriteConfiguredPerson then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist schreibgeschützt.');
+  if (FEntwurf <> nil) and FEntwurf.Aktiv then
+    raise EDataModuleWriteState.Create(
+      'Es ist bereits ein Personenentwurf aktiv.');
+  DetachEntwurfSelection;
+  FEntwurf := nil;
+
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personenauswahl ist für den Entwurf nicht verfügbar.');
+  PersonName := '';
+  Bezug := ABezugspersonNummer;
+  Vater := AVaterNummer;
+  Mutter := AMutterNummer;
+  Gender := UpperCase(Trim(ABezugspersonGeschlecht));
+  if ABeziehung = npbAllgemein then
+  begin
+    Bezug := 0;
+    Vater := 0;
+    Mutter := 0;
+    Gender := '';
+  end
+  else
+  begin
+    if not SelectionAktuelleNummer(Selection, Number, PersonName) or
+       (Number <> ABezugspersonNummer) then
+      raise EDataModuleWriteRequestInvalid.Create(
+        'Die Bezugsperson ist nicht die aktuell ausgewählte Person.');
+    if ABezugspersonNummer <= 0 then
+      raise EDataModuleWriteRequestInvalid.Create(
+        'Für einen Personenentwurf muss eine aktuelle Person ausgewählt sein.');
+  end;
+
+  Partner := 0;
+  if ABeziehung = npbKind then
+    Partner := ResolveDraftPartner(DataModule, Selection, Bezug);
+
+  FEntwurfBezugspersonVater := Vater;
+  FEntwurfBezugspersonMutter := Mutter;
+  FEntwurfBezugspersonGeschlecht := Gender;
+  FEntwurfPartner := Partner;
+  FEntwurfGeneration := DataModule.FDataAccessGeneration;
+  FEntwurf := TPersonenEntwurf.Create(Selection.DataSet,
+    Bezug, ABeziehung, Gender, PersonName,
+    Vater, Mutter, Partner,
+    DataModule.PersonenEntwurfVaterNachnameUebernehmen,
+    @CommitPersonenEntwurf);
+  FEntwurfSelectionSource := Selection;
+  if ABeziehung <> npbAllgemein then
+  begin
+    FEntwurfSelectionLink.OnChange := @EntwurfSelectionChanged;
+    FEntwurfSelectionLink.DataSource := Selection;
+  end;
+  Result := FEntwurf;
+end;
+
+function TGenealogyDataModuleAdapter.ReadMenuContext: TAHW52MenuContext;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+  DataSet: TDataSet;
+  Number: LongInt;
+  PersonName: string;
+  Father, Mother: TConfiguredParentInfo;
+  Rows: TConfiguredPartnerships;
+  Children: TConfiguredChildren;
+  FatherField, MotherField: TConfiguredChildFieldStatus;
+  Ambiguous: Boolean;
+  I: Integer;
+  Relation: TAHW52MenuRelation;
+
+  procedure AddRelation(const ARelation: TAHW52MenuRelation);
+  var
+    K: Integer;
+  begin
+    for K := 0 to High(Result.Relationen) do
+      if (Result.Relationen[K].ZielNummer = ARelation.ZielNummer) and
+         (Result.Relationen[K].Art = ARelation.Art) then Exit;
+    SetLength(Result.Relationen, Length(Result.Relationen) + 1);
+    Result.Relationen[High(Result.Relationen)] := ARelation;
+  end;
+begin
+  Result := Default(TAHW52MenuContext);
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) then Exit;
+  Result.MandantOffen := True;
+  Result.Schreibbar := DataModule.IsConfiguredTenantWritable and
+    DataModule.CanWriteConfiguredPerson and
+    DataModule.CanWriteConfiguredPartnership;
+  if not SelectionAktuelleNummer(Selection, Number, PersonName) then Exit;
+  DataSet := Selection.DataSet;
+  Result.PersonAktiv := True;
+  Result.PersonNummer := Number;
+  Result.Name := PersonName;
+  Result.Vornamen := MenuFieldText(DataSet.FindField('Vornamen'));
+  Result.Geschlecht := MenuFieldText(DataSet.FindField('Geschlecht'));
+  if DataSet.FindField('Vater') <> nil then
+    Result.VaterNummer := DataSet.FieldByName('Vater').AsLargeInt;
+  if DataSet.FindField('Mutter') <> nil then
+    Result.MutterNummer := DataSet.FieldByName('Mutter').AsLargeInt;
+
+  try
+    DataModule.GetConfiguredParentDetails(Selection, Father, Mother);
+    if Father.Status = cprFound then
+      Result.VaterName := Trim(Father.Surname + ' ' + Father.GivenNames);
+    if Mother.Status = cprFound then
+      Result.MutterName := Trim(Mother.Surname + ' ' + Mother.GivenNames);
+  except
+    { Namensaufloesung ist nur fuer die Menuebeschriftung; Fehler duerfen
+      die Menueanzeige nicht blockieren. }
+  end;
+
+  try
+    if DataModule.GetConfiguredPartnerships(Selection, Rows) = cpsAvailable then
+      for I := 0 to High(Rows) do
+      begin
+        if (Rows[I].PartnerNumber <= 0) or
+           (Rows[I].PartnerNumber = Number) then Continue;
+        Relation := Default(TAHW52MenuRelation);
+        Relation.ZielNummer := Rows[I].PartnerNumber;
+        Relation.Name := Rows[I].Surname;
+        Relation.Vornamen := Rows[I].GivenNames;
+        Relation.Art := fmPartner;
+        Relation.Verbunden := True;
+        AddRelation(Relation);
+      end;
+  except
+    { Partnerschaftsaufloesung ist optional. }
+  end;
+
+  try
+    if DataModule.GetConfiguredChildren(Selection, FatherField, MotherField,
+      Children, Ambiguous) = ccsAvailable then
+      for I := 0 to High(Children) do
+      begin
+        if Children[I].IsAdoptive or (Children[I].Number <= 0) or
+           (Children[I].Number = Number) then Continue;
+        Relation := Default(TAHW52MenuRelation);
+        Relation.ZielNummer := Children[I].Number;
+        Relation.Name := Children[I].Surname;
+        Relation.Vornamen := Children[I].GivenNames;
+        Relation.Art := fmKindBiologisch;
+        Relation.Verbunden := True;
+        AddRelation(Relation);
+      end;
+  except
+    { Kinderaufloesung ist optional. }
+  end;
+end;
+
+procedure TGenealogyDataModuleAdapter.SelectPersonNumber(ANumber: LongInt);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Die Personenauswahl ist nicht verfügbar.');
+  if ANumber <= 0 then
+    raise EDataModuleWriteRequestInvalid.Create(
+      'Die Zielpersonennummer ist ungültig.');
+  if DataModule.SelectConfiguredPersonNumber(Selection, ANumber) <> cpnFound then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Die Zielperson ist nicht eindeutig verfügbar.');
+end;
+
+procedure TGenealogyDataModuleAdapter.TrenneFamilienbeziehung(
+  ABezug, AZiel: LongInt; AArt: TFamilienMenueArt);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+  Generation: QWord;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Die Personenauswahl ist nicht verfügbar.');
+  if not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  Generation := DataModule.DataAccessGeneration;
+  DataModule.TrenneConfiguredFamilienbeziehung(Selection, Generation,
+    ABezug, AZiel, AArt);
+  try
+    DataModule.RefreshConfiguredPersonSelection(Selection, ABezug);
+  except
+    { Die Aenderung ist bereits gespeichert. }
+  end;
+end;
+
+procedure TGenealogyDataModuleAdapter.VerbindeFamilienperson(
+  ABezug, AZiel: LongInt; AArt: TFamilienVerknuepfung);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+  Generation: QWord;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Die Personenauswahl ist nicht verfügbar.');
+  if not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  Generation := DataModule.DataAccessGeneration;
+  DataModule.VerbindeConfiguredFamilienperson(Selection, Generation,
+    ABezug, AZiel, AArt);
+  try
+    DataModule.RefreshConfiguredPersonSelection(Selection, ABezug);
+  except
+    { Die Änderung ist bereits gespeichert. }
+  end;
+end;
+
+procedure TGenealogyDataModuleAdapter.EntferneBiologischeEltern(
+  ANummer: LongInt);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+  Generation: QWord;
+  CurrentNumber: LongInt;
+  CurrentName: string;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Die Personenauswahl ist nicht verfǬgbar.');
+  if not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfǬgbar.');
+  SelectionAktuelleNummer(Selection, CurrentNumber, CurrentName);
+  Generation := DataModule.DataAccessGeneration;
+  DataModule.EntferneConfiguredBiologischeEltern(Selection, Generation,
+    ANummer);
+  if CurrentNumber > 0 then
+  try
+    DataModule.RefreshConfiguredPersonSelection(Selection, CurrentNumber);
+  except
+    { Die �"nderung ist bereits gespeichert. }
+  end;
+end;
+
+procedure TGenealogyDataModuleAdapter.LoeschePerson(ANummer: LongInt);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+  Generation: QWord;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Die Personenauswahl ist nicht verfügbar.');
+  if not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  Generation := DataModule.DataAccessGeneration;
+  DataModule.LoescheConfiguredPerson(Selection, Generation, ANummer);
+  DataModule.ReloadConfiguredPersonSelection(Selection);
 end;
 
 function TGenealogyDataModuleAdapter.ReadPersonPictures(
@@ -1296,7 +1829,7 @@ begin
   RefuseListWrite;
 end;
 
-procedure TGenealogyDataModuleAdapter.ValidateMarriageSchema(
+procedure TDataModule2.ValidateMarriageSchema(
   DataSet: TDataSet);
 var
   Field: TField;
@@ -1342,7 +1875,7 @@ begin
   RequireField('Schqu', ftString);
 end;
 
-procedure TGenealogyDataModuleAdapter.AppendMarriageRecord(
+procedure TDataModule2.AppendMarriageRecord(
   Query: TSQLQuery; const TableName: string;
   const PersonNumber, PartnerNumber: Integer; const Details: TMarriageDetails);
 const
@@ -1390,10 +1923,9 @@ begin
   Query.ExecSQL;
 end;
 
-procedure TGenealogyDataModuleAdapter.WriteMarriagePair(
+procedure TDataModule2.WriteMarriagePair(
   const PersonNumber, PartnerNumber: Integer; const Details: TMarriageDetails);
 var
-  DataModule: TDataModule2;
   SourceTable: TSQLTable;
   OperationQuery: TSQLQuery;
   SourceTransaction, OperationTransaction: TSQLTransaction;
@@ -1410,8 +1942,7 @@ begin
     raise EDataModuleWriteRequestInvalid.Create(
       'A person cannot be connected to themselves.');
 
-  DataModule := RequireDataModule;
-  SourceTable := DataModule.Table5;
+  SourceTable := Table5;
   if SourceTable = nil then
     raise EDataModuleTransactionUnavailable.Create(
       'Table5 is not available for marriage-pair writes.');
@@ -1519,11 +2050,6 @@ end;
 function TGenealogyDataModuleAdapter.GetPersonenVornamen: TField;
 begin
   Result := RequireDataModule.Table1Vornamen;
-end;
-
-function TGenealogyDataModuleAdapter.GetPersonenReligion: TField;
-begin
-  Result := RequireDataModule.Table1Religion;
 end;
 
 function TGenealogyDataModuleAdapter.GetEheTable: TDataSet;
@@ -2293,6 +2819,7 @@ begin
         Query.ReadOnly := True;
       end;
     FConfiguredTenantWritable := Writable;
+    FPersonenEntwurfVaterNachnameUebernehmen := True;
   except
     CloseDataAccess;
     raise;
@@ -2336,6 +2863,7 @@ begin
   FreeAndNil(FPreviewMarriageQuery);
   FreeAndNil(FPreviewSourceQuery);
   try
+    FPersonenEntwurfVaterNachnameUebernehmen := True;
     FParadoxConnection := TDBParadoxConnection.Create(Self);
     FParadoxTransaction := TSQLTransaction.Create(Self);
     FParadoxConnection.ReadOnlyAccess := True;
@@ -2582,6 +3110,326 @@ begin
     Connection.Free;
     Comparators.Free;
   end;
+end;
+
+function TDataModule2.CommitConfiguredPersonDraft(ASource: TDataSource;
+  AGeneration: QWord; ABezugspersonNummer: Integer;
+  ABeziehung: TNeuePersonBeziehung; const ABezugspersonGeschlecht: string;
+  AVaterNummer, AMutterNummer, APartnerNummer: Integer;
+  const ADaten: TPersonenEntwurfDaten): LongInt;
+var
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  Directory, PersonTable, MarriageTable, ReservationTable: string;
+begin
+  if not DataAccessGenerationAvailable or
+    (AGeneration <> DataAccessGeneration) or
+    not IsConfiguredPersonSelection(ASource) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredTenantWritable or not CanWriteConfiguredPerson then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personendaten sind schreibgeschützt.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personentabelle ist nicht verfügbar.');
+  PersonTable := Table17.TableName;
+  MarriageTable := '';
+  if ABeziehung in [npbPartnerMann, npbPartnerFrau, npbPartner] then
+  begin
+    if (Table5 = nil) or (Table5.TableName = '') then
+      raise EDataModuleWriteUnavailable.Create(
+        'Die Beziehungstabelle ist nicht verfügbar.');
+    MarriageTable := Table5.TableName;
+  end;
+  ReservationTable := '';
+  if (Table4 <> nil) and (Table4.TableName <> '') and
+     FileExists(IncludeTrailingPathDelimiter(Directory) + Table4.TableName) then
+    ReservationTable := Table4.TableName;
+
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Comparators := nil;
+  try
+    Comparators := TDBParadoxComparatorFactory.Create;
+    Comparators.RegisterComparatorForSortOrder('intl850',
+      TDBParadoxIntl850ExperimentalComparator.Create);
+    Comparators.RegisterComparatorForSortOrder('intl',
+      TDBParadoxIntlExperimentalComparator.Create);
+    Comparators.RegisterComparatorForSortOrder('ANSIINTL',
+      TDBParadoxAnsiIntlExperimentalComparator.Create);
+    Comparators.RegisterComparatorForSortOrder('DBWINUS0',
+      TDBParadoxDBWinUS0ExperimentalComparator.Create);
+    Connection.SetSecondaryComparatorFactory(Comparators);
+    Connection.DatabaseName := Directory;
+    Connection.MemoReadCodePage := 850;
+    Connection.StrictAlphaCodePageWrites := True;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Connection.Connected := True;
+    if not DataAccessGenerationAvailable or
+      (AGeneration <> DataAccessGeneration) or
+      not IsConfiguredPersonSelection(ASource) or
+      (ReadOnlyPersonSelectionDirectory <> Directory) then
+      raise EDataModuleWriteUnavailable.Create(
+        'Der Mandant ist nicht mehr verfügbar.');
+    Result := CommitPersonDraft(Connection, PersonTable, MarriageTable,
+      ReservationTable, ABezugspersonNummer, ABeziehung,
+      ABezugspersonGeschlecht, AVaterNummer, AMutterNummer, APartnerNummer,
+      ADaten);
+  finally
+    Transaction.Free;
+    Connection.Free;
+    Comparators.Free;
+  end;
+end;
+
+function OpenConfiguredWriteConnection(const ADirectory: string;
+  out ATransaction: TSQLTransaction;
+  out AComparators: TDBParadoxComparatorFactory): TDBParadoxConnection;
+begin
+  AComparators := TDBParadoxComparatorFactory.Create;
+  AComparators.RegisterComparatorForSortOrder('intl850',
+    TDBParadoxIntl850ExperimentalComparator.Create);
+  AComparators.RegisterComparatorForSortOrder('intl',
+    TDBParadoxIntlExperimentalComparator.Create);
+  AComparators.RegisterComparatorForSortOrder('ANSIINTL',
+    TDBParadoxAnsiIntlExperimentalComparator.Create);
+  AComparators.RegisterComparatorForSortOrder('DBWINUS0',
+    TDBParadoxDBWinUS0ExperimentalComparator.Create);
+  Result := TDBParadoxConnection.Create(nil);
+  ATransaction := TSQLTransaction.Create(nil);
+  try
+    Result.SetSecondaryComparatorFactory(AComparators);
+    Result.DatabaseName := ADirectory;
+    Result.MemoReadCodePage := 850;
+    Result.StrictAlphaCodePageWrites := True;
+    Result.Transaction := ATransaction;
+    ATransaction.Database := Result;
+    Result.Connected := True;
+  except
+    FreeAndNil(ATransaction);
+    FreeAndNil(Result);
+    FreeAndNil(AComparators);
+    raise;
+  end;
+end;
+
+procedure TDataModule2.TrenneConfiguredFamilienbeziehung(ASource: TDataSource;
+  AGeneration: QWord; ABezug, AZiel: LongInt; AArt: TFamilienMenueArt);
+var
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  Directory, PersonTable, MarriageTable: string;
+begin
+  if not DataAccessGenerationAvailable or
+    (AGeneration <> DataAccessGeneration) or
+    not IsConfiguredPersonSelection(ASource) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredTenantWritable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personendaten sind schreibgeschützt.');
+  if AArt = fmPartner then
+  begin
+    if not CanWriteConfiguredPartnership then
+      raise EDataModuleWriteUnavailable.Create(
+        'Die Beziehungsdaten sind schreibgeschützt.');
+    if (Table5 = nil) or (Table5.TableName = '') then
+      raise EDataModuleWriteUnavailable.Create(
+        'Die Beziehungstabelle ist nicht verfügbar.');
+    MarriageTable := Table5.TableName;
+  end
+  else
+  begin
+    if not CanWriteConfiguredPerson then
+      raise EDataModuleWriteUnavailable.Create(
+        'Die Personendaten sind schreibgeschützt.');
+    MarriageTable := '';
+  end;
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personentabelle ist nicht verfügbar.');
+  PersonTable := Table17.TableName;
+  Comparators := nil;
+  Connection := OpenConfiguredWriteConnection(Directory, Transaction,
+    Comparators);
+  try
+    if not DataAccessGenerationAvailable or
+      (AGeneration <> DataAccessGeneration) or
+      not IsConfiguredPersonSelection(ASource) or
+      (ReadOnlyPersonSelectionDirectory <> Directory) then
+      raise EDataModuleWriteUnavailable.Create(
+        'Der Mandant ist nicht mehr verfügbar.');
+    UnlinkFamilyRelation(Connection, PersonTable, MarriageTable,
+      ABezug, AZiel, AArt);
+  finally
+    Transaction.Free;
+    Connection.Free;
+    Comparators.Free;
+  end;
+end;
+
+procedure TDataModule2.VerbindeConfiguredFamilienperson(ASource: TDataSource;
+  AGeneration: QWord; ABezug, AZiel: LongInt; AArt: TFamilienVerknuepfung);
+var
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  Directory, PersonTable, MarriageTable: string;
+begin
+  if not DataAccessGenerationAvailable or
+    (AGeneration <> DataAccessGeneration) or
+    not IsConfiguredPersonSelection(ASource) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredTenantWritable or not CanWriteConfiguredPerson then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personendaten sind schreibgeschützt.');
+  if AArt = fvPartner then
+  begin
+    if not CanWriteConfiguredPartnership then
+      raise EDataModuleWriteUnavailable.Create(
+        'Die Beziehungsdaten sind schreibgeschützt.');
+    if (Table5 = nil) or (Table5.TableName = '') then
+      raise EDataModuleWriteUnavailable.Create(
+        'Die Beziehungstabelle ist nicht verfügbar.');
+    MarriageTable := Table5.TableName;
+  end
+  else
+    MarriageTable := '';
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personentabelle ist nicht verfügbar.');
+  PersonTable := Table17.TableName;
+  Comparators := nil;
+  Connection := OpenConfiguredWriteConnection(Directory, Transaction,
+    Comparators);
+  try
+    if not DataAccessGenerationAvailable or
+      (AGeneration <> DataAccessGeneration) or
+      not IsConfiguredPersonSelection(ASource) or
+      (ReadOnlyPersonSelectionDirectory <> Directory) then
+      raise EDataModuleWriteUnavailable.Create(
+        'Der Mandant ist nicht mehr verfügbar.');
+    LinkFamilyRelation(Connection, PersonTable, MarriageTable,
+      ABezug, AZiel, AArt);
+  finally
+    Transaction.Free;
+    Connection.Free;
+    Comparators.Free;
+  end;
+end;
+
+procedure TDataModule2.EntferneConfiguredBiologischeEltern(
+  ASource: TDataSource; AGeneration: QWord; ANumber: LongInt);
+var
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  Directory, PersonTable: string;
+begin
+  if not DataAccessGenerationAvailable or
+    (AGeneration <> DataAccessGeneration) or
+    not IsConfiguredPersonSelection(ASource) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfǬgbar.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredTenantWritable or not CanWriteConfiguredPerson then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personendaten sind schreibgeschǬtzt.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personentabelle ist nicht verfǬgbar.');
+  PersonTable := Table17.TableName;
+  Comparators := nil;
+  Connection := OpenConfiguredWriteConnection(Directory, Transaction,
+    Comparators);
+  try
+    if not DataAccessGenerationAvailable or
+      (AGeneration <> DataAccessGeneration) or
+      not IsConfiguredPersonSelection(ASource) or
+      (ReadOnlyPersonSelectionDirectory <> Directory) then
+      raise EDataModuleWriteUnavailable.Create(
+        'Der Mandant ist nicht mehr verfǬgbar.');
+    ClearBiologicalParents(Connection, PersonTable, ANumber);
+  finally
+    Transaction.Free;
+    Connection.Free;
+    Comparators.Free;
+  end;
+end;
+
+procedure TDataModule2.LoescheConfiguredPerson(ASource: TDataSource;
+  AGeneration: QWord; APersonNumber: LongInt);
+var
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  Directory, PersonTable, MarriageTable: string;
+begin
+  if not DataAccessGenerationAvailable or
+    (AGeneration <> DataAccessGeneration) or
+    not IsConfiguredPersonSelection(ASource) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredTenantWritable or not CanWriteConfiguredPerson then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personendaten sind schreibgeschützt.');
+  if (Table5 <> nil) and (Table5.TableName <> '') and
+    not CanWriteConfiguredPartnership then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Beziehungsdaten sind schreibgeschützt.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personentabelle ist nicht verfügbar.');
+  PersonTable := Table17.TableName;
+  if (Table5 <> nil) and (Table5.TableName <> '') then
+    MarriageTable := Table5.TableName
+  else
+    MarriageTable := '';
+  Comparators := nil;
+  Connection := OpenConfiguredWriteConnection(Directory, Transaction,
+    Comparators);
+  try
+    if not DataAccessGenerationAvailable or
+      (AGeneration <> DataAccessGeneration) or
+      not IsConfiguredPersonSelection(ASource) or
+      (ReadOnlyPersonSelectionDirectory <> Directory) then
+      raise EDataModuleWriteUnavailable.Create(
+        'Der Mandant ist nicht mehr verfügbar.');
+    DeletePersonWithRelations(Connection, PersonTable, MarriageTable,
+      APersonNumber);
+  finally
+    Transaction.Free;
+    Connection.Free;
+    Comparators.Free;
+  end;
+end;
+
+procedure TDataModule2.ReloadConfiguredPersonSelection(ASource: TDataSource);
+begin
+  if not IsConfiguredPersonSelection(ASource) or
+    FConfiguredSelectionSearchActive then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personenauswahl kann nicht aktualisiert werden.');
+  FConfiguredSelectionQuery.DisableControls;
+  try
+    FConfiguredSelectionQuery.Close;
+    FConfiguredSelectionQuery.UnPrepare;
+    FConfiguredSelectionQuery.Open;
+    if not FConfiguredSelectionQuery.IsEmpty then
+      FConfiguredSelectionQuery.First;
+  finally
+    FConfiguredSelectionQuery.EnableControls;
+  end;
+  NotifySurnamesChanged;
 end;
 
 procedure TDataModule2.RefreshConfiguredPersonSelection(

@@ -11,11 +11,13 @@ type
   TTestAHW52PersonDetailsFrame = class(TTestCase)
   published
     procedure TestMainFormStreamsDetailsFrameAndPreservesBindings;
-    procedure TestReligionExitUsesGenealogyInterface;
+    procedure TestReligionExitDoesNotWriteThroughLegacyInterface;
     procedure TestReadOnlyReligionExitDoesNotUseGlobalInterface;
     procedure TestRelationshipChangeFocusesLocalEditControl;
     procedure TestPersonBindingFollowsDatasetAndPersistsEdits;
     procedure TestDetailsTextHints;
+    procedure TestDateYearExitUpdatesWeekdayLabels;
+    procedure TestDraftBindingUsesLocalDataSourceAndRestoresReadOnlySelection;
   end;
 
 implementation
@@ -23,13 +25,29 @@ implementation
 uses
   Classes, DB, DBCtrls, Forms, BufDataset, AHNDatenmodul,
   GenealogyDataModuleAccess, MemDS, AHNTextHint,
-  frmAhnenWinMain;
+  frmAhnenWinMain, AHW52PersonDraft, AHNPersonenDaten;
 
 type
   TTestDBComboBox = class(TDBComboBox)
   public
     procedure SimulateUserChange;
   end;
+
+  TDetailsDraftCommitProbe = class
+  public
+    Calls: Integer;
+    LastData: TPersonenEntwurfDaten;
+    function Commit(const AEntwurf: IPersonenEntwurf;
+      const ADaten: TPersonenEntwurfDaten): LongInt;
+  end;
+
+function TDetailsDraftCommitProbe.Commit(const AEntwurf: IPersonenEntwurf;
+  const ADaten: TPersonenEntwurfDaten): LongInt;
+begin
+  Inc(Calls);
+  LastData := ADaten;
+  Result := 50;
+end;
 
 procedure TTestDBComboBox.SimulateUserChange;
 begin
@@ -140,7 +158,8 @@ begin
   end;
 end;
 
-procedure TTestAHW52PersonDetailsFrame.TestReligionExitUsesGenealogyInterface;
+procedure TTestAHW52PersonDetailsFrame.
+  TestReligionExitDoesNotWriteThroughLegacyInterface;
 var
   dataModule: TDataModule2;
   dataSet: TMemDataset;
@@ -163,8 +182,8 @@ begin
 
     frame.DBComboBox7Exit(frame.dbcReligion);
 
-    AssertEquals('The religion value is written through the interface-backed field.',
-      'Synthetic religion', dataSet.FieldByName('Religion').AsString);
+    AssertEquals('The religion exit handler must not write directly into the interface-backed field.',
+      '', dataSet.FieldByName('Religion').AsString);
   finally
     frame.Free;
     dataModule.Free;
@@ -304,6 +323,137 @@ begin
     AssertTrue(Pos('Mehrere Titel mit Semikolon trennen', TitleEdit.Hint) = 1);
   finally
     Frame.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDetailsFrame.TestDateYearExitUpdatesWeekdayLabels;
+var
+  Frame: TDetailsFrame;
+begin
+  Application.Initialize;
+  Frame := TDetailsFrame.Create(nil);
+  try
+    Frame.dbeGebtag.Text := '01';
+    Frame.dbeGebmonat.Text := '01';
+    Frame.dbeGebjahr.Text := '2024';
+    Frame.PersonenDatumJahrVerlassen(Frame.dbeGebjahr);
+    AssertEquals('Mo', Frame.lblWochentagGeburt.Caption);
+
+    Frame.dbeTauftag.Text := '02';
+    Frame.dbeTaufmonat.Text := '01';
+    Frame.dbeTaufjahr.Text := '2024';
+    Frame.PersonenDatumJahrVerlassen(Frame.dbeTaufjahr);
+    AssertEquals('Di', Frame.lblWochentagTaufe.Caption);
+  finally
+    Frame.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonDetailsFrame.
+  TestDraftBindingUsesLocalDataSourceAndRestoresReadOnlySelection;
+var
+  Host: TForm;
+  Frame: TDetailsFrame;
+  SelectionData, DraftSchema: TBufDataset;
+  SelectionSource: TDataSource;
+  Probe: TDetailsDraftCommitProbe;
+  Draft: TPersonenEntwurf;
+begin
+  Application.Initialize;
+  Host := TForm.Create(nil);
+  SelectionData := TBufDataset.Create(nil);
+  DraftSchema := TBufDataset.Create(nil);
+  SelectionSource := TDataSource.Create(nil);
+  Probe := TDetailsDraftCommitProbe.Create;
+  Draft := nil;
+  try
+    SelectionData.FieldDefs.Add('Nummer', ftInteger);
+    SelectionData.FieldDefs.Add('Name', ftString, 45);
+    SelectionData.FieldDefs.Add('Vornamen', ftString, 45);
+    SelectionData.FieldDefs.Add('Geschlecht', ftString, 1);
+    SelectionData.CreateDataset;
+    SelectionData.Open;
+    SelectionData.Append;
+    SelectionData.FieldByName('Nummer').AsInteger := 10;
+    SelectionData.FieldByName('Name').AsString := 'Müller';
+    SelectionData.FieldByName('Vornamen').AsString := 'Anna';
+    SelectionData.FieldByName('Geschlecht').AsString := 'W';
+    SelectionData.Post;
+    SelectionData.ReadOnly := True;
+    SelectionSource.AutoEdit := False;
+    SelectionSource.DataSet := SelectionData;
+
+    DraftSchema.FieldDefs.Add('Nummer', ftInteger);
+    DraftSchema.FieldDefs.Add('Vater', ftInteger);
+    DraftSchema.FieldDefs.Add('Mutter', ftInteger);
+    DraftSchema.FieldDefs.Add('Name', ftString, 45);
+    DraftSchema.FieldDefs.Add('Vornamen', ftString, 45);
+    DraftSchema.FieldDefs.Add('Geschlecht', ftString, 1);
+    DraftSchema.FieldDefs.Add('Religion', ftString, 2);
+    DraftSchema.FieldDefs.Add('Beruf', ftString, 70);
+    DraftSchema.FieldDefs.Add('IDNR', ftString, 10);
+    DraftSchema.FieldDefs.Add('Gebtag', ftString, 2);
+    DraftSchema.FieldDefs.Add('Gebmonat', ftString, 2);
+    DraftSchema.FieldDefs.Add('Gebjahr', ftString, 4);
+    DraftSchema.FieldDefs.Add('Gebort', ftString, 40);
+    DraftSchema.FieldDefs.Add('Tauftag', ftString, 2);
+    DraftSchema.FieldDefs.Add('Taufmonat', ftString, 2);
+    DraftSchema.FieldDefs.Add('Taufjahr', ftString, 4);
+    DraftSchema.FieldDefs.Add('Taufort', ftString, 40);
+    DraftSchema.FieldDefs.Add('Taufpat', ftString, 120);
+    DraftSchema.FieldDefs.Add('Lebensort', ftString, 80);
+    DraftSchema.FieldDefs.Add('Sttag', ftString, 2);
+    DraftSchema.FieldDefs.Add('Stmonat', ftString, 2);
+    DraftSchema.FieldDefs.Add('Stjahr', ftString, 4);
+    DraftSchema.FieldDefs.Add('Stort', ftString, 40);
+    DraftSchema.FieldDefs.Add('Todesurs', ftString, 40);
+    DraftSchema.FieldDefs.Add('Begtag', ftString, 2);
+    DraftSchema.FieldDefs.Add('Begmonat', ftString, 2);
+    DraftSchema.FieldDefs.Add('Begjahr', ftString, 4);
+    DraftSchema.FieldDefs.Add('Begort', ftString, 40);
+    DraftSchema.FieldDefs.Add('Lebt', ftString, 1);
+    DraftSchema.FieldDefs.Add('Namex', ftString, 60);
+    DraftSchema.FieldDefs.Add('Rufname', ftString, 40);
+    DraftSchema.FieldDefs.Add('Kommentar', ftMemo);
+    DraftSchema.CreateDataset;
+    DraftSchema.Open;
+    DraftSchema.Append;
+    DraftSchema.Post;
+
+    Frame := TDetailsFrame.Create(Host);
+    Frame.Parent := Host;
+    Frame.BindReadOnlySelection(SelectionSource);
+    Draft := TPersonenEntwurf.Create(DraftSchema, 10, npbVater, 'W',
+      'Müller', 0, 0, 0, True, @Probe.Commit);
+    Frame.BindePersonenEntwurf(Draft);
+    AssertTrue('The details frame must report an active draft.',
+      Frame.PersonenEntwurfAktiv);
+    AssertTrue('The details controls must use the draft DataSource.',
+      Frame.dbeVornamen.DataSource.DataSet = Draft.DataSource.DataSet);
+    AssertTrue('The draft DataSource must not be the read-only selection.',
+      Frame.dbeVornamen.DataSource <> SelectionSource);
+    AssertFalse('Draft fields must be editable.', Frame.dbeVornamen.ReadOnly);
+
+    Draft.Dataset.Edit;
+    Frame.dbeVornamen.Text := 'Hans';
+    Draft.Dataset.Post;
+    Frame.BeendePersonenEntwurf(True);
+    AssertEquals(1, Probe.Calls);
+    AssertEquals('Hans', Probe.LastData.Vornamen);
+    AssertFalse('The draft must be finished after confirm.',
+      Frame.PersonenEntwurfAktiv);
+    AssertTrue('Read-only selection binding must be restored.',
+      Frame.dbeVornamen.ReadOnly);
+    AssertTrue('The controls must return to the selection DataSource.',
+      Frame.dbeVornamen.DataSource = SelectionSource);
+    Draft := nil;
+  finally
+    Frame.Free;
+    Probe.Free;
+    SelectionSource.Free;
+    SelectionData.Free;
+    DraftSchema.Free;
+    Host.Free;
   end;
 end;
 

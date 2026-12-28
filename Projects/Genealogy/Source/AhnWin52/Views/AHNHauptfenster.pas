@@ -11,19 +11,53 @@ uses
   TenantSessionContracts, AHW52PersonNameWriter,
   AHNAuswahl, AHNBearbeiten, AHNDetails,
   AHNEhe, AHNGeschwister, AHNBilderGalerie,
-  AHNText, AHNAdresse;
+  AHNText, AHNAdresse, AHNFamilienVerknuepfungVertrag,
+  AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterViewModel;
 
 type
+  TAHW52MenuEintrag = class(TMenuItem)
+  public
+    Aktion: TFamilienMenueAktionAnzeige;
+  end;
+
+  TMenuSelectionLink = class(TDataLink)
+  private
+    FOnChange: TNotifyEvent;
+  protected
+    procedure ActiveChanged; override;
+    procedure RecordChanged(Field: TField); override;
+    procedure DataSetChanged; override;
+    procedure DataSetScrolled(Distance: Integer); override;
+  public
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
   TAHNHauptfenster = class(TForm)
   private
     FActiveSession: IConfiguredTenantSession;
     FActiveModule: TDataModule2;
     FPersonNameWriter: IAHW52PersonNameWriter;
     FRelationshipDataSource: TDataSource;
+    FSelectionLink: TMenuSelectionLink;
+    FMenuSelectionSource: TDataSource;
+    FViewModel: TAHW52HauptfensterViewModel;
+    FMenuAnzeige: TAHW52HauptfensterMenuAnzeige;
     FPageControl: TPageControl;
     FTenantLabel: TLabel;
     FSwitchItem, FCloseItem, FNameListItem, FSourceListItem,
       FProfessionItem, FHouseNameItem, FVetternItem, FBasenItem: TMenuItem;
+    Datensatz1, neu1, mniNeuAllgemein, mniNeuVater, mniNeuMutter,
+      mniNeuKind, mniNeuPartner, mniNeuGeschwister: TMenuItem;
+    mniVerbinden, mniVerbindenVater, mniVerbindenMutter,
+      mniVerbindenKind, mniVerbindenPartner: TMenuItem;
+    mniTrennen, mniGeheZu, schen1: TMenuItem;
+    Grafikalt1, Grafik1, GrafikFaecher, GrafikI1, Grafikneu1: TMenuItem;
+    mnuVerbindungeinf252gen, mnuKindeinf252gen,
+      mnuVatereinf252gen, mnuMuttereinf252gen: TPopupMenu;
+    Verbindungeinfgen1, mniPartnerWaehlen, Verbindunglschen1: TMenuItem;
+    Kindereinfgen1, mniKindWaehlen, Kinderentfernen1: TMenuItem;
+    Vatereinfgen1, mniVaterWaehlen, Vaterentfernen1: TMenuItem;
+    Muttereinfgen1, mniMutterWaehlen, Mutterentfernen1: TMenuItem;
     FAuswahlFrame: TAuswahlFrame;
     FBearbeitenFrame: TBearbeitenFrame;
     FDetailsFrame: TDetailsFrame;
@@ -34,6 +68,28 @@ type
     FBilderGalerieFrame: TBilderGalerieFrame;
     FTabs: array[0..7] of TTabSheet;
     FTabCount: Integer;
+    procedure RefreshMenu;
+    procedure DatensatzMenuClick(Sender: TObject);
+    procedure PopupMenuPopup(Sender: TObject);
+    procedure NeueFamilienpersonClick(Sender: TObject);
+    procedure FamilienpersonWaehlenClick(Sender: TObject);
+    procedure FamilienaktionClick(Sender: TObject);
+    procedure GrafikClick(Sender: TObject);
+    procedure Vaterentfernen1Click(Sender: TObject);
+    procedure Mutterentfernen1Click(Sender: TObject);
+    procedure Kinderentfernen1Click(Sender: TObject);
+    procedure Verbindunglschen1Click(Sender: TObject);
+    procedure LoeschenClick(Sender: TObject);
+    procedure DatensatzNrClick(Sender: TObject);
+    procedure ProgrammInfoClick(Sender: TObject);
+    procedure PersonenEntwurfBeendet(Sender: TObject);
+    procedure SelectionChanged(Sender: TObject);
+    function AddMenu(AParent: TMenuItem; const AName, ACaption: string):
+      TMenuItem;
+    function AddItem(AParent: TMenuItem; const AName, ACaption: string;
+      AOnClick: TNotifyEvent = nil; AEnabled: Boolean = True): TMenuItem;
+    procedure AddSeparator(AParent: TMenuItem; const AName: string = '');
+    procedure BuildMenu(MainMenuControl: TMainMenu);
     procedure BuildInterface;
     procedure FormKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState);
@@ -85,7 +141,9 @@ uses
   AHW52ConfiguredDerivedListRepository,
   GenealogyDataModuleAccess, AHW52TenantCaption,
   AHNGregorianischerKalender, AHNRevolutionskalender, GregorianCalendarViewModel,
-  AHW52NameDaysForm, AHW52NameDaySource, AHNBrowserOstern;
+  AHW52NameDaysForm, AHW52NameDaySource, AHNBrowserOstern, AHNUeber,
+  AHNGrafikoptionen, AHNVerwandtschaftsgrafik,
+  AHW52ConfiguredGraphicSources, AHW52HauptfensterModel;
 
 function TAHNHauptfenster.AddTab(const ACaption, AName: string): TTabSheet;
 begin
@@ -100,11 +158,291 @@ begin
   end;
 end;
 
+procedure TAHNHauptfenster.AddSeparator(AParent: TMenuItem;
+  const AName: string);
+var
+  Item: TMenuItem;
+begin
+  Item := TMenuItem.Create(Self);
+  if AName <> '' then Item.Name := AName;
+  Item.Caption := '-';
+  AParent.Add(Item);
+end;
+
+function TAHNHauptfenster.AddMenu(AParent: TMenuItem;
+  const AName, ACaption: string): TMenuItem;
+begin
+  Result := TMenuItem.Create(Self);
+  Result.Name := AName;
+  Result.Caption := ACaption;
+  AParent.Add(Result);
+end;
+
+function TAHNHauptfenster.AddItem(AParent: TMenuItem;
+  const AName, ACaption: string; AOnClick: TNotifyEvent;
+  AEnabled: Boolean): TMenuItem;
+begin
+  Result := TMenuItem.Create(Self);
+  Result.Name := AName;
+  Result.Caption := ACaption;
+  Result.Enabled := AEnabled;
+  if Assigned(AOnClick) then Result.OnClick := AOnClick;
+  AParent.Add(Result);
+end;
+
+procedure TAHNHauptfenster.BuildMenu(MainMenuControl: TMainMenu);
+var
+  FileMenu, ExchangeMenu, DatensatzMenu, SearchMenu, ListenMenu,
+    AncestorsMenu, DescendantsMenu, CalendarMenu, PicturesMenu,
+    CheckMenu, InfoMenu, BackupMenu, SubMenu, Item: TMenuItem;
+
+  function TopMenu(const AName, ACaption: string): TMenuItem;
+  begin
+    Result := TMenuItem.Create(Self);
+    Result.Name := AName;
+    Result.Caption := ACaption;
+    MainMenuControl.Items.Add(Result);
+  end;
+
+begin
+  FileMenu := TopMenu('Datei1', 'Datei');
+  FSwitchItem := AddItem(FileMenu, 'MandantOeffnenWechseln',
+    'Mandant öffnen/wechseln', @SwitchTenantClick);
+  FCloseItem := AddItem(FileMenu, 'MandantSchliessen',
+    'Mandant schließen', @CloseTenantClick, False);
+  AddSeparator(FileMenu, 'N3');
+  AddItem(FileMenu, 'GebDatumTaufdatum1', 'Geb.-Datum -> Taufdatum', nil,
+    False).Visible := False;
+  AddItem(FileMenu, 'Datenlschen1', 'alle Daten löschen', nil, False);
+  AddItem(FileMenu, 'IDSatznr1', 'ID = Satznr.', nil, False);
+  AddItem(FileMenu, 'IDslschen1', 'IDs löschen', nil, False);
+  AddSeparator(FileMenu, 'N4');
+  AddItem(FileMenu, 'Datenschutzein1', 'Datenschutz ein', nil, False);
+  AddItem(FileMenu, 'Datenschutzaus1', 'Datenschutz aus', nil, False);
+  AddSeparator(FileMenu, 'N5');
+  AddItem(FileMenu, 'Druckereinstellung1', 'Druckereinstellung', nil, False);
+  AddItem(FileMenu, 'Bildschirmdrucken1', 'Bildschirm drucken', nil, False);
+  AddSeparator(FileMenu, 'N7');
+  AddItem(FileMenu, 'ExcelExport1', 'Excel-Export', nil, False);
+  AddSeparator(FileMenu, 'N6');
+  AddItem(FileMenu, 'EhenKiordnen1', 'Ehen/Kinder ordnen', nil, False);
+  AddSeparator(FileMenu, 'N28');
+  AddItem(FileMenu, 'beenden1', 'beenden', @ExitClick);
+
+  ExchangeMenu := TopMenu('Datenaustausch1', 'Datenaustausch');
+  AddItem(ExchangeMenu, 'AHNENDOSeinlesen1', 'AHNEN DOS einlesen', nil,
+    False).Visible := False;
+  AddItem(ExchangeMenu, 'OSBeinlesen1', 'OSB einlesen', nil, False).Visible := False;
+  AddItem(ExchangeMenu, 'GedcomDateischreiben1', 'Gedcom-Datei schreiben', nil,
+    False);
+  AddItem(ExchangeMenu, 'GedcomDateieinlesen1', 'Gedcom-Datei einlesen', nil,
+    False);
+  AddSeparator(ExchangeMenu, 'N18');
+  AddItem(ExchangeMenu, 'FOKODateierstellen1', 'FOKO-Datei erstellen', nil,
+    False);
+  AddItem(ExchangeMenu, 'FOKODateieditieren1', 'FOKO-Datei editieren', nil,
+    False);
+  AddSeparator(ExchangeMenu, 'N14');
+  AddItem(ExchangeMenu, 'inyTafelerstellen1', 'Tiny-Tafel erstellen', nil,
+    False);
+  AddSeparator(ExchangeMenu, 'N13');
+  AddItem(ExchangeMenu, 'Adressendateischreiben1', 'Adressendatei schreiben',
+    nil, False);
+
+  DatensatzMenu := TopMenu('Datensatz1', '&Datensatz');
+  Datensatz1 := DatensatzMenu;
+  DatensatzMenu.OnClick := @DatensatzMenuClick;
+  neu1 := AddMenu(DatensatzMenu, 'neu1', '&Neu');
+  mniNeuAllgemein := AddItem(neu1, 'mniNeuAllgemein', '&Allgemein',
+    @NeueFamilienpersonClick, False);
+  mniNeuVater := AddItem(neu1, 'mniNeuVater', '&Vater',
+    @NeueFamilienpersonClick, False);
+  mniNeuMutter := AddItem(neu1, 'mniNeuMutter', '&Mutter',
+    @NeueFamilienpersonClick, False);
+  mniNeuKind := AddItem(neu1, 'mniNeuKind', '&Kind',
+    @NeueFamilienpersonClick, False);
+  mniNeuPartner := AddItem(neu1, 'mniNeuPartner', '&Partner',
+    @NeueFamilienpersonClick, False);
+  mniNeuGeschwister := AddItem(neu1, 'mniNeuGeschwister', '&Geschwisterteil',
+    @NeueFamilienpersonClick, False);
+
+  mniVerbinden := AddMenu(DatensatzMenu, 'mniVerbinden', '&Verbinden');
+  mniVerbindenVater := AddItem(mniVerbinden, 'mniVerbindenVater', '&Vater',
+    @FamilienpersonWaehlenClick, False);
+  mniVerbindenMutter := AddItem(mniVerbinden, 'mniVerbindenMutter', '&Mutter',
+    @FamilienpersonWaehlenClick, False);
+  mniVerbindenKind := AddItem(mniVerbinden, 'mniVerbindenKind', '&Kind',
+    @FamilienpersonWaehlenClick, False);
+  mniVerbindenPartner := AddItem(mniVerbinden, 'mniVerbindenPartner',
+    '&Partner', @FamilienpersonWaehlenClick, False);
+
+  mniTrennen := AddMenu(DatensatzMenu, 'mniTrennen', '&Trennen');
+  mniTrennen.Enabled := False;
+  mniGeheZu := AddMenu(DatensatzMenu, 'mniGeheZu', '&Gehe zu');
+  mniGeheZu.Enabled := False;
+  AddSeparator(DatensatzMenu, 'N1');
+  schen1 := AddItem(DatensatzMenu, 'schen1', 'löschen', @LoeschenClick,
+    False);
+
+  SearchMenu := TopMenu('Suchen1', 'Suchen');
+  AddItem(SearchMenu, 'DatensatzNr1', 'Datensatz-Nr.', @DatensatzNrClick);
+  AddSeparator(SearchMenu, 'N8');
+  AddItem(SearchMenu, 'GlobaleSuche1', 'Globale Suche', nil, False);
+  AddSeparator(SearchMenu, 'N27');
+  AddItem(SearchMenu, 'Partnersuche1', 'Partnersuche', nil, False);
+  AddItem(SearchMenu, 'LetzteSuche1', 'Letzte Suche', nil, False);
+  AddItem(SearchMenu, 'anzeigen1', 'anzeigen', nil, False);
+  AddItem(SearchMenu, 'drucken1', 'drucken', nil, False);
+  AddSeparator(SearchMenu, 'N20');
+  AddItem(SearchMenu, 'Verwandtschaft1', 'Verwandtschaft', nil, False);
+  FVetternItem := AddItem(SearchMenu, 'Vettern1', 'Vettern', @VetternClick,
+    False);
+  FBasenItem := AddItem(SearchMenu, 'Basen1', 'Basen', @BasenClick, False);
+
+  ListenMenu := TopMenu('Listen1', 'Listen');
+  AddItem(ListenMenu, 'Familienblatt2', 'Familienblatt', nil, False);
+  AddItem(ListenMenu, 'FamilienblattHTML1', 'Familienblatt HTML', nil, False);
+  AddItem(ListenMenu, 'FamGrafik1', 'Familien-Grafik', nil, False);
+  AddSeparator(ListenMenu, 'N15');
+  AddItem(ListenMenu, 'OFBDruck1', 'OFB-Druck', nil, False);
+  AddSeparator(ListenMenu, 'N11');
+  FNameListItem := AddItem(ListenMenu, 'Namensliste1', 'Namensliste',
+    @NameListClick, False);
+  SubMenu := AddMenu(ListenMenu, 'Ortsliste1', 'Ortsliste');
+  AddItem(SubMenu, 'allePersonen2', 'alle Personen', nil, False);
+  AddItem(SubMenu, 'Probandenname1', 'Probandenname', nil, False);
+  FSourceListItem := AddItem(ListenMenu, 'Quellenliste1', 'Quellenliste',
+    @SourceListClick, False);
+  AddSeparator(ListenMenu, 'N12');
+  AddItem(ListenMenu, 'NamensListeeditieren1', 'Namens-Verwaltung',
+    @NameListClick, False);
+  AddItem(ListenMenu, 'OrtsDatei1', 'Orts-Verwaltung', nil, False);
+  FProfessionItem := AddItem(ListenMenu, 'BerufeVerwaltung1',
+    'Berufe-Verwaltung', @ProfessionListClick, False);
+  AddItem(ListenMenu, 'QuellenListeeditieren1', 'Quellen-Verwaltung',
+    @SourceListClick, False);
+  FHouseNameItem := AddItem(ListenMenu, 'HofnamenVerwaltung1',
+    'Hofnamen-Verwaltung', @HouseNameListClick, False);
+  AddSeparator(ListenMenu, 'N26');
+  AddItem(ListenMenu, 'Listenaktualisieren1', 'Listen aktualisieren', nil,
+    False);
+
+  AncestorsMenu := TopMenu('Vorfahren1', 'Vorfahren');
+  AddItem(AncestorsMenu, 'Listen2', 'Listen', nil, False);
+  AddSeparator(AncestorsMenu, 'N21');
+  AddItem(AncestorsMenu, 'Proband1', 'Proband', nil, False);
+  AddItem(AncestorsMenu, 'allePersonen3', 'alle Personen', nil, False);
+  AddItem(AncestorsMenu, 'Basisahnen1', 'Basisahnen', nil, False);
+  Grafikalt1 := AddItem(AncestorsMenu, 'Grafikalt1', 'Grafik horiz.',
+    @GrafikClick, False);
+  Grafik1 := AddItem(AncestorsMenu, 'Grafik1', 'Grafik vert.',
+    @GrafikClick, False);
+  GrafikFaecher := AddItem(AncestorsMenu, 'GrafikFaecher',
+    'Fächerdiagramm', @GrafikClick, False);
+
+  DescendantsMenu := TopMenu('Nachfahren1', 'Nachfahren');
+  AddItem(DescendantsMenu, 'Liste1', 'Listen', nil, False);
+  AddItem(DescendantsMenu, 'geschachtelt1', 'geschachtelt', nil, False);
+  AddSeparator(DescendantsMenu, 'N24');
+  GrafikI1 := AddItem(DescendantsMenu, 'GrafikI1', 'Grafik horiz.',
+    @GrafikClick, False);
+  Grafikneu1 := AddItem(DescendantsMenu, 'Grafikneu1', 'Grafik vert.',
+    @GrafikClick, False);
+
+  CalendarMenu := TopMenu('Kalender1', 'Kalender');
+  AddItem(CalendarMenu, 'GregorianischerKalender1',
+    'Gregorianischer Kalender', @GregorianischerKalender1Click);
+  AddItem(CalendarMenu, 'FrzRevolutionskalender1',
+    'Frz.Revolutionskalender', @FrzRevolutionskalender1Click);
+  AddItem(CalendarMenu, 'Osterberechnung1', 'Osterberechnung',
+    @Osterberechnung1Click);
+  AddItem(CalendarMenu, 'ChristlicheNamenstage1', 'Christliche Namenstage',
+    @ChristlicheNamenstage1Click);
+
+  PicturesMenu := TopMenu('Bilder1', 'Bilder');
+  AddItem(PicturesMenu, 'einfgen1', 'einfügen', nil, False);
+  AddItem(PicturesMenu, 'entfernen1', 'entfernen', nil, False);
+  AddSeparator(PicturesMenu, 'N17');
+  AddItem(PicturesMenu, 'bmpjpg1', 'bmp -> jpg', nil, False);
+  AddSeparator(PicturesMenu, 'N16');
+  AddItem(PicturesMenu, 'alleBilderentfernen1', 'alle Bilder entfernen', nil,
+    False);
+  AddItem(PicturesMenu, 'bernehmen1', 'übernehmen', nil, False);
+
+  CheckMenu := TopMenu('Datenprfung1', 'Datenprüfung');
+  AddItem(CheckMenu, 'Prfen1', 'Plausibilitäts-Prüfung', nil, False);
+  AddSeparator(CheckMenu, 'N29');
+  AddItem(CheckMenu, 'Einzelpersonen1', 'Einzelpersonen ', nil, False);
+  AddItem(CheckMenu, 'DoppelteEintrge1', 'Mehrfach-Einträge', nil, False);
+  AddSeparator(CheckMenu, 'N30');
+  AddItem(CheckMenu, 'nichtverknpfteBeziehungen1',
+    'nicht verknüpfte Beziehungen', nil, False);
+  SubMenu := AddMenu(CheckMenu, 'Filter1', 'Filter');
+  AddItem(SubMenu, 'ID1', 'ID', nil, False);
+  AddItem(SubMenu, 'Name1', 'Name', nil, False);
+  AddItem(SubMenu, 'Hausname1', 'Hofname', nil, False);
+  AddSeparator(SubMenu, 'N2');
+  AddItem(SubMenu, 'aus1', 'aus', nil, False);
+
+  InfoMenu := TopMenu('Info1', 'Info');
+  AddItem(InfoMenu, 'Hilfe1', 'Hilfe', nil, False);
+  AddSeparator(InfoMenu, 'N10');
+  Item := AddItem(InfoMenu, 'mnuProgrammInfo', 'Über AHNENWIN',
+    @ProgrammInfoClick);
+  AddSeparator(InfoMenu, 'N31');
+  AddItem(InfoMenu, 'Fenstertitelndern1', 'Fenstertitel ändern', nil, False);
+
+  BackupMenu := TopMenu('Datensicherung1', 'Sicherung');
+  AddItem(BackupMenu, 'Datensichern1', 'Daten sichern', nil, False);
+  AddItem(BackupMenu, 'SicherungsDateieinlesen2',
+    'Sicherungs-Datei einlesen', nil, False);
+
+  { Kontextmenues der Bearbeiten-Ansicht (Referenznamen). }
+  mnuVerbindungeinf252gen := TPopupMenu.Create(Self);
+  mnuVerbindungeinf252gen.Name := 'mnuVerbindungeinf252gen';
+  mnuVerbindungeinf252gen.OnPopup := @PopupMenuPopup;
+  Verbindungeinfgen1 := AddItem(mnuVerbindungeinf252gen.Items,
+    'Verbindungeinfgen1', 'Neuer Partner', @NeueFamilienpersonClick, False);
+  mniPartnerWaehlen := AddItem(mnuVerbindungeinf252gen.Items,
+    'mniPartnerWaehlen', 'Partner w��hlen', @FamilienpersonWaehlenClick, False);
+  Verbindunglschen1 := AddItem(mnuVerbindungeinf252gen.Items,
+    'Verbindunglschen1', 'Verbindung entfernen', @Verbindunglschen1Click,
+    False);
+
+  mnuKindeinf252gen := TPopupMenu.Create(Self);
+  mnuKindeinf252gen.Name := 'mnuKindeinf252gen';
+  mnuKindeinf252gen.OnPopup := @PopupMenuPopup;
+  Kindereinfgen1 := AddItem(mnuKindeinf252gen.Items, 'Kindereinfgen1',
+    'Neues Kind', @NeueFamilienpersonClick, False);
+  mniKindWaehlen := AddItem(mnuKindeinf252gen.Items, 'mniKindWaehlen',
+    'Kind w��hlen', @FamilienpersonWaehlenClick, False);
+  Kinderentfernen1 := AddItem(mnuKindeinf252gen.Items, 'Kinderentfernen1',
+    'Kind entfernen', @Kinderentfernen1Click, False);
+
+  mnuVatereinf252gen := TPopupMenu.Create(Self);
+  mnuVatereinf252gen.Name := 'mnuVatereinf252gen';
+  mnuVatereinf252gen.OnPopup := @PopupMenuPopup;
+  Vatereinfgen1 := AddItem(mnuVatereinf252gen.Items, 'Vatereinfgen1',
+    'Neuer Vater', @NeueFamilienpersonClick, False);
+  mniVaterWaehlen := AddItem(mnuVatereinf252gen.Items, 'mniVaterWaehlen',
+    'Vater w��hlen', @FamilienpersonWaehlenClick, False);
+  Vaterentfernen1 := AddItem(mnuVatereinf252gen.Items, 'Vaterentfernen1',
+    'Vater entfernen', @Vaterentfernen1Click, False);
+
+  mnuMuttereinf252gen := TPopupMenu.Create(Self);
+  mnuMuttereinf252gen.Name := 'mnuMuttereinf252gen';
+  mnuMuttereinf252gen.OnPopup := @PopupMenuPopup;
+  Muttereinfgen1 := AddItem(mnuMuttereinf252gen.Items, 'Muttereinfgen1',
+    'Neue Mutter', @NeueFamilienpersonClick, False);
+  mniMutterWaehlen := AddItem(mnuMuttereinf252gen.Items, 'mniMutterWaehlen',
+    'Mutter w��hlen', @FamilienpersonWaehlenClick, False);
+  Mutterentfernen1 := AddItem(mnuMuttereinf252gen.Items, 'Mutterentfernen1',
+    'Mutter entfernen', @Mutterentfernen1Click, False);
+end;
+
 procedure TAHNHauptfenster.BuildInterface;
 var
   MainMenuControl: TMainMenu;
-  FileMenu, SearchMenu, ListenMenu, Kalender1, KalenderEintrag,
-    ExitItem: TMenuItem;
   Tab: TTabSheet;
 begin
   Caption := AHW52DefaultCaption;
@@ -118,98 +456,7 @@ begin
   MainMenuControl := TMainMenu.Create(Self);
   MainMenuControl.Name := 'mnuDatei';
   Menu := MainMenuControl;
-  FileMenu := TMenuItem.Create(MainMenuControl);
-  FileMenu.Name := 'Datei1';
-  FileMenu.Caption := 'Datei';
-  MainMenuControl.Items.Add(FileMenu);
-  FSwitchItem := TMenuItem.Create(Self);
-  FSwitchItem.Name := 'MandantOeffnenWechseln';
-  FSwitchItem.Caption := 'Mandant öffnen/wechseln';
-  FSwitchItem.OnClick := @SwitchTenantClick;
-  FileMenu.Add(FSwitchItem);
-  FCloseItem := TMenuItem.Create(Self);
-  FCloseItem.Name := 'MandantSchliessen';
-  FCloseItem.Caption := 'Mandant schließen';
-  FCloseItem.OnClick := @CloseTenantClick;
-  FCloseItem.Enabled := False;
-  FileMenu.Add(FCloseItem);
-  FileMenu.AddSeparator;
-  ExitItem := TMenuItem.Create(Self);
-  ExitItem.Name := 'Beenden1';
-  ExitItem.Caption := 'Beenden';
-  ExitItem.OnClick := @ExitClick;
-  FileMenu.Add(ExitItem);
-
-  SearchMenu := TMenuItem.Create(MainMenuControl);
-  SearchMenu.Name := 'Suchen1';
-  SearchMenu.Caption := 'Suchen';
-  MainMenuControl.Items.Add(SearchMenu);
-  FVetternItem := TMenuItem.Create(Self);
-  FVetternItem.Name := 'Vettern1';
-  FVetternItem.Caption := 'Vettern';
-  FVetternItem.Enabled := False;
-  FVetternItem.OnClick := @VetternClick;
-  SearchMenu.Add(FVetternItem);
-  FBasenItem := TMenuItem.Create(Self);
-  FBasenItem.Name := 'Basen1';
-  FBasenItem.Caption := 'Basen';
-  FBasenItem.Enabled := False;
-  FBasenItem.OnClick := @BasenClick;
-  SearchMenu.Add(FBasenItem);
-
-  ListenMenu := TMenuItem.Create(MainMenuControl);
-  ListenMenu.Name := 'Listen1';
-  ListenMenu.Caption := 'Listen';
-  MainMenuControl.Items.Add(ListenMenu);
-  FNameListItem := TMenuItem.Create(Self);
-  FNameListItem.Name := 'Namensliste1';
-  FNameListItem.Caption := 'Namensliste';
-  FNameListItem.Enabled := False;
-  FNameListItem.OnClick := @NameListClick;
-  ListenMenu.Add(FNameListItem);
-  FSourceListItem := TMenuItem.Create(Self);
-  FSourceListItem.Name := 'Quellenliste1';
-  FSourceListItem.Caption := 'Quellenliste';
-  FSourceListItem.Enabled := False;
-  FSourceListItem.OnClick := @SourceListClick;
-  ListenMenu.Add(FSourceListItem);
-  FProfessionItem := TMenuItem.Create(Self);
-  FProfessionItem.Name := 'Berufsliste1';
-  FProfessionItem.Caption := 'Berufsliste';
-  FProfessionItem.Enabled := False;
-  FProfessionItem.OnClick := @ProfessionListClick;
-  ListenMenu.Add(FProfessionItem);
-  FHouseNameItem := TMenuItem.Create(Self);
-  FHouseNameItem.Name := 'Hofnamenliste1';
-  FHouseNameItem.Caption := 'Hofnamenliste';
-  FHouseNameItem.Enabled := False;
-  FHouseNameItem.OnClick := @HouseNameListClick;
-  ListenMenu.Add(FHouseNameItem);
-
-  Kalender1 := TMenuItem.Create(Self);
-  Kalender1.Name := 'Kalender1';
-  Kalender1.Caption := 'Kalender';
-  MainMenuControl.Items.Add(Kalender1);
-  KalenderEintrag := TMenuItem.Create(Self);
-  KalenderEintrag.Name := 'GregorianischerKalender1';
-  KalenderEintrag.Caption := 'Gregorianischer Kalender';
-  KalenderEintrag.OnClick := @GregorianischerKalender1Click;
-  Kalender1.Add(KalenderEintrag);
-  KalenderEintrag := TMenuItem.Create(Self);
-  KalenderEintrag.Name := 'FrzRevolutionskalender1';
-  KalenderEintrag.Caption := 'Frz.Revolutionskalender';
-  KalenderEintrag.OnClick := @FrzRevolutionskalender1Click;
-  Kalender1.Add(KalenderEintrag);
-  KalenderEintrag := TMenuItem.Create(Self);
-  KalenderEintrag.Name := 'Osterberechnung1';
-  KalenderEintrag.Caption := 'Osterberechnung';
-  KalenderEintrag.OnClick := @Osterberechnung1Click;
-  Kalender1.Add(KalenderEintrag);
-  KalenderEintrag := TMenuItem.Create(Self);
-  KalenderEintrag.Name := 'ChristlicheNamenstage1';
-  KalenderEintrag.Caption := 'Christliche Namenstage';
-  KalenderEintrag.OnClick := @ChristlicheNamenstage1Click;
-  Kalender1.Add(KalenderEintrag);
+  BuildMenu(MainMenuControl);
 
   FTenantLabel := TLabel.Create(Self);
   FTenantLabel.Name := 'MandantStatus';
@@ -244,6 +491,7 @@ begin
   FDetailsFrame.Name := 'DetailsFrame';
   FDetailsFrame.Parent := Tab;
   FDetailsFrame.Align := alClient;
+  FDetailsFrame.OnPersonenEntwurfBeendet := @PersonenEntwurfBeendet;
 
   Tab := AddTab('Ehen u.a.', 'tabEhenua');
   FEheFrame := TEheFrame.Create(Self);
@@ -276,15 +524,506 @@ begin
   FBilderGalerieFrame.Align := alClient;
 end;
 
+procedure TMenuSelectionLink.ActiveChanged;
+begin
+  inherited ActiveChanged;
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TMenuSelectionLink.RecordChanged(Field: TField);
+begin
+  inherited RecordChanged(Field);
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TMenuSelectionLink.DataSetChanged;
+begin
+  inherited DataSetChanged;
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TMenuSelectionLink.DataSetScrolled(Distance: Integer);
+begin
+  inherited DataSetScrolled(Distance);
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TAHNHauptfenster.RefreshMenu;
+var
+  Anzeige: TAHW52HauptfensterMenuAnzeige;
+  Zustand: TFamilienMenueZustand;
+  KindSprungziel, VerbindungsSprungziel: Boolean;
+  DummyNumber: LongInt;
+
+  procedure FillActionMenu(AItem: TMenuItem; ATrennen: Boolean);
+  var
+    I: Integer;
+    Entry: TAHW52MenuEintrag;
+  begin
+    while AItem.Count > 0 do
+      AItem.Items[0].Free;
+    for I := 0 to High(Anzeige.Aktionen) do
+      if Anzeige.Aktionen[I].Trennen = ATrennen then
+      begin
+        Entry := TAHW52MenuEintrag.Create(Self);
+        Entry.Name := AItem.Name + 'Eintrag' + IntToStr(AItem.Count);
+        Entry.Aktion := Anzeige.Aktionen[I];
+        Entry.Caption := Anzeige.Aktionen[I].Caption;
+        Entry.OnClick := @FamilienaktionClick;
+        AItem.Add(Entry);
+      end;
+    AItem.Enabled := AItem.Count > 0;
+  end;
+
+begin
+  if (FViewModel = nil) or (Datensatz1 = nil) then Exit;
+  KindSprungziel := (FBearbeitenFrame <> nil) and
+    FBearbeitenFrame.SelectedChildNumber(DummyNumber);
+  VerbindungsSprungziel := (FBearbeitenFrame <> nil) and
+    FBearbeitenFrame.SelectedPartnershipNumber(DummyNumber);
+  Anzeige := FViewModel.AktualisiereMenue(
+    (FDetailsFrame <> nil) and FDetailsFrame.PersonenEntwurfAktiv,
+    KindSprungziel, VerbindungsSprungziel);
+  FMenuAnzeige := Anzeige;
+  Zustand := Anzeige.Familien.Zustand;
+  Datensatz1.Enabled := Anzeige.MandantOffen;
+  mniNeuAllgemein.Enabled := Zustand.NeuAllgemein;
+  mniNeuVater.Enabled := Zustand.NeuVater;
+  mniNeuMutter.Enabled := Zustand.NeuMutter;
+  mniNeuKind.Enabled := Zustand.NeuKind;
+  mniNeuPartner.Enabled := Zustand.NeuPartner;
+  mniNeuGeschwister.Enabled := Zustand.NeuGeschwister;
+  neu1.Enabled := Zustand.NeuAllgemein or Zustand.NeuVater or
+    Zustand.NeuMutter or Zustand.NeuKind or Zustand.NeuPartner or
+    Zustand.NeuGeschwister;
+  mniVerbinden.Enabled := Zustand.Verbinden;
+  mniVerbindenVater.Enabled := Zustand.VerbindenVater;
+  mniVerbindenMutter.Enabled := Zustand.VerbindenMutter;
+  mniVerbindenKind.Enabled := Zustand.VerbindenKind;
+  mniVerbindenPartner.Enabled := Zustand.VerbindenPartner;
+  if Vatereinfgen1 <> nil then
+  begin
+    Vatereinfgen1.Enabled := Zustand.NeuVater;
+    mniVaterWaehlen.Enabled := Zustand.VerbindenVater;
+    Vaterentfernen1.Enabled := Zustand.VaterEntfernen;
+    Vatereinfgen1.Caption := Anzeige.Familien.VaterNeu;
+    mniVaterWaehlen.Caption := Anzeige.Familien.VaterWaehlen;
+    Vaterentfernen1.Caption := Anzeige.Familien.VaterEntfernen;
+  end;
+  if Muttereinfgen1 <> nil then
+  begin
+    Muttereinfgen1.Enabled := Zustand.NeuMutter;
+    mniMutterWaehlen.Enabled := Zustand.VerbindenMutter;
+    Mutterentfernen1.Enabled := Zustand.MutterEntfernen;
+    Muttereinfgen1.Caption := Anzeige.Familien.MutterNeu;
+    mniMutterWaehlen.Caption := Anzeige.Familien.MutterWaehlen;
+    Mutterentfernen1.Caption := Anzeige.Familien.MutterEntfernen;
+  end;
+  if Kindereinfgen1 <> nil then
+  begin
+    Kindereinfgen1.Enabled := Zustand.NeuKind;
+    mniKindWaehlen.Enabled := Zustand.VerbindenKind;
+    Kinderentfernen1.Enabled := Zustand.KindEntfernen;
+  end;
+  if Verbindungeinfgen1 <> nil then
+  begin
+    Verbindungeinfgen1.Enabled := Zustand.NeuPartner;
+    mniPartnerWaehlen.Enabled := Zustand.VerbindenPartner;
+    Verbindunglschen1.Enabled := Zustand.PartnerEntfernen;
+  end;
+  FillActionMenu(mniTrennen, True);
+  FillActionMenu(mniGeheZu, False);
+  schen1.Enabled := Anzeige.MandantOffen and Anzeige.PersonAktiv and
+    Anzeige.Schreibbar;
+end;
+
+procedure TAHNHauptfenster.DatensatzMenuClick(Sender: TObject);
+begin
+  RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.PopupMenuPopup(Sender: TObject);
+begin
+  RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.SelectionChanged(Sender: TObject);
+begin
+  if (FPageControl <> nil) and FPageControl.Visible then
+    RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.PersonenEntwurfBeendet(Sender: TObject);
+begin
+  RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.NeueFamilienpersonClick(Sender: TObject);
+var
+  Beziehung: TNeuePersonBeziehung;
+  Draft: IPersonenEntwurf;
+begin
+  if Sender = mniNeuAllgemein then
+    Beziehung := npbAllgemein
+  else if (Sender = mniNeuVater) or (Sender = Vatereinfgen1) then
+    Beziehung := npbVater
+  else if (Sender = mniNeuMutter) or (Sender = Muttereinfgen1) then
+    Beziehung := npbMutter
+  else if (Sender = mniNeuKind) or (Sender = Kindereinfgen1) then
+    Beziehung := npbKind
+  else if (Sender = mniNeuPartner) or (Sender = Verbindungeinfgen1) then
+    Beziehung := npbPartner
+  else if Sender = mniNeuGeschwister then
+    Beziehung := npbGeschwister
+  else
+    Exit;
+  Draft := nil;
+  try
+    Draft := FViewModel.StarteNeuenDatensatz(Beziehung);
+    FDetailsFrame.BindePersonenEntwurf(Draft);
+    Draft := nil;
+    ActivateTab(FTabs[2]);
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      Draft := nil;
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.FamilienpersonWaehlenClick(Sender: TObject);
+var
+  Art: TFamilienVerknuepfung;
+  Value: string;
+  ZielNummer: LongInt;
+begin
+  if (Sender = mniVerbindenVater) or (Sender = mniVaterWaehlen) then
+    Art := fvVater
+  else if (Sender = mniVerbindenMutter) or (Sender = mniMutterWaehlen) then
+    Art := fvMutter
+  else if (Sender = mniVerbindenKind) or (Sender = mniKindWaehlen) then
+    Art := fvKind
+  else if (Sender = mniVerbindenPartner) or (Sender = mniPartnerWaehlen) then
+    Art := fvPartner
+  else
+    Exit;
+  if not FMenuAnzeige.Schreibbar or not FMenuAnzeige.PersonAktiv then Exit;
+  Value := '';
+  if not InputQuery('Person auswählen', 'Personennummer der Zielperson:',
+    Value) then Exit;
+  ZielNummer := StrToIntDef(Trim(Value), 0);
+  if (ZielNummer <= 0) or (ZielNummer = FMenuAnzeige.PersonNummer) then
+  begin
+    ShowMessage('Bitte eine andere vorhandene Person auswählen.');
+    Exit;
+  end;
+  try
+    FViewModel.Verbinde(FMenuAnzeige.PersonNummer, ZielNummer, Art);
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.FamilienaktionClick(Sender: TObject);
+var
+  Entry: TAHW52MenuEintrag;
+begin
+  if not (Sender is TAHW52MenuEintrag) then Exit;
+  Entry := TAHW52MenuEintrag(Sender);
+  try
+    if Entry.Aktion.Trennen then
+    begin
+      if MessageDlg('Beziehung zu ' + Entry.Caption + ' trennen?',
+        mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+      FViewModel.Trenne(Entry.Aktion.Bezug, Entry.Aktion.Ziel,
+        Entry.Aktion.Art);
+    end
+    else
+    begin
+      FViewModel.GeheZu(Entry.Aktion.Bezug, Entry.Aktion.Ziel);
+      ActivateTab(FTabs[1]);
+    end;
+    RefreshMenu;
+  except
+    on E: Exception do
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+  end;
+end;
+
+function MenuRelationName(const AContext: TAHW52MenuContext;
+  ANumber: LongInt; AArt: TFamilienMenueArt): string;
+var
+  I: Integer;
+begin
+  Result := IntToStr(ANumber);
+  for I := 0 to High(AContext.Relationen) do
+    if (AContext.Relationen[I].ZielNummer = ANumber) and
+       (AContext.Relationen[I].Art = AArt) then
+    begin
+      Result := Trim(AContext.Relationen[I].Name + ' ' +
+        AContext.Relationen[I].Vornamen);
+      if Result = '' then Result := IntToStr(ANumber);
+      Exit;
+    end;
+end;
+
+procedure TAHNHauptfenster.Vaterentfernen1Click(Sender: TObject);
+var
+  Context: TAHW52MenuContext;
+  PersonName: string;
+begin
+  RefreshMenu;
+  if not FMenuAnzeige.Schreibbar or not FMenuAnzeige.PersonAktiv then Exit;
+  Context := FViewModel.LetzterKontext;
+  if Context.VaterNummer <= 0 then Exit;
+  PersonName := Trim(Context.VaterName);
+  if PersonName = '' then PersonName := 'unbekannt';
+  if MessageDlg(PersonName + ' als Vater entfernen ?',
+    mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+  try
+    FViewModel.Trenne(Context.PersonNummer, Context.VaterNummer, fmVater);
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.Mutterentfernen1Click(Sender: TObject);
+var
+  Context: TAHW52MenuContext;
+  PersonName: string;
+begin
+  RefreshMenu;
+  if not FMenuAnzeige.Schreibbar or not FMenuAnzeige.PersonAktiv then Exit;
+  Context := FViewModel.LetzterKontext;
+  if Context.MutterNummer <= 0 then Exit;
+  PersonName := Trim(Context.MutterName);
+  if PersonName = '' then PersonName := 'unbekannt';
+  if MessageDlg(PersonName + ' als Mutter entfernen ?',
+    mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+  try
+    FViewModel.Trenne(Context.PersonNummer, Context.MutterNummer, fmMutter);
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.Kinderentfernen1Click(Sender: TObject);
+var
+  Context: TAHW52MenuContext;
+  ChildNumber: LongInt;
+  PersonName: string;
+begin
+  RefreshMenu;
+  if not FMenuAnzeige.Schreibbar or not FMenuAnzeige.PersonAktiv then Exit;
+  if (FBearbeitenFrame = nil) or
+     not FBearbeitenFrame.SelectedChildNumber(ChildNumber) then Exit;
+  Context := FViewModel.LetzterKontext;
+  PersonName := MenuRelationName(Context, ChildNumber, fmKindBiologisch);
+  if MessageDlg('als Kind entfernen ?'#13#10 + PersonName,
+    mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+  try
+    FViewModel.EntferneBiologischeEltern(ChildNumber);
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.Verbindunglschen1Click(Sender: TObject);
+var
+  Context: TAHW52MenuContext;
+  PartnerNumber: LongInt;
+  PersonName: string;
+begin
+  RefreshMenu;
+  if not FMenuAnzeige.Schreibbar or not FMenuAnzeige.PersonAktiv then Exit;
+  if (FBearbeitenFrame = nil) or
+     not FBearbeitenFrame.SelectedPartnershipNumber(PartnerNumber) then Exit;
+  Context := FViewModel.LetzterKontext;
+  PersonName := MenuRelationName(Context, PartnerNumber, fmPartner);
+  if MessageDlg('als (Ehe-)Partner entfernen ?'#13#10 + PersonName,
+    mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+  try
+    FViewModel.Trenne(Context.PersonNummer, PartnerNumber, fmPartner);
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.GrafikClick(Sender: TObject);
+var
+  Modus: TGrafikmodus;
+  Art: TAHW52GrafikArt;
+  Pruefung: TAHW52GrafikPruefung;
+  OptionsForm: TForm12;
+  Chart: TForm13;
+  Sources: TAHW52ConfiguredGraphicSources;
+  Optionen: TGrafikoptionen;
+begin
+  if Sender = Grafikalt1 then
+  begin
+    Modus := gmVorfahrenHorizontal;
+    Art := gaVorfahrenHorizontal;
+  end
+  else if Sender = Grafik1 then
+  begin
+    Modus := gmVorfahrenVertikal;
+    Art := gaVorfahrenVertikal;
+  end
+  else if Sender = GrafikFaecher then
+  begin
+    Modus := gmFaecher;
+    Art := gaFaecher;
+  end
+  else if Sender = GrafikI1 then
+  begin
+    Modus := gmNachfahrenHorizontal;
+    Art := gaNachfahrenHorizontal;
+  end
+  else if Sender = Grafikneu1 then
+  begin
+    Modus := gmNachfahrenVertikal;
+    Art := gaNachfahrenVertikal;
+  end
+  else
+    Exit;
+
+  try
+    Pruefung := FViewModel.PruefeGrafik(Art);
+    if not Pruefung.Moeglich then
+    begin
+      MessageDlg(Pruefung.Hinweis, mtInformation, [mbOK], 0);
+      Exit;
+    end;
+    if (FActiveModule = nil) or (FMenuSelectionSource = nil) then
+      Exit;
+    OptionsForm := TForm12.Create(Self);
+    try
+      OptionsForm.Konfigurieren(Modus);
+      if OptionsForm.ShowModal <> mrOk then Exit;
+      Optionen := OptionsForm.Ergebnis;
+    finally
+      OptionsForm.Free;
+    end;
+    Sources := TAHW52ConfiguredGraphicSources.Create(FActiveModule,
+      FMenuSelectionSource);
+    try
+      Chart := TForm13.CreateChart(Self, Sources, Optionen);
+    except
+      Sources.Free;
+      raise;
+    end;
+    try
+      case Modus of
+        gmVorfahrenHorizontal: Chart.Caption := 'Vorfahren-Grafik horiz.';
+        gmVorfahrenVertikal: Chart.Caption := 'Vorfahren-Grafik vert.';
+        gmNachfahrenHorizontal: Chart.Caption := 'Nachfahren-Grafik horiz.';
+        gmNachfahrenVertikal: Chart.Caption := 'Nachfahren-Grafik vert.';
+        gmFaecher: Chart.Caption := 'Vorfahren-Fächerdiagramm';
+      end;
+      Chart.ShowModal;
+    finally
+      Chart.Free;
+    end;
+  except
+    on E: Exception do
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+  end;
+end;
+
+procedure TAHNHauptfenster.LoeschenClick(Sender: TObject);
+begin
+  try
+    if not FMenuAnzeige.PersonAktiv then Exit;
+    if MessageDlg('Datensatz löschen ?', mtConfirmation, [mbYes, mbNo],
+      0) <> mrYes then Exit;
+    FViewModel.LoescheAktuellePerson;
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.DatensatzNrClick(Sender: TObject);
+var
+  Value: string;
+  Number: LongInt;
+begin
+  Value := '';
+  if not InputQuery('Datensatz suchen', 'Datensatz-Nr.: ', Value) then Exit;
+  Number := StrToIntDef(Trim(Value), 0);
+  if Number <= 0 then
+  begin
+    ShowMessage('Bitte Zahlenwert eingeben.');
+    Exit;
+  end;
+  try
+    FViewModel.GeheZu(0, Number);
+    ActivateTab(FTabs[1]);
+    RefreshMenu;
+  except
+    on E: Exception do
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+  end;
+end;
+
+procedure TAHNHauptfenster.ProgrammInfoClick(Sender: TObject);
+var
+  Dialog: TForm9;
+begin
+  Dialog := TForm9.Create(Self);
+  try
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+end;
+
 constructor TAHNHauptfenster.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner);
+  FViewModel := TAHW52HauptfensterViewModel.Create;
+  FSelectionLink := TMenuSelectionLink.Create;
   BuildInterface;
+  UpdateTenantDisplay;
 end;
 
 destructor TAHNHauptfenster.Destroy;
 begin
   CloseTenant;
+  FreeAndNil(FSelectionLink);
+  FreeAndNil(FViewModel);
   inherited Destroy;
 end;
 
@@ -483,6 +1222,8 @@ begin
   FAuswahlFrame.BindReadOnlySelection(ASource);
   FDetailsFrame.BindReadOnlySelection(ASource);
   FBearbeitenFrame.BindReadOnlyChildren(ASource, AModule);
+  FBearbeitenFrame.SetContextMenus(mnuVerbindungeinf252gen,
+    mnuKindeinf252gen, mnuVatereinf252gen, mnuMuttereinf252gen);
   FTextFrame.BindReadOnlySelection(ASource, AModule);
   FAdresseFrame.BindReadOnlySelection(ASource, AModule);
   FAuswahlFrame.BindPersonNumberSearch(AModule);
@@ -498,10 +1239,23 @@ begin
   FBearbeitenFrame.SetGenealogyDataModule(Data);
   FDetailsFrame.SetEditNameAction(@EditSelectedPersonName);
   FAuswahlFrame.IndicateReadOnlyDetailsConnected;
+  FViewModel.SetDataModule(Data);
+  FMenuSelectionSource := ASource;
+  FSelectionLink.OnChange := @SelectionChanged;
+  FSelectionLink.DataSource := ASource;
+  RefreshMenu;
 end;
 
 procedure TAHNHauptfenster.UnbindFrames;
 begin
+  if FSelectionLink <> nil then
+  begin
+    FSelectionLink.OnChange := nil;
+    FSelectionLink.DataSource := nil;
+  end;
+  FMenuSelectionSource := nil;
+  if (FDetailsFrame <> nil) and FDetailsFrame.PersonenEntwurfAktiv then
+    FDetailsFrame.BeendePersonenEntwurf(False);
   if FAuswahlFrame <> nil then FAuswahlFrame.UnbindReadOnlySelection;
   if FDetailsFrame <> nil then
   begin
@@ -511,6 +1265,7 @@ begin
   end;
   if FBearbeitenFrame <> nil then
   begin
+    FBearbeitenFrame.SetContextMenus(nil, nil, nil, nil);
     FBearbeitenFrame.SetGenealogyDataModule(nil);
     FBearbeitenFrame.BindReadOnlyChildren(nil, nil);
   end;
@@ -525,6 +1280,9 @@ begin
     FGeschwisterFrame.BindReadOnlySelection(nil, nil);
   if FEheFrame <> nil then FEheFrame.BindSelection(nil, nil, nil);
   FRelationshipDataSource := nil;
+  if FViewModel <> nil then
+    FViewModel.SetDataModule(nil);
+  RefreshMenu;
 end;
 
 procedure TAHNHauptfenster.ApplyWindowTitle(const ATitle: string);
@@ -547,6 +1305,11 @@ begin
     FHouseNameItem.Enabled := False;
     if FVetternItem <> nil then FVetternItem.Enabled := False;
     if FBasenItem <> nil then FBasenItem.Enabled := False;
+    if Grafikalt1 <> nil then Grafikalt1.Enabled := False;
+    if Grafik1 <> nil then Grafik1.Enabled := False;
+    if GrafikFaecher <> nil then GrafikFaecher.Enabled := False;
+    if GrafikI1 <> nil then GrafikI1.Enabled := False;
+    if Grafikneu1 <> nil then Grafikneu1.Enabled := False;
   end
   else
   begin
@@ -563,7 +1326,13 @@ begin
     FHouseNameItem.Enabled := True;
     if FVetternItem <> nil then FVetternItem.Enabled := True;
     if FBasenItem <> nil then FBasenItem.Enabled := True;
+    if Grafikalt1 <> nil then Grafikalt1.Enabled := True;
+    if Grafik1 <> nil then Grafik1.Enabled := True;
+    if GrafikFaecher <> nil then GrafikFaecher.Enabled := True;
+    if GrafikI1 <> nil then GrafikI1.Enabled := True;
+    if Grafikneu1 <> nil then Grafikneu1.Enabled := True;
   end;
+  RefreshMenu;
 end;
 
 function TAHNHauptfenster.ActiveDirectory: string;

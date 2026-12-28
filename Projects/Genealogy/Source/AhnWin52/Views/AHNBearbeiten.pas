@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, SysUtils, Types, Graphics, LCLType, Forms, Controls, ComCtrls,
-  ExtCtrls, StdCtrls, Buttons, Grids, DbCtrls, DBGrids, DB, AHNDatenmodul,
+  Menus, ExtCtrls, StdCtrls, Buttons, Grids, DbCtrls, DBGrids, DB, AHNDatenmodul,
   GenealogyDataModuleAccess, AHNTextHint, AHNCodeCombo, AHNAnzeigeVM,
   AHW52PictureGalleryContracts, AHW52PersonEditViewModel;
 
@@ -201,6 +201,10 @@ type
     procedure ShowProgress;
     procedure AppendSearchGridRow(const TextCol0, TextCol1: string;
       var RowIndex: Integer);
+    procedure SetContextMenus(APartner, AChild, AFather,
+      AMother: TPopupMenu);
+    function SelectedChildNumber(out ANumber: LongInt): Boolean;
+    function SelectedPartnershipNumber(out ANumber: LongInt): Boolean;
     property OnHostAction: TPersonEditTabHostActionEvent
       read FOnHostAction write FOnHostAction;
     property OnSaveRequested: TNotifyEvent
@@ -216,7 +220,7 @@ function FormatReadOnlyPersonContext(ADataSet: TDataSet): string;
 implementation
 
 uses
-  AHW52LegacySharedState;
+  AHW52LegacySharedState, DateWeekdayAbbreviation, Dialogs;
 
 {$R *.lfm}
 
@@ -727,6 +731,50 @@ begin
   FChildrenLink.DataSource := ASource;
   ConfigureReadOnlyFields(ASource);
   UpdateReadOnlyChildren(Self);
+end;
+
+procedure TBearbeitenFrame.SetContextMenus(APartner, AChild, AFather,
+  AMother: TPopupMenu);
+begin
+  if grdVerbindungen <> nil then grdVerbindungen.PopupMenu := APartner;
+  if grdKinder <> nil then grdKinder.PopupMenu := AChild;
+  if FChildGrid <> nil then FChildGrid.PopupMenu := AChild;
+  if edtName <> nil then edtName.PopupMenu := AFather;
+  if FNameEdit <> nil then FNameEdit.PopupMenu := AFather;
+  if edtVorname <> nil then edtVorname.PopupMenu := AMother;
+end;
+
+function TBearbeitenFrame.SelectedChildNumber(out ANumber: LongInt): Boolean;
+var
+  Index: Integer;
+begin
+  ANumber := 0;
+  if FViewModel = nil then Exit(False);
+  if (FChildGrid <> nil) and FChildGrid.Visible then
+    Index := FChildGrid.Row
+  else
+    Index := grdKinder.Row - 1;
+  if (Index < 0) or (Index >= Length(FChildrenRows)) then Exit(False);
+  if FChildrenRows[Index].IsAdoptive then Exit(False);
+  if not FViewModel.KinderSprung(Index, ANumber) then
+  begin
+    ANumber := 0;
+    Exit(False);
+  end;
+  Result := ANumber > 0;
+end;
+
+function TBearbeitenFrame.SelectedPartnershipNumber(
+  out ANumber: LongInt): Boolean;
+begin
+  ANumber := 0;
+  if (FViewModel = nil) or (grdVerbindungen = nil) then Exit(False);
+  if not FViewModel.VerbindungsSprung(grdVerbindungen.Row, ANumber) then
+  begin
+    ANumber := 0;
+    Exit(False);
+  end;
+  Result := ANumber > 0;
 end;
 
 procedure TBearbeitenFrame.ConfigureReadOnlyFields(ASource: TDataSource);
@@ -1622,10 +1670,60 @@ end;
 
 procedure TBearbeitenFrame.GeschlechtVerlassen(Sender: TObject);
 begin
+  if (dbeGeschlecht.Text <> '') and
+    ((Length(dbeGeschlecht.Text) <> 1) or
+     (Pos(UpperCase(dbeGeschlecht.Text), 'MWDX') = 0)) then
+    ShowMessage('Geschlecht: ' + dbeGeschlecht.Text + '  Okay ?');
 end;
 
 procedure TBearbeitenFrame.DatumVerlassen(Sender: TObject);
+var
+  LabelControl: TLabel;
+  DayText, MonthText, YearText: string;
+  MessageText: string;
 begin
+  if (Sender = dbeGebtag) or (Sender = dbeGebmonat) or (Sender = dbeGebjahr) then
+  begin
+    LabelControl := lblWochentagGeburt;
+    DayText := dbeGebtag.Text;
+    MonthText := dbeGebmonat.Text;
+    YearText := dbeGebjahr.Text;
+  end
+  else if (Sender = dbeTauftag) or (Sender = dbeTaufmonat) or
+    (Sender = dbeTaufjahr) then
+  begin
+    LabelControl := lblWochentagTaufe;
+    DayText := dbeTauftag.Text;
+    MonthText := dbeTaufmonat.Text;
+    YearText := dbeTaufjahr.Text;
+  end
+  else if (Sender = dbeSttag) or (Sender = dbeStmonat) or
+    (Sender = dbeStjahr) then
+  begin
+    LabelControl := lblWochentagTod;
+    DayText := dbeSttag.Text;
+    MonthText := dbeStmonat.Text;
+    YearText := dbeStjahr.Text;
+  end
+  else if (Sender = dbeBegtag) or (Sender = dbeBegmonat) or
+    (Sender = dbeBegjahr) then
+  begin
+    LabelControl := lblWochentagBeerdigung;
+    DayText := dbeBegtag.Text;
+    MonthText := dbeBegmonat.Text;
+    YearText := dbeBegjahr.Text;
+  end
+  else
+    Exit;
+
+  LabelControl.Caption := ResolveDateWeekdayAbbreviation(
+    DayText + '.' + MonthText + '.' + YearText);
+  if (Sender = dbeGebjahr) or (Sender = dbeTaufjahr) or
+    (Sender = dbeStjahr) or (Sender = dbeBegjahr) then
+  begin
+    MessageText := DateValidationMessage(DayText, MonthText, YearText);
+    if MessageText <> '' then ShowMessage(MessageText);
+  end;
 end;
 
 procedure TBearbeitenFrame.LebensstatusVerlassen(Sender: TObject);

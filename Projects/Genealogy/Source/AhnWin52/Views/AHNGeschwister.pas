@@ -5,7 +5,7 @@ unit AHNGeschwister;
 interface
 
 uses
-  Classes, Controls, Forms, StdCtrls, Grids, DB, AHNDatenmodul;
+  Classes, Controls, Forms, StdCtrls, Grids, DB, Menus, AHNDatenmodul;
 
 type
   TSiblingDataLink = class(TDataLink)
@@ -26,6 +26,7 @@ type
     FRows: TConfiguredSiblings;
     FClickRow: Integer;
     FSelecting: Boolean;
+    FOnBruderHinzufuegen, FOnSchwesterHinzufuegen: TNotifyEvent;
     procedure UpdateReadOnlySiblings(Sender: TObject);
     procedure LayoutReadOnlySiblings;
     procedure ReadOnlySiblingsResize(Sender: TObject);
@@ -40,11 +41,21 @@ type
     destructor Destroy; override;
     procedure BindReadOnlySelection(ASource: TDataSource;
       AModule: TDataModule2);
+    property OnBruderHinzufuegen: TNotifyEvent read FOnBruderHinzufuegen
+      write FOnBruderHinzufuegen;
+    property OnSchwesterHinzufuegen: TNotifyEvent read FOnSchwesterHinzufuegen
+      write FOnSchwesterHinzufuegen;
   published
     lblWert26: TLabel;
     grdGeschwister: TStringGrid;
+    pmnGeschwister: TPopupMenu;
+    mniBruderHinzufuegen: TMenuItem;
+    mniSchwesterHinzufuegen: TMenuItem;
     procedure TabSheet5Enter(Sender: TObject);
     procedure GeschwisterDoppelklick(Sender: TObject);
+    procedure BruderHinzufuegenClick(Sender: TObject);
+    procedure SchwesterHinzufuegenClick(Sender: TObject);
+    procedure pmnGeschwisterPopup(Sender: TObject);
   end;
 
 implementation
@@ -315,6 +326,22 @@ begin
   Row := FClickRow;
   FClickRow := -1;
   if Row = grdGeschwister.Row then SelectSibling(Row);
+end;
+
+procedure TGeschwisterFrame.BruderHinzufuegenClick(Sender: TObject);
+begin
+  if Assigned(FOnBruderHinzufuegen) then FOnBruderHinzufuegen(Self);
+end;
+
+procedure TGeschwisterFrame.SchwesterHinzufuegenClick(Sender: TObject);
+begin
+  if Assigned(FOnSchwesterHinzufuegen) then FOnSchwesterHinzufuegen(Self);
+end;
+
+procedure TGeschwisterFrame.pmnGeschwisterPopup(Sender: TObject);
+begin
+  mniBruderHinzufuegen.Enabled := Assigned(FOnBruderHinzufuegen);
+  mniSchwesterHinzufuegen.Enabled := Assigned(FOnSchwesterHinzufuegen);
 end;
 
 end.

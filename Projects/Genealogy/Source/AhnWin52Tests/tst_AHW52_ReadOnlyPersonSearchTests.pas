@@ -95,6 +95,10 @@ type
     procedure NewMainWindowTabShortcuts;
     procedure NewMainWindowRelativesList;
     procedure NewMainWindowAdoptionAndPictureDisplay;
+    procedure NewMainWindowDatasetMenuDynamicActions;
+    procedure NewMainWindowEditContextMenus;
+    procedure NewMainWindowGraphicMenuActions;
+    procedure ConfiguredGraphicSourcesCreateChart;
     procedure StartupUsesConfiguredOrSelectedTenant;
     procedure PictureDataModuleAdapterTracksTenantLifecycle;
   end;
@@ -120,11 +124,13 @@ uses
   ConfiguredTenantSession, AHW52PersonNameWriter, AHW52StartupDirectory,
   AHW52PictureGalleryContracts, AHW52PicturesViewModel,
   AHW52ConfiguredGraphicSources, AHNVerwandtschaftsLayout,
+  AHNGrafikoptionen, AHNVerwandtschaftsgrafik,
   ReadOnlyPersonAddress,
   AHNTextVM, AHNAdresseVM, AHNVirtuelleFelder,
   AHNDatenmodul, Unit18DataSetExportSource, Unit18ExportWorkflow,
   Unit18GlobalDataSetExportSource,
-  GenealogyDataModuleAccess, frmAhnenWinMain, AHNHauptfenster,
+  GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
+  frmAhnenWinMain, AHNHauptfenster,
   AHW52TenantCaption,
   TenantSessionContracts,
   tst_AHW52_MarriagePairDataModuleAdapterTests;
@@ -934,7 +940,8 @@ begin
 end;
 
 procedure WriteSyntheticMarriageTable(const FileName: string;
-  const Year: RawByteString = '1950');
+  const Year: RawByteString = '1950';
+  OwnerNumber: LongInt = 10; PartnerNumber: LongInt = 20);
 const
   HeaderSize = $800;
   BlockSize = $800;
@@ -949,6 +956,18 @@ var
   Data: TBytes;
   Stream: TFileStream;
   I, Offset, RecordSize, RowOffset: Integer;
+
+  procedure PutRowNumber(AOffset: Integer; ANumber: LongInt);
+  var
+    U: LongWord;
+  begin
+    U := LongWord(ANumber) xor $80000000;
+    Data[AOffset] := Byte(U shr 24);
+    Data[AOffset + 1] := Byte(U shr 16);
+    Data[AOffset + 2] := Byte(U shr 8);
+    Data[AOffset + 3] := Byte(U);
+  end;
+
 begin
   Data := nil;
   SetLength(Data, HeaderSize + BlockSize);
@@ -981,12 +1000,9 @@ begin
   Data[HeaderSize + 4] := 0;
   Data[HeaderSize + 5] := 0;
   RowOffset := HeaderSize + 6;
-  Data[RowOffset] := $80;
-  Data[RowOffset + 3] := 1;
-  Data[RowOffset + 4] := $80;
-  Data[RowOffset + 7] := 10;
-  Data[RowOffset + 8] := $80;
-  Data[RowOffset + 11] := 20;
+  PutRowNumber(RowOffset, 1);
+  PutRowNumber(RowOffset + 4, OwnerNumber);
+  PutRowNumber(RowOffset + 8, PartnerNumber);
   Offset := RowOffset + 12;
   Move('Ehe', Data[Offset], Length('Ehe'));
   Inc(Offset, 20);
@@ -5616,7 +5632,9 @@ begin
     MainForm.EheFrame.TabSheet4Enter(nil);
     AssertEquals('Quelle A', MainForm.EheFrame.cmbWert23.Text);
     MainForm.EheFrame.BindSelection(nil, nil, nil);
-    AssertNull(MainForm.EheFrame.dbeHtag.DataSource);
+    AssertTrue('The DB field should stay bound to the frame DataSource.',
+      MainForm.EheFrame.dbeHtag.DataSource = MainForm.EheFrame.dscEhe);
+    AssertNull(MainForm.EheFrame.dscEhe.DataSet);
     AssertEquals('', Grid.Cells[0, 0]);
   finally
     DefaultFormatSettings := OriginalSettings;
@@ -12052,8 +12070,8 @@ begin
     CloseItem := Main.FindComponent('MandantSchliessen') as TMenuItem;
     NameItem := Main.FindComponent('Namensliste1') as TMenuItem;
     SourceItem := Main.FindComponent('Quellenliste1') as TMenuItem;
-    ProfessionItem := Main.FindComponent('Berufsliste1') as TMenuItem;
-    HouseNameItem := Main.FindComponent('Hofnamenliste1') as TMenuItem;
+    ProfessionItem := Main.FindComponent('BerufeVerwaltung1') as TMenuItem;
+    HouseNameItem := Main.FindComponent('HofnamenVerwaltung1') as TMenuItem;
     AssertNotNull(Selection);
     AssertNotNull(Status);
     AssertNotNull(Page);
@@ -12886,6 +12904,450 @@ begin
     DeleteFile(SourceFile);
     DeleteFile(MarriageFile);
     RemoveDir(ExcludeTrailingPathDelimiter(Tenant));
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.NewMainWindowDatasetMenuDynamicActions;
+var
+  Id: TGUID;
+  Root, Tenant, SourceFile, MarriageFile: string;
+  Main: TAHNHauptfenster;
+  Selection: TAuswahlFrame;
+  DetailsFrame: TDetailsFrame;
+  Page: TPageControl;
+  Source: TDataSource;
+  DatensatzMenu, NeuMenu, NeuAllgemein, NeuVater, NeuMutter, NeuKind,
+    NeuPartner, NeuGeschwister, VerbindenMenu, VerbindenVater, VerbindenMutter,
+    VerbindenKind, VerbindenPartner, TrennenMenu, GeheZuMenu, LoeschenItem,
+    EntryItem: TMenuItem;
+  TopNames: array[0..11] of string = ('Datei1', 'Datenaustausch1',
+    'Datensatz1', 'Suchen1', 'Listen1', 'Vorfahren1', 'Nachfahren1',
+    'Kalender1', 'Bilder1', 'Datenprfung1', 'Info1', 'Datensicherung1');
+  I: Integer;
+  Entry: TAHW52MenuEintrag;
+  CancelButton: TButton;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-new-main-menu-' + GUIDToString(Id);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  SourceFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  WriteSyntheticRelativesTable(SourceFile);
+  WriteSyntheticMarriageTable(MarriageFile);
+  Application.Initialize;
+  Main := TAHNHauptfenster.Create(nil);
+  try
+    for I := Low(TopNames) to High(TopNames) do
+      AssertNotNull('Missing top-level menu ' + TopNames[I],
+        Main.FindComponent(TopNames[I]) as TMenuItem);
+    DatensatzMenu := Main.FindComponent('Datensatz1') as TMenuItem;
+    NeuMenu := Main.FindComponent('neu1') as TMenuItem;
+    NeuAllgemein := Main.FindComponent('mniNeuAllgemein') as TMenuItem;
+    NeuVater := Main.FindComponent('mniNeuVater') as TMenuItem;
+    NeuMutter := Main.FindComponent('mniNeuMutter') as TMenuItem;
+    NeuKind := Main.FindComponent('mniNeuKind') as TMenuItem;
+    NeuPartner := Main.FindComponent('mniNeuPartner') as TMenuItem;
+    NeuGeschwister := Main.FindComponent('mniNeuGeschwister') as TMenuItem;
+    VerbindenMenu := Main.FindComponent('mniVerbinden') as TMenuItem;
+    VerbindenVater := Main.FindComponent('mniVerbindenVater') as TMenuItem;
+    VerbindenMutter := Main.FindComponent('mniVerbindenMutter') as TMenuItem;
+    VerbindenKind := Main.FindComponent('mniVerbindenKind') as TMenuItem;
+    VerbindenPartner := Main.FindComponent('mniVerbindenPartner') as TMenuItem;
+    TrennenMenu := Main.FindComponent('mniTrennen') as TMenuItem;
+    GeheZuMenu := Main.FindComponent('mniGeheZu') as TMenuItem;
+    LoeschenItem := Main.FindComponent('schen1') as TMenuItem;
+    AssertNotNull(DatensatzMenu);
+    AssertNotNull(NeuMenu);
+    AssertNotNull(NeuAllgemein);
+    AssertNotNull(NeuVater);
+    AssertNotNull(NeuMutter);
+    AssertNotNull(NeuKind);
+    AssertNotNull(NeuPartner);
+    AssertNotNull(NeuGeschwister);
+    AssertNotNull(VerbindenMenu);
+    AssertNotNull(VerbindenVater);
+    AssertNotNull(VerbindenMutter);
+    AssertNotNull(VerbindenKind);
+    AssertNotNull(VerbindenPartner);
+    AssertNotNull(TrennenMenu);
+    AssertNotNull(GeheZuMenu);
+    AssertNotNull(LoeschenItem);
+    AssertFalse('No tenant: Datensatz menu disabled.', DatensatzMenu.Enabled);
+    AssertFalse('No tenant: new enabled.', NeuAllgemein.Enabled);
+
+    Main.SwitchTenant(Tenant);
+    Selection := Main.FindComponent('AuswahlFrame') as TAuswahlFrame;
+    DetailsFrame := Main.FindComponent('DetailsFrame') as TDetailsFrame;
+    Page := Main.FindComponent('pagWert1') as TPageControl;
+    Source := Selection.dbgPersonen.DataSource;
+    AssertEquals(6, Source.DataSet.FieldByName('Nummer').AsInteger);
+    DatensatzMenu.OnClick(DatensatzMenu);
+    AssertTrue('Writable tenant enables Datensatz menu.', DatensatzMenu.Enabled);
+    AssertTrue('Free new person is enabled.', NeuAllgemein.Enabled);
+    AssertFalse('Person 6 already has a father.', NeuVater.Enabled);
+    AssertFalse('Person 6 already has a mother.', NeuMutter.Enabled);
+    AssertTrue('Person 6 has a known gender.', NeuKind.Enabled);
+    AssertTrue('Partner can be created.', NeuPartner.Enabled);
+    AssertTrue('Sibling can be created with known parents.',
+      NeuGeschwister.Enabled);
+    AssertTrue('Delete enabled for selected person.', LoeschenItem.Enabled);
+    AssertTrue('Connect menu enabled for selected person.',
+      VerbindenMenu.Enabled);
+    AssertTrue('Connect father disabled for occupied slot.',
+      not VerbindenVater.Enabled);
+    AssertTrue('Connect mother disabled for occupied slot.',
+      not VerbindenMutter.Enabled);
+    AssertTrue('Connect child enabled for known gender.',
+      VerbindenKind.Enabled);
+    AssertTrue('Connect partner enabled.', VerbindenPartner.Enabled);
+
+    AssertEquals('Gehe zu has father and mother entries.', 2,
+      GeheZuMenu.Count);
+    AssertEquals('Trennen has father and mother entries.', 2,
+      TrennenMenu.Count);
+    AssertTrue('Gehe zu entry has reference action type.',
+      GeheZuMenu.Items[0] is TAHW52MenuEintrag);
+    Entry := TAHW52MenuEintrag(GeheZuMenu.Items[0]);
+    AssertEquals(18, Entry.Aktion.Ziel);
+    AssertEquals(Ord(fmVater), Ord(Entry.Aktion.Art));
+    AssertEquals('V: Schuechter Wilhelm (18)', Entry.Caption);
+    EntryItem := GeheZuMenu.Items[0];
+    EntryItem.OnClick(EntryItem);
+    AssertEquals('Gehe zu must select the target person.', 18,
+      Source.DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals('Gehe zu activates the edit tab.', 'tabBearbeiten',
+      Page.ActivePage.Name);
+    AssertEquals('Person 18 has parents and one child as targets.', 3,
+      GeheZuMenu.Count);
+
+    AssertTrue(Source.DataSet.Locate('Nummer', 100, []));
+    AssertTrue('Selection change refreshes new-father state.',
+      NeuVater.Enabled);
+    AssertTrue('Selection change refreshes new-mother state.',
+      NeuMutter.Enabled);
+    AssertFalse('Person 100 has no known parents for a sibling.',
+      NeuGeschwister.Enabled);
+    AssertEquals('Person 100 has three child targets.', 3, GeheZuMenu.Count);
+
+    AssertTrue(Source.DataSet.Locate('Nummer', 6, []));
+    NeuAllgemein.OnClick(NeuAllgemein);
+    AssertTrue('Free draft is active in details.',
+      DetailsFrame.PersonenEntwurfAktiv);
+    AssertEquals('New draft activates details tab.', 'tabDetails',
+      Page.ActivePage.Name);
+    AssertFalse('New menu is disabled during draft.', NeuAllgemein.Enabled);
+    AssertFalse('Delete is disabled during draft.', LoeschenItem.Enabled);
+    CancelButton := DetailsFrame.FindComponent('btnPersonAbbrechen') as TButton;
+    AssertNotNull('Draft cancel button is available.', CancelButton);
+    CancelButton.Click;
+    AssertFalse('Cancel ends the draft.', DetailsFrame.PersonenEntwurfAktiv);
+    AssertTrue('New menu returns after cancel.', NeuAllgemein.Enabled);
+    AssertTrue('Delete returns after cancel.', LoeschenItem.Enabled);
+  finally
+    Main.CloseTenant;
+    Main.Free;
+    DeleteFile(SourceFile);
+    DeleteFile(MarriageFile);
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.NewMainWindowEditContextMenus;
+var
+  Id: TGUID;
+  Root, Tenant, SourceFile, MarriageFile: string;
+  Main: TAHNHauptfenster;
+  Selection: TAuswahlFrame;
+  EditFrame: TBearbeitenFrame;
+  DetailsFrame: TDetailsFrame;
+  Source: TDataSource;
+  CancelButton: TButton;
+  PartnerPopup, ChildPopup, FatherPopup, MotherPopup: TPopupMenu;
+  Verbindungeinfgen1, mniPartnerWaehlen, Verbindunglschen1,
+    Kindereinfgen1, mniKindWaehlen, Kinderentfernen1,
+    Vatereinfgen1, mniVaterWaehlen, Vaterentfernen1,
+    Muttereinfgen1, mniMutterWaehlen, Mutterentfernen1: TMenuItem;
+  NameEdit: TEdit;
+  ChildGrid: TStringGrid;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-edit-context-' + GUIDToString(Id);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  SourceFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  WriteSyntheticRelativesTable(SourceFile);
+  WriteSyntheticMarriageTable(MarriageFile, '1950', 18, 17);
+  Application.Initialize;
+  Main := TAHNHauptfenster.Create(nil);
+  try
+    Selection := Main.FindComponent('AuswahlFrame') as TAuswahlFrame;
+    EditFrame := Main.FindComponent('BearbeitenFrame') as TBearbeitenFrame;
+    DetailsFrame := Main.FindComponent('DetailsFrame') as TDetailsFrame;
+    AssertNotNull(Selection);
+    AssertNotNull(EditFrame);
+    AssertNotNull(DetailsFrame);
+
+    PartnerPopup := Main.FindComponent('mnuVerbindungeinf252gen') as TPopupMenu;
+    ChildPopup := Main.FindComponent('mnuKindeinf252gen') as TPopupMenu;
+    FatherPopup := Main.FindComponent('mnuVatereinf252gen') as TPopupMenu;
+    MotherPopup := Main.FindComponent('mnuMuttereinf252gen') as TPopupMenu;
+    AssertNotNull(PartnerPopup);
+    AssertNotNull(ChildPopup);
+    AssertNotNull(FatherPopup);
+    AssertNotNull(MotherPopup);
+    AssertTrue(Assigned(PartnerPopup.OnPopup));
+    AssertTrue(Assigned(ChildPopup.OnPopup));
+    AssertTrue(Assigned(FatherPopup.OnPopup));
+    AssertTrue(Assigned(MotherPopup.OnPopup));
+
+    Verbindungeinfgen1 := Main.FindComponent('Verbindungeinfgen1') as TMenuItem;
+    mniPartnerWaehlen := Main.FindComponent('mniPartnerWaehlen') as TMenuItem;
+    Verbindunglschen1 := Main.FindComponent('Verbindunglschen1') as TMenuItem;
+    Kindereinfgen1 := Main.FindComponent('Kindereinfgen1') as TMenuItem;
+    mniKindWaehlen := Main.FindComponent('mniKindWaehlen') as TMenuItem;
+    Kinderentfernen1 := Main.FindComponent('Kinderentfernen1') as TMenuItem;
+    Vatereinfgen1 := Main.FindComponent('Vatereinfgen1') as TMenuItem;
+    mniVaterWaehlen := Main.FindComponent('mniVaterWaehlen') as TMenuItem;
+    Vaterentfernen1 := Main.FindComponent('Vaterentfernen1') as TMenuItem;
+    Muttereinfgen1 := Main.FindComponent('Muttereinfgen1') as TMenuItem;
+    mniMutterWaehlen := Main.FindComponent('mniMutterWaehlen') as TMenuItem;
+    Mutterentfernen1 := Main.FindComponent('Mutterentfernen1') as TMenuItem;
+    AssertNotNull(Verbindungeinfgen1);
+    AssertNotNull(mniPartnerWaehlen);
+    AssertNotNull(Verbindunglschen1);
+    AssertNotNull(Kindereinfgen1);
+    AssertNotNull(mniKindWaehlen);
+    AssertNotNull(Kinderentfernen1);
+    AssertNotNull(Vatereinfgen1);
+    AssertNotNull(mniVaterWaehlen);
+    AssertNotNull(Vaterentfernen1);
+    AssertNotNull(Muttereinfgen1);
+    AssertNotNull(mniMutterWaehlen);
+    AssertNotNull(Mutterentfernen1);
+    AssertTrue(Assigned(Vaterentfernen1.OnClick));
+    AssertTrue(Assigned(Mutterentfernen1.OnClick));
+    AssertTrue(Assigned(Kinderentfernen1.OnClick));
+    AssertTrue(Assigned(Verbindunglschen1.OnClick));
+
+    Main.SwitchTenant(Tenant);
+    Source := Selection.dbgPersonen.DataSource;
+    NameEdit := EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit;
+    ChildGrid := EditFrame.FindComponent('ReadOnlyChildGrid') as TStringGrid;
+    AssertNotNull(NameEdit);
+    AssertNotNull(ChildGrid);
+    AssertTrue('Partner popup attached to partnerships grid.',
+      EditFrame.grdVerbindungen.PopupMenu = PartnerPopup);
+    AssertTrue('Child popup attached to reference child grid.',
+      EditFrame.grdKinder.PopupMenu = ChildPopup);
+    AssertTrue('Child popup attached to visible child grid.',
+      ChildGrid.PopupMenu = ChildPopup);
+    AssertTrue('Father popup attached to reference name edit.',
+      EditFrame.edtName.PopupMenu = FatherPopup);
+    AssertTrue('Father popup attached to visible name edit.',
+      NameEdit.PopupMenu = FatherPopup);
+    AssertTrue('Mother popup attached to given name edit.',
+      EditFrame.edtVorname.PopupMenu = MotherPopup);
+
+    AssertTrue(Source.DataSet.Locate('Nummer', 6, []));
+    EditFrame.TabSheet2Enter(nil);
+    FatherPopup.OnPopup(FatherPopup);
+    AssertTrue('Person 6 has a father to remove.', Vaterentfernen1.Enabled);
+    AssertFalse('Person 6 cannot get a second father.', Vatereinfgen1.Enabled);
+    AssertFalse('Person 6 cannot connect a second father.',
+      mniVaterWaehlen.Enabled);
+    AssertEquals('Vater entfernen', Vaterentfernen1.Caption);
+    AssertTrue('Person 6 has a mother to remove.', Mutterentfernen1.Enabled);
+    AssertFalse('Person 6 cannot get a second mother.', Muttereinfgen1.Enabled);
+    AssertFalse('Person 6 cannot connect a second mother.',
+      mniMutterWaehlen.Enabled);
+    AssertEquals('Mutter entfernen', Mutterentfernen1.Caption);
+    ChildPopup.OnPopup(ChildPopup);
+    AssertTrue('Male person may get a child.', Kindereinfgen1.Enabled);
+    AssertTrue('Male person may connect a child.', mniKindWaehlen.Enabled);
+    AssertFalse('Person 6 has no selected child to remove.',
+      Kinderentfernen1.Enabled);
+    PartnerPopup.OnPopup(PartnerPopup);
+    AssertTrue('Person 6 may get a partner.', Verbindungeinfgen1.Enabled);
+    AssertTrue('Person 6 may connect a partner.', mniPartnerWaehlen.Enabled);
+    AssertFalse('Person 6 has no stored partnership to remove.',
+      Verbindunglschen1.Enabled);
+
+    AssertTrue(Source.DataSet.Locate('Nummer', 18, []));
+    EditFrame.TabSheet2Enter(nil);
+    ChildPopup.OnPopup(ChildPopup);
+    AssertTrue('Person 18 has selected child 6 to remove.',
+      Kinderentfernen1.Enabled);
+    PartnerPopup.OnPopup(PartnerPopup);
+    AssertTrue('Person 18 has stored partnership to remove.',
+      Verbindunglschen1.Enabled);
+    FatherPopup.OnPopup(FatherPopup);
+    AssertTrue('Person 18 has a father to remove.', Vaterentfernen1.Enabled);
+    AssertFalse('Person 18 cannot get a second father.',
+      Vatereinfgen1.Enabled);
+
+    AssertTrue(Source.DataSet.Locate('Nummer', 100, []));
+    EditFrame.TabSheet2Enter(nil);
+    FatherPopup.OnPopup(FatherPopup);
+    AssertTrue('Person 100 may get a new father.', Vatereinfgen1.Enabled);
+    AssertFalse('Person 100 has no father to remove.',
+      Vaterentfernen1.Enabled);
+    Vatereinfgen1.OnClick(Vatereinfgen1);
+    AssertTrue('Popup new-father starts a draft in details.',
+      DetailsFrame.PersonenEntwurfAktiv);
+    CancelButton := DetailsFrame.FindComponent('btnPersonAbbrechen') as TButton;
+    AssertNotNull(CancelButton);
+    CancelButton.Click;
+    AssertFalse('Cancel ends the popup draft.',
+      DetailsFrame.PersonenEntwurfAktiv);
+  finally
+    Main.CloseTenant;
+    Main.Free;
+    DeleteFile(SourceFile);
+    DeleteFile(MarriageFile);
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.NewMainWindowGraphicMenuActions;
+var
+  Id: TGUID;
+  Root, Tenant, SourceFile, MarriageFile: string;
+  Main: TAHNHauptfenster;
+  Grafikalt1, Grafik1, GrafikFaecher, GrafikI1, Grafikneu1: TMenuItem;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-graphic-menu-' + GUIDToString(Id);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  SourceFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  WriteSyntheticRelativesTable(SourceFile);
+  WriteSyntheticMarriageTable(MarriageFile);
+  Application.Initialize;
+  Main := TAHNHauptfenster.Create(nil);
+  try
+    Grafikalt1 := Main.FindComponent('Grafikalt1') as TMenuItem;
+    Grafik1 := Main.FindComponent('Grafik1') as TMenuItem;
+    GrafikFaecher := Main.FindComponent('GrafikFaecher') as TMenuItem;
+    GrafikI1 := Main.FindComponent('GrafikI1') as TMenuItem;
+    Grafikneu1 := Main.FindComponent('Grafikneu1') as TMenuItem;
+    AssertNotNull(Grafikalt1);
+    AssertNotNull(Grafik1);
+    AssertNotNull(GrafikFaecher);
+    AssertNotNull(GrafikI1);
+    AssertNotNull(Grafikneu1);
+    AssertTrue(Assigned(Grafikalt1.OnClick));
+    AssertTrue(Assigned(Grafik1.OnClick));
+    AssertTrue(Assigned(GrafikFaecher.OnClick));
+    AssertTrue(Assigned(GrafikI1.OnClick));
+    AssertTrue(Assigned(Grafikneu1.OnClick));
+    AssertFalse('Ancestor chart menu is disabled without tenant.',
+      Grafikalt1.Enabled);
+    AssertFalse('Descendant chart menu is disabled without tenant.',
+      GrafikI1.Enabled);
+
+    Main.SwitchTenant(Tenant);
+    AssertTrue('Ancestor chart horizontal enabled with tenant.',
+      Grafikalt1.Enabled);
+    AssertTrue('Ancestor chart vertical enabled with tenant.',
+      Grafik1.Enabled);
+    AssertTrue('Fan chart enabled with tenant.', GrafikFaecher.Enabled);
+    AssertTrue('Descendant chart horizontal enabled with tenant.',
+      GrafikI1.Enabled);
+    AssertTrue('Descendant chart vertical enabled with tenant.',
+      Grafikneu1.Enabled);
+  finally
+    Main.CloseTenant;
+    Main.Free;
+    DeleteFile(SourceFile);
+    DeleteFile(MarriageFile);
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredGraphicSourcesCreateChart;
+const
+  Modi: array[0..4] of TGrafikmodus = (gmVorfahrenHorizontal,
+    gmVorfahrenVertikal, gmNachfahrenHorizontal, gmNachfahrenVertikal,
+    gmFaecher);
+var
+  Id: TGUID;
+  Root, Tenant, SourceFile, MarriageFile: string;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Module: TDataModule2;
+  Source: TDataSource;
+  Sources: TAHW52ConfiguredGraphicSources;
+  Options: TGrafikoptionen;
+  Chart: TForm13;
+  I: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-graphic-chart-' + GUIDToString(Id);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  SourceFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  WriteSyntheticRelativesTable(SourceFile);
+  WriteSyntheticMarriageTable(MarriageFile, '1950', 18, 17);
+  Application.Initialize;
+  Owner := TComponent.Create(nil);
+  Chart := nil;
+  Sources := nil;
+  try
+    Session := PrepareConfiguredTenantSession(Owner, Tenant);
+    Module := Session.ActiveModule;
+    Source := Module.OpenConfiguredPersonSelection;
+    AssertTrue(Source.DataSet.Locate('Nummer', 18, []));
+    for I := 0 to High(Modi) do
+    begin
+      Sources := TAHW52ConfiguredGraphicSources.Create(Module, Source);
+      AssertEquals(18, Sources.CurrentPerson);
+      Options := Default(TGrafikoptionen);
+      Options.Modus := Modi[I];
+      Options.Generationen := 3;
+      Options.KekuleStart := 1;
+      try
+        Chart := TForm13.CreateChart(nil, Sources, Options);
+      except
+        Sources.Free;
+        raise;
+      end;
+      Sources := nil;
+      try
+        Chart.pntGrafikPaint(nil);
+        AssertTrue('Chart must not report an error: ' +
+          Chart.lblStatus.Caption,
+          Pos('Grafikfehler', Chart.lblStatus.Caption) = 0);
+        AssertTrue('Chart must find matching persons: ' +
+          Chart.lblStatus.Caption,
+          Pos('Generationen', Chart.lblStatus.Caption) > 0);
+      finally
+        FreeAndNil(Chart);
+      end;
+    end;
+  finally
+    Chart.Free;
+    Sources.Free;
+    Session := nil;
+    Owner.Free;
+    DeleteFile(SourceFile);
+    DeleteFile(MarriageFile);
+    RemoveDir(Tenant);
     RemoveDir(Root);
   end;
 end;

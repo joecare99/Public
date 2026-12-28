@@ -44,7 +44,7 @@ implementation
 uses
   BufDataset, Forms, AHNDatenmodul, Grids, LCLType, SQLite3Conn, SQLDB, StdCtrls,
   SysUtils, AHW52PictureGalleryContracts, AHNTextHint,
-  GenealogyDataModuleAccess, frmAhnenWinMain;
+  GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag, frmAhnenWinMain;
 
 type
   ERefreshTestFailure = class(Exception);
@@ -60,8 +60,17 @@ type
   TFakeGenealogyDataModule = class(TInterfacedObject, IGenealogyDataModule)
   private
     FTable1: TDataSet;
-    procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
-      const Details: TMarriageDetails);
+    function BeginnePersonenEntwurf(ABezugspersonNummer: Integer;
+      ABeziehung: TNeuePersonBeziehung; const ABezugspersonGeschlecht: string;
+      AVaterNummer, AMutterNummer: Integer): IPersonenEntwurf;
+    function ReadMenuContext: TAHW52MenuContext;
+    procedure SelectPersonNumber(ANumber: LongInt);
+    procedure TrenneFamilienbeziehung(ABezug, AZiel: LongInt;
+      AArt: TFamilienMenueArt);
+    procedure VerbindeFamilienperson(ABezug, AZiel: LongInt;
+      AArt: TFamilienVerknuepfung);
+    procedure EntferneBiologischeEltern(ANummer: LongInt);
+    procedure LoeschePerson(ANummer: LongInt);
     procedure RenameVorname(const OldValue, NewValue: string);
     procedure MergeVorname(const OldValue, NewValue: string);
     procedure RenameNachname(const OldValue, NewValue: string);
@@ -87,7 +96,6 @@ type
     function GetPersonenMutter: TField;
     function GetPersonenName: TField;
     function GetPersonenVornamen: TField;
-    function GetPersonenReligion: TField;
     function GetEheTable: TDataSet;
     function GetEheNumr: TField;
     function GetEheEpnum: TField;
@@ -122,11 +130,51 @@ begin
   Result := FTable1;
 end;
 
-procedure TFakeGenealogyDataModule.WriteMarriagePair(
-  const PersonNumber, PartnerNumber: Integer; const Details: TMarriageDetails);
+function TFakeGenealogyDataModule.BeginnePersonenEntwurf(
+  ABezugspersonNummer: Integer; ABeziehung: TNeuePersonBeziehung;
+  const ABezugspersonGeschlecht: string; AVaterNummer,
+  AMutterNummer: Integer): IPersonenEntwurf;
 begin
   raise EDataModuleWriteUnavailable.Create(
-    'The synthetic module does not provide marriage writes.');
+    'The synthetic module does not provide person drafts.');
+end;
+
+function TFakeGenealogyDataModule.ReadMenuContext: TAHW52MenuContext;
+begin
+  Result := Default(TAHW52MenuContext);
+end;
+
+procedure TFakeGenealogyDataModule.SelectPersonNumber(ANumber: LongInt);
+begin
+  raise EDataModuleInterfaceUnavailable.Create(
+    'The synthetic module has no configured person selection.');
+end;
+
+procedure TFakeGenealogyDataModule.TrenneFamilienbeziehung(ABezug,
+  AZiel: LongInt; AArt: TFamilienMenueArt);
+begin
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide family writes.');
+end;
+
+procedure TFakeGenealogyDataModule.VerbindeFamilienperson(ABezug, AZiel: LongInt;
+  AArt: TFamilienVerknuepfung);
+begin
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide family writes.');
+end;
+
+procedure TFakeGenealogyDataModule.EntferneBiologischeEltern(
+  ANummer: LongInt);
+begin
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide family writes.');
+end;
+
+procedure TFakeGenealogyDataModule.LoeschePerson(ANummer: LongInt);
+begin
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person deletion.');
 end;
 
 procedure TFakeGenealogyDataModule.RenameVorname(const OldValue, NewValue: string);
@@ -215,12 +263,6 @@ function TFakeGenealogyDataModule.GetPersonenVornamen: TField;
 begin
   Result := nil;
   raise EInvalidOperation.Create('The synthetic module has no PersonenVornamen.');
-end;
-
-function TFakeGenealogyDataModule.GetPersonenReligion: TField;
-begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no PersonenReligion.');
 end;
 
 function TFakeGenealogyDataModule.GetEheTable: TDataSet;
@@ -404,8 +446,6 @@ begin
       adapter.PersonenName = dataModule.Table1Name);
     AssertTrue('The adapter should expose the person given-name field.',
       adapter.PersonenVornamen = dataModule.Table1Vornamen);
-    AssertTrue('The adapter should expose the person religion field.',
-      adapter.PersonenReligion = dataModule.Table1Religion);
     AssertTrue('The adapter should expose the current marriage table.',
       adapter.EheTable = dataModule.Table5);
     AssertTrue('The adapter should expose the marriage Numr field.',
@@ -475,7 +515,7 @@ begin
     details := Default(TMarriageDetails);
     rejected := False;
     try
-      adapter.WriteMarriagePair(1, 2, details);
+      dataModule.WriteMarriagePair(1, 2, details);
     except
       on EDataModuleTransactionUnavailable do
         rejected := True;
@@ -514,7 +554,7 @@ begin
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
     raisedExpectedError := False;
     try
-      adapter.WriteMarriagePair(1, 2, Default(TMarriageDetails));
+      dataModule.WriteMarriagePair(1, 2, Default(TMarriageDetails));
     except
       on EDataModuleTransactionUnavailable do
         raisedExpectedError := True;
@@ -575,28 +615,27 @@ begin
     temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
     FreeAndNil(dataModule);
     details := Default(TMarriageDetails);
-    for index := 0 to 16 do
+    for index := 0 to 15 do
     begin
       rejected := False;
       try
         case index of
-          0: adapter.WriteMarriagePair(1, 2, details);
+          0: adapter.BeginnePersonenEntwurf(1, npbVater, 'M', 0, 0);
           1: adapter.PersonenTable;
           2: adapter.PersonenNummer;
           3: adapter.PersonenVater;
           4: adapter.PersonenMutter;
           5: adapter.PersonenName;
           6: adapter.PersonenVornamen;
-          7: adapter.PersonenReligion;
-          8: adapter.EheTable;
-          9: adapter.EheNumr;
-          10: adapter.EheEpnum;
-          11: adapter.PersonenPruefTable;
-          12: adapter.PersonenAuswahlTable;
-          13: adapter.EheAuswahlTable;
-          14: adapter.OrteTable;
-          15: adapter.OrteOrt;
-          16: adapter.SetOrteIndex('ort_');
+          7: adapter.EheTable;
+          8: adapter.EheNumr;
+          9: adapter.EheEpnum;
+          10: adapter.PersonenPruefTable;
+          11: adapter.PersonenAuswahlTable;
+          12: adapter.EheAuswahlTable;
+          13: adapter.OrteTable;
+          14: adapter.OrteOrt;
+          15: adapter.SetOrteIndex('ort_');
         end;
       except
         on EDataModuleInterfaceUnavailable do
