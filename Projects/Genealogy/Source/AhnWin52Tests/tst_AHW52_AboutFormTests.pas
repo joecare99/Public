@@ -70,6 +70,16 @@ end;
 
 procedure AddSyntheticAboutLabels(aboutDialog: TForm9);
 begin
+  aboutDialog.lblProgrammname := TLabel.Create(aboutDialog);
+  aboutDialog.lblProgrammname.Parent := aboutDialog;
+  aboutDialog.lblAutor := TLabel.Create(aboutDialog);
+  aboutDialog.lblAutor.Parent := aboutDialog;
+  aboutDialog.lblStrasse := TLabel.Create(aboutDialog);
+  aboutDialog.lblStrasse.Parent := aboutDialog;
+  aboutDialog.lblOrt := TLabel.Create(aboutDialog);
+  aboutDialog.lblOrt.Parent := aboutDialog;
+  aboutDialog.lblEmail := TLabel.Create(aboutDialog);
+  aboutDialog.lblEmail.Parent := aboutDialog;
   aboutDialog.lblCopyright := TLabel.Create(aboutDialog);
   aboutDialog.lblCopyright.Parent := aboutDialog;
   aboutDialog.lblAusgabev03112000 := TLabel.Create(aboutDialog);
@@ -150,7 +160,7 @@ begin
           raise EFOpenError.Create('Could not remove synthetic input files.');
         aboutDialog.FormActivate(aboutDialog);
 
-        AssertText('Copyright caption', '© 1998-2014', aboutDialog.lblCopyright.Caption);
+        AssertText('Copyright caption', '© 1998-2026', aboutDialog.lblCopyright.Caption);
         AssertText('Cached issue-date caption', '(Ausgabe vom 11.01.2019)',
            aboutDialog.lblAusgabev03112000.Caption);
         AssertText('Cached database modification caption',

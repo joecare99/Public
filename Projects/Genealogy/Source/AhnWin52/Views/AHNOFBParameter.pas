@@ -10,80 +10,82 @@ uses
   
 type
   TForm24=class(TForm)
-    Label1: TLabel;
-    Label2: TLabel;
-    ListBox1: TListBox;
-    ListBox2: TListBox;
-    ListBox3: TListBox;
-    ListBox4: TListBox;
-    Button2: TButton;
-    Button3: TButton;
-    Button4: TButton;
-    Button5: TButton;
-    Button6: TButton;
-    Button7: TButton;
-    Panel1: TPanel;
-    Shape1: TShape;
-    Panel2: TPanel;
-    Button9: TButton;
-    CheckBox4: TCheckBox;
-    CheckBox5: TCheckBox;
-    CheckBox6: TCheckBox;
-    CheckBox7: TCheckBox;
-    CheckBox8: TCheckBox;
-    CheckBox9: TCheckBox;
-    Panel3: TPanel;
-    RadioButton4: TRadioButton;
-    RadioButton5: TRadioButton;
-    SpeedButton1: TSpeedButton;
-    SpeedButton2: TSpeedButton;
-    CheckBox2: TCheckBox;
-    CheckBox10: TCheckBox;
-    ListBox5: TListBox;
-    ListBox6: TListBox;
-    Button1: TSpeedButton;
-    Button8: TButton;
-    Button10: TButton;
-    Label4: TLabel;
-    CheckBox1: TCheckBox;
-    Panel4: TPanel;
-    Label3: TLabel;
-    RadioButton1: TRadioButton;
-    RadioButton2: TRadioButton;
-    RadioButton3: TRadioButton;
-    CheckBox14: TCheckBox;
-    CheckBox16: TCheckBox;
-    CheckBox15: TCheckBox;
-    CheckBox17: TCheckBox;
+    lblNamen: TLabel;
+    lblOrte: TLabel;
+    lstWert1: TListBox;
+    lstWert2: TListBox;
+    lstWert3: TListBox;
+    lstWert4: TListBox;
+    btnWert2: TButton;
+    btnWert3: TButton;
+    btnWert4: TButton;
+    btnWert5: TButton;
+    btnWert6: TButton;
+    btnWert7: TButton;
+    panAlter: TPanel;
+    shpWert1: TShape;
+    panOFBDruck: TPanel;
+    btnListenaktualisieren: TButton;
+    chkAlter: TCheckBox;
+    chkBeruf: TCheckBox;
+    chkText: TCheckBox;
+    chkTodesursache: TCheckBox;
+    chkTrauzeugen: TCheckBox;
+    chkTaufpaten: TCheckBox;
+    panAllemarkieren: TPanel;
+    radAllemarkieren: TRadioButton;
+    radMarkierungenentfernen: TRadioButton;
+    sbtOFBDruck: TSpeedButton;
+    sbtAbbruch: TSpeedButton;
+    chkNichtehelKinder: TCheckBox;
+    chkBekenntnis: TCheckBox;
+    lstWert5: TListBox;
+    lstWert6: TListBox;
+    btnWert1: TButton;
+    btnWert8: TButton;
+    btnWert10: TButton;
+    lblHofnamen: TLabel;
+    chkAuchEinzelpersonen: TCheckBox;
+    panSortiertnach: TPanel;
+    lblSortiertnach: TLabel;
+    radGeburtsDatum: TRadioButton;
+    radHeiratsDatum: TRadioButton;
+    radNameVorname: TRadioButton;
+    chkKindertabellarisch: TCheckBox;
+    chkOrteabk252rzen: TCheckBox;
+    chkAuchEinzelpersonen2: TCheckBox;
+    chkMitVornamen: TCheckBox;
     Panel5: TPanel;
-    Label5: TLabel;
-    CheckBox18: TCheckBox;
-    CheckBox3: TCheckBox;
-    CheckBox11: TCheckBox;
-    procedure Button9Click(Sender : TObject);
+    lblNamenListe: TLabel;
+    chkMitGebJahr: TCheckBox;
+    chkDatensatzNr: TCheckBox;
+    chkAndSchreibw: TCheckBox;
+    chkUID: TCheckBox;
+    chkLetzteAenderung: TCheckBox;
+    procedure btnListenaktualisierenClick(Sender : TObject);
     procedure FormShow(Sender : TObject);
     procedure listanz;
-    procedure Button2Click(Sender : TObject);
-    procedure Button4Click(Sender : TObject);
-    procedure Button6Click(Sender : TObject);
-    procedure Button3Click(Sender : TObject);
-    procedure Button5Click(Sender : TObject);
-    procedure Button7Click(Sender : TObject);
-    procedure ListBox1DblClick(Sender : TObject);
-    procedure ListBox2DblClick(Sender : TObject);
-    procedure ListBox3DblClick(Sender : TObject);
-    procedure ListBox4DblClick(Sender : TObject);
+    procedure btnWert2Click(Sender : TObject);
+    procedure btnWert4Click(Sender : TObject);
+    procedure btnWert6Click(Sender : TObject);
+    procedure btnWert3Click(Sender : TObject);
+    procedure btnWert5Click(Sender : TObject);
+    procedure btnWert7Click(Sender : TObject);
+    procedure lstWert1DblClick(Sender : TObject);
+    procedure lstWert2DblClick(Sender : TObject);
+    procedure lstWert3DblClick(Sender : TObject);
+    procedure lstWert4DblClick(Sender : TObject);
     procedure FormClose(Sender : TObject);
-    procedure RadioButton4Click(Sender : TObject);
-    procedure RadioButton5Click(Sender : TObject);
-    procedure SpeedButton1Click(Sender : TObject);
-    procedure SpeedButton2Click(Sender : TObject);
-    procedure CheckBox17Click(Sender : TObject);
-    procedure CheckBox18Click(Sender : TObject);
-    procedure Button1Click(Sender : TObject);
-    procedure Button8Click(Sender : TObject);
-    procedure Button10Click(Sender : TObject);
-    procedure ListBox5DblClick(Sender : TObject);
+    procedure radAllemarkierenClick(Sender : TObject);
+    procedure radMarkierungenentfernenClick(Sender : TObject);
+    procedure sbtOFBDruckClick(Sender : TObject);
+    procedure sbtAbbruchClick(Sender : TObject);
+    procedure chkMitVornamenClick(Sender : TObject);
+    procedure chkMitGebJahrClick(Sender : TObject);
+    procedure btnWert1Click(Sender : TObject);
+    procedure btnWert8Click(Sender : TObject);
+    procedure btnWert10Click(Sender : TObject);
+    procedure lstWert5DblClick(Sender : TObject);
     procedure _PROC_0055FA85(Sender : TObject);
     procedure _PROC_0055FAC8(Sender : TObject);
   private
@@ -155,18 +157,18 @@ procedure RefreshFieldLists(FieldListForm: TForm24;
   LocationDataSet: TDataSet; LocationField: TField;
   HouseNameDataSet: TDataSet; HouseNameField: TField);
 begin
-  FieldListForm.ListBox1.Clear;
-  FieldListForm.ListBox2.Clear;
-  FieldListForm.ListBox3.Clear;
-  FieldListForm.ListBox4.Clear;
-  FieldListForm.ListBox5.Clear;
-  FieldListForm.ListBox6.Clear;
-  AppendPositiveFieldValues(NameDataSet, NameField, FieldListForm.ListBox1.Items);
-  AppendPositiveFieldValues(LocationDataSet, LocationField, FieldListForm.ListBox2.Items);
-  AppendPositiveFieldValues(HouseNameDataSet, HouseNameField, FieldListForm.ListBox5.Items);
+  FieldListForm.lstWert1.Clear;
+  FieldListForm.lstWert2.Clear;
+  FieldListForm.lstWert3.Clear;
+  FieldListForm.lstWert4.Clear;
+  FieldListForm.lstWert5.Clear;
+  FieldListForm.lstWert6.Clear;
+  AppendPositiveFieldValues(NameDataSet, NameField, FieldListForm.lstWert1.Items);
+  AppendPositiveFieldValues(LocationDataSet, LocationField, FieldListForm.lstWert2.Items);
+  AppendPositiveFieldValues(HouseNameDataSet, HouseNameField, FieldListForm.lstWert5.Items);
 end;
 
-procedure TForm24.Button9Click(Sender : TObject);
+procedure TForm24.btnListenaktualisierenClick(Sender : TObject);
 begin
   RequireDataModule.RefreshConfiguredDerivedLists;
   listanz;
@@ -190,73 +192,73 @@ end;
 procedure TForm24.FormShow(Sender : TObject);
 begin
   listanz;
-  RadioButton1.Enabled := True;
-  RadioButton3.Enabled := True;
-  ActiveControl := ListBox1;
+  radGeburtsDatum.Enabled := True;
+  radNameVorname.Enabled := True;
+  ActiveControl := lstWert1;
 end;
 
 procedure TForm24.listanz;
 begin
-  ListBox3.Clear;
-  ListBox4.Clear;
-  ListBox6.Clear;
-  RequireDataModule.ReadConfiguredSurnames(ListBox1.Items);
-  RequireDataModule.ReadConfiguredPlaces(ListBox2.Items);
-  RequireDataModule.ReadConfiguredHouseNames(ListBox5.Items);
+  lstWert3.Clear;
+  lstWert4.Clear;
+  lstWert6.Clear;
+  RequireDataModule.ReadConfiguredSurnames(lstWert1.Items);
+  RequireDataModule.ReadConfiguredPlaces(lstWert2.Items);
+  RequireDataModule.ReadConfiguredHouseNames(lstWert5.Items);
 end;
 
-procedure TForm24.Button2Click(Sender : TObject);
+procedure TForm24.btnWert2Click(Sender : TObject);
 begin
-  Form24.ListBox3.Items.Add(
-    Form24.ListBox1.Items[Form24.ListBox1.ItemIndex]);
+  Form24.lstWert3.Items.Add(
+    Form24.lstWert1.Items[Form24.lstWert1.ItemIndex]);
 end;
 
-procedure TForm24.Button4Click(Sender : TObject);
+procedure TForm24.btnWert4Click(Sender : TObject);
 begin
-  Form24.ListBox3.Items.Delete(Form24.ListBox3.ItemIndex);
+  Form24.lstWert3.Items.Delete(Form24.lstWert3.ItemIndex);
 end;
 
-procedure TForm24.Button6Click(Sender : TObject);
+procedure TForm24.btnWert6Click(Sender : TObject);
 begin
-  Form24.ListBox3.Clear;
+  Form24.lstWert3.Clear;
 end;
 
-procedure TForm24.Button3Click(Sender : TObject);
+procedure TForm24.btnWert3Click(Sender : TObject);
 begin
-  Form24.ListBox4.Items.Add(
-    Form24.ListBox2.Items[Form24.ListBox2.ItemIndex]);
+  Form24.lstWert4.Items.Add(
+    Form24.lstWert2.Items[Form24.lstWert2.ItemIndex]);
 end;
 
-procedure TForm24.Button5Click(Sender : TObject);
+procedure TForm24.btnWert5Click(Sender : TObject);
 begin
-  Form24.ListBox4.Items.Delete(Form24.ListBox4.ItemIndex);
+  Form24.lstWert4.Items.Delete(Form24.lstWert4.ItemIndex);
 end;
 
-procedure TForm24.Button7Click(Sender : TObject);
+procedure TForm24.btnWert7Click(Sender : TObject);
 begin
-  Form24.ListBox4.Clear;
+  Form24.lstWert4.Clear;
 end;
 
-procedure TForm24.ListBox1DblClick(Sender : TObject);
+procedure TForm24.lstWert1DblClick(Sender : TObject);
 begin
-  Form24.ListBox3.Items.Add(
-    Form24.ListBox1.Items[Form24.ListBox1.ItemIndex]);
+  Form24.lstWert3.Items.Add(
+    Form24.lstWert1.Items[Form24.lstWert1.ItemIndex]);
 end;
 
-procedure TForm24.ListBox2DblClick(Sender : TObject);
+procedure TForm24.lstWert2DblClick(Sender : TObject);
 begin
-  Form24.ListBox4.Items.Add(
-    Form24.ListBox2.Items[Form24.ListBox2.ItemIndex]);
+  Form24.lstWert4.Items.Add(
+    Form24.lstWert2.Items[Form24.lstWert2.ItemIndex]);
 end;
 
-procedure TForm24.ListBox3DblClick(Sender : TObject);
+procedure TForm24.lstWert3DblClick(Sender : TObject);
 begin
-  Form24.ListBox3.Items.Delete(Form24.ListBox3.ItemIndex);
+  Form24.lstWert3.Items.Delete(Form24.lstWert3.ItemIndex);
 end;
 
-procedure TForm24.ListBox4DblClick(Sender : TObject);
+procedure TForm24.lstWert4DblClick(Sender : TObject);
 begin
-  Form24.ListBox4.Items.Delete(Form24.ListBox4.ItemIndex);
+  Form24.lstWert4.Items.Delete(Form24.lstWert4.ItemIndex);
 end;
 
 procedure TForm24.FormClose(Sender : TObject);
@@ -264,12 +266,12 @@ var
   index: Integer;
 begin
   GlobalVar_0061E0CC := '';
-  for index := 0 to ListBox3.Items.Count - 1 do
-    GlobalVar_0061E0CC := GlobalVar_0061E0CC + ListBox3.Items[index] + '%';
+  for index := 0 to lstWert3.Items.Count - 1 do
+    GlobalVar_0061E0CC := GlobalVar_0061E0CC + lstWert3.Items[index] + '%';
 
   GlobalVar_0061E0D0 := '';
-  for index := 0 to ListBox4.Items.Count - 1 do
-    GlobalVar_0061E0D0 := GlobalVar_0061E0D0 + ListBox4.Items[index] + '%';
+  for index := 0 to lstWert4.Items.Count - 1 do
+    GlobalVar_0061E0D0 := GlobalVar_0061E0D0 + lstWert4.Items[index] + '%';
 
   GlobalVar_025353E0 := 0;
   GlobalVar_025353E4 := 0;
@@ -290,83 +292,87 @@ begin
   GlobalVar_02535420 := 0;
   GlobalVar_02535424 := 0;
 
-  if RadioButton1.Checked then
+  if radGeburtsDatum.Checked then
     GlobalVar_025353E0 := 1;
-  if RadioButton2.Checked then
+  if radHeiratsDatum.Checked then
     GlobalVar_025353E4 := 1;
-  if RadioButton3.Checked then
+  if radNameVorname.Checked then
     GlobalVar_025353E8 := 1;
-  if CheckBox1.Checked then
+  if chkAuchEinzelpersonen.Checked then
     GlobalVar_0253541C := 1;
-  if CheckBox2.Checked then
+  if chkNichtehelKinder.Checked then
     GlobalVar_02535408 := 1;
-  if CheckBox3.Checked then
+  if chkDatensatzNr.Checked then
     GlobalVar_02535420 := 1;
-  if CheckBox4.Checked then
+  if chkAlter.Checked then
     GlobalVar_025353EC := 1;
-  if CheckBox5.Checked then
+  if chkBeruf.Checked then
     GlobalVar_025353F0 := 1;
-  if CheckBox6.Checked then
+  if chkText.Checked then
     GlobalVar_025353F4 := 1;
-  if CheckBox7.Checked then
+  if chkTodesursache.Checked then
     GlobalVar_025353F8 := 1;
-  if CheckBox8.Checked then
+  if chkTrauzeugen.Checked then
     GlobalVar_025353FC := 1;
-  if CheckBox9.Checked then
+  if chkTaufpaten.Checked then
     GlobalVar_02535400 := 1;
-  if CheckBox10.Checked then
+  if chkBekenntnis.Checked then
     GlobalVar_02535404 := 1;
-  if CheckBox11.Checked then
+  if chkAndSchreibw.Checked then
     GlobalVar_02535424 := 1;
-  if CheckBox14.Checked then
+  if chkKindertabellarisch.Checked then
     GlobalVar_0253540C := 1;
-  if CheckBox16.Checked then
+  if chkOrteabk252rzen.Checked then
     GlobalVar_02535410 := 1;
-  if CheckBox17.Checked then
+  if chkMitVornamen.Checked then
     GlobalVar_02535414 := 1;
-  if CheckBox18.Checked then
+  if chkMitGebJahr.Checked then
     GlobalVar_02535418 := 1;
 end;
 
-procedure TForm24.RadioButton4Click(Sender : TObject);
+procedure TForm24.radAllemarkierenClick(Sender : TObject);
 begin
-  CheckBox1.Checked := True;
-  CheckBox2.Checked := True;
-  CheckBox3.Checked := True;
-  CheckBox4.Checked := True;
-  CheckBox5.Checked := True;
-  CheckBox6.Checked := True;
-  CheckBox7.Checked := True;
-  CheckBox8.Checked := True;
-  CheckBox9.Checked := True;
-  CheckBox10.Checked := True;
-  CheckBox11.Checked := True;
+  chkAuchEinzelpersonen.Checked := True;
+  chkNichtehelKinder.Checked := True;
+  chkDatensatzNr.Checked := True;
+  chkUID.Checked := True;
+  chkLetzteAenderung.Checked := True;
+  chkAlter.Checked := True;
+  chkBeruf.Checked := True;
+  chkText.Checked := True;
+  chkTodesursache.Checked := True;
+  chkTrauzeugen.Checked := True;
+  chkTaufpaten.Checked := True;
+  chkBekenntnis.Checked := True;
+  chkAndSchreibw.Checked := True;
 end;
 
-procedure TForm24.RadioButton5Click(Sender : TObject);
+procedure TForm24.radMarkierungenentfernenClick(Sender : TObject);
 begin
-  CheckBox1.Checked := False;
-  CheckBox2.Checked := False;
-  CheckBox3.Checked := False;
-  CheckBox4.Checked := False;
-  CheckBox5.Checked := False;
-  CheckBox6.Checked := False;
-  CheckBox7.Checked := False;
-  CheckBox8.Checked := False;
-  CheckBox9.Checked := False;
-  CheckBox10.Checked := False;
-  CheckBox11.Checked := False;
+  chkAuchEinzelpersonen.Checked := False;
+  chkNichtehelKinder.Checked := False;
+  chkDatensatzNr.Checked := False;
+  chkUID.Checked := False;
+  chkLetzteAenderung.Checked := False;
+  chkAlter.Checked := False;
+  chkBeruf.Checked := False;
+  chkText.Checked := False;
+  chkTodesursache.Checked := False;
+  chkTrauzeugen.Checked := False;
+  chkTaufpaten.Checked := False;
+  chkBekenntnis.Checked := False;
+  chkAndSchreibw.Checked := False;
 end;
 
-procedure TForm24.SpeedButton1Click(Sender : TObject);
+procedure TForm24.sbtOFBDruckClick(Sender : TObject);
 var
   confirmed: Boolean;
 begin
-  confirmed := ListBox3.Items.Count > 0;
+  confirmed := lstWert3.Items.Count > 0;
   if not confirmed then
-    confirmed := ListBox4.Items.Count > 0;
+    confirmed := lstWert4.Items.Count > 0;
   if not confirmed then
-    confirmed := ListBox6.Items.Count > 0;
+    confirmed := lstWert6.Items.Count > 0;
   if not confirmed then
     confirmed := Application.MessageBox(
       'Weder Name noch Ort noch Hofname ausgewählt.Trotzdem weiter ?',
@@ -379,67 +385,67 @@ begin
   end;
 end;
 
-procedure TForm24.SpeedButton2Click(Sender : TObject);
+procedure TForm24.sbtAbbruchClick(Sender : TObject);
 begin
   GlobalVar_02535B50 := 'butt8';
   Form24.ModalResult := mrCancel;
 end;
 
-procedure TForm24.CheckBox17Click(Sender : TObject);
+procedure TForm24.chkMitVornamenClick(Sender : TObject);
 begin
-  if not CheckBox17.Checked then
-    CheckBox18.Checked := False;
+  if not chkMitVornamen.Checked then
+    chkMitGebJahr.Checked := False;
 end;
 
-procedure TForm24.CheckBox18Click(Sender : TObject);
+procedure TForm24.chkMitGebJahrClick(Sender : TObject);
 begin
-  if not CheckBox17.Checked then
-    CheckBox18.Checked := False;
+  if not chkMitVornamen.Checked then
+    chkMitGebJahr.Checked := False;
 end;
 
-procedure TForm24.Button1Click(Sender : TObject);
+procedure TForm24.btnWert1Click(Sender : TObject);
 begin
-  Form24.ListBox6.Items.Add(
-    Form24.ListBox5.Items[Form24.ListBox5.ItemIndex]);
-  if Form24.ListBox6.Items.Count > 0 then
+  Form24.lstWert6.Items.Add(
+    Form24.lstWert5.Items[Form24.lstWert5.ItemIndex]);
+  if Form24.lstWert6.Items.Count > 0 then
   begin
-    RadioButton1.Enabled := False;
-    RadioButton2.Checked := True;
-    RadioButton3.Enabled := False;
+    radGeburtsDatum.Enabled := False;
+    radHeiratsDatum.Checked := True;
+    radNameVorname.Enabled := False;
   end;
 end;
 
-procedure TForm24.Button8Click(Sender : TObject);
+procedure TForm24.btnWert8Click(Sender : TObject);
 begin
-  Form24.ListBox6.Items.Delete(Form24.ListBox6.ItemIndex);
-  if Form24.ListBox6.Items.Count = 0 then
+  Form24.lstWert6.Items.Delete(Form24.lstWert6.ItemIndex);
+  if Form24.lstWert6.Items.Count = 0 then
   begin
-    RadioButton1.Enabled := True;
-    RadioButton3.Enabled := True;
+    radGeburtsDatum.Enabled := True;
+    radNameVorname.Enabled := True;
   end;
 end;
 
-procedure TForm24.Button10Click(Sender : TObject);
+procedure TForm24.btnWert10Click(Sender : TObject);
 begin
-  Form24.ListBox6.Clear;
-  RadioButton1.Enabled := True;
-  RadioButton3.Enabled := True;
+  Form24.lstWert6.Clear;
+  radGeburtsDatum.Enabled := True;
+  radNameVorname.Enabled := True;
 end;
 
-procedure TForm24.ListBox5DblClick(Sender : TObject);
+procedure TForm24.lstWert5DblClick(Sender : TObject);
 begin
-  if Form24.ListBox6.Items.Count > 0 then
+  if Form24.lstWert6.Items.Count > 0 then
     ShowMessage(
       'Es kann nur 1 Hofname ausgewählt werden, sonst gibt es Durcheinander.')
   else
   begin
-    Form24.ListBox6.Items.Add(
-      Form24.ListBox5.Items[Form24.ListBox5.ItemIndex]);
-    if Form24.ListBox6.Items.Count > 0 then
+    Form24.lstWert6.Items.Add(
+      Form24.lstWert5.Items[Form24.lstWert5.ItemIndex]);
+    if Form24.lstWert6.Items.Count > 0 then
     begin
-      RadioButton1.Enabled := False;
-      RadioButton2.Checked := True;
-      RadioButton3.Enabled := False;
+      radGeburtsDatum.Enabled := False;
+      radHeiratsDatum.Checked := True;
+      radNameVorname.Enabled := False;
     end;
   end;
 end;

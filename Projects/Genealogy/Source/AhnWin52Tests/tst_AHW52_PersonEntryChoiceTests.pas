@@ -75,49 +75,49 @@ begin
       choiceForm := TForm4.Create(nil);
       try
         AssertEventBound('Create-new option',
-          choiceForm.CreateNewRadioButton.OnClick);
-        choiceForm.CreateNewRadioButton.Checked := True;
-        choiceForm.CreateNewRadioButtonClick(choiceForm.CreateNewRadioButton);
+          choiceForm.radNeu.OnClick);
+        choiceForm.radNeu.Checked := True;
+        choiceForm.radNeuClick(choiceForm.radNeu);
         AssertModalResult('Create-new choice', 1, choiceForm.ModalResult);
         AssertChecked('Create-new option after modal selection',
-          choiceForm.CreateNewRadioButton.Checked);
+          choiceForm.radNeu.Checked);
 
         choiceForm.ModalResult := 0;
         AssertEventBound('Select-existing option',
-          choiceForm.SelectExistingRadioButton.OnClick);
-        choiceForm.SelectExistingRadioButton.Checked := True;
-        choiceForm.SelectExistingRadioButtonClick(
-          choiceForm.SelectExistingRadioButton);
+          choiceForm.radAuswahl.OnClick);
+        choiceForm.radAuswahl.Checked := True;
+        choiceForm.radAuswahlClick(
+          choiceForm.radAuswahl);
         AssertModalResult('Select-existing choice', 2, choiceForm.ModalResult);
         AssertChecked('Select-existing option after modal selection',
-          choiceForm.SelectExistingRadioButton.Checked);
+          choiceForm.radAuswahl.Checked);
         AssertUnchecked('Create-new option after selecting existing',
-          choiceForm.CreateNewRadioButton.Checked);
+          choiceForm.radNeu.Checked);
 
         choiceForm.ModalResult := 0;
-        choiceForm.CancelRadioButton.Checked := True;
+        choiceForm.radZurueck.Checked := True;
         choiceForm.OnCloseQuery := @closeQueryRecorder.RecordCloseQuery;
-        AssertEventBound('Cancel option', choiceForm.CancelRadioButton.OnClick);
-        choiceForm.CancelRadioButtonClick(choiceForm.CancelRadioButton);
+        AssertEventBound('Cancel option', choiceForm.radZurueck.OnClick);
+        choiceForm.radZurueckClick(choiceForm.radZurueck);
         if closeQueryRecorder.Count <> 1 then
           raise Exception.CreateFmt('Expected one close query, got %d.',
             [closeQueryRecorder.Count]);
         AssertChecked('Cancel option after closing',
-          choiceForm.CancelRadioButton.Checked);
+          choiceForm.radZurueck.Checked);
         AssertUnchecked('Create-new option after canceling',
-          choiceForm.CreateNewRadioButton.Checked);
+          choiceForm.radNeu.Checked);
         AssertUnchecked('Select-existing option after canceling',
-          choiceForm.SelectExistingRadioButton.Checked);
+          choiceForm.radAuswahl.Checked);
 
-        choiceForm.CreateNewRadioButton.Checked := True;
-        choiceForm.SelectExistingRadioButton.Checked := True;
-        choiceForm.CancelRadioButton.Checked := True;
+        choiceForm.radNeu.Checked := True;
+        choiceForm.radAuswahl.Checked := True;
+        choiceForm.radZurueck.Checked := True;
         choiceForm.FormActivate(choiceForm);
         AssertUnchecked('Create-new option',
-          choiceForm.CreateNewRadioButton.Checked);
+          choiceForm.radNeu.Checked);
         AssertUnchecked('Select-existing option',
-          choiceForm.SelectExistingRadioButton.Checked);
-        AssertUnchecked('Cancel option', choiceForm.CancelRadioButton.Checked);
+          choiceForm.radAuswahl.Checked);
+        AssertUnchecked('Cancel option', choiceForm.radZurueck.Checked);
       finally
         choiceForm.Free;
       end;

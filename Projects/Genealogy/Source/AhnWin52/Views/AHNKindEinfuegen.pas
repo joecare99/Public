@@ -13,16 +13,18 @@ const
 type
   { Presents create-new, select-existing, or return choices for a person entry. }
   TForm4 = class(TForm)
-    ChoicePanel: TPanel;
-    CreateNewRadioButton: TRadioButton;
-    SelectExistingRadioButton: TRadioButton;
-    CancelRadioButton: TRadioButton;
+    panAuswahl: TPanel;
+    radNeu: TRadioButton;
+    radAuswahl: TRadioButton;
+    radZurueck: TRadioButton;
     /// Returns the recovered value used for the create-new option.
-    procedure CreateNewRadioButtonClick(Sender: TObject);
+    procedure radNeuClick(Sender: TObject);
     /// Returns the recovered value used for selecting an existing person.
-    procedure SelectExistingRadioButtonClick(Sender: TObject);
+    procedure radAuswahlClick(Sender: TObject);
     /// Closes the choice dialog without applying a parent relationship.
-    procedure CancelRadioButtonClick(Sender: TObject);
+    procedure radZurueckClick(Sender: TObject);
+    /// Empty create handler bound by the form resource, as in the reference.
+    procedure FormCreate(Sender: TObject);
     /// Starts each activation with all three choices unchecked.
     procedure FormActivate(Sender: TObject);
     /// Increments the address-backed state cell; no resource binding is known.
@@ -45,27 +47,31 @@ implementation
 {$R *.dfm}
 {$ENDIF}
 
-procedure TForm4.CreateNewRadioButtonClick(Sender: TObject);
+procedure TForm4.radNeuClick(Sender: TObject);
 begin
   ModalResult := PersonEntryChoiceCreateNew;
 end;
 
-procedure TForm4.SelectExistingRadioButtonClick(
+procedure TForm4.radAuswahlClick(
   Sender: TObject);
 begin
   ModalResult := PersonEntryChoiceSelectExisting;
 end;
 
-procedure TForm4.CancelRadioButtonClick(Sender: TObject);
+procedure TForm4.radZurueckClick(Sender: TObject);
 begin
   Close;
 end;
 
+procedure TForm4.FormCreate(Sender: TObject);
+begin
+end;
+
 procedure TForm4.FormActivate(Sender: TObject);
 begin
-  CreateNewRadioButton.Checked := False;
-  SelectExistingRadioButton.Checked := False;
-  CancelRadioButton.Checked := False;
+  radNeu.Checked := False;
+  radAuswahl.Checked := False;
+  radZurueck.Checked := False;
 end;
 
 procedure TForm4._PROC_005C6A20(Sender : TObject);

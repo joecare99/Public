@@ -11,7 +11,7 @@ implementation
 
 uses
   Classes, SysUtils, LazUTF8, Forms, AHNHauptfenster,
-  AHNUeber, AHNSplash, Dialogs,
+  AHNUeber, AHNSplash, Dialogs, AHNProgrammUIStrings,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
   AHW52StartupDirectory, AHW52CredentialSetupDialog,
   AHW52CredentialStore
@@ -104,7 +104,7 @@ begin
   Application.Initialize;
   StartupLog := TStartupLog.Create;
   Application.OnException := @StartupLog.HandleException;
-  Application.Title := 'AHNENWIN 5.2';
+  Application.Title := ProgrammName;
   if ParamStr(1) = '--set-passwd' then
   begin
     if ParamCount <> 1 then

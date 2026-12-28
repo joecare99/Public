@@ -12,19 +12,20 @@ object Form4: TForm4
   Font.Height = -11
   Font.Name = 'MS Sans Serif'
   OnActivate = FormActivate
+  OnCreate = FormCreate
   Position = poMainFormCenter
   Visible = False
-  object ChoicePanel: TPanel
+  object panAuswahl: TPanel
     Left = 0
     Height = 190
     Top = 0
     Width = 179
     Align = alClient
-    Caption = 'Panel1'
+    Caption = ''
     ClientHeight = 190
     ClientWidth = 175
     TabOrder = 0
-    object CreateNewRadioButton: TRadioButton
+    object radNeu: TRadioButton
       Left = 48
       Height = 17
       Top = 40
@@ -36,9 +37,9 @@ object Form4: TForm4
       Font.Style = [fsBold]
       ParentFont = False
       TabOrder = 0
-      OnClick = CreateNewRadioButtonClick
+      OnClick = radNeuClick
     end
-    object SelectExistingRadioButton: TRadioButton
+    object radAuswahl: TRadioButton
       Left = 48
       Height = 17
       Top = 88
@@ -50,9 +51,9 @@ object Form4: TForm4
       Font.Style = [fsBold]
       ParentFont = False
       TabOrder = 1
-      OnClick = SelectExistingRadioButtonClick
+      OnClick = radAuswahlClick
     end
-    object CancelRadioButton: TRadioButton
+    object radZurueck: TRadioButton
       Left = 48
       Height = 17
       Top = 136
@@ -64,7 +65,7 @@ object Form4: TForm4
       Font.Style = [fsBold]
       ParentFont = False
       TabOrder = 2
-      OnClick = CancelRadioButtonClick
+      OnClick = radZurueckClick
     end
   end
 end

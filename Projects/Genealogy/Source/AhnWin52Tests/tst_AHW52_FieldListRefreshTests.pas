@@ -52,22 +52,22 @@ end;
 function CreateFieldListForm: TForm24;
 begin
   Result := TForm24.CreateNew(nil);
-  AddListBox(Result, Result.ListBox1);
-  AddListBox(Result, Result.ListBox2);
-  AddListBox(Result, Result.ListBox3);
-  AddListBox(Result, Result.ListBox4);
-  AddListBox(Result, Result.ListBox5);
-  AddListBox(Result, Result.ListBox6);
+  AddListBox(Result, Result.lstWert1);
+  AddListBox(Result, Result.lstWert2);
+  AddListBox(Result, Result.lstWert3);
+  AddListBox(Result, Result.lstWert4);
+  AddListBox(Result, Result.lstWert5);
+  AddListBox(Result, Result.lstWert6);
 end;
 
 procedure SeedAllLists(FieldListForm: TForm24);
 begin
-  FieldListForm.ListBox1.Items.Add('stale');
-  FieldListForm.ListBox2.Items.Add('stale');
-  FieldListForm.ListBox3.Items.Add('stale');
-  FieldListForm.ListBox4.Items.Add('stale');
-  FieldListForm.ListBox5.Items.Add('stale');
-  FieldListForm.ListBox6.Items.Add('stale');
+  FieldListForm.lstWert1.Items.Add('stale');
+  FieldListForm.lstWert2.Items.Add('stale');
+  FieldListForm.lstWert3.Items.Add('stale');
+  FieldListForm.lstWert4.Items.Add('stale');
+  FieldListForm.lstWert5.Items.Add('stale');
+  FieldListForm.lstWert6.Items.Add('stale');
 end;
 
 procedure TTestAHW52FieldListRefresh.
@@ -98,17 +98,17 @@ begin
       locationDataSet, locationDataSet.FieldByName('VALUE'),
       houseNameDataSet, houseNameDataSet.FieldByName('VALUE'));
 
-    AssertEquals(2, fieldListForm.ListBox1.Items.Count);
-    AssertEquals('3', fieldListForm.ListBox1.Items[0]);
-    AssertEquals('25', fieldListForm.ListBox1.Items[1]);
-    AssertEquals(2, fieldListForm.ListBox2.Items.Count);
-    AssertEquals('1', fieldListForm.ListBox2.Items[0]);
-    AssertEquals('44', fieldListForm.ListBox2.Items[1]);
-    AssertEquals(0, fieldListForm.ListBox3.Items.Count);
-    AssertEquals(0, fieldListForm.ListBox4.Items.Count);
-    AssertEquals(1, fieldListForm.ListBox5.Items.Count);
-    AssertEquals('7', fieldListForm.ListBox5.Items[0]);
-    AssertEquals(0, fieldListForm.ListBox6.Items.Count);
+    AssertEquals(2, fieldListForm.lstWert1.Items.Count);
+    AssertEquals('3', fieldListForm.lstWert1.Items[0]);
+    AssertEquals('25', fieldListForm.lstWert1.Items[1]);
+    AssertEquals(2, fieldListForm.lstWert2.Items.Count);
+    AssertEquals('1', fieldListForm.lstWert2.Items[0]);
+    AssertEquals('44', fieldListForm.lstWert2.Items[1]);
+    AssertEquals(0, fieldListForm.lstWert3.Items.Count);
+    AssertEquals(0, fieldListForm.lstWert4.Items.Count);
+    AssertEquals(1, fieldListForm.lstWert5.Items.Count);
+    AssertEquals('7', fieldListForm.lstWert5.Items[0]);
+    AssertEquals(0, fieldListForm.lstWert6.Items.Count);
     AssertTrue(nameDataSet.EOF);
     AssertTrue(locationDataSet.EOF);
     AssertTrue(houseNameDataSet.EOF);
@@ -139,12 +139,12 @@ begin
       locationDataSet, locationDataSet.FieldByName('VALUE'),
       houseNameDataSet, houseNameDataSet.FieldByName('VALUE'));
 
-    AssertEquals(0, fieldListForm.ListBox1.Items.Count);
-    AssertEquals(0, fieldListForm.ListBox2.Items.Count);
-    AssertEquals(0, fieldListForm.ListBox3.Items.Count);
-    AssertEquals(0, fieldListForm.ListBox4.Items.Count);
-    AssertEquals(0, fieldListForm.ListBox5.Items.Count);
-    AssertEquals(0, fieldListForm.ListBox6.Items.Count);
+    AssertEquals(0, fieldListForm.lstWert1.Items.Count);
+    AssertEquals(0, fieldListForm.lstWert2.Items.Count);
+    AssertEquals(0, fieldListForm.lstWert3.Items.Count);
+    AssertEquals(0, fieldListForm.lstWert4.Items.Count);
+    AssertEquals(0, fieldListForm.lstWert5.Items.Count);
+    AssertEquals(0, fieldListForm.lstWert6.Items.Count);
     AssertTrue(nameDataSet.EOF);
     AssertTrue(locationDataSet.EOF);
     AssertTrue(houseNameDataSet.EOF);
@@ -186,18 +186,18 @@ begin
     end;
 
     AssertTrue('Invalid integer conversion must propagate.', conversionRejected);
-    AssertTrue('ListBox1 should have been cleared.',
-      fieldListForm.ListBox1.Items.Count = 0);
-    AssertTrue('ListBox2 should have been cleared.',
-      fieldListForm.ListBox2.Items.Count = 0);
-    AssertTrue('ListBox3 should have been cleared.',
-      fieldListForm.ListBox3.Items.Count = 0);
-    AssertTrue('ListBox4 should have been cleared.',
-      fieldListForm.ListBox4.Items.Count = 0);
-    AssertTrue('ListBox5 should have been cleared.',
-      fieldListForm.ListBox5.Items.Count = 0);
-    AssertTrue('ListBox6 should have been cleared.',
-      fieldListForm.ListBox6.Items.Count = 0);
+    AssertTrue('lstWert1 should have been cleared.',
+      fieldListForm.lstWert1.Items.Count = 0);
+    AssertTrue('lstWert2 should have been cleared.',
+      fieldListForm.lstWert2.Items.Count = 0);
+    AssertTrue('lstWert3 should have been cleared.',
+      fieldListForm.lstWert3.Items.Count = 0);
+    AssertTrue('lstWert4 should have been cleared.',
+      fieldListForm.lstWert4.Items.Count = 0);
+    AssertTrue('lstWert5 should have been cleared.',
+      fieldListForm.lstWert5.Items.Count = 0);
+    AssertTrue('lstWert6 should have been cleared.',
+      fieldListForm.lstWert6.Items.Count = 0);
     AssertTrue('Failed conversion should leave the source row current.',
       not nameDataSet.EOF);
     AssertTrue('Later datasets must not be opened after the first failure.',

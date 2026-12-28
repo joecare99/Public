@@ -24,7 +24,7 @@ type
   private
     { Private declarations }
   public
-    { Public declarations }
+    constructor Create(AOwner: TComponent); override;
   end ;
 
 var
@@ -37,6 +37,20 @@ implementation
 {$ELSE}
 {$R *.dfm}
 {$ENDIF}
+
+uses AHNProgrammUIStrings;
+
+constructor TForm8.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Caption := ProgrammBegruessung;
+  lblProgrammname.Caption := ProgrammName;
+  lblAutor.Caption := Format(ProgrammAutorTitel, [ProgrammAutor]);
+  lblStrasse.Caption := ProgrammStrasse;
+  lblOrt.Caption := ProgrammOrt;
+  lblEmail.Caption := ProgrammEmail;
+  lblCopyright.Caption := ProgrammCopyright;
+end;
 
 procedure TForm8.tmrWert1Timer(Sender : TObject);
 begin

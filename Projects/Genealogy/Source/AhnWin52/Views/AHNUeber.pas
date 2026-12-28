@@ -84,7 +84,7 @@ var
 implementation
 
 uses
-  AboutFormMessageService;
+  AboutFormMessageService, AHNProgrammUIStrings;
 
 {$IFDEF FPC}
 {$R *.lfm}
@@ -149,7 +149,7 @@ end;
 
 procedure TForm9.FormActivate(Sender : TObject);
 begin
-  lblCopyright.Caption := '© 1998-2014';
+  lblCopyright.Caption := ProgrammCopyright;
   if FMetadataError <> '' then
   begin
     MessageService.ShowError(FMetadataError);
@@ -169,6 +169,12 @@ end;
 
 procedure TForm9.FormCreate(Sender : TObject);
 begin
+  Caption := ProgrammName;
+  lblProgrammname.Caption := ProgrammName;
+  lblAutor.Caption := Format(ProgrammAutorTitel, [ProgrammAutor]);
+  lblStrasse.Caption := ProgrammStrasse;
+  lblOrt.Caption := ProgrammOrt;
+  lblEmail.Caption := ProgrammEmail;
   GlobalVar_02535884 := ClientWidth;
   GlobalVar_02535888 := ClientHeight;
 

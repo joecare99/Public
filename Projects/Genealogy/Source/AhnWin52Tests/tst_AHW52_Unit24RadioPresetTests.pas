@@ -20,42 +20,34 @@ type
 implementation
 
 uses
-  Classes, Controls, Forms, StdCtrls, AHNOFBParameter;
+  Classes, Controls, Forms, StdCtrls, SysUtils, AHNOFBParameter;
 
 function CreatePresetForm: TForm24;
 begin
-  Result := TForm24.CreateNew(nil);
-  Result.CheckBox1 := TCheckBox.Create(Result);
-  Result.CheckBox2 := TCheckBox.Create(Result);
-  Result.CheckBox3 := TCheckBox.Create(Result);
-  Result.CheckBox4 := TCheckBox.Create(Result);
-  Result.CheckBox5 := TCheckBox.Create(Result);
-  Result.CheckBox6 := TCheckBox.Create(Result);
-  Result.CheckBox7 := TCheckBox.Create(Result);
-  Result.CheckBox8 := TCheckBox.Create(Result);
-  Result.CheckBox9 := TCheckBox.Create(Result);
-  Result.CheckBox10 := TCheckBox.Create(Result);
-  Result.CheckBox11 := TCheckBox.Create(Result);
-  Result.CheckBox14 := TCheckBox.Create(Result);
-  Result.CheckBox16 := TCheckBox.Create(Result);
-  Result.CheckBox17 := TCheckBox.Create(Result);
-  Result.CheckBox18 := TCheckBox.Create(Result);
+  Application.Initialize;
+  Result := TForm24.Create(nil);
+  if Result.FindComponent('chkUID') = nil then
+    raise Exception.Create('chkUID is not streamed from the LFM.');
+  if Result.FindComponent('chkLetzteAenderung') = nil then
+    raise Exception.Create('chkLetzteAenderung is not streamed from the LFM.');
 end;
 
 procedure AssertPresetValues(TestCase: TTestCase;
   Form: TForm24; Expected: Boolean);
 begin
-  TestCase.AssertEquals(Expected, Form.CheckBox1.Checked);
-  TestCase.AssertEquals(Expected, Form.CheckBox2.Checked);
-  TestCase.AssertEquals(Expected, Form.CheckBox3.Checked);
-  TestCase.AssertEquals(Expected, Form.CheckBox4.Checked);
-  TestCase.AssertEquals(Expected, Form.CheckBox5.Checked);
-  TestCase.AssertEquals(Expected, Form.CheckBox6.Checked);
-  TestCase.AssertEquals(Expected, Form.CheckBox7.Checked);
-  TestCase.AssertEquals(Expected, Form.CheckBox8.Checked);
-  TestCase.AssertEquals(Expected, Form.CheckBox9.Checked);
-  TestCase.AssertEquals(Expected, Form.CheckBox10.Checked);
-  TestCase.AssertEquals(Expected, Form.CheckBox11.Checked);
+  TestCase.AssertEquals(Expected, Form.chkAuchEinzelpersonen.Checked);
+  TestCase.AssertEquals(Expected, Form.chkNichtehelKinder.Checked);
+  TestCase.AssertEquals(Expected, Form.chkDatensatzNr.Checked);
+  TestCase.AssertEquals(Expected, Form.chkAlter.Checked);
+  TestCase.AssertEquals(Expected, Form.chkBeruf.Checked);
+  TestCase.AssertEquals(Expected, Form.chkText.Checked);
+  TestCase.AssertEquals(Expected, Form.chkTodesursache.Checked);
+  TestCase.AssertEquals(Expected, Form.chkTrauzeugen.Checked);
+  TestCase.AssertEquals(Expected, Form.chkTaufpaten.Checked);
+  TestCase.AssertEquals(Expected, Form.chkBekenntnis.Checked);
+  TestCase.AssertEquals(Expected, Form.chkAndSchreibw.Checked);
+  TestCase.AssertEquals(Expected, Form.chkUID.Checked);
+  TestCase.AssertEquals(Expected, Form.chkLetzteAenderung.Checked);
 end;
 
 procedure TTestAHW52Unit24RadioPresets.
@@ -65,7 +57,7 @@ var
 begin
   Form := CreatePresetForm;
   try
-    Form.RadioButton4Click(nil);
+    Form.radAllemarkierenClick(nil);
     AssertPresetValues(Self, Form, True);
   finally
     Form.Free;
@@ -79,19 +71,21 @@ var
 begin
   Form := CreatePresetForm;
   try
-    Form.CheckBox1.Checked := True;
-    Form.CheckBox2.Checked := True;
-    Form.CheckBox3.Checked := True;
-    Form.CheckBox4.Checked := True;
-    Form.CheckBox5.Checked := True;
-    Form.CheckBox6.Checked := True;
-    Form.CheckBox7.Checked := True;
-    Form.CheckBox8.Checked := True;
-    Form.CheckBox9.Checked := True;
-    Form.CheckBox10.Checked := True;
-    Form.CheckBox11.Checked := True;
+    Form.chkAuchEinzelpersonen.Checked := True;
+    Form.chkNichtehelKinder.Checked := True;
+    Form.chkDatensatzNr.Checked := True;
+    Form.chkAlter.Checked := True;
+    Form.chkBeruf.Checked := True;
+    Form.chkText.Checked := True;
+    Form.chkTodesursache.Checked := True;
+    Form.chkTrauzeugen.Checked := True;
+    Form.chkTaufpaten.Checked := True;
+    Form.chkBekenntnis.Checked := True;
+    Form.chkAndSchreibw.Checked := True;
+    Form.chkUID.Checked := True;
+    Form.chkLetzteAenderung.Checked := True;
 
-    Form.RadioButton5Click(nil);
+    Form.radMarkierungenentfernenClick(nil);
     AssertPresetValues(Self, Form, False);
   finally
     Form.Free;
@@ -105,30 +99,30 @@ var
 begin
   Form := CreatePresetForm;
   try
-    Form.CheckBox14.Checked := True;
-    Form.CheckBox16.Checked := True;
-    Form.CheckBox17.Checked := True;
-    Form.CheckBox18.Checked := True;
+    Form.chkKindertabellarisch.Checked := True;
+    Form.chkOrteabk252rzen.Checked := True;
+    Form.chkMitVornamen.Checked := True;
+    Form.chkMitGebJahr.Checked := True;
 
-    Form.RadioButton4Click(nil);
-    AssertTrue('The preset does not alter CheckBox14.',
-      Form.CheckBox14.Checked);
-    AssertTrue('The preset does not alter CheckBox16.',
-      Form.CheckBox16.Checked);
-    AssertTrue('The preset does not alter CheckBox17.',
-      Form.CheckBox17.Checked);
-    AssertTrue('The preset does not alter CheckBox18.',
-      Form.CheckBox18.Checked);
+    Form.radAllemarkierenClick(nil);
+    AssertTrue('The preset does not alter chkKindertabellarisch.',
+      Form.chkKindertabellarisch.Checked);
+    AssertTrue('The preset does not alter chkOrteabk252rzen.',
+      Form.chkOrteabk252rzen.Checked);
+    AssertTrue('The preset does not alter chkMitVornamen.',
+      Form.chkMitVornamen.Checked);
+    AssertTrue('The preset does not alter chkMitGebJahr.',
+      Form.chkMitGebJahr.Checked);
 
-    Form.RadioButton5Click(nil);
-    AssertTrue('The second preset does not alter CheckBox14.',
-      Form.CheckBox14.Checked);
-    AssertTrue('The second preset does not alter CheckBox16.',
-      Form.CheckBox16.Checked);
-    AssertTrue('The second preset does not alter CheckBox17.',
-      Form.CheckBox17.Checked);
-    AssertTrue('The second preset does not alter CheckBox18.',
-      Form.CheckBox18.Checked);
+    Form.radMarkierungenentfernenClick(nil);
+    AssertTrue('The second preset does not alter chkKindertabellarisch.',
+      Form.chkKindertabellarisch.Checked);
+    AssertTrue('The second preset does not alter chkOrteabk252rzen.',
+      Form.chkOrteabk252rzen.Checked);
+    AssertTrue('The second preset does not alter chkMitVornamen.',
+      Form.chkMitVornamen.Checked);
+    AssertTrue('The second preset does not alter chkMitGebJahr.',
+      Form.chkMitGebJahr.Checked);
   finally
     Form.Free;
   end;
@@ -141,23 +135,23 @@ var
 begin
   Form := CreatePresetForm;
   try
-    Form.CheckBox17.Checked := True;
-    Form.CheckBox18.Checked := True;
-    Form.CheckBox14.Checked := True;
-    Form.CheckBox16.Checked := False;
+    Form.chkMitVornamen.Checked := True;
+    Form.chkMitGebJahr.Checked := True;
+    Form.chkKindertabellarisch.Checked := True;
+    Form.chkOrteabk252rzen.Checked := False;
 
-    Form.CheckBox17Click(nil);
-    AssertTrue('With CheckBox17 enabled, CheckBox18 remains unchanged.',
-      Form.CheckBox18.Checked);
+    Form.chkMitVornamenClick(nil);
+    AssertTrue('With chkMitVornamen enabled, chkMitGebJahr remains unchanged.',
+      Form.chkMitGebJahr.Checked);
     AssertTrue('The handler leaves unrelated checked state intact.',
-      Form.CheckBox14.Checked);
+      Form.chkKindertabellarisch.Checked);
     AssertFalse('The handler leaves unrelated unchecked state intact.',
-      Form.CheckBox16.Checked);
+      Form.chkOrteabk252rzen.Checked);
 
-    Form.CheckBox17.Checked := False;
-    Form.CheckBox17Click(nil);
-    AssertFalse('With CheckBox17 disabled, CheckBox18 is cleared.',
-      Form.CheckBox18.Checked);
+    Form.chkMitVornamen.Checked := False;
+    Form.chkMitVornamenClick(nil);
+    AssertFalse('With chkMitVornamen disabled, chkMitGebJahr is cleared.',
+      Form.chkMitGebJahr.Checked);
   finally
     Form.Free;
   end;
@@ -170,17 +164,17 @@ var
 begin
   Form := CreatePresetForm;
   try
-    Form.CheckBox17.Checked := True;
-    Form.CheckBox18.Checked := True;
-    Form.CheckBox18Click(nil);
-    AssertTrue('With CheckBox17 enabled, CheckBox18 remains unchanged.',
-      Form.CheckBox18.Checked);
+    Form.chkMitVornamen.Checked := True;
+    Form.chkMitGebJahr.Checked := True;
+    Form.chkMitGebJahrClick(nil);
+    AssertTrue('With chkMitVornamen enabled, chkMitGebJahr remains unchanged.',
+      Form.chkMitGebJahr.Checked);
 
-    Form.CheckBox17.Checked := False;
-    Form.CheckBox18.Checked := True;
-    Form.CheckBox18Click(nil);
-    AssertFalse('With CheckBox17 disabled, CheckBox18 is cleared.',
-      Form.CheckBox18.Checked);
+    Form.chkMitVornamen.Checked := False;
+    Form.chkMitGebJahr.Checked := True;
+    Form.chkMitGebJahrClick(nil);
+    AssertFalse('With chkMitVornamen disabled, chkMitGebJahr is cleared.',
+      Form.chkMitGebJahr.Checked);
   finally
     Form.Free;
   end;

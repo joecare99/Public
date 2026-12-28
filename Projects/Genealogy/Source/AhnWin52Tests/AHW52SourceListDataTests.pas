@@ -329,10 +329,10 @@ begin
     OptionsForm.listanz;
     AssertTrue('The options form must not depend on the concrete global module.',
       DataModule2 = nil);
-    AssertEquals(NameForm.lstNamen.Count, OptionsForm.ListBox1.Count);
-    AssertEquals(Places.Count, OptionsForm.ListBox2.Count);
-    OptionsForm.Button9Click(nil);
-    AssertEquals(NameForm.lstNamen.Count, OptionsForm.ListBox1.Count);
+    AssertEquals(NameForm.lstNamen.Count, OptionsForm.lstWert1.Count);
+    AssertEquals(Places.Count, OptionsForm.lstWert2.Count);
+    OptionsForm.btnListenaktualisierenClick(nil);
+    AssertEquals(NameForm.lstNamen.Count, OptionsForm.lstWert1.Count);
     FreeAndNil(OptionsForm);
     DataModuleAdapter := nil;
     DataModule2 := PreviousModule;

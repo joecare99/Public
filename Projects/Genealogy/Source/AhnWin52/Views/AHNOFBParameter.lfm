@@ -3,7 +3,7 @@ object Form24: TForm24
   Height = 489
   Top = 113
   Width = 904
-  ActiveControl = ListBox1
+  ActiveControl = lstWert1
   BorderIcons = []
   BorderStyle = bsSingle
   Caption = 'Parameter für OFB (keine Auswahl -> alle)'
@@ -18,7 +18,7 @@ object Form24: TForm24
   OnShow = FormShow
   Position = poScreenCenter
   Visible = False
-  object Label1: TLabel
+  object lblNamen: TLabel
     Left = 8
     Height = 13
     Top = 8
@@ -31,7 +31,7 @@ object Form24: TForm24
     ParentColor = False
     ParentFont = False
   end
-  object Label2: TLabel
+  object lblOrte: TLabel
     Left = 296
     Height = 13
     Top = 8
@@ -44,13 +44,13 @@ object Form24: TForm24
     ParentColor = False
     ParentFont = False
   end
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = 0
     Height = 1
     Top = 233
     Width = 904
   end
-  object Label4: TLabel
+  object lblHofnamen: TLabel
     Left = 584
     Height = 13
     Top = 8
@@ -63,101 +63,101 @@ object Form24: TForm24
     ParentColor = False
     ParentFont = False
   end
-  object ListBox1: TListBox
+  object lstWert1: TListBox
     Left = 8
     Height = 185
     Top = 32
     Width = 121
     ItemHeight = 0
-    OnDblClick = ListBox1DblClick
+    OnDblClick = lstWert1DblClick
     Sorted = True
     TabOrder = 0
   end
-  object ListBox2: TListBox
+  object lstWert2: TListBox
     Left = 296
     Height = 185
     Top = 32
     Width = 121
     ItemHeight = 0
-    OnDblClick = ListBox2DblClick
+    OnDblClick = lstWert2DblClick
     Sorted = True
     TabOrder = 1
   end
-  object ListBox3: TListBox
+  object lstWert3: TListBox
     Left = 160
     Height = 185
     Top = 32
     Width = 121
     ItemHeight = 0
-    OnDblClick = ListBox3DblClick
+    OnDblClick = lstWert3DblClick
     Sorted = True
     TabOrder = 2
   end
-  object ListBox4: TListBox
+  object lstWert4: TListBox
     Left = 448
     Height = 185
     Top = 32
     Width = 121
     ItemHeight = 0
-    OnDblClick = ListBox4DblClick
+    OnDblClick = lstWert4DblClick
     Sorted = True
     TabOrder = 3
   end
-  object Button2: TButton
+  object btnWert2: TButton
     Left = 134
     Height = 21
     Top = 88
     Width = 22
     Caption = '>'
-    OnClick = Button2Click
+    OnClick = btnWert2Click
     TabOrder = 4
   end
-  object Button3: TButton
+  object btnWert3: TButton
     Left = 422
     Height = 21
     Top = 88
     Width = 22
     Caption = '>'
-    OnClick = Button3Click
+    OnClick = btnWert3Click
     TabOrder = 5
   end
-  object Button4: TButton
+  object btnWert4: TButton
     Left = 134
     Height = 21
     Top = 112
     Width = 22
     Caption = '<'
-    OnClick = Button4Click
+    OnClick = btnWert4Click
     TabOrder = 6
   end
-  object Button5: TButton
+  object btnWert5: TButton
     Left = 422
     Height = 21
     Top = 112
     Width = 22
     Caption = '<'
-    OnClick = Button5Click
+    OnClick = btnWert5Click
     TabOrder = 7
   end
-  object Button6: TButton
+  object btnWert6: TButton
     Left = 134
     Height = 21
     Top = 136
     Width = 22
     Caption = '<<'
-    OnClick = Button6Click
+    OnClick = btnWert6Click
     TabOrder = 8
   end
-  object Button7: TButton
+  object btnWert7: TButton
     Left = 422
     Height = 21
     Top = 136
     Width = 22
     Caption = '<<'
-    OnClick = Button7Click
+    OnClick = btnWert7Click
     TabOrder = 9
   end
-  object Panel1: TPanel
+  object panAlter: TPanel
     Left = 152
     Height = 215
     Top = 234
@@ -165,7 +165,7 @@ object Form24: TForm24
     ClientHeight = 215
     ClientWidth = 288
     TabOrder = 10
-    object CheckBox4: TCheckBox
+    object chkAlter: TCheckBox
       Left = 142
       Height = 33
       Top = 64
@@ -177,7 +177,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 0
     end
-    object CheckBox5: TCheckBox
+    object chkBeruf: TCheckBox
       Left = 24
       Height = 33
       Top = 24
@@ -189,7 +189,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 1
     end
-    object CheckBox6: TCheckBox
+    object chkText: TCheckBox
       Left = 24
       Height = 33
       Top = 104
@@ -201,7 +201,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 2
     end
-    object CheckBox7: TCheckBox
+    object chkTodesursache: TCheckBox
       Left = 142
       Height = 33
       Top = 24
@@ -213,7 +213,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 3
     end
-    object CheckBox8: TCheckBox
+    object chkTrauzeugen: TCheckBox
       Left = 24
       Height = 33
       Top = 184
@@ -225,7 +225,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 4
     end
-    object CheckBox9: TCheckBox
+    object chkTaufpaten: TCheckBox
       Left = 24
       Height = 33
       Top = 144
@@ -237,7 +237,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 5
     end
-    object CheckBox2: TCheckBox
+    object chkNichtehelKinder: TCheckBox
       Left = 142
       Height = 33
       Top = 125
@@ -250,7 +250,7 @@ object Form24: TForm24
       TabOrder = 6
       Visible = False
     end
-    object CheckBox10: TCheckBox
+    object chkBekenntnis: TCheckBox
       Left = 24
       Height = 33
       Top = 64
@@ -262,7 +262,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 7
     end
-    object CheckBox1: TCheckBox
+    object chkAuchEinzelpersonen: TCheckBox
       Left = 142
       Height = 33
       Top = 104
@@ -274,7 +274,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 8
     end
-    object CheckBox3: TCheckBox
+    object chkDatensatzNr: TCheckBox
       Left = 142
       Height = 33
       Top = 183
@@ -286,7 +286,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 9
     end
-    object CheckBox11: TCheckBox
+    object chkAndSchreibw: TCheckBox
       Left = 142
       Height = 33
       Top = 144
@@ -299,7 +299,7 @@ object Form24: TForm24
       TabOrder = 10
     end
   end
-  object Panel2: TPanel
+  object panOFBDruck: TPanel
     Left = 750
     Height = 255
     Top = 234
@@ -307,7 +307,23 @@ object Form24: TForm24
     ClientHeight = 255
     ClientWidth = 155
     TabOrder = 11
-    object SpeedButton1: TSpeedButton
+    object chkUID: TCheckBox
+      Left = 12
+      Top = 8
+      Width = 135
+      Height = 17
+      Caption = 'UID'
+      TabOrder = 0
+    end
+    object chkLetzteAenderung: TCheckBox
+      Left = 12
+      Top = 32
+      Width = 135
+      Height = 17
+      Caption = 'Letzte Änderung'
+      TabOrder = 1
+    end
+    object sbtOFBDruck: TSpeedButton
       Left = 30
       Height = 26
       Top = 96
@@ -335,10 +351,10 @@ object Form24: TForm24
         0000
       }
       NumGlyphs = 2
-      OnClick = SpeedButton1Click
+      OnClick = sbtOFBDruckClick
       ParentFont = False
     end
-    object SpeedButton2: TSpeedButton
+    object sbtAbbruch: TSpeedButton
       Left = 31
       Height = 26
       Top = 166
@@ -366,10 +382,10 @@ object Form24: TForm24
         0000
       }
       NumGlyphs = 2
-      OnClick = SpeedButton2Click
+      OnClick = sbtAbbruchClick
       ParentFont = False
     end
-    object Button9: TButton
+    object btnListenaktualisieren: TButton
       Left = 19
       Height = 25
       Top = 26
@@ -378,12 +394,12 @@ object Form24: TForm24
       Font.Color = clWindowText
       Font.Height = -11
       Font.Name = 'Arial'
-      OnClick = Button9Click
+      OnClick = btnListenaktualisierenClick
       ParentFont = False
       TabOrder = 0
     end
   end
-  object Panel3: TPanel
+  object panAllemarkieren: TPanel
     Left = 151
     Height = 40
     Top = 449
@@ -391,7 +407,7 @@ object Form24: TForm24
     ClientHeight = 40
     ClientWidth = 289
     TabOrder = 12
-    object RadioButton4: TRadioButton
+    object radAllemarkieren: TRadioButton
       Left = 10
       Height = 33
       Top = 12
@@ -401,11 +417,11 @@ object Form24: TForm24
       Font.Height = -11
       Font.Name = 'Arial'
       Font.Style = [fsBold]
-      OnClick = RadioButton4Click
+      OnClick = radAllemarkierenClick
       ParentFont = False
       TabOrder = 0
     end
-    object RadioButton5: TRadioButton
+    object radMarkierungenentfernen: TRadioButton
       Left = 122
       Height = 33
       Top = 12
@@ -415,58 +431,59 @@ object Form24: TForm24
       Font.Height = -11
       Font.Name = 'Arial'
       Font.Style = [fsBold]
-      OnClick = RadioButton5Click
+      OnClick = radMarkierungenentfernenClick
       ParentFont = False
       TabOrder = 1
     end
   end
-  object ListBox5: TListBox
+  object lstWert5: TListBox
     Left = 584
     Height = 185
     Top = 32
     Width = 145
     ItemHeight = 0
-    OnDblClick = ListBox5DblClick
+    OnDblClick = lstWert5DblClick
     Sorted = True
     TabOrder = 13
   end
-  object ListBox6: TListBox
+  object lstWert6: TListBox
     Left = 762
     Height = 185
     Top = 32
     Width = 135
     ItemHeight = 0
-    OnDblClick = ListBox4DblClick
+    OnDblClick = lstWert4DblClick
     Sorted = True
     TabOrder = 14
   end
-  object Button1: TSpeedButton
+  object btnWert1: TButton
     Left = 734
     Height = 21
     Top = 88
     Width = 22
     Caption = '>'
-    OnClick = Button1Click
+    OnClick = btnWert1Click
+    TabOrder = 15
   end
-  object Button8: TButton
+  object btnWert8: TButton
     Left = 734
     Height = 21
     Top = 112
     Width = 22
     Caption = '<'
-    OnClick = Button8Click
-    TabOrder = 15
+    OnClick = btnWert8Click
+    TabOrder = 16
   end
-  object Button10: TButton
+  object btnWert10: TButton
     Left = 734
     Height = 21
     Top = 136
     Width = 22
     Caption = '<<'
-    OnClick = Button10Click
-    TabOrder = 16
+    OnClick = btnWert10Click
+    TabOrder = 17
   end
-  object Panel4: TPanel
+  object panSortiertnach: TPanel
     Left = 0
     Height = 255
     Top = 234
@@ -474,7 +491,7 @@ object Form24: TForm24
     ClientHeight = 255
     ClientWidth = 151
     TabOrder = 18
-    object Label3: TLabel
+    object lblSortiertnach: TLabel
       Left = 26
       Height = 14
       Top = 29
@@ -486,7 +503,7 @@ object Form24: TForm24
       ParentColor = False
       ParentFont = False
     end
-    object RadioButton1: TRadioButton
+    object radGeburtsDatum: TRadioButton
       Left = 24
       Height = 33
       Top = 64
@@ -500,7 +517,7 @@ object Form24: TForm24
       TabOrder = 0
       TabStop = True
     end
-    object RadioButton2: TRadioButton
+    object radHeiratsDatum: TRadioButton
       Left = 24
       Height = 33
       Top = 104
@@ -512,7 +529,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 1
     end
-    object RadioButton3: TRadioButton
+    object radNameVorname: TRadioButton
       Left = 24
       Height = 33
       Top = 144
@@ -533,7 +550,7 @@ object Form24: TForm24
     ClientHeight = 255
     ClientWidth = 309
     TabOrder = 17
-    object Label5: TLabel
+    object lblNamenListe: TLabel
       Left = 38
       Height = 14
       Top = 170
@@ -545,7 +562,7 @@ object Form24: TForm24
       ParentColor = False
       ParentFont = False
     end
-    object CheckBox14: TCheckBox
+    object chkKindertabellarisch: TCheckBox
       Left = 124
       Height = 33
       Top = 64
@@ -557,7 +574,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 0
     end
-    object CheckBox16: TCheckBox
+    object chkOrteabk252rzen: TCheckBox
       Left = 124
       Height = 33
       Top = 104
@@ -569,7 +586,7 @@ object Form24: TForm24
       ParentFont = False
       TabOrder = 1
     end
-    object CheckBox15: TCheckBox
+    object chkAuchEinzelpersonen2: TCheckBox
       Left = 124
       Height = 33
       Top = 136
@@ -582,7 +599,7 @@ object Form24: TForm24
       TabOrder = 2
       Visible = False
     end
-    object CheckBox17: TCheckBox
+    object chkMitVornamen: TCheckBox
       Left = 124
       Height = 33
       Top = 167
@@ -591,11 +608,11 @@ object Form24: TForm24
       Font.Color = clWindowText
       Font.Height = -11
       Font.Name = 'Arial'
-      OnClick = CheckBox17Click
+      OnClick = chkMitVornamenClick
       ParentFont = False
       TabOrder = 3
     end
-    object CheckBox18: TCheckBox
+    object chkMitGebJahr: TCheckBox
       Left = 124
       Height = 33
       Top = 191
@@ -604,7 +621,7 @@ object Form24: TForm24
       Font.Color = clWindowText
       Font.Height = -11
       Font.Name = 'Arial'
-      OnClick = CheckBox18Click
+      OnClick = chkMitGebJahrClick
       ParentFont = False
       TabOrder = 4
     end

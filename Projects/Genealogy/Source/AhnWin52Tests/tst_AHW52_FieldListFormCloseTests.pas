@@ -51,22 +51,22 @@ begin
 
   fieldListForm := TForm24.CreateNew(nil);
   try
-    fieldListForm.ListBox3 := TListBox.Create(fieldListForm);
-    fieldListForm.ListBox3.Parent := fieldListForm;
-    fieldListForm.ListBox3.Items.Add('First field');
-    fieldListForm.ListBox3.Items.Add('Second field');
-    fieldListForm.ListBox4 := TListBox.Create(fieldListForm);
-    fieldListForm.ListBox4.Parent := fieldListForm;
-    fieldListForm.ListBox4.Items.Add('First farm name');
-    fieldListForm.ListBox4.Items.Add('Second farm name');
+    fieldListForm.lstWert3 := TListBox.Create(fieldListForm);
+    fieldListForm.lstWert3.Parent := fieldListForm;
+    fieldListForm.lstWert3.Items.Add('First field');
+    fieldListForm.lstWert3.Items.Add('Second field');
+    fieldListForm.lstWert4 := TListBox.Create(fieldListForm);
+    fieldListForm.lstWert4.Parent := fieldListForm;
+    fieldListForm.lstWert4.Items.Add('First farm name');
+    fieldListForm.lstWert4.Items.Add('Second farm name');
 
-    fieldListForm.RadioButton1 := TRadioButton.Create(fieldListForm);
-    fieldListForm.RadioButton1.Parent := fieldListForm;
-    fieldListForm.RadioButton1.Checked := True;
-    fieldListForm.RadioButton2 := TRadioButton.Create(fieldListForm);
-    fieldListForm.RadioButton2.Parent := fieldListForm;
-    fieldListForm.RadioButton3 := TRadioButton.Create(fieldListForm);
-    fieldListForm.RadioButton3.Parent := fieldListForm;
+    fieldListForm.radGeburtsDatum := TRadioButton.Create(fieldListForm);
+    fieldListForm.radGeburtsDatum.Parent := fieldListForm;
+    fieldListForm.radGeburtsDatum.Checked := True;
+    fieldListForm.radHeiratsDatum := TRadioButton.Create(fieldListForm);
+    fieldListForm.radHeiratsDatum.Parent := fieldListForm;
+    fieldListForm.radNameVorname := TRadioButton.Create(fieldListForm);
+    fieldListForm.radNameVorname.Parent := fieldListForm;
 
     for i := Low(checkBoxes) to High(checkBoxes) do
     begin
@@ -74,21 +74,21 @@ begin
       checkBoxes[i].Parent := fieldListForm;
       checkBoxes[i].Checked := (i mod 2) = 0;
     end;
-    fieldListForm.CheckBox1 := checkBoxes[1];
-    fieldListForm.CheckBox2 := checkBoxes[2];
-    fieldListForm.CheckBox3 := checkBoxes[3];
-    fieldListForm.CheckBox4 := checkBoxes[4];
-    fieldListForm.CheckBox5 := checkBoxes[5];
-    fieldListForm.CheckBox6 := checkBoxes[6];
-    fieldListForm.CheckBox7 := checkBoxes[7];
-    fieldListForm.CheckBox8 := checkBoxes[8];
-    fieldListForm.CheckBox9 := checkBoxes[9];
-    fieldListForm.CheckBox10 := checkBoxes[10];
-    fieldListForm.CheckBox11 := checkBoxes[11];
-    fieldListForm.CheckBox14 := checkBoxes[14];
-    fieldListForm.CheckBox16 := checkBoxes[16];
-    fieldListForm.CheckBox17 := checkBoxes[17];
-    fieldListForm.CheckBox18 := checkBoxes[18];
+    fieldListForm.chkAuchEinzelpersonen := checkBoxes[1];
+    fieldListForm.chkNichtehelKinder := checkBoxes[2];
+    fieldListForm.chkDatensatzNr := checkBoxes[3];
+    fieldListForm.chkAlter := checkBoxes[4];
+    fieldListForm.chkBeruf := checkBoxes[5];
+    fieldListForm.chkText := checkBoxes[6];
+    fieldListForm.chkTodesursache := checkBoxes[7];
+    fieldListForm.chkTrauzeugen := checkBoxes[8];
+    fieldListForm.chkTaufpaten := checkBoxes[9];
+    fieldListForm.chkBekenntnis := checkBoxes[10];
+    fieldListForm.chkAndSchreibw := checkBoxes[11];
+    fieldListForm.chkKindertabellarisch := checkBoxes[14];
+    fieldListForm.chkOrteabk252rzen := checkBoxes[16];
+    fieldListForm.chkMitVornamen := checkBoxes[17];
+    fieldListForm.chkMitGebJahr := checkBoxes[18];
 
     GlobalVar_025353E0 := -1;
     GlobalVar_025353E4 := -1;
@@ -134,10 +134,10 @@ begin
     AssertEquals(0, GlobalVar_02535420);
     AssertEquals(0, GlobalVar_02535424);
 
-    fieldListForm.ListBox3.Clear;
-    fieldListForm.ListBox4.Clear;
-    fieldListForm.RadioButton1.Checked := False;
-    fieldListForm.RadioButton2.Checked := True;
+    fieldListForm.lstWert3.Clear;
+    fieldListForm.lstWert4.Clear;
+    fieldListForm.radGeburtsDatum.Checked := False;
+    fieldListForm.radHeiratsDatum.Checked := True;
     for i := Low(checkBoxes) to High(checkBoxes) do
       checkBoxes[i].Checked := False;
 
@@ -166,14 +166,14 @@ begin
     AssertEquals(0, GlobalVar_02535420);
     AssertEquals(0, GlobalVar_02535424);
 
-    fieldListForm.RadioButton2.Checked := False;
-    fieldListForm.RadioButton3.Checked := True;
+    fieldListForm.radHeiratsDatum.Checked := False;
+    fieldListForm.radNameVorname.Checked := True;
     fieldListForm.FormClose(fieldListForm);
     AssertEquals(0, GlobalVar_025353E0);
     AssertEquals(0, GlobalVar_025353E4);
     AssertEquals(1, GlobalVar_025353E8);
 
-    fieldListForm.RadioButton3.Checked := False;
+    fieldListForm.radNameVorname.Checked := False;
     fieldListForm.FormClose(fieldListForm);
     AssertEquals(0, GlobalVar_025353E0);
     AssertEquals(0, GlobalVar_025353E4);
