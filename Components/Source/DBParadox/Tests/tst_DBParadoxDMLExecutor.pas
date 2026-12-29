@@ -15,6 +15,7 @@ type
   published
     procedure PreparesCompleteInsertWithNullAndZero;
     procedure PreparesPrimaryKeyUpdateAndDelete;
+    procedure ValidatesExplicitAlphaCodePage;
     procedure RejectsIncompleteInsertAndKeyUpdate;
     procedure RejectsWrongTypesUnusedParamsAndMalformedFields;
   end;
@@ -42,6 +43,45 @@ end;
 function TTestDBParadoxDMLExecutor.NewParams: TParams;
 begin
   Result := TParams.Create(nil);
+end;
+
+procedure TTestDBParadoxDMLExecutor.
+  ValidatesExplicitAlphaCodePage;
+var
+  Params: TParams;
+  Plan: TDBParadoxDMLPlan;
+  Prepared: TDBParadoxPreparedDML;
+  Name: UnicodeString;
+begin
+  Params := NewParams;
+  try
+    Params.CreateParam(ftInteger, 'id', ptInput).AsInteger := 1;
+    Name := UnicodeString('M') + WideChar($00FC) + 'ller';
+    Params.CreateParam(ftWideString, 'name', ptInput).AsUnicodeString := Name;
+    Plan := ParseDBParadoxDML('UPDATE T SET Name = :name WHERE ID = :id');
+    Prepared := PrepareDBParadoxDML(Plan, Fields, 0, Params,
+      ['1', 'Old', '0'], False, 850);
+    CheckTrue(Prepared.Values[1] = Name);
+    try
+      PrepareDBParadoxDML(Plan, Fields, 0, Params, ['1', 'Old', '0']);
+      Fail('The default ASCII gate must remain in place.');
+    except
+      on E: EDBParadoxDMLValidationError do ;
+    end;
+    Params.ParamByName('name').AsUnicodeString := WideChar($20AC);
+    try
+      PrepareDBParadoxDML(Plan, Fields, 0, Params,
+        ['1', 'Old', '0'], False, 850);
+      Fail('An unrepresentable code-page value must be rejected.');
+    except
+      on E: EDBParadoxDMLValidationError do ;
+    end;
+    Prepared := PrepareDBParadoxDML(Plan, Fields, 0, Params,
+      ['1', 'Old', '0'], False, 1252);
+    CheckTrue(Prepared.Values[1] = WideChar($20AC));
+  finally
+    Params.Free;
+  end;
 end;
 
 procedure TTestDBParadoxDMLExecutor.
