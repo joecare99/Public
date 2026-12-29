@@ -6,6 +6,10 @@ unit AHNPersonenDaten;
 interface
 
 type
+  TTaufortLesen = function: string of object;
+  TTaufortKorrektur = function(ALesen: TTaufortLesen;
+    out ANeuerOrt: string): Boolean;
+
   { Empfaenger fuer die Suche nach nicht verknuepften Beziehungen. }
   TBeziehungsPersonEmpfaenger = procedure(ANummer: Integer;
     const AName, AVornamen: string) of object;

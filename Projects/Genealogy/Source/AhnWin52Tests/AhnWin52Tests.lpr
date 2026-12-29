@@ -114,7 +114,9 @@ uses
   AHW52CodeComboTests,
   TestAnzeige,
   TestPersonenlisteDruck,
-  TestOrtslisteDruck;
+  TestOrtslisteDruck,
+  TestOrtVorschlaege,
+  AHW52OrtsVerwaltungTests;
 
 var
   TestRunner: TTestRunner;

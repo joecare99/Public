@@ -107,6 +107,20 @@ type
     function Zeile(AIndex: Integer): TErgebniszeile;
   end;
 
+  TOrtEingabeModel = class
+  private
+    FQuelle: TObject;
+    FWert: string;
+    FPerson, FPartner: Integer;
+  public
+    procedure Merken(AQuelle: TObject; const AWert: string;
+      APerson, APartner: Integer);
+    procedure Vergessen(AQuelle: TObject);
+    function GleicheEingabe(AQuelle: TObject; APerson, APartner: Integer): Boolean;
+    function Abschliessen(AQuelle: TObject; const AWert: string;
+      APerson, APartner: Integer; APartnerPruefen: Boolean): Boolean;
+  end;
+
 function StandardPlausibilitaetsRegeln: TPlausibilitaetsRegeln;
 
 implementation
@@ -497,6 +511,35 @@ begin
   if (AIndex < 0) or (AIndex >= Length(FZeilen)) then
     raise ERangeError.Create('Ergebniszeile ausserhalb der Liste');
   Result := FZeilen[AIndex];
+end;
+
+procedure TOrtEingabeModel.Merken(AQuelle: TObject; const AWert: string;
+  APerson, APartner: Integer);
+begin
+  FQuelle := AQuelle;
+  FWert := AWert;
+  FPerson := APerson;
+  FPartner := APartner;
+end;
+
+procedure TOrtEingabeModel.Vergessen(AQuelle: TObject);
+begin
+  if FQuelle = AQuelle then FQuelle := nil;
+end;
+
+function TOrtEingabeModel.GleicheEingabe(AQuelle: TObject;
+  APerson, APartner: Integer): Boolean;
+begin
+  Result := (FQuelle = AQuelle) and (FPerson = APerson) and
+    (FPartner = APartner);
+end;
+
+function TOrtEingabeModel.Abschliessen(AQuelle: TObject; const AWert: string;
+  APerson, APartner: Integer; APartnerPruefen: Boolean): Boolean;
+begin
+  Result := (FQuelle <> AQuelle) or (FPerson <> APerson) or
+    (APartnerPruefen and (FPartner <> APartner)) or (FWert = AWert);
+  FQuelle := nil;
 end;
 
 end.

@@ -89,6 +89,7 @@ type
     procedure ConfiguredMainFormEditsNamesAndHonoursReadOnlyFiles;
     procedure ConfiguredMainSwitchesAndClosesTenant;
     procedure NewMainWindowSwitchesAndClosesTenant;
+    procedure NewMainWindowSurvivesExternalModuleRelease;
     procedure NewMainWindowTenantLineAndCaption;
     procedure NewMainWindowWritableTenantEditsName;
     procedure NewMainWindowSelectionListIndependentSortedAndOpensPerson;
@@ -12158,6 +12159,19 @@ begin
     AssertNotNull(EditMemo);
     AssertNotNull(EditGrid);
     AssertNotNull(SiblingGrid);
+    AssertFalse('The compatibility address memo must stay hidden.',
+      AddrMemo.Visible);
+    AssertFalse('The compatibility text memo must stay hidden.',
+      TextMemo.Visible);
+    AssertTrue('The production address panel must stay visible.',
+      (Main.FindComponent('AdresseFrame') as TAdresseFrame).panAdresse.Visible);
+    AssertTrue('The production address fields must stay read-only.',
+      (Main.FindComponent('AdresseFrame') as TAdresseFrame).
+        dbeAnschrift1.ReadOnly);
+    AssertTrue('The production text memo must stay visible.',
+      (Main.FindComponent('TextFrame') as TTextFrame).dbmKommentar.Visible);
+    AssertTrue('The production text memo must stay read-only.',
+      (Main.FindComponent('TextFrame') as TTextFrame).dbmKommentar.ReadOnly);
     AssertEquals(0, AddrMemo.Constraints.MaxWidth);
     AssertEquals(0, AddrMemo.Constraints.MaxHeight);
     AssertTrue(AddrMemo.Align = alClient);
@@ -12220,6 +12234,56 @@ begin
     end;
     RemoveDir(ExcludeTrailingPathDelimiter(TenantA));
     RemoveDir(ExcludeTrailingPathDelimiter(TenantB));
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  NewMainWindowSurvivesExternalModuleRelease;
+var
+  Id: TGUID;
+  Root, Tenant, PersonFile, MarriageFile: string;
+  Main: TAHNHauptfenster;
+  Module: TDataModule2;
+  I: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-new-main-release-' + GUIDToString(Id);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  AssertTrue(ForceDirectories(Tenant));
+  WriteSyntheticSwitchTable(PersonFile, 'Adler', 'Anna', 'Anton');
+  WriteSyntheticMarriageTable(MarriageFile);
+  Application.Initialize;
+  Main := TAHNHauptfenster.Create(nil);
+  try
+    Main.SwitchTenant(Tenant);
+    AssertEquals(ExpandFileName(Tenant), Main.ActiveDirectory);
+    Module := nil;
+    for I := 0 to Application.ComponentCount - 1 do
+      if (Application.Components[I] is TDataModule2) and
+         SameFileName(TDataModule2(Application.Components[I]).
+           ReadOnlyPersonSelectionDirectory, Tenant) then
+      begin
+        Module := TDataModule2(Application.Components[I]);
+        Break;
+      end;
+    AssertNotNull('The tenant module must be owned by the application.',
+      Module);
+    Module.Free;
+    AssertEquals('', Main.ActiveDirectory);
+    Main.CloseTenant;
+  finally
+    Main.Free;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
     RemoveDir(Root);
   end;
 end;

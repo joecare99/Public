@@ -89,6 +89,11 @@ type
     Schqu: string;
   end;
 
+  { Datensatz der Ortsdatei (LOC.db) fuer die Orts-Verwaltung. }
+  TAHW52OrtDetails = record
+    Ort, PLZ, Land, RegBez, Gov, Bland, Gde, Pfr, Lkr, Abk, Lg, Bg, Maid: string;
+  end;
+
   { List operations are declared ahead of their supported write capability. }
   IGenealogyDataModule = interface(IInterface)
     ['{7A9BCA48-2170-4F96-9D98-30ED6DA9F45E}']

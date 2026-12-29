@@ -872,6 +872,10 @@ type
     procedure ReadConfiguredHouseNames(AValues: TStrings);
     procedure ReadConfiguredPlaces(AValues: TStrings);
     procedure ReadConfiguredPlaceSuggestions(AValues: TStrings);
+    procedure LeseOrtsliste(AWerte: TStrings);
+    procedure PositioniereListenort(const AOrt: string);
+    function LeseOrtDetails(const AOrt: string;
+      out ADetails: TAHW52OrtDetails): Boolean;
     procedure RefreshConfiguredDerivedLists;
     function PrepareNameDays: Integer;
     function ReadNameDay(ANumber: Integer): TNameDay;
@@ -1158,15 +1162,6 @@ begin
 end;
 
 type
-  TPersonNumberCounts = specialize TDictionary<LongInt, Integer>;
-  TConfiguredChildPersonRow = record
-    Number: LongInt;
-    Surname, GivenNames: string;
-    FatherNumber, MotherNumber: LongInt;
-    HasFather, HasMother: Boolean;
-    BirthYear, BaptismYear, DeathYear, BurialYear: string;
-  end;
-  TConfiguredChildPersonIndex = specialize TDictionary<LongInt, SizeInt>;
   TConfiguredPersonMap = specialize TDictionary<LongInt, TConfiguredParentInfo>;
   TConfiguredRelativeNode = record
     Number: LongInt;
@@ -2962,8 +2957,65 @@ end;
 
 procedure TDataModule2.ReadConfiguredPlaces(AValues: TStrings);
 begin
-  if not Table13.Active then Table13.Open;
-  CopyTextFieldValues(Table13, AValues, 'Ort', 'Ort');
+  LeseOrtsliste(AValues);
+end;
+
+procedure TDataModule2.LeseOrtsliste(AWerte: TStrings);
+begin
+  if AWerte = nil then raise EArgumentNilException.Create('AWerte');
+  if Table13.Active then Table13.Close;
+  Table13.Open;
+  Table13.IndexFieldNames := 'Ort';
+  CopyTextFieldValues(Table13, AWerte, 'Ort', 'Ort');
+end;
+
+procedure TDataModule2.PositioniereListenort(const AOrt: string);
+begin
+  if Table13.Active then Table13.Close;
+  Table13.Open;
+  Table13.IndexFieldNames := 'Ort';
+  if Trim(AOrt) <> '' then
+    Table13.Locate('Ort', AOrt, []);
+end;
+
+function TDataModule2.LeseOrtDetails(const AOrt: string;
+  out ADetails: TAHW52OrtDetails): Boolean;
+
+  function Feldwert(const AName: string): string;
+  var
+    Field: TField;
+  begin
+    Field := Table13.FindField(AName);
+    if (Field = nil) or Field.IsNull then
+      Result := ''
+    else if Field is TStringField then
+      Result := Field.AsUTF8String
+    else
+      Result := Field.AsString;
+  end;
+
+begin
+  ADetails := Default(TAHW52OrtDetails);
+  Result := False;
+  if Trim(AOrt) = '' then Exit;
+  PositioniereListenort(AOrt);
+  if not Table13.Active then Exit;
+  if Table13.IsEmpty then Exit;
+  if not SameText(Trim(Feldwert('Ort')), Trim(AOrt)) then Exit;
+  ADetails.Ort := Feldwert('Ort');
+  ADetails.PLZ := Feldwert('PLZ');
+  ADetails.Land := Feldwert('Land');
+  ADetails.RegBez := Feldwert('RegBez');
+  ADetails.Gov := Feldwert('Gov');
+  ADetails.Bland := Feldwert('Bland');
+  ADetails.Gde := Feldwert('Gde');
+  ADetails.Pfr := Feldwert('Pfr');
+  ADetails.Lkr := Feldwert('Lkr');
+  ADetails.Abk := Feldwert('Abk');
+  ADetails.Lg := Feldwert('Lg');
+  ADetails.Bg := Feldwert('Bg');
+  ADetails.Maid := Feldwert('Maid');
+  Result := True;
 end;
 
 procedure TDataModule2.ReadConfiguredPlaceSuggestions(AValues: TStrings);
@@ -7947,6 +7999,7 @@ var
   Table: TSQLTable;
   Query: TSQLQuery;
 begin
+  AHW52ProfilLog('CloseDataAccess start');
   if FDataAccessGeneration = High(QWord) then
     FDataAccessGenerationExhausted := True
   else
@@ -7996,25 +8049,33 @@ begin
         Query.SQLConnection := nil;
       end;
     end;
+  AHW52ProfilLog('CloseDataAccess before rollback/disconnect');
   if Assigned(FParadoxTransaction) and FParadoxTransaction.Active then
     FParadoxTransaction.Rollback;
+  AHW52ProfilLog('CloseDataAccess before Connected:=False');
   if FParadoxConnection.Connected then
     FParadoxConnection.Connected := False;
+  AHW52ProfilLog('CloseDataAccess before FreeAndNil transaction');
   FreeAndNil(FParadoxTransaction);
+  AHW52ProfilLog('CloseDataAccess before FreeAndNil connection');
   FreeAndNil(FParadoxConnection);
+  AHW52ProfilLog('CloseDataAccess done');
 end;
 
 destructor TDataModule2.Destroy;
 begin
+  AHW52ProfilLog('DataModule.Destroy start');
   if DataModule2 = Self then
     DataModule2 := nil;
   try
     CloseDataAccess;
   finally
+    AHW52ProfilLog('DataModule.Destroy before inherited');
     FreeAndNil(FSurnameChanges);
     FreeAndNil(FProfessionChanges);
     FreeAndNil(FHouseNameChanges);
     inherited Destroy;
+    AHW52ProfilLog('DataModule.Destroy done');
   end;
 end;
 

@@ -1,18 +1,18 @@
 object Form6: TForm6
   Left = 192
-  Height = 999
+  Height = 439
   Top = 114
-  Width = 1375
+  Width = 601
   ActiveControl = edtName
   BorderIcons = []
   BorderStyle = bsSingle
   Caption = 'Gregorianischer Kalender (ab 1582)'
-  ClientHeight = 999
-  ClientWidth = 1375
+  ClientHeight = 439
+  ClientWidth = 601
   Color = clBtnFace
-  DesignTimePPI = 168
+  DesignTimePPI = 96
   Font.Color = clWindowText
-  Font.Height = -26
+  Font.Height = -11
   Font.Name = 'MS Sans Serif'
   OnCreate = FormCreate
   OnKeyDown = FormKeyDown
@@ -20,18 +20,18 @@ object Form6: TForm6
   Position = poMainFormCenter
   Visible = False
   object shpWert1: TShape
-    Left = 58
-    Height = 2
-    Top = 65
-    Width = 1283
+    Left = 25
+    Height = 1
+    Top = 28
+    Width = 550
   end
   object sbtWert1: TSpeedButton
-    Left = 63
-    Height = 51
-    Top = 7
-    Width = 54
+    Left = 27
+    Height = 22
+    Top = 3
+    Width = 23
     Font.Color = clWindowText
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'MS Sans Serif'
     Glyph.Data = {
       76010000424D7601000000000000760000002800000020000000100000000100
@@ -52,17 +52,17 @@ object Form6: TForm6
     ParentFont = False
   end
   object grdVerbindungen: TStringGrid
-    Left = 56
-    Height = 252
-    Top = 117
-    Width = 1286
+    Left = 24
+    Height = 108
+    Top = 50
+    Width = 551
     ColCount = 28
-    DefaultColWidth = 42
-    DefaultRowHeight = 35
+    DefaultColWidth = 18
+    DefaultRowHeight = 15
     FixedCols = 0
     FixedRows = 0
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Options = [goFixedVertLine, goThumbTracking]
     ParentFont = False
@@ -71,21 +71,21 @@ object Form6: TForm6
     TabOrder = 0
     TabStop = False
     TitleFont.Color = clBlack
-    TitleFont.Height = -19
+    TitleFont.Height = -11
     TitleFont.Name = 'Arial'
   end
   object grdKinder: TStringGrid
-    Left = 56
-    Height = 252
-    Top = 425
-    Width = 1286
+    Left = 24
+    Height = 108
+    Top = 182
+    Width = 551
     ColCount = 28
-    DefaultColWidth = 42
-    DefaultRowHeight = 35
+    DefaultColWidth = 18
+    DefaultRowHeight = 15
     FixedCols = 0
     FixedRows = 0
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Options = [goFixedVertLine, goThumbTracking]
     ParentFont = False
@@ -94,21 +94,21 @@ object Form6: TForm6
     TabOrder = 1
     TabStop = False
     TitleFont.Color = clBlack
-    TitleFont.Height = -19
+    TitleFont.Height = -11
     TitleFont.Name = 'Arial'
   end
   object grdPartner: TStringGrid
-    Left = 56
-    Height = 252
-    Top = 733
-    Width = 1286
+    Left = 24
+    Height = 108
+    Top = 314
+    Width = 551
     ColCount = 28
-    DefaultColWidth = 42
-    DefaultRowHeight = 35
+    DefaultColWidth = 18
+    DefaultRowHeight = 15
     FixedCols = 0
     FixedRows = 0
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Options = [goFixedVertLine, goThumbTracking]
     ParentFont = False
@@ -117,17 +117,17 @@ object Form6: TForm6
     TabOrder = 2
     TabStop = False
     TitleFont.Color = clBlack
-    TitleFont.Height = -19
+    TitleFont.Height = -11
     TitleFont.Name = 'Arial'
   end
   object edtName: TEdit
-    Left = 679
-    Height = 47
-    Top = 5
-    Width = 86
+    Left = 291
+    Height = 20
+    Top = 2
+    Width = 37
     AutoSize = False
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     OnChange = edtNameChange
     OnKeyDown = edtNameKeyDown
@@ -135,13 +135,13 @@ object Form6: TForm6
     TabOrder = 3
   end
   object btnWert1: TButton
-    Left = 786
-    Height = 47
-    Top = 5
-    Width = 47
+    Left = 337
+    Height = 20
+    Top = 2
+    Width = 20
     Caption = '>'
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     OnClick = btnWert1Click
     ParentFont = False
@@ -149,13 +149,13 @@ object Form6: TForm6
     TabStop = False
   end
   object btnWert2: TButton
-    Left = 614
-    Height = 47
-    Top = 5
-    Width = 47
+    Left = 263
+    Height = 20
+    Top = 2
+    Width = 20
     Caption = '<'
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     OnClick = btnWert2Click
     ParentFont = False
@@ -163,14 +163,14 @@ object Form6: TForm6
     TabStop = False
   end
   object bbtFertig: TBitBtn
-    Left = 1195
-    Height = 49
-    Top = 5
-    Width = 147
+    Left = 512
+    Height = 21
+    Top = 2
+    Width = 63
     Caption = 'fertig'
     Default = True
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
@@ -198,15 +198,15 @@ object Form6: TForm6
     TabStop = False
   end
   object edtVorname: TEdit
-    Left = 238
-    Height = 35
-    Top = 72
-    Width = 135
+    Left = 102
+    Height = 15
+    Top = 31
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
@@ -215,15 +215,15 @@ object Form6: TForm6
     Text = '    Januar'
   end
   object edtWert3: TEdit
-    Left = 537
-    Height = 35
-    Top = 72
-    Width = 135
+    Left = 230
+    Height = 15
+    Top = 31
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
@@ -232,15 +232,15 @@ object Form6: TForm6
     Text = '   Februar'
   end
   object edtWert4: TEdit
-    Left = 798
-    Height = 35
-    Top = 72
-    Width = 135
+    Left = 342
+    Height = 15
+    Top = 31
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
@@ -249,15 +249,15 @@ object Form6: TForm6
     Text = '      März'
   end
   object edtWert5: TEdit
-    Left = 1111
-    Height = 35
-    Top = 72
-    Width = 135
+    Left = 476
+    Height = 15
+    Top = 31
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
@@ -266,15 +266,15 @@ object Form6: TForm6
     Text = '     April'
   end
   object edtWert6: TEdit
-    Left = 238
-    Height = 35
-    Top = 378
-    Width = 135
+    Left = 102
+    Height = 15
+    Top = 162
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
@@ -283,15 +283,15 @@ object Form6: TForm6
     Text = '       Mai  '
   end
   object edtWert7: TEdit
-    Left = 539
-    Height = 35
-    Top = 378
-    Width = 135
+    Left = 231
+    Height = 15
+    Top = 162
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
@@ -300,15 +300,15 @@ object Form6: TForm6
     Text = '      Juni'
   end
   object edtWert8: TEdit
-    Left = 817
-    Height = 35
-    Top = 378
-    Width = 135
+    Left = 350
+    Height = 15
+    Top = 162
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
@@ -317,15 +317,15 @@ object Form6: TForm6
     Text = '      Juli'
   end
   object edtWert9: TEdit
-    Left = 1111
-    Height = 35
-    Top = 378
-    Width = 135
+    Left = 476
+    Height = 15
+    Top = 162
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
@@ -334,15 +334,15 @@ object Form6: TForm6
     Text = '   August'
   end
   object edtWert10: TEdit
-    Left = 238
-    Height = 35
-    Top = 686
-    Width = 135
+    Left = 102
+    Height = 15
+    Top = 294
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
@@ -351,15 +351,15 @@ object Form6: TForm6
     Text = 'September'
   end
   object edtWert11: TEdit
-    Left = 539
-    Height = 35
-    Top = 686
-    Width = 135
+    Left = 231
+    Height = 15
+    Top = 294
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
@@ -368,15 +368,15 @@ object Form6: TForm6
     Text = '  Oktober'
   end
   object edtWert12: TEdit
-    Left = 824
-    Height = 35
-    Top = 686
-    Width = 135
+    Left = 353
+    Height = 15
+    Top = 294
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
@@ -385,15 +385,15 @@ object Form6: TForm6
     Text = 'November'
   end
   object edtWert13: TEdit
-    Left = 1111
-    Height = 35
-    Top = 686
-    Width = 135
+    Left = 476
+    Height = 15
+    Top = 294
+    Width = 58
     AutoSize = False
     BorderStyle = bsNone
     Color = clSilver
     Font.Color = clBlack
-    Font.Height = -26
+    Font.Height = -11
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False

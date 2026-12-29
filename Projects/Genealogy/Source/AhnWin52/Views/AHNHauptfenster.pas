@@ -48,7 +48,8 @@ type
     FPageControl: TPageControl;
     FTenantLabel: TLabel;
     FSwitchItem, FCloseItem, FNameListItem, FSourceListItem,
-      FProfessionItem, FHouseNameItem, FVetternItem, FBasenItem: TMenuItem;
+      FProfessionItem, FHouseNameItem, FOrtsDateiItem, FVetternItem,
+      FBasenItem: TMenuItem;
     Listenaktualisieren1, Hilfe1, Fenstertitelndern1, Prfen1: TMenuItem;
     Einzelpersonen1, DoppelteEintrge1, nichtverknpfteBeziehungen1: TMenuItem;
     Filter1, ID1, Name1, Hausname1, aus1: TMenuItem;
@@ -146,6 +147,9 @@ type
     procedure SourceListClick(Sender: TObject);
     procedure ProfessionListClick(Sender: TObject);
     procedure HouseNameListClick(Sender: TObject);
+    procedure OrtsDatei1Click(Sender: TObject);
+    procedure OrtsAenderungGespeichert(Sender: TObject);
+    procedure OrtsAbbruch(Sender: TObject);
     procedure VetternClick(Sender: TObject);
     procedure BasenClick(Sender: TObject);
     procedure GregorianischerKalender1Click(Sender: TObject);
@@ -160,6 +164,9 @@ type
     procedure UpdateTenantDisplay;
     procedure ApplyWindowTitle(const ATitle: string);
     procedure EditSelectedPersonName(Sender: TObject);
+  protected
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -189,6 +196,8 @@ uses
   AHW52PicturesViewModel, AHW52ConfiguredRelationshipsRepository,
   AHNNamensliste, AHW52NameListViewModel,
   AHW52ConfiguredNameListRepository,
+  AHNOrtsliste, AHW52OrtslisteViewModel,
+  AHW52ConfiguredOrtslisteRepository,
   AHNQuellenliste, AHW52SourceListViewModel,
   AHW52ConfiguredSourceListRepository,
   AHW52DerivedListForm, AHW52DerivedListContracts,
@@ -607,7 +616,8 @@ begin
   AddSeparator(ListenMenu, 'N12');
   AddItem(ListenMenu, 'NamensListeeditieren1', 'Namens-Verwaltung',
     @NameListClick, False);
-  AddItem(ListenMenu, 'OrtsDatei1', 'Orts-Verwaltung', nil, False);
+  FOrtsDateiItem := AddItem(ListenMenu, 'OrtsDatei1', 'Orts-Verwaltung',
+    @OrtsDatei1Click, False);
   FProfessionItem := AddItem(ListenMenu, 'BerufeVerwaltung1',
     'Berufe-Verwaltung', @ProfessionListClick, False);
   AddItem(ListenMenu, 'QuellenListeeditieren1', 'Quellen-Verwaltung',
@@ -748,8 +758,9 @@ var
   Tab: TTabSheet;
 begin
   Caption := AHW52DefaultCaption;
-  Width := 780;
-  Height := 545;
+  Width := 1257;
+  Height := 867;
+  BorderStyle := bsSingle;
   Position := poScreenCenter;
   KeyPreview := True;
   OnKeyDown := @FormKeyDown;
@@ -774,21 +785,28 @@ begin
   FPageControl.Name := 'pagWert1';
   FPageControl.Parent := Self;
   FPageControl.Align := alClient;
+  FPageControl.Font.Name := 'Arial';
+  FPageControl.Font.Height := -16;
+  FPageControl.Font.Style := [fsBold];
+  FPageControl.ParentFont := False;
   FPageControl.Visible := False;
 
   Tab := AddTab('Auswahl', 'tabAuswahl');
+  Tab.ImageIndex := 0;
   FAuswahlFrame := TAuswahlFrame.Create(Self);
   FAuswahlFrame.Name := 'AuswahlFrame';
   FAuswahlFrame.Parent := Tab;
   FAuswahlFrame.Align := alClient;
 
   Tab := AddTab('Bearbeiten', 'tabBearbeiten');
+  Tab.ImageIndex := 1;
   FBearbeitenFrame := TBearbeitenFrame.Create(Self);
   FBearbeitenFrame.Name := 'BearbeitenFrame';
   FBearbeitenFrame.Parent := Tab;
   FBearbeitenFrame.Align := alClient;
 
   Tab := AddTab('Details', 'tabDetails');
+  Tab.ImageIndex := 2;
   FDetailsFrame := TDetailsFrame.Create(Self);
   FDetailsFrame.Name := 'DetailsFrame';
   FDetailsFrame.Parent := Tab;
@@ -796,30 +814,36 @@ begin
   FDetailsFrame.OnPersonenEntwurfBeendet := @PersonenEntwurfBeendet;
 
   Tab := AddTab('Ehen u.a.', 'tabEhenua');
+  Tab.ImageIndex := 3;
   FEheFrame := TEheFrame.Create(Self);
   FEheFrame.Name := 'EheFrame';
   FEheFrame.Parent := Tab;
   FEheFrame.Align := alClient;
 
   Tab := AddTab('Geschwister', 'tabGeschwister');
+  Tab.ImageIndex := 4;
   FGeschwisterFrame := TGeschwisterFrame.Create(Self);
   FGeschwisterFrame.Name := 'GeschwisterFrame';
   FGeschwisterFrame.Parent := Tab;
   FGeschwisterFrame.Align := alClient;
 
   Tab := AddTab('Text', 'tabText');
+  Tab.ImageIndex := 5;
   FTextFrame := TTextFrame.Create(Self);
   FTextFrame.Name := 'TextFrame';
   FTextFrame.Parent := Tab;
   FTextFrame.Align := alClient;
 
   Tab := AddTab('Adresse', 'tabAdresse');
+  Tab.ImageIndex := 7;
   FAdresseFrame := TAdresseFrame.Create(Self);
   FAdresseFrame.Name := 'AdresseFrame';
   FAdresseFrame.Parent := Tab;
   FAdresseFrame.Align := alClient;
+  Tab.OnEnter := @FAdresseFrame.TabSheet8Enter;
 
   Tab := AddTab('Bilder', 'tabBilder');
+  Tab.ImageIndex := 8;
   FBilderGalerieFrame := TBilderGalerieFrame.Create(Self);
   FBilderGalerieFrame.Name := 'BilderGalerieFrame';
   FBilderGalerieFrame.Parent := Tab;
@@ -2164,6 +2188,7 @@ var
 begin
   Dialog := TForm9.Create(Self);
   try
+    Dialog.DatabaseDirectory := ActiveDirectory;
     Dialog.ShowModal;
   finally
     Dialog.Free;
@@ -2181,10 +2206,14 @@ end;
 
 destructor TAHNHauptfenster.Destroy;
 begin
+  AHW52ProfilLog('Hauptfenster.Destroy start');
   CloseTenant;
+  AHW52ProfilLog('Hauptfenster.Destroy after CloseTenant');
   FreeAndNil(FSelectionLink);
   FreeAndNil(FViewModel);
+  AHW52ProfilLog('Hauptfenster.Destroy before inherited');
   inherited Destroy;
+  AHW52ProfilLog('Hauptfenster.Destroy done');
 end;
 
 function TAHNHauptfenster.TabForDigit(AKey: Word): TTabSheet;
@@ -2298,6 +2327,56 @@ begin
     Form.SetViewModel(CreateAHW52DerivedListViewModel(
       CreateAHW52ConfiguredDerivedListRepository(FActiveSession,
         dlHouseName)));
+    Form.ShowModal;
+  finally
+    Form.Free;
+  end;
+end;
+
+procedure TAHNHauptfenster.OrtsAenderungGespeichert(Sender: TObject);
+var
+  Module: TDataModule2;
+  Source: TDataSource;
+  Number: LongInt;
+begin
+  Module := FActiveModule;
+  if (Module = nil) or (FActiveSession = nil) then Exit;
+  try
+    Source := Module.OpenConfiguredPersonSelection;
+    if (Source = nil) or not Module.IsConfiguredPersonSelection(Source) then
+      Exit;
+    Number := 0;
+    if (Source.DataSet <> nil) and Source.DataSet.Active and
+       not Source.DataSet.IsEmpty and
+       (Source.DataSet.FindField('Nummer') <> nil) then
+      Number := Source.DataSet.FieldByName('Nummer').AsInteger;
+    if Number > 0 then
+      Module.RefreshConfiguredPersonSelection(Source, Number)
+    else
+      Module.ReloadConfiguredPersonSelection(Source);
+    RefreshMenu;
+  except
+    on E: Exception do ;
+  end;
+end;
+
+procedure TAHNHauptfenster.OrtsAbbruch(Sender: TObject);
+begin
+  if FPageControl <> nil then ActivateTab(FTabs[1]);
+end;
+
+procedure TAHNHauptfenster.OrtsDatei1Click(Sender: TObject);
+var
+  Form: TForm14;
+begin
+  if (FActiveSession = nil) or (FActiveModule = nil) then Exit;
+  Form := TForm14.Create(Self);
+  try
+    Form.SetViewModel(CreateAHW52OrtslisteViewModel(
+      CreateAHW52ConfiguredOrtslisteRepository(FActiveSession),
+      FMenuAnzeige.PersonNummer));
+    Form.OnGespeichert := @OrtsAenderungGespeichert;
+    Form.OnAbbruch := @OrtsAbbruch;
     Form.ShowModal;
   finally
     Form.Free;
@@ -2425,6 +2504,7 @@ end;
 
 procedure TAHNHauptfenster.UnbindFrames;
 begin
+  AHW52ProfilLog('UnbindFrames start');
   if FSelectionLink <> nil then
   begin
     FSelectionLink.OnChange := nil;
@@ -2461,6 +2541,7 @@ begin
   if FViewModel <> nil then
     FViewModel.SetDataModule(nil);
   RefreshMenu;
+  AHW52ProfilLog('UnbindFrames done');
 end;
 
 procedure TAHNHauptfenster.ApplyWindowTitle(const ATitle: string);
@@ -2481,6 +2562,7 @@ begin
     FSourceListItem.Enabled := False;
     FProfessionItem.Enabled := False;
     FHouseNameItem.Enabled := False;
+    if FOrtsDateiItem <> nil then FOrtsDateiItem.Enabled := False;
     if FVetternItem <> nil then FVetternItem.Enabled := False;
     if FBasenItem <> nil then FBasenItem.Enabled := False;
     if Grafikalt1 <> nil then Grafikalt1.Enabled := False;
@@ -2504,6 +2586,7 @@ begin
     FSourceListItem.Enabled := True;
     FProfessionItem.Enabled := True;
     FHouseNameItem.Enabled := True;
+    if FOrtsDateiItem <> nil then FOrtsDateiItem.Enabled := True;
     if FVetternItem <> nil then FVetternItem.Enabled := True;
     if FBasenItem <> nil then FBasenItem.Enabled := True;
     if Grafikalt1 <> nil then Grafikalt1.Enabled := True;
@@ -2566,6 +2649,7 @@ begin
         BindFrames(Source, OldModule);
         FActiveSession := OldSession;
         FActiveModule := OldModule;
+        if FActiveModule <> nil then FActiveModule.FreeNotification(Self);
         FPersonNameWriter := OldWriter;
         OldWriter := nil;
         OldSession := nil;
@@ -2579,6 +2663,7 @@ begin
     end;
     FActiveSession := CandidateSession;
     FActiveModule := CandidateModule;
+    if FActiveModule <> nil then FActiveModule.FreeNotification(Self);
     FPersonNameWriter := CandidateWriter;
     CandidateWriter := nil;
     CandidateSession := nil;
@@ -2599,23 +2684,37 @@ begin
     FreeAndNil(OldModule);
 end;
 
+procedure TAHNHauptfenster.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FActiveModule) then
+    FActiveModule := nil;
+end;
+
 procedure TAHNHauptfenster.DetachTenant;
 begin
+  AHW52ProfilLog('DetachTenant start');
   UnbindFrames;
+  AHW52ProfilLog('DetachTenant after UnbindFrames');
   FPersonNameWriter := nil;
+  if FActiveModule <> nil then FActiveModule.RemoveFreeNotification(Self);
   FActiveModule := nil;
   FActiveSession := nil;
   UpdateTenantDisplay;
+  AHW52ProfilLog('DetachTenant done');
 end;
 
 procedure TAHNHauptfenster.CloseTenant;
 var
   OldModule: TDataModule2;
 begin
+  AHW52ProfilLog('CloseTenant start');
   if (FActiveModule = nil) and (FActiveSession = nil) then Exit;
   OldModule := FActiveModule;
   DetachTenant;
   if OldModule <> nil then FreeAndNil(OldModule);
+  AHW52ProfilLog('CloseTenant done');
 end;
 
 function ConfiguredPersonText(AField: TField): string;
