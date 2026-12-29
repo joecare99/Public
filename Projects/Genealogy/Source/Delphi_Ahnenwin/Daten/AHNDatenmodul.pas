@@ -1285,7 +1285,7 @@ uses AHNHelpers, AHNPersonenNummern, AHNVirtuelleFelder,
   AHNAdoptionDatenzugriff, StrUtils,
   AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
-  AHNZeichenHelfer, AHNSicherungFormat, AHNNamenstageDaten;
+  AHNZeichenHelfer, AHNSicherungFormat, AHNNamenstageDaten, AHNProfil;
 
 {$R ..\Forms\Datenmodul.DFM}
 
@@ -5208,20 +5208,32 @@ begin
 end;
 
 procedure TDataModule2.OeffneStartNamensliste;
+var
+  T: DWORD;
 begin
+  T := GetTickCount;
   tblNachnamen.Exclusive := True;
   tblNachnamen.Exclusive := False;
   tblNachnamen.Open;
+  AHNProfilMark('  OeffneStartNamensliste', T);
 end;
 
 procedure TDataModule2.LeseStartNamensliste(AName: TListenwertEmpfaenger);
+var
+  T: DWORD;
+  Anzahl: Integer;
 begin
+  T := GetTickCount;
+  Anzahl := 0;
   tblNachnamen.First;
   while not tblNachnamen.Eof do
   begin
     AName(tblNachnamenName.AsString);
+    Inc(Anzahl);
     tblNachnamen.Next;
   end;
+  AHNProfilLog(Format('  LeseStartNamensliste: %d ms, %d Eintraege',
+    [GetTickCount - T, Anzahl]));
 end;
 
 procedure TDataModule2.LeseBerufsliste(AWerte: TStrings);
@@ -5745,25 +5757,42 @@ begin
 end;
 
 procedure TDataModule2.OeffneStartOrteUndQuellen;
+var
+  T: DWORD;
 begin
+  T := GetTickCount;
   tblOrte.Open;
+  AHNProfilMark('  OeffneStartOrte', T);
   tblGedcomQuellenTitel.Open;
+  AHNProfilMark('  OeffneStartQuellen', T);
 end;
 
 procedure TDataModule2.LeseStartQuellenliste(AQuelle: TListenwertEmpfaenger);
+var
+  T: DWORD;
+  Anzahl: Integer;
 begin
+  T := GetTickCount;
+  Anzahl := 0;
   tblGedcomQuellenTitel.First;
   while not tblGedcomQuellenTitel.Eof do
   begin
     AQuelle(tblGedcomQuellenTitelTitel.AsString);
+    Inc(Anzahl);
     tblGedcomQuellenTitel.Next;
   end;
+  AHNProfilLog(Format('  LeseStartQuellenliste: %d ms, %d Eintraege',
+    [GetTickCount - T, Anzahl]));
 end;
 
 procedure TDataModule2.OeffneStartHofnamen;
+var
+  T: DWORD;
 begin
+  T := GetTickCount;
   tblHofnamen.Open;
   tblHofnamen.First;
+  AHNProfilMark('  OeffneStartHofnamen', T);
 end;
 
 procedure TDataModule2.LadeAdoptiveltern(APerson: Integer;

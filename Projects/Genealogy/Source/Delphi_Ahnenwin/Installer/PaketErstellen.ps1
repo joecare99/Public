@@ -3,7 +3,7 @@ $Projekt = Split-Path -Parent $PSScriptRoot
 $Compiler = 'C:\copy\delphi\RAD Studio\3.0\Bin\DCC32.EXE'
 $Bibliothek = 'C:\copy\delphi\RAD Studio\3.0\lib'
 $Ausgabe = Join-Path $Projekt 'build\installer'
-$Programm = Join-Path $Projekt 'build\AHNWIN51.exe'
+$Programm = Join-Path $Projekt 'build\AhnWin51a.exe'
 if (-not (Test-Path -LiteralPath $Compiler -PathType Leaf)) { throw 'Delphi-Compiler fehlt.' }
 if (-not (Test-Path -LiteralPath $Programm -PathType Leaf)) { throw 'Zuerst build.cmd ausfuehren.' }
 New-Item -ItemType Directory -Force -Path $Ausgabe | Out-Null

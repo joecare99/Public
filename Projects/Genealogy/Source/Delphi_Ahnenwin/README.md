@@ -45,7 +45,7 @@ build.cmd -unit 16           compile one unit
 build.cmd -clean             remove the build output
 ```
 
-The build places `AHNWIN51.exe` in `build` and compiled units in
+The build places `AhnWin51a.exe` in `build` and compiled units in
 `build\units`. Test and stream-check builds use the same unit directory;
 golden-test units are kept separately in `build\golden\units`.
 
@@ -72,7 +72,7 @@ at run time. The original program expects the program file to lie in the
 directory of the data; the reconstruction looks for the data in this
 order:
 
-1. the parameter of the program: `AHNWIN51.exe <Verzeichnis>`
+1. the parameter of the program: `AhnWin51a.exe <Verzeichnis>`
 2. `AHNWIN51.ini` next to the program file (`[Daten] Verzeichnis=…`)
 3. the directory of the program file, if it holds `AWD.DB`
 4. the current directory, if it holds `AWD.DB`

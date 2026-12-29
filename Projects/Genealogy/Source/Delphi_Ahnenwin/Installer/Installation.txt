@@ -11,7 +11,7 @@ Voraussetzungen:
 ZIP vollstaendig entpacken und AhnenWinSetup.exe starten. Den vorhandenen
 Datenordner auswaehlen. Das Programm wird nach
 %LOCALAPPDATA%\Programs\AhnenWin installiert; ein bereits existierender
-Installationsordner wird nicht ueberschrieben. Start: AHNWIN51.exe in
+Installationsordner wird nicht ueberschrieben. Start: AhnWin51a.exe in
 diesem Ordner. Der Installer kopiert oder veraendert keine Benutzerdaten.
 Es werden keine Verknuepfungen oder Deinstallationsroutine angelegt; zum
 Entfernen kann der Installationsordner geloescht werden. Der separat

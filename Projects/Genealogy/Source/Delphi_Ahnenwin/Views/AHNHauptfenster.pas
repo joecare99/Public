@@ -55,6 +55,23 @@ type
     FGalerieVerlassen: TBilderGalerieVerlassenListe;{ W3-Zielarchitektur Schritt 7 }
     FEheTitel: TEheTitelListe;                     { W3 Ehe-Tab }
     FEheZeilen: TEheZeilenListe;                   { W3 Ehe-Tab: Partner-Gitter }
+    FSammelListe: TStringList;
+    FPendingNamen: TStringList;
+    FPendingQuellen: TStringList;
+    FComboFuelleTimer: TTimer;
+    FComboJobs: array[0..9] of TComboBox;
+    FComboJobListen: array[0..9] of TStringList;
+    FComboJobIndex: array[0..9] of Integer;
+    FComboJobOffen: array[0..9] of Boolean;
+    FComboJobCount: Integer;
+    FComboJobNext: Integer;
+    procedure SammleWert(const AWert: string);
+    procedure AddComboJob(ACombo: TComboBox; AListe: TStringList);
+    procedure SchliesseComboJob(AJob: Integer);
+    procedure SchliesseAlleComboJobs;
+    procedure PlaneComboFuelle;
+    procedure ComboFuelleTimerTick(Sender: TObject);
+    procedure PumpeSplash;
     function IstGespeicherteVerbindung(ANummer: Integer): Boolean;
     procedure AdoptionAbbrechen;
     procedure AdoptionsauswahlAbbrechen(Sender: TObject);
@@ -762,7 +779,7 @@ implementation
 
 uses
   AHNGlobals, AHNPersonenNummern, AHNHelpers, AHNAnzeigeVM, AHNVorfahrenAusgabeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, AHNOrtskorrektur, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
-  AHNFamilienMenueVM, AHNDatenSchema, AHNDatenmodulUIStrings, AHNProgrammUIStrings, AHNZeichenHelfer,
+  AHNFamilienMenueVM, AHNDatenSchema, AHNDatenmodulUIStrings, AHNProgrammUIStrings, AHNZeichenHelfer, AHNProfil,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
@@ -783,6 +800,172 @@ uses
 { The birthday-age and weekday calculations live in AHNWinModel. The
   data module reads the relevant table fields; these legacy wrappers update
   the corresponding labels only. }
+
+procedure TForm1.SammleWert(const AWert: string);
+begin
+  if FSammelListe <> nil then
+    FSammelListe.Add(AWert);
+end;
+
+procedure TForm1.AddComboJob(ACombo: TComboBox; AListe: TStringList);
+begin
+  if (ACombo = nil) or (AListe = nil) or (FComboJobCount > High(FComboJobs)) then
+    Exit;
+  FComboJobs[FComboJobCount] := ACombo;
+  FComboJobListen[FComboJobCount] := AListe;
+  FComboJobIndex[FComboJobCount] := 0;
+  { Die Listen sind bereits sortiert. Ein sortiertes Combo wuerde jedes
+    Add einsortieren; unsortiert anhaengen ist deutlich schneller und die
+    sichtbare Reihenfolge bleibt sortiert. }
+  ACombo.Sorted := False;
+  ACombo.Items.Clear;
+  ACombo.Items.BeginUpdate;
+  FComboJobOffen[FComboJobCount] := True;
+  Inc(FComboJobCount);
+end;
+
+procedure TForm1.SchliesseComboJob(AJob: Integer);
+begin
+  if (AJob >= 0) and (AJob < FComboJobCount) and FComboJobOffen[AJob] then
+  begin
+    FComboJobOffen[AJob] := False;
+    FComboJobs[AJob].Items.EndUpdate;
+  end;
+end;
+
+procedure TForm1.SchliesseAlleComboJobs;
+var
+  K: Integer;
+begin
+  for K := 0 to FComboJobCount - 1 do
+    SchliesseComboJob(K);
+  FComboJobCount := 0;
+end;
+
+procedure TForm1.PlaneComboFuelle;
+begin
+  SchliesseAlleComboJobs;
+  FComboJobCount := 0;
+  FComboJobNext := 0;
+  { Zuerst die im Start-Tab sichtbare Namensliste, danach die Listen der
+    anderen Tabs. }
+  AddComboJob(BearbeitenFrame.cmbWert4, FPendingNamen);
+  AddComboJob(DetailsFrame.cmbWert10, FPendingNamen);
+  AddComboJob(DetailsFrame.cmbWert11, FPendingQuellen);
+  AddComboJob(DetailsFrame.cmbWert12, FPendingQuellen);
+  AddComboJob(DetailsFrame.cmbWert13, FPendingQuellen);
+  AddComboJob(DetailsFrame.cmbWert14, FPendingQuellen);
+  AddComboJob(DetailsFrame.cmbWert15, FPendingQuellen);
+  AddComboJob(EheFrame.cmbWert23, FPendingQuellen);
+  AddComboJob(EheFrame.cmbWert24, FPendingQuellen);
+  AddComboJob(EheFrame.cmbWert25, FPendingQuellen);
+  if FComboJobCount = 0 then
+    Exit;
+  if FComboFuelleTimer = nil then
+  begin
+    FComboFuelleTimer := TTimer.Create(Self);
+    FComboFuelleTimer.Interval := 10;
+    FComboFuelleTimer.OnTimer := ComboFuelleTimerTick;
+  end;
+  FComboFuelleTimer.Enabled := True;
+  AHNProfilLog(Format('PlaneComboFuelle gestartet (%d Jobs)', [FComboJobCount]));
+end;
+
+procedure TForm1.ComboFuelleTimerTick(Sender: TObject);
+var
+  StartTick: DWORD;
+  Job, K, N: Integer;
+  Combo: TComboBox;
+  Liste: TStringList;
+  Gefunden, AlleFertig: Boolean;
+begin
+  if (FComboFuelleTimer = nil) or (FComboJobCount = 0) then
+    Exit;
+  StartTick := GetTickCount;
+  try
+    { Job 0 (sichtbare Namensliste im Start-Tab) zuerst fuellen. }
+    if (FComboJobCount > 0) and
+       (FComboJobIndex[0] < FComboJobListen[0].Count) then
+    begin
+      Combo := FComboJobs[0];
+      Liste := FComboJobListen[0];
+      while (FComboJobIndex[0] < Liste.Count) and
+            (GetTickCount - StartTick < 10) do
+      begin
+        Combo.Items.Add(Liste[FComboJobIndex[0]]);
+        Inc(FComboJobIndex[0]);
+      end;
+      if FComboJobIndex[0] < Liste.Count then
+        Exit;
+      SchliesseComboJob(0);
+      AHNProfilLog('ComboFuelle: sichtbare Namensliste fertig');
+      FComboJobNext := 1;
+    end;
+
+    { Die uebrigen Combos reihum in kleinen Zeitscheiben fuellen. }
+    if FComboJobCount > 1 then
+      while GetTickCount - StartTick < 10 do
+      begin
+        Gefunden := False;
+        Job := 1;
+        for K := 0 to FComboJobCount - 2 do
+        begin
+          Job := 1 + ((FComboJobNext - 1 + K) mod (FComboJobCount - 1));
+          if FComboJobIndex[Job] < FComboJobListen[Job].Count then
+          begin
+            Gefunden := True;
+            Break;
+          end;
+        end;
+        if not Gefunden then
+          Break;
+        FComboJobNext := Job + 1;
+        if FComboJobNext >= FComboJobCount then
+          FComboJobNext := 1;
+        Combo := FComboJobs[Job];
+        Liste := FComboJobListen[Job];
+        N := 0;
+        while (FComboJobIndex[Job] < Liste.Count) and (N < 16) and
+              (GetTickCount - StartTick < 10) do
+        begin
+          Combo.Items.Add(Liste[FComboJobIndex[Job]]);
+          Inc(FComboJobIndex[Job]);
+          Inc(N);
+        end;
+        if FComboJobIndex[Job] >= Liste.Count then
+          SchliesseComboJob(Job);
+      end;
+
+    AlleFertig := True;
+    for K := 0 to FComboJobCount - 1 do
+      if FComboJobIndex[K] < FComboJobListen[K].Count then
+      begin
+        AlleFertig := False;
+        Break;
+      end;
+    if AlleFertig then
+    begin
+      FComboFuelleTimer.Enabled := False;
+      FComboJobCount := 0;
+      FreeAndNil(FPendingNamen);
+      FreeAndNil(FPendingQuellen);
+      AHNProfilLog('ComboFuelle fertig');
+    end;
+  except
+    { Ein Fehler beim Fuellen darf die Anwendung nicht anhalten. }
+    FComboFuelleTimer.Enabled := False;
+    SchliesseAlleComboJobs;
+  end;
+end;
+
+procedure TForm1.PumpeSplash;
+begin
+  if Form8 <> nil then
+  begin
+    Form8.Update;
+    Application.ProcessMessages;
+  end;
+end;
 
 procedure TForm1.ListenNameHinzufuegen(const AWert: string);
 begin
@@ -4403,7 +4586,7 @@ begin
     date when the file is there and falls back to 0 (the epoch) when it is
     not, so that the program starts without a database as well. The file
     handles are closed in every case - the original closes them too. }
-  gObjWert12 := DateidatumOderNull(ExtractFilePath(ParamStr(0)) + 'AHNWIN51.exe');
+  gObjWert12 := DateidatumOderNull(ParamStr(0));
   gObjWert1 := DateidatumOderNull(gDatenPfad + 'AWD.DB');
 end;
 
@@ -4435,35 +4618,87 @@ begin
               'Gesucht im Verzeichnis: ' + gDatenPfad + #13#10 + #13#10 +
               'Die Programmdatei muss im Verzeichnis der Daten liegen.' +
               #13#10 + 'Alternativ kann das Verzeichnis angegeben werden:' +
-              #13#10 + '  AHNWIN51.exe <Verzeichnis>' + #13#10 + #13#10 +
+              #13#10 + '  ' + ExtractFileName(ParamStr(0)) +
+              ' <Verzeichnis>' + #13#10 + #13#10 +
               E.Message),
         PChar(ProgrammName), MB_OK or MB_ICONERROR);
       Halt(1);
     end;
   end;
+  PumpeSplash;
   DataModule2.InitialisierePersonentabelle(gIntWert16);
   DataModule2.OeffneWeitereStarttabellen;
+  PumpeSplash;
 end;
 
 procedure TForm1.FuelleAuswahllisten;
+var
+  T: DWORD;
+  Werte: TStringList;
+  I, J: Integer;
 begin
-  { The name list fills two of the combo boxes. }
+  T := GetTickCount;
+  if FComboFuelleTimer <> nil then
+    FComboFuelleTimer.Enabled := False;
+  SchliesseAlleComboJobs;
+  FreeAndNil(FPendingNamen);
+  FreeAndNil(FPendingQuellen);
+
+  { Die Listen werden hier nur gelesen und sortiert; das Fuellen der
+    Combo-Boxen uebernimmt ein Timer in kleinen Zeitscheiben nach dem
+    Start, damit der Splash-Screen und die Oberflaeche nicht blockieren. }
   DataModule2.OeffneStartNamensliste;
-  BearbeitenFrame.cmbWert4.Clear;
-  DetailsFrame.cmbWert10.Clear;
-  DataModule2.LeseStartNamensliste(ListenNameHinzufuegen);
+  Werte := TStringList.Create;
+  try
+    FSammelListe := Werte;
+    DataModule2.LeseStartNamensliste(SammleWert);
+    FSammelListe := nil;
+    AHNProfilMark(Format('  LeseStartNamensliste (%d Werte)', [Werte.Count]), T);
+    Werte.Sort;
+    J := 0;
+    for I := 0 to Werte.Count - 1 do
+      if (J = 0) or (Werte[I] <> Werte[J - 1]) then
+      begin
+        Werte[J] := Werte[I];
+        Inc(J);
+      end;
+    while Werte.Count > J do
+      Werte.Delete(Werte.Count - 1);
+    AHNProfilMark(Format('  SortiereNamensliste (%d Werte)', [Werte.Count]), T);
+    FPendingNamen := Werte;
+    Werte := nil;
+  finally
+    FSammelListe := nil;
+    Werte.Free;
+  end;
+  PumpeSplash;
 
   { Ortslisten entstehen bei Bedarf; Quellentitel bleiben separate Listen. }
   DataModule2.OeffneStartOrteUndQuellen;
-  DetailsFrame.cmbWert11.Items.Clear;
-  DetailsFrame.cmbWert12.Items.Clear;
-  DetailsFrame.cmbWert13.Items.Clear;
-  DetailsFrame.cmbWert14.Items.Clear;
-  DetailsFrame.cmbWert15.Items.Clear;
-  EheFrame.cmbWert23.Items.Clear;
-  EheFrame.cmbWert24.Items.Clear;
-  EheFrame.cmbWert25.Items.Clear;
-  DataModule2.LeseStartQuellenliste(ListenQuelleHinzufuegen);
+  Werte := TStringList.Create;
+  try
+    FSammelListe := Werte;
+    DataModule2.LeseStartQuellenliste(SammleWert);
+    FSammelListe := nil;
+    AHNProfilMark(Format('  LeseStartQuellenliste (%d Werte)', [Werte.Count]), T);
+    Werte.Sort;
+    J := 0;
+    for I := 0 to Werte.Count - 1 do
+      if (J = 0) or (Werte[I] <> Werte[J - 1]) then
+      begin
+        Werte[J] := Werte[I];
+        Inc(J);
+      end;
+    while Werte.Count > J do
+      Werte.Delete(Werte.Count - 1);
+    AHNProfilMark(Format('  SortiereQuellenliste (%d Werte)', [Werte.Count]), T);
+    FPendingQuellen := Werte;
+    Werte := nil;
+  finally
+    FSammelListe := nil;
+    Werte.Free;
+  end;
+  PumpeSplash;
 
   { The sources of the current person are shown in the combo boxes. }
   DataModule2.OeffneStartHofnamen;
@@ -4471,6 +4706,8 @@ begin
   DetailsFrame.cmbWert13.Text := DataModule2.tblPersonenQuelles.AsString;
   DetailsFrame.cmbWert14.Text := DataModule2.tblPersonenQuelleb.AsString;
   DetailsFrame.cmbWert15.Text := DataModule2.tblPersonenQuelle.AsString;
+  PlaneComboFuelle;
+  AHNProfilMark('  PlaneComboFuelle', T);
 end;
 
 procedure TForm1.FinalisiereOberflaeche;
@@ -4481,13 +4718,14 @@ begin
   { One entry of the menu is removed. }
   mnuDatei.Items[3].Items[5].Visible := False;
 
-  { The splash screen is closed. The original closes it without a check -
-    the program file always creates the splash screen before the main form.
-    The check keeps the program from running into an access violation when
-    the main form is created on its own (TCustomForm.Close reads the field
-    FFormState of the splash screen). }
+  { The splash screen is not closed here any more. The main form only
+    grants the release to close; the splash closes itself after its
+    animation has finished (or immediately when the release arrives after
+    the animation has already ended). The check keeps the program from
+    running into an access violation when the main form is created on its
+    own. }
   if Form8 <> nil then
-    Form8.Close;
+    Form8.FreigabeZumSchliessen;
 end;
 
 procedure TForm1.LadeEinstellungen;
@@ -4505,6 +4743,15 @@ end;
 
 destructor TForm1.Destroy;
 begin
+  if FComboFuelleTimer <> nil then
+  begin
+    FComboFuelleTimer.Enabled := False;
+    FComboFuelleTimer.OnTimer := nil;
+    FreeAndNil(FComboFuelleTimer);
+  end;
+  SchliesseAlleComboJobs;
+  FreeAndNil(FPendingNamen);
+  FreeAndNil(FPendingQuellen);
   if Assigned(FRegisterFensterProc) and (pagWert1 <> nil) then
     pagWert1.WindowProc := FRegisterFensterProc;
   { Die eigenen Komponenten zuerst freigeben: alle Frames bestellen ihre
@@ -4541,7 +4788,11 @@ begin
 end;
 
 procedure TForm1.FormCreate(Sender: TObject);
+var
+  ProfT: DWORD;
 begin
+  ProfT := GetTickCount;
+  AHNProfilLog('FormCreate start');
   FElternModel := TElternModel.Create;
   FKinderZustand := TKinderBeziehungszustand.Create;
   FFamilienAuswahl := TFamilienAuswahlModel.Create;
@@ -4552,10 +4803,15 @@ begin
   FRegisterFensterProc := pagWert1.WindowProc;
   pagWert1.WindowProc := RegisterFensterNachricht;
   InitialisiereDatenpfadUndBdeSitzung;   { BDE/Datenanbindung }
+  AHNProfilMark('InitialisiereDatenpfadUndBdeSitzung', ProfT);
   Caption := ProgrammName;
   InitialisiereTitelUndHilfe;            { UI }
+  AHNProfilMark('InitialisiereTitelUndHilfe', ProfT);
   InitialisiereBildschirmUndBilderordner;{ UI }
+  AHNProfilMark('InitialisiereBildschirmUndBilderordner', ProfT);
   InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
+  AHNProfilMark('InitialisiereBdeAliasUndDatenmodul', ProfT);
+  PumpeSplash;
   FDatumsAnzeige := TDatumsAnzeigeViewModel.Create(
     DataModule2.LesePersonenDatum, EheFrame.LeseEheDatum,
     DataModule2.SpeicherePersonenalter);
@@ -4565,7 +4821,9 @@ begin
   FOrtEingabe := TOrtEingabe.Create(DataModule2.tblPersonen,
     DataModule2.tblPersonenNummer, DataModule2.tblEhenEpnum,
     DataModule2.OrtsvorschlagSnapshot);
+  AHNProfilMark('ViewModel+OrtEingabe', ProfT);
   VerdrahtePersonenFrames;              { UI, lokale Personen-DataSources }
+  AHNProfilMark('VerdrahtePersonenFrames', ProfT);
   FGeschwisterTitel := TGeschwisterTitelListe.Create; { W3-Zielarchitektur Schritt 6 }
   FGeschwisterLeeren := TGeschwisterLeerenListe.Create;{ W3-Zielarchitektur Schritt 6 }
   FGeschwisterZeilen := TGeschwisterZeilenListe.Create;{ W3-Zielarchitektur Schritt 6 }
@@ -4576,18 +4834,34 @@ begin
   FGalerieVerlassen := TBilderGalerieVerlassenListe.Create;{ W3-Zielarchitektur Schritt 7 }
   FEheTitel := TEheTitelListe.Create;        { W3 Ehe-Tab }
   FEheZeilen := TEheZeilenListe.Create;      { W3 Ehe-Tab: Partner-Gitter }
+  AHNProfilMark('Listener-Listen', ProfT);
   VerdrahteEheFrame;                     { UI, Partner-Gitter des Ehe-Tabs }
+  AHNProfilMark('VerdrahteEheFrame', ProfT);
   VerdrahteTextFrame;                    { UI, BDE-Datenbindung des Text-Frames }
+  AHNProfilMark('VerdrahteTextFrame', ProfT);
   VerdrahteSucheFrame;                   { UI, BDE-Datenbindung des Such-Frames }
+  AHNProfilMark('VerdrahteSucheFrame', ProfT);
   VerdrahteAuswahlFrame;                 { UI, Inline-Filter des Auswahl-Tabs }
+  AHNProfilMark('VerdrahteAuswahlFrame', ProfT);
   VerdrahteAdresseFrame;                 { UI, BDE-Datenbindung des Adress-Frames }
+  AHNProfilMark('VerdrahteAdresseFrame', ProfT);
   VerdrahteGeschwisterFrame;             { UI, BDE-Datenbindung des Geschwister-Frames }
+  AHNProfilMark('VerdrahteGeschwisterFrame', ProfT);
   VerdrahteGalerieFrame;                 { UI, Ereigniskette der Bildergalerie }
+  AHNProfilMark('VerdrahteGalerieFrame', ProfT);
   PruefeDrucker;                         { UI }
+  AHNProfilMark('PruefeDrucker', ProfT);
   InitialisiereGridsUndEditfelder;       { UI, BDE-Passwort an Originalstelle }
+  AHNProfilMark('InitialisiereGridsUndEditfelder', ProfT);
   LadeVersionsdaten;                     { Einstellungen/UI }
+  AHNProfilMark('LadeVersionsdaten', ProfT);
+  PumpeSplash;
   OeffneTabellen;                        { BDE/Datenanbindung }
+  AHNProfilMark('OeffneTabellen', ProfT);
+  PumpeSplash;
   FuelleAuswahllisten;                   { Daten -> UI }
+  AHNProfilMark('FuelleAuswahllisten', ProfT);
+  PumpeSplash;
   FOrtEingabe.RegistriereOrtsfeld(BearbeitenFrame.cmbWert6);
   FOrtEingabe.RegistriereOrtsfeld(BearbeitenFrame.cmbWert7);
   FOrtEingabe.RegistriereOrtsfeld(BearbeitenFrame.cmbWert8);
@@ -4603,11 +4877,18 @@ begin
   FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert1);
   FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert2);
   FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert3);
+  AHNProfilMark('RegistriereOrtsfeld', ProfT);
   DataModule2.SetzeOrtPauseAbfrage(Self, AuswahlPausiertOrtscan);
   DataModule2.StarteOrtsvorschlaege;
+  AHNProfilMark('StarteOrtsvorschlaege', ProfT);
+  PumpeSplash;
   FinalisiereOberflaeche;                { UI }
+  AHNProfilMark('FinalisiereOberflaeche', ProfT);
   LadeEinstellungen;                     { Einstellungen }
+  AHNProfilMark('LadeEinstellungen', ProfT);
   SetzeBearbeitungsmodus;                { Daten }
+  AHNProfilMark('SetzeBearbeitungsmodus', ProfT);
+  AHNProfilLog('FormCreate end');
 end;
 
 
@@ -4689,7 +4970,11 @@ begin
 end;
 
 procedure TForm1.FormShow(Sender: TObject);
+var
+  ProfT: DWORD;
 begin
+  ProfT := GetTickCount;
+  AHNProfilLog('FormShow start');
   { The listing calls Table1Nummer.GetAsInteger and discards the result.
     The value was assigned to a local variable that the compiler removed
     because it was never used. }
@@ -4718,8 +5003,10 @@ begin
   DataModule2.tblOrte.First;
 
   BearbeitenFrame.pnlAdoptiveltern.Visible := False;
+  AHNProfilMark('FormShow: Tabellen', ProfT);
 
   anzeigen;
+  AHNProfilMark('FormShow: anzeigen', ProfT);
 
   { Beim ersten Anzeigen kann ein synchrones Repaint noch vor dem ersten
     Fenster-Paint liegen. Ein einmaliger UI-Timer zeichnet nach dem Show-Zyklus. }
@@ -4731,6 +5018,7 @@ begin
     FInitialBearbeitenRedrawTimer.OnTimer := InitialBearbeitenRedrawTimerTick;
   end;
   FInitialBearbeitenRedrawTimer.Enabled := True;
+  AHNProfilLog('FormShow end');
 end;
 
 procedure TForm1.InitialBearbeitenRedrawTimerTick(Sender: TObject);

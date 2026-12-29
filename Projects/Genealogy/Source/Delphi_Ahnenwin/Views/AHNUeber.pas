@@ -24,7 +24,8 @@ unit AHNUeber;
 interface
 
 uses
-  SysUtils, Classes, StdCtrls, ExtCtrls, Forms, Controls, Grids, DB, Windows;
+  SysUtils, Classes, StdCtrls, ExtCtrls, Forms, Controls, Grids, DB, Windows,
+  AHNAnimation;
 
 type
   TForm9 = class(TForm)
@@ -44,12 +45,17 @@ type
     tmrWert1: TTimer; //320
     procedure FormActivate(Sender: TObject); //005C6C60
     procedure FormShow(Sender: TObject); //005C6D74
+    procedure FormHide(Sender: TObject);
     procedure FormCreate(Sender: TObject); //005C6D80
     procedure FormKeyDown(sender:tobject;var key:word;shift:tshiftstate); //005C6C48
     procedure FormClick(Sender: TObject); //005C6C1C
     procedure FormMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X: Integer; Y: Integer); //005C6C28
     procedure tmrWert1Timer(Sender: TObject); //005C6C3C
+  private
+    FAnim: TAHNAnimation;
+  public
+    destructor Destroy; override;
   end;
 
 var
@@ -61,6 +67,7 @@ uses
   AHNGlobals, AHNProgrammUIStrings, AHNZeichenHelfer;
 
 {$R ..\Forms\Ueber.DFM}
+{$R ..\Ressourcen\AHNUeberAnimation.res}
 
 // 005C6C1C
 procedure TForm9.FormClick(Sender: TObject);
@@ -121,6 +128,14 @@ procedure TForm9.FormShow(Sender: TObject);
 begin
   { The listing only refreshes the form. }
   Refresh;
+  if FAnim <> nil then
+    FAnim.Start;
+end;
+
+procedure TForm9.FormHide(Sender: TObject);
+begin
+  if FAnim <> nil then
+    FAnim.Stop;
 end;
 
 // 005C6D80
@@ -133,11 +148,29 @@ begin
   lblStrasse.Caption := MaskiereTastenkurzzeichen(ProgrammStrasse);
   lblOrt.Caption := MaskiereTastenkurzzeichen(ProgrammOrt);
   lblEmail.Caption := MaskiereTastenkurzzeichen(ProgrammEmail);
+  if FAnim = nil then
+  begin
+    FAnim := TAHNAnimation.Create('AHN_INFO_ANIM');
+    FAnim.Loop := False;
+  end;
+  FAnim.TargetImage := imgPersonenbild;
+  OnHide := FormHide;
   { The client width and height of the form are remembered in the two
     global integers at $02536884 and $02536888 - the listing reads them
     from the form and stores them in the globals. }
   gIntWert9 := ClientWidth;
   gIntWert92 := ClientHeight;
+end;
+
+destructor TForm9.Destroy;
+begin
+  if FAnim <> nil then
+  begin
+    FAnim.Stop;
+    FAnim.Free;
+    FAnim := nil;
+  end;
+  inherited Destroy;
 end;
 
 end.
