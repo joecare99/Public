@@ -19,6 +19,7 @@ type
     FPrimaryIndexTemplate: TBytes;
     FFields: TDBParadoxRecordFields;
     FPrimaryKeyFieldIndex: SizeInt;
+    FAlphaCodePage: Word;
     FRows: TDBParadoxTableRows;
     FBuiltFiles: TDBParadoxBuiltFiles;
     FBuildActive: Boolean;
@@ -28,7 +29,8 @@ type
     function IncludesMemoMember: Boolean;
     constructor Create(const ADatabaseTemplate, APrimaryIndexTemplate: TBytes;
       const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-      const ARows: TDBParadoxTableRows; const AMemoFile: TBytes = nil);
+      const ARows: TDBParadoxTableRows; const AMemoFile: TBytes = nil;
+      AAlphaCodePage: Word = 0);
     procedure BeginBuild(const AStageDirectory, ATableBaseName: string;
       const AMembers: TDBParadoxFamilyMembers);
     procedure BuildMember(const AStageDirectory, ATableBaseName,
@@ -43,11 +45,12 @@ type
     FMemoFile: TBytes;
     FFields: TDBParadoxRecordFields;
     FPrimaryKeyFieldIndex: SizeInt;
+    FAlphaCodePage: Word;
     FRows: TDBParadoxTableRows;
   public
     constructor Create(const AFields: TDBParadoxRecordFields;
       APrimaryKeyFieldIndex: SizeInt; const ARows: TDBParadoxTableRows;
-      const AMemoFile: TBytes = nil);
+      const AMemoFile: TBytes = nil; AAlphaCodePage: Word = 0);
     procedure Validate(const AStageDirectory, ATableBaseName: string;
       const AMembers: TDBParadoxFamilyMembers);
   end;
@@ -146,7 +149,8 @@ end;
 constructor TDBParadoxPrimaryFamilyStageBuilder.Create(
   const ADatabaseTemplate, APrimaryIndexTemplate: TBytes;
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-  const ARows: TDBParadoxTableRows; const AMemoFile: TBytes);
+  const ARows: TDBParadoxTableRows; const AMemoFile: TBytes;
+  AAlphaCodePage: Word);
 var
   Index: SizeInt;
 begin
@@ -158,6 +162,7 @@ begin
   for Index := 0 to High(FFields) do
     FFields[Index].Name := AFields[Index].Name;
   FPrimaryKeyFieldIndex := APrimaryKeyFieldIndex;
+  FAlphaCodePage := AAlphaCodePage;
   FRows := Copy(ARows, 0, Length(ARows));
   for Index := 0 to High(FRows) do
     FRows[Index] := Copy(ARows[Index], 0, Length(ARows[Index]));
@@ -176,7 +181,8 @@ begin
     ReadDBParadoxEncryption(FDatabaseTemplate));
   try
     FBuiltFiles := BuildDBParadoxTableFiles(FDatabaseTemplate,
-      FPrimaryIndexTemplate, FFields, FPrimaryKeyFieldIndex, FRows, MemoWriter);
+      FPrimaryIndexTemplate, FFields, FPrimaryKeyFieldIndex, FRows, MemoWriter,
+      FAlphaCodePage);
   finally
     MemoWriter.Free;
   end;
@@ -262,7 +268,8 @@ end;
 
 constructor TDBParadoxPrimaryFamilyValidator.Create(
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-  const ARows: TDBParadoxTableRows; const AMemoFile: TBytes);
+  const ARows: TDBParadoxTableRows; const AMemoFile: TBytes;
+  AAlphaCodePage: Word);
 var
   Index: SizeInt;
 begin
@@ -275,6 +282,7 @@ begin
   for Index := 0 to High(FRows) do
     FRows[Index] := Copy(ARows[Index], 0, Length(ARows[Index]));
   FPrimaryKeyFieldIndex := APrimaryKeyFieldIndex;
+  FAlphaCodePage := AAlphaCodePage;
 end;
 
 procedure TDBParadoxPrimaryFamilyValidator.Validate(
@@ -324,7 +332,8 @@ begin
   try
     for RowIndex := 0 to High(FRows) do
     begin
-      Encoded := EncodeDBParadoxRecord(FFields, FRows[RowIndex], MemoWriter);
+      Encoded := EncodeDBParadoxRecord(FFields, FRows[RowIndex], MemoWriter,
+        FAlphaCodePage);
       Found := False;
       for Index := 0 to High(Rows) do
         if not Seen[Index] and SameBytes(Encoded, Rows[Index].Data) then

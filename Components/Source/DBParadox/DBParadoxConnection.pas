@@ -5,22 +5,46 @@ unit DBParadoxConnection;
 interface
 
 uses
-  Classes, DB, BufDataset, SQLDB, DBParadoxFamilyPublisher;
+  SysUtils, Types, Classes, DB, BufDataset, SQLDB, DBParadoxFamilyPublisher,
+  DBParadoxComparator, DBParadoxFileReader;
 
 type
   EDBParadoxProviderError = class(EDatabaseError);
   EDBParadoxNotImplemented = class(EDBParadoxProviderError);
   EDBParadoxUnsupportedFeature = class(EDBParadoxProviderError);
 
+  TDBParadoxCachedTable = class
+  public
+    FileName: string;
+    FileSize: Int64;
+    FileWriteTime: Int64;
+    MemoFileSize: Int64;
+    MemoFileWriteTime: Int64;
+    Fields: TDBParadoxFileFields;
+    Rows: TDBParadoxFileRows;
+    RecordSize: Integer;
+    PrimaryKeyFieldCount: Integer;
+    SortOrder: string;
+    AlphaCodePage: Word;
+    MemoData: TBytes;
+  end;
+
   TDBParadoxConnection = class(TSQLConnection)
   private
     FOpenDocumentCount: Integer;
     FReadOnlyAccess: Boolean;
     FMemoReadCodePage: Word;
+    FStrictAlphaCodePageWrites: Boolean;
+    FSecondaryComparatorFactory: TDBParadoxComparatorFactory;
+    FCachedTables: TList;
     procedure CursorOpened;
     procedure CursorClosed;
     procedure SetReadOnlyAccess(AValue: Boolean);
     procedure SetMemoReadCodePage(AValue: Word);
+    procedure SetStrictAlphaCodePageWrites(AValue: Boolean);
+    function FindCachedTable(const AFileName: string): TDBParadoxCachedTable;
+    procedure StoreCachedTable(ATable: TDBParadoxCachedTable);
+    procedure ClearTableCache;
   protected
     procedure DoInternalConnect; override;
     procedure DoInternalDisconnect; override;
@@ -59,18 +83,25 @@ type
     procedure RollBackRetaining(AHandle: TSQLHandle); override;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure SetSecondaryComparatorFactory(
+      AFactory: TDBParadoxComparatorFactory);
   published
     // Callers must exclude writers that do not use DBParadox family locks.
     property ReadOnlyAccess: Boolean read FReadOnlyAccess
       write SetReadOnlyAccess default False;
     property MemoReadCodePage: Word read FMemoReadCodePage
       write SetMemoReadCodePage default 1252;
+    property StrictAlphaCodePageWrites: Boolean read FStrictAlphaCodePageWrites
+      write SetStrictAlphaCodePageWrites default False;
   end;
 
 implementation
 
 uses
-  SysUtils, DBParadoxSQLParser, DBParadoxFileReader, DBParadoxMemo,
+  {$IFDEF MSWINDOWS}Windows, {$ENDIF}
+  {$IFDEF LINUX}BaseUnix, {$ENDIF}
+  DBParadoxSQLParser, DBParadoxMemo,
   DBParadoxFamilyJournal, DBParadoxFamilyLock, DBParadoxFamilySnapshot,
   DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
   DBParadoxStagedTable, DBParadoxDMLExecutor,
@@ -163,6 +194,7 @@ type
     Encryption: Cardinal;
     MemoCodePage: Word;
     AlphaCodePage: Word;
+    WriteAlphaCodePage: Word;
     RowsAffected: Integer;
     destructor Destroy; override;
     procedure ClearStagedState;
@@ -217,6 +249,7 @@ begin
   Encryption := 0;
   MemoCodePage := 1252;
   AlphaCodePage := 1252;
+  WriteAlphaCodePage := 0;
   RowsAffected := 0;
   CommitOutcome := dcoReady;
 end;
@@ -275,7 +308,7 @@ end;
 function SnapshotRowsAsValues(const AMemoData: TBytes;
   const AFields: TDBParadoxFileFields;
   const ARows: TDBParadoxFileRows; PrimaryKeyFieldIndex: SizeInt;
-  AlphaCodePage, MemoCodePage: Word): TDBParadoxTableRows;
+  AlphaCodePage, MemoCodePage, WriteAlphaCodePage: Word): TDBParadoxTableRows;
 var
   RowIndex, FieldIndex, AutoIncrementFieldIndex: SizeInt;
   Value: TDBParadoxValue;
@@ -340,7 +373,7 @@ begin
         RecordField.TypeCode := AFields[FieldIndex].FieldType;
         RecordField.Length := AFields[FieldIndex].FieldLength;
         Encoded := EncodeDBParadoxRecord([RecordField],
-          [Result[RowIndex][FieldIndex]]);
+          [Result[RowIndex][FieldIndex]], nil, WriteAlphaCodePage);
         if (Length(Encoded) <> AFields[FieldIndex].FieldLength) or
           not CompareMem(@Encoded[0],
             @ARows[RowIndex].Data[AFields[FieldIndex].Offset], Length(Encoded)) then
@@ -405,7 +438,7 @@ end;
 
 function SnapshotRowsAsFileRows(const AFields: TDBParadoxRecordFields;
   const ARows: TDBParadoxTableRows;
-  AMemoWriter: TDBParadoxMemoWriter): TDBParadoxFileRows;
+  AMemoWriter: TDBParadoxMemoWriter; WriteAlphaCodePage: Word): TDBParadoxFileRows;
 var
   RowIndex: SizeInt;
 begin
@@ -416,7 +449,7 @@ begin
     Result[RowIndex].BlockNumber := 0;
     Result[RowIndex].RecordInBlock := RowIndex;
     Result[RowIndex].Data := EncodeDBParadoxRecord(AFields, ARows[RowIndex],
-      AMemoWriter);
+      AMemoWriter, WriteAlphaCodePage);
   end;
 end;
 
@@ -782,6 +815,154 @@ begin
   inherited Create(AOwner);
   FOpenDocumentCount := 0;
   FMemoReadCodePage := 1252;
+  FCachedTables := TList.Create;
+end;
+
+destructor TDBParadoxConnection.Destroy;
+begin
+  try
+    inherited Destroy;
+  finally
+    ClearTableCache;
+    FreeAndNil(FCachedTables);
+    FSecondaryComparatorFactory.Free;
+  end;
+end;
+
+function GetFileWriteTimeStamp(const AFileName: string): Int64;
+{$IFDEF MSWINDOWS}
+var
+  FindData: TWin32FindDataW;
+  Handle: THandle;
+  WideName: UnicodeString;
+begin
+  Result := -1;
+  if AFileName = '' then
+    Exit;
+  WideName := UTF8Decode(AFileName);
+  Handle := FindFirstFileW(PWideChar(WideName), @FindData);
+  if Handle = INVALID_HANDLE_VALUE then
+    Exit;
+  Windows.FindClose(Handle);
+  Result := (Int64(FindData.ftLastWriteTime.dwHighDateTime) shl 32) or
+    Int64(FindData.ftLastWriteTime.dwLowDateTime);
+end;
+{$ELSE}
+  {$IFDEF LINUX}
+var
+  FileStat: Stat;
+begin
+  Result := -1;
+  if AFileName = '' then
+    Exit;
+  if fpStat(PChar(AFileName), FileStat) <> 0 then
+    Exit;
+  Result := Int64(FileStat.st_mtime) * 1000000000 +
+    Int64(FileStat.st_mtime_nsec);
+end;
+  {$ELSE}
+begin
+  Result := FileAge(AFileName);
+end;
+  {$ENDIF}
+{$ENDIF}
+
+function TDBParadoxConnection.FindCachedTable(
+  const AFileName: string): TDBParadoxCachedTable;
+var
+  Index: Integer;
+  Entry: TDBParadoxCachedTable;
+  WriteTime, MemoWriteTime: Int64;
+  Size, MemoSize: Int64;
+  MemoFileName: string;
+  Stream: TFileStream;
+begin
+  Result := nil;
+  if (FCachedTables = nil) or not FReadOnlyAccess then
+    Exit;
+  for Index := 0 to FCachedTables.Count - 1 do
+  begin
+    Entry := TDBParadoxCachedTable(FCachedTables[Index]);
+    if not SameText(Entry.FileName, AFileName) then
+      Continue;
+    if not FileExists(AFileName) then
+      Exit;
+    WriteTime := GetFileWriteTimeStamp(AFileName);
+    Size := -1;
+    try
+      Stream := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
+      try
+        Size := Stream.Size;
+      finally
+        Stream.Free;
+      end;
+    except
+      Exit;
+    end;
+    MemoFileName := ChangeFileExt(AFileName, '.MB');
+    MemoWriteTime := -1;
+    MemoSize := -1;
+    if FileExists(MemoFileName) then
+    begin
+      MemoWriteTime := GetFileWriteTimeStamp(MemoFileName);
+      try
+        Stream := TFileStream.Create(MemoFileName, fmOpenRead or fmShareDenyNone);
+        try
+          MemoSize := Stream.Size;
+        finally
+          Stream.Free;
+        end;
+      except
+        MemoWriteTime := -1;
+        MemoSize := -1;
+      end;
+    end;
+    if (Entry.FileWriteTime = WriteTime) and (Entry.FileSize = Size) and
+       (Entry.MemoFileWriteTime = MemoWriteTime) and
+       (Entry.MemoFileSize = MemoSize) then
+    begin
+      Result := Entry;
+      Exit;
+    end;
+    FCachedTables.Remove(Entry);
+    Entry.Free;
+    Exit;
+  end;
+end;
+
+procedure TDBParadoxConnection.StoreCachedTable(ATable: TDBParadoxCachedTable);
+begin
+  if (FCachedTables = nil) or not FReadOnlyAccess then
+  begin
+    ATable.Free;
+    Exit;
+  end;
+  FCachedTables.Add(ATable);
+end;
+
+procedure TDBParadoxConnection.ClearTableCache;
+var
+  Index: Integer;
+begin
+  if FCachedTables = nil then
+    Exit;
+  for Index := 0 to FCachedTables.Count - 1 do
+    TDBParadoxCachedTable(FCachedTables[Index]).Free;
+  FCachedTables.Clear;
+end;
+
+procedure TDBParadoxConnection.SetSecondaryComparatorFactory(
+  AFactory: TDBParadoxComparatorFactory);
+var
+  NewFactory: TDBParadoxComparatorFactory;
+begin
+  if Connected then
+    raise EDBParadoxProviderError.Create(
+      'Secondary comparators cannot change while connected.');
+  NewFactory := nil;
+  if AFactory <> nil then NewFactory := AFactory.Clone;
+  FSecondaryComparatorFactory.Free;
+  FSecondaryComparatorFactory := NewFactory;
 end;
 
 procedure TDBParadoxConnection.SetMemoReadCodePage(AValue: Word);
@@ -804,7 +985,17 @@ begin
   if Connected then
     raise EDBParadoxProviderError.Create(
       'DBParadox read-only access cannot change while connected.');
+  ClearTableCache;
   FReadOnlyAccess := AValue;
+end;
+
+procedure TDBParadoxConnection.SetStrictAlphaCodePageWrites(AValue: Boolean);
+begin
+  if FStrictAlphaCodePageWrites = AValue then Exit;
+  if Connected then
+    raise EDBParadoxProviderError.Create(
+      'DBParadox alpha write mode cannot change while connected.');
+  FStrictAlphaCodePageWrites := AValue;
 end;
 
 procedure TDBParadoxConnection.DoInternalConnect;
@@ -921,7 +1112,8 @@ begin
           if not HadSnapshot then
           begin
             TransactionHandle.Snapshot :=
-              TDBParadoxFamilySnapshot.Capture(TableFileName);
+              TDBParadoxFamilySnapshot.Capture(TableFileName,
+                FSecondaryComparatorFactory);
             SnapshotFields := TransactionHandle.Snapshot.CopyFields;
             SnapshotRows := TransactionHandle.Snapshot.CopyRows;
             RecordFields := SnapshotFieldsAsRecordFields(SnapshotFields);
@@ -931,6 +1123,15 @@ begin
               DatabaseTemplate);
             TransactionHandle.AlphaCodePage :=
               SortOrderCodePage(TransactionHandle.Snapshot.SortOrder);
+            if StrictAlphaCodePageWrites then
+            begin
+              if (TransactionHandle.Snapshot.SortOrder <> 'intl850') and
+                (TransactionHandle.Snapshot.SortOrder <> 'intl') and
+                (TransactionHandle.Snapshot.SortOrder <> 'ANSIINTL') then
+                RaiseUnsupported('unverified table alpha code page');
+              TransactionHandle.WriteAlphaCodePage :=
+                TransactionHandle.AlphaCodePage;
+            end;
             TransactionHandle.MemoCodePage := FMemoReadCodePage;
             ParadoxCursor.FAlphaCodePage := TransactionHandle.AlphaCodePage;
             MemoData := DecryptDBParadoxMemo(
@@ -939,13 +1140,14 @@ begin
             RecordValues := SnapshotRowsAsValues(MemoData, SnapshotFields,
               SnapshotRows, TransactionHandle.Snapshot.PrimaryKeyFieldIndex,
               TransactionHandle.AlphaCodePage,
-              TransactionHandle.MemoCodePage);
+              TransactionHandle.MemoCodePage,
+              TransactionHandle.WriteAlphaCodePage);
             InitialAutoIncrementValue :=
               ReadDBParadoxAutoIncrementCounter(DatabaseTemplate);
             TransactionHandle.StagedTable := TDBParadoxStagedTable.Create(
               TableFileName, RecordFields,
               TransactionHandle.Snapshot.PrimaryKeyFieldIndex, RecordValues,
-              InitialAutoIncrementValue);
+              InitialAutoIncrementValue, TransactionHandle.WriteAlphaCodePage);
           end
           else if not SameText(TransactionHandle.Snapshot.TableFileName,
             TableFileName) then
@@ -957,7 +1159,8 @@ begin
           SnapshotFields := TransactionHandle.Snapshot.CopyFields;
           RecordFields := SnapshotFieldsAsRecordFields(SnapshotFields);
           ValidateDBParadoxDMLPlan(ParadoxCursor.FDMLPlan, RecordFields,
-            TransactionHandle.Snapshot.PrimaryKeyFieldIndex, AParams, True);
+            TransactionHandle.Snapshot.PrimaryKeyFieldIndex, AParams, True,
+            TransactionHandle.WriteAlphaCodePage);
         except
           if not HadSnapshot then
             TransactionHandle.ClearStagedState;
@@ -1033,7 +1236,7 @@ begin
     end;
     PreparedDML := PrepareDBParadoxDML(ParadoxCursor.FDMLPlan,
       RecordFields, TransactionHandle.Snapshot.PrimaryKeyFieldIndex,
-      AParams, ExistingValues, True);
+      AParams, ExistingValues, True, TransactionHandle.WriteAlphaCodePage);
     if TransactionHandle.MemoCodePage <> 1252 then
       for SnapshotFieldIndex := 0 to High(RecordFields) do
         if (RecordFields[SnapshotFieldIndex].TypeCode in
@@ -1060,7 +1263,8 @@ begin
       MemoWriter := TDBParadoxMemoWriter.Create(MemoData,
         TransactionHandle.Encryption);
       try
-        EncodeDBParadoxRecord(RecordFields, PreparedDML.Values, MemoWriter);
+        EncodeDBParadoxRecord(RecordFields, PreparedDML.Values, MemoWriter,
+          TransactionHandle.WriteAlphaCodePage);
       finally
         MemoWriter.Free;
       end;
@@ -1108,7 +1312,7 @@ begin
           TransactionHandle.Encryption);
         try
           ParadoxCursor.FTableRows := SnapshotRowsAsFileRows(RecordFields,
-            StagedRows, MemoWriter);
+            StagedRows, MemoWriter, TransactionHandle.WriteAlphaCodePage);
           ParadoxCursor.FMemoData := DecryptDBParadoxMemo(
             MemoWriter.CopyMemoFile, TransactionHandle.Encryption);
         finally
@@ -1201,7 +1405,7 @@ begin
       FieldCodePage := 0;
     FieldDefs.Add(
       ParadoxCursor.FFields[ParadoxCursor.FResultFields[Index]].Name,
-      FieldType, Size, 0, False, True, Index + 1, FieldCodePage);
+      FieldType, Size, 0, False, ReadOnlyAccess, Index + 1, FieldCodePage);
   end;
 end;
 
@@ -1406,20 +1610,24 @@ begin
     begin
       Builder := TDBParadoxPrimaryFamilyStageBuilder.Create(
         DatabaseTemplate, PrimaryIndexTemplate, Fields,
-        TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows, MemoFile);
+        TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows, MemoFile,
+        TransactionHandle.WriteAlphaCodePage);
       Validator := TDBParadoxPrimaryFamilyValidator.Create(Fields,
-        TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows, MemoFile);
+        TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows, MemoFile,
+        TransactionHandle.WriteAlphaCodePage);
     end
     else
     begin
       Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
         DatabaseTemplate, PrimaryIndexTemplate, Fields,
         TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows,
-        SecondaryIndexes, MemoFile);
+        SecondaryIndexes, MemoFile, TransactionHandle.WriteAlphaCodePage,
+        FSecondaryComparatorFactory);
       Validator := TDBParadoxSecondaryFamilyValidator.Create(
         DatabaseTemplate, PrimaryIndexTemplate, Fields,
         TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows,
-        SecondaryIndexes, MemoFile);
+        SecondaryIndexes, MemoFile, TransactionHandle.WriteAlphaCodePage,
+        FSecondaryComparatorFactory);
     end;
     try
       try
@@ -1598,6 +1806,7 @@ var
   ParamIndex: Integer;
   Parameter: TParam;
   PredicateValues: array of TDBParadoxValue;
+  PredicateFieldIndexes: array of Integer;
   Values: TDBParadoxValueArray;
   Matches: Boolean;
   Comparison: Integer;
@@ -1638,6 +1847,8 @@ begin
         RaiseUnsupported('memo comparison with a non-default read code page');
   PredicateValues := nil;
   SetLength(PredicateValues, Length(FPlan.Predicates));
+  PredicateFieldIndexes := nil;
+  SetLength(PredicateFieldIndexes, Length(FPlan.Predicates));
   for PredicateIndex := 0 to High(FPlan.Predicates) do
   begin
     if not Assigned(AParams) then
@@ -1652,6 +1863,7 @@ begin
         [FPlan.Predicates[PredicateIndex].ParameterName]);
     FieldIndex := FindFieldIndex(
       FPlan.Predicates[PredicateIndex].FieldName);
+    PredicateFieldIndexes[PredicateIndex] := FieldIndex;
     PredicateValues[PredicateIndex] := ParameterValue(Parameter,
       FFields[FieldIndex], FPlan.Predicates[PredicateIndex].ParameterName);
   end;
@@ -1672,31 +1884,37 @@ begin
 
   Values := nil;
   SetLength(Values, Length(FFields));
+  for FieldIndex := 0 to High(FFields) do
+    if not FRequiredFields[FieldIndex] then
+    begin
+      Values[FieldIndex].FieldType := FFields[FieldIndex].FieldType;
+      Values[FieldIndex].IsNull := True;
+      Values[FieldIndex].IntegerValue := 0;
+      Values[FieldIndex].DoubleValue := 0;
+      Values[FieldIndex].StringValue := '';
+      Values[FieldIndex].BinaryValue := nil;
+    end;
+
   for RowNumber := 0 to Length(FTableRows) - 1 do
   begin
-    for FieldIndex := 0 to High(FFields) do
-      if FRequiredFields[FieldIndex] then
-      begin
-        Values[FieldIndex] := DecodeFieldValue(FMemoData,
-          FFields[FieldIndex], FTableRows[RowNumber].Data,
-          FTableRows[RowNumber].RecordNumber, FAlphaCodePage);
-        if (FFields[FieldIndex].FieldType = pxfAlpha) and
-          HasNonASCII(Values[FieldIndex].StringValue) and
-          RequiresTextComparison(FieldIndex) then
-          RaiseUnsupported('non-ASCII alpha comparison or ordering');
-      end
-      else
-      begin
-        Values[FieldIndex].FieldType := FFields[FieldIndex].FieldType;
-        Values[FieldIndex].IsNull := True;
-        Values[FieldIndex].IntegerValue := 0;
-        Values[FieldIndex].StringValue := '';
-      end;
+    { Zuerst nur die Praedikatfelder dekodieren; Projektions- und
+      Sortierfelder werden erst fuer passende Zeilen ausgewertet. }
+    for PredicateIndex := 0 to High(PredicateFieldIndexes) do
+    begin
+      FieldIndex := PredicateFieldIndexes[PredicateIndex];
+      Values[FieldIndex] := DecodeFieldValue(FMemoData,
+        FFields[FieldIndex], FTableRows[RowNumber].Data,
+        FTableRows[RowNumber].RecordNumber, FAlphaCodePage);
+      if (FFields[FieldIndex].FieldType = pxfAlpha) and
+        HasNonASCII(Values[FieldIndex].StringValue) and
+        RequiresTextComparison(FieldIndex) then
+        RaiseUnsupported('non-ASCII alpha comparison or ordering');
+    end;
 
     Matches := True;
     for PredicateIndex := 0 to High(FPlan.Predicates) do
     begin
-      FieldIndex := FindFieldIndex(FPlan.Predicates[PredicateIndex].FieldName);
+      FieldIndex := PredicateFieldIndexes[PredicateIndex];
       if Values[FieldIndex].IsNull or
         PredicateValues[PredicateIndex].IsNull then
       begin
@@ -1725,6 +1943,17 @@ begin
 
     if Matches then
     begin
+      for FieldIndex := 0 to High(FFields) do
+        if FRequiredFields[FieldIndex] then
+        begin
+          Values[FieldIndex] := DecodeFieldValue(FMemoData,
+            FFields[FieldIndex], FTableRows[RowNumber].Data,
+            FTableRows[RowNumber].RecordNumber, FAlphaCodePage);
+          if (FFields[FieldIndex].FieldType = pxfAlpha) and
+            HasNonASCII(Values[FieldIndex].StringValue) and
+            RequiresTextComparison(FieldIndex) then
+            RaiseUnsupported('non-ASCII alpha comparison or ordering');
+        end;
       ResultIndex := Length(FRows);
       SetLength(FRows, ResultIndex + 1);
       FRows[ResultIndex].RecordNumber := RowNumber;
@@ -1805,6 +2034,11 @@ var
   Field: TDBParadoxFileField;
   SortOrder: string;
   PrimaryKeyFieldCount: Integer;
+  Cached: TDBParadoxCachedTable;
+  MemoFileName: string;
+  MemoStream: TFileStream;
+  MemoWriteTime: Int64;
+  MemoSize: Int64;
 begin
   if Length(FFields) <> 0 then
     raise EDBParadoxProviderError.Create(
@@ -1841,23 +2075,92 @@ begin
       end
       else
         TDBParadoxFamilyJournal.RecoverWhileLocked(TableFileName);
-      ReadDBParadoxTable(TableFileName, FFields, FTableRows, FRecordSize,
-        PrimaryKeyFieldCount, SortOrder);
-      FAlphaCodePage := 0;
-      case SortOrder of
-        'ascii': FAlphaCodePage := 437;
-        'intl': FAlphaCodePage := 437;
-        'intl850': FAlphaCodePage := 850;
-        'ANSIINTL': FAlphaCodePage := 1252;
-      end;
-      for Field in FFields do
-        if Field.FieldType in [pxfMemo, pxfFormattedMemo, pxfBlob, pxfOle,
-          pxfGraphic] then
-        begin
-          FMemoData := LoadDBParadoxMemo(ChangeFileExt(TableFileName, '.MB'),
-            ReadDBParadoxEncryption(TableFileName));
-          Break;
+
+      Cached := nil;
+      if FConnection.ReadOnlyAccess then
+        Cached := FConnection.FindCachedTable(TableFileName);
+      if Cached <> nil then
+      begin
+        FFields := Cached.Fields;
+        FTableRows := Cached.Rows;
+        FRecordSize := Cached.RecordSize;
+        FAlphaCodePage := Cached.AlphaCodePage;
+        FMemoData := Cached.MemoData;
+      end
+      else
+      begin
+        ReadDBParadoxTable(TableFileName, FFields, FTableRows, FRecordSize,
+          PrimaryKeyFieldCount, SortOrder);
+        FAlphaCodePage := 0;
+        case SortOrder of
+          'ascii': FAlphaCodePage := 437;
+          'intl': FAlphaCodePage := 437;
+          'intl850': FAlphaCodePage := 850;
+          'ANSIINTL': FAlphaCodePage := 1252;
         end;
+        FMemoData := nil;
+        for Field in FFields do
+          if Field.FieldType in [pxfMemo, pxfFormattedMemo, pxfBlob, pxfOle,
+            pxfGraphic] then
+          begin
+            FMemoData := LoadDBParadoxMemo(ChangeFileExt(TableFileName, '.MB'),
+              ReadDBParadoxEncryption(TableFileName));
+            Break;
+          end;
+        if FConnection.ReadOnlyAccess then
+        begin
+          Cached := TDBParadoxCachedTable.Create;
+          try
+            Cached.FileName := TableFileName;
+            Cached.FileWriteTime := GetFileWriteTimeStamp(TableFileName);
+            Cached.FileSize := -1;
+            try
+              MemoStream := TFileStream.Create(TableFileName,
+                fmOpenRead or fmShareDenyNone);
+              try
+                Cached.FileSize := MemoStream.Size;
+              finally
+                MemoStream.Free;
+              end;
+            except
+              Cached.FileSize := -1;
+            end;
+            MemoFileName := ChangeFileExt(TableFileName, '.MB');
+            MemoWriteTime := -1;
+            MemoSize := -1;
+            if FileExists(MemoFileName) then
+            begin
+              MemoWriteTime := GetFileWriteTimeStamp(MemoFileName);
+              try
+                MemoStream := TFileStream.Create(MemoFileName,
+                  fmOpenRead or fmShareDenyNone);
+                try
+                  MemoSize := MemoStream.Size;
+                finally
+                  MemoStream.Free;
+                end;
+              except
+                MemoWriteTime := -1;
+                MemoSize := -1;
+              end;
+            end;
+            Cached.MemoFileWriteTime := MemoWriteTime;
+            Cached.MemoFileSize := MemoSize;
+            Cached.Fields := FFields;
+            Cached.Rows := FTableRows;
+            Cached.RecordSize := FRecordSize;
+            Cached.PrimaryKeyFieldCount := PrimaryKeyFieldCount;
+            Cached.SortOrder := SortOrder;
+            Cached.AlphaCodePage := FAlphaCodePage;
+            Cached.MemoData := FMemoData;
+            FConnection.StoreCachedTable(Cached);
+            Cached := nil;
+          finally
+            Cached.Free;
+          end;
+        end;
+      end;
+
       if FConnection.ReadOnlyAccess then
       begin
         if FileExists(JournalPath) or DirectoryExists(JournalPath) then

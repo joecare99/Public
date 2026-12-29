@@ -5,7 +5,8 @@ unit DBParadoxSecondaryIndexBuilder;
 interface
 
 uses
-  SysUtils, DBParadoxIndexFileBuilder, DBParadoxBlockCipher;
+  SysUtils, DBParadoxIndexFileBuilder, DBParadoxBlockCipher,
+  DBParadoxComparator;
 
 type
   EDBParadoxSecondaryIndexBuildError = class(Exception);
@@ -36,11 +37,24 @@ function BuildDBParadoxSecondaryIndexFiles(const EmptyDataTemplate,
   EmptyIndexTemplate: TBytes; PrimaryIndexRevision: Byte;
   const Records: TDBParadoxSecondaryRecords): TDBParadoxBuiltSecondaryIndex;
 
+function BuildDBParadoxSecondaryIndexFilesWithComparators(
+  const EmptyDataTemplate, EmptyIndexTemplate: TBytes;
+  PrimaryIndexRevision: Byte; const Records: TDBParadoxSecondaryRecords;
+  AFactory: TDBParadoxComparatorFactory): TDBParadoxBuiltSecondaryIndex;
+
+procedure ReadDBParadoxSecondaryIndexDefinition(const DataFile: TBytes;
+  out KeyFields: TDBParadoxSecondaryIndexFields; out SortOrder: string;
+  out CaseInsensitive: Boolean);
+
 procedure DiscoverDBParadoxSecondaryIndexTemplates(const DataFile,
   IndexFile: TBytes; out EmptyDataTemplate, EmptyIndexTemplate: TBytes;
-  out KeyFields: TDBParadoxSecondaryIndexFields);
+  out KeyFields: TDBParadoxSecondaryIndexFields;
+  AFactory: TDBParadoxComparatorFactory = nil);
 
 implementation
+
+uses
+  DBParadoxSecondaryKeyComparator;
 
 const
   CommonHeaderSize = $58;
@@ -243,12 +257,12 @@ begin
 end;
 
 function ReadSecondaryDataFields(const Data: TBytes;
-  const Header: TSecondaryHeader): TSecondaryFields;
+  const Header: TSecondaryHeader; out ASortOrder: string): TSecondaryFields;
 var
   Version: Byte;
   TableNameLength: SizeInt;
   NamesOffset, FieldIndex, FieldLength: SizeInt;
-  FieldName, SortOrder, IndexName: string;
+  FieldName, IndexName: string;
 begin
   Version := Data[$39];
   if (Version <> $0B) and (Version <> $0C) then
@@ -299,15 +313,11 @@ begin
   end;
 
   Inc(NamesOffset, Header.FieldCount * SizeOf(Word));
-  SortOrder := ReadNullTerminatedAscii(Data, NamesOffset, Header.HeaderSize);
+  ASortOrder := ReadNullTerminatedAscii(Data, NamesOffset, Header.HeaderSize);
   IndexName := ReadNullTerminatedAscii(Data, NamesOffset, Header.HeaderSize);
-  if SortOrder = '' then
+  if ASortOrder = '' then
     raise EDBParadoxSecondaryIndexBuildError.Create(
       'The XG sort order is missing.');
-  if not SameText(SortOrder, 'DBWINUS0') then
-    raise EDBParadoxUnsupportedSecondaryIndexFeature.CreateFmt(
-      'The XG sort order "%s" is not supported by the Pascal writer.',
-      [SortOrder]);
   if (Data[4] = SecondaryDataFileType) and (IndexName = '') then
     raise EDBParadoxSecondaryIndexBuildError.Create(
       'The XG index label is missing.');
@@ -316,6 +326,34 @@ begin
     (Result[Header.KeyFieldCount].FieldLength <> SizeOf(SmallInt)) then
     raise EDBParadoxUnsupportedSecondaryIndexFeature.Create(
       'The XG trailing hint field must be a two-byte Paradox short.');
+end;
+
+procedure ReadDBParadoxSecondaryIndexDefinition(const DataFile: TBytes;
+  out KeyFields: TDBParadoxSecondaryIndexFields; out SortOrder: string;
+  out CaseInsensitive: Boolean);
+var
+  Header: TSecondaryHeader;
+  Fields: TSecondaryFields;
+  Index: SizeInt;
+begin
+  KeyFields := nil;
+  SortOrder := '';
+  CaseInsensitive := False;
+  if (Length(DataFile) <= 4) or not
+    (DataFile[4] in [ClassicSecondaryDataFileType, SecondaryDataFileType]) then
+    raise EDBParadoxSecondaryIndexBuildError.Create(
+      'The secondary-index data file type is invalid.');
+  Header := ReadSecondaryHeader(DataFile, DataFile[4], 'secondary-index data');
+  Fields := ReadSecondaryDataFields(DataFile, Header, SortOrder);
+  SetLength(KeyFields, Header.KeyFieldCount);
+  for Index := 0 to High(KeyFields) do
+  begin
+    KeyFields[Index].Name := Fields[Index].Name;
+    KeyFields[Index].TypeCode := Fields[Index].TypeCode;
+    KeyFields[Index].FieldLength := Fields[Index].FieldLength;
+  end;
+  CaseInsensitive := (DataFile[4] = SecondaryDataFileType) and
+    (DataFile[CaseInsensitiveOptionOffset] = 1);
 end;
 
 function SumKeyLength(const Fields: TSecondaryFields;
@@ -339,7 +377,8 @@ end;
 
 procedure DiscoverDBParadoxSecondaryIndexTemplates(const DataFile,
   IndexFile: TBytes; out EmptyDataTemplate, EmptyIndexTemplate: TBytes;
-  out KeyFields: TDBParadoxSecondaryIndexFields);
+  out KeyFields: TDBParadoxSecondaryIndexFields;
+  AFactory: TDBParadoxComparatorFactory);
 var
   DataHeader, IndexHeader: TSecondaryHeader;
   Fields: TSecondaryFields;
@@ -348,6 +387,7 @@ var
   FieldIndex, KeyLength, FieldOffset: SizeInt;
   ExpectedIndexType: Byte;
   Encryption: Cardinal;
+  SortOrder: string;
 begin
   EmptyDataTemplate := nil;
   EmptyIndexTemplate := nil;
@@ -369,7 +409,13 @@ begin
     'secondary-index data file');
   IndexHeader := ReadSecondaryHeader(IndexFile, ExpectedIndexType,
     'secondary-index tree file');
-  Fields := ReadSecondaryDataFields(DataFile, DataHeader);
+  Fields := ReadSecondaryDataFields(DataFile, DataHeader, SortOrder);
+  if AFactory <> nil then
+    AFactory.GetComparatorForSortOrder(SortOrder)
+  else if not SameText(SortOrder, 'DBWINUS0') then
+    raise EDBParadoxUnsupportedSecondaryIndexFeature.CreateFmt(
+      'The XG sort order "%s" is not supported by the Pascal writer.',
+      [SortOrder]);
   KeyLength := SumKeyLength(Fields, DataHeader.KeyFieldCount);
   if (IndexHeader.FieldCount <> DataHeader.KeyFieldCount) or
     (IndexHeader.RecordSize <> KeyLength + DataBlockHeaderSize) or
@@ -467,22 +513,26 @@ begin
 end;
 
 procedure MergeSort(var Records, Scratch: TSortedRecords;
-  First, Last: SizeInt);
+  First, Last: SizeInt; AComparator: TDBParadoxSecondaryKeyComparator);
 var
   Middle, LeftIndex, RightIndex, DestIndex: SizeInt;
 begin
   if First >= Last then
     Exit;
   Middle := First + (Last - First) div 2;
-  MergeSort(Records, Scratch, First, Middle);
-  MergeSort(Records, Scratch, Middle + 1, Last);
+  MergeSort(Records, Scratch, First, Middle, AComparator);
+  MergeSort(Records, Scratch, Middle + 1, Last, AComparator);
   LeftIndex := First;
   RightIndex := Middle + 1;
   for DestIndex := First to Last do
   begin
     if (LeftIndex <= Middle) and
       ((RightIndex > Last) or
-       (CompareKeys(Records[LeftIndex].Key, Records[RightIndex].Key) <= 0)) then
+       (((AComparator = nil) and
+         (CompareKeys(Records[LeftIndex].Key, Records[RightIndex].Key) <= 0)) or
+        ((AComparator <> nil) and
+         (AComparator.Compare(Records[LeftIndex].Key,
+           Records[RightIndex].Key) <= 0)))) then
     begin
       Scratch[DestIndex] := Records[LeftIndex];
       Inc(LeftIndex);
@@ -646,17 +696,22 @@ begin
     TrimmedTemplate, IndexFileType, Entries);
 end;
 
-function BuildDBParadoxSecondaryIndexFiles(const EmptyDataTemplate,
+function BuildSecondaryIndexFiles(const EmptyDataTemplate,
   EmptyIndexTemplate: TBytes; PrimaryIndexRevision: Byte;
-  const Records: TDBParadoxSecondaryRecords): TDBParadoxBuiltSecondaryIndex;
+  const Records: TDBParadoxSecondaryRecords;
+  AFactory: TDBParadoxComparatorFactory): TDBParadoxBuiltSecondaryIndex;
 var
   DataHeader: TSecondaryHeader;
   Fields: TSecondaryFields;
+  KeyFields: TDBParadoxSecondaryKeyFields;
+  KeyComparator: TDBParadoxSecondaryKeyComparator;
   Sorted, Scratch: TSortedRecords;
   KeyLength, RecordCapacity, RecordsPerDataBlock: SizeInt;
   Index: SizeInt;
   CaseInsensitive: Boolean;
   DataFileType, IndexFileType: Byte;
+  SortOrder: string;
+  TextComparator: IComparator;
 begin
   Result.DataFile := nil;
   Result.IndexFile := nil;
@@ -681,7 +736,13 @@ begin
   DataHeader := ReadSecondaryHeader(
     EmptyDataTemplate, DataFileType, 'secondary-index data');
   ValidateEmptySidecarTemplate(EmptyDataTemplate, DataHeader, 'XG data');
-  Fields := ReadSecondaryDataFields(EmptyDataTemplate, DataHeader);
+  Fields := ReadSecondaryDataFields(EmptyDataTemplate, DataHeader, SortOrder);
+  if AFactory <> nil then
+    TextComparator := AFactory.GetComparatorForSortOrder(SortOrder)
+  else if not SameText(SortOrder, 'DBWINUS0') then
+    raise EDBParadoxUnsupportedSecondaryIndexFeature.CreateFmt(
+      'The XG sort order "%s" is not supported by the Pascal writer.',
+      [SortOrder]);
   KeyLength := SumKeyLength(Fields, DataHeader.KeyFieldCount);
   if DataHeader.RecordSize <> KeyLength + Fields[DataHeader.KeyFieldCount].FieldLength then
     raise EDBParadoxSecondaryIndexBuildError.Create(
@@ -689,36 +750,74 @@ begin
   CaseInsensitive := (DataFileType = SecondaryDataFileType) and
     (EmptyDataTemplate[CaseInsensitiveOptionOffset] = 1);
 
-  SetLength(Sorted, Length(Records));
-  SetLength(Scratch, Length(Records));
-  for Index := 0 to High(Records) do
-  begin
-    if Length(Records[Index].Key) <> KeyLength then
-      raise EDBParadoxSecondaryIndexBuildError.CreateFmt(
-        'Secondary record %d has an unexpected key length.', [Index]);
-    if (Records[Index].DataBlockNumber <= 0) or
-      (Records[Index].DataBlockNumber > High(SmallInt)) then
-      raise EDBParadoxSecondaryIndexBuildError.CreateFmt(
-        'Secondary record %d has an unsupported source block number.', [Index]);
-    Sorted[Index].Key := Copy(Records[Index].Key, 0, KeyLength);
-    Sorted[Index].DataBlockNumber := Records[Index].DataBlockNumber;
-    if CaseInsensitive then
-      NormalizeAsciiCaseInsensitiveKey(
-        Sorted[Index].Key, Fields, DataHeader.KeyFieldCount);
+  KeyComparator := nil;
+  try
+    if TextComparator <> nil then
+    begin
+      SetLength(KeyFields, DataHeader.KeyFieldCount);
+      for Index := 0 to High(KeyFields) do
+      begin
+        KeyFields[Index].TypeCode := Fields[Index].TypeCode;
+        KeyFields[Index].Width := Fields[Index].FieldLength;
+      end;
+      KeyComparator := TDBParadoxSecondaryKeyComparator.Create(KeyFields,
+        TextComparator, CaseInsensitive);
+    end;
+    SetLength(Sorted, Length(Records));
+    SetLength(Scratch, Length(Records));
+    for Index := 0 to High(Records) do
+    begin
+      if Length(Records[Index].Key) <> KeyLength then
+        raise EDBParadoxSecondaryIndexBuildError.CreateFmt(
+          'Secondary record %d has an unexpected key length.', [Index]);
+      if (Records[Index].DataBlockNumber <= 0) or
+        (Records[Index].DataBlockNumber > High(SmallInt)) then
+        raise EDBParadoxSecondaryIndexBuildError.CreateFmt(
+          'Secondary record %d has an unsupported source block number.', [Index]);
+      Sorted[Index].Key := Copy(Records[Index].Key, 0, KeyLength);
+      Sorted[Index].DataBlockNumber := Records[Index].DataBlockNumber;
+      if KeyComparator <> nil then
+        KeyComparator.Compare(Sorted[Index].Key, Sorted[Index].Key)
+      else if CaseInsensitive then
+        NormalizeAsciiCaseInsensitiveKey(
+          Sorted[Index].Key, Fields, DataHeader.KeyFieldCount);
+    end;
+    MergeSort(Sorted, Scratch, 0, High(Sorted), KeyComparator);
+
+    RecordCapacity := (DataHeader.MaximumTableSize * 1024 -
+      DataBlockHeaderSize) div DataHeader.RecordSize;
+    RecordsPerDataBlock := (RecordCapacity * SecondaryDataBlockFillPercent) div 100;
+    if RecordsPerDataBlock < 1 then
+      RecordsPerDataBlock := 1;
+
+    Result.DataFile := BuildDataFile(
+      EmptyDataTemplate, DataHeader, Fields, PrimaryIndexRevision, Sorted);
+    Result.IndexFile := BuildIndexFile(
+      EmptyIndexTemplate, DataHeader, Fields, IndexFileType,
+      RecordsPerDataBlock, Sorted);
+  finally
+    KeyComparator.Free;
   end;
-  MergeSort(Sorted, Scratch, 0, High(Sorted));
+end;
 
-  RecordCapacity := (DataHeader.MaximumTableSize * 1024 -
-    DataBlockHeaderSize) div DataHeader.RecordSize;
-  RecordsPerDataBlock := (RecordCapacity * SecondaryDataBlockFillPercent) div 100;
-  if RecordsPerDataBlock < 1 then
-    RecordsPerDataBlock := 1;
+function BuildDBParadoxSecondaryIndexFiles(const EmptyDataTemplate,
+  EmptyIndexTemplate: TBytes; PrimaryIndexRevision: Byte;
+  const Records: TDBParadoxSecondaryRecords): TDBParadoxBuiltSecondaryIndex;
+begin
+  Result := BuildSecondaryIndexFiles(EmptyDataTemplate, EmptyIndexTemplate,
+    PrimaryIndexRevision, Records, nil);
+end;
 
-  Result.DataFile := BuildDataFile(
-    EmptyDataTemplate, DataHeader, Fields, PrimaryIndexRevision, Sorted);
-  Result.IndexFile := BuildIndexFile(
-    EmptyIndexTemplate, DataHeader, Fields, IndexFileType,
-    RecordsPerDataBlock, Sorted);
+function BuildDBParadoxSecondaryIndexFilesWithComparators(
+  const EmptyDataTemplate, EmptyIndexTemplate: TBytes;
+  PrimaryIndexRevision: Byte; const Records: TDBParadoxSecondaryRecords;
+  AFactory: TDBParadoxComparatorFactory): TDBParadoxBuiltSecondaryIndex;
+begin
+  if AFactory = nil then
+    raise EDBParadoxUnsupportedSecondaryIndexFeature.Create(
+      'A secondary-index comparator factory is required.');
+  Result := BuildSecondaryIndexFiles(EmptyDataTemplate, EmptyIndexTemplate,
+    PrimaryIndexRevision, Records, AFactory);
 end;
 
 end.

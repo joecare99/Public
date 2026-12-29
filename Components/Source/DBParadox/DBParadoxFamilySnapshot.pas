@@ -7,7 +7,7 @@ interface
 uses
   SysUtils, DBParadoxFileReader, DBParadoxRecordEncoder,
   DBParadoxSecondaryFamilyAdapter, DBParadoxFamilyPublisher,
-  DBParadoxFamilyShape;
+  DBParadoxFamilyShape, DBParadoxComparator;
 
 type
   EDBParadoxFamilySnapshotError = class(Exception);
@@ -36,7 +36,8 @@ type
     constructor CreateSnapshot;
   public
     destructor Destroy; override;
-    class function Capture(const ATableFileName: string):
+    class function Capture(const ATableFileName: string;
+      AComparatorFactory: TDBParadoxComparatorFactory = nil):
       TDBParadoxFamilySnapshot;
     function MemberCount: SizeInt;
     function CopyMember(AIndex: SizeInt): TDBParadoxSnapshotMember;
@@ -332,7 +333,8 @@ begin
 end;
 
 class function TDBParadoxFamilySnapshot.Capture(
-  const ATableFileName: string): TDBParadoxFamilySnapshot;
+  const ATableFileName: string;
+  AComparatorFactory: TDBParadoxComparatorFactory): TDBParadoxFamilySnapshot;
 var
   Lock: TDBParadoxFamilyLock;
   Extensions: TDBParadoxFamilyMembers;
@@ -447,7 +449,7 @@ begin
             Result.FMembers[IndexMemberIndex].Data,
             Extensions[DataMemberIndex], Extensions[IndexMemberIndex],
             RecordFields, DatabaseRevision, DataBlockCount, 0,
-            Result.FSecondaryIndexes[Index]);
+            Result.FSecondaryIndexes[Index], AComparatorFactory);
         end;
       end;
 
