@@ -855,6 +855,7 @@ begin
   Result := -1;
   if AFileName = '' then
     Exit;
+  FileStat := Default(Stat);
   if fpStat(PChar(AFileName), FileStat) <> 0 then
     Exit;
   Result := Int64(FileStat.st_mtime) * 1000000000 +
