@@ -5,7 +5,7 @@ unit tst_AHW52_MainFormKeyPressTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52MainFormKeyPress = class(TTestCase)
@@ -24,7 +24,7 @@ implementation
 
 uses
   SysUtils, Controls, Forms, StdCtrls, FormKeyPressBehavior,
-  PersonSearchForm, AncestorChartOptionsForm;
+  PersonSearchForm, AHNGrafikoptionen;
 
 type
   // Simulates visible focus targets without showing a test window.
@@ -154,14 +154,14 @@ var
 begin
   Application.Initialize;
   previousDialog := PersonSearchDialog;
-  previousMode := AncestorChartOptionsForm.GlobalVar_0253592C;
+  previousMode := AHNGrafikoptionen.gModus;
   receiverForm := nil;
   globalDialog := nil;
   try
     receiverForm := TPersonSearchForm.CreateNew(nil);
     globalDialog := TPersonSearchForm.CreateNew(nil);
     PersonSearchDialog := globalDialog;
-    AncestorChartOptionsForm.GlobalVar_0253592C := 'Sonstiges';
+    AHNGrafikoptionen.gModus := 'Sonstiges';
     receiverForm.BitBtn2Click(nil);
 
     AssertEquals('Non-Verw mode cancels the global search dialog.',
@@ -170,14 +170,14 @@ begin
       mrNone, receiverForm.ModalResult);
 
     globalDialog.ModalResult := mrOK;
-    AncestorChartOptionsForm.GlobalVar_0253592C := 'Verw';
+    AHNGrafikoptionen.gModus := 'Verw';
     receiverForm.BitBtn2Click(nil);
 
     AssertEquals('Exact Verw mode leaves the global modal result unchanged.',
       mrOK, globalDialog.ModalResult);
   finally
     PersonSearchDialog := previousDialog;
-    AncestorChartOptionsForm.GlobalVar_0253592C := previousMode;
+    AHNGrafikoptionen.gModus := previousMode;
     globalDialog.Free;
     receiverForm.Free;
   end;

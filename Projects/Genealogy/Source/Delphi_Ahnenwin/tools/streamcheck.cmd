@@ -20,6 +20,9 @@ if not exist "%DCU%" mkdir "%DCU%"
 call "%ROOT%quellpfade.cmd"
 set "U=%AHN_QUELLEN%;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCU%;%LIB%"
 
+call "%ROOT%ressourcen.cmd"
+if errorlevel 1 exit /b 1
+
 pushd "%ROOT%"
 "%DCC%" -B -Q -N0"%DCU%" -E"%OUT%" -U"%U%" "%ROOT%tools\StreamCheck.dpr"
 set "RC=%errorlevel%"

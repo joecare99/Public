@@ -2,6 +2,9 @@ unit AHNGedcomExportVertrag;
 
 interface
 
+const
+  GedcomPaarVerlobung = 'VG';
+
 type
   TGedcomExportPerson = record
     Nummer: Integer;

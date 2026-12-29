@@ -1,11 +1,12 @@
 unit tst_AHW52_AboutFormTests;
 
 {$mode objfpc}{$H+}
+{$WARN 5024 OFF}
 
 interface
 
 uses
-  fpcunit, testutils, testregistry, Forms;
+  fpcunit, testregistry, Forms;
 
 type
   TTestAHW52AboutForm = class(TTestCase)
@@ -13,6 +14,7 @@ type
     FCloseEventCount: Integer;
     procedure RecordFormClose(Sender: TObject; var CloseAction: TCloseAction);
   published
+    procedure TestStreamsReferenceComponentNames;
     procedure TestAboutMetadataLifecycle;
     procedure TestTimerCallbackClosesForm;
     procedure TestUnboundCounterIncrement;
@@ -22,7 +24,7 @@ type
 implementation
 
 uses
-  SysUtils, Classes, Interfaces, StdCtrls, AboutForm,
+  SysUtils, Classes, Interfaces, StdCtrls, AHNUeber,
   AboutFormMessageServiceIntf;
 
 type
@@ -67,23 +69,56 @@ begin
     raise EFOpenError.CreateFmt('Could not set test file date for "%s".', [FileName]);
 end;
 
-procedure AddSyntheticAboutLabels(aboutDialog: TAboutForm);
+procedure AddSyntheticAboutLabels(aboutDialog: TForm9);
 begin
-  aboutDialog.Label2 := TLabel.Create(aboutDialog);
-  aboutDialog.Label2.Parent := aboutDialog;
-  aboutDialog.Label8 := TLabel.Create(aboutDialog);
-  aboutDialog.Label8.Parent := aboutDialog;
-  aboutDialog.Label9 := TLabel.Create(aboutDialog);
-  aboutDialog.Label9.Parent := aboutDialog;
+  aboutDialog.lblProgrammname := TLabel.Create(aboutDialog);
+  aboutDialog.lblProgrammname.Parent := aboutDialog;
+  aboutDialog.lblAutor := TLabel.Create(aboutDialog);
+  aboutDialog.lblAutor.Parent := aboutDialog;
+  aboutDialog.lblStrasse := TLabel.Create(aboutDialog);
+  aboutDialog.lblStrasse.Parent := aboutDialog;
+  aboutDialog.lblOrt := TLabel.Create(aboutDialog);
+  aboutDialog.lblOrt.Parent := aboutDialog;
+  aboutDialog.lblEmail := TLabel.Create(aboutDialog);
+  aboutDialog.lblEmail.Parent := aboutDialog;
+  aboutDialog.lblCopyright := TLabel.Create(aboutDialog);
+  aboutDialog.lblCopyright.Parent := aboutDialog;
+  aboutDialog.lblAusgabev03112000 := TLabel.Create(aboutDialog);
+  aboutDialog.lblAusgabev03112000.Parent := aboutDialog;
+  aboutDialog.lblWert9 := TLabel.Create(aboutDialog);
+  aboutDialog.lblWert9.Parent := aboutDialog;
 end;
 
 var
-  aboutDialog, missingMetadataDialog: TAboutForm;
+  aboutDialog, missingMetadataDialog: TForm9;
   recordingMessageService: TRecordingAboutFormMessageService;
   messageService: IAboutFormMessageService;
   originalDirectory, testDirectory: string;
   originalFormatSettings: TFormatSettings;
   executableDate, databaseDate: TDateTime;
+
+procedure TTestAHW52AboutForm.TestStreamsReferenceComponentNames;
+const
+  ReferenceNames: array[0..12] of string = (
+    'lblProgrammname', 'imgPersonenbild', 'lblCopyright', 'lblAutor',
+    'lblStrasse', 'lblOrt', 'lblEmail', 'imgGalerie', 'lblWert9',
+    'lblWert10', 'shpWert1', 'lblAusgabev03112000', 'tmrWert1');
+var
+  Dialog: TForm9;
+  ComponentName: string;
+begin
+  Application.Initialize;
+  Dialog := TForm9.Create(nil);
+  try
+    for ComponentName in ReferenceNames do
+      AssertNotNull(ComponentName, Dialog.FindComponent(ComponentName));
+    AssertEquals('Form9', Dialog.Name);
+    AssertTrue('The timer callback must remain unbound.',
+      not Assigned(Dialog.tmrWert1.OnTimer));
+  finally
+    Dialog.Free;
+  end;
+end;
 
 procedure TTestAHW52AboutForm.TestAboutMetadataLifecycle;
 begin
@@ -106,10 +141,10 @@ begin
       CreateSyntheticFile('awd.db', databaseDate);
 
       Application.Initialize;
-      aboutDialog := TAboutForm.CreateNew(nil);
+      aboutDialog := TForm9.CreateNew(nil);
       AddSyntheticAboutLabels(aboutDialog);
       try
-        AboutForm.AboutDialog := aboutDialog;
+        AHNUeber.Form9 := aboutDialog;
         aboutDialog.ClientWidth := 321;
         aboutDialog.ClientHeight := 123;
         aboutDialog.FormCreate(aboutDialog);
@@ -126,24 +161,24 @@ begin
           raise EFOpenError.Create('Could not remove synthetic input files.');
         aboutDialog.FormActivate(aboutDialog);
 
-        AssertText('Copyright caption', '© 1998-2014', aboutDialog.Label2.Caption);
+        AssertText('Copyright caption', '© 1998-2026', aboutDialog.lblCopyright.Caption);
         AssertText('Cached issue-date caption', '(Ausgabe vom 11.01.2019)',
-          aboutDialog.Label8.Caption);
+           aboutDialog.lblAusgabev03112000.Caption);
         AssertText('Cached database modification caption',
-          'Letzte Bearbeitung am 15.06.2024', aboutDialog.Label9.Caption);
+           'Letzte Bearbeitung am 15.06.2024', aboutDialog.lblWert9.Caption);
       finally
-        AboutForm.AboutDialog := nil;
+        AHNUeber.Form9 := nil;
         aboutDialog.Free;
       end;
 
       CreateSyntheticFile('AHNWIN51.exe', executableDate);
       recordingMessageService := TRecordingAboutFormMessageService.Create;
       messageService := recordingMessageService;
-      missingMetadataDialog := TAboutForm.CreateNew(nil);
+      missingMetadataDialog := TForm9.CreateNew(nil);
       AddSyntheticAboutLabels(missingMetadataDialog);
       try
         missingMetadataDialog.MessageService := messageService;
-        AboutForm.AboutDialog := missingMetadataDialog;
+        AHNUeber.Form9 := missingMetadataDialog;
         missingMetadataDialog.FormCreate(missingMetadataDialog);
         missingMetadataDialog.FormActivate(missingMetadataDialog);
         if GlobalVar_02535884 <> missingMetadataDialog.ClientWidth then
@@ -164,7 +199,7 @@ begin
             'Expected the missing database filename in the error, got "%s".',
             [recordingMessageService.LastError]);
       finally
-        AboutForm.AboutDialog := nil;
+        AHNUeber.Form9 := nil;
         missingMetadataDialog.Free;
         messageService := nil;
       end;
@@ -173,11 +208,11 @@ begin
         raise EFOpenError.Create('Could not remove the synthetic executable file.');
       recordingMessageService := TRecordingAboutFormMessageService.Create;
       messageService := recordingMessageService;
-      missingMetadataDialog := TAboutForm.CreateNew(nil);
+      missingMetadataDialog := TForm9.CreateNew(nil);
       AddSyntheticAboutLabels(missingMetadataDialog);
       try
         missingMetadataDialog.MessageService := messageService;
-        AboutForm.AboutDialog := missingMetadataDialog;
+        AHNUeber.Form9 := missingMetadataDialog;
         missingMetadataDialog.FormCreate(missingMetadataDialog);
         missingMetadataDialog.FormActivate(missingMetadataDialog);
         if GlobalVar_02535884 <> missingMetadataDialog.ClientWidth then
@@ -197,7 +232,7 @@ begin
             'Expected the missing executable filename in the error, got "%s".',
             [recordingMessageService.LastError]);
       finally
-        AboutForm.AboutDialog := nil;
+        AHNUeber.Form9 := nil;
         missingMetadataDialog.Free;
         messageService := nil;
       end;
@@ -212,19 +247,19 @@ begin
         originalFormatSettings.ShortDateFormat) or
       (DefaultFormatSettings.DateSeparator <>
         originalFormatSettings.DateSeparator) then
-      raise Exception.Create('The AboutForm test did not restore date formatting.');
+      raise Exception.Create('The AHNUeber test did not restore date formatting.');
 end;
 
 procedure TTestAHW52AboutForm.TestTimerCallbackClosesForm;
 var
-  aboutDialog: TAboutForm;
+  aboutDialog: TForm9;
 begin
   Application.Initialize;
   FCloseEventCount := 0;
-  aboutDialog := TAboutForm.CreateNew(nil);
+  aboutDialog := TForm9.CreateNew(nil);
   try
     aboutDialog.OnClose := @RecordFormClose;
-    aboutDialog.Timer1Timer(aboutDialog);
+     aboutDialog.tmrWert1Timer(aboutDialog);
 
     if FCloseEventCount <> 1 then
       raise Exception.CreateFmt('Expected one close event, got %d.',
@@ -236,9 +271,9 @@ end;
 
 procedure TTestAHW52AboutForm.TestUnboundCounterIncrement;
 var
-  aboutDialog: TAboutForm;
+  aboutDialog: TForm9;
 begin
-  aboutDialog := TAboutForm.CreateNew(nil);
+  aboutDialog := TForm9.CreateNew(nil);
   try
     GlobalVar_0253588C := 41;
     aboutDialog._PROC_005C6E80(aboutDialog);
@@ -251,9 +286,9 @@ end;
 
 procedure TTestAHW52AboutForm.TestUnboundCounterDecrement;
 var
-  aboutDialog: TAboutForm;
+  aboutDialog: TForm9;
 begin
-  aboutDialog := TAboutForm.CreateNew(nil);
+  aboutDialog := TForm9.CreateNew(nil);
   try
     GlobalVar_0253588C := 41;
     aboutDialog._PROC_005C6EB0(aboutDialog);

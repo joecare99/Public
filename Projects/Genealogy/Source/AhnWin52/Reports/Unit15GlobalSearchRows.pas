@@ -14,8 +14,7 @@ function CreateUnit15GlobalSearchRows(ASource: TDataSet): TBufDataset;
 implementation
 
 uses
-  SysUtils;
-
+  SysUtils, AHW52BufDataset;
 const
   GlobalSearchSourceFields: array[0..14] of string = (
     'Name', 'Nummer', 'Gebtag', 'Gebmonat', 'Gebjahr', 'Gebort',
@@ -51,7 +50,7 @@ var
 begin
   ValidateGlobalSearchSource(ASource);
 
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   try
     Result.Name := 'Unit15GlobalSearchRows';
     for fieldIndex := Low(GlobalSearchSourceFields) to

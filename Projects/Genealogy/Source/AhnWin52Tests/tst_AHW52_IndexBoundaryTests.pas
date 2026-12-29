@@ -28,6 +28,8 @@ procedure BuildPair(out Xg, Yg: TBytes);
 var
   I: Integer;
 begin
+  Xg := nil;
+  Yg := nil;
   SetLength(Xg, 3072);
   SetLength(Yg, 3072);
   Put16(Xg, 0, 10); Put16(Yg, 0, 14);

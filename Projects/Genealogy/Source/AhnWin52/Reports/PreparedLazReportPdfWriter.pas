@@ -118,6 +118,7 @@ var
   infoDictionary: AnsiString;
   appendedRevision: AnsiString;
 begin
+  pdfContent := '';
   SetLength(pdfContent, APdfStream.Size);
   APdfStream.Position := 0;
   if Length(pdfContent) > 0 then

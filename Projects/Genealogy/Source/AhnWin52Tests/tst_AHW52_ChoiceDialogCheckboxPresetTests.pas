@@ -1,35 +1,36 @@
 unit tst_AHW52_ChoiceDialogCheckboxPresetTests;
 
 {$mode objfpc}{$H+}
+{$WARN 5024 OFF}
 
 interface
 
 uses
-  fpcunit, testregistry, Forms, GenealogyListOptionsForm;
+  fpcunit, testregistry, Forms, AHNFokoFeldauswahl;
 
 type
   TTestAHW52ChoiceDialogCheckboxPresets = class(TTestCase)
   private
     FCloseEventCount: Integer;
     FHideEventCount: Integer;
-    function CreateDialogWithCheckBoxes: TGenealogyListOptionsForm;
     procedure MakeTestFormInvisible(form: TCustomForm);
     procedure RecordFormClose(Sender: TObject; var CloseAction: TCloseAction);
     procedure RecordFormHide(Sender: TObject);
-    procedure SetCheckBoxes(dialog: TGenealogyListOptionsForm; checked: Boolean);
-    procedure AssertMarkAllPreset(dialog: TGenealogyListOptionsForm);
-    procedure AssertCheckBoxes(dialog: TGenealogyListOptionsForm; expected: Boolean);
+    procedure SetCheckBoxes(dialog: TForm31; checked: Boolean);
+    procedure AssertMarkAllPreset(dialog: TForm31);
+    procedure AssertClearAllPreset(dialog: TForm31);
   published
-    procedure TestMarkAllChecksEveryOptionExceptClearAll;
-    procedure TestClearAllUnchecksEveryOption;
-    procedure TestFinishHandlerHidesGlobalForm;
-    procedure TestCancelHandlerClosesGlobalForm;
+    procedure TestStreamsReferenceControls;
+    procedure TestMarkAllFollowsReferencePreset;
+    procedure TestClearAllFollowsReferencePreset;
+    procedure TestFinishHandlerHidesDialog;
+    procedure TestCancelHandlerClosesDialog;
   end;
 
 implementation
 
 uses
-  StdCtrls, SysUtils;
+  Controls, StdCtrls, SysUtils;
 
 procedure TTestAHW52ChoiceDialogCheckboxPresets.MakeTestFormInvisible(
   form: TCustomForm);
@@ -39,47 +40,25 @@ begin
   form.ShowInTaskBar := stNever;
 end;
 
-function TTestAHW52ChoiceDialogCheckboxPresets.CreateDialogWithCheckBoxes:
-  TGenealogyListOptionsForm;
-begin
-  Result := TGenealogyListOptionsForm.CreateNew(nil);
-  Result.CheckBox1 := TCheckBox.Create(Result);
-  Result.CheckBox2 := TCheckBox.Create(Result);
-  Result.CheckBox3 := TCheckBox.Create(Result);
-  Result.CheckBox4 := TCheckBox.Create(Result);
-  Result.CheckBox5 := TCheckBox.Create(Result);
-  Result.CheckBox6 := TCheckBox.Create(Result);
-  Result.CheckBox7 := TCheckBox.Create(Result);
-  Result.CheckBox8 := TCheckBox.Create(Result);
-  Result.CheckBox9 := TCheckBox.Create(Result);
-  Result.CheckBox10 := TCheckBox.Create(Result);
-  Result.CheckBox11 := TCheckBox.Create(Result);
-  Result.CheckBox12 := TCheckBox.Create(Result);
-  Result.CheckBox13 := TCheckBox.Create(Result);
-  Result.CheckBox14 := TCheckBox.Create(Result);
-  Result.CheckBox15 := TCheckBox.Create(Result);
-  Result.CheckBox16 := TCheckBox.Create(Result);
-end;
-
-procedure TTestAHW52ChoiceDialogCheckboxPresets.SetCheckBoxes(dialog: TGenealogyListOptionsForm;
+procedure TTestAHW52ChoiceDialogCheckboxPresets.SetCheckBoxes(dialog: TForm31;
   checked: Boolean);
 begin
-  dialog.CheckBox1.Checked := checked;
-  dialog.CheckBox2.Checked := checked;
-  dialog.CheckBox3.Checked := checked;
-  dialog.CheckBox4.Checked := checked;
-  dialog.CheckBox5.Checked := checked;
-  dialog.CheckBox6.Checked := checked;
-  dialog.CheckBox7.Checked := checked;
-  dialog.CheckBox8.Checked := checked;
-  dialog.CheckBox9.Checked := checked;
-  dialog.CheckBox10.Checked := checked;
-  dialog.CheckBox11.Checked := checked;
-  dialog.CheckBox12.Checked := checked;
-  dialog.CheckBox13.Checked := checked;
-  dialog.CheckBox14.Checked := checked;
-  dialog.CheckBox15.Checked := checked;
-  dialog.CheckBox16.Checked := checked;
+  dialog.chkIDs.Checked := checked;
+  dialog.chkQuellen.Checked := checked;
+  dialog.chkTexte.Checked := checked;
+  dialog.chkBeruf.Checked := checked;
+  dialog.chkBekenntnis.Checked := checked;
+  dialog.chkTodesursachen.Checked := checked;
+  dialog.chkAlphabetischeListe.Checked := checked;
+  dialog.chkAhnenschwundber252cks.Checked := checked;
+  dialog.chkAllemarkieren.Checked := checked;
+  dialog.chkAllel246schen.Checked := checked;
+  dialog.chkNichtehelNachkommen.Checked := checked;
+  dialog.chkHausname.Checked := checked;
+  dialog.chkTaufpaten.Checked := checked;
+  dialog.chkTrauzeugen.Checked := checked;
+  dialog.chkLebensorte.Checked := checked;
+  dialog.chkB252rgerorte.Checked := checked;
 end;
 
 procedure TTestAHW52ChoiceDialogCheckboxPresets.RecordFormClose(
@@ -94,145 +73,152 @@ begin
   Inc(FHideEventCount);
 end;
 
-procedure TTestAHW52ChoiceDialogCheckboxPresets.AssertCheckBoxes(
-  dialog: TGenealogyListOptionsForm; expected: Boolean);
-var
-  checkBoxes: array[0..15] of TCheckBox;
-  index: Integer;
-begin
-  checkBoxes[0] := dialog.CheckBox1;
-  checkBoxes[1] := dialog.CheckBox2;
-  checkBoxes[2] := dialog.CheckBox3;
-  checkBoxes[3] := dialog.CheckBox4;
-  checkBoxes[4] := dialog.CheckBox5;
-  checkBoxes[5] := dialog.CheckBox6;
-  checkBoxes[6] := dialog.CheckBox7;
-  checkBoxes[7] := dialog.CheckBox8;
-  checkBoxes[8] := dialog.CheckBox9;
-  checkBoxes[9] := dialog.CheckBox10;
-  checkBoxes[10] := dialog.CheckBox11;
-  checkBoxes[11] := dialog.CheckBox12;
-  checkBoxes[12] := dialog.CheckBox13;
-  checkBoxes[13] := dialog.CheckBox14;
-  checkBoxes[14] := dialog.CheckBox15;
-  checkBoxes[15] := dialog.CheckBox16;
-  for index := Low(checkBoxes) to High(checkBoxes) do
-    AssertTrue(Format('CheckBox%d expected Checked=%s.', [index + 1,
-      BoolToStr(expected, True)]), checkBoxes[index].Checked = expected);
-end;
-
 procedure TTestAHW52ChoiceDialogCheckboxPresets.AssertMarkAllPreset(
-  dialog: TGenealogyListOptionsForm);
+  dialog: TForm31);
 var
   checkBoxes: array[0..15] of TCheckBox;
   index: Integer;
 begin
-  checkBoxes[0] := dialog.CheckBox1;
-  checkBoxes[1] := dialog.CheckBox2;
-  checkBoxes[2] := dialog.CheckBox3;
-  checkBoxes[3] := dialog.CheckBox4;
-  checkBoxes[4] := dialog.CheckBox5;
-  checkBoxes[5] := dialog.CheckBox6;
-  checkBoxes[6] := dialog.CheckBox7;
-  checkBoxes[7] := dialog.CheckBox8;
-  checkBoxes[8] := dialog.CheckBox9;
-  checkBoxes[9] := dialog.CheckBox10;
-  checkBoxes[10] := dialog.CheckBox11;
-  checkBoxes[11] := dialog.CheckBox12;
-  checkBoxes[12] := dialog.CheckBox13;
-  checkBoxes[13] := dialog.CheckBox14;
-  checkBoxes[14] := dialog.CheckBox15;
-  checkBoxes[15] := dialog.CheckBox16;
+  checkBoxes[0] := dialog.chkIDs;
+  checkBoxes[1] := dialog.chkQuellen;
+  checkBoxes[2] := dialog.chkTexte;
+  checkBoxes[3] := dialog.chkBeruf;
+  checkBoxes[4] := dialog.chkBekenntnis;
+  checkBoxes[5] := dialog.chkTodesursachen;
+  checkBoxes[6] := dialog.chkAlphabetischeListe;
+  checkBoxes[7] := dialog.chkAhnenschwundber252cks;
+  checkBoxes[8] := dialog.chkAllemarkieren;
+  checkBoxes[9] := dialog.chkAllel246schen;
+  checkBoxes[10] := dialog.chkNichtehelNachkommen;
+  checkBoxes[11] := dialog.chkHausname;
+  checkBoxes[12] := dialog.chkTaufpaten;
+  checkBoxes[13] := dialog.chkTrauzeugen;
+  checkBoxes[14] := dialog.chkLebensorte;
+  checkBoxes[15] := dialog.chkB252rgerorte;
   for index := Low(checkBoxes) to High(checkBoxes) do
     AssertTrue(Format('CheckBox%d has unexpected Checked state.', [index + 1]),
-      checkBoxes[index].Checked = (index <> 9));
+      checkBoxes[index].Checked = (index <> 8));
+end;
+
+procedure TTestAHW52ChoiceDialogCheckboxPresets.AssertClearAllPreset(
+  dialog: TForm31);
+var
+  checkBoxes: array[0..15] of TCheckBox;
+  index: Integer;
+begin
+  checkBoxes[0] := dialog.chkIDs;
+  checkBoxes[1] := dialog.chkQuellen;
+  checkBoxes[2] := dialog.chkTexte;
+  checkBoxes[3] := dialog.chkBeruf;
+  checkBoxes[4] := dialog.chkBekenntnis;
+  checkBoxes[5] := dialog.chkTodesursachen;
+  checkBoxes[6] := dialog.chkAlphabetischeListe;
+  checkBoxes[7] := dialog.chkAhnenschwundber252cks;
+  checkBoxes[8] := dialog.chkAllemarkieren;
+  checkBoxes[9] := dialog.chkAllel246schen;
+  checkBoxes[10] := dialog.chkNichtehelNachkommen;
+  checkBoxes[11] := dialog.chkHausname;
+  checkBoxes[12] := dialog.chkTaufpaten;
+  checkBoxes[13] := dialog.chkTrauzeugen;
+  checkBoxes[14] := dialog.chkLebensorte;
+  checkBoxes[15] := dialog.chkB252rgerorte;
+  for index := Low(checkBoxes) to High(checkBoxes) do
+    AssertTrue(Format('CheckBox%d has unexpected Checked state.', [index + 1]),
+      checkBoxes[index].Checked = (index = 9));
+end;
+
+procedure TTestAHW52ChoiceDialogCheckboxPresets.TestStreamsReferenceControls;
+const
+  ReferenceNames: array[0..20] of string = (
+    'bbtFertig', 'bbtWert2', 'panQuellen', 'chkQuellen', 'chkIDs',
+    'chkTexte', 'chkBeruf', 'chkBekenntnis', 'chkTodesursachen',
+    'chkHausname', 'chkTaufpaten', 'chkTrauzeugen', 'chkLebensorte',
+    'chkB252rgerorte', 'panAlphabetischeListe', 'chkAlphabetischeListe',
+    'chkAhnenschwundber252cks', 'chkNichtehelNachkommen',
+    'panAllemarkieren', 'chkAllemarkieren', 'chkAllel246schen');
+var
+  Dialog: TForm31;
+  Name: string;
+begin
+  Application.Initialize;
+  Dialog := TForm31.Create(nil);
+  try
+    for Name in ReferenceNames do
+      AssertNotNull(Name, Dialog.FindComponent(Name));
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TTestAHW52ChoiceDialogCheckboxPresets.
-  TestMarkAllChecksEveryOptionExceptClearAll;
+  TestMarkAllFollowsReferencePreset;
 var
-  dialog: TGenealogyListOptionsForm;
+  dialog: TForm31;
 begin
-  dialog := CreateDialogWithCheckBoxes;
+  dialog := TForm31.Create(nil);
   try
     SetCheckBoxes(dialog, False);
-    dialog.CheckBox9Click(dialog.CheckBox9);
+    dialog.chkAllemarkierenClick(dialog.chkAllemarkieren);
     AssertMarkAllPreset(dialog);
   finally
     dialog.Free;
   end;
 end;
 
-procedure TTestAHW52ChoiceDialogCheckboxPresets.TestClearAllUnchecksEveryOption;
+procedure TTestAHW52ChoiceDialogCheckboxPresets.
+  TestClearAllFollowsReferencePreset;
 var
-  dialog: TGenealogyListOptionsForm;
+  dialog: TForm31;
 begin
-  dialog := CreateDialogWithCheckBoxes;
+  dialog := TForm31.Create(nil);
   try
     SetCheckBoxes(dialog, True);
-    dialog.CheckBox10Click(dialog.CheckBox10);
-    AssertCheckBoxes(dialog, False);
+    dialog.chkAllel246schenClick(dialog.chkAllel246schen);
+    AssertClearAllPreset(dialog);
   finally
     dialog.Free;
   end;
 end;
 
-procedure TTestAHW52ChoiceDialogCheckboxPresets.TestFinishHandlerHidesGlobalForm;
+procedure TTestAHW52ChoiceDialogCheckboxPresets.TestFinishHandlerHidesDialog;
 var
-  receiver: TGenealogyListOptionsForm;
-  target: TGenealogyListOptionsForm;
+  dialog: TForm31;
 begin
   Application.Initialize;
   FHideEventCount := 0;
-  target := TGenealogyListOptionsForm.CreateNew(nil);
-  receiver := TGenealogyListOptionsForm.CreateNew(nil);
-  GenealogyListOptionsForm.Form31 := target;
+  dialog := TForm31.Create(nil);
   try
-    MakeTestFormInvisible(target);
-    MakeTestFormInvisible(receiver);
-    target.OnHide := @RecordFormHide;
-    target.Show;
-    receiver.Show;
-    receiver.BitBtn1Click(receiver);
+    MakeTestFormInvisible(dialog);
+    dialog.OnHide := @RecordFormHide;
+    dialog.Show;
+    dialog.bbtFertigClick(dialog);
 
-    AssertEquals('The global target should receive one hide event.', 1,
+    AssertEquals('The dialog should receive one hide event.', 1,
       FHideEventCount);
-    AssertFalse('The global target should be hidden.', target.Visible);
-    AssertTrue('The method receiver should remain visible.', receiver.Visible);
+    AssertFalse('The dialog should be hidden.', dialog.Visible);
   finally
-    GenealogyListOptionsForm.Form31 := nil;
-    receiver.Free;
-    target.Free;
+    dialog.Free;
   end;
 end;
 
-procedure TTestAHW52ChoiceDialogCheckboxPresets.TestCancelHandlerClosesGlobalForm;
+procedure TTestAHW52ChoiceDialogCheckboxPresets.TestCancelHandlerClosesDialog;
 var
-  receiver: TGenealogyListOptionsForm;
-  target: TGenealogyListOptionsForm;
+  dialog: TForm31;
 begin
   Application.Initialize;
   FCloseEventCount := 0;
-  target := TGenealogyListOptionsForm.CreateNew(nil);
-  receiver := TGenealogyListOptionsForm.CreateNew(nil);
-  GenealogyListOptionsForm.Form31 := target;
+  dialog := TForm31.Create(nil);
   try
-    MakeTestFormInvisible(target);
-    MakeTestFormInvisible(receiver);
-    target.OnClose := @RecordFormClose;
-    target.Show;
-    receiver.Show;
-    receiver.BitBtn2Click(receiver);
+    MakeTestFormInvisible(dialog);
+    dialog.OnClose := @RecordFormClose;
+    dialog.Show;
+    dialog.bbtWert2Click(dialog);
 
-    AssertEquals('The global target should receive one close event.', 1,
+    AssertEquals('The dialog should receive one close event.', 1,
       FCloseEventCount);
-    AssertFalse('The close action should hide the global target.',
-      target.Visible);
-    AssertTrue('The method receiver should remain visible.', receiver.Visible);
+    AssertFalse('The close action should hide the dialog.', dialog.Visible);
   finally
-    GenealogyListOptionsForm.Form31 := nil;
-    receiver.Free;
-    target.Free;
+    dialog.Free;
   end;
 end;
 

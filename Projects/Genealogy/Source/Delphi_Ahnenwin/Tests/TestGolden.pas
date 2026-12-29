@@ -42,7 +42,10 @@ type
     procedure TestSicherungsPersonenMitKommentar;
     procedure TestTaufortkorrektur;
     procedure TestNamenstageHTML;
+    procedure TestNamenstageOriginalbestand;
     procedure TestDetailsEheorteRegistrieren;
+    procedure TestDetailsElternteilGebundenesDataset;
+    procedure TestDetailsEheGebundenesDataset;
     procedure TestAdressenExportPerson;
     procedure TestAltImportPositionierung;
     procedure TestOFBPersonenlinie;
@@ -69,7 +72,9 @@ uses
   Windows, Messages, SysUtils, Classes, Forms, Controls, ComCtrls, Dialogs, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, DBCtrls, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
   AHNListenParameter, AHNGedcomSchreiben, AHNGlobals,
-  AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNNamensliste,
+  AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNVerwandtschaftsTextDienst, AHNVerwandtschaftsPruefDienst, AHNVerwandtschaftsKinderDienst, AHNNamensliste,
+  AHNGrafikPersonenQuelle, AHNNachfahrenGrafikQuelle, AHNNachfahrenSpiegelDaten, AHNNachfahrenSpiegelModell,
+  AHNVerwandtschaftsPruefung, AHNVerwandtschaftAnzeigeDaten,
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML, AHNNamenstageVertrag,
@@ -84,7 +89,8 @@ uses
   AHNOrtskorrektur, AHNPersonenNummern,
   AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
   AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag, AHNVorfahrenVertrag,
-  AHNListenFortschrittVertrag;
+  AHNListenFortschrittVertrag, AHNFamilienVerknuepfungVertrag,
+  AHNDatenmodulUIStrings;
 
 type
   TExcelEheProbe = class
@@ -120,6 +126,12 @@ type
   end;
 
   TTestSpeicherDialog = class(TSaveDialog)
+    function Execute(ParentWnd: HWND): Boolean; override;
+  end;
+  TTestGrafikSpeicherDialog = class(TSaveDialog)
+  public
+    FehlerAusloesen: Boolean;
+    TestPfad: string;
     function Execute(ParentWnd: HWND): Boolean; override;
   end;
 
@@ -190,9 +202,11 @@ type
     procedure Vorbereiten;
     function Kommentar: TStrings;
   end;
+  EEheSpiegelTestFehler = class(Exception);
   TEheSpiegelTest = class
     Aufrufe: Integer;
     procedure Lesen(out AWerte: TEheSpiegelwerte);
+    procedure StoppePost(DataSet: TDataSet);
   end;
   TPartnersucheTest = class
     Anzahl: Integer;
@@ -360,6 +374,11 @@ end;
 procedure TSicherungsKommentarTest.Fortschritt(AWert: Integer);
 begin
   Fortschritte := Fortschritte + IntToStr(AWert) + ';';
+end;
+
+procedure TEheSpiegelTest.StoppePost(DataSet: TDataSet);
+begin
+  raise EEheSpiegelTestFehler.Create('Postfehler');
 end;
 
 procedure TEheSpiegelTest.Lesen(out AWerte: TEheSpiegelwerte);
@@ -1374,7 +1393,7 @@ begin
     PruefePaar('000018', '000000', '000019*', '3');
     PruefeFamilienverweise(11, '1 FAMS @F1@'#13#10);
     PruefeFamilienverweise(12, '1 FAMS @F1@'#13#10);
-    PruefeFamilienverweise(13, '1 FAMC @F1@'#13#10'1 FAMC @F1@'#13#10);
+    PruefeFamilienverweise(13, '1 FAMC @F1@'#13#10);
     PruefeFamilienverweise(14, '1 FAMS @F2@'#13#10);
     PruefeFamilienverweise(15, '1 FAMC @F2@'#13#10);
     CheckEquals('000016*000001#000017*000002#000019*000003#',
@@ -2209,12 +2228,22 @@ const
   Mutter = 930972;
   Andere = 930973;
   Kind = 930974;
+  Kind2 = 930975;
+  Kind3 = 930976;
 var
   PersonenOffen, EhenOffen, PersonenGefiltert, EhenGefiltert: Boolean;
   PersonenIndex, EhenIndex, PersonenFilter, EhenFilter: string;
   PersonenMarke, EhenMarke: TBookmark;
-  KindAngelegt, EigeneVerbindungen: Boolean;
+  KindAngelegt, Kind2Angelegt, Kind3Angelegt, VaterAngelegt, MutterAngelegt,
+    EigeneVerbindungen: Boolean;
   Fortschritt: TGedcomFortschrittProbe;
+  AdoptionsVerweise: AnsiString;
+  PaarAnzahl: Integer;
+  Paar, AnderesPaar: TGedcomExportPaar;
+  Ortsliste: AnsiString;
+  Datei: TextFile;
+  DateiPuffer: array[0..MAX_PATH - 1] of Char;
+  Zeilen: TStringList;
 
   function FindeVerbindung(APerson, APartner: Integer): Boolean;
   begin
@@ -2249,6 +2278,54 @@ var
     while FindeVerbindung(APerson, APartner) do DataModule2.tblEhen2.Delete;
   end;
 
+  function Familienverweise(ANummer: Integer): string;
+  var
+    Puffer: array[0..MAX_PATH - 1] of Char;
+    Ausgabe: TextFile;
+    Schreiber: TGedcomFamilienverweisSchreiber;
+    Inhalt: TStringList;
+  begin
+    Check(DataModule2.tblPersonen.FindKey([ANummer]));
+    Check(GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Puffer) <> 0);
+    try
+      AssignFile(Ausgabe, Puffer);
+      Rewrite(Ausgabe);
+      try
+        Schreiber := TGedcomFamilienverweisSchreiber.Create(Ausgabe);
+        try
+          DataModule2.DurchlaufeGedcomFamilienverweise(Schreiber.Schreibe);
+        finally
+          Schreiber.Free;
+        end;
+      finally
+        CloseFile(Ausgabe);
+      end;
+      Inhalt := TStringList.Create;
+      try
+        Inhalt.LoadFromFile(Puffer);
+        Result := Inhalt.Text;
+      finally
+        Inhalt.Free;
+      end;
+    finally
+      Windows.DeleteFile(Puffer);
+    end;
+  end;
+
+  function ExportpaarFuerKind(ANummer: Integer): TGedcomExportPaar;
+  var
+    KindVerweis: string;
+  begin
+    KindVerweis := string(Zahl6(ANummer)) + '*';
+    DataModule2.tblPaare.First;
+    while not DataModule2.tblPaare.Eof and
+      (Pos(KindVerweis, DataModule2.tblPaareFk.AsString) = 0) do
+      DataModule2.tblPaare.Next;
+    Check(not DataModule2.tblPaare.Eof, 'Exportfamilie fuer Kind vorhanden');
+    Result := DataModule2.LeseGedcomExportPaar;
+  end;
+
 begin
   PersonenOffen := DataModule2.tblPersonen.Active;
   EhenOffen := DataModule2.tblEhen2.Active;
@@ -2261,6 +2338,10 @@ begin
   PersonenMarke := nil;
   EhenMarke := nil;
   KindAngelegt := False;
+  Kind2Angelegt := False;
+  Kind3Angelegt := False;
+  VaterAngelegt := False;
+  MutterAngelegt := False;
   EigeneVerbindungen := False;
   Fortschritt := TGedcomFortschrittProbe.Create;
   try
@@ -2275,59 +2356,155 @@ begin
     DataModule2.tblEhen2.Filtered := False;
     DataModule2.tblEhen2.IndexName := 'num';
     Check(not DataModule2.tblPersonen.FindKey([Kind]));
+    Check(not DataModule2.tblPersonen.FindKey([Kind2]));
+    Check(not DataModule2.tblPersonen.FindKey([Kind3]));
+    Check(not DataModule2.tblPersonen.FindKey([Vater]));
+    Check(not DataModule2.tblPersonen.FindKey([Mutter]));
     Check(not FindeVerbindung(Vater, Mutter));
     Check(not FindeVerbindung(Mutter, Vater));
     Check(not FindeVerbindung(Vater, Andere));
     EigeneVerbindungen := True;
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := Vater;
+    DataModule2.tblPersonen.Post;
+    VaterAngelegt := True;
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := Mutter;
+    DataModule2.tblPersonen.Post;
+    MutterAngelegt := True;
     DataModule2.tblPersonen.Append;
     DataModule2.tblPersonenNummer.AsInteger := Kind;
     DataModule2.tblPersonenVater.AsInteger := Vater;
     DataModule2.tblPersonenMutter.AsInteger := Mutter;
     DataModule2.tblPersonen.Post;
     KindAngelegt := True;
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := Kind2;
+    DataModule2.tblPersonenVater.AsInteger := Vater;
+    DataModule2.tblPersonenMutter.AsInteger := Mutter;
+    DataModule2.tblPersonen.Post;
+    Kind2Angelegt := True;
 
-    DataModule2.tblPersonen.Filter := 'Nummer = 930974';
+    DataModule2.tblPersonen.Filter := 'Nummer >= 930971 AND Nummer <= 930975';
     DataModule2.tblPersonen.Filtered := True;
     DataModule2.BereiteGedcomElternBeziehungenVor(Fortschritt.Melden);
-    CheckEquals(1, Fortschritt.Anzahl);
-    CheckEquals(Kind, Fortschritt.LetzteNummer);
-    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
-    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
-    EntferneVerbindung(Vater, Mutter);
-    EntferneVerbindung(Mutter, Vater);
+    CheckEquals(4, Fortschritt.Anzahl);
+    CheckEquals(Kind2, Fortschritt.LetzteNummer);
+    CheckEquals(0, AnzahlVerbindungen(Vater, Mutter));
+    CheckEquals(0, AnzahlVerbindungen(Mutter, Vater));
+    AdoptionsVerweise := '';
+    DataModule2.ErstelleGedcomPaare(AdoptionsVerweise, nil);
+    CheckEquals(0, AnzahlVerbindungen(Vater, Mutter),
+      'Export erzeugt keine gespeicherte Partnerschaft');
+    CheckEquals(0, AnzahlVerbindungen(Mutter, Vater));
+    Check(DataModule2.tblPaare.Locate('Fv', string(Zahl6(Vater)), []));
+    CheckEquals(string(Zahl6(Mutter)), DataModule2.tblPaareFm.AsString);
+    CheckEquals(string(Zahl6(Kind)) + '*' + string(Zahl6(Kind2)) + '*',
+      DataModule2.tblPaareFk.AsString);
+    CheckEquals('', Trim(DataModule2.tblPaareVb.AsString),
+      'Gemeinsame Eltern sind nicht automatisch verheiratet');
+    Paar := DataModule2.LeseGedcomExportPaar;
+    CheckEquals('1 FAMS @F' + string(Paar.Nummer) + '@'#13#10,
+      Familienverweise(Vater), 'Vater ohne Geschlechtsangabe');
+    CheckEquals('1 FAMS @F' + string(Paar.Nummer) + '@'#13#10,
+      Familienverweise(Mutter), 'Mutter ohne Geschlechtsangabe');
+    CheckEquals('1 FAMC @F' + string(Paar.Nummer) + '@'#13#10,
+      Familienverweise(Kind), 'Kind verweist einmal auf die Familie');
+    Ortsliste := '';
+    Check(GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, DateiPuffer) <> 0);
+    try
+      AssignFile(Datei, DateiPuffer);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomPaarFamilienkopf(Datei, Paar);
+        SchreibeGedcomPaarEreignisse(DataModule2, Datei, Paar, Ortsliste, False);
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen := TStringList.Create;
+      try
+        Zeilen.LoadFromFile(DateiPuffer);
+        Check(Zeilen.IndexOf('1 CHIL @I930974@') >= 0);
+        Check(Zeilen.IndexOf('1 CHIL @I930975@') >= 0);
+        Check(Zeilen.IndexOf('1 MARR') < 0, 'Keine Hochzeit erfunden');
+        Check(Zeilen.IndexOf('1 _STAT NOT MARRIED') < 0,
+          'Kein unbekannter Beziehungsstatus erfunden');
+      finally
+        Zeilen.Free;
+      end;
+    finally
+      Windows.DeleteFile(DateiPuffer);
+    end;
+    PaarAnzahl := DataModule2.tblPaare.RecordCount;
+    Check(DataModule2.tblPersonen.FindKey([Kind]));
+    DataModule2.ErstelleGedcomPaare(AdoptionsVerweise, nil);
+    Check(DataModule2.tblPaare.Locate('Fv', string(Zahl6(Vater)), []));
+    CheckEquals(PaarAnzahl, DataModule2.tblPaare.RecordCount);
+    CheckEquals(string(Zahl6(Kind)) + '*' + string(Zahl6(Kind2)) + '*',
+      DataModule2.tblPaareFk.AsString,
+      'Kind wird nicht doppelt hinzugefuegt');
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := Kind3;
+    DataModule2.tblPersonenVater.AsInteger := Vater;
+    DataModule2.tblPersonenMutter.AsInteger := Andere;
+    DataModule2.tblPersonen.Post;
+    Kind3Angelegt := True;
+    DataModule2.tblPersonen.Filter :=
+      'Nummer = 930971 OR Nummer = 930974 OR Nummer = 930975 OR Nummer = 930976';
+    DataModule2.tblPersonen.Filtered := True;
+    DataModule2.ErstelleGedcomPaare(AdoptionsVerweise, nil);
+    Paar := ExportpaarFuerKind(Kind);
+    AnderesPaar := ExportpaarFuerKind(Kind3);
+    Check(Paar.Nummer <> AnderesPaar.Nummer,
+      'Verschiedene ausgefilterte Elternteile ergeben getrennte Familien');
+    CheckEquals('000000', string(Paar.Mutter),
+      'Nicht exportierter Elternteil wird nicht referenziert');
+    CheckEquals(string(Zahl6(Kind)) + '*' + string(Zahl6(Kind2)) + '*',
+      string(Paar.Kinder));
+    CheckEquals(string(Zahl6(Kind3)) + '*', string(AnderesPaar.Kinder));
+    CheckEquals('1 FAMC @F' + string(Paar.Nummer) + '@'#13#10,
+      Familienverweise(Kind), 'Kind verweist auf gefilterte Familie');
+    CheckEquals('1 FAMC @F' + string(AnderesPaar.Nummer) + '@'#13#10,
+      Familienverweise(Kind3), 'Anderes Kind verweist auf eigene Familie');
+    Check(DataModule2.tblPersonen.FindKey([Kind]));
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenMutter.AsInteger := Vater;
+    DataModule2.tblPersonen.Post;
+    DataModule2.ErstelleGedcomPaare(AdoptionsVerweise, nil);
+    Paar := ExportpaarFuerKind(Kind2);
+    CheckEquals(string(Zahl6(Kind2)) + '*', string(Paar.Kinder),
+      'Eine Person bildet kein Elternpaar mit sich selbst');
     DataModule2.tblPersonen.Filtered := False;
     Check(DataModule2.tblPersonen.FindKey([Kind]));
-
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenMutter.AsInteger := 0;
-    DataModule2.tblPersonen.Post;
-    DataModule2.ErgaenzeGedcomElternBeziehung;
-    CheckEquals(0, AnzahlVerbindungen(Vater, Mutter));
     DataModule2.tblPersonen.Edit;
     DataModule2.tblPersonenMutter.AsInteger := Mutter;
     DataModule2.tblPersonen.Post;
-    DataModule2.ErgaenzeGedcomElternBeziehung;
-    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
-    Check(FindeVerbindung(Vater, Mutter));
-    CheckEquals('andere Beziehung', DataModule2.tblEhen2Verbind.AsString);
-    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
-    DataModule2.ErgaenzeGedcomElternBeziehung;
-    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
-    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
-
-    EntferneVerbindung(Mutter, Vater);
-    DataModule2.ErgaenzeGedcomElternBeziehung;
-    CheckEquals(0, AnzahlVerbindungen(Mutter, Vater),
-      'Vorhandene Hinrichtung wird nicht nachtraeglich gespiegelt');
-    EntferneVerbindung(Vater, Mutter);
-    DataModule2.tblEhen2.Append;
-    DataModule2.tblEhen2Nummer.AsInteger := Vater;
-    DataModule2.tblEhen2Epnum.AsInteger := Andere;
-    DataModule2.tblEhen2.Post;
-    DataModule2.ErgaenzeGedcomElternBeziehung;
-    CheckEquals(1, AnzahlVerbindungen(Vater, Andere));
-    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
-    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
+    Check(DataModule2.tblPersonen.FindKey([Kind3]));
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenVater.AsInteger := Andere;
+    DataModule2.tblPersonenMutter.AsInteger := Mutter;
+    DataModule2.tblPersonen.Post;
+    DataModule2.tblPersonen.Filter :=
+      'Nummer = 930972 OR Nummer = 930974 OR Nummer = 930975 OR Nummer = 930976';
+    DataModule2.tblPersonen.Filtered := True;
+    DataModule2.ErstelleGedcomPaare(AdoptionsVerweise, nil);
+    Paar := ExportpaarFuerKind(Kind);
+    AnderesPaar := ExportpaarFuerKind(Kind3);
+    Check(Paar.Nummer <> AnderesPaar.Nummer,
+      'Verschiedene ausgefilterte Vaeter ergeben getrennte Familien');
+    CheckEquals('000000', string(Paar.Vater));
+    CheckEquals(string(Zahl6(Kind)) + '*' + string(Zahl6(Kind2)) + '*',
+      string(Paar.Kinder));
+    CheckEquals('1 FAMC @F' + string(AnderesPaar.Nummer) + '@'#13#10,
+      Familienverweise(Kind3));
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.Filter := 'Nummer = 930976';
+    DataModule2.tblPersonen.Filtered := True;
+    DataModule2.ErstelleGedcomPaare(AdoptionsVerweise, nil);
+    CheckEquals('', Familienverweise(Kind3),
+      'Zwei ausgefilterte Eltern erzeugen keine abgeleitete Familie');
   finally
     Fortschritt.Free;
     if DataModule2.tblEhen2.State in [dsEdit, dsInsert] then
@@ -2343,6 +2520,14 @@ begin
     DataModule2.tblPersonen.Filtered := False;
     DataModule2.tblPersonen.IndexName := '';
     if KindAngelegt and DataModule2.tblPersonen.FindKey([Kind]) then
+      DataModule2.tblPersonen.Delete;
+    if Kind2Angelegt and DataModule2.tblPersonen.FindKey([Kind2]) then
+      DataModule2.tblPersonen.Delete;
+    if Kind3Angelegt and DataModule2.tblPersonen.FindKey([Kind3]) then
+      DataModule2.tblPersonen.Delete;
+    if VaterAngelegt and DataModule2.tblPersonen.FindKey([Vater]) then
+      DataModule2.tblPersonen.Delete;
+    if MutterAngelegt and DataModule2.tblPersonen.FindKey([Mutter]) then
       DataModule2.tblPersonen.Delete;
     DataModule2.tblPersonen.IndexName := PersonenIndex;
     DataModule2.tblPersonen.Filter := PersonenFilter;
@@ -3044,6 +3229,306 @@ begin
   end;
 end;
 
+procedure TGoldenTests.TestDetailsEheGebundenesDataset;
+const
+  Person = 930985;
+  Partner = 930986;
+var
+  Personen, Ehen: TTable;
+  Probe: TEheSpiegelTest;
+  PersonAngelegt, PartnerAngelegt, PaarFreigegeben, Fehler: Boolean;
+  GlobaleNummer, Alt110, Alt111, Alt18: Integer;
+  GlobalerStatus: TDataSetState;
+  AltQuelle: TDataSet;
+  AltVerbindung, AltOrt1, AltOrt2, AltOrt3: string;
+
+  function FindeEhe(AVon, ANach: Integer): Boolean;
+  begin
+    Result := False;
+    Ehen.IndexName := 'num';
+    if not Ehen.FindKey([AVon]) then Exit;
+    while not Ehen.Eof and (Ehen.FieldByName('Nummer').AsInteger = AVon) do
+    begin
+      if Ehen.FieldByName('Epnum').AsInteger = ANach then
+      begin
+        Result := True;
+        Exit;
+      end;
+      Ehen.Next;
+    end;
+  end;
+
+begin
+  Personen := TTable.Create(nil);
+  Ehen := TTable.Create(nil);
+  Probe := TEheSpiegelTest.Create;
+  PersonAngelegt := False;
+  PartnerAngelegt := False;
+  PaarFreigegeben := False;
+  GlobaleNummer := DataModule2.tblPersonenNummer.AsInteger;
+  GlobalerStatus := DataModule2.tblPersonen.State;
+  AltQuelle := Form1.DetailsFrame.dscDetailsPerson.DataSet;
+  Alt110 := gIntWert110;
+  Alt111 := gIntWert111;
+  Alt18 := gIntWert18;
+  AltVerbindung := Form1.DetailsFrame.cmbWert5.Text;
+  AltOrt1 := Form1.DetailsFrame.cmbWert1.Text;
+  AltOrt2 := Form1.DetailsFrame.cmbWert2.Text;
+  AltOrt3 := Form1.DetailsFrame.cmbWert3.Text;
+  try
+    Personen.SessionName := DataModule2.tblPersonen.SessionName;
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    Personen.Open;
+    Ehen.SessionName := DataModule2.tblEhen.SessionName;
+    Ehen.DatabaseName := DataModule2.tblEhen.DatabaseName;
+    Ehen.TableName := DataModule2.tblEhen.TableName;
+    Ehen.Open;
+    Check(not Personen.FindKey([Person]));
+    Check(not Personen.FindKey([Partner]));
+    Check(not FindeEhe(Person, Partner));
+    Check(not FindeEhe(Partner, Person));
+    PaarFreigegeben := True;
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Person;
+    Personen.FieldByName('Name').AsString := 'Lokale Person';
+    Personen.Post;
+    PersonAngelegt := True;
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Partner;
+    Personen.FieldByName('Name').AsString := 'Lokaler Partner';
+    Personen.Post;
+    PartnerAngelegt := True;
+    Check(Personen.FindKey([Person]));
+    DataModule2.SpeichereDetailsEhe(Personen, Partner, Probe.Lesen);
+    Ehen.Refresh;
+    Check(FindeEhe(Person, Partner), 'Hinverbindung der gebundenen Person');
+    CheckEquals('Verlobung', Ehen.FieldByName('Verbind').AsString);
+    CheckEquals('HO', Ehen.FieldByName('Hort').AsString);
+    Check(FindeEhe(Partner, Person), 'Rueckverbindung der gebundenen Person');
+    CheckEquals('Verlobung', Ehen.FieldByName('Verbind').AsString);
+    CheckEquals('HO', Ehen.FieldByName('Hort').AsString);
+    CheckEquals(GlobaleNummer, DataModule2.tblPersonenNummer.AsInteger);
+    Check(DataModule2.tblPersonen.State = GlobalerStatus);
+    Fehler := False;
+    try
+      DataModule2.SpeichereDetailsEhe(Personen, Partner, Probe.Lesen);
+    except
+      on E: Exception do Fehler := E.Message = DMEheMehrdeutig;
+    end;
+    Check(Fehler, 'Doppelte Verbindung wird abgelehnt');
+    CheckEquals(GlobaleNummer, DataModule2.tblPersonenNummer.AsInteger);
+
+    Ehen.Refresh;
+    Check(FindeEhe(Person, Partner));
+    Ehen.Delete;
+    Check(FindeEhe(Partner, Person));
+    Ehen.Delete;
+    Check(Personen.FindKey([Person]));
+    Check(not Form1.DetailsFrame.PersonenEntwurfAktiv);
+    Form1.DetailsFrame.BindePersonenDaten(Personen);
+    Form1.DetailsFrame.cmbWert5.Text := 'Verlobung';
+    Form1.DetailsFrame.cmbWert1.Text := '';
+    Form1.DetailsFrame.cmbWert2.Text := '';
+    Form1.DetailsFrame.cmbWert3.Text := '';
+    gIntWert110 := 1;
+    gIntWert111 := 0;
+    gIntWert18 := Partner;
+    Personen.BeforePost := Probe.StoppePost;
+    Fehler := False;
+    try
+      Form1.tabDetailsExit(nil);
+    except
+      on E: EEheSpiegelTestFehler do Fehler := True;
+    end;
+    Check(Fehler, 'Fehler beim Indexdatum wird gemeldet');
+    Personen.BeforePost := nil;
+    if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+    Ehen.Refresh;
+    Check(not FindeEhe(Person, Partner),
+      'Indexdatumsfehler verhindert die Hinverbindung');
+    Check(not FindeEhe(Partner, Person),
+      'Indexdatumsfehler verhindert die Rueckverbindung');
+    CheckEquals(1, gIntWert110, 'Eheanlage bleibt nach Fehler wiederholbar');
+    Form1.tabDetailsExit(nil);
+    Ehen.Refresh;
+    Check(FindeEhe(Person, Partner), 'Details-Exit erstellt Hinverbindung');
+    CheckEquals('Verlobung', Ehen.FieldByName('Verbind').AsString);
+    Check(FindeEhe(Partner, Person), 'Details-Exit erstellt Rueckverbindung');
+    CheckEquals('Verlobung', Ehen.FieldByName('Verbind').AsString);
+    CheckEquals(Partner, Personen.FieldByName('Nummer').AsInteger);
+    CheckEquals(GlobaleNummer, DataModule2.tblPersonenNummer.AsInteger);
+    Check(DataModule2.tblPersonen.State = GlobalerStatus);
+  finally
+    Personen.BeforePost := nil;
+    Form1.DetailsFrame.BindePersonenDaten(AltQuelle);
+    Form1.DetailsFrame.cmbWert5.Text := AltVerbindung;
+    Form1.DetailsFrame.cmbWert1.Text := AltOrt1;
+    Form1.DetailsFrame.cmbWert2.Text := AltOrt2;
+    Form1.DetailsFrame.cmbWert3.Text := AltOrt3;
+    gIntWert110 := Alt110;
+    gIntWert111 := Alt111;
+    gIntWert18 := Alt18;
+    if Ehen.Active and PaarFreigegeben then
+    begin
+      Ehen.Refresh;
+      while FindeEhe(Person, Partner) do Ehen.Delete;
+      while FindeEhe(Partner, Person) do Ehen.Delete;
+    end;
+    if Personen.Active then
+    begin
+      if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+      Personen.IndexName := '';
+      if PersonAngelegt and Personen.FindKey([Person]) then Personen.Delete;
+      if PartnerAngelegt and Personen.FindKey([Partner]) then Personen.Delete;
+    end;
+    Probe.Free;
+    Ehen.Free;
+    Personen.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestDetailsElternteilGebundenesDataset;
+const
+  Kind = 930981;
+  Elternteil = 930982;
+  Andere = 930983;
+  FehlendesKind = 930984;
+var
+  Personen: TTable;
+  Postfehler: TEheSpiegelTest;
+  AltIndex: string;
+  AltNummer: Integer;
+  KindAngelegt, ElternteilAngelegt, AndereAngelegt, Fehler: Boolean;
+begin
+  Personen := TTable.Create(nil);
+  Postfehler := TEheSpiegelTest.Create;
+  AltIndex := DataModule2.tblPersonen.IndexName;
+  AltNummer := DataModule2.tblPersonenNummer.AsInteger;
+  KindAngelegt := False;
+  ElternteilAngelegt := False;
+  AndereAngelegt := False;
+  try
+    Personen.SessionName := DataModule2.tblPersonen.SessionName;
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    Personen.Open;
+    Check(not Personen.FindKey([Kind]));
+    Check(not Personen.FindKey([Elternteil]));
+    Check(not Personen.FindKey([Andere]));
+    Check(not Personen.FindKey([FehlendesKind]));
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Kind;
+    Personen.FieldByName('Name').AsString := 'Testkind';
+    Personen.Post;
+    KindAngelegt := True;
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Elternteil;
+    Personen.FieldByName('Name').AsString := 'Testelternteil';
+    Personen.Post;
+    ElternteilAngelegt := True;
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Andere;
+    Personen.FieldByName('Name').AsString := 'Unbeteiligt';
+    Personen.Post;
+    AndereAngelegt := True;
+
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Andere]));
+    Check(Personen.FindKey([Elternteil]));
+    Personen.Edit;
+    Personen.FieldByName('Name').AsString := 'Gespeicherter Elternteil';
+    DataModule2.UebernehmeDetailsElternteil(Personen, Kind, Elternteil, fvVater);
+    CheckEquals(Kind, Personen.FieldByName('Nummer').AsInteger);
+    CheckEquals(Elternteil, Personen.FieldByName('Vater').AsInteger);
+    CheckEquals(Andere, DataModule2.tblPersonenNummer.AsInteger,
+      'Globale Person wird nicht positioniert');
+    Check(Personen.FindKey([Elternteil]));
+    CheckEquals('Gespeicherter Elternteil', Personen.FieldByName('Name').AsString,
+      'Offene Aenderung der gebundenen Person wird gespeichert');
+
+    Fehler := False;
+    try
+      DataModule2.UebernehmeDetailsElternteil(Personen, FehlendesKind,
+        Elternteil, fvVater);
+    except
+      on E: Exception do Fehler := E.Message = DMKindFehlt;
+    end;
+    Check(Fehler, 'Fehlendes Kind wird gemeldet');
+    Check(Personen.FindKey([Elternteil]));
+    CheckEquals(0, Personen.FieldByName('Vater').AsInteger,
+      'Fehlendes Kind darf keinen anderen Datensatz aendern');
+    CheckEquals(Andere, DataModule2.tblPersonenNummer.AsInteger);
+
+    Personen.Filter := 'Nummer = 930982';
+    Personen.Filtered := True;
+    Fehler := False;
+    try
+      DataModule2.UebernehmeDetailsElternteil(Personen, Kind, Elternteil, fvMutter);
+    except
+      on E: Exception do Fehler := E.Message = DMKindFehlt;
+    end;
+    Check(Fehler, 'Ausgefiltertes Kind wird nicht bearbeitet');
+    Personen.Filtered := False;
+    Personen.Filter := 'Nummer < 0';
+    Personen.Filtered := True;
+    Fehler := False;
+    try
+      DataModule2.UebernehmeDetailsElternteil(Personen, Kind, Elternteil, fvMutter);
+    except
+      on E: Exception do Fehler := E.Message = DMKindFehlt;
+    end;
+    Check(Fehler, 'Leere Datenquelle wird nicht bearbeitet');
+    Personen.Filtered := False;
+    Check(Personen.FindKey([Elternteil]));
+    Personen.Edit;
+    Personen.FieldByName('Name').AsString := 'Nicht gespeichert';
+    Personen.BeforePost := Postfehler.StoppePost;
+    Fehler := False;
+    try
+      DataModule2.UebernehmeDetailsElternteil(Personen, Kind, Elternteil, fvMutter);
+    except
+      on E: EEheSpiegelTestFehler do Fehler := True;
+    end;
+    Check(Fehler, 'Postfehler beim Verlassen der Person wird gemeldet');
+    Personen.BeforePost := nil;
+    if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+    Check(Personen.FindKey([Kind]));
+    CheckEquals(0, Personen.FieldByName('Mutter').AsInteger);
+    Personen.BeforePost := Postfehler.StoppePost;
+    Fehler := False;
+    try
+      DataModule2.UebernehmeDetailsElternteil(Personen, Kind, Elternteil, fvMutter);
+    except
+      on E: EEheSpiegelTestFehler do Fehler := True;
+    end;
+    Check(Fehler, 'Postfehler wird nicht verschluckt');
+    Personen.BeforePost := nil;
+    if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+    Check(Personen.FindKey([Kind]));
+    CheckEquals(0, Personen.FieldByName('Mutter').AsInteger);
+    CheckEquals(Andere, DataModule2.tblPersonenNummer.AsInteger);
+  finally
+    Personen.BeforePost := nil;
+    if Personen.Active then
+    begin
+      if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+      Personen.Filtered := False;
+      Personen.IndexName := '';
+      if KindAngelegt and Personen.FindKey([Kind]) then Personen.Delete;
+      if ElternteilAngelegt and Personen.FindKey([Elternteil]) then Personen.Delete;
+      if AndereAngelegt and Personen.FindKey([Andere]) then Personen.Delete;
+    end;
+    Personen.Free;
+    Postfehler.Free;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    if AltNummer > 0 then DataModule2.tblPersonen.FindKey([AltNummer]);
+    DataModule2.tblPersonen.IndexName := AltIndex;
+  end;
+end;
+
 procedure TGoldenTests.TestDetailsEheorteRegistrieren;
 const
   Bestand = 'ZPTest0091';
@@ -3112,6 +3597,38 @@ begin
   end;
 end;
 
+procedure TGoldenTests.TestNamenstageOriginalbestand;
+var
+  Original: TTable;
+  Nummer: Integer;
+  Daten: TNamenstag;
+begin
+  Original := TTable.Create(nil);
+  try
+    Original.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Original.TableName := 'chnt.db';
+    Original.ReadOnly := True;
+    Original.Open;
+    CheckEquals(168, Original.RecordCount);
+    CheckEquals(Original.RecordCount, DataModule2.BereiteNamenstageVor);
+    Original.First;
+    while not Original.Eof do
+    begin
+      Nummer := Original.FieldByName('Nr').AsInteger;
+      Daten := DataModule2.LeseNamenstag(Nummer);
+      CheckEquals(Original.FieldByName('FELD001').AsString, Daten.Name,
+        'Name ' + IntToStr(Nummer));
+      CheckEquals(Original.FieldByName('FELD002').AsString, Daten.Tag,
+        'Tag ' + IntToStr(Nummer));
+      CheckEquals(Original.FieldByName('FELD003').AsString, Daten.Monat,
+        'Monat ' + IntToStr(Nummer));
+      Original.Next;
+    end;
+  finally
+    Original.Free;
+  end;
+end;
+
 procedure TGoldenTests.TestNamenstageHTML;
 var
   Test: TNamenstageTest;
@@ -3149,9 +3666,9 @@ begin
     if DataModule2.BereiteNamenstageVor > 0 then
     begin
       Daten := DataModule2.LeseNamenstag(1);
-      CheckEquals(DataModule2.tblNamenstageFELD001.AsString, Daten.Name);
-      CheckEquals(DataModule2.tblNamenstageFELD002.AsString, Daten.Tag);
-      CheckEquals(DataModule2.tblNamenstageFELD003.AsString, Daten.Monat);
+      CheckEquals(DataModule2.cdsNamenstageName.AsString, Daten.Name);
+      CheckEquals(DataModule2.cdsNamenstageTag.AsString, Daten.Tag);
+      CheckEquals(DataModule2.cdsNamenstageMonat.AsString, Daten.Monat);
     end;
   finally
     if FileExists(Pfad) then SysUtils.DeleteFile(Pfad);
@@ -3543,6 +4060,13 @@ end;
 function TTestSpeicherDialog.Execute(ParentWnd: HWND): Boolean;
 begin
   Result := True;
+end;
+
+function TTestGrafikSpeicherDialog.Execute(ParentWnd: HWND): Boolean;
+begin
+  if FehlerAusloesen then raise Exception.Create('Testfehler Grafikdialog');
+  Result := TestPfad <> '';
+  if Result then FileName := TestPfad;
 end;
 
 constructor TFokoAutomation.Create(AOwner: TComponent);
@@ -4185,7 +4709,8 @@ var
   plausErgebnis: TPlausibilitaetsErgebnis;
   verwandtschaftsKette: TVerwandtschaftsKette;
   verwandtenErgebnis: TVerwandtenErgebnis;
-  altVorOeffnen, altWeitereOeffnen, altNummernOeffnen: TDataSetNotifyEvent;
+  altVorOeffnen, altWeitereOeffnen, altNummernOeffnen,
+    altEhePost: TDataSetNotifyEvent;
   ausgabeText: TextFile;
   exportText: TStringList;
   alterSpeicherDialog, testSpeicherDialog: TSaveDialog;
@@ -4205,7 +4730,7 @@ var
     hausGefiltert6, partner6Offen, partner7Offen, partnerEheOffen,
     partner6Gefiltert, partner7Gefiltert, loeschTestFreigegeben,
     partner5Offen, partner5Gefiltert, eltern2Offen, eltern6Offen,
-    adoptionOffen, person7Offen, adoptionAngelegt: Boolean;
+    adoptionOffen, person7Offen, adoptionAngelegt, eheFehler: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -4432,14 +4957,14 @@ begin
       DataModule2.tblPersonenTaufmonat.AsString := '05';
       DataModule2.tblPersonenTauftag.AsString := '06';
       DataModule2.tblPersonen.Post;
-      DataModule2.AktualisiereDetailsIndexdatum;
+      DataModule2.AktualisiereDetailsIndexdatum(DataModule2.tblPersonen);
       CheckEquals('1890', DataModule2.tblPersonenIndj.AsString);
       CheckEquals('03', DataModule2.tblPersonenIndm.AsString);
       CheckEquals('04', DataModule2.tblPersonenIndt.AsString);
       DataModule2.tblPersonen.Edit;
       DataModule2.tblPersonenGebjahr.Clear;
       DataModule2.tblPersonen.Post;
-      DataModule2.AktualisiereDetailsIndexdatum;
+      DataModule2.AktualisiereDetailsIndexdatum(DataModule2.tblPersonen);
       CheckEquals('1891', DataModule2.tblPersonenIndj.AsString);
       CheckEquals('05', DataModule2.tblPersonenIndm.AsString);
       CheckEquals('06', DataModule2.tblPersonenIndt.AsString);
@@ -4666,7 +5191,8 @@ begin
     end;
     DataModule2.tblEhen.First;
     Check(not DataModule2.tblEhen.Eof, 'Ehe fuer Speichertest');
-    Check(DataModule2.PositioniereEheFuerPartner(Basis + 6, familienblattQuellen),
+    Check(DataModule2.PositioniereEheFuerPartner(
+      DataModule2.tblEhen, Basis + 6, familienblattQuellen),
       'Familienblatt-Ehe gefunden');
     familienblattEhe := DataModule2.LeseFamilienblattEhe;
     CheckEquals('Ehes', familienblattEhe.Verbindung);
@@ -4787,27 +5313,46 @@ begin
     end;
     DataModule2.tblPersonen.IndexName := '';
     Check(not DataModule2.tblPersonen.FindKey([Basis + 99]));
+    Check(not DataModule2.tblPersonen.FindKey([Basis + 100]));
     try
       DataModule2.tblPersonen.Append;
       DataModule2.tblPersonenNummer.AsInteger := Basis + 99;
       DataModule2.tblPersonenName.AsString := 'Testname';
       DataModule2.tblPersonen.Post;
-      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz);
+      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz(DataModule2.tblPersonen));
       DataModule2.tblPersonen.Edit;
       DataModule2.tblPersonenName.Clear;
       DataModule2.tblPersonenVornamen.AsString := 'Vorname';
       DataModule2.tblPersonen.Post;
-      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz);
+      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz(DataModule2.tblPersonen));
       DataModule2.tblPersonen.Edit;
       DataModule2.tblPersonenName.AsString := ' ';
       DataModule2.tblPersonenVornamen.AsString := ' ';
       DataModule2.tblPersonen.Post;
-      Check(DataModule2.EntferneNamenlosenDetailsDatensatz);
-      Check(not DataModule2.tblPersonen.FindKey([Basis + 99]));
+      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz(DataModule2.tblPersonen),
+        'Gespeicherte namenlose Person bleibt erhalten');
+      Check(DataModule2.tblPersonen.FindKey([Basis + 99]));
+      DataModule2.tblPersonen.Edit;
+      Check(DataModule2.SpeicherePersonensatz(vorher));
+      CheckEquals(0, vorher);
+      Check(DataModule2.tblPersonen.FindKey([Basis + 99]),
+        'Auch der Navigator loescht keine gespeicherte namenlose Person');
+      DataModule2.tblPersonen.Append;
+      DataModule2.tblPersonenNummer.AsInteger := Basis + 100;
+      Check(DataModule2.EntferneNamenlosenDetailsDatensatz(DataModule2.tblPersonen),
+        'Leere Neuanlage wird verworfen');
+      Check(not DataModule2.tblPersonen.FindKey([Basis + 100]));
+      DataModule2.tblPersonen.Append;
+      DataModule2.tblPersonenNummer.AsInteger := Basis + 100;
+      Check(DataModule2.SpeicherePersonensatz(vorher));
+      Check(not DataModule2.tblPersonen.FindKey([Basis + 100]),
+        'Auch der Navigator verwirft eine leere Neuanlage');
     finally
       if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
         DataModule2.tblPersonen.Cancel;
       if DataModule2.tblPersonen.FindKey([Basis + 99]) then
+        DataModule2.tblPersonen.Delete;
+      if DataModule2.tblPersonen.FindKey([Basis + 100]) then
         DataModule2.tblPersonen.Delete;
       DataModule2.tblPersonen.FindKey([Basis + 1]);
     end;
@@ -4846,24 +5391,24 @@ begin
       DataModule2.tblPersonen2.Open;
       DataModule2.tblPersonen6.Open;
       Form1.DetailsFrame.lblKindvon.Caption := 'Vater von';
-      DataModule2.UebernehmeDetailsElternteil(Basis + 7, Basis + 1,
-        Form1.DetailsFrame.LeseElternrolle);
+      DataModule2.UebernehmeDetailsElternteil(DataModule2.tblPersonen,
+        Basis + 7, Basis + 1, Form1.DetailsFrame.LeseElternrolle);
       CheckEquals(Basis + 1, DataModule2.tblPersonenVater.AsInteger);
       CheckEquals(Basis + 3, DataModule2.tblPersonenMutter.AsInteger);
       Form1.DetailsFrame.lblKindvon.Caption := 'Mutter von';
-      DataModule2.UebernehmeDetailsElternteil(Basis + 7, Basis + 5,
-        Form1.DetailsFrame.LeseElternrolle);
+      DataModule2.UebernehmeDetailsElternteil(DataModule2.tblPersonen,
+        Basis + 7, Basis + 5, Form1.DetailsFrame.LeseElternrolle);
       CheckEquals(Basis + 1, DataModule2.tblPersonenVater.AsInteger);
       CheckEquals(Basis + 5, DataModule2.tblPersonenMutter.AsInteger);
       Form1.DetailsFrame.lblKindvon.Caption := 'unbekannt';
-      DataModule2.UebernehmeDetailsElternteil(Basis + 7, Basis + 6,
-        Form1.DetailsFrame.LeseElternrolle);
+      DataModule2.UebernehmeDetailsElternteil(DataModule2.tblPersonen,
+        Basis + 7, Basis + 6, Form1.DetailsFrame.LeseElternrolle);
       CheckEquals(Basis + 1, DataModule2.tblPersonenVater.AsInteger);
       CheckEquals(Basis + 5, DataModule2.tblPersonenMutter.AsInteger);
-      DataModule2.PositioniereNachDetails(Basis + 1);
+      DataModule2.PositioniereNachDetails(DataModule2.tblPersonen, Basis + 1);
       CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger);
     finally
-      DataModule2.PositioniereNachDetails(Basis + 7);
+      DataModule2.PositioniereNachDetails(DataModule2.tblPersonen, Basis + 7);
       DataModule2.BeginnePersonenLadevorgang;
       try
         DataModule2.tblPersonen.Edit;
@@ -4877,7 +5422,7 @@ begin
       Form1.DetailsFrame.lblKindvon.Caption := altRollenText;
       if not eltern2Offen then DataModule2.tblPersonen2.Close;
       if not eltern6Offen then DataModule2.tblPersonen6.Close;
-      DataModule2.PositioniereNachDetails(Basis + 1);
+      DataModule2.PositioniereNachDetails(DataModule2.tblPersonen, Basis + 1);
     end;
     adoptionOffen := DataModule2.tblAdoptionen.Active;
     person7Offen := DataModule2.tblPersonen7.Active;
@@ -4974,7 +5519,7 @@ begin
     end;
     excelEhenOffen := DataModule2.tblEhen2.Active;
     altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
-    DataModule2.PositioniereNachDetails(Basis + 7);
+    DataModule2.PositioniereNachDetails(DataModule2.tblPersonen, Basis + 7);
     try
       Check(not FindeTestverbindung(Basis + 2, Basis + 5));
       Check(not FindeTestverbindung(Basis + 2, Basis + 3));
@@ -5085,7 +5630,7 @@ begin
       if FindeTestverbindung(Basis + 2, Basis + 7) then DataModule2.tblEhen4.Delete;
       DataModule2.tblEhen2.IndexName := altExcelEhenIndex;
       if not excelEhenOffen then DataModule2.tblEhen2.Close;
-      DataModule2.PositioniereNachDetails(Basis + 1);
+      DataModule2.PositioniereNachDetails(DataModule2.tblPersonen, Basis + 1);
     end;
     excelEhenOffen := DataModule2.tblEhen2.Active;
     altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
@@ -5128,13 +5673,43 @@ begin
         (DataModule2.tblEhenEpnum.AsInteger <> 0) do
         DataModule2.tblEhen.Next;
       Check(not DataModule2.tblEhen.Eof, 'Ungueltige Ehezeile vorhanden');
-      DataModule2.SpeichereDetailsEhe(0, eheSpiegel.Lesen);
+      DataModule2.SpeichereDetailsEhe(DataModule2.tblPersonen, 0, eheSpiegel.Lesen);
       CheckEquals(0, eheSpiegel.Aufrufe, 'Ohne Partner keine Eingabewerte lesen');
       Check(not FindeTestverbindung(Basis + 1, 0), 'Ungueltige Ehezeile entfernt');
       Check(not FindeTestverbindung(Basis + 1, Basis + 5));
       Check(not FindeTestverbindung(Basis + 5, Basis + 1));
-      DataModule2.SpeichereDetailsEhe(Basis + 5, eheSpiegel.Lesen);
-      CheckEquals(2, eheSpiegel.Aufrufe, 'Werte je Ehezeile lesen');
+      altEhePost := DataModule2.tblEhen.AfterPost;
+      try
+        DataModule2.tblEhen.AfterPost := eheSpiegel.StoppePost;
+        eheFehler := False;
+        try
+          DataModule2.SpeichereDetailsEhe(DataModule2.tblPersonen, Basis + 5,
+            eheSpiegel.Lesen);
+        except
+          on EEheSpiegelTestFehler do eheFehler := True;
+        end;
+        Check(eheFehler, 'Fehler nach dem ersten Post wird gemeldet');
+        Check(DataModule2.tblEhen.State = dsInsert,
+          'Details-Eingabe nach Rollback erhalten');
+        CheckEquals(Basis + 5, DataModule2.tblEhenEpnum.AsInteger);
+      finally
+        DataModule2.tblEhen.AfterPost := altEhePost;
+        if DataModule2.tblEhen.State in [dsEdit, dsInsert] then
+          DataModule2.tblEhen.Cancel;
+      end;
+      Check(not FindeTestverbindung(Basis + 1, Basis + 5),
+        'Hinverbindung nach Fehler zurueckgerollt');
+      Check(not FindeTestverbindung(Basis + 5, Basis + 1),
+        'Rueckverbindung nach Fehler nicht angelegt');
+      DataModule2.tblEhen.Append;
+      DataModule2.tblEhenNummer.AsInteger := Basis + 1;
+      DataModule2.tblEhenEpnum.AsInteger := 0;
+      DataModule2.tblEhen.Post;
+      DataModule2.SpeichereDetailsEhe(DataModule2.tblPersonen, Basis + 5,
+        eheSpiegel.Lesen);
+      CheckEquals(2, eheSpiegel.Aufrufe, 'Werte einmal pro Speicherversuch lesen');
+      Check(FindeTestverbindung(Basis + 1, 0),
+        'Unbeteiligte ungueltige Zeile wird bei Partneranlage nicht geloescht');
       for i := 1 to 2 do
       begin
         if i = 1 then
@@ -5160,56 +5735,24 @@ begin
         CheckEquals('SQ', DataModule2.tblEhen4Saqu.AsString);
         CheckEquals('TQ', DataModule2.tblEhen4Schqu.AsString);
       end;
+      eheFehler := False;
+      try
+        DataModule2.SpeichereDetailsEhe(DataModule2.tblPersonen, Basis + 5,
+          eheSpiegel.Lesen);
+      except
+        on E: Exception do eheFehler := True;
+      end;
+      Check(eheFehler, 'Doppelte Partneranlage wird abgelehnt');
+      Check(DataModule2.tblEhen.State = dsInsert, 'Eingabe bleibt erhalten');
+      DataModule2.tblEhen.Cancel;
+      Check(FindeTestverbindung(Basis + 1, Basis + 5));
+      Check(FindeTestverbindung(Basis + 5, Basis + 1));
     finally
       if DataModule2.tblEhen.State in [dsEdit, dsInsert] then DataModule2.tblEhen.Cancel;
       if FindeTestverbindung(Basis + 1, 0) then DataModule2.tblEhen4.Delete;
       if FindeTestverbindung(Basis + 1, Basis + 5) then DataModule2.tblEhen4.Delete;
       if FindeTestverbindung(Basis + 5, Basis + 1) then DataModule2.tblEhen4.Delete;
       DataModule2.tblEhen.Refresh;
-      eheSpiegel.Free;
-    end;
-    excelEhenOffen := DataModule2.tblEhen2.Active;
-    altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
-    altQuellenIndex := DataModule2.tblGedcomQuellenTitel.IndexName;
-    eheSpiegel := TEheSpiegelTest.Create;
-    try
-      Check(not FindeTestverbindung(Basis + 6, Basis + 1), 'Rueckehe ist neu');
-      DataModule2.tblEhen4.Append;
-      DataModule2.tblEhen4Nummer.AsInteger := Basis + 6;
-      DataModule2.tblEhen4Epnum.AsInteger := Basis + 1;
-      DataModule2.tblEhen4.Post;
-      DataModule2.tblEhen2.Open;
-      DataModule2.tblEhen2.Refresh;
-      DataModule2.SpiegeleEhe(Basis + 8, eheSpiegel.Lesen);
-      CheckEquals(0, eheSpiegel.Aufrufe, 'Ohne Rueckehe keine Werte lesen');
-      DataModule2.SpiegeleEhe(Basis + 6, eheSpiegel.Lesen);
-      CheckEquals(1, eheSpiegel.Aufrufe);
-      DataModule2.tblEhen4.Refresh;
-      Check(FindeTestverbindung(Basis + 6, Basis + 1), 'Rueckehe vorhanden');
-      CheckEquals('Verlobung', DataModule2.tblEhen4Verbind.AsString);
-      CheckEquals('1', DataModule2.tblEhen4Htag.AsString);
-      CheckEquals('2', DataModule2.tblEhen4Hmonat.AsString);
-      CheckEquals('1901', DataModule2.tblEhen4Hjahr.AsString);
-      CheckEquals('HTZ', DataModule2.tblEhen4Trauz.AsString);
-      CheckEquals('HQ', DataModule2.tblEhen4Hqu.AsString);
-      CheckEquals('HO', DataModule2.tblEhen4Hort.AsString);
-      CheckEquals('3', DataModule2.tblEhen4Satag.AsString);
-      CheckEquals('4', DataModule2.tblEhen4Samonat.AsString);
-      CheckEquals('1902', DataModule2.tblEhen4Sajahr.AsString);
-      CheckEquals('STZ', DataModule2.tblEhen4Satrauz.AsString);
-      CheckEquals('SQ', DataModule2.tblEhen4Saqu.AsString);
-      CheckEquals('SO', DataModule2.tblEhen4Saort.AsString);
-      CheckEquals('5', DataModule2.tblEhen4Schtag.AsString);
-      CheckEquals('6', DataModule2.tblEhen4Schmonat.AsString);
-      CheckEquals('1903', DataModule2.tblEhen4Schjahr.AsString);
-      CheckEquals('TO', DataModule2.tblEhen4Schort.AsString);
-      CheckEquals('TQ', DataModule2.tblEhen4Schqu.AsString);
-    finally
-      if DataModule2.tblEhen2.State in [dsEdit, dsInsert] then DataModule2.tblEhen2.Cancel;
-      if FindeTestverbindung(Basis + 6, Basis + 1) then DataModule2.tblEhen4.Delete;
-      DataModule2.tblEhen2.IndexName := altExcelEhenIndex;
-      DataModule2.tblGedcomQuellenTitel.IndexName := altQuellenIndex;
-      if not excelEhenOffen then DataModule2.tblEhen2.Close;
       eheSpiegel.Free;
     end;
     excelPersonenOffen := DataModule2.tblPersonen6.Active;
@@ -6230,10 +6773,10 @@ begin
     DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
     Check(not DataModule2.tblGedcomQuellenTitel.FindKey(['TestQuelle930000']));
     try
-      for quelle := qefPerson to qefScheidung do
+      for quelle := qefPerson to qefBestattung do
       begin
-        DataModule2.BeginneQuellenEingabe;
-        Check(DataModule2.BereiteQuellenEingabeVor(quelle, ' TestQuelle930000 '));
+        Check(DataModule2.BereitePersonenQuellenEingabeVor(
+          DataModule2.tblPersonen, quelle, ' TestQuelle930000 ', True));
         CheckEquals(' TestQuelle930000', quellenfelder[quelle].AsString);
       end;
       DataModule2.RegistriereQuellenEingabe(' TestQuelle930000 ');
@@ -6241,16 +6784,16 @@ begin
       Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert12);
       CheckEquals(' TestQuelle930000', DataModule2.tblPersonenQuelleg.AsString,
         'Quellenfeld im Formular schreibt das Geburtsquellenfeld');
-      DataModule2.BeginneQuellenEingabe;
-      CheckFalse(DataModule2.BereiteQuellenEingabeVor(qefKeines,
-        ' TestQuelle930000 '), 'Titel wird nicht doppelt registriert');
-      DataModule2.BeginneQuellenEingabe;
-      CheckFalse(DataModule2.BereiteQuellenEingabeVor(qefKeines, '   '),
+      CheckFalse(DataModule2.BereitePersonenQuellenEingabeVor(
+        DataModule2.tblPersonen, qefKeines, ' TestQuelle930000 ', True),
+        'Ungueltiges Quellenfeld wird nicht registriert');
+      CheckFalse(DataModule2.BereitePersonenQuellenEingabeVor(
+        DataModule2.tblPersonen, qefPerson, '   ', True),
         'Leerer Titel wird nicht registriert');
       for quelle := qefHeirat to qefScheidung do
       begin
-        DataModule2.BeginneEhequelle;
-        DataModule2.SpeichereEhequelle(quelle, 'Ehequelle');
+        DataModule2.BeginneEhequelle(DataModule2.tblEhen);
+        DataModule2.SpeichereEhequelle(DataModule2.tblEhen, quelle, 'Ehequelle');
         CheckEquals('Ehequelle', quellenfelder[quelle].AsString);
         Check(DataModule2.tblEhen.State = dsBrowse, 'Ehequelle ist gespeichert');
       end;
@@ -6289,7 +6832,7 @@ begin
     quellenfelder[qefGeburt].AsString := 'Quelle bleibt';
     DataModule2.tblPersonen.Post;
     vorher := -1;
-    DataModule2.SchliesseBearbeitungMitQuellenAb(vorher);
+    DataModule2.SchliesseBearbeitungMitQuellenAb(DataModule2.tblPersonen, vorher);
     CheckEquals(Basis + 1, vorher, 'Bearbeitete Person wird gemerkt');
     Check(DataModule2.tblPersonen.State = dsBrowse, 'Bearbeitung ist gespeichert');
     for quelle := qefPerson to qefBestattung do
@@ -6476,6 +7019,18 @@ var
     xRoot, xParent, yLinie, yParent, kind, i, zoom, bildAbstand,
       variante, elternIndex: Integer;
     linieGefunden: Boolean;
+    spiegelQuelle: TBDENachfahrenSpiegelQuelle;
+    spiegelPerson: TGrafikPersonStammdaten;
+    spiegelKinder: TGrafikKinder;
+    spiegelGenerationen, spiegelPersonen: Integer;
+    spiegelKindGefunden: Boolean;
+    anzeigePerson: TVerwandtschaftAnzeigePerson;
+    grafikDialog: TTestGrafikSpeicherDialog;
+    alterGrafikDialog: TSaveDialog;
+    grafikCanvas: TCanvas;
+    grafikTestPfad: string;
+    grafikDatei: TFileStream;
+    grafikSignatur: array[0..1] of Byte;
 
     procedure PruefeAbstaende(const AVariante: string);
     var
@@ -6529,6 +7084,48 @@ var
       Form12.SpinEdit2.Value := 1;
       Form12.SpinEdit1.Value := 2;
       Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      anzeigePerson := AktuelleVerwandtschaftsperson(DataModule2);
+      CheckEquals(personen[0], anzeigePerson.Nummer);
+      CheckEquals('AhnenTest0', string(anzeigePerson.Name));
+      Check(SucheVerwandtschaftsperson(DataModule2, personen[1], anzeigePerson));
+      CheckEquals('AhnenTest1', string(anzeigePerson.Name));
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      Form13.Vorf_erm1(3, 2);
+      CheckEquals(personen[0], PInteger(@gPersonenSpiegel[0][0])^,
+        'Historischer Vorfahrenspiegel beginnt bei der ausgewaehlten Person');
+      CheckEquals(personen[1], PInteger(@gPersonenSpiegel[1][0])^,
+        'Historischer Vorfahrenspiegel enthaelt den Vater');
+      CheckEquals(personen[2], PInteger(@gPersonenSpiegel[2][0])^,
+        'Historischer Vorfahrenspiegel enthaelt die Mutter');
+      CheckEquals(personen[0], DataModule2.tblPersonenNummer.AsInteger,
+        'Historischer Vorfahrenspiegel stellt die Person wieder her');
+      spiegelQuelle := TBDENachfahrenSpiegelQuelle.Create(DataModule2);
+      try
+        spiegelQuelle.Oeffne(personen[1]);
+        try
+          spiegelPerson := spiegelQuelle.LesePerson(personen[0]);
+          CheckEquals(personen[1], spiegelPerson.Vater);
+          CheckEquals(personen[2], spiegelPerson.Mutter);
+          spiegelKinder := spiegelQuelle.LeseKinder(personen[1], 'M');
+          spiegelKindGefunden := False;
+          for i := 0 to High(spiegelKinder) do
+            if (spiegelKinder[i].Nummer = personen[0]) and
+              (spiegelKinder[i].AndererElternteil = personen[2]) then
+              spiegelKindGefunden := True;
+          Check(spiegelKindGefunden, 'BDE-Quelle findet das gemeinsame Kind');
+        finally
+          spiegelQuelle.Schliesse(personen[1]);
+        end;
+        ErmittleNachfahrenspiegel(spiegelQuelle, gObjWert13, gStrTextWert13,
+          personen[1], 1, spiegelGenerationen, spiegelPersonen);
+        CheckEquals(1, spiegelGenerationen);
+        Check(spiegelPersonen > 0);
+        CheckEquals(personen[1], gObjWert13[1].Nummer);
+        CheckEquals(personen[1], DataModule2.tblPersonenNummer.AsInteger);
+      finally
+        spiegelQuelle.Free;
+      end;
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
       gObjTextWert13 := Form13.pntGrafik.Canvas;
       spitzAutomation.FTimer.Enabled := True;
       try
@@ -6553,7 +7150,47 @@ var
       CheckEquals(1, gChartRasterA[8][1], 'Oberste Generation in der ersten Zeile');
       Check(Pos('%PDF-', GrafikPDFUeberHandler(True)) > 0,
         'Vertikale Vorfahrengrafik als PDF');
+      Form13.memNotizen.Lines.Text := 'unveraendert';
       Form13.Vr2;
+      grafikTestPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+        'AHN_Grafik_JPEG_' + IntToStr(GetCurrentProcessId) + '.jpg';
+      Check(not FileExists(grafikTestPfad), 'JPEG-Testdatei darf noch nicht existieren');
+      grafikDialog := TTestGrafikSpeicherDialog.Create(nil);
+      alterGrafikDialog := Form13.dlgSpeichern;
+      grafikCanvas := gObjTextWert13;
+      try
+        Form13.dlgSpeichern := grafikDialog;
+        Form13.btnJPGClick(nil);
+        Check(gObjTextWert13 = grafikCanvas, 'JPEG-Abbruch stellt den Canvas wieder her');
+        grafikDialog.FehlerAusloesen := True;
+        try
+          Form13.btnJPGClick(nil);
+          Fail('Ein Fehler im JPEG-Dialog muss weitergereicht werden.');
+        except
+          on E: Exception do CheckEquals('Testfehler Grafikdialog', E.Message);
+        end;
+        Check(gObjTextWert13 = grafikCanvas, 'JPEG-Fehler stellt den Canvas wieder her');
+        grafikDialog.FehlerAusloesen := False;
+        grafikDialog.TestPfad := grafikTestPfad;
+        Form13.btnJPGClick(nil);
+        Check(gObjTextWert13 = grafikCanvas, 'JPEG-Export stellt den Canvas wieder her');
+        Check(FileExists(grafikTestPfad), 'JPEG-Datei wurde gespeichert');
+        grafikDatei := TFileStream.Create(grafikTestPfad, fmOpenRead or fmShareDenyWrite);
+        try
+          grafikDatei.ReadBuffer(grafikSignatur, SizeOf(grafikSignatur));
+          CheckEquals($FF, grafikSignatur[0]);
+          CheckEquals($D8, grafikSignatur[1]);
+        finally
+          grafikDatei.Free;
+        end;
+      finally
+        Form13.dlgSpeichern := alterGrafikDialog;
+        grafikDialog.Free;
+        if FileExists(grafikTestPfad) then DeleteFile(grafikTestPfad);
+      end;
+      Form13.Vr2;
+      CheckEquals('unveraendert', Form13.memNotizen.Lines[0],
+        'Vorfahrenaufbereitung verwendet keinen Memo-Puffer');
       CheckEquals(4, gChartRasterA[1][1], 'Zeichenaufbereitung behaelt den vertikalen Offset');
       CheckEquals(1, gChartRasterA[8][1], 'Oberste Generation bleibt oben');
       CheckEquals(gChartRasterA[4][0], gChartRasterA[2][0],
@@ -6662,7 +7299,10 @@ var
       CheckEquals(0, gChartRasterA[4][2], 'Horizontale Grafik ohne Grosseltern');
       Check(Pos('%PDF-', GrafikPDFUeberHandler(False)) > 0,
         'Horizontale Vorfahrengrafik als PDF');
+      Form13.memNotizen.Lines.Text := 'unveraendert';
       Form13.vr1;
+      CheckEquals('unveraendert', Form13.memNotizen.Lines[0],
+        'Vorfahrenaufbereitung verwendet keinen Memo-Puffer');
       CheckEquals(3, gChartRasterA[1][0], 'Proband steht links');
       CheckEquals(4, gChartRasterA[2][0], 'Eltern stehen rechts vom Probanden');
       CheckEquals(gChartRasterA[2][1], gChartRasterA[1][1],
@@ -7603,6 +8243,8 @@ var
   altSkala: Extended;
   altCanvas: TCanvas;
   arbeitsnamen, manifestVorherGrafik, manifestNachGrafik: TStringList;
+  grafikTexte: TStringList;
+  kinderKette: AnsiString;
   backupPfad, unterschied, pdfInhalt: string;
   tabellen: array of TTable;
   tabellenAktiv: array of Boolean;
@@ -7680,6 +8322,57 @@ begin
     DataModule2.tblEhen4Nummer.AsInteger := Basis + 4;
     DataModule2.tblEhen4Epnum.AsInteger := Basis + 8;
     DataModule2.tblEhen4.Post;
+    Check(SindBlutsverwandt(DataModule2, Basis + 4, Basis + 5),
+      'Halbgeschwister haben einen gemeinsamen Vorfahren');
+    Check(not SindBlutsverwandt(DataModule2, Basis + 4, Basis + 8),
+      'Personen ohne gemeinsamen Vorfahren');
+    kinderKette := '910004';
+    ErgaenzeDirekteGrafikkinder(DataModule2, Basis + 1, kinderKette);
+    CheckEquals(24, Length(kinderKette), 'Kinder werden nicht doppelt ergaenzt');
+    Check(Pos('910004', kinderKette) > 0);
+    Check(Pos('910005', kinderKette) > 0);
+    Check(Pos('910006', kinderKette) > 0);
+    Check(Pos('910010', kinderKette) > 0);
+    CheckEquals(Basis + 1, DataModule2.tblPersonen7Nummer.AsInteger,
+      'Personen-Cursor wird auf den Vater zurueckgesetzt');
+    CheckEquals('', DataModule2.tblPersonen7.IndexName);
+    kinderKette := '';
+    ErgaenzeDirekteGrafikkinder(DataModule2, Basis + 4, kinderKette);
+    CheckEquals(12, Length(kinderKette));
+    Check(Pos('910007', kinderKette) > 0);
+    Check(Pos('910009', kinderKette) > 0);
+    CheckEquals(Basis + 4, DataModule2.tblPersonen7Nummer.AsInteger,
+      'Personen-Cursor wird auf die Mutter zurueckgesetzt');
+    kinderKette := 'vorhanden';
+    ErgaenzeDirekteGrafikkinder(DataModule2, Basis + 6, kinderKette);
+    CheckEquals('vorhanden', string(kinderKette));
+    CheckEquals('', DataModule2.tblPersonen7.IndexName);
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 1]),
+      'Grafiktext: Ausgangsperson gefunden');
+    grafikTexte := TStringList.Create;
+    try
+      ErstelleGrafiktexte(DataModule2, Basis + 2, 'Nachgr1',
+        False, False, False, grafikTexte);
+      CheckEquals(5, grafikTexte.Count);
+      CheckEquals('GrafikTest1 ', grafikTexte[0]);
+      CheckEquals('--------', grafikTexte[1]);
+      CheckEquals('o -o  ', grafikTexte[2]);
+      ErstelleGrafiktexte(DataModule2, 0, 'Nachgr1',
+        False, False, False, grafikTexte);
+      CheckEquals(1, grafikTexte.Count);
+      Form13.memNotizen.Lines.Clear;
+      grafikTexte.Clear;
+      Form13.memNotizen.Lines.Add('Name' + #13#10 + 'Zusatz');
+      grafikTexte.Add('Name' + #13#10 + 'Zusatz');
+      Form13.memNotizen.Lines.Add('***' + #13#10 + 's.a. Gen. 1 Pos. 1');
+      grafikTexte.Text := grafikTexte.Text +
+        '***' + #13#10 + 's.a. Gen. 1 Pos. 1' + #13#10;
+      grafikTexte.Text := grafikTexte.Text;
+      CheckEquals(Form13.memNotizen.Lines.Text, grafikTexte.Text,
+        'Lokaler Textpuffer trennt Zeilen wie das bisherige Memo');
+    finally
+      grafikTexte.Free;
+    end;
     DataModule2.tblPersonen.Refresh;
     DataModule2.tblPersonen.IndexName := '';
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
@@ -7732,7 +8425,10 @@ begin
       begin
         if zoom = 0 then gGrafikSkala := 0.8 else gGrafikSkala := 1.3;
         gObjTextWert13 := Form13.pntGrafik.Canvas;
+        Form13.memNotizen.Lines.Text := 'unveraendert';
         if variante = 1 then Form13.nr1 else Form13.nr2;
+        CheckEquals('unveraendert', Form13.memNotizen.Lines[0],
+          'Nachfahrenaufbereitung verwendet keinen Memo-Puffer');
         if variante = 1 then querachse := 1 else querachse := 0;
         CheckEquals(gChartRasterA[personZeile[2]][querachse] + 1,
           gChartRasterA[personZeile[3]][querachse],

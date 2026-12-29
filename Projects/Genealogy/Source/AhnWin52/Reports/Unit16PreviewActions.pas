@@ -40,7 +40,7 @@ procedure DispatchUnit16ReportAction(Action: TNotifyEvent; Sender: TObject);
 implementation
 
 uses
-  SysUtils;
+  SysUtils, AHNImportExportUIStrings;
 
 function TryGetPreviousPageNumber(CurrentPage: Integer;
   out PageNumber: Integer): Boolean;
@@ -79,7 +79,7 @@ end;
 
 procedure ConfigureUnit16SaveDialog(SaveDialog: TSaveDialog);
 begin
-  SaveDialog.Filter := 'Text-Dateien ( *.txt)|*.txt';
+  SaveDialog.Filter := IETextDateifilter;
   SaveDialog.DefaultExt := 'txt';
 end;
 

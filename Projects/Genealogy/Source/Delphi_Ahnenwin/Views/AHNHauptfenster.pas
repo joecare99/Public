@@ -28,8 +28,10 @@ type
     ISucheAktionen, IAuswahlAktionen, IGeschwisterAktionen,
     IPersonenEntwurfAktionen)
   private
+    FStartFenstertitel: string;
     { B4.2: die laufende Fremdschlüssel-Nummer der Personenanzeige. }
     FAnzeigeNummer: Longint;
+    FVerbindungen: TPersonenVerbindungen;
     FElternModel: TElternModel;
     FKinderZustand: TKinderBeziehungszustand;
     FFamilienAuswahl: TFamilienAuswahlModel;
@@ -53,6 +55,24 @@ type
     FGalerieVerlassen: TBilderGalerieVerlassenListe;{ W3-Zielarchitektur Schritt 7 }
     FEheTitel: TEheTitelListe;                     { W3 Ehe-Tab }
     FEheZeilen: TEheZeilenListe;                   { W3 Ehe-Tab: Partner-Gitter }
+    FSammelListe: TStringList;
+    FPendingNamen: TStringList;
+    FPendingQuellen: TStringList;
+    FComboFuelleTimer: TTimer;
+    FComboJobs: array[0..9] of TComboBox;
+    FComboJobListen: array[0..9] of TStringList;
+    FComboJobIndex: array[0..9] of Integer;
+    FComboJobOffen: array[0..9] of Boolean;
+    FComboJobCount: Integer;
+    FComboJobNext: Integer;
+    procedure SammleWert(const AWert: string);
+    procedure AddComboJob(ACombo: TComboBox; AListe: TStringList);
+    procedure SchliesseComboJob(AJob: Integer);
+    procedure SchliesseAlleComboJobs;
+    procedure PlaneComboFuelle;
+    procedure ComboFuelleTimerTick(Sender: TObject);
+    procedure PumpeSplash;
+    function IstGespeicherteVerbindung(ANummer: Integer): Boolean;
     procedure AdoptionAbbrechen;
     procedure AdoptionsauswahlAbbrechen(Sender: TObject);
     procedure ListenNameHinzufuegen(const AWert: string);
@@ -301,6 +321,7 @@ type
     procedure AuswahlPersonOeffnen(Sender: TObject; ANummer: Integer);
     procedure AuswahlBuchstabe(Sender: TObject; AKey: Word);
     procedure AuswahlZurueck(Sender: TObject);
+    procedure ErgaenzeQuellenlisten(const ATitel: string);
     { Commit-Grenze fuer den fluechtigen Details-Personenentwurf. }
     { IPersonenEntwurfAktionen: explizite BDE-Grenze des Person-Entwurfs. }
     function PersonenBezugErmitteln: TPersonenBezug;
@@ -414,7 +435,7 @@ type
     anzeigen1: TMenuItem; //680
     Hilfe1: TMenuItem; //684
     N10: TMenuItem; //688
-    zuAHNENWIN1: TMenuItem; //68C
+    mnuProgrammInfo: TMenuItem; //68C
     Hausname1: TMenuItem; //690
     N11: TMenuItem; //694
     Namensliste1: TMenuItem; //698
@@ -428,6 +449,7 @@ type
     OpenPictureDialog1: TOpenPictureDialog; //6BC
     entfernen1: TMenuItem; //6C4
     Grafik1: TMenuItem; //6C8
+    GrafikFaecher: TMenuItem;
     Grafikneu1: TMenuItem; //6CC
     Familienblatt2: TMenuItem; //6D0
     Liste1: TMenuItem; //6D4
@@ -714,6 +736,7 @@ type
     procedure inyTafelerstellen1Click(Sender: TObject); //005FC5B0
     procedure Familienblatt2Click(Sender: TObject); //005FB580
     procedure Grafik1Click(Sender: TObject); //005FB294
+    procedure GrafikFaecherClick(Sender: TObject);
     procedure Grafikneu1Click(Sender: TObject); //005FB3CC
     procedure Liste1Click(Sender: TObject); //005FBEAC
     procedure FOKODateierstellen1Click(Sender: TObject); //005FC4F0
@@ -740,7 +763,7 @@ type
     procedure Hausname1Click(Sender: TObject); //005EF944
     procedure drucken2Click; //005D3ED0
     procedure FrzRevolutionskalender1Click(Sender: TObject); //005EF778
-    procedure zuAHNENWIN1Click(Sender: TObject); //005EF7F0
+    procedure mnuProgrammInfoClick(Sender: TObject); //005EF7F0
     procedure Partnersuche1Click(Sender: TObject); //005EED2C
     procedure tabBearbeitenEnter(Sender: TObject); //005EC208
     procedure Bildschirmdrucken1Click(Sender: TObject); //005EC6C4
@@ -756,7 +779,7 @@ implementation
 
 uses
   AHNGlobals, AHNPersonenNummern, AHNHelpers, AHNAnzeigeVM, AHNVorfahrenAusgabeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, AHNOrtskorrektur, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
-  AHNFamilienMenueVM,
+  AHNFamilienMenueVM, AHNDatenSchema, AHNDatenmodulUIStrings, AHNProgrammUIStrings, AHNZeichenHelfer, AHNProfil,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
@@ -777,6 +800,172 @@ uses
 { The birthday-age and weekday calculations live in AHNWinModel. The
   data module reads the relevant table fields; these legacy wrappers update
   the corresponding labels only. }
+
+procedure TForm1.SammleWert(const AWert: string);
+begin
+  if FSammelListe <> nil then
+    FSammelListe.Add(AWert);
+end;
+
+procedure TForm1.AddComboJob(ACombo: TComboBox; AListe: TStringList);
+begin
+  if (ACombo = nil) or (AListe = nil) or (FComboJobCount > High(FComboJobs)) then
+    Exit;
+  FComboJobs[FComboJobCount] := ACombo;
+  FComboJobListen[FComboJobCount] := AListe;
+  FComboJobIndex[FComboJobCount] := 0;
+  { Die Listen sind bereits sortiert. Ein sortiertes Combo wuerde jedes
+    Add einsortieren; unsortiert anhaengen ist deutlich schneller und die
+    sichtbare Reihenfolge bleibt sortiert. }
+  ACombo.Sorted := False;
+  ACombo.Items.Clear;
+  ACombo.Items.BeginUpdate;
+  FComboJobOffen[FComboJobCount] := True;
+  Inc(FComboJobCount);
+end;
+
+procedure TForm1.SchliesseComboJob(AJob: Integer);
+begin
+  if (AJob >= 0) and (AJob < FComboJobCount) and FComboJobOffen[AJob] then
+  begin
+    FComboJobOffen[AJob] := False;
+    FComboJobs[AJob].Items.EndUpdate;
+  end;
+end;
+
+procedure TForm1.SchliesseAlleComboJobs;
+var
+  K: Integer;
+begin
+  for K := 0 to FComboJobCount - 1 do
+    SchliesseComboJob(K);
+  FComboJobCount := 0;
+end;
+
+procedure TForm1.PlaneComboFuelle;
+begin
+  SchliesseAlleComboJobs;
+  FComboJobCount := 0;
+  FComboJobNext := 0;
+  { Zuerst die im Start-Tab sichtbare Namensliste, danach die Listen der
+    anderen Tabs. }
+  AddComboJob(BearbeitenFrame.cmbWert4, FPendingNamen);
+  AddComboJob(DetailsFrame.cmbWert10, FPendingNamen);
+  AddComboJob(DetailsFrame.cmbWert11, FPendingQuellen);
+  AddComboJob(DetailsFrame.cmbWert12, FPendingQuellen);
+  AddComboJob(DetailsFrame.cmbWert13, FPendingQuellen);
+  AddComboJob(DetailsFrame.cmbWert14, FPendingQuellen);
+  AddComboJob(DetailsFrame.cmbWert15, FPendingQuellen);
+  AddComboJob(EheFrame.cmbWert23, FPendingQuellen);
+  AddComboJob(EheFrame.cmbWert24, FPendingQuellen);
+  AddComboJob(EheFrame.cmbWert25, FPendingQuellen);
+  if FComboJobCount = 0 then
+    Exit;
+  if FComboFuelleTimer = nil then
+  begin
+    FComboFuelleTimer := TTimer.Create(Self);
+    FComboFuelleTimer.Interval := 10;
+    FComboFuelleTimer.OnTimer := ComboFuelleTimerTick;
+  end;
+  FComboFuelleTimer.Enabled := True;
+  AHNProfilLog(Format('PlaneComboFuelle gestartet (%d Jobs)', [FComboJobCount]));
+end;
+
+procedure TForm1.ComboFuelleTimerTick(Sender: TObject);
+var
+  StartTick: DWORD;
+  Job, K, N: Integer;
+  Combo: TComboBox;
+  Liste: TStringList;
+  Gefunden, AlleFertig: Boolean;
+begin
+  if (FComboFuelleTimer = nil) or (FComboJobCount = 0) then
+    Exit;
+  StartTick := GetTickCount;
+  try
+    { Job 0 (sichtbare Namensliste im Start-Tab) zuerst fuellen. }
+    if (FComboJobCount > 0) and
+       (FComboJobIndex[0] < FComboJobListen[0].Count) then
+    begin
+      Combo := FComboJobs[0];
+      Liste := FComboJobListen[0];
+      while (FComboJobIndex[0] < Liste.Count) and
+            (GetTickCount - StartTick < 10) do
+      begin
+        Combo.Items.Add(Liste[FComboJobIndex[0]]);
+        Inc(FComboJobIndex[0]);
+      end;
+      if FComboJobIndex[0] < Liste.Count then
+        Exit;
+      SchliesseComboJob(0);
+      AHNProfilLog('ComboFuelle: sichtbare Namensliste fertig');
+      FComboJobNext := 1;
+    end;
+
+    { Die uebrigen Combos reihum in kleinen Zeitscheiben fuellen. }
+    if FComboJobCount > 1 then
+      while GetTickCount - StartTick < 10 do
+      begin
+        Gefunden := False;
+        Job := 1;
+        for K := 0 to FComboJobCount - 2 do
+        begin
+          Job := 1 + ((FComboJobNext - 1 + K) mod (FComboJobCount - 1));
+          if FComboJobIndex[Job] < FComboJobListen[Job].Count then
+          begin
+            Gefunden := True;
+            Break;
+          end;
+        end;
+        if not Gefunden then
+          Break;
+        FComboJobNext := Job + 1;
+        if FComboJobNext >= FComboJobCount then
+          FComboJobNext := 1;
+        Combo := FComboJobs[Job];
+        Liste := FComboJobListen[Job];
+        N := 0;
+        while (FComboJobIndex[Job] < Liste.Count) and (N < 16) and
+              (GetTickCount - StartTick < 10) do
+        begin
+          Combo.Items.Add(Liste[FComboJobIndex[Job]]);
+          Inc(FComboJobIndex[Job]);
+          Inc(N);
+        end;
+        if FComboJobIndex[Job] >= Liste.Count then
+          SchliesseComboJob(Job);
+      end;
+
+    AlleFertig := True;
+    for K := 0 to FComboJobCount - 1 do
+      if FComboJobIndex[K] < FComboJobListen[K].Count then
+      begin
+        AlleFertig := False;
+        Break;
+      end;
+    if AlleFertig then
+    begin
+      FComboFuelleTimer.Enabled := False;
+      FComboJobCount := 0;
+      FreeAndNil(FPendingNamen);
+      FreeAndNil(FPendingQuellen);
+      AHNProfilLog('ComboFuelle fertig');
+    end;
+  except
+    { Ein Fehler beim Fuellen darf die Anwendung nicht anhalten. }
+    FComboFuelleTimer.Enabled := False;
+    SchliesseAlleComboJobs;
+  end;
+end;
+
+procedure TForm1.PumpeSplash;
+begin
+  if Form8 <> nil then
+  begin
+    Form8.Update;
+    Application.ProcessMessages;
+  end;
+end;
 
 procedure TForm1.ListenNameHinzufuegen(const AWert: string);
 begin
@@ -889,7 +1078,8 @@ end;
 
 procedure TForm1.tabBearbeitenExit(Sender: TObject);
 begin
-  DataModule2.SchliesseBearbeitungMitQuellenAb(gIntWert18);
+  DataModule2.SchliesseBearbeitungMitQuellenAb(
+    BearbeitenFrame.dscBearbeitenPerson.DataSet, gIntWert18);
   gModus := '';
 end;
 
@@ -1051,7 +1241,8 @@ begin
   Eingabe.KindAdoptiert := kbAdoptiert in
     KinderZustand.Beziehungen.Beziehungen(BearbeitenFrame.grdKinder.Row);
   Eingabe.VerbindungsSprungziel := BearbeitenFrame.VerbindungsSprungdaten.Nummer(
-    BearbeitenFrame.grdVerbindungen.Row, Nummer);
+    BearbeitenFrame.grdVerbindungen.Row, Nummer) and
+    IstGespeicherteVerbindung(Nummer);
   Anzeige := TFamilienMenueViewModel.BereiteVor(Eingabe);
   Zustand := Anzeige.Zustand;
 
@@ -1125,7 +1316,8 @@ var
   procedure Paar(AArt: TFamilienMenueArt; AZiel: Integer;
     const APraefix, AName: string);
   begin
-    Aktionen.Paar(Bezug, AZiel, AArt, APraefix, AName);
+    Aktionen.Paar(Bezug, AZiel, AArt, APraefix, AName,
+      (AArt <> fmPartner) or IstGespeicherteVerbindung(AZiel));
   end;
 
   procedure Elternteil(AIndex: Integer; AArt: TFamilienMenueArt;
@@ -2294,9 +2486,9 @@ var
 begin
   { The title of the window is asked for and written into the configuration
     file as well. }
-  gStrWert15 := Copy(Caption, 1, 32);
+  gStrWert15 := Copy(Caption, 1, MaxFenstertitelLaenge);
   s := InputBox('Fenstertitel', 'Neuer Fenstertitel: ', gStrWert15);
-  gStrWert15 := Copy(s, 1, 32);
+  gStrWert15 := Copy(s, 1, MaxFenstertitelLaenge);
   Caption := gStrWert15;
   Application.Title := gStrWert15;
 end;
@@ -2500,9 +2692,9 @@ begin
     DataModule2.SpeichereEheort(Feld, val, Unveraendert);
     Exit;
   end;
-  if gIntWert110 = 1 then
+  if (gIntWert110 = 1) and EheFrame.dscEhe.Enabled then
   begin
-    DataModule2.BeginneEhequelle;
+    DataModule2.BeginneEhequelle(EheFrame.dscEhe.DataSet);
     Quelle := qefKeines;
     val := '';
     if Sender = EheFrame.cmbWert23 then
@@ -2520,7 +2712,7 @@ begin
       Quelle := qefScheidung;
       val := EheFrame.cmbWert25.Text;
     end;
-    DataModule2.SpeichereEhequelle(Quelle, val);
+    DataModule2.SpeichereEhequelle(EheFrame.dscEhe.DataSet, Quelle, val);
   end;
 end;
 
@@ -2534,7 +2726,6 @@ begin
   //Titeltabelle (Table38) nachtragen.
   val := '';
   Quelle := qefKeines;
-  DataModule2.BeginneQuellenEingabe;
   if Sender = DetailsFrame.cmbWert11 then
   begin
     val := DetailsFrame.cmbWert11.Text;
@@ -2575,19 +2766,42 @@ begin
     val := EheFrame.cmbWert25.Text;
     Quelle := qefScheidung;
   end;
-  if DataModule2.BereiteQuellenEingabeVor(Quelle, val) then
+  if Quelle in [qefHeirat, qefStandesamt, qefScheidung] then
   begin
-    val := Trim(val);
-    DetailsFrame.cmbWert11.Items.Add(val);
-    DetailsFrame.cmbWert12.Items.Add(val);
-    DetailsFrame.cmbWert13.Items.Add(val);
-    DetailsFrame.cmbWert14.Items.Add(val);
-    DetailsFrame.cmbWert15.Items.Add(val);
-    EheFrame.cmbWert23.Items.Add(val);
-    EheFrame.cmbWert24.Items.Add(val);
-    EheFrame.cmbWert25.Items.Add(val);
-    DataModule2.RegistriereQuellenEingabe(val);
+    if not EheFrame.dscEhe.Enabled then Exit;
+    if not DataModule2.BereiteEheQuellenEingabeVor(
+      EheFrame.dscEhe.DataSet, Quelle, val) then Exit;
+  end
+  else
+  begin
+    if not Assigned(DetailsFrame.dbeVornamen.DataSource) then Exit;
+    if not DataModule2.BereitePersonenQuellenEingabeVor(
+      DetailsFrame.dbeVornamen.DataSource.DataSet, Quelle, val,
+      not DetailsFrame.PersonenEntwurfAktiv) then Exit;
   end;
+  val := Trim(val);
+  ErgaenzeQuellenlisten(val);
+  DataModule2.RegistriereQuellenEingabe(val);
+end;
+
+procedure TForm1.ErgaenzeQuellenlisten(const ATitel: string);
+var
+  Felder: array[0..7] of TComboBox;
+  I: Integer;
+  Titel: string;
+begin
+  Titel := Trim(ATitel);
+  if Titel = '' then Exit;
+  Felder[0] := DetailsFrame.cmbWert11;
+  Felder[1] := DetailsFrame.cmbWert12;
+  Felder[2] := DetailsFrame.cmbWert13;
+  Felder[3] := DetailsFrame.cmbWert14;
+  Felder[4] := DetailsFrame.cmbWert15;
+  Felder[5] := EheFrame.cmbWert23;
+  Felder[6] := EheFrame.cmbWert24;
+  Felder[7] := EheFrame.cmbWert25;
+  for I := Low(Felder) to High(Felder) do
+    if Felder[I].Items.IndexOf(Titel) < 0 then Felder[I].Items.Add(Titel);
 end;
 
 procedure TForm1.StringGrid5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -2647,6 +2861,11 @@ begin
     name := BearbeitenFrame.cmbWert4.Text;
   if Sender = DetailsFrame.cmbWert10 then
     name := DetailsFrame.cmbWert10.Text;
+  if (Sender = DetailsFrame.cmbWert10) and DetailsFrame.PersonenEntwurfAktiv then
+  begin
+    DetailsFrame.PersonenEntwurf.SetzePersonenname(name);
+    Exit;
+  end;
   if Trim(name) <> '' then
   begin
     if DataModule2.BereitePersonennameVor(name) then
@@ -3783,23 +4002,29 @@ var
 begin
   { The marriage that is marked in the list is shown in the fields of the
     page. }
-  if DataModule2.PositioniereEheFuerPartner(APartnerNummer, Quellen) then
+  if APartnerNummer <= 0 then Exit;
+  if EheFrame.dscEhe.Enabled then
+    DataModule2.SpeichereEheFallsNoetig(EheFrame.dscEhe.DataSet);
+  if DataModule2.PositioniereEheFuerPartner(
+    EheFrame.dscEhe.DataSet, APartnerNummer, Quellen) then
   begin
+    EheFrame.SetzeVerbindungBearbeitbar(True);
     EheFrame.cmbWert23.Text := Quellen.Kirche;
     EheFrame.cmbWert24.Text := Quellen.Standesamt;
     EheFrame.cmbWert25.Text := Quellen.Scheidung;
+    EheFrame.AktualisiereWochentage;
+  end
+  else
+  begin
+    EheFrame.SetzeVerbindungBearbeitbar(False);
     EheFrame.AktualisiereWochentage;
   end;
 end;
 
 procedure TForm1.tabEhenuaExit(Sender: TObject);
-var
-  n: Integer;
 begin
-  DataModule2.SpeichereEheFallsNoetig;
-  if DataModule2.EheSpiegelungMoeglich and Assigned(EheFrame.VM) and
-    EheFrame.VM.Sprungnummer(EheFrame.grdPartner.Row, n) then
-    DataModule2.SpiegeleEhe(n, EheFrame.LeseSpiegelwerte);
+  if EheFrame.dscEhe.Enabled then
+    DataModule2.SpeichereEheFallsNoetig(EheFrame.dscEhe.DataSet);
   gIntWert110 := 0;
 end;
 
@@ -3820,13 +4045,15 @@ begin
     das View setzt sein Label selbst. }
   MeldeEheTitel(DataModule2.tblPersonenName.AsString,
     DataModule2.tblPersonenVornamen.AsString);
-  DataModule2.tblEhen.First;
+  if (EheFrame.dscEhe.DataSet = DataModule2.tblEhen) and
+    DataModule2.tblEhen.Active then
+    EheFrame.dscEhe.DataSet.First;
   EheFrame.AktualisiereWochentage;
-  EheFrame.dbeHtag.SetFocus;
   EheFrame.cmbWert23.Text := '';
   EheFrame.cmbWert24.Text := '';
   EheFrame.cmbWert25.Text := '';
   StringGrid3Click(Sender);
+  if EheFrame.dbeHtag.CanFocus then EheFrame.dbeHtag.SetFocus;
   FrameGrafikBeimAktivieren(EheFrame);
 end;
 
@@ -3857,6 +4084,7 @@ begin
     any more: the marriages with him are removed. }
   if not BearbeitenFrame.VerbindungsSprungdaten.Nummer(
     BearbeitenFrame.grdVerbindungen.Row, partnerNummer) then Exit;
+  if not IstGespeicherteVerbindung(partnerNummer) then Exit;
   if MessageDlg('als (Ehe-)Partner entfernen ?' + #10 + #13 +
                 BearbeitenFrame.grdVerbindungen.Cells[2, BearbeitenFrame.grdVerbindungen.Row],
                 mtConfirmation, [mbYes, mbNo], 0) = mrYes then
@@ -4247,6 +4475,8 @@ procedure TForm1.InitialisiereTitelUndHilfe;
 var
   OsVersion: TOsVersionInfo;
 begin
+  mnuProgrammInfo.Caption := Format(ProgrammUeberMenue,
+    [MaskiereTastenkurzzeichen(ProgrammName)]);
   { The title and the help file depend on the Windows version: from Windows
     2000 on the program uses the compiled help file, before that the old
     help file. On a system that does not know GetVersionEx at all the
@@ -4256,16 +4486,16 @@ begin
     GetVersionEx(OsVersion);
     if OsVersion.dwMajorVersion >= 6 then
     begin
-      Application.Title := 'AHNENWIN 5.1';
+      Application.Title := ProgrammName;
       Application.HelpFile := gDatenPfad + 'AHNWIN50.chm';
     end
     else
     begin
-      Application.Title := 'AHNENWIN 5.1';
+      Application.Title := ProgrammName;
       Application.HelpFile := gDatenPfad + 'AHNWIN51.HLP';
     end;
   except
-    Application.Title := 'AHNENWIN 5.1';
+    Application.Title := ProgrammName;
     Application.HelpFile := gDatenPfad + ' ';
   end;
 end;
@@ -4356,7 +4586,7 @@ begin
     date when the file is there and falls back to 0 (the epoch) when it is
     not, so that the program starts without a database as well. The file
     handles are closed in every case - the original closes them too. }
-  gObjWert12 := DateidatumOderNull(ExtractFilePath(ParamStr(0)) + 'AHNWIN51.exe');
+  gObjWert12 := DateidatumOderNull(ParamStr(0));
   gObjWert1 := DateidatumOderNull(gDatenPfad + 'AWD.DB');
 end;
 
@@ -4388,35 +4618,87 @@ begin
               'Gesucht im Verzeichnis: ' + gDatenPfad + #13#10 + #13#10 +
               'Die Programmdatei muss im Verzeichnis der Daten liegen.' +
               #13#10 + 'Alternativ kann das Verzeichnis angegeben werden:' +
-              #13#10 + '  AHNWIN51.exe <Verzeichnis>' + #13#10 + #13#10 +
+              #13#10 + '  ' + ExtractFileName(ParamStr(0)) +
+              ' <Verzeichnis>' + #13#10 + #13#10 +
               E.Message),
-        'AHNENWIN 5.1', MB_OK or MB_ICONERROR);
+        PChar(ProgrammName), MB_OK or MB_ICONERROR);
       Halt(1);
     end;
   end;
+  PumpeSplash;
   DataModule2.InitialisierePersonentabelle(gIntWert16);
   DataModule2.OeffneWeitereStarttabellen;
+  PumpeSplash;
 end;
 
 procedure TForm1.FuelleAuswahllisten;
+var
+  T: DWORD;
+  Werte: TStringList;
+  I, J: Integer;
 begin
-  { The name list fills two of the combo boxes. }
+  T := GetTickCount;
+  if FComboFuelleTimer <> nil then
+    FComboFuelleTimer.Enabled := False;
+  SchliesseAlleComboJobs;
+  FreeAndNil(FPendingNamen);
+  FreeAndNil(FPendingQuellen);
+
+  { Die Listen werden hier nur gelesen und sortiert; das Fuellen der
+    Combo-Boxen uebernimmt ein Timer in kleinen Zeitscheiben nach dem
+    Start, damit der Splash-Screen und die Oberflaeche nicht blockieren. }
   DataModule2.OeffneStartNamensliste;
-  BearbeitenFrame.cmbWert4.Clear;
-  DetailsFrame.cmbWert10.Clear;
-  DataModule2.LeseStartNamensliste(ListenNameHinzufuegen);
+  Werte := TStringList.Create;
+  try
+    FSammelListe := Werte;
+    DataModule2.LeseStartNamensliste(SammleWert);
+    FSammelListe := nil;
+    AHNProfilMark(Format('  LeseStartNamensliste (%d Werte)', [Werte.Count]), T);
+    Werte.Sort;
+    J := 0;
+    for I := 0 to Werte.Count - 1 do
+      if (J = 0) or (Werte[I] <> Werte[J - 1]) then
+      begin
+        Werte[J] := Werte[I];
+        Inc(J);
+      end;
+    while Werte.Count > J do
+      Werte.Delete(Werte.Count - 1);
+    AHNProfilMark(Format('  SortiereNamensliste (%d Werte)', [Werte.Count]), T);
+    FPendingNamen := Werte;
+    Werte := nil;
+  finally
+    FSammelListe := nil;
+    Werte.Free;
+  end;
+  PumpeSplash;
 
   { Ortslisten entstehen bei Bedarf; Quellentitel bleiben separate Listen. }
   DataModule2.OeffneStartOrteUndQuellen;
-  DetailsFrame.cmbWert11.Items.Clear;
-  DetailsFrame.cmbWert12.Items.Clear;
-  DetailsFrame.cmbWert13.Items.Clear;
-  DetailsFrame.cmbWert14.Items.Clear;
-  DetailsFrame.cmbWert15.Items.Clear;
-  EheFrame.cmbWert23.Items.Clear;
-  EheFrame.cmbWert24.Items.Clear;
-  EheFrame.cmbWert25.Items.Clear;
-  DataModule2.LeseStartQuellenliste(ListenQuelleHinzufuegen);
+  Werte := TStringList.Create;
+  try
+    FSammelListe := Werte;
+    DataModule2.LeseStartQuellenliste(SammleWert);
+    FSammelListe := nil;
+    AHNProfilMark(Format('  LeseStartQuellenliste (%d Werte)', [Werte.Count]), T);
+    Werte.Sort;
+    J := 0;
+    for I := 0 to Werte.Count - 1 do
+      if (J = 0) or (Werte[I] <> Werte[J - 1]) then
+      begin
+        Werte[J] := Werte[I];
+        Inc(J);
+      end;
+    while Werte.Count > J do
+      Werte.Delete(Werte.Count - 1);
+    AHNProfilMark(Format('  SortiereQuellenliste (%d Werte)', [Werte.Count]), T);
+    FPendingQuellen := Werte;
+    Werte := nil;
+  finally
+    FSammelListe := nil;
+    Werte.Free;
+  end;
+  PumpeSplash;
 
   { The sources of the current person are shown in the combo boxes. }
   DataModule2.OeffneStartHofnamen;
@@ -4424,6 +4706,8 @@ begin
   DetailsFrame.cmbWert13.Text := DataModule2.tblPersonenQuelles.AsString;
   DetailsFrame.cmbWert14.Text := DataModule2.tblPersonenQuelleb.AsString;
   DetailsFrame.cmbWert15.Text := DataModule2.tblPersonenQuelle.AsString;
+  PlaneComboFuelle;
+  AHNProfilMark('  PlaneComboFuelle', T);
 end;
 
 procedure TForm1.FinalisiereOberflaeche;
@@ -4434,23 +4718,22 @@ begin
   { One entry of the menu is removed. }
   mnuDatei.Items[3].Items[5].Visible := False;
 
-  { The splash screen is closed. The original closes it without a check -
-    the program file always creates the splash screen before the main form.
-    The check keeps the program from running into an access violation when
-    the main form is created on its own (TCustomForm.Close reads the field
-    FFormState of the splash screen). }
+  { The splash screen is not closed here any more. The main form only
+    grants the release to close; the splash closes itself after its
+    animation has finished (or immediately when the release arrives after
+    the animation has already ended). The check keeps the program from
+    running into an access violation when the main form is created on its
+    own. }
   if Form8 <> nil then
-    Form8.Close;
+    Form8.FreigabeZumSchliessen;
 end;
 
 procedure TForm1.LadeEinstellungen;
 begin
-  { par.cfg uses the original 33-byte string[32] record, not the larger
-    reconstruction global string[50]. Empty/truncated files keep the DFM
-    caption as a safe fallback. }
-  gStrWert15 := LadeFenstertitel(gDatenPfad + 'par.cfg', Caption);
+  gStrWert15 := LadeFenstertitel(gDatenPfad, Caption);
   Caption := gStrWert15;
   Application.Title := gStrWert15;
+  FStartFenstertitel := Caption;
 end;
 
 procedure TForm1.SetzeBearbeitungsmodus;
@@ -4460,6 +4743,15 @@ end;
 
 destructor TForm1.Destroy;
 begin
+  if FComboFuelleTimer <> nil then
+  begin
+    FComboFuelleTimer.Enabled := False;
+    FComboFuelleTimer.OnTimer := nil;
+    FreeAndNil(FComboFuelleTimer);
+  end;
+  SchliesseAlleComboJobs;
+  FreeAndNil(FPendingNamen);
+  FreeAndNil(FPendingQuellen);
   if Assigned(FRegisterFensterProc) and (pagWert1 <> nil) then
     pagWert1.WindowProc := FRegisterFensterProc;
   { Die eigenen Komponenten zuerst freigeben: alle Frames bestellen ihre
@@ -4496,7 +4788,11 @@ begin
 end;
 
 procedure TForm1.FormCreate(Sender: TObject);
+var
+  ProfT: DWORD;
 begin
+  ProfT := GetTickCount;
+  AHNProfilLog('FormCreate start');
   FElternModel := TElternModel.Create;
   FKinderZustand := TKinderBeziehungszustand.Create;
   FFamilienAuswahl := TFamilienAuswahlModel.Create;
@@ -4507,11 +4803,17 @@ begin
   FRegisterFensterProc := pagWert1.WindowProc;
   pagWert1.WindowProc := RegisterFensterNachricht;
   InitialisiereDatenpfadUndBdeSitzung;   { BDE/Datenanbindung }
+  AHNProfilMark('InitialisiereDatenpfadUndBdeSitzung', ProfT);
+  Caption := ProgrammName;
   InitialisiereTitelUndHilfe;            { UI }
+  AHNProfilMark('InitialisiereTitelUndHilfe', ProfT);
   InitialisiereBildschirmUndBilderordner;{ UI }
+  AHNProfilMark('InitialisiereBildschirmUndBilderordner', ProfT);
   InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
+  AHNProfilMark('InitialisiereBdeAliasUndDatenmodul', ProfT);
+  PumpeSplash;
   FDatumsAnzeige := TDatumsAnzeigeViewModel.Create(
-    DataModule2.LesePersonenDatum, DataModule2.LeseEheDatum,
+    DataModule2.LesePersonenDatum, EheFrame.LeseEheDatum,
     DataModule2.SpeicherePersonenalter);
   FPersonenNummern := TPersonenNummernViewModel.Create(
     DataModule2.AktualisiereDetailsPersonennummer,
@@ -4519,7 +4821,9 @@ begin
   FOrtEingabe := TOrtEingabe.Create(DataModule2.tblPersonen,
     DataModule2.tblPersonenNummer, DataModule2.tblEhenEpnum,
     DataModule2.OrtsvorschlagSnapshot);
+  AHNProfilMark('ViewModel+OrtEingabe', ProfT);
   VerdrahtePersonenFrames;              { UI, lokale Personen-DataSources }
+  AHNProfilMark('VerdrahtePersonenFrames', ProfT);
   FGeschwisterTitel := TGeschwisterTitelListe.Create; { W3-Zielarchitektur Schritt 6 }
   FGeschwisterLeeren := TGeschwisterLeerenListe.Create;{ W3-Zielarchitektur Schritt 6 }
   FGeschwisterZeilen := TGeschwisterZeilenListe.Create;{ W3-Zielarchitektur Schritt 6 }
@@ -4530,18 +4834,34 @@ begin
   FGalerieVerlassen := TBilderGalerieVerlassenListe.Create;{ W3-Zielarchitektur Schritt 7 }
   FEheTitel := TEheTitelListe.Create;        { W3 Ehe-Tab }
   FEheZeilen := TEheZeilenListe.Create;      { W3 Ehe-Tab: Partner-Gitter }
+  AHNProfilMark('Listener-Listen', ProfT);
   VerdrahteEheFrame;                     { UI, Partner-Gitter des Ehe-Tabs }
+  AHNProfilMark('VerdrahteEheFrame', ProfT);
   VerdrahteTextFrame;                    { UI, BDE-Datenbindung des Text-Frames }
+  AHNProfilMark('VerdrahteTextFrame', ProfT);
   VerdrahteSucheFrame;                   { UI, BDE-Datenbindung des Such-Frames }
+  AHNProfilMark('VerdrahteSucheFrame', ProfT);
   VerdrahteAuswahlFrame;                 { UI, Inline-Filter des Auswahl-Tabs }
+  AHNProfilMark('VerdrahteAuswahlFrame', ProfT);
   VerdrahteAdresseFrame;                 { UI, BDE-Datenbindung des Adress-Frames }
+  AHNProfilMark('VerdrahteAdresseFrame', ProfT);
   VerdrahteGeschwisterFrame;             { UI, BDE-Datenbindung des Geschwister-Frames }
+  AHNProfilMark('VerdrahteGeschwisterFrame', ProfT);
   VerdrahteGalerieFrame;                 { UI, Ereigniskette der Bildergalerie }
+  AHNProfilMark('VerdrahteGalerieFrame', ProfT);
   PruefeDrucker;                         { UI }
+  AHNProfilMark('PruefeDrucker', ProfT);
   InitialisiereGridsUndEditfelder;       { UI, BDE-Passwort an Originalstelle }
+  AHNProfilMark('InitialisiereGridsUndEditfelder', ProfT);
   LadeVersionsdaten;                     { Einstellungen/UI }
+  AHNProfilMark('LadeVersionsdaten', ProfT);
+  PumpeSplash;
   OeffneTabellen;                        { BDE/Datenanbindung }
+  AHNProfilMark('OeffneTabellen', ProfT);
+  PumpeSplash;
   FuelleAuswahllisten;                   { Daten -> UI }
+  AHNProfilMark('FuelleAuswahllisten', ProfT);
+  PumpeSplash;
   FOrtEingabe.RegistriereOrtsfeld(BearbeitenFrame.cmbWert6);
   FOrtEingabe.RegistriereOrtsfeld(BearbeitenFrame.cmbWert7);
   FOrtEingabe.RegistriereOrtsfeld(BearbeitenFrame.cmbWert8);
@@ -4557,11 +4877,18 @@ begin
   FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert1);
   FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert2);
   FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert3);
+  AHNProfilMark('RegistriereOrtsfeld', ProfT);
   DataModule2.SetzeOrtPauseAbfrage(Self, AuswahlPausiertOrtscan);
   DataModule2.StarteOrtsvorschlaege;
+  AHNProfilMark('StarteOrtsvorschlaege', ProfT);
+  PumpeSplash;
   FinalisiereOberflaeche;                { UI }
+  AHNProfilMark('FinalisiereOberflaeche', ProfT);
   LadeEinstellungen;                     { Einstellungen }
+  AHNProfilMark('LadeEinstellungen', ProfT);
   SetzeBearbeitungsmodus;                { Daten }
+  AHNProfilMark('SetzeBearbeitungsmodus', ProfT);
+  AHNProfilLog('FormCreate end');
 end;
 
 
@@ -4587,7 +4914,7 @@ begin
     Dateien.Free;
   end;
 
-  if MessageDlg('AHNENWIN 5.1 beenden ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+  if MessageDlg(ProgrammName + ' beenden ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
     DataModule2.StoppeOrtsvorschlaege;
     VerwirfAktivenPersonenEntwurf;
@@ -4601,15 +4928,27 @@ begin
     if FileExists(gDatenPfad + 'kn.txt') then
       SysUtils.DeleteFile(gDatenPfad + 'kn.txt');
 
-    { The title of the window is written in the fixed legacy format. }
-    gStrWert15 := Copy(Caption, 1, 32);
-    SpeichereFenstertitel(gDatenPfad + 'par.cfg', gStrWert15);
+    SpeichereFenstertitelBeiAenderung(gDatenPfad, FStartFenstertitel, Caption);
+    gStrWert15 := Copy(Caption, 1, MaxFenstertitelLaenge);
 
     Session.RemoveAllPasswords;
     Application.Terminate;
   end
   else
     action := caNone;
+end;
+
+function TForm1.IstGespeicherteVerbindung(ANummer: Integer): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to High(FVerbindungen) do
+    if (FVerbindungen[I].Nummer = ANummer) and FVerbindungen[I].Gespeichert then
+    begin
+      Result := True;
+      Exit;
+    end;
 end;
 
 procedure TForm1.ehenanz;
@@ -4623,6 +4962,7 @@ begin
   SetLength(zeilen, 0);
   MeldeEheZeilen(zeilen);
   DataModule2.LesePersonenVerbindungen(daten);
+  FVerbindungen := daten;
   zeilen := TAnzeigeViewModel.Verbindungszeilen(daten);
   BearbeitenFrame.ZeigeVerbindungen(zeilen,
     TAnzeigeViewModel.VerbindungenText(Length(daten)));
@@ -4630,7 +4970,11 @@ begin
 end;
 
 procedure TForm1.FormShow(Sender: TObject);
+var
+  ProfT: DWORD;
 begin
+  ProfT := GetTickCount;
+  AHNProfilLog('FormShow start');
   { The listing calls Table1Nummer.GetAsInteger and discards the result.
     The value was assigned to a local variable that the compiler removed
     because it was never used. }
@@ -4659,8 +5003,10 @@ begin
   DataModule2.tblOrte.First;
 
   BearbeitenFrame.pnlAdoptiveltern.Visible := False;
+  AHNProfilMark('FormShow: Tabellen', ProfT);
 
   anzeigen;
+  AHNProfilMark('FormShow: anzeigen', ProfT);
 
   { Beim ersten Anzeigen kann ein synchrones Repaint noch vor dem ersten
     Fenster-Paint liegen. Ein einmaliger UI-Timer zeichnet nach dem Show-Zyklus. }
@@ -4672,6 +5018,7 @@ begin
     FInitialBearbeitenRedrawTimer.OnTimer := InitialBearbeitenRedrawTimerTick;
   end;
   FInitialBearbeitenRedrawTimer.Enabled := True;
+  AHNProfilLog('FormShow end');
 end;
 
 procedure TForm1.InitialBearbeitenRedrawTimerTick(Sender: TObject);
@@ -4755,8 +5102,8 @@ begin
   { The data of the person is shown in the fields of the form. }
   DataModule2.LesePersonenAnzeigeKopf(Kopf);
   BearbeitenFrame.ZeigePersonenname(Kopf.Name);
-  DetailsFrame.ZeigePersonenquellen(Kopf.Quelle, Kopf.QuelleGeburt,
-    Kopf.QuelleTaufe, Kopf.QuelleSterben, Kopf.QuelleBeerdigung);
+  if not DetailsFrame.PersonenEntwurfAktiv then
+    DetailsFrame.AktualisierePersonenquellen;
 end;
 
 procedure TForm1.ZeigeFamilienbezuege;
@@ -4833,7 +5180,10 @@ begin
   BearbeitenFrame.edtWert3.Text := BearbeitenFrame.cmbWert4.Text;
 
   DataModule2.tblPersonen.Edit;
-  DataModule2.tblEhen.Edit;
+  if DataModule2.tblEhen.IsEmpty then
+    EheFrame.SetzeVerbindungBearbeitbar(False)
+  else
+    DataModule2.tblEhen.Edit;
 end;
 
 procedure TForm1.anzeigen;
@@ -5398,11 +5748,27 @@ end;
 
 function TForm1.PersonenEntwurfBestaetigen(
   AAuftrag: TNeuePersonAuftrag): Integer;
+var
+  Werte: TPersonenEntwurfDaten;
 begin
   TNeuePersonAuftrag.PruefeBestaetigung(AAuftrag);
+  Werte := AAuftrag.PersonenDaten;
   Result := DataModule2.BestaetigePersonenEntwurf(
-    AAuftrag.AktuellePersonNummer, AAuftrag.PersonenDaten,
+    AAuftrag.AktuellePersonNummer, Werte,
     AAuftrag.ErzeugeBeziehungsPlan, anzeigen);
+  if Trim(Werte.Name) <> '' then
+  begin
+    if BearbeitenFrame.cmbWert4.Items.IndexOf(Werte.Name) < 0 then
+      BearbeitenFrame.cmbWert4.Items.Add(Werte.Name);
+    if DetailsFrame.cmbWert10.Items.IndexOf(Werte.Name) < 0 then
+      DetailsFrame.cmbWert10.Items.Add(Werte.Name);
+    schen1.Enabled := True;
+  end;
+  ErgaenzeQuellenlisten(Werte.Quelle);
+  ErgaenzeQuellenlisten(Werte.Quelleg);
+  ErgaenzeQuellenlisten(Werte.Quellet);
+  ErgaenzeQuellenlisten(Werte.Quelles);
+  ErgaenzeQuellenlisten(Werte.Quelleb);
 end;
 
 function TForm1.PersonenBezugErmitteln: TPersonenBezug;
@@ -6296,6 +6662,46 @@ begin
   anzeigen;
 end;
 
+procedure TForm1.GrafikFaecherClick(Sender: TObject);
+var
+  AlteGenerationen, AltesAbbruchFlag: Integer;
+  AlterModus: AnsiString;
+  AltesFormular: TForm;
+  Gestartet: Boolean;
+begin
+  speich1;
+  pagWert1.ActivePage := tabBearbeiten;
+  aus1.Click;
+  if DataModule2.tblPersonen.IsEmpty then
+  begin
+    ShowMessage('Keine Daten verf' + #252 + 'gbar.');
+    Exit;
+  end;
+  AlterModus := gModus;
+  AltesFormular := gAktivesFormular;
+  AltesAbbruchFlag := gIntWert121;
+  gModus := 'VorgrFaecher';
+  gAktivesFormular := Form13;
+  gIntWert121 := 0;
+  Form12.Caption := 'Vorfahren-F' + #228 + 'cherdiagramm';
+  AlteGenerationen := Form12.SpinEdit1.Value;
+  Gestartet := False;
+  try
+    Form12.SpinEdit1.Value := 6;
+    Gestartet := Form12.ShowModal = mrOk;
+  finally
+    Form12.SpinEdit1.Value := AlteGenerationen;
+    if not Gestartet then
+    begin
+      gModus := AlterModus;
+      gAktivesFormular := AltesFormular;
+      gIntWert121 := AltesAbbruchFlag;
+      if Form13.Visible then Form13.pntGrafik.Invalidate;
+    end;
+  end;
+  anzeigen;
+end;
+
 procedure TForm1.Grafikneu1Click(Sender: TObject);
 var
   personNummer: Integer;
@@ -6707,24 +7113,22 @@ begin
 end;
 
 procedure TForm1.tabDetailsEnter(Sender: TObject);
-
+var
+  Personen: TDataSet;
 begin
-  { The fields of the marriage are filled with the data of the person. }
-  if Sender = tabDetails then
-    DetailsFrame.cmbWert10.Text := BearbeitenFrame.cmbWert4.Text;
-
-  DetailsFrame.cmbWert11.Text := DataModule2.tblPersonenQuelle.AsString;
-  DetailsFrame.cmbWert12.Text := DataModule2.tblPersonenQuelleg.AsString;
-  DetailsFrame.cmbWert13.Text := DataModule2.tblPersonenQuellet.AsString;
-  DetailsFrame.cmbWert14.Text := DataModule2.tblPersonenQuelles.AsString;
-  DetailsFrame.cmbWert15.Text := DataModule2.tblPersonenQuelleb.AsString;
-  DetailsFrame.cmbWert10.Text := DataModule2.tblPersonenName.AsString;
-
-  { The fields of the marriage are only shown when there is more than one
-    person in the database. }
-  if (DataModule2.tblPersonen.RecordCount > 1) and
-     (DataModule2.tblPersonenNummer.AsInteger > 0) then
-    elem('aus');
+  DetailsFrame.AktualisierePersonenquellen;
+  Personen := DetailsFrame.dscDetailsPerson.DataSet;
+  if DetailsFrame.PersonenEntwurfAktiv then
+    Personen := DetailsFrame.PersonenEntwurf.Dataset;
+  DetailsFrame.cmbWert10.Text := '';
+  if Assigned(Personen) and Personen.Active and
+    ((Personen.State = dsInsert) or not Personen.IsEmpty) then
+  begin
+    DetailsFrame.cmbWert10.Text := Personen.FieldByName(DSFeldName).AsString;
+    if (Personen.RecordCount > 1) and
+       (Personen.FieldByName(DSFeldNummer).AsInteger > 0) then
+      elem('aus');
+  end;
 
   FrameGrafikBeimAktivieren(DetailsFrame);
 end;
@@ -6788,27 +7192,36 @@ end;
 procedure TForm1.tabDetailsExit(Sender: TObject);
 var
   personNr: Integer;
+  Personen: TDataSet;
 begin
   { Der explizite Entwurf gehoert dem Frame; Tabwechsel darf ihn weder
     implizit committen noch als unbenannten Live-Datensatz speichern. }
   if DetailsFrame.PersonenEntwurfAktiv then
     Exit;
 
-  if DataModule2.EntferneNamenlosenDetailsDatensatz then
+  Personen := DetailsFrame.dscDetailsPerson.DataSet;
+  if (Personen = nil) or not Personen.Active then
+  begin
+    if (gIntWert110 = 1) or (gIntWert111 = 1) then
+      raise Exception.Create(DMAusgewaehltePersonFehlt);
+    Exit;
+  end;
+  if DataModule2.EntferneNamenlosenDetailsDatensatz(Personen) then
   begin
     gIntWert110 := 0;
     gIntWert111 := 0;
-    speich1;
+    if Personen = DataModule2.tblPersonen then speich1;
     Exit;
   end;
 
   if gIntWert110 = 1 then
   begin
+    DataModule2.PruefeDetailsEhePersonenquelle(Personen);
+    DataModule2.AktualisiereDetailsIndexdatum(Personen);
     DataModule2.RegistriereDetailsEheorte(DetailsFrame.cmbWert1.Text,
       DetailsFrame.cmbWert2.Text, DetailsFrame.cmbWert3.Text);
 
-    DataModule2.SpeichereDetailsEhe(gIntWert18, LeseDetailsEhewerte);
-    DataModule2.AktualisiereDetailsIndexdatum;
+    DataModule2.SpeichereDetailsEhe(Personen, gIntWert18, LeseDetailsEhewerte);
   end;
 
   gIntWert110 := 0;
@@ -6817,15 +7230,15 @@ begin
   if gIntWert111 = 1 then
   begin
     personNr := DetailsFrame.dbtNummer.Field.AsInteger;
-    DataModule2.UebernehmeDetailsElternteil(gIntWert18, personNr,
+    DataModule2.UebernehmeDetailsElternteil(Personen, gIntWert18, personNr,
       DetailsFrame.LeseElternrolle);
     gIntWert111 := 0;
   end;
 
   { The person that was worked on is looked for again. }
-  DataModule2.PositioniereNachDetails(gIntWert18);
+  DataModule2.PositioniereNachDetails(Personen, gIntWert18);
   gIntWert18 := 0;
-  anzeigen;
+  if Personen = DataModule2.tblPersonen then anzeigen;
 end;
 
 procedure TForm1.anzeigen1Click(Sender: TObject);
@@ -6915,7 +7328,7 @@ begin
   end;
 end;
 
-procedure TForm1.zuAHNENWIN1Click(Sender: TObject);
+procedure TForm1.mnuProgrammInfoClick(Sender: TObject);
 begin
   { The output of the program (the form with the text) is shown. }
   pagWert1.ActivePage := tabBearbeiten;

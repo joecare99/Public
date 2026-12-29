@@ -10,7 +10,7 @@ unit AHNVerwandtschaftsgrafikVM;
 interface
 
 uses
-  SysUtils, Classes, Math, AHNViewModel, AHNGlobals, AHNHelpers;
+  Math, AHNViewModel;
 
 type
   TForm13ViewModel = class(TViewModelBase)
@@ -31,6 +31,8 @@ type
   end;
 
 implementation
+
+uses AHNVerwandtschaftsFormat;
 
 constructor TForm13ViewModel.Create(AJahr: Integer);
 begin
@@ -60,19 +62,13 @@ end;
 class function TForm13ViewModel.NameMitBekenntnis(const AName,
   ABekenntnis, AVorname: AnsiString): AnsiString;
 begin
-  Result := AName;
-  if Trim(ABekenntnis) <> '' then
-    Result := Result + ' ' + #1 + '(' + Trim(ABekenntnis) + ')' + #2;
-  if Trim(AVorname) <> '' then
-    Result := Result + ' ' + AVorname;
+  Result := GrafikNameMitBekenntnis(AName, ABekenntnis, AVorname);
 end;
 
 class function TForm13ViewModel.SichtbarerNameText(
   const AText: AnsiString): AnsiString;
 begin
-  Result := StringReplace(AText, #1, '', [rfReplaceAll]);
-  Result := StringReplace(Result, #2, '', [rfReplaceAll]);
-  Result := StringReplace(Result, #160, ' ', [rfReplaceAll]);
+  Result := GrafikSichtbarerName(AText);
 end;
 
 end.

@@ -1,18 +1,19 @@
 unit tst_AHW52_MarriagePairDataModuleAdapterTests;
 
 {$mode objfpc}{$H+}
+{$codepage utf8}
 
 interface
 
 uses
-  fpcunit, testregistry, GenealogyDataModule, GenealogyDataModuleAccess,
+  fpcunit, testregistry, AHNDatenmodul, GenealogyDataModuleAccess,
   DBParadoxConnection, SQLite3Conn, SQLDB;
 
 type
   TTestAHW52MarriagePairDataModuleAdapter = class(TTestCase)
   private
     FConnection: TSQLite3Connection;
-    FDataModule: TGenealogyDataModule;
+    FDataModule: TDataModule2;
     FDataModuleInterface: IGenealogyDataModule;
     FSetupQuery: TSQLQuery;
     FTransaction: TSQLTransaction;
@@ -43,13 +44,21 @@ type
     procedure TestListOperationsRejectBlankValues;
     procedure TestMergeRejectsSameValue;
     procedure TestRenameSameValuePassesArgumentValidation;
+    procedure TestMarriageEditMirrorsAndRejectsStaleData;
+    procedure TestMarriageEditRejectsAmbiguousPair;
+    procedure TestMarriageEditRollsBackWhenReverseUpdateFails;
+    procedure TestMarriageEditCreatesCanonicalMainRowFromLegacyMirror;
   end;
+
+procedure CreateSyntheticMarriageFamily(const DirectoryName: string;
+  const APersonNumber: string = '303'; const APartnerNumber: string = '404');
+procedure WriteSyntheticEmptyMarriageFamily(const DirectoryName: string);
 
 implementation
 
 uses
-  Classes, Cmp_SQLTable, DB, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
-  Forms, SysUtils, Variants;
+  Classes, cmp_SQLTable, DB, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
+  Forms, SysUtils, Variants, AHW52MarriageWriter, DBParadoxDMLExecutor;
 
 const
   MarriageFieldCount = 23;
@@ -72,6 +81,7 @@ begin
   RecordSize := 0;
   for I := 0 to MarriageFieldCount - 1 do
     Inc(RecordSize, MarriageFieldWidths[I]);
+  Result := nil;
   SetLength(Result, $800);
   FillChar(Result[0], Length(Result), 0);
   Result[0] := Byte(RecordSize);
@@ -94,10 +104,13 @@ begin
       Length(MarriageFieldNames[I]));
     Inc(FieldNamesOffset, Length(MarriageFieldNames[I]) + 1);
   end;
+  Inc(FieldNamesOffset, MarriageFieldCount * SizeOf(Word));
+  Move('intl850', Result[FieldNamesOffset], Length('intl850'));
 end;
 
 function EmptyMarriagePrimaryIndexTemplate: TBytes;
 begin
+  Result := nil;
   SetLength(Result, $800);
   FillChar(Result[0], Length(Result), 0);
   Result[0] := 10;
@@ -113,6 +126,7 @@ function SyntheticMarriageFields: TDBParadoxRecordFields;
 var
   I: Integer;
 begin
+  Result := nil;
   SetLength(Result, MarriageFieldCount);
   for I := 0 to MarriageFieldCount - 1 do
   begin
@@ -136,7 +150,8 @@ begin
   end;
 end;
 
-procedure CreateSyntheticMarriageFamily(const DirectoryName: string);
+procedure CreateSyntheticMarriageFamily(const DirectoryName: string;
+  const APersonNumber, APartnerNumber: string);
 var
   Fields: TDBParadoxRecordFields;
   Rows: TDBParadoxTableRows;
@@ -145,11 +160,13 @@ var
   I: Integer;
 begin
   Fields := SyntheticMarriageFields;
+  Values := nil;
   SetLength(Values, MarriageFieldCount);
   for I := 0 to MarriageFieldCount - 1 do
     Values[I] := '';
-  Values[1] := '303';
-  Values[2] := '404';
+  Values[1] := UTF8Decode(APersonNumber);
+  Values[2] := UTF8Decode(APartnerNumber);
+  Rows := nil;
   SetLength(Rows, 1);
   Rows[0] := Values;
   Built := BuildDBParadoxTableFiles(EmptyMarriageDatabaseTemplate,
@@ -160,6 +177,16 @@ begin
   WriteSyntheticMarriageFile(
     IncludeTrailingPathDelimiter(DirectoryName) + 'MRG.PX',
     Built.PrimaryIndexFile);
+end;
+
+procedure WriteSyntheticEmptyMarriageFamily(const DirectoryName: string);
+begin
+  WriteSyntheticMarriageFile(
+    IncludeTrailingPathDelimiter(DirectoryName) + 'MRG.DB',
+    EmptyMarriageDatabaseTemplate);
+  WriteSyntheticMarriageFile(
+    IncludeTrailingPathDelimiter(DirectoryName) + 'MRG.PX',
+    EmptyMarriagePrimaryIndexTemplate);
 end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.
@@ -346,7 +373,7 @@ begin
   FConnection := TSQLite3Connection.Create(nil);
   FTransaction := TSQLTransaction.Create(nil);
   FSetupQuery := TSQLQuery.Create(nil);
-  FDataModule := TGenealogyDataModule.Create(nil);
+  FDataModule := TDataModule2.Create(nil);
   try
     FConnection.DatabaseName := ':memory:';
     FConnection.OpenFlags := [sofReadWrite, sofCreate, sofMemory];
@@ -441,7 +468,7 @@ begin
   FDataModule.Table5.Database := nil;
   FDataModule.Free;
 
-  FDataModule := TGenealogyDataModule.Create(nil);
+  FDataModule := TDataModule2.Create(nil);
   FParadoxDirectory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
     'AHW52MarriagePair-' + IntToStr(GetTickCount64);
   if not ForceDirectories(FParadoxDirectory) then
@@ -533,6 +560,178 @@ begin
 end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestMarriageEditMirrorsAndRejectsStaleData;
+var
+  Details, Changed: TMarriageDetails;
+  RecordNumber, Count: Integer;
+  Rejected: Boolean;
+begin
+  try
+    PrepareSyntheticParadoxDataModule;
+    FParadoxConnection.StrictAlphaCodePageWrites := True;
+    FParadoxTransaction.StartTransaction;
+    FDataModule.Table5.Open;
+    RecordNumber := FDataModule.Table5.FieldByName('Numr').AsInteger;
+    FDataModule.Table5.Close;
+    FParadoxTransaction.Rollback;
+    Details := CreateTestDetails;
+    SaveMarriageDetails(FParadoxConnection, 'MRG.DB', RecordNumber, 303, 404,
+      Default(TMarriageDetails), Details);
+
+    Changed := Details;
+    Changed.Hjahr := '1911';
+    SaveMarriageDetails(FParadoxConnection, 'MRG.DB', RecordNumber, 303, 404,
+      Details, Changed);
+
+    Rejected := False;
+    try
+      SaveMarriageDetails(FParadoxConnection, 'MRG.DB', RecordNumber, 303, 404,
+        Details, Details);
+    except
+      on E: EMarriageConflict do Rejected := True;
+    end;
+    AssertTrue('A stale edit must be rejected.', Rejected);
+    Details := Changed;
+    Details.Hort := 'Euro €';
+    Rejected := False;
+    try
+      SaveMarriageDetails(FParadoxConnection, 'MRG.DB', RecordNumber, 303, 404,
+        Changed, Details);
+    except
+      on E: EDBParadoxDMLValidationError do Rejected := True;
+    end;
+    AssertTrue('Unrepresentable data must be rejected.', Rejected);
+    FParadoxTransaction.StartTransaction;
+    FDataModule.Table5.Open;
+    Count := 0;
+    while not FDataModule.Table5.EOF do
+    begin
+      AssertRecordDetails(FDataModule.Table5, Changed, Self);
+      Inc(Count);
+      FDataModule.Table5.Next;
+    end;
+    AssertEquals('Both reciprocal records must be present.', 2, Count);
+  finally
+    CloseSyntheticParadoxDataModule;
+  end;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestMarriageEditRejectsAmbiguousPair;
+var
+  Details: TMarriageDetails;
+  Rejected: Boolean;
+begin
+  try
+    PrepareSyntheticParadoxDataModule;
+    Details := CreateTestDetails;
+    FDataModule.WriteMarriagePair(303, 404, Details);
+    Rejected := False;
+    try
+      SaveMarriageDetails(FParadoxConnection, 'MRG.DB', 1, 303, 404,
+        Default(TMarriageDetails), Details);
+    except
+      on E: EMarriageConflict do Rejected := True;
+    end;
+    AssertTrue('Duplicate forward records must be rejected.', Rejected);
+  finally
+    CloseSyntheticParadoxDataModule;
+  end;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestMarriageEditCreatesCanonicalMainRowFromLegacyMirror;
+var
+  Details: TMarriageDetails;
+  RecordNumber: Integer;
+begin
+  Details := CreateTestDetails;
+  FSetupQuery.SQL.Text :=
+    'insert into marriages (Nummer, Epnum) values (404, 303)';
+  FSetupQuery.ExecSQL;
+  FTransaction.Commit;
+  FSetupQuery.SQL.Text :=
+    'select Numr from marriages where Nummer = 404 and Epnum = 303';
+  FSetupQuery.Open;
+  RecordNumber := FSetupQuery.Fields[0].AsInteger;
+  FSetupQuery.Close;
+  if FTransaction.Active then
+    FTransaction.Rollback;
+
+  SaveMarriageDetails(FConnection, 'marriages', RecordNumber, 404, 303,
+    Default(TMarriageDetails), Details);
+
+  FTransaction.StartTransaction;
+  FSetupQuery.SQL.Text := 'select count(*) as row_count from marriages';
+  FSetupQuery.Open;
+  AssertEquals('Exactly two reciprocal rows may exist.',
+    2, FSetupQuery.FieldByName('row_count').AsInteger);
+  FSetupQuery.Close;
+  FSetupQuery.SQL.Text :=
+    'select Nummer, Epnum from marriages order by Nummer';
+  FSetupQuery.Open;
+  AssertEquals('The canonical main row must have the lower owner number.',
+    303, FSetupQuery.FieldByName('Nummer').AsInteger);
+  AssertEquals(404, FSetupQuery.FieldByName('Epnum').AsInteger);
+  FSetupQuery.Next;
+  AssertEquals('The legacy mirror row must remain present.',
+    404, FSetupQuery.FieldByName('Nummer').AsInteger);
+  AssertEquals(303, FSetupQuery.FieldByName('Epnum').AsInteger);
+  FSetupQuery.Next;
+  AssertTrue('Only the canonical pair may exist.', FSetupQuery.EOF);
+  FSetupQuery.Close;
+
+  FSetupQuery.SQL.Text :=
+    'select * from marriages where Nummer = 303 and Epnum = 404';
+  FSetupQuery.Open;
+  AssertRecordDetails(FSetupQuery, Details, Self);
+  FSetupQuery.Close;
+  FSetupQuery.SQL.Text :=
+    'select * from marriages where Nummer = 404 and Epnum = 303';
+  FSetupQuery.Open;
+  AssertRecordDetails(FSetupQuery, Details, Self);
+  FSetupQuery.Close;
+  FTransaction.Rollback;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestMarriageEditRollsBackWhenReverseUpdateFails;
+var
+  Details, Changed: TMarriageDetails;
+  Number: Integer;
+  Rejected: Boolean;
+begin
+  Details := CreateTestDetails;
+  FDataModule.WriteMarriagePair(101, 202, Details);
+  FSetupQuery.SQL.Text := 'select Numr from marriages where Nummer = 101';
+  FSetupQuery.Open;
+  Number := FSetupQuery.Fields[0].AsInteger;
+  FSetupQuery.Close;
+  FSetupQuery.SQL.Text :=
+    'create trigger fail_reverse before update on marriages ' +
+    'when old.Nummer = 202 begin select raise(fail, ''reverse failure''); end';
+  FSetupQuery.ExecSQL;
+  FTransaction.Commit;
+  Changed := Details;
+  Changed.Hjahr := '1911';
+  Rejected := False;
+  try
+    SaveMarriageDetails(FConnection, 'marriages', Number, 101, 202,
+      Details, Changed);
+  except
+    on E: EDatabaseError do Rejected := True;
+  end;
+  AssertTrue('The second update must fail.', Rejected);
+  FSetupQuery.SQL.Text := 'select Hjahr from marriages order by Nummer';
+  FSetupQuery.Open;
+  AssertEquals('1900', FSetupQuery.Fields[0].AsString);
+  FSetupQuery.Next;
+  AssertEquals('1900', FSetupQuery.Fields[0].AsString);
+  FSetupQuery.Close;
+  FTransaction.Rollback;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
   TestRejectsReadOnlyTableWithoutEndingTransaction;
 var
   Rejected: Boolean;
@@ -543,7 +742,7 @@ begin
     FTransaction.StartTransaction;
   Rejected := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on E: EDataModuleWriteUnavailable do
       Rejected := True;
@@ -560,12 +759,12 @@ var
   Details: TMarriageDetails;
 begin
   Details := CreateTestDetails;
-  FDataModuleInterface.WriteMarriagePair(101, 202, Details);
+  FDataModule.WriteMarriagePair(101, 202, Details);
 
   AssertFalse('The operation leaves Table5 closed after committing.',
     FDataModule.Table5.Active);
   AssertEquals(2, CountPersistedRows);
-  DataSet := TGenealogyDataModule(FDataModule).Table5;
+  DataSet := TDataModule2(FDataModule).Table5;
   DataSet.Close;
   DataSet.Open;
   AssertTrue(DataSet.Locate('Nummer;Epnum', VarArrayOf([101, 202]), []));
@@ -583,6 +782,8 @@ var
   HasOriginal, HasForward, HasReverse: Boolean;
 begin
   try
+    SeenAutoNumbers[0] := 0;
+    FillChar(SeenAutoNumbers, SizeOf(SeenAutoNumbers), 0);
     PrepareSyntheticParadoxDataModule;
     Details := CreateTestDetails;
     FParadoxTransaction.StartTransaction;
@@ -591,7 +792,7 @@ begin
     AssertEquals(1, FDataModule.Table5.RecordCount);
     AssertEquals(303, FDataModule.Table5.FieldByName('Nummer').AsInteger);
 
-    FDataModuleInterface.WriteMarriagePair(101, 202, Details);
+    FDataModule.WriteMarriagePair(101, 202, Details);
 
     AssertTrue('The source transaction remains active.',
       FParadoxTransaction.Active);
@@ -672,7 +873,7 @@ begin
     FDataModule.Table5.TableName := 'MissingMarriage.DB';
     RaisedFailure := False;
     try
-      FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+      FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
     except
       on E: Exception do
       begin
@@ -714,7 +915,7 @@ begin
   TSQLTransaction(FTransaction).Commit;
   RaisedFailure := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on E: EDataModuleTransactionRollbackFailure do
       raise Exception.CreateFmt(
@@ -753,7 +954,7 @@ begin
 
   Rejected := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on EDataModuleTransactionUnavailable do
       Rejected := True;
@@ -781,7 +982,7 @@ begin
     FTransaction.Active);
   Rejected := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on EDataModuleTransactionUnavailable do
       Rejected := True;
@@ -801,12 +1002,12 @@ var
   RaisedExpectedError: Boolean;
   DataSet: TSQLTable;
 begin
-  DataSet := TSQLTable(TGenealogyDataModule(FDataModule).Table5);
+  DataSet := TSQLTable(TDataModule2(FDataModule).Table5);
   DataSet.Open;
   DataSet.Edit;
   RaisedExpectedError := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on EDataModuleWriteState do
       RaisedExpectedError := True;
@@ -823,7 +1024,7 @@ var
 begin
   RaisedExpectedError := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 101, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 101, CreateTestDetails);
   except
     on EDataModuleWriteRequestInvalid do
       RaisedExpectedError := True;
@@ -850,7 +1051,7 @@ begin
 
   RaisedExpectedError := False;
   try
-    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    FDataModule.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on EDatabaseError do
       RaisedExpectedError := True;

@@ -13,7 +13,7 @@ unit AHNDatenmodul;
 interface
 
 uses
-  Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
+  Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient,
   ExtCtrls, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
@@ -114,6 +114,8 @@ type
     function LeseSpitzVorfahrenEheWert(
       AWert: TSpitzVorfahrenEheWert): AnsiString;
     function LeseTaufortFuerKorrektur: string;
+    procedure ErgaenzeGedcomElternfamilie(APersonen: TTable;
+      AGefiltertePaare: TStrings);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
@@ -157,12 +159,12 @@ type
     tblEhen2: TTable; //A4
     dscEhen2: TDataSource; //A8
     qryWert1: TQuery; //AC
-    tblNamenstage: TTable; //B0
+    cdsNamenstage: TClientDataSet; //B0
     dscNamenstage: TDataSource; //B4
-    tblNamenstageFELD001: TStringField; //B8
-    tblNamenstageFELD002: TStringField; //BC
-    tblNamenstageFELD003: TStringField; //C0
-    tblNamenstageNr: TIntegerField; //C4
+    cdsNamenstageName: TStringField; //B8
+    cdsNamenstageTag: TStringField; //BC
+    cdsNamenstageMonat: TStringField; //C0
+    cdsNamenstageNr: TIntegerField; //C4
     tblNachnamen: TTable; //C8
     tblOrte: TTable; //CC
     dscNachnamen: TDataSource; //D0
@@ -851,13 +853,14 @@ type
     procedure RegistriereOrt(const AOrt: string);
     procedure RegistriereDetailsEheorte(const AHeirat, AStandesamt,
       AScheidung: string);
-    procedure AktualisiereDetailsIndexdatum;
-    procedure SpeichereDetailsEhe(APartner: Integer;
+    procedure AktualisiereDetailsIndexdatum(APersonen: TDataSet);
+    procedure PruefeDetailsEhePersonenquelle(APersonen: TDataSet);
+    procedure SpeichereDetailsEhe(APersonen: TDataSet; APartner: Integer;
       ALesen: TEheSpiegelwerteLesen);
-    procedure UebernehmeDetailsElternteil(AKind, AElternteil: Integer;
-      ARolleLesen: TDetailsElternrolleLesen);
-    procedure PositioniereNachDetails(ANummer: Integer);
-    function EntferneNamenlosenDetailsDatensatz: Boolean;
+    procedure UebernehmeDetailsElternteil(APersonen: TDataSet;
+      AKind, AElternteil: Integer; ARolle: TFamilienVerknuepfung);
+    procedure PositioniereNachDetails(APersonen: TDataSet; ANummer: Integer);
+    function EntferneNamenlosenDetailsDatensatz(APersonen: TDataSet): Boolean;
     procedure BereiteElternEinfuegenVor;
     function PositioniereOrtsdatei(const AOrt: string): Boolean;
     procedure BereiteNamenseingabeVor;
@@ -867,17 +870,16 @@ type
       const ATitel: string);
     procedure BereiteDirekteOrtseingabeVor;
     procedure SpeichereDirektenOrt(AFeld: TOrtsEingabefeld; const AOrt: string);
-    procedure SchliesseBearbeitungMitQuellenAb(var AGemerktePerson: Integer);
+    procedure SchliesseBearbeitungMitQuellenAb(ADaten: TDataSet;
+      var AGemerktePerson: Integer);
     function FuegeSuchtrefferAlsPartnerEin(APerson, APartner: Integer): Boolean;
     procedure SetzeSuchtrefferAlsKind(APerson, APartner, ABezug,
       AKind: Integer; AZuordnung: TSuchtrefferKindEltern);
     procedure BeginneSuchtrefferAlsEltern(AElternfeld: TSuchtrefferElternfeld);
     procedure EntferneBiologischeEltern(AKind: Integer);
-    function PositioniereEheFuerPartner(APartner: Integer;
+    function PositioniereEheFuerPartner(ADaten: TDataSet; APartner: Integer;
       out AQuellen: TEheQuellen): Boolean;
-    procedure SpeichereEheFallsNoetig;
-    function EheSpiegelungMoeglich: Boolean;
-    procedure SpiegeleEhe(APartner: Integer; ALesen: TEheSpiegelwerteLesen);
+    procedure SpeichereEheFallsNoetig(ADaten: TDataSet);
     procedure EntfernePartnerverbindung(APartner: Integer);
     procedure BereiteSuchtrefferVor(const AIndex: string);
     procedure SetzeAuswahlJahresfilter(AJahr: Integer);
@@ -975,7 +977,6 @@ type
     function LeseAdressenExportPerson(out APerson: TAdressenExportPerson): Boolean;
     procedure SetzeAdressenExportJahresfilter(AJahr: Integer);
     procedure OeffneAdressenExportPersonen;
-    procedure ErgaenzeGedcomElternBeziehung;
     procedure BereiteGedcomElternBeziehungenVor(
       AFortschritt: TGedcomVorbereitungFortschritt);
     procedure SetzeGedcomExportJahresfilter(AJahr: Integer);
@@ -1048,7 +1049,7 @@ type
     procedure OeffneBerichtsdaten;
     procedure SpeicherePersonenalter(ABerechnen: TPersonenalterBerechnen);
     procedure AktualisierePersonenLebensstatus;
-    procedure SpeichereEheVerbindungsart(const AWert: string);
+    procedure SpeichereEheVerbindungsart(AFeld: TField; const AWert: string);
     procedure UebernehmePersonenID(const AID: string);
     procedure RegistriereBeruf(const ABeruf: string);
     procedure RegistriereHofname(const AHofname: string);
@@ -1101,12 +1102,14 @@ type
     procedure BereiteExcelTabellenVor;
     function ErsetzeNamenskommas(AUmwandeln: TPersonennameUmwandeln): Integer;
     procedure StellePersonNachExcelWieder(ANummer: Integer);
-    procedure BeginneQuellenEingabe;
-    function BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
-      const AWert: string): Boolean;
+    function BereitePersonenQuellenEingabeVor(ADaten: TDataSet;
+      AFeld: TQuellenEingabefeld; const AWert: string;
+      ASpeichern: Boolean): Boolean;
+    function BereiteEheQuellenEingabeVor(ADaten: TDataSet;
+      AFeld: TQuellenEingabefeld; const AWert: string): Boolean;
     procedure RegistriereQuellenEingabe(const AWert: string);
-    procedure BeginneEhequelle;
-    procedure SpeichereEhequelle(AFeld: TQuellenEingabefeld;
+    procedure BeginneEhequelle(ADaten: TDataSet);
+    procedure SpeichereEhequelle(ADaten: TDataSet; AFeld: TQuellenEingabefeld;
       const AWert: string);
     procedure AktualisiereListenTabellen(ANamen, AQuellentitel: TListenwertEmpfaenger);
     function BereiteIDAktualisierungVor: Integer;
@@ -1262,6 +1265,7 @@ type
       ABezug, ANummer: Integer;
       const ARegeln: TFamilienVerknuepfungRegeln);
     procedure SetzeTabellenDatenbank(const AName: AnsiString);
+    constructor Create(AOwner: TComponent); override;
     class procedure SetzeBdeSitzungsverzeichnis(const AVerzeichnis: string); static;
     class procedure InitialisiereBdeAlias(const AVerzeichnis: string); static;
     class procedure InitialisiereTabellenpasswort; static;
@@ -1281,15 +1285,23 @@ uses AHNHelpers, AHNPersonenNummern, AHNVirtuelleFelder,
   AHNAdoptionDatenzugriff, StrUtils,
   AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
-  AHNZeichenHelfer, AHNSicherungFormat;
+  AHNZeichenHelfer, AHNSicherungFormat, AHNNamenstageDaten, AHNProfil;
 
 {$R ..\Forms\Datenmodul.DFM}
 
-procedure TDataModule2.SpeichereEheVerbindungsart(const AWert: string);
+procedure TDataModule2.SpeichereEheVerbindungsart(AFeld: TField;
+  const AWert: string);
 begin
-  tblEhen.Edit;
-  tblEhenVerbind.AsString := AWert;
-  tblEhen.Post;
+  if (AFeld = nil) or (AFeld.DataSet = nil) then Exit;
+  AFeld.DataSet.Edit;
+  AFeld.AsString := AWert;
+  SpeichereEheFallsNoetig(AFeld.DataSet);
+end;
+
+constructor TDataModule2.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  LadeNamenstage(cdsNamenstage);
 end;
 
 destructor TDataModule2.Destroy;
@@ -1529,7 +1541,6 @@ begin
   tblPersonen5.DatabaseName := AName;
   tblPersonen6.DatabaseName := AName;
   tblEhen2.DatabaseName := AName;
-  tblNamenstage.DatabaseName := AName;
   tblNachnamen.DatabaseName := AName;
   tblOrte.DatabaseName := AName;
   tblAusgabeZeilen.DatabaseName := AName;
@@ -1923,12 +1934,36 @@ var
   alterNaechsteZaehler, alterHoechstZaehler: Integer;
   alterTable5Index: string;
   alterTable5MasterSource: TDataSource;
+  quellen: TTable;
+  nachnamen: TTable;
   table1SchonOffen, table3SchonOffen, table4SchonOffen,
     table5SchonOffen: Boolean;
+
+  procedure RegistriereEntwurfsquelle(const AWert: string);
+  var
+    titel: string;
+  begin
+    titel := Trim(AWert);
+    if (titel = '') or quellen.FindKey([titel]) then Exit;
+    quellen.Append;
+    quellen.FieldByName(DSFeldTitel).AsString := titel;
+    quellen.Post;
+  end;
+
+  procedure RegistriereEntwurfsnamen;
+  var
+    nachname: string;
+  begin
+    nachname := AWerte.Name;
+    if (Trim(nachname) = '') or nachnamen.FindKey([nachname]) then Exit;
+    nachnamen.Append;
+    nachnamen.FieldByName(tblNachnamenName.FieldName).AsString := nachname;
+    nachnamen.Post;
+  end;
+
 begin
   Result := 0;
-  { Erforderliche BDE-Tabellen eigenstaendig oeffnen. DataModule2 verwaltet
-    weiterhin genau die vorhandenen Tabellen; keine Dataset-Kopie entsteht. }
+  { Erforderliche BDE-Tabellen eigenstaendig oeffnen. }
   table1SchonOffen := tblPersonen.Active;
   table3SchonOffen := tblPersonen2.Active;
   table4SchonOffen := tblNummernReserve.Active;
@@ -1958,12 +1993,38 @@ begin
   ruecksprungNummer := tblPersonenNummer.AsInteger;
 
   datenbank := tblPersonen.OpenDatabase;
+  quellen := nil;
+  nachnamen := nil;
   try
     if (datenbank = nil) or (tblPersonen.Database <> datenbank) or
        (tblPersonen2.Database <> datenbank) or
        (tblNummernReserve.Database <> datenbank) or
        (tblEhen.Database <> datenbank) then
       raise Exception.Create(DMDatenbankenVerschieden);
+
+    if (Trim(AWerte.Quelle) <> '') or (Trim(AWerte.Quelleg) <> '') or
+       (Trim(AWerte.Quellet) <> '') or (Trim(AWerte.Quelles) <> '') or
+       (Trim(AWerte.Quelleb) <> '') then
+    begin
+      quellen := TTable.Create(nil);
+      quellen.DatabaseName := tblPersonen.DatabaseName;
+      quellen.TableName := tblGedcomQuellenTitel.TableName;
+      quellen.IndexName := DSIndexTitel;
+      quellen.Open;
+      if quellen.Database <> datenbank then
+        raise Exception.Create(DMDatenbankenVerschieden);
+    end;
+
+    if Trim(AWerte.Name) <> '' then
+    begin
+      nachnamen := TTable.Create(nil);
+      nachnamen.DatabaseName := tblPersonen.DatabaseName;
+      nachnamen.TableName := tblNachnamen.TableName;
+      nachnamen.IndexName := DSIndexNachname;
+      nachnamen.Open;
+      if nachnamen.Database <> datenbank then
+        raise Exception.Create(DMDatenbankenVerschieden);
+    end;
 
     if datenbank.InTransaction then
       raise Exception.Create(DMEntwurfTransaktion);
@@ -1980,6 +2041,17 @@ begin
       raise Exception.Create(DMBestaetigungBezugspersonFehlt);
 
     SchreibePersonenEntwurf(reservierteNummer, AWerte);
+
+    if Assigned(quellen) then
+    begin
+      RegistriereEntwurfsquelle(AWerte.Quelle);
+      RegistriereEntwurfsquelle(AWerte.Quelleg);
+      RegistriereEntwurfsquelle(AWerte.Quellet);
+      RegistriereEntwurfsquelle(AWerte.Quelles);
+      RegistriereEntwurfsquelle(AWerte.Quelleb);
+    end;
+    if Assigned(nachnamen) then
+      RegistriereEntwurfsnamen;
 
     SchreibePersonenBeziehungsplan(reservierteNummer, plan);
 
@@ -1998,6 +2070,10 @@ begin
       tblPersonen.Cancel;
     if tblEhen.State in [dsEdit, dsInsert] then
       tblEhen.Cancel;
+    if Assigned(quellen) and (quellen.State in [dsEdit, dsInsert]) then
+      quellen.Cancel;
+    if Assigned(nachnamen) and (nachnamen.State in [dsEdit, dsInsert]) then
+      nachnamen.Cancel;
     if aufrufEigeneTransaktion and datenbank.InTransaction then
       datenbank.Rollback;
     gIntWert16 := alterNaechsteZaehler;
@@ -2010,6 +2086,8 @@ begin
       raise;
     end;
   finally
+    quellen.Free;
+    nachnamen.Free;
     if datenbank <> nil then
       tblPersonen.CloseDatabase(datenbank);
     if not table5SchonOffen then tblEhen.Close;
@@ -2061,17 +2139,19 @@ end;
 
 function TDataModule2.BereiteNamenstageVor: Integer;
 begin
-  tblNamenstage.Open;
-  tblNamenstage.First;
-  Result := tblNamenstage.RecordCount;
+  if not cdsNamenstage.Active then
+    LadeNamenstage(cdsNamenstage);
+  cdsNamenstage.First;
+  Result := cdsNamenstage.RecordCount;
 end;
 
 function TDataModule2.LeseNamenstag(ANummer: Integer): TNamenstag;
 begin
-  tblNamenstage.FindKey([ANummer]);
-  Result.Name := tblNamenstageFELD001.AsString;
-  Result.Tag := tblNamenstageFELD002.AsString;
-  Result.Monat := tblNamenstageFELD003.AsString;
+  if not cdsNamenstage.FindKey([ANummer]) then
+    raise Exception.CreateFmt('Namenstag %d nicht gefunden', [ANummer]);
+  Result.Name := cdsNamenstageName.AsString;
+  Result.Tag := cdsNamenstageTag.AsString;
+  Result.Monat := cdsNamenstageMonat.AsString;
 end;
 
 procedure TDataModule2.LeseSicherungsDatei(var ADatei: TextFile;
@@ -3735,107 +3815,219 @@ begin
   if tblPersonen4.Active then tblPersonen4.Refresh;
 end;
 
-function TDataModule2.PositioniereEheFuerPartner(APartner: Integer;
-  out AQuellen: TEheQuellen): Boolean;
+function TDataModule2.PositioniereEheFuerPartner(ADaten: TDataSet;
+  APartner: Integer; out AQuellen: TEheQuellen): Boolean;
 var
   Person: Integer;
+  Position: TBookmark;
 begin
   Result := False;
-  Person := tblPersonenNummer.AsInteger;
-  tblEhen.IndexName := DSIndexNummer;
-  tblEhen.FindKey([Person]);
-  while tblEhenNummer.AsInteger = Person do
-  begin
-    if tblEhenEpnum.AsInteger = APartner then
+  if not Assigned(ADaten) or not ADaten.Active or ADaten.IsEmpty then Exit;
+  Person := ADaten.FieldByName(DSFeldNummer).AsInteger;
+  if ADaten = tblEhen then tblEhen.IndexName := DSIndexNummer;
+  Position := ADaten.GetBookmark;
+  try
+    ADaten.First;
+    while not ADaten.Eof do
     begin
-      AQuellen.Kirche := tblEhenHqu.AsString;
-      AQuellen.Standesamt := tblEhenSaqu.AsString;
-      AQuellen.Scheidung := tblEhenSchqu.AsString;
-      Result := True;
-      Break;
+      if (ADaten.FieldByName(DSFeldNummer).AsInteger = Person) and
+        (ADaten.FieldByName(DSFeldEhepartner).AsInteger = APartner) then
+      begin
+        AQuellen.Kirche := ADaten.FieldByName(DSFeldHeiratsquelle).AsString;
+        AQuellen.Standesamt := ADaten.FieldByName(DSFeldStandesamtquelle).AsString;
+        AQuellen.Scheidung := ADaten.FieldByName(DSFeldScheidungsquelle).AsString;
+        Result := True;
+        Break;
+      end;
+      ADaten.Next;
     end;
-    tblEhen.Next;
-    if tblEhen.Eof then Break;
+    if not Result and ADaten.BookmarkValid(Position) then
+      ADaten.GotoBookmark(Position);
+  finally
+    ADaten.FreeBookmark(Position);
   end;
 end;
 
-procedure TDataModule2.SpeichereEheFallsNoetig;
-begin
-  if tblEhen.State in [dsEdit, dsInsert] then
-    try
-      tblEhen.Post;
-    except
-    end;
-end;
-
-function TDataModule2.EheSpiegelungMoeglich: Boolean;
-begin
-  Result := tblPersonen.RecordCount > 1;
-end;
-
-procedure TDataModule2.SpiegeleEhe(APartner: Integer;
-  ALesen: TEheSpiegelwerteLesen);
+procedure TDataModule2.SpeichereEheFallsNoetig(ADaten: TDataSet);
 var
-  Werte: TEheSpiegelwerte;
-begin
-  tblEhen2.IndexName := DSIndexEheNm;
-  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
-  if tblEhen2.FindKey([APartner]) then
-    while APartner = tblEhen2Nummer.AsInteger do
+  Ehen: TTable;
+  Datenbank: TDatabase;
+  Werte: array of Variant;
+  I, Person, Partner, Vorwaerts, Rueckwaerts, DatensatzNummer: Integer;
+  Gepostet, IsolationGeaendert, WarInsert: Boolean;
+  AlteIsolation: TTransIsolation;
+
+  function AnzahlVerbindungen(AVon, ANach: Integer): Integer;
+  begin
+    Result := 0;
+    if not Ehen.FindKey([AVon]) then Exit;
+    while not Ehen.Eof and
+      (Ehen.FieldByName(DSFeldNummer).AsInteger = AVon) do
     begin
-      if tblEhen2Epnum.AsInteger = tblPersonenNummer.AsInteger then
-      begin
-        tblEhen2.Edit;
-        ALesen(Werte);
-        tblEhen2Verbind.AsString := Werte.Verbindung;
-        tblEhen2Htag.AsString := Werte.HTag;
-        tblEhen2Hmonat.AsString := Werte.HMonat;
-        tblEhen2Hjahr.AsString := Werte.HJahr;
-        tblEhen2Trauz.AsString := Werte.HTrauzeugen;
-        tblEhen2Hqu.AsString := Werte.HQuelle;
-        tblEhen2Hort.AsString := Werte.HOrt;
-        tblEhen2Satag.AsString := Werte.SaTag;
-        tblEhen2Samonat.AsString := Werte.SaMonat;
-        tblEhen2Sajahr.AsString := Werte.SaJahr;
-        tblEhen2Satrauz.AsString := Werte.SaTrauzeugen;
-        tblEhen2Saqu.AsString := Werte.SaQuelle;
-        tblEhen2Saort.AsString := Werte.SaOrt;
-        tblEhen2Schtag.AsString := Werte.SchTag;
-        tblEhen2Schmonat.AsString := Werte.SchMonat;
-        tblEhen2Schjahr.AsString := Werte.SchJahr;
-        tblEhen2Schort.AsString := Werte.SchOrt;
-        tblEhen2Schqu.AsString := Werte.SchQuelle;
-        tblEhen2.Post;
-        Break;
-      end;
-      tblEhen2.Next;
-      if tblEhen2.Eof then Break;
+      if Ehen.FieldByName(DSFeldEhepartner).AsInteger = ANach then Inc(Result);
+      Ehen.Next;
     end;
+  end;
+begin
+  if not Assigned(ADaten) or not (ADaten.State in [dsEdit, dsInsert]) then Exit;
+  if not (ADaten is TTable) then
+  begin
+    ADaten.Post;
+    Exit;
+  end;
+  Person := ADaten.FieldByName(DSFeldNummer).AsInteger;
+  Partner := ADaten.FieldByName(DSFeldEhepartner).AsInteger;
+  DatensatzNummer := ADaten.FieldByName(DSFeldEheDatensatz).AsInteger;
+  WarInsert := ADaten.State = dsInsert;
+  if (Person <= 0) or (Partner <= 0) or (Person = Partner) then
+    raise Exception.Create(DMEheUngueltig);
+  SetLength(Werte, ADaten.FieldCount);
+  for I := 0 to ADaten.FieldCount - 1 do
+    if (ADaten.Fields[I].FieldKind = fkData) and not ADaten.Fields[I].ReadOnly then
+      Werte[I] := ADaten.Fields[I].Value;
+  Ehen := TTable.Create(nil);
+  Datenbank := nil;
+  Gepostet := False;
+  IsolationGeaendert := False;
+  AlteIsolation := tiDirtyRead;
+  try
+    Ehen.SessionName := TTable(ADaten).SessionName;
+    Ehen.DatabaseName := TTable(ADaten).DatabaseName;
+    Ehen.TableName := TTable(ADaten).TableName;
+    Ehen.IndexName := DSIndexNummer;
+    Ehen.Open;
+    Datenbank := TTable(ADaten).OpenDatabase;
+    if Datenbank.InTransaction then raise Exception.Create(DMEheTransaktion);
+    AlteIsolation := Datenbank.TransIsolation;
+    Datenbank.TransIsolation := tiDirtyRead;
+    IsolationGeaendert := True;
+    Datenbank.StartTransaction;
+    try
+      Vorwaerts := AnzahlVerbindungen(Person, Partner);
+      Rueckwaerts := AnzahlVerbindungen(Partner, Person);
+      if (WarInsert and (Vorwaerts <> 0)) or
+        (not WarInsert and (Vorwaerts <> 1)) or (Rueckwaerts > 1) then
+        raise Exception.Create(DMEheMehrdeutig);
+      ADaten.Post;
+      Gepostet := True;
+      if Rueckwaerts = 0 then
+      begin
+        Ehen.Append;
+        Ehen.FieldByName(DSFeldNummer).AsInteger := Partner;
+        Ehen.FieldByName(DSFeldEhepartner).AsInteger := Person;
+      end
+      else
+      begin
+        Ehen.FindKey([Partner]);
+        while Ehen.FieldByName(DSFeldEhepartner).AsInteger <> Person do
+          Ehen.Next;
+        Ehen.Edit;
+      end;
+      for I := Low(DSFelderEheSpiegel) to High(DSFelderEheSpiegel) do
+        Ehen.FieldByName(DSFelderEheSpiegel[I]).Value :=
+          ADaten.FieldByName(DSFelderEheSpiegel[I]).Value;
+      Ehen.Post;
+      Datenbank.Commit;
+    except
+      if Ehen.State in [dsEdit, dsInsert] then Ehen.Cancel;
+      if Datenbank.InTransaction then Datenbank.Rollback;
+      if Gepostet or not (ADaten.State in [dsEdit, dsInsert]) then
+      begin
+        ADaten.Refresh;
+        if WarInsert then
+          ADaten.Append
+        else
+        begin
+          if not ADaten.Locate(DSFeldEheDatensatz, DatensatzNummer, []) then
+            raise Exception.Create(DMEheWiederherstellung);
+          ADaten.Edit;
+        end;
+        for I := 0 to ADaten.FieldCount - 1 do
+          if (ADaten.Fields[I].FieldKind = fkData) and not ADaten.Fields[I].ReadOnly then
+            ADaten.Fields[I].Value := Werte[I];
+      end;
+      raise;
+    end;
+  finally
+    try
+      Ehen.Free;
+    finally
+      if Datenbank <> nil then
+      begin
+        if IsolationGeaendert then Datenbank.TransIsolation := AlteIsolation;
+        TTable(ADaten).CloseDatabase(Datenbank);
+      end;
+    end;
+  end;
 end;
 
 procedure TDataModule2.EntfernePartnerverbindung(APartner: Integer);
 var
-  EheNummer: Integer;
+  Ehen: TTable;
+  Datenbank: TDatabase;
+  Person: Integer;
+  AlteIsolation: TTransIsolation;
+  IsolationGeaendert: Boolean;
+
+  function EntferneRichtung(AVon, ANach: Integer): Integer;
+  begin
+    Result := 0;
+    if not Ehen.FindKey([AVon]) then Exit;
+    while not Ehen.Eof and
+      (Ehen.FieldByName(DSFeldNummer).AsInteger = AVon) do
+      if Ehen.FieldByName(DSFeldEhepartner).AsInteger = ANach then
+      begin
+        Ehen.Delete;
+        Inc(Result);
+      end
+      else
+        Ehen.Next;
+  end;
+
 begin
-  EheNummer := 0;
-  tblEhen.First;
-  while not tblEhen.Eof do
-  begin
-    if tblEhenEpnum.AsInteger = APartner then
-    begin
-      EheNummer := tblEhenNummer.AsInteger;
-      tblEhen.Delete;
+  Person := tblPersonenNummer.AsInteger;
+  if (Person <= 0) or (APartner <= 0) or (Person = APartner) then Exit;
+  if tblEhen.State in [dsEdit, dsInsert] then
+    if tblEhen.Modified then
+      SpeichereEheFallsNoetig(tblEhen)
+    else
+      tblEhen.Cancel;
+  Ehen := TTable.Create(nil);
+  Datenbank := nil;
+  IsolationGeaendert := False;
+  AlteIsolation := tiDirtyRead;
+  try
+    Ehen.SessionName := tblEhen.SessionName;
+    Ehen.DatabaseName := tblEhen.DatabaseName;
+    Ehen.TableName := tblEhen.TableName;
+    Ehen.IndexName := DSIndexNummer;
+    Ehen.Open;
+    Datenbank := tblEhen.OpenDatabase;
+    if Datenbank.InTransaction then raise Exception.Create(DMEheTransaktion);
+    AlteIsolation := Datenbank.TransIsolation;
+    Datenbank.TransIsolation := tiDirtyRead;
+    IsolationGeaendert := True;
+    Datenbank.StartTransaction;
+    try
+      if EntferneRichtung(Person, APartner) > 0 then
+        EntferneRichtung(APartner, Person);
+      Datenbank.Commit;
+    except
+      if Datenbank.InTransaction then Datenbank.Rollback;
+      raise;
     end;
-    tblEhen.Next;
+  finally
+    try
+      Ehen.Free;
+    finally
+      if Datenbank <> nil then
+      begin
+        if IsolationGeaendert then Datenbank.TransIsolation := AlteIsolation;
+        tblEhen.CloseDatabase(Datenbank);
+      end;
+    end;
   end;
-  tblPersonen.FindKey([APartner]);
-  tblEhen.First;
-  while not tblEhen.Eof do
-  begin
-    if tblEhenEpnum.AsInteger = EheNummer then tblEhen.Delete;
-    tblEhen.Next;
-  end;
-  tblPersonen.FindKey([EheNummer]);
+  tblEhen.Refresh;
 end;
 
 procedure TDataModule2.BereiteSuchtrefferVor(const AIndex: string);
@@ -5011,25 +5203,37 @@ begin
   tblPersonen6.IndexName := '';
   tblEhen2.Open;
   tblEhen2.IndexName := '';
-  tblNamenstage.Open;
-  tblNamenstage.IndexName := '';
+  if not cdsNamenstage.Active then
+    LadeNamenstage(cdsNamenstage);
 end;
 
 procedure TDataModule2.OeffneStartNamensliste;
+var
+  T: DWORD;
 begin
+  T := GetTickCount;
   tblNachnamen.Exclusive := True;
   tblNachnamen.Exclusive := False;
   tblNachnamen.Open;
+  AHNProfilMark('  OeffneStartNamensliste', T);
 end;
 
 procedure TDataModule2.LeseStartNamensliste(AName: TListenwertEmpfaenger);
+var
+  T: DWORD;
+  Anzahl: Integer;
 begin
+  T := GetTickCount;
+  Anzahl := 0;
   tblNachnamen.First;
   while not tblNachnamen.Eof do
   begin
     AName(tblNachnamenName.AsString);
+    Inc(Anzahl);
     tblNachnamen.Next;
   end;
+  AHNProfilLog(Format('  LeseStartNamensliste: %d ms, %d Eintraege',
+    [GetTickCount - T, Anzahl]));
 end;
 
 procedure TDataModule2.LeseBerufsliste(AWerte: TStrings);
@@ -5553,25 +5757,42 @@ begin
 end;
 
 procedure TDataModule2.OeffneStartOrteUndQuellen;
+var
+  T: DWORD;
 begin
+  T := GetTickCount;
   tblOrte.Open;
+  AHNProfilMark('  OeffneStartOrte', T);
   tblGedcomQuellenTitel.Open;
+  AHNProfilMark('  OeffneStartQuellen', T);
 end;
 
 procedure TDataModule2.LeseStartQuellenliste(AQuelle: TListenwertEmpfaenger);
+var
+  T: DWORD;
+  Anzahl: Integer;
 begin
+  T := GetTickCount;
+  Anzahl := 0;
   tblGedcomQuellenTitel.First;
   while not tblGedcomQuellenTitel.Eof do
   begin
     AQuelle(tblGedcomQuellenTitelTitel.AsString);
+    Inc(Anzahl);
     tblGedcomQuellenTitel.Next;
   end;
+  AHNProfilLog(Format('  LeseStartQuellenliste: %d ms, %d Eintraege',
+    [GetTickCount - T, Anzahl]));
 end;
 
 procedure TDataModule2.OeffneStartHofnamen;
+var
+  T: DWORD;
 begin
+  T := GetTickCount;
   tblHofnamen.Open;
   tblHofnamen.First;
+  AHNProfilMark('  OeffneStartHofnamen', T);
 end;
 
 procedure TDataModule2.LadeAdoptiveltern(APerson: Integer;
@@ -5657,24 +5878,29 @@ begin
   tblPersonen.FindKey([ANummer]);
 end;
 
-procedure TDataModule2.BeginneQuellenEingabe;
-begin
-  tblPersonen.Edit;
-  tblEhen.Edit;
-end;
-
-procedure TDataModule2.SchliesseBearbeitungMitQuellenAb(
+procedure TDataModule2.SchliesseBearbeitungMitQuellenAb(ADaten: TDataSet;
   var AGemerktePerson: Integer);
+
+  procedure LeereFallsBlank(const AFeldname: string);
+  var
+    Feld: TField;
+  begin
+    Feld := ADaten.FieldByName(AFeldname);
+    if Trim(Feld.AsString) = '' then Feld.AsString := '';
+  end;
+
 begin
-  if tblPersonenNummer.AsInteger > 0 then
-    AGemerktePerson := tblPersonenNummer.AsInteger;
-  tblPersonen.Edit;
-  if Trim(tblPersonenQuelle.AsString) = '' then tblPersonenQuelle.AsString := '';
-  if Trim(tblPersonenQuelleg.AsString) = '' then tblPersonenQuelleg.AsString := '';
-  if Trim(tblPersonenQuellet.AsString) = '' then tblPersonenQuellet.AsString := '';
-  if Trim(tblPersonenQuelles.AsString) = '' then tblPersonenQuelles.AsString := '';
-  if Trim(tblPersonenQuelleb.AsString) = '' then tblPersonenQuelleb.AsString := '';
-  tblPersonen.Post;
+  if not Assigned(ADaten) or not ADaten.Active then Exit;
+  if ADaten.IsEmpty and not (ADaten.State in [dsEdit, dsInsert]) then Exit;
+  if ADaten.FieldByName(DSFeldNummer).AsInteger > 0 then
+    AGemerktePerson := ADaten.FieldByName(DSFeldNummer).AsInteger;
+  ADaten.Edit;
+  LeereFallsBlank(DSFeldPersonenquelle);
+  LeereFallsBlank(DSFeldGeburtsquelle);
+  LeereFallsBlank(DSFeldTaufquelle);
+  LeereFallsBlank(DSFeldSterbequelle);
+  LeereFallsBlank(DSFeldBestattungsquelle);
+  ADaten.Post;
 end;
 
 procedure TDataModule2.BereiteDirekteQuelleneingabeVor(AEhenOeffnen: Boolean);
@@ -5724,22 +5950,26 @@ begin
   end;
 end;
 
-function TDataModule2.BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
-  const AWert: string): Boolean;
+function TDataModule2.BereitePersonenQuellenEingabeVor(ADaten: TDataSet;
+  AFeld: TQuellenEingabefeld; const AWert: string; ASpeichern: Boolean): Boolean;
 var
-  Titel: string;
+  Titel, Feldname: string;
 begin
+  Result := False;
+  if not Assigned(ADaten) or not ADaten.Active then Exit;
   case AFeld of
-    qefPerson: tblPersonenQuelle.AsString := AWert;
-    qefGeburt: tblPersonenQuelleg.AsString := AWert;
-    qefTaufe: tblPersonenQuellet.AsString := AWert;
-    qefTod: tblPersonenQuelles.AsString := AWert;
-    qefBestattung: tblPersonenQuelleb.AsString := AWert;
-    qefHeirat: tblEhenHqu.AsString := AWert;
-    qefStandesamt: tblEhenSaqu.AsString := AWert;
-    qefScheidung: tblEhenSchqu.AsString := AWert;
+    qefPerson: Feldname := DSFeldPersonenquelle;
+    qefGeburt: Feldname := DSFeldGeburtsquelle;
+    qefTaufe: Feldname := DSFeldTaufquelle;
+    qefTod: Feldname := DSFeldSterbequelle;
+    qefBestattung: Feldname := DSFeldBestattungsquelle;
+  else
+    Exit;
   end;
-  tblPersonen.Post;
+  ADaten.Edit;
+  ADaten.FieldByName(Feldname).AsString := AWert;
+  if not ASpeichern then Exit;
+  ADaten.Post;
   tblGedcomQuellenTitel.Open;
   tblGedcomQuellenTitel.IndexName := DSIndexTitel;
   Titel := Trim(AWert);
@@ -5753,20 +5983,37 @@ begin
   tblGedcomQuellenTitel.Post;
 end;
 
-procedure TDataModule2.BeginneEhequelle;
+function TDataModule2.BereiteEheQuellenEingabeVor(ADaten: TDataSet;
+  AFeld: TQuellenEingabefeld; const AWert: string): Boolean;
+var
+  Titel: string;
 begin
-  tblEhen.Edit;
+  Result := False;
+  if not Assigned(ADaten) or
+    not (AFeld in [qefHeirat, qefStandesamt, qefScheidung]) then Exit;
+  BeginneEhequelle(ADaten);
+  SpeichereEhequelle(ADaten, AFeld, AWert);
+  tblGedcomQuellenTitel.Open;
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
+  Titel := Trim(AWert);
+  Result := (Titel <> '') and not tblGedcomQuellenTitel.FindKey([Titel]);
 end;
 
-procedure TDataModule2.SpeichereEhequelle(AFeld: TQuellenEingabefeld;
-  const AWert: string);
+procedure TDataModule2.BeginneEhequelle(ADaten: TDataSet);
 begin
+  if Assigned(ADaten) then ADaten.Edit;
+end;
+
+procedure TDataModule2.SpeichereEhequelle(ADaten: TDataSet;
+  AFeld: TQuellenEingabefeld; const AWert: string);
+begin
+  if not Assigned(ADaten) then Exit;
   case AFeld of
-    qefHeirat: tblEhenHqu.AsString := AWert;
-    qefStandesamt: tblEhenSaqu.AsString := AWert;
-    qefScheidung: tblEhenSchqu.AsString := AWert;
+    qefHeirat: ADaten.FieldByName(DSFeldHeiratsquelle).AsString := AWert;
+    qefStandesamt: ADaten.FieldByName(DSFeldStandesamtquelle).AsString := AWert;
+    qefScheidung: ADaten.FieldByName(DSFeldScheidungsquelle).AsString := AWert;
   end;
-  tblEhen.Post;
+  SpeichereEheFallsNoetig(ADaten);
 end;
 
 function TDataModule2.ErsetzeNamenskommas(
@@ -6267,8 +6514,10 @@ begin
     if (Trim(tblPersonenName.AsString) = '') and
        (Trim(tblPersonenVornamen.AsString) = '') then
     begin
-      tblPersonen.Post;
-      tblPersonen.Delete;
+      if tblPersonen.State = dsInsert then
+        tblPersonen.Cancel
+      else
+        tblPersonen.Post;
       Exit;
     end;
   if tblPersonen.State = dsInsert then
@@ -6485,13 +6734,56 @@ end;
 procedure TDataModule2.LesePersonenVerbindungen(
   out AVerbindungen: TPersonenVerbindungen);
 var
-  I: Integer;
+  I, Person: Integer;
+  Kinder, Partner: TTable;
+
+  procedure ErgaenzePartner(ANummer, AKind: Integer);
+  var
+    J: Integer;
+  begin
+    if (ANummer <= 0) or (ANummer = Person) or
+      (AKind <= 0) or (AKind = Person) or (AKind = ANummer) then Exit;
+    for J := 0 to High(AVerbindungen) do
+      if AVerbindungen[J].Nummer = ANummer then Exit;
+    if not Partner.FindKey([ANummer]) then Exit;
+    J := Length(AVerbindungen);
+    SetLength(AVerbindungen, J + 1);
+    AVerbindungen[J].Nummer := ANummer;
+    AVerbindungen[J].Gespeichert := False;
+    AVerbindungen[J].Name := Partner.FieldByName(DSFeldName).AsString;
+    AVerbindungen[J].Vornamen := Partner.FieldByName(DSFeldVornamen).AsString;
+    AVerbindungen[J].Gebjahr := Partner.FieldByName(DSFeldGeburtsjahr).AsString;
+    AVerbindungen[J].Taufjahr := Partner.FieldByName(DSFeldTaufjahr).AsString;
+    AVerbindungen[J].Sttag := Partner.FieldByName(DSFeldSterbetag).AsString;
+    AVerbindungen[J].Stmonat := Partner.FieldByName(DSFeldSterbemonat).AsString;
+    AVerbindungen[J].Stjahr := Partner.FieldByName(DSFeldSterbejahr).AsString;
+    AVerbindungen[J].Begtag := Partner.FieldByName(DSFeldBestattungstag).AsString;
+    AVerbindungen[J].Begmonat := Partner.FieldByName(DSFeldBestattungsmonat).AsString;
+    AVerbindungen[J].Begjahr := Partner.FieldByName(DSFeldBestattungsjahr).AsString;
+  end;
+
+  procedure SucheKinder(const AIndex, AElternfeld, APartnerfeld: string);
+  var
+    Elternfeld, Partnerfeld, Kindfeld: TField;
+  begin
+    Kinder.IndexName := AIndex;
+    if not Kinder.FindKey([Person]) then Exit;
+    Elternfeld := Kinder.FieldByName(AElternfeld);
+    Partnerfeld := Kinder.FieldByName(APartnerfeld);
+    Kindfeld := Kinder.FieldByName(DSFeldNummer);
+    while not Kinder.Eof and (Elternfeld.AsInteger = Person) do
+    begin
+      ErgaenzePartner(Partnerfeld.AsInteger, Kindfeld.AsInteger);
+      Kinder.Next;
+    end;
+  end;
 begin
   SetLength(AVerbindungen, tblEhen.RecordCount);
   tblEhen.First;
   for I := 0 to High(AVerbindungen) do
   begin
     AVerbindungen[I].Nummer := tblEhenEpnum.AsInteger;
+    AVerbindungen[I].Gespeichert := True;
     if AVerbindungen[I].Nummer > 0 then
     begin
       AVerbindungen[I].Name := tblPersonen3Name.AsString;
@@ -6509,6 +6801,23 @@ begin
     AVerbindungen[I].Trennungsjahr := tblEhenSajahr.AsString;
     AVerbindungen[I].Heiratsjahr := tblEhenHjahr.AsString;
     tblEhen.Next;
+  end;
+  Person := tblPersonenNummer.AsInteger;
+  if Person <= 0 then Exit;
+  Kinder := TTable.Create(nil);
+  Partner := TTable.Create(nil);
+  try
+    Kinder.DatabaseName := tblPersonen.DatabaseName;
+    Kinder.TableName := tblPersonen.TableName;
+    Partner.DatabaseName := tblPersonen.DatabaseName;
+    Partner.TableName := tblPersonen.TableName;
+    Kinder.Open;
+    Partner.Open;
+    SucheKinder(DSIndexVater, DSFeldVater, DSFeldMutter);
+    SucheKinder(DSIndexMutter, DSFeldMutter, DSFeldVater);
+  finally
+    Partner.Free;
+    Kinder.Free;
   end;
 end;
 
@@ -6841,73 +7150,95 @@ begin
     MerkeOrtsvorschlag(Orte[I]);
 end;
 
-procedure TDataModule2.SpeichereDetailsEhe(APartner: Integer;
+procedure TDataModule2.PruefeDetailsEhePersonenquelle(APersonen: TDataSet);
+begin
+  if (APersonen = nil) or not APersonen.Active or
+    not (APersonen is TTable) then
+    raise Exception.Create(DMEhePersonenquelleUngueltig);
+  if (CompareText(TTable(APersonen).DatabaseName, tblEhen.DatabaseName) <> 0) or
+    (CompareText(TTable(APersonen).SessionName, tblEhen.SessionName) <> 0) or
+    (CompareText(TTable(APersonen).TableName, tblPersonen.TableName) <> 0) then
+    raise Exception.Create(DMEhePersonenquelleUngueltig);
+end;
+
+procedure TDataModule2.SpeichereDetailsEhe(APersonen: TDataSet; APartner: Integer;
   ALesen: TEheSpiegelwerteLesen);
 var
   Werte: TEheSpiegelwerte;
-
-  procedure SchreibeEhe(ARueckseite: Boolean);
-  begin
-    tblEhen.Append;
-    if ARueckseite then
-    begin
-      tblEhenNummer.AsInteger := tblPersonenNummer.AsInteger;
-      tblEhenEpnum.AsInteger := APartner;
-    end
-    else
-    begin
-      tblEhenNummer.AsInteger := APartner;
-      tblEhenEpnum.AsInteger := tblPersonenNummer.AsInteger;
-    end;
-    ALesen(Werte);
-    tblEhenVerbind.AsString := Werte.Verbindung;
-    tblEhenHtag.AsString := Werte.HTag;
-    tblEhenHmonat.AsString := Werte.HMonat;
-    tblEhenHjahr.AsString := Werte.HJahr;
-    tblEhenHort.AsString := Werte.HOrt;
-    tblEhenTrauz.AsString := Werte.HTrauzeugen;
-    tblEhenSatag.AsString := Werte.SaTag;
-    tblEhenSamonat.AsString := Werte.SaMonat;
-    tblEhenSajahr.AsString := Werte.SaJahr;
-    tblEhenSaort.AsString := Werte.SaOrt;
-    tblEhenSatrauz.AsString := Werte.SaTrauzeugen;
-    tblEhenSchtag.AsString := Werte.SchTag;
-    tblEhenSchmonat.AsString := Werte.SchMonat;
-    tblEhenSchjahr.AsString := Werte.SchJahr;
-    tblEhenSchort.AsString := Werte.SchOrt;
-    tblEhenHqu.AsString := Werte.HQuelle;
-    tblEhenSaqu.AsString := Werte.SaQuelle;
-    tblEhenSchqu.AsString := Werte.SchQuelle;
-    tblEhen.Post;
-  end;
+  Ehen: TTable;
+  EigeneTabelle: Boolean;
 begin
-  if tblEhen.RecordCount > 0 then
-    if (tblEhenNummer.AsInteger = 0) or (tblEhenEpnum.AsInteger = 0) then
-      tblEhen.Delete;
-  if (APartner > 0) and (tblPersonenNummer.AsInteger > 0) then
+  PruefeDetailsEhePersonenquelle(APersonen);
+  if APartner <= 0 then
   begin
-    SchreibeEhe(False);
-    SchreibeEhe(True);
+    if (APersonen = tblPersonen) and (tblEhen.RecordCount > 0) then
+      if (tblEhenNummer.AsInteger = 0) or (tblEhenEpnum.AsInteger = 0) then
+        tblEhen.Delete;
+    Exit;
+  end;
+  if APersonen.FieldByName(DSFeldNummer).AsInteger <= 0 then Exit;
+  if APersonen.State in [dsEdit, dsInsert] then APersonen.Post;
+  ALesen(Werte);
+  EigeneTabelle := APersonen <> tblPersonen;
+  if EigeneTabelle then Ehen := TTable.Create(nil)
+  else Ehen := tblEhen;
+  try
+    if EigeneTabelle then
+    begin
+      Ehen.SessionName := TTable(APersonen).SessionName;
+      Ehen.DatabaseName := TTable(APersonen).DatabaseName;
+      Ehen.TableName := tblEhen.TableName;
+      Ehen.Open;
+    end;
+    Ehen.Append;
+    Ehen.FieldByName(DSFeldNummer).AsInteger :=
+      APersonen.FieldByName(DSFeldNummer).AsInteger;
+    Ehen.FieldByName(DSFeldEhepartner).AsInteger := APartner;
+    Ehen.FieldByName(DSFeldVerbindung).AsString := Werte.Verbindung;
+    Ehen.FieldByName(DSFeldHeiratstag).AsString := Werte.HTag;
+    Ehen.FieldByName(DSFeldHeiratsmonat).AsString := Werte.HMonat;
+    Ehen.FieldByName(DSFeldHeiratsjahr).AsString := Werte.HJahr;
+    Ehen.FieldByName(DSFeldHeiratszeugen).AsString := Werte.HTrauzeugen;
+    Ehen.FieldByName(DSFeldHeiratsquelle).AsString := Werte.HQuelle;
+    Ehen.FieldByName(DSFeldHeiratsort).AsString := Werte.HOrt;
+    Ehen.FieldByName(DSFeldStandesamttag).AsString := Werte.SaTag;
+    Ehen.FieldByName(DSFeldStandesamtmonat).AsString := Werte.SaMonat;
+    Ehen.FieldByName(DSFeldStandesamtjahr).AsString := Werte.SaJahr;
+    Ehen.FieldByName(DSFeldStandesamtzeugen).AsString := Werte.SaTrauzeugen;
+    Ehen.FieldByName(DSFeldStandesamtquelle).AsString := Werte.SaQuelle;
+    Ehen.FieldByName(DSFeldStandesamtort).AsString := Werte.SaOrt;
+    Ehen.FieldByName(DSFeldScheidungstag).AsString := Werte.SchTag;
+    Ehen.FieldByName(DSFeldScheidungsmonat).AsString := Werte.SchMonat;
+    Ehen.FieldByName(DSFeldScheidungsjahr).AsString := Werte.SchJahr;
+    Ehen.FieldByName(DSFeldScheidungsort).AsString := Werte.SchOrt;
+    Ehen.FieldByName(DSFeldScheidungsquelle).AsString := Werte.SchQuelle;
+    SpeichereEheFallsNoetig(Ehen);
+  finally
+    if EigeneTabelle then Ehen.Free;
   end;
 end;
 
-procedure TDataModule2.UebernehmeDetailsElternteil(AKind, AElternteil: Integer;
-  ARolleLesen: TDetailsElternrolleLesen);
-var
-  Rolle: TFamilienVerknuepfung;
+procedure TDataModule2.UebernehmeDetailsElternteil(APersonen: TDataSet;
+  AKind, AElternteil: Integer; ARolle: TFamilienVerknuepfung);
 begin
-  if tblPersonen.State in [dsEdit, dsInsert] then tblPersonen.Post;
-  tblPersonen.IndexName := '';
-  tblPersonen.FindKey([AKind]);
-  tblPersonen.Edit;
-  Rolle := ARolleLesen;
-  if Rolle = fvVater then tblPersonenVater.AsInteger := AElternteil;
-  if Rolle = fvMutter then tblPersonenMutter.AsInteger := AElternteil;
-  tblPersonen.Post;
-  if tblPersonen.State in [dsEdit, dsInsert] then tblPersonen.Post;
-  tblPersonen.Refresh;
-  tblPersonen2.Refresh;
-  tblPersonen6.Refresh;
+  if (APersonen = nil) or not APersonen.Active then
+    raise Exception.Create(DMAusgewaehltePersonFehlt);
+  if APersonen.State in [dsEdit, dsInsert] then APersonen.Post;
+  if APersonen is TTable then TTable(APersonen).IndexName := '';
+  if not APersonen.Locate(DSFeldNummer, AKind, []) then
+    raise Exception.Create(DMKindFehlt);
+  APersonen.Edit;
+  if ARolle = fvVater then
+    APersonen.FieldByName(DSFeldVater).AsInteger := AElternteil;
+  if ARolle = fvMutter then
+    APersonen.FieldByName(DSFeldMutter).AsInteger := AElternteil;
+  APersonen.Post;
+  if APersonen is TTable then APersonen.Refresh;
+  if APersonen = tblPersonen then
+  begin
+    tblPersonen2.Refresh;
+    tblPersonen6.Refresh;
+  end;
 end;
 
 procedure TDataModule2.BereiteElternEinfuegenVor;
@@ -6922,48 +7253,56 @@ begin
   tblNachnamen.Open;
 end;
 
-function TDataModule2.EntferneNamenlosenDetailsDatensatz: Boolean;
+function TDataModule2.EntferneNamenlosenDetailsDatensatz(
+  APersonen: TDataSet): Boolean;
 begin
   Result := False;
-  if Trim(tblPersonenName.AsString) = '' then
-    if Trim(tblPersonenVornamen.AsString) = '' then
+  if (APersonen = nil) or (APersonen.State <> dsInsert) then Exit;
+  if Trim(APersonen.FieldByName(DSFeldName).AsString) = '' then
+    if Trim(APersonen.FieldByName(DSFeldVornamen).AsString) = '' then
     begin
-      tblPersonen.Delete;
+      APersonen.Cancel;
       Result := True;
     end;
 end;
 
-procedure TDataModule2.PositioniereNachDetails(ANummer: Integer);
+procedure TDataModule2.PositioniereNachDetails(APersonen: TDataSet;
+  ANummer: Integer);
 begin
-  if tblPersonen.State in [dsEdit, dsInsert] then tblPersonen.Post;
-  tblPersonen.IndexName := '';
-  tblPersonen.FindKey([ANummer]);
+  if (APersonen = nil) or not APersonen.Active then Exit;
+  if APersonen.State in [dsEdit, dsInsert] then APersonen.Post;
+  if APersonen is TTable then
+  begin
+    TTable(APersonen).IndexName := '';
+    TTable(APersonen).FindKey([ANummer]);
+  end
+  else
+    APersonen.Locate(DSFeldNummer, ANummer, []);
 end;
 
-procedure TDataModule2.AktualisiereDetailsIndexdatum;
+procedure TDataModule2.AktualisiereDetailsIndexdatum(APersonen: TDataSet);
+var
+  Jahr, Monat, Tag: string;
 begin
-  if Trim(tblPersonenGebjahr.AsString) <> '' then
+  if (APersonen = nil) or not APersonen.Active or
+    ((APersonen.State <> dsInsert) and APersonen.IsEmpty) then Exit;
+  if Trim(APersonen.FieldByName(DSFeldGeburtsjahr).AsString) <> '' then
   begin
-    try
-      tblPersonen.Edit;
-      tblPersonenIndj.AsString := tblPersonenGebjahr.AsString;
-      tblPersonenIndm.AsString := tblPersonenGebmonat.AsString;
-      tblPersonenIndt.AsString := tblPersonenGebtag.AsString;
-      tblPersonen.Post;
-    except
-    end;
+    Jahr := APersonen.FieldByName(DSFeldGeburtsjahr).AsString;
+    Monat := APersonen.FieldByName(DSFeldGeburtsmonat).AsString;
+    Tag := APersonen.FieldByName(DSFeldGeburtstag).AsString;
   end
   else
   begin
-    try
-      tblPersonen.Edit;
-      tblPersonenIndj.AsString := tblPersonenTaufjahr.AsString;
-      tblPersonenIndm.AsString := tblPersonenTaufmonat.AsString;
-      tblPersonenIndt.AsString := tblPersonenTauftag.AsString;
-      tblPersonen.Post;
-    except
-    end;
+    Jahr := APersonen.FieldByName(DSFeldTaufjahr).AsString;
+    Monat := APersonen.FieldByName(DSFeldTaufmonat).AsString;
+    Tag := APersonen.FieldByName(DSFeldTauftag).AsString;
   end;
+  APersonen.Edit;
+  APersonen.FieldByName(DSFeldIndexjahr).AsString := Jahr;
+  APersonen.FieldByName(DSFeldIndexmonat).AsString := Monat;
+  APersonen.FieldByName(DSFeldIndextag).AsString := Tag;
+  APersonen.Post;
 end;
 
 function TDataModule2.PositioniereOrtsdatei(const AOrt: string): Boolean;
@@ -7019,11 +7358,14 @@ end;
 procedure TDataModule2.SpeichereEheort(AFeld: TField; const AOrt: string;
   AUnveraendert: Boolean);
 begin
-  if (AFeld = nil) or (AFeld.DataSet <> tblEhen) then Exit;
+  if (AFeld = nil) or (AFeld.DataSet = nil) then Exit;
+  if not (SameText(AFeld.FieldName, DSFeldHeiratsort) or
+    SameText(AFeld.FieldName, DSFeldStandesamtort) or
+    SameText(AFeld.FieldName, DSFeldScheidungsort)) then Exit;
   if (AFeld.AsString = AOrt) and AUnveraendert then Exit;
-  tblEhen.Edit;
+  AFeld.DataSet.Edit;
   AFeld.AsString := AOrt;
-  tblEhen.Post;
+  SpeichereEheFallsNoetig(AFeld.DataSet);
   RegistriereOrt(AOrt);
 end;
 
@@ -7554,7 +7896,6 @@ begin
   while not tblPersonen.Eof do
   begin
     if Assigned(AFortschritt) then AFortschritt(tblPersonenNummer.AsInteger);
-    ErgaenzeGedcomElternBeziehung;
     tblPersonen.Next;
   end;
 end;
@@ -7775,74 +8116,78 @@ end;
 procedure TDataModule2.DurchlaufeGedcomFamilienverweise(
   AEmpfaenger: TGedcomFamilienverweisEmpfaenger);
 var
-  Nummer, AndererElternteil: AnsiString;
+  Nummer, AndererElternteil, Kind: AnsiString;
+  Gemeldet: TStringList;
+
+  procedure MeldeEinmal(AKind: Boolean);
+  var
+    Schluessel: string;
+  begin
+    if AKind then Schluessel := 'K' else Schluessel := 'P';
+    Schluessel := Schluessel + tblPaareFn.AsString;
+    if Gemeldet.IndexOf(Schluessel) >= 0 then Exit;
+    Gemeldet.Add(Schluessel);
+    AEmpfaenger(AKind, tblPaareFn.AsString);
+  end;
+
+  procedure MeldePartner(const AIndex, AFeld: string);
+  begin
+    tblPaare.IndexName := AIndex;
+    Nummer := Zahl6(tblPersonenNummer.AsInteger);
+    if tblPaare.FindKey([Nummer]) then
+      while not tblPaare.Eof and (tblPaare.FieldByName(AFeld).AsString = Nummer) do
+      begin
+        MeldeEinmal(False);
+        tblPaare.Next;
+      end;
+  end;
+
 begin
-  tblEhen.First;
-  if UCaseOSB(tblPersonenGeschlecht.AsString) = 'M' then
-  begin
-    tblPaare.IndexName := DSIndexPaarVater;
-    tblPaare.First;
-    Nummer := Zahl6(tblPersonenNummer.AsInteger);
-    if tblPaare.FindKey([Nummer]) then
-      while tblPaareFv.AsString = Nummer do
-      begin
-        AEmpfaenger(False, tblPaareFn.AsString);
-        tblPaare.Next;
-        if tblPaare.Eof then Break;
-      end;
-  end
-  else if UCaseOSB(tblPersonenGeschlecht.AsString) = 'W' then
-  begin
-    tblPaare.IndexName := DSIndexPaarMutter;
-    tblPaare.First;
-    Nummer := Zahl6(tblPersonenNummer.AsInteger);
-    if tblPaare.FindKey([Nummer]) then
-      while tblPaareFm.AsString = Nummer do
-      begin
-        AEmpfaenger(False, tblPaareFn.AsString);
-        tblPaare.Next;
-        if tblPaare.Eof then Break;
-      end;
-  end;
-  if tblPersonenVater.AsInteger > 0 then
-  begin
-    tblPaare.IndexName := DSIndexPaarVater;
-    tblPaare.First;
-    Nummer := Zahl6(tblPersonenVater.AsInteger);
-    if tblPaare.FindKey([Nummer]) then
+  Gemeldet := TStringList.Create;
+  try
+    MeldePartner(DSIndexPaarVater, tblPaareFv.FieldName);
+    MeldePartner(DSIndexPaarMutter, tblPaareFm.FieldName);
+    Kind := Zahl6(tblPersonenNummer.AsInteger) + '*';
+    if tblPersonenVater.AsInteger > 0 then
     begin
-      AndererElternteil := Zahl6(tblPersonenMutter.AsInteger);
-      while tblPaareFv.AsString = Nummer do
+      tblPaare.IndexName := DSIndexPaarVater;
+      tblPaare.First;
+      Nummer := Zahl6(tblPersonenVater.AsInteger);
+      if tblPaare.FindKey([Nummer]) then
       begin
-        if tblPaareFm.AsString = AndererElternteil then
+        AndererElternteil := Zahl6(tblPersonenMutter.AsInteger);
+        while tblPaareFv.AsString = Nummer do
         begin
-          AEmpfaenger(True, tblPaareFn.AsString);
-          Break;
+          if ((tblPaareFm.AsString = AndererElternteil) or
+            (tblPaareFm.AsString = Zahl6(0))) and
+            (Pos(Kind, tblPaareFk.AsString) > 0) then
+            MeldeEinmal(True);
+          tblPaare.Next;
+          if tblPaare.Eof then Break;
         end;
-        tblPaare.Next;
-        if tblPaare.Eof then Break;
       end;
     end;
-  end;
-  if tblPersonenMutter.AsInteger > 0 then
-  begin
-    tblPaare.IndexName := DSIndexPaarMutter;
-    tblPaare.First;
-    Nummer := Zahl6(tblPersonenMutter.AsInteger);
-    if tblPaare.FindKey([Nummer]) then
+    if tblPersonenMutter.AsInteger > 0 then
     begin
-      AndererElternteil := Zahl6(tblPersonenVater.AsInteger);
-      while tblPaareFm.AsString = Nummer do
+      tblPaare.IndexName := DSIndexPaarMutter;
+      tblPaare.First;
+      Nummer := Zahl6(tblPersonenMutter.AsInteger);
+      if tblPaare.FindKey([Nummer]) then
       begin
-        if tblPaareFv.AsString = AndererElternteil then
+        AndererElternteil := Zahl6(tblPersonenVater.AsInteger);
+        while tblPaareFm.AsString = Nummer do
         begin
-          AEmpfaenger(True, tblPaareFn.AsString);
-          Break;
+          if ((tblPaareFv.AsString = AndererElternteil) or
+            (tblPaareFv.AsString = Zahl6(0))) and
+            (Pos(Kind, tblPaareFk.AsString) > 0) then
+            MeldeEinmal(True);
+          tblPaare.Next;
+          if tblPaare.Eof then Break;
         end;
-        tblPaare.Next;
-        if tblPaare.Eof then Break;
       end;
     end;
+  finally
+    Gemeldet.Free;
   end;
 end;
 
@@ -7869,6 +8214,17 @@ var
   fk: AnsiString;               {005A64AA [ebp-4] Kinder-Liste im Table5-Lauf}
   uk: AnsiString;               {005A71AC [ebp-0C] Kinder-Liste im Post-Loop}
   n6, ep6, fn6: AnsiString;     {00576EB0-Temps: 6-stellige Nummer, Epnum, StrToInt(Fn)}
+  ExportPersonen: TTable;
+  GefiltertePaare: TStringList;
+
+  function PaarVerbindung(const AVerbindung: string): string;
+  begin
+    if SameText(Trim(AVerbindung), EheVerbindungVerlobung) then
+      Result := GedcomPaarVerlobung
+    else
+      Result := UpperCase(Copy(AVerbindung, 1, 1));
+  end;
+
 begin
   { 005A634C: gedausx - baut Table32 (Paar-Tabelle) auf:
     pro Person (Table1) und pro Ehe (Table5) wird - falls nicht schon ueber
@@ -7887,6 +8243,7 @@ begin
 
   tblAdoptionen.Open;                                    //005A6373..637B
   tblAdoptionen.IndexName := '';                         //005A6380..638A
+  tblAdoptionen.First;
   tblPaare.Open;                                    //005A638F..6397
   tblPaare.Close;                                   //005A639C..63A4
   tblPaare.EmptyTable;                              //005A63A9..63B1
@@ -7969,7 +8326,7 @@ begin
             tblPaareSchq.AsString :=
               tblEhenSchqu.AsString;                //005A68CB..68EE [300]
             tblPaareVb.AsString :=                  //005A68F4..6944 [2EC]
-              UpperCase(Copy(tblEhenVerbind.AsString, 1, 1));
+              PaarVerbindung(tblEhenVerbind.AsString);
             tblPaareFn.AsString := IntToStr(zaehler);   //005A694A..6968 [2D0]
             tblPaareIndj.AsString :=
               tblEhenIndj.AsString;                 //005A696E..6991 [2F0]
@@ -8051,7 +8408,7 @@ begin
             tblPaareSchq.AsString :=
               tblEhenSchqu.AsString;                //005A6F5E..6F81 [300]
             tblPaareVb.AsString :=                  //005A6F87..6FD7 [2EC]
-              UpperCase(Copy(tblEhenVerbind.AsString, 1, 1));
+              PaarVerbindung(tblEhenVerbind.AsString);
             tblPaareFn.AsString := IntToStr(zaehler);   //005A6FDD..6FFB [2D0]
             tblPaareIndj.AsString :=
               tblEhenIndj.AsString;                 //005A7001..7024 [2F0]
@@ -8146,6 +8503,28 @@ begin
     tblPersonen.Next;                                   //005A75AA..75AF
     if tblPersonen.Eof then Break;                      //005A75B4..75C0 jne->005A75D4
   end;
+  ExportPersonen := TTable.Create(nil);
+  GefiltertePaare := nil;
+  try
+    GefiltertePaare := TStringList.Create;
+    ExportPersonen.SessionName := tblPersonen.SessionName;
+    ExportPersonen.DatabaseName := tblPersonen.DatabaseName;
+    ExportPersonen.TableName := tblPersonen.TableName;
+    ExportPersonen.Filter := tblPersonen.Filter;
+    ExportPersonen.FilterOptions := tblPersonen.FilterOptions;
+    ExportPersonen.Filtered := tblPersonen.Filtered;
+    ExportPersonen.Open;
+    tblPersonen.First;
+    while not tblPersonen.Eof do
+    begin
+      ErgaenzeGedcomElternfamilie(ExportPersonen, GefiltertePaare);
+      tblPersonen.Next;
+    end;
+  finally
+    GefiltertePaare.Free;
+    ExportPersonen.Free;
+  end;
+  zaehler := tblPaare.RecordCount;
   AAdoptionsVerweise := '';                                         //005A75D4..75D9
   if tblAdoptionen.RecordCount > 0 then                  //005A75DE..75F0 jle->005A7B58
   begin
@@ -8242,75 +8621,65 @@ begin
   end;
 end;
 
-procedure TDataModule2.ErgaenzeGedcomElternBeziehung;
+procedure TDataModule2.ErgaenzeGedcomElternfamilie(APersonen: TTable;
+  AGefiltertePaare: TStrings);
 var
-  paarGefunden: Integer;
+  Vater, Mutter, Kind, PaarSchluessel, GesuchteNummer: AnsiString;
+  PaarNummer, Index: Integer;
+  Gefiltert: Boolean;
 begin
-  if (tblPersonenVater.AsInteger > 0) and      //005A89C5..89D4 jle->8C5C
-     (tblPersonenMutter.AsInteger > 0) then    //005A89DA..89E9 jle->8C5C
+  if (tblPersonenVater.AsInteger <= 0) or
+     (tblPersonenMutter.AsInteger <= 0) or
+     (tblPersonenVater.AsInteger = tblPersonenMutter.AsInteger) then Exit;
+  if APersonen.FindKey([tblPersonenVater.AsInteger]) then
+    Vater := Zahl6(tblPersonenVater.AsInteger)
+  else
+    Vater := Zahl6(0);
+  if APersonen.FindKey([tblPersonenMutter.AsInteger]) then
+    Mutter := Zahl6(tblPersonenMutter.AsInteger)
+  else
+    Mutter := Zahl6(0);
+  if (Vater = Zahl6(0)) and (Mutter = Zahl6(0)) then Exit;
+  Gefiltert := (Vater = Zahl6(0)) or (Mutter = Zahl6(0));
+  GesuchteNummer := '';
+  if Gefiltert then
   begin
-    if tblEhen2.FindKey(                   //005A89EF..8A20 je->8B7C
-         [tblPersonenVater.AsInteger]) then
+    PaarSchluessel := Zahl6(tblPersonenVater.AsInteger) +
+      Zahl6(tblPersonenMutter.AsInteger);
+    Index := AGefiltertePaare.IndexOfName(string(PaarSchluessel));
+    if Index >= 0 then
+      GesuchteNummer := AGefiltertePaare.ValueFromIndex[Index];
+  end;
+  Kind := Zahl6(tblPersonenNummer.AsInteger) + '*';
+  tblPaare.IndexName := DSIndexPaarVater;
+  if tblPaare.FindKey([Vater]) then
+  begin
+    while not tblPaare.Eof and (tblPaareFv.AsString = Vater) do
     begin
-      paarGefunden := 0;                                       //005A8A26 xor edi
-      { 005A8A28..8A8D: innere Suche in Table10 (Index 'num') - bricht ab,
-        sobald Nummer <> Vater ist (Ende der Treffergruppe). }
-      while True do                                   //005A8A28 jmp->8A6F (Ruecklauf 8A8D)
+      if (tblPaareFm.AsString = Mutter) and
+        (not Gefiltert or ((GesuchteNummer <> '') and
+          (tblPaareFn.AsString = GesuchteNummer))) then
       begin
-        if tblEhen2Nummer.AsInteger <>     //005A8A6F..8A8D je->8A2A
-           tblPersonenVater.AsInteger then
-          Break;                                      //   -> 005A8A8F
-        if tblEhen2Epnum.AsInteger =       //005A8A2A..8A48 jne->8A51
-           tblPersonenMutter.AsInteger then
+        if Pos(Kind, tblPaareFk.AsString) = 0 then
         begin
-          paarGefunden := 1;                                   //005A8A4A
-          Break;                                      //005A8A4F jmp->8A8F
+          tblPaare.Edit;
+          tblPaareFk.AsString := tblPaareFk.AsString + Kind;
+          tblPaare.Post;
         end;
-        tblEhen2.Next;                     //005A8A51
-        if tblEhen2.Eof then Break;        //005A8A5E..8A6D jne->8A8F
+        Exit;
       end;
-      if paarGefunden = 0 then                                 //005A8A8F..8A91 jne->8C5C
-      begin
-        { 005A8A97..8B77: Zahn 1 (Vater->Mutter) und Zahn 2 (Mutter->Vater) }
-        tblEhen2.Append;                   //005A8A97
-        tblEhen2Nummer.AsInteger :=        //005A8AA4..8AB1 [3B4]
-          tblPersonenVater.AsInteger;          //   <- [538]
-        tblEhen2Epnum.AsInteger :=         //005A8AC3..8AD0 [3B8]
-          tblPersonenMutter.AsInteger;         //   <- [53C]
-        tblEhen2Verbind.AsString :=        //005A8AE2 [3E4]
-          EheVerbindungAndere;
-        tblEhen2.Post;                     //005A8AF7
-        tblEhen2.Append;                   //005A8B07
-        tblEhen2Nummer.AsInteger :=        //005A8B14..8B21
-          tblPersonenMutter.AsInteger;
-        tblEhen2Epnum.AsInteger :=         //005A8B33..8B40
-          tblPersonenVater.AsInteger;
-        tblEhen2Verbind.AsString :=        //005A8B52
-          EheVerbindungAndere;
-        tblEhen2.Post;                     //005A8B67
-      end;
-    end
-    else
-    begin
-      { 005A8B7C..8C4C: Paar nicht vorhanden - beide Zaehne anlegen }
-      tblEhen2.Append;                     //005A8B7C
-      tblEhen2Nummer.AsInteger :=          //005A8B89..8B96
-        tblPersonenVater.AsInteger;
-      tblEhen2Epnum.AsInteger :=           //005A8BA8..8BB5
-        tblPersonenMutter.AsInteger;
-      tblEhen2Verbind.AsString :=          //005A8BC7
-        EheVerbindungAndere;
-      tblEhen2.Post;                       //005A8BDC
-      tblEhen2.Append;                     //005A8BEC
-      tblEhen2Nummer.AsInteger :=          //005A8BF9..8C06
-        tblPersonenMutter.AsInteger;
-      tblEhen2Epnum.AsInteger :=           //005A8C18..8C25
-        tblPersonenVater.AsInteger;
-      tblEhen2Verbind.AsString :=          //005A8C37
-        EheVerbindungAndere;
-      tblEhen2.Post;                       //005A8C4C
+      tblPaare.Next;
     end;
   end;
+  PaarNummer := tblPaare.RecordCount + 1;
+  tblPaare.Append;
+  tblPaareFv.AsString := Vater;
+  tblPaareFm.AsString := Mutter;
+  tblPaareFk.AsString := Kind;
+  tblPaareFn.AsString := IntToStr(PaarNummer);
+  tblPaare.Post;
+  if Gefiltert then
+    AGefiltertePaare.Add(string(PaarSchluessel) + '=' + IntToStr(PaarNummer));
 end;
 
 procedure TDataModule2.ErstelleGedcomVorfahrenFamilien(

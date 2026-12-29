@@ -18,13 +18,13 @@ type
 implementation
 
 uses
-  Controls, Forms, PersonComparisonOptionsForm;
+  Controls, Forms, AHNFokoVergleichParameter;
 
 procedure TTestAHW52ComparisonParameterCancel.TestUnboundCounterIncrement;
 var
-  comparisonDialog: TPersonComparisonOptionsForm;
+  comparisonDialog: TForm35;
 begin
-  comparisonDialog := TPersonComparisonOptionsForm.CreateNew(nil);
+  comparisonDialog := TForm35.CreateNew(nil);
   try
     GlobalVar_025358FC := 5;
     comparisonDialog._PROC_005CFAA4(comparisonDialog);
@@ -38,9 +38,9 @@ end;
 
 procedure TTestAHW52ComparisonParameterCancel.TestUnboundCounterDecrement;
 var
-  comparisonDialog: TPersonComparisonOptionsForm;
+  comparisonDialog: TForm35;
 begin
-  comparisonDialog := TPersonComparisonOptionsForm.CreateNew(nil);
+  comparisonDialog := TForm35.CreateNew(nil);
   try
     GlobalVar_025358FC := 5;
     comparisonDialog._PROC_005CFAD4(comparisonDialog);
@@ -55,21 +55,19 @@ end;
 procedure TTestAHW52ComparisonParameterCancel.
   TestCancelResetsSelectionStateAndModalResult;
 var
-  comparisonDialog: TPersonComparisonOptionsForm;
+  comparisonDialog: TForm35;
 begin
-  comparisonDialog := TPersonComparisonOptionsForm.CreateNew(nil);
-  Form35 := comparisonDialog;
+  comparisonDialog := TForm35.Create(nil);
   try
     GlobalVar_02535B90 := 1;
 
-    comparisonDialog.BitBtn4Click(nil);
+    comparisonDialog.bbtAbbruch.Click;
 
     AssertEquals('Cancel should clear the selected-row state.', 0,
       GlobalVar_02535B90);
     AssertEquals('Cancel should set the cancel modal result.', mrCancel,
       comparisonDialog.ModalResult);
   finally
-    Form35 := nil;
     GlobalVar_02535B90 := 0;
     comparisonDialog.Free;
   end;

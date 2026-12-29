@@ -17,13 +17,13 @@ type
 implementation
 
 uses
-  Forms, SysUtils, GenealogyListOptionsForm;
+  Forms, SysUtils, AHNFokoFeldauswahl;
 
 procedure TTestAHW52ChoiceDialogCounters.TestIncrement;
 var
-  choiceDialog: TGenealogyListOptionsForm;
+  choiceDialog: TForm31;
 begin
-  choiceDialog := TGenealogyListOptionsForm.CreateNew(nil);
+  choiceDialog := TForm31.CreateNew(nil);
   try
     GlobalVar_0061E108 := 4;
     choiceDialog._PROC_00563108(choiceDialog);
@@ -36,9 +36,9 @@ end;
 
 procedure TTestAHW52ChoiceDialogCounters.TestDecrement;
 var
-  choiceDialog: TGenealogyListOptionsForm;
+  choiceDialog: TForm31;
 begin
-  choiceDialog := TGenealogyListOptionsForm.CreateNew(nil);
+  choiceDialog := TForm31.CreateNew(nil);
   try
     GlobalVar_0061E108 := 4;
     choiceDialog._PROC_00563138(choiceDialog);

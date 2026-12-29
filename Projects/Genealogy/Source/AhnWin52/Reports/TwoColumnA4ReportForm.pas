@@ -3,8 +3,8 @@ unit TwoColumnA4ReportForm;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics,
-  Controls, Forms, Dialogs, StdCtrls
+  SysUtils, Classes, Graphics,
+  Controls, Forms, Dialogs
   {$IFDEF FPC}, DB, Unit25ListReport{$ELSE}, QuickRpt, QRCtrls{$ENDIF};
 type
   TTwoColumnA4ReportForm=class(TForm)
@@ -55,6 +55,7 @@ implementation
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}
+{$WARN 5024 OFF}
 
 procedure TTwoColumnA4ReportForm._PROC_0055FDD4(Sender : TObject);
 begin

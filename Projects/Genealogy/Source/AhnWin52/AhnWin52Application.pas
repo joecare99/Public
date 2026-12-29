@@ -2,6 +2,7 @@ unit AhnWin52Application;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 
@@ -10,11 +11,66 @@ procedure RunAhnWin52;
 implementation
 
 uses
-  Classes, SysUtils, DB, LazUTF8, Forms, frmAhnenWinMain, GenealogyDataModule,
-  GenealogyDataModuleAccess, AboutForm, frm_Splash, Dialogs,
-  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, AHW52CredentialSetupDialog,
-  AHW52CredentialStore
+  Classes, SysUtils, LazUTF8, Forms, AHNHauptfenster,
+  AHNUeber, AHNSplash, Dialogs, AHNProgrammUIStrings,
+  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
+  AHW52StartupDirectory, AHW52CredentialSetupDialog,
+  AHW52CredentialStore, AHW52Profil
   {$IFDEF UNIX}, clocale{$ENDIF};
+{$WARN 5024 OFF}
+
+procedure LogStartup(const AText: string);
+var
+  FileName: string;
+  Stream: TFileStream;
+  Data: RawByteString;
+begin
+  FileName := IncludeTrailingPathDelimiter(
+    GetEnvironmentVariableUTF8('LOCALAPPDATA')) + 'AHNWIN52\AHNWIN52.log';
+  try
+    ForceDirectories(ExtractFileDir(FileName));
+    if FileExists(FileName) then
+      Stream := TFileStream.Create(FileName, fmOpenReadWrite or fmShareDenyNone)
+    else
+      Stream := TFileStream.Create(FileName, fmCreate or fmShareDenyNone);
+    try
+      Stream.Seek(0, soEnd);
+      Data := UTF8Encode(FormatDateTime('yyyy-mm-dd hh:nn:ss.zzz', Now) +
+        ' ' + AText + LineEnding);
+      if Data <> '' then
+        Stream.WriteBuffer(Data[1], Length(Data));
+    finally
+      Stream.Free;
+    end;
+  except
+    // Logging must never prevent startup.
+  end;
+end;
+
+type
+  TStartupLog = class
+    procedure HandleException(Sender: TObject; E: Exception);
+  end;
+
+procedure TStartupLog.HandleException(Sender: TObject; E: Exception);
+begin
+  LogStartup('Exception: ' + E.ClassName + ': ' + E.Message);
+end;
+
+function PickStartupTenantDirectory(out ADirectory: string): Boolean;
+var
+  Dialog: TSelectDirectoryDialog;
+begin
+  ADirectory := '';
+  Dialog := TSelectDirectoryDialog.Create(nil);
+  try
+    Dialog.Title := 'Mandant auswählen';
+    Result := Dialog.Execute;
+    if Result then ADirectory := Dialog.FileName;
+  finally
+    Dialog.Free;
+  end;
+end;
 
 procedure RunPersonSearchPreview(FromCommandLine: Boolean);
 var
@@ -25,6 +81,7 @@ begin
       raise EReadOnlyPersonSearch.Create(
         'Aufruf: AHNWIN52 --read-only [Mandantenverzeichnis]');
     Application.CreateForm(TReadOnlyPersonSearchForm, SearchForm);
+    SearchForm.SetTenantSession(CreateReadOnlyTenantSession);
     if FromCommandLine and (ParamCount = 2) then
       SearchForm.OpenTenantDirectory(ParamStr(2));
   except
@@ -40,14 +97,17 @@ end;
 
 procedure RunAhnWin52;
 var
-  DataDirectory, StartupError: string;
-  TenantOpenFailed: Boolean;
-  SelectionSource: TDataSource;
+  DataDirectory, SelectedDirectory, StartupError: string;
+  StartupLog: TStartupLog;
 begin
+  LogStartup('RunAhnWin52 start; ParamCount=' + IntToStr(ParamCount));
   Application.Scaled := True;
   RequireDerivedFormResource := True;
   Application.Initialize;
-  Application.Title := 'AHNENWIN 5.2';
+  StartupLog := TStartupLog.Create;
+  Application.OnException := @StartupLog.HandleException;
+  if StartupLog = nil then ;
+  Application.Title := ProgrammName;
   if ParamStr(1) = '--set-passwd' then
   begin
     if ParamCount <> 1 then
@@ -78,79 +138,59 @@ begin
     Exit;
   end;
   DataDirectory := GetEnvironmentVariableUTF8('AHNWIN52_DATA_DIRECTORY');
-  if (ParamCount = 0) and (Trim(DataDirectory) = '') then
+  if ParamCount > 1 then
   begin
-    RunPersonSearchPreview(False);
+    MessageDlg('Aufruf: AHNWIN52 [Mandantenverzeichnis]', mtError, [mbOK], 0);
+    ExitCode := 2;
     Exit;
   end;
-  // Create the splash outside CreateForm so it cannot become the LCL MainForm.
-  TenantOpenFailed := False;
+  if ParamCount = 1 then
+    DataDirectory := ParamStrUTF8(1);
+  if not ResolveStartupDirectory(DataDirectory, @PickStartupTenantDirectory,
+    SelectedDirectory) then
+    DataDirectory := ''
+  else
+    DataDirectory := SelectedDirectory;
+  Application.CreateForm(TAHNHauptfenster, Hauptfenster);
+  Application.CreateForm(TForm9, Form9);
+  Form8 := nil;
   StartupError := '';
-  frmSplash := TfrmSplash.Create(Application);
-  try
-    frmSplash.Show;
-    frmSplash.Update;
-    try
-      DataModule2 := TGenealogyDataModule.PrepareConfiguredTenant(
-        Application, DataDirectory);
-    except
-      on E: EFOpenError do
-      begin
-        if ParamCount <> 0 then
-          raise;
-        TenantOpenFailed := True;
-        StartupError := E.Message;
-      end;
-    end;
-    if not TenantOpenFailed then
-      Application.CreateForm(TForm1, Form1);
-  finally
-    FreeAndNil(frmSplash);
-  end;
-  if TenantOpenFailed then
+  if Trim(DataDirectory) <> '' then
   begin
-    FreeAndNil(DataModule2);
-    MessageDlg(Format('Der konfigurierte Mandant konnte nicht geöffnet werden: ' +
-      '%s%sBitte wählen Sie einen Mandanten aus.', [StartupError, LineEnding]),
-      mtWarning, [mbOK], 0);
-    RunPersonSearchPreview(False);
-    Exit;
-  end;
-  Application.CreateForm(TAboutForm, AboutDialog);
-  try
-    GenealogyDataModuleAccess.GenealogyDataModule :=
-      CreateGenealogyDataModuleAdapter(DataModule2);
-    GenealogyDataModuleAccess.TemporaryDataModule :=
-      CreateTemporaryDataModuleAdapter(DataModule2);
-    Form1.PersonDetailsFrame.BindReadOnlySelection(nil);
-    Form1.PersonEditFrame.BindReadOnlyChildren(nil, nil);
-    Form1.PersonTextFrame.BindReadOnlySelection(nil, nil);
-    Form1.AddressFrame.BindReadOnlySelection(nil, nil);
-    Form1.PicturesFrame.EnableReadOnlyPlaceholder;
-    Form1.SiblingsFrame.BindReadOnlySelection(nil, nil);
-    Form1.RelationshipsFrame.BindReadOnlySelection(nil, nil);
-    Form1.gridanp;
+    Form8 := TForm8.Create(Application);
     try
-      SelectionSource := DataModule2.OpenConfiguredPersonSelection;
-      Form1.PersonSelectionFrame.BindReadOnlySelection(SelectionSource);
-      Form1.PersonDetailsFrame.BindReadOnlySelection(SelectionSource);
-      Form1.PersonEditFrame.BindReadOnlyChildren(SelectionSource, DataModule2);
-      Form1.PersonTextFrame.BindReadOnlySelection(SelectionSource, DataModule2);
-      Form1.AddressFrame.BindReadOnlySelection(SelectionSource, DataModule2);
-      Form1.PersonSelectionFrame.BindPersonNumberSearch(DataModule2);
-      Form1.PersonDetailsFrame.BindParentNavigation(DataModule2);
-      Form1.SiblingsFrame.BindReadOnlySelection(SelectionSource, DataModule2);
-      Form1.RelationshipsFrame.BindReadOnlySelection(SelectionSource, DataModule2);
-      Form1.PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
-    except
-      on E: Exception do
-        MessageDlg('Die Personenauswahl konnte nicht geladen werden: ' +
-          E.Message, mtWarning, [mbOK], 0);
+      AHW52PumpMethod := @Application.ProcessMessages;
+      Form8.Show;
+      Form8.Update;
+      LogStartup(string('Mandant wird geöffnet: ') + DataDirectory);
+      try
+        Hauptfenster.SwitchTenant(DataDirectory);
+        LogStartup(string('Mandant geöffnet: ') + Hauptfenster.ActiveDirectory);
+      except
+        on E: Exception do
+        begin
+          StartupError := E.Message;
+          LogStartup(string('Mandant konnte nicht geöffnet werden: ') +
+            E.ClassName + ': ' + E.Message);
+        end;
+      end;
+    finally
+      { Nur die Freigabe erteilen; der Splash beendet seine Animation und
+        schliesst sich selbst (ab Frame 60). }
+      AHW52PumpMethod := nil;
+      Form8.FreigabeZumSchliessen;
     end;
+    if StartupError <> '' then
+      MessageDlg(Format('Der Mandant konnte nicht geöffnet werden: %s%s' +
+        'Die Anwendung startet ohne Mandant; über "Mandant öffnen/wechseln" ' +
+        'kann ein Verzeichnis gewählt werden.', [StartupError, LineEnding]),
+        mtWarning, [mbOK], 0);
+  end;
+  try
     Application.Run;
   finally
-    GenealogyDataModuleAccess.TemporaryDataModule := nil;
-    GenealogyDataModuleAccess.GenealogyDataModule := nil;
+    FreeAndNil(Form8);
+    LogStartup('Anwendung beendet');
   end;
 end;
 

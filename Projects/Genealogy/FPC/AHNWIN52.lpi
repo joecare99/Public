@@ -50,7 +50,7 @@
         <PackageName Value="FCL"/>
       </Item5>
     </RequiredPackages>
-    <Units Count="8">
+    <Units Count="19">
       <Unit0>
         <Filename Value="AHNWIN52.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -63,7 +63,7 @@
         <ResourceBaseClass Value="Form"/>
       </Unit1>
       <Unit2>
-        <Filename Value="..\Source\AhnWin52\DataModules\GenealogyDataModule.pas"/>
+        <Filename Value="..\Source\AhnWin52\Daten\AHNDatenmodul.pas"/>
         <IsPartOfProject Value="True"/>
         <ComponentName Value="DataModule2"/>
         <HasResources Value="True"/>
@@ -88,13 +88,66 @@
         <IsPartOfProject Value="True"/>
       </Unit5>
       <Unit6>
-        <Filename Value="..\Source\AhnWin52\Services\ReadOnlyPersonSearch.pas"/>
+        <Filename Value="..\Source\AhnWin52\Dienste\ReadOnlyPersonSearch.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit6>
       <Unit7>
         <Filename Value="..\Source\AhnWin52\Forms\ReadOnlyPersonSearchForm.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit7>
+      <Unit8>
+        <Filename Value="..\Source\AhnWin52\Forms\AHW52SourceListForm.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="AHW52SourceListForm"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit8>
+      <Unit9>
+        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52SourceListViewModel.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit9>
+      <Unit10>
+        <Filename Value="..\Source\AhnWin52\Forms\AHW52NameListForm.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="AHW52NameListForm"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit10>
+      <Unit11>
+        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52NameListViewModel.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit11>
+      <Unit12>
+        <Filename Value="..\Source\AhnWin52\Forms\AHW52DerivedListForm.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="AHW52DerivedListForm"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit12>
+      <Unit13>
+        <Filename Value="..\Source\AhnWin52\Dienste\AHW52DerivedListContracts.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit13>
+      <Unit14>
+        <Filename Value="..\Source\AhnWin52\Dienste\AHW52ConfiguredDerivedListRepository.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit14>
+      <Unit15>
+        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52RelationshipsContracts.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit15>
+      <Unit16>
+        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52RelationshipsViewModel.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit16>
+      <Unit17>
+        <Filename Value="..\Source\AhnWin52\Dienste\AHW52ConfiguredRelationshipsRepository.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit17>
+      <Unit18>
+        <Filename Value="..\Source\AhnWin52\Views\AHNHauptfenster.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit18>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
@@ -105,7 +158,7 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Forms;..\Source\AhnWin52\DataModules;..\Source\AhnWin52\Services;..\Source\AhnWin52\Model;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\DBTables;$(LazarusDir)\components\lazreport\source\addons\lrFclPDFExport"/>
+      <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Views;..\Source\AhnWin52\Forms;..\Source\AhnWin52\Daten;..\Source\AhnWin52\Dienste;..\Source\AhnWin52\Formatierung;..\Source\AhnWin52\Vertraege;..\Source\AhnWin52\Models;..\Source\AhnWin52\Reports;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Ressourcen;..\Source\AhnWin52\Compat\DBTables;$(LazarusDir)\components\lazreport\source\addons\lrFclPDFExport"/>
       <UnitOutputDirectory Value="..\..\..\bin\$(TargetCPU)-$(TargetOS)\units-AHNWIN52"/>
     </SearchPaths>
     <Linking>

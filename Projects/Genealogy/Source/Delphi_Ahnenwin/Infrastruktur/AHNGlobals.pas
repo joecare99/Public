@@ -16,7 +16,8 @@ unit AHNGlobals;
 interface
 
 uses
-  SysUtils, Classes, DB, DBTables, DBCommon, Controls, Graphics, Forms;
+  SysUtils, Classes, DB, DBTables, DBCommon, Controls, Graphics, Forms,
+  AHNVerwandtschaftsLayout, AHNVorfahrenSpiegelQuelle, AHNNachfahrenSpiegelQuelle;
 
 type
   { The chart layout arrays of Unit13 (Phase A). Both grids hold one
@@ -28,8 +29,8 @@ type
     (row, dword index) pairs in the comments of the variables below;
     the recon keeps one variable per grid and re-expresses the inner
     offsets arithmetically, exactly as the disassembly does. }
-  TChartRow = array[0..101] of Integer; // 408 bytes = $198
-  TChartRows = array[0..9999] of TChartRow; // 10000 rows (1..10000 in the original code)
+  TChartRow = AHNVerwandtschaftsLayout.TChartRow;
+  TChartRows = AHNVerwandtschaftsLayout.TChartRows;
 
   { The person mirror built by TForm13.Vorf_erm1/Nach_erm: one record
     per person, $214 = 532 bytes, Count $13880 = 80000. Pinned fields
@@ -38,8 +39,8 @@ type
     (the Len byte is compared with 'W' = female marker), +$10E and
     +$160 further ShortString[28]; +$204/+206 are word fields of the
     previous record in negative-offset form ([ebx-$A]/[ebx-$8]). }
-  TPersonRec = array[0..531] of Byte; // 532 bytes = $214
-  TPersonRecs = array[0..79999] of TPersonRec;
+  TPersonRec = AHNVorfahrenSpiegelQuelle.TPersonRec;
+  TPersonRecs = AHNVorfahrenSpiegelQuelle.TPersonRecs;
 
   { nachf_neu BFS node grid (base 01044CE8). Every row is $94 = 148
     bytes, 10000 rows; the IDR labels touching this grid map as:
@@ -52,12 +53,9 @@ type
     50 bytes), 01044D7C = start of row 1 (the $94-byte $2710-Schleife
     clears rows 1..10000). Raw Bytes: Row[0..50] = Name ShortString
     (Len byte at 0), Row[51..101] = Partner ShortString. }
-  TNachfNode = packed record
-    Nummer, Row, Col, Ref1, Ref2, Flag1, Flag2, Order, F20, F24, Flag3: Integer; // $00-$2B
-    Raw: array[0..103] of Byte; // $2C: Name ShortString, $5F: Partner ShortString
-  end;
-  TNachfNodes = array[0..9999] of TNachfNode;
-  PNachfNode = ^TNachfNode;
+  TNachfNode = AHNNachfahrenSpiegelQuelle.TNachfNode;
+  TNachfNodes = AHNNachfahrenSpiegelQuelle.TNachfNodes;
+  PNachfNode = AHNNachfahrenSpiegelQuelle.PNachfNode;
 
 var
   gIntReserve: Integer; //0054F9C4  used by Unit26

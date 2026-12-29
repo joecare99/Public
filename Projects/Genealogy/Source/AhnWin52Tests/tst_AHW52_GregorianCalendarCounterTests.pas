@@ -17,13 +17,13 @@ type
 implementation
 
 uses
-  Forms, GregorianCalendar;
+  Forms, AHNGregorianischerKalender;
 
 procedure TTestAHW52GregorianCalendarCounters.TestIncrement;
 var
-  calendarForm: TGregorianCalendarForm;
+  calendarForm: TForm6;
 begin
-  calendarForm := TGregorianCalendarForm.CreateNew(nil);
+  calendarForm := TForm6.CreateNew(nil);
   try
     GlobalVar_025358EC := 41;
     calendarForm._PROC_005CE618(calendarForm);
@@ -36,9 +36,9 @@ end;
 
 procedure TTestAHW52GregorianCalendarCounters.TestDecrement;
 var
-  calendarForm: TGregorianCalendarForm;
+  calendarForm: TForm6;
 begin
-  calendarForm := TGregorianCalendarForm.CreateNew(nil);
+  calendarForm := TForm6.CreateNew(nil);
   try
     GlobalVar_025358EC := 41;
     calendarForm._PROC_005CE648(calendarForm);

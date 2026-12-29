@@ -1,4 +1,4 @@
-object Form24: TOrtsfamilienbuchOptionsForm
+object Form24: TForm24
   Left = 199
   Top = 113
   BorderIcons = []

@@ -264,7 +264,7 @@ type
   public
     procedure Leeren;
     procedure Paar(ABezug, AZiel: Integer; AArt: TFamilienMenueArt;
-      const APraefix, AName: string);
+      const APraefix, AName: string; ATrennbar: Boolean = True);
     function Anzahl: Integer;
     function Aktion(AIndex: Integer): TFamilienMenueAktion;
   end;
@@ -1232,9 +1232,11 @@ begin
 end;
 
 procedure TFamilienAktionenModel.Paar(ABezug, AZiel: Integer;
-  AArt: TFamilienMenueArt; const APraefix, AName: string);
+  AArt: TFamilienMenueArt; const APraefix, AName: string;
+  ATrennbar: Boolean);
 begin
-  FuegeHinzu(ABezug, AZiel, AArt, APraefix, AName, True);
+  if ATrennbar then
+    FuegeHinzu(ABezug, AZiel, AArt, APraefix, AName, True);
   FuegeHinzu(ABezug, AZiel, AArt, APraefix, AName, False);
 end;
 

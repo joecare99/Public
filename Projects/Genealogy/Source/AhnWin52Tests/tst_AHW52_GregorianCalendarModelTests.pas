@@ -5,7 +5,7 @@ unit tst_AHW52_GregorianCalendarModelTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52GregorianCalendarModel = class(TTestCase)
@@ -140,9 +140,6 @@ begin
   AssertEqual('Year after rejected update', 2000, viewModel.Year);
   AssertText('Data after rejected update', '29', viewModel.GetDayCellText(0, 14, 2));
 end;
-
-var
-  year: Integer;
 
 procedure TTestAHW52GregorianCalendarModel.TestCaseAllSupportedYears;
 var

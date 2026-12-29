@@ -124,7 +124,7 @@ Legend: **done** = the body was reconstructed from the listing,
   - done `anzeigen1Click`  @`005EF6DC`
   - done `GregorianischerKalender1Click`  @`005EF700`
   - done `FrzRevolutionskalender1Click`  @`005EF778`
-  - done `zuAHNENWIN1Click`  @`005EF7F0`
+  - done `mnuProgrammInfoClick` (ehemals `zuAHNENWIN1Click`) @`005EF7F0`
   - done `Hausname1Click`  @`005EF944`
   - done `StringGrid1RowMoved`  @`005EFBF4`
   - done `StringGrid2RowMoved`  @`005EFD84`

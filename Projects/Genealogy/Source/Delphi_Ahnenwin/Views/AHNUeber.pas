@@ -24,18 +24,19 @@ unit AHNUeber;
 interface
 
 uses
-  SysUtils, Classes, StdCtrls, ExtCtrls, Forms, Controls, Grids, DB, Windows;
+  SysUtils, Classes, StdCtrls, ExtCtrls, Forms, Controls, Grids, DB, Windows,
+  AHNAnimation;
 
 type
   TForm9 = class(TForm)
   published
-    lblAHNENWIN51: TLabel; //2F0
+    lblProgrammname: TLabel; //2F0
     imgPersonenbild: TImage; //2F4
-    lblWert2: TLabel; //2F8
-    lblDrHeribertReitmeier: TLabel; //2FC
-    lblPerlacherStr122e: TLabel; //300
-    lblD81539M252nchen: TLabel; //304
-    lblEmailReitmeierHeriberttonlin: TLabel; //308
+    lblCopyright: TLabel; //2F8
+    lblAutor: TLabel; //2FC
+    lblStrasse: TLabel; //300
+    lblOrt: TLabel; //304
+    lblEmail: TLabel; //308
     imgGalerie: TImage; //30C
     lblWert9: TLabel; //310
     lblWert10: TLabel; //314
@@ -44,12 +45,17 @@ type
     tmrWert1: TTimer; //320
     procedure FormActivate(Sender: TObject); //005C6C60
     procedure FormShow(Sender: TObject); //005C6D74
+    procedure FormHide(Sender: TObject);
     procedure FormCreate(Sender: TObject); //005C6D80
     procedure FormKeyDown(sender:tobject;var key:word;shift:tshiftstate); //005C6C48
     procedure FormClick(Sender: TObject); //005C6C1C
     procedure FormMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X: Integer; Y: Integer); //005C6C28
     procedure tmrWert1Timer(Sender: TObject); //005C6C3C
+  private
+    FAnim: TAHNAnimation;
+  public
+    destructor Destroy; override;
   end;
 
 var
@@ -58,9 +64,10 @@ var
 implementation
 
 uses
-  AHNGlobals;
+  AHNGlobals, AHNProgrammUIStrings, AHNZeichenHelfer;
 
 {$R ..\Forms\Ueber.DFM}
+{$R ..\Ressourcen\AHNUeberAnimation.res}
 
 // 005C6C1C
 procedure TForm9.FormClick(Sender: TObject);
@@ -99,10 +106,7 @@ end;
 // 005C6C60
 procedure TForm9.FormActivate(Sender: TObject);
 begin
-  { The copyright line. The string of the original binary starts with the
-    byte $A9, which is the copyright sign in the code page 1252 that the
-    program uses. }
-  lblWert2.Caption := '#169 1998-2014';
+  lblCopyright.Caption := MaskiereTastenkurzzeichen(ProgrammCopyright);
 
   { The date of the output and the date of the last change are taken from
     the two global doubles at $02536924 and $0253691C. A value of 0 means
@@ -124,16 +128,49 @@ procedure TForm9.FormShow(Sender: TObject);
 begin
   { The listing only refreshes the form. }
   Refresh;
+  if FAnim <> nil then
+    FAnim.Start;
+end;
+
+procedure TForm9.FormHide(Sender: TObject);
+begin
+  if FAnim <> nil then
+    FAnim.Stop;
 end;
 
 // 005C6D80
 procedure TForm9.FormCreate(Sender: TObject);
 begin
+  Caption := ProgrammName;
+  lblProgrammname.Caption := MaskiereTastenkurzzeichen(ProgrammName);
+  lblCopyright.Caption := MaskiereTastenkurzzeichen(ProgrammCopyright);
+  lblAutor.Caption := MaskiereTastenkurzzeichen(Format(ProgrammAutorTitel, [ProgrammAutor]));
+  lblStrasse.Caption := MaskiereTastenkurzzeichen(ProgrammStrasse);
+  lblOrt.Caption := MaskiereTastenkurzzeichen(ProgrammOrt);
+  lblEmail.Caption := MaskiereTastenkurzzeichen(ProgrammEmail);
+  if FAnim = nil then
+  begin
+    FAnim := TAHNAnimation.Create('AHN_INFO_ANIM');
+    FAnim.Loop := False;
+  end;
+  FAnim.TargetImage := imgPersonenbild;
+  OnHide := FormHide;
   { The client width and height of the form are remembered in the two
     global integers at $02536884 and $02536888 - the listing reads them
     from the form and stores them in the globals. }
   gIntWert9 := ClientWidth;
   gIntWert92 := ClientHeight;
+end;
+
+destructor TForm9.Destroy;
+begin
+  if FAnim <> nil then
+  begin
+    FAnim.Stop;
+    FAnim.Free;
+    FAnim := nil;
+  end;
+  inherited Destroy;
 end;
 
 end.
