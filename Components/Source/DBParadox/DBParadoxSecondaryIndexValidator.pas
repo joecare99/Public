@@ -5,7 +5,7 @@ unit DBParadoxSecondaryIndexValidator;
 interface
 
 uses
-  SysUtils;
+  SysUtils, DBParadoxComparator;
 
 type
   EDBParadoxSecondaryIndexValidationError = class(Exception);
@@ -14,10 +14,16 @@ procedure ValidateDBParadoxSecondaryIndexFiles(const XgTemplate, YgTemplate,
   XgFile, YgFile: TBytes; APrimaryIndexRevision: Byte;
   ATableDataBlockCount: Integer);
 
+procedure ValidateDBParadoxSecondaryIndexFilesWithComparators(
+  const XgTemplate, YgTemplate, XgFile, YgFile: TBytes;
+  APrimaryIndexRevision: Byte; ATableDataBlockCount: Integer;
+  AFactory: TDBParadoxComparatorFactory);
+
 implementation
 
 uses
-  DBParadoxBlockCipher;
+  DBParadoxBlockCipher, DBParadoxSecondaryKeyComparator,
+  DBParadoxSecondaryIndexBuilder;
 
 const
   DataHeaderSize = $78;
@@ -61,12 +67,14 @@ type
     FYgHeader: TSidecarHeader;
     FXgRecordCount: Integer;
     FYgRecordCount: Integer;
+    FComparator: TDBParadoxSecondaryKeyComparator;
     function WalkNode(ABlockNumber, ALevel: Integer):
       TSecondaryBlockSummary;
   public
     constructor Create(const AYgFile: TBytes;
       const AXgSummaries: TSecondaryBlockSummaries;
-      const AYgHeader: TSidecarHeader; AKeyLength, AXgRecordCount: Integer);
+      const AYgHeader: TSidecarHeader; AKeyLength, AXgRecordCount: Integer;
+      AComparator: TDBParadoxSecondaryKeyComparator);
     procedure Validate;
   end;
 
@@ -112,10 +120,12 @@ begin
      (CompareByte(ALeft[0], ARight[0], Length(ALeft)) = 0));
 end;
 
-function CompareKeys(const ALeft, ARight: TBytes): Integer;
+function CompareKeys(const ALeft, ARight: TBytes;
+  AComparator: TDBParadoxSecondaryKeyComparator): Integer;
 var
   Index, CommonLength: SizeInt;
 begin
+  if AComparator <> nil then Exit(AComparator.Compare(ALeft, ARight));
   CommonLength := Length(ALeft);
   if Length(ARight) < CommonLength then
     CommonLength := Length(ARight);
@@ -277,7 +287,8 @@ end;
 
 function ValidateXgFile(const ATemplate, AXgFile: TBytes;
   APrimaryIndexRevision, ATableDataBlockCount: Integer;
-  out AHeader: TSidecarHeader; out AKeyLength: Integer):
+  out AHeader: TSidecarHeader; out AKeyLength: Integer;
+  AComparator: TDBParadoxSecondaryKeyComparator):
   TSecondaryBlockSummaries;
 var
   TemplateHeader: TSidecarHeader;
@@ -370,6 +381,7 @@ begin
       SetLength(Key, AKeyLength);
       if AKeyLength > 0 then
         Move(BlockData[RecordOffset], Key[0], AKeyLength);
+      if AComparator <> nil then AComparator.Compare(Key, Key);
       SourceBlock := ReadParadoxShort(BlockData,
         RecordOffset + AKeyLength, False,
         'XG source block');
@@ -378,7 +390,7 @@ begin
           'The XG record references nonexistent table data block %d.',
           [SourceBlock]);
       if (Length(PreviousKey) > 0) and
-        (CompareKeys(PreviousKey, Key) > 0) then
+        (CompareKeys(PreviousKey, Key, AComparator) > 0) then
         raise EDBParadoxSecondaryIndexValidationError.Create(
           'The XG records are not in key order.');
       if RecordIndex = 0 then
@@ -396,7 +408,8 @@ end;
 
 constructor TSecondaryTreeWalker.Create(const AYgFile: TBytes;
   const AXgSummaries: TSecondaryBlockSummaries;
-  const AYgHeader: TSidecarHeader; AKeyLength, AXgRecordCount: Integer);
+  const AYgHeader: TSidecarHeader; AKeyLength, AXgRecordCount: Integer;
+  AComparator: TDBParadoxSecondaryKeyComparator);
 begin
   inherited Create;
   FYgFile := AYgFile;
@@ -406,6 +419,7 @@ begin
   FKeyLength := AKeyLength;
   FXgRecordCount := AXgRecordCount;
   FYgRecordCount := 0;
+  FComparator := AComparator;
   SetLength(FVisitedYg, FYgHeader.BlockCount + 1);
   SetLength(FVisitedXg, Length(FXgSummaries) + 1);
 end;
@@ -457,7 +471,8 @@ begin
       'YG reserved field') <> 0 then
       raise EDBParadoxSecondaryIndexValidationError.Create(
         'The YG reserved record field is not zero.');
-    if (Length(PreviousKey) > 0) and (CompareKeys(PreviousKey, Key) > 0) then
+    if (Length(PreviousKey) > 0) and
+      (CompareKeys(PreviousKey, Key, FComparator) > 0) then
       raise EDBParadoxSecondaryIndexValidationError.Create(
         'The YG node keys are not in key order.');
 
@@ -490,7 +505,7 @@ begin
       Result.FirstKey := Copy(ChildSummary.FirstKey, 0,
         Length(ChildSummary.FirstKey));
     if (EntryIndex > 0) and
-      (CompareKeys(Result.LastKey, ChildSummary.FirstKey) > 0) then
+      (CompareKeys(Result.LastKey, ChildSummary.FirstKey, FComparator) > 0) then
       raise EDBParadoxSecondaryIndexValidationError.Create(
         'Adjacent YG child ranges overlap out of key order.');
     Result.LastKey := Copy(ChildSummary.LastKey, 0,
@@ -529,9 +544,10 @@ begin
       'The YG header or root record count is inconsistent.');
 end;
 
-procedure ValidateDBParadoxSecondaryIndexFiles(const XgTemplate, YgTemplate,
+procedure ValidateSecondaryIndexFiles(const XgTemplate, YgTemplate,
   XgFile, YgFile: TBytes; APrimaryIndexRevision: Byte;
-  ATableDataBlockCount: Integer);
+  ATableDataBlockCount: Integer;
+  AComparator: TDBParadoxSecondaryKeyComparator);
 var
   XgHeader, YgHeader, YgTemplateHeader: TSidecarHeader;
   XgSummaries: TSecondaryBlockSummaries;
@@ -561,7 +577,8 @@ begin
       'The YG header schema differs from its configured template.');
 
   XgSummaries := ValidateXgFile(XgTemplate, XgFile,
-    APrimaryIndexRevision, ATableDataBlockCount, XgHeader, KeyLength);
+    APrimaryIndexRevision, ATableDataBlockCount, XgHeader, KeyLength,
+    AComparator);
   if (YgHeader.RecordSize <> KeyLength + DataBlockHeaderSize) or
     (YgHeader.FieldCount <> XgHeader.KeyFieldCount) or
     (YgHeader.TreeLevels = 0) then
@@ -589,11 +606,66 @@ begin
         [FieldIndex]);
 
   Walker := TSecondaryTreeWalker.Create(YgFile, XgSummaries, YgHeader,
-    KeyLength, XgHeader.RecordCount);
+    KeyLength, XgHeader.RecordCount, AComparator);
   try
     Walker.Validate;
   finally
     Walker.Free;
+  end;
+end;
+
+procedure ValidateDBParadoxSecondaryIndexFiles(const XgTemplate, YgTemplate,
+  XgFile, YgFile: TBytes; APrimaryIndexRevision: Byte;
+  ATableDataBlockCount: Integer);
+begin
+  ValidateSecondaryIndexFiles(XgTemplate, YgTemplate, XgFile, YgFile,
+    APrimaryIndexRevision, ATableDataBlockCount, nil);
+end;
+
+procedure ValidateDBParadoxSecondaryIndexFilesWithComparators(
+  const XgTemplate, YgTemplate, XgFile, YgFile: TBytes;
+  APrimaryIndexRevision: Byte; ATableDataBlockCount: Integer;
+  AFactory: TDBParadoxComparatorFactory);
+var
+  Fields: TDBParadoxSecondaryKeyFields;
+  TemplateFields, FileFields: TDBParadoxSecondaryIndexFields;
+  SortOrder, FileSortOrder: string;
+  CaseInsensitive, FileCaseInsensitive: Boolean;
+  TextComparator: IComparator;
+  Index: SizeInt;
+  KeyComparator: TDBParadoxSecondaryKeyComparator;
+begin
+  if AFactory = nil then
+    raise EDBParadoxSecondaryIndexValidationError.Create(
+      'A secondary-index comparator factory is required.');
+  ReadDBParadoxSecondaryIndexDefinition(XgTemplate, TemplateFields, SortOrder,
+    CaseInsensitive);
+  ReadDBParadoxSecondaryIndexDefinition(XgFile, FileFields, FileSortOrder,
+    FileCaseInsensitive);
+  if not SameText(SortOrder, FileSortOrder) or
+    (CaseInsensitive <> FileCaseInsensitive) or
+    (Length(TemplateFields) <> Length(FileFields)) then
+    raise EDBParadoxSecondaryIndexValidationError.Create(
+      'The XG sort order or key schema differs from its template.');
+  SetLength(Fields, Length(TemplateFields));
+  for Index := 0 to High(Fields) do
+  begin
+    if not SameText(TemplateFields[Index].Name, FileFields[Index].Name) or
+      (TemplateFields[Index].TypeCode <> FileFields[Index].TypeCode) or
+      (TemplateFields[Index].FieldLength <> FileFields[Index].FieldLength) then
+      raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
+        'The XG key field %d differs from its template.', [Index]);
+    Fields[Index].TypeCode := TemplateFields[Index].TypeCode;
+    Fields[Index].Width := TemplateFields[Index].FieldLength;
+  end;
+  TextComparator := AFactory.GetComparatorForSortOrder(SortOrder);
+  KeyComparator := TDBParadoxSecondaryKeyComparator.Create(Fields,
+    TextComparator, CaseInsensitive);
+  try
+    ValidateSecondaryIndexFiles(XgTemplate, YgTemplate, XgFile, YgFile,
+      APrimaryIndexRevision, ATableDataBlockCount, KeyComparator);
+  finally
+    KeyComparator.Free;
   end;
 end;
 

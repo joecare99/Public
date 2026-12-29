@@ -32,9 +32,13 @@ type
   public
     constructor Create;
     destructor Destroy; override;
+    function Clone: TDBParadoxComparatorFactory;
     procedure RegisterComparator(const AComparator: IComparator);
+    procedure RegisterComparatorForSortOrder(const ASortOrder: string;
+      const AComparator: IComparator);
     { Names are matched exactly; unknown names are not substituted. }
     function GetComparator(const AName: string): IComparator;
+    function GetComparatorForSortOrder(const ASortOrder: string): IComparator;
   end;
 
 implementation
@@ -52,15 +56,39 @@ begin
   inherited Destroy;
 end;
 
+function TDBParadoxComparatorFactory.Clone: TDBParadoxComparatorFactory;
+begin
+  Result := TDBParadoxComparatorFactory.Create;
+  try
+    EnterCriticalSection(FLock);
+    try
+      Result.FRegistrations := Copy(FRegistrations, 0, Length(FRegistrations));
+    finally
+      LeaveCriticalSection(FLock);
+    end;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
 procedure TDBParadoxComparatorFactory.RegisterComparator(
   const AComparator: IComparator);
+begin
+  if AComparator = nil then
+    raise EDBParadoxComparatorError.Create('Cannot register a nil comparator.');
+  RegisterComparatorForSortOrder(AComparator.GetCompName, AComparator);
+end;
+
+procedure TDBParadoxComparatorFactory.RegisterComparatorForSortOrder(
+  const ASortOrder: string; const AComparator: IComparator);
 var
   Name: string;
   Index: SizeInt;
 begin
   if AComparator = nil then
     raise EDBParadoxComparatorError.Create('Cannot register a nil comparator.');
-  Name := AComparator.GetCompName;
+  Name := ASortOrder;
   if (Name = '') or (Trim(Name) <> Name) then
     raise EDBParadoxComparatorError.Create('The comparator name is invalid.');
   if AComparator.GetEncoding = 0 then
@@ -79,6 +107,30 @@ begin
   finally
     LeaveCriticalSection(FLock);
   end;
+end;
+
+function TDBParadoxComparatorFactory.GetComparatorForSortOrder(
+  const ASortOrder: string): IComparator;
+var
+  Index: SizeInt;
+begin
+  Result := nil;
+  EnterCriticalSection(FLock);
+  try
+    for Index := 0 to High(FRegistrations) do
+      if SameText(FRegistrations[Index].Name, ASortOrder) then
+      begin
+        if Result <> nil then
+          raise EDBParadoxComparatorError.CreateFmt(
+            'Sort order "%s" has ambiguous comparator registrations.', [ASortOrder]);
+        Result := FRegistrations[Index].Comparator;
+      end;
+  finally
+    LeaveCriticalSection(FLock);
+  end;
+  if Result = nil then
+    raise EDBParadoxComparatorNotFound.CreateFmt(
+      'No comparator is registered for sort order "%s".', [ASortOrder]);
 end;
 
 function TDBParadoxComparatorFactory.GetComparator(

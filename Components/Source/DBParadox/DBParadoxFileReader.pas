@@ -87,7 +87,7 @@ begin
   Result := LongInt(ReadUInt32LE(Data, Offset));
 end;
 
-function ReadTableHeader(const Data: TBytes): TTableHeader;
+function ReadTableHeader(const Data: TBytes; FileSize: Int64): TTableHeader;
 var
   MinimumHeaderSize: Integer;
   AvailableBlocks: Int64;
@@ -138,7 +138,7 @@ begin
     raise EDBParadoxFileReadError.Create(
       'The Paradox table header contains invalid dimensions.');
   BlockSize := Int64(Result.MaximumTableSize) * 1024;
-  AvailableBlocks := (Int64(Length(Data)) - Result.HeaderSize) div BlockSize;
+  AvailableBlocks := (FileSize - Result.HeaderSize) div BlockSize;
   if Result.BlockCount > AvailableBlocks then
     raise EDBParadoxFileReadError.Create(
       'The Paradox table declares data blocks beyond the end of the file.');
@@ -228,10 +228,11 @@ begin
       [CalculatedRecordSize, Header.RecordSize]);
 end;
 
-procedure AppendBlockRows(const Data: TBytes; const Header: TTableHeader;
-  BlockNumber: Integer; var Rows: TDBParadoxFileRows; out NextBlock: Integer);
+procedure AppendBlockRows(Stream: TFileStream; FileSize: Int64;
+  const Header: TTableHeader; BlockNumber: Integer;
+  var Rows: TDBParadoxFileRows; out NextBlock: Integer);
 var
-  BlockOffset: SizeInt;
+  BlockOffset: Int64;
   BlockSize: SizeInt;
   DataSize: SmallInt;
   MaximumRecordData: SizeInt;
@@ -242,13 +243,14 @@ var
   BlockData: TBytes;
 begin
   BlockSize := Header.MaximumTableSize * 1024;
-  BlockOffset := Header.HeaderSize + (BlockNumber - 1) * BlockSize;
-  if (BlockOffset < 0) or (BlockOffset > Length(Data) - BlockSize) then
+  BlockOffset := Header.HeaderSize + Int64(BlockNumber - 1) * BlockSize;
+  if (BlockOffset < 0) or (BlockOffset > FileSize - BlockSize) then
     raise EDBParadoxFileReadError.CreateFmt(
       'Paradox data block %d is outside the file.', [BlockNumber]);
 
   SetLength(BlockData, BlockSize);
-  Move(Data[BlockOffset], BlockData[0], BlockSize);
+  Stream.Position := BlockOffset;
+  Stream.ReadBuffer(BlockData[0], BlockSize);
   if Header.Encryption <> 0 then
     TBlockCipher.DecryptDatabaseBlock(BlockData, Header.Encryption,
       BlockNumber);
@@ -310,9 +312,13 @@ end;
 procedure ReadDBParadoxTable(const FileName: string;
   out Fields: TDBParadoxFileFields; out Rows: TDBParadoxFileRows;
   out RecordSize, PrimaryKeyFieldCount: Integer; out SortOrder: string);
+const
+  HeaderReadLimit = 65536;
 var
   Stream: TFileStream;
   Data: TBytes;
+  FileSize: Int64;
+  HeaderBytes: Integer;
   Header: TTableHeader;
   BlockNumber: Integer;
   NextBlock: Integer;
@@ -328,43 +334,47 @@ begin
   SortOrder := '';
   Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
   try
-    if (Stream.Size - Int64(High(SizeInt))) > 0 then
-      raise EDBParadoxFileReadError.Create(
-        'The Paradox table exceeds the supported in-memory file size.');
-    SetLength(Data, Stream.Size);
-    if Length(Data) > 0 then
-      Stream.ReadBuffer(Data[0], Length(Data));
+    FileSize := Stream.Size;
+    if FileSize < CommonHeaderSize then
+      HeaderBytes := Integer(FileSize)
+    else if FileSize > HeaderReadLimit then
+      HeaderBytes := HeaderReadLimit
+    else
+      HeaderBytes := Integer(FileSize);
+    SetLength(Data, HeaderBytes);
+    if HeaderBytes > 0 then
+      Stream.ReadBuffer(Data[0], HeaderBytes);
+
+    Header := ReadTableHeader(Data, FileSize);
+    ReadFields(Data, Header, Fields);
+    if Header.Version = $0C then TableNameLength := 261
+    else TableNameLength := 79;
+    Offset := DataHeaderSize + Header.FieldCount * 6 + 4 + TableNameLength;
+    for Index := 0 to High(Fields) do
+      ReadAsciiFieldName(Data, Offset, Header.HeaderSize);
+    Inc(Offset, Header.FieldCount * SizeOf(Word));
+    StartOffset := Offset;
+    while (Offset < Header.HeaderSize) and (Data[Offset] in [33..126]) do
+      Inc(Offset);
+    if (StartOffset < Offset) and (Offset < Header.HeaderSize) and
+      (Data[Offset] = 0) then
+      SetString(SortOrder, PAnsiChar(@Data[StartOffset]), Offset - StartOffset);
+    RecordSize := Header.RecordSize;
+    PrimaryKeyFieldCount := Header.PrimaryKeyFieldCount;
+    SetLength(VisitedBlocks, Header.BlockCount + 1);
+    BlockNumber := Header.FirstBlock;
+    while BlockNumber <> 0 do
+    begin
+      if (BlockNumber < 1) or (BlockNumber > Header.BlockCount) or
+        VisitedBlocks[BlockNumber] then
+        raise EDBParadoxFileReadError.Create(
+          'The Paradox data-block chain contains an invalid or repeated block number.');
+      VisitedBlocks[BlockNumber] := True;
+      AppendBlockRows(Stream, FileSize, Header, BlockNumber, Rows, NextBlock);
+      BlockNumber := NextBlock;
+    end;
   finally
     Stream.Free;
-  end;
-
-  Header := ReadTableHeader(Data);
-  ReadFields(Data, Header, Fields);
-  if Header.Version = $0C then TableNameLength := 261
-  else TableNameLength := 79;
-  Offset := DataHeaderSize + Header.FieldCount * 6 + 4 + TableNameLength;
-  for Index := 0 to High(Fields) do
-    ReadAsciiFieldName(Data, Offset, Header.HeaderSize);
-  Inc(Offset, Header.FieldCount * SizeOf(Word));
-  StartOffset := Offset;
-  while (Offset < Header.HeaderSize) and (Data[Offset] in [33..126]) do
-    Inc(Offset);
-  if (StartOffset < Offset) and (Offset < Header.HeaderSize) and
-    (Data[Offset] = 0) then
-    SetString(SortOrder, PAnsiChar(@Data[StartOffset]), Offset - StartOffset);
-  RecordSize := Header.RecordSize;
-  PrimaryKeyFieldCount := Header.PrimaryKeyFieldCount;
-  SetLength(VisitedBlocks, Header.BlockCount + 1);
-  BlockNumber := Header.FirstBlock;
-  while BlockNumber <> 0 do
-  begin
-    if (BlockNumber < 1) or (BlockNumber > Header.BlockCount) or
-      VisitedBlocks[BlockNumber] then
-      raise EDBParadoxFileReadError.Create(
-        'The Paradox data-block chain contains an invalid or repeated block number.');
-    VisitedBlocks[BlockNumber] := True;
-    AppendBlockRows(Data, Header, BlockNumber, Rows, NextBlock);
-    BlockNumber := NextBlock;
   end;
 
   if Length(Rows) <> Header.RecordCount then

@@ -17,12 +17,12 @@ type
 
 procedure ValidateDBParadoxDMLPlan(const Plan: TDBParadoxDMLPlan;
   const Fields: TDBParadoxRecordFields; PrimaryKeyFieldIndex: SizeInt;
-  Params: TParams; AllowMemo: Boolean = False);
+  Params: TParams; AllowMemo: Boolean = False; AlphaCodePage: Word = 0);
 
 function PrepareDBParadoxDML(const Plan: TDBParadoxDMLPlan;
   const Fields: TDBParadoxRecordFields; PrimaryKeyFieldIndex: SizeInt;
   Params: TParams; const ExistingValues: TDBParadoxRecordValues;
-  AllowMemo: Boolean = False): TDBParadoxPreparedDML;
+  AllowMemo: Boolean = False; AlphaCodePage: Word = 0): TDBParadoxPreparedDML;
 
 implementation
 
@@ -65,7 +65,7 @@ begin
 end;
 
 function ValueFromParameter(Param: TParam;
-  const Field: TDBParadoxRecordField): UnicodeString;
+  const Field: TDBParadoxRecordField; AlphaCodePage: Word): UnicodeString;
 var
   Index: SizeInt;
   IntegerValue: Int64;
@@ -89,11 +89,22 @@ begin
           raise EDBParadoxDMLValidationError.CreateFmt(
             'Parameter "%s" ends with spaces and cannot be round-tripped.',
             [Param.Name]);
-        for Index := 1 to Length(Result) do
-          if (Ord(Result[Index]) = 0) or (Ord(Result[Index]) > $7F) then
-            raise EDBParadoxDMLValidationError.CreateFmt(
-              'Parameter "%s" contains text that is not verified for the table code page.',
-              [Param.Name]);
+        if AlphaCodePage = 0 then
+        begin
+          for Index := 1 to Length(Result) do
+            if (Ord(Result[Index]) = 0) or (Ord(Result[Index]) > $7F) then
+              raise EDBParadoxDMLValidationError.CreateFmt(
+                'Parameter "%s" contains text that is not verified for the table code page.',
+                [Param.Name]);
+        end
+        else
+          try
+            EncodeDBParadoxRecord([Field], [Result], nil, AlphaCodePage);
+          except
+            on E: EDBParadoxRecordEncodingError do
+              raise EDBParadoxDMLValidationError.CreateFmt(
+                'Parameter "%s" cannot be encoded: %s', [Param.Name, E.Message]);
+          end;
       end;
     ParadoxShort, ParadoxLong, ParadoxAutoIncrement:
       begin
@@ -206,7 +217,7 @@ end;
 
 procedure ValidateDBParadoxDMLPlan(const Plan: TDBParadoxDMLPlan;
   const Fields: TDBParadoxRecordFields; PrimaryKeyFieldIndex: SizeInt;
-  Params: TParams; AllowMemo: Boolean);
+  Params: TParams; AllowMemo: Boolean; AlphaCodePage: Word);
 var
   FieldIndex, Index, OtherIndex: SizeInt;
   Param: TParam;
@@ -315,7 +326,7 @@ begin
               'INSERT cannot provide autoincrement field "%s".', [Fields[FieldIndex].Name]);
           UsedFields[FieldIndex] := True;
           Param := FindParameter(Params, Plan.InsertParameters[Index]);
-          ValueFromParameter(Param, Fields[FieldIndex]);
+          ValueFromParameter(Param, Fields[FieldIndex], AlphaCodePage);
         end;
       end;
     dpdUpdate:
@@ -341,7 +352,7 @@ begin
                 [Plan.Assignments[Index].FieldName]);
           Param := FindParameter(Params,
             Plan.Assignments[Index].ParameterName);
-          ValueFromParameter(Param, Fields[FieldIndex]);
+          ValueFromParameter(Param, Fields[FieldIndex], AlphaCodePage);
         end;
         if FindField(Fields, Plan.WhereField) <> PrimaryKeyFieldIndex then
           raise EDBParadoxDMLValidationError.Create(
@@ -350,7 +361,7 @@ begin
         if Param.IsNull then
           raise EDBParadoxDMLValidationError.Create(
             'The primary-key parameter cannot be NULL.');
-        if ValueFromParameter(Param, Fields[PrimaryKeyFieldIndex]) = '' then
+        if ValueFromParameter(Param, Fields[PrimaryKeyFieldIndex], AlphaCodePage) = '' then
           raise EDBParadoxDMLValidationError.Create(
             'The primary-key parameter cannot be empty.');
       end;
@@ -363,7 +374,7 @@ begin
         if Param.IsNull then
           raise EDBParadoxDMLValidationError.Create(
             'The primary-key parameter cannot be NULL.');
-        if ValueFromParameter(Param, Fields[PrimaryKeyFieldIndex]) = '' then
+        if ValueFromParameter(Param, Fields[PrimaryKeyFieldIndex], AlphaCodePage) = '' then
           raise EDBParadoxDMLValidationError.Create(
             'The primary-key parameter cannot be empty.');
       end;
@@ -374,7 +385,7 @@ end;
 function PrepareDBParadoxDML(const Plan: TDBParadoxDMLPlan;
   const Fields: TDBParadoxRecordFields; PrimaryKeyFieldIndex: SizeInt;
   Params: TParams; const ExistingValues: TDBParadoxRecordValues;
-  AllowMemo: Boolean): TDBParadoxPreparedDML;
+  AllowMemo: Boolean; AlphaCodePage: Word): TDBParadoxPreparedDML;
 var
   Index, FieldIndex: SizeInt;
   Param: TParam;
@@ -382,7 +393,7 @@ var
   KeyValues: TDBParadoxRecordValues;
 begin
   ValidateDBParadoxDMLPlan(Plan, Fields, PrimaryKeyFieldIndex, Params,
-    AllowMemo);
+    AllowMemo, AlphaCodePage);
   Result.Values := nil;
   Result.PrimaryKey := nil;
 
@@ -395,7 +406,7 @@ begin
           FieldIndex := FindField(Fields, Plan.InsertFields[Index]);
           Param := FindParameter(Params, Plan.InsertParameters[Index]);
           Result.Values[FieldIndex] :=
-            ValueFromParameter(Param, Fields[FieldIndex]);
+            ValueFromParameter(Param, Fields[FieldIndex], AlphaCodePage);
         end;
       end;
     dpdUpdate:
@@ -408,7 +419,7 @@ begin
         begin
           FieldIndex := FindField(Fields, Plan.Assignments[Index].FieldName);
           Param := FindParameter(Params, Plan.Assignments[Index].ParameterName);
-          Result.Values[FieldIndex] := ValueFromParameter(Param, Fields[FieldIndex]);
+          Result.Values[FieldIndex] := ValueFromParameter(Param, Fields[FieldIndex], AlphaCodePage);
         end;
       end;
     dpdDelete:
@@ -421,13 +432,13 @@ begin
   begin
     Param := FindParameter(Params, Plan.WhereParameter);
     KeyField := Fields[PrimaryKeyFieldIndex];
-    KeyValues := [ValueFromParameter(Param, KeyField)];
-    Result.PrimaryKey := EncodeDBParadoxRecord([KeyField], KeyValues);
+    KeyValues := [ValueFromParameter(Param, KeyField, AlphaCodePage)];
+    Result.PrimaryKey := EncodeDBParadoxRecord([KeyField], KeyValues, nil, AlphaCodePage);
   end
   else
   begin
     Result.PrimaryKey := EncodeDBParadoxRecord([Fields[PrimaryKeyFieldIndex]],
-      [Result.Values[PrimaryKeyFieldIndex]]);
+      [Result.Values[PrimaryKeyFieldIndex]], nil, AlphaCodePage);
   end;
 end;
 

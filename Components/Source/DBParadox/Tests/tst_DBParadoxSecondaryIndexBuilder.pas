@@ -7,6 +7,8 @@ interface
 
 uses
   SysUtils, Classes, DBParadoxBlockCipher, DBParadoxSecondaryIndexBuilder,
+  DBParadoxComparator, DBParadoxIntl850Experimental,
+  DBParadoxSecondaryKeyComparator,
   DBParadoxRecordEncoder,
   DBParadoxSecondaryFamilyAdapter,
   DBParadoxSecondaryIndexValidator, fpcunit, testregistry;
@@ -51,9 +53,303 @@ type
     procedure RejectsInvalidSecondaryTreeReferences;
     procedure RejectsIncorrectSecondarySubtreeCounts;
     procedure RejectsOutOfOrderSecondaryKeys;
+    procedure SortOrderSelectsComparatorForBuildingAndValidation;
+    procedure ExperimentalIntl850SortsCompositeKeysWithoutChangingBytes;
+    procedure ExperimentalIntl850SortsTextAndNumericSegments;
+    procedure ExperimentalIntl850ValidatesMultiBlockTrees;
   end;
 
 implementation
+
+type
+  TTestByteComparator = class(TInterfacedObject, IComparator)
+  private
+    FReverse: Boolean;
+  public
+    constructor Create(AReverse: Boolean);
+    function Compare(const ALeft, ARight: RawByteString;
+      ACaseInsensitive: Boolean): ShortInt;
+    function GetEncoding: Word;
+    function GetCompName: string;
+  end;
+
+constructor TTestByteComparator.Create(AReverse: Boolean);
+begin
+  inherited Create;
+  FReverse := AReverse;
+end;
+
+function TTestByteComparator.Compare(const ALeft, ARight: RawByteString;
+  ACaseInsensitive: Boolean): ShortInt;
+var
+  Left, Right: RawByteString;
+begin
+  Left := ALeft;
+  Right := ARight;
+  if ACaseInsensitive then
+  begin
+    Left := UpperCase(Left);
+    Right := UpperCase(Right);
+  end;
+  if Left < Right then Result := -1
+  else if Left > Right then Result := 1
+  else Result := 0;
+  if FReverse then Result := -Result;
+end;
+
+function TTestByteComparator.GetEncoding: Word;
+begin
+  Result := 850;
+end;
+
+function TTestByteComparator.GetCompName: string;
+begin
+  Result := 'test-byte';
+end;
+
+procedure WriteUInt16LE(var Data: TBytes; Offset: SizeInt; Value: Word); forward;
+procedure WriteAscii(var Data: TBytes; var Offset: SizeInt;
+  const Value: AnsiString); forward;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.
+  SortOrderSelectsComparatorForBuildingAndValidation;
+var
+  DataTemplate, IndexTemplate: TBytes;
+  Records: TDBParadoxSecondaryRecords;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  Factory: TDBParadoxComparatorFactory;
+  Offset: SizeInt;
+  I: Integer;
+begin
+  SetLength(Records, 2);
+  Records[0] := MakeRecord(Key('a', 'x'), 1);
+  Records[1] := MakeRecord(Key('b', 'x'), 1);
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Factory.RegisterComparatorForSortOrder('forward',
+      TTestByteComparator.Create(False));
+    Factory.RegisterComparatorForSortOrder('reverse',
+      TTestByteComparator.Create(True));
+    for I := 0 to 1 do
+    begin
+      DataTemplate := EmptyXgTemplate(False);
+      IndexTemplate := EmptyYgTemplate;
+      Offset := $78 + 3 * 2 + 4 + 3 * 4 + 261;
+      Inc(Offset, Length('GroupKey') + 1 + Length('Suffix') + 1 +
+        Length('Blk Num') + 1 + 3 * SizeOf(Word));
+      FillChar(DataTemplate[Offset], 32, 0);
+      if I = 0 then WriteAscii(DataTemplate, Offset, 'forward')
+      else WriteAscii(DataTemplate, Offset, 'reverse');
+      WriteAscii(DataTemplate, Offset, 'GrpSynthetic');
+      Built := BuildDBParadoxSecondaryIndexFilesWithComparators(DataTemplate,
+        IndexTemplate, 1, Records, Factory);
+      if I = 0 then CheckEquals(Ord('a'), Built.DataFile[$800 + 6])
+      else CheckEquals(Ord('b'), Built.DataFile[$800 + 6]);
+      ValidateDBParadoxSecondaryIndexFilesWithComparators(DataTemplate,
+        IndexTemplate, Built.DataFile, Built.IndexFile, 1, 1, Factory);
+    end;
+  finally
+    Factory.Free;
+  end;
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.
+  ExperimentalIntl850SortsCompositeKeysWithoutChangingBytes;
+var
+  DataTemplate, IndexTemplate: TBytes;
+  Records: TDBParadoxSecondaryRecords;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  Factory: TDBParadoxComparatorFactory;
+  Offset: SizeInt;
+  Rejected: Boolean;
+
+  procedure CheckKey(AIndex: Integer; const AKey: TBytes);
+  begin
+    CheckTrue(CompareByte(Built.DataFile[$800 + 6 + AIndex * 30],
+      AKey[0], Length(AKey)) = 0);
+  end;
+
+begin
+  DataTemplate := EmptyXgTemplate(True);
+  IndexTemplate := EmptyYgTemplate;
+  Offset := $78 + 3 * 2 + 4 + 3 * 4 + 261;
+  Inc(Offset, Length('GroupKey') + 1 + Length('Suffix') + 1 +
+    Length('Blk Num') + 1 + 3 * SizeOf(Word));
+  FillChar(DataTemplate[Offset], 32, 0);
+  WriteAscii(DataTemplate, Offset, 'intl850');
+  WriteAscii(DataTemplate, Offset, 'GrpSynthetic');
+  SetLength(Records, 5);
+  Records[0] := MakeRecord(Key('Koln', 'x'), 1);
+  Records[1] := MakeRecord(Key(RawByteString('K' + #$94 + 'ln'), 'x'), 1);
+  Records[2] := MakeRecord(Key('Koblenz', 'x'), 1);
+  Records[3] := MakeRecord(Key('A', 'z'), 1);
+  Records[4] := MakeRecord(Key('a', 'a'), 1);
+  Rejected := False;
+  try
+    Built := BuildDBParadoxSecondaryIndexFiles(DataTemplate, IndexTemplate,
+      1, Records);
+  except
+    on E: EDBParadoxUnsupportedSecondaryIndexFeature do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'The normal writer must still reject intl850.');
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+  Factory.RegisterComparatorForSortOrder('intl850',
+    TDBParadoxIntl850ExperimentalComparator.Create);
+  Built := BuildDBParadoxSecondaryIndexFilesWithComparators(DataTemplate,
+    IndexTemplate, 1, Records, Factory);
+  CheckKey(0, Key('a', 'a'));
+  CheckKey(1, Key('A', 'z'));
+  CheckKey(2, Key('Koblenz', 'x'));
+  CheckKey(3, Key(RawByteString('K' + #$94 + 'ln'), 'x'));
+  CheckKey(4, Key('Koln', 'x'));
+  ValidateDBParadoxSecondaryIndexFilesWithComparators(DataTemplate, IndexTemplate,
+    Built.DataFile, Built.IndexFile, 1, 1, Factory);
+  Records[0].Key[1] := 0;
+  Records[0].Key[2] := Ord('x');
+  Rejected := False;
+  try
+    Built := BuildDBParadoxSecondaryIndexFilesWithComparators(DataTemplate,
+      IndexTemplate, 1, Records, Factory);
+  except
+    on E: EDBParadoxSecondaryKeyError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'Malformed alpha padding must be rejected.');
+  Rejected := False;
+  try
+    Built := BuildDBParadoxSecondaryIndexFilesWithComparators(EmptyXgTemplate(True),
+      IndexTemplate, 1, Records, Factory);
+  except
+    on E: EDBParadoxComparatorNotFound do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'A comparator must not be used for a different sort order.');
+  finally
+    Factory.Free;
+  end;
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.
+  ExperimentalIntl850SortsTextAndNumericSegments;
+var
+  DataTemplate, IndexTemplate: TBytes;
+  Records: TDBParadoxSecondaryRecords;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  Factory: TDBParadoxComparatorFactory;
+  Offset: SizeInt;
+begin
+  DataTemplate := EmptyXgTemplate(True);
+  WriteUInt16LE(DataTemplate, 0, 26);
+  DataTemplate[$7A] := $04;
+  DataTemplate[$7B] := 4;
+  IndexTemplate := EmptyYgTemplate;
+  WriteUInt16LE(IndexTemplate, 0, 30);
+  IndexTemplate[$5A] := $04;
+  IndexTemplate[$5B] := 4;
+  Offset := $78 + 3 * 2 + 4 + 3 * 4 + 261;
+  Inc(Offset, Length('GroupKey') + 1 + Length('Suffix') + 1 +
+    Length('Blk Num') + 1 + 3 * SizeOf(Word));
+  FillChar(DataTemplate[Offset], 32, 0);
+  WriteAscii(DataTemplate, Offset, 'intl850');
+  WriteAscii(DataTemplate, Offset, 'GrpSynthetic');
+  SetLength(Records, 3);
+  Records[0] := MakeRecord(SingleFieldKey('a', 0), 1);
+  Records[0].Key[20] := $80; Records[0].Key[23] := 2;
+  Records[1] := MakeRecord(SingleFieldKey('A', 0), 1);
+  Records[1].Key[20] := $80; Records[1].Key[23] := 1;
+  Records[2] := MakeRecord(SingleFieldKey('b', 0), 1);
+  Records[2].Key[20] := $80; Records[2].Key[23] := 0;
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+  Factory.RegisterComparatorForSortOrder('intl850',
+    TDBParadoxIntl850ExperimentalComparator.Create);
+  Built := BuildDBParadoxSecondaryIndexFilesWithComparators(DataTemplate,
+    IndexTemplate, 1, Records, Factory);
+  CheckEquals(0, CompareByte(Built.DataFile[$800 + 6],
+    Records[1].Key[0], Length(Records[1].Key)));
+  CheckEquals(0, CompareByte(Built.DataFile[$800 + 6 + 26],
+    Records[0].Key[0], Length(Records[0].Key)));
+  CheckEquals(0, CompareByte(Built.DataFile[$800 + 6 + 52],
+    Records[2].Key[0], Length(Records[2].Key)));
+  ValidateDBParadoxSecondaryIndexFilesWithComparators(DataTemplate, IndexTemplate,
+    Built.DataFile, Built.IndexFile, 1, 1, Factory);
+  finally
+    Factory.Free;
+  end;
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.
+  ExperimentalIntl850ValidatesMultiBlockTrees;
+var
+  DataTemplate, IndexTemplate, Damaged, FirstKey: TBytes;
+  Records: TDBParadoxSecondaryRecords;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  Factory: TDBParadoxComparatorFactory;
+  Offset, I: SizeInt;
+  Group: RawByteString;
+  Rejected: Boolean;
+begin
+  DataTemplate := EmptyXgTemplate(True);
+  IndexTemplate := EmptyYgTemplate;
+  Offset := $78 + 3 * 2 + 4 + 3 * 4 + 261;
+  Inc(Offset, Length('GroupKey') + 1 + Length('Suffix') + 1 +
+    Length('Blk Num') + 1 + 3 * SizeOf(Word));
+  FillChar(DataTemplate[Offset], 32, 0);
+  WriteAscii(DataTemplate, Offset, 'intl850');
+  WriteAscii(DataTemplate, Offset, 'GrpSynthetic');
+  SetLength(Records, 200);
+  for I := 0 to High(Records) do
+  begin
+    case I mod 3 of
+      0: Group := 'Koln';
+      1: Group := RawByteString('K' + #$94 + 'ln');
+    else
+      Group := 'Koblenz';
+    end;
+    Records[I] := MakeRecord(Key(Group, Format('%.6d', [199 - I])), 1);
+  end;
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+  Factory.RegisterComparatorForSortOrder('intl850',
+    TDBParadoxIntl850ExperimentalComparator.Create);
+  Built := BuildDBParadoxSecondaryIndexFilesWithComparators(DataTemplate,
+    IndexTemplate, 1, Records, Factory);
+  CheckTrue(Built.DataFile[$0C] > 1, 'Expected multiple XG data blocks.');
+  ValidateDBParadoxSecondaryIndexFilesWithComparators(DataTemplate, IndexTemplate,
+    Built.DataFile, Built.IndexFile, 1, 1, Factory);
+  Rejected := False;
+  try
+    ValidateDBParadoxSecondaryIndexFiles(DataTemplate, IndexTemplate,
+      Built.DataFile, Built.IndexFile, 1, 1);
+  except
+    on E: EDBParadoxSecondaryIndexValidationError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'Bytewise validation must not accept this collation order.');
+  Damaged := Copy(Built.DataFile, 0, Length(Built.DataFile));
+  FirstKey := Copy(Damaged, $800 + 6, 28);
+  Move(Damaged[$800 + 6 + 30], Damaged[$800 + 6], 28);
+  Move(FirstKey[0], Damaged[$800 + 6 + 30], 28);
+  Rejected := False;
+  try
+    ValidateDBParadoxSecondaryIndexFilesWithComparators(DataTemplate, IndexTemplate,
+      Damaged, Built.IndexFile, 1, 1, Factory);
+  except
+    on E: EDBParadoxSecondaryIndexValidationError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'An out-of-order XG block must be rejected.');
+  Damaged := Copy(Built.IndexFile, 0, Length(Built.IndexFile));
+  Damaged[$800 + 6] := Ord('X');
+  Rejected := False;
+  try
+    ValidateDBParadoxSecondaryIndexFilesWithComparators(DataTemplate, IndexTemplate,
+      Built.DataFile, Damaged, 1, 1, Factory);
+  except
+    on E: EDBParadoxSecondaryIndexValidationError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'An incorrect YG boundary must be rejected.');
+  finally
+    Factory.Free;
+  end;
+end;
 
 procedure WriteUInt16LE(var Data: TBytes; Offset: SizeInt; Value: Word);
 begin

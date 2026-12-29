@@ -18,6 +18,7 @@ type
       const Values: TDBParadoxRecordValues);
   published
     procedure StagesInsertUpdateDeleteAndReportsRowsAffected;
+    procedure StagesExplicitCodePageWithoutLoss;
     procedure RollbackRestoresOriginalRows;
     procedure FailedWritesDoNotChangeStagedRows;
     procedure AutoIncrementPrimaryKeysAreGeneratedAndNotReused;
@@ -74,6 +75,37 @@ begin
   CheckEquals(Length(BeforeRows), Length(AfterRows));
   CheckEquals(BeforeRows[0][0], AfterRows[0][0]);
   CheckEquals(BeforeRows[0][1], AfterRows[0][1]);
+end;
+
+procedure TTestDBParadoxStagedTable.
+  StagesExplicitCodePageWithoutLoss;
+var
+  Table: TDBParadoxStagedTable;
+  Rows: TDBParadoxTableRows;
+  Name: UnicodeString;
+begin
+  Name := UnicodeString('M') + WideChar($00FC) + 'ller';
+  Rows := [['1', Name]];
+  Table := TDBParadoxStagedTable.Create('Synthetic.DB', Fields, 0,
+    Rows, 0, 850);
+  try
+    CheckEquals(1, Table.Insert(['2', WideChar($00E4)]));
+    try
+      Table.UpdateByPrimaryKey(LongKey(1), ['1', WideChar($20AC)]);
+      Fail('Unrepresentable text must not change the staged row.');
+    except
+      on E: EDBParadoxStagedTableError do ;
+    end;
+    Rows := Table.Rows;
+    CheckTrue(Rows[0][1] = Name);
+    CheckTrue(Rows[1][1] = WideChar($00E4));
+    Table.Rollback;
+    Rows := Table.Rows;
+    CheckEquals(1, Length(Rows));
+    CheckTrue(Rows[0][1] = Name);
+  finally
+    Table.Free;
+  end;
 end;
 
 procedure TTestDBParadoxStagedTable.

@@ -12,9 +12,12 @@ type
   published
     procedure ResolvesIndependentlyRegisteredComparators;
     procedure RejectsMissingAndDuplicateRegistrations;
+    procedure SortOrderSelectsRegisteredComparator;
     procedure ReturnedComparatorOutlivesFactory;
     procedure ExperimentalIntl850MatchesSyntheticBdeExamples;
     procedure ExperimentalIntl850RejectsUnsupportedInputs;
+    procedure ExperimentalIntl850ComparesTypedCompositeKeys;
+    procedure ExperimentalCompositeKeysRejectInvalidShapes;
     procedure ExperimentalIntlDriversRegisterWithSeparateEncodings;
     procedure ExperimentalIntlDriversRejectUnsupportedInputs;
     procedure ExperimentalDBWinUS0MatchesSyntheticBdeExamples;
@@ -25,6 +28,7 @@ implementation
 
 uses
   SysUtils, DBParadoxComparator, DBParadoxIntl850Experimental,
+  DBParadoxSecondaryKeyComparator,
   DBParadoxIntlDriversExperimental, DBParadoxDBWinUS0Experimental;
 
 
@@ -174,6 +178,45 @@ begin
   CheckEquals(-1, Comparator.Compare('a', 'b', False));
 end;
 
+procedure TTestDBParadoxComparator.SortOrderSelectsRegisteredComparator;
+var
+  Factory: TDBParadoxComparatorFactory;
+  Comparator: IComparator;
+  Rejected: Boolean;
+begin
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Factory.RegisterComparatorForSortOrder('intl850',
+      TTestComparator.Create('one', 850, False));
+    Factory.RegisterComparatorForSortOrder('ANSIINTL',
+      TTestComparator.Create('two', 1252, True));
+    Comparator := Factory.GetComparatorForSortOrder('INTL850');
+    CheckEquals(850, Comparator.GetEncoding);
+    CheckEquals(-1, Comparator.Compare('a', 'b', False));
+    Comparator := Factory.GetComparatorForSortOrder('ansiintl');
+    CheckEquals(1252, Comparator.GetEncoding);
+    CheckEquals(1, Comparator.Compare('a', 'b', False));
+    Rejected := False;
+    try
+      Factory.GetComparatorForSortOrder('unknown');
+    except
+      on E: EDBParadoxComparatorNotFound do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'Unknown sort orders must not use a fallback.');
+    Factory.RegisterComparatorForSortOrder('INTL850',
+      TTestComparator.Create('duplicate-case', 850, True));
+    Rejected := False;
+    try
+      Factory.GetComparatorForSortOrder('intl850');
+    except
+      on E: EDBParadoxComparatorError do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'Ambiguous sort-order registrations must be rejected.');
+  finally
+    Factory.Free;
+  end;
+end;
+
 procedure TTestDBParadoxComparator.ExperimentalIntl850MatchesSyntheticBdeExamples;
 var
   Factory: TDBParadoxComparatorFactory;
@@ -221,6 +264,88 @@ begin
     Comparator := nil;
     Factory.Free;
   end;
+end;
+
+procedure TTestDBParadoxComparator.ExperimentalIntl850ComparesTypedCompositeKeys;
+var
+  Fields: TDBParadoxSecondaryKeyFields;
+  Comparator: TDBParadoxSecondaryKeyComparator;
+  Text: IComparator;
+  Left, Right: TBytes;
+begin
+  SetLength(Fields, 3);
+  Fields[0].TypeCode := $01; Fields[0].Width := 3;
+  Fields[1].TypeCode := $04; Fields[1].Width := 4;
+  Fields[2].TypeCode := $01; Fields[2].Width := 2;
+  Text := TDBParadoxIntl850ExperimentalComparator.Create;
+  Left := [$61, 0, 0, $80, 0, 0, 2, $7A, 0];
+  Right := [$41, 0, 0, $80, 0, 0, 1, $61, 0];
+  Comparator := TDBParadoxSecondaryKeyComparator.Create(Fields, Text, True);
+  try
+    CheckEquals(1, Comparator.Compare(Left, Right));
+    CheckEquals(-1, Comparator.Compare(Right, Left));
+    Right[6] := 2;
+    CheckEquals(1, Comparator.Compare(Left, Right));
+    Right[7] := $7A;
+    CheckEquals(0, Comparator.Compare(Left, Right));
+    Right[0] := $84;
+    Left[0] := $61;
+    Left[1] := $65;
+    CheckEquals(-1, Comparator.Compare(Left, Right));
+    CheckEquals(1, Comparator.Compare(Right, Left));
+  finally
+    Comparator.Free;
+  end;
+  Left := [$61, 0, 0, $80, 0, 0, 2, $7A, 0];
+  Right := [$41, 0, 0, $80, 0, 0, 1, $61, 0];
+  Comparator := TDBParadoxSecondaryKeyComparator.Create(Fields, Text, False);
+  try
+    CheckEquals(-1, Comparator.Compare(Left, Right));
+  finally
+    Comparator.Free;
+  end;
+end;
+
+procedure TTestDBParadoxComparator.ExperimentalCompositeKeysRejectInvalidShapes;
+var
+  Fields: TDBParadoxSecondaryKeyFields;
+  Comparator: TDBParadoxSecondaryKeyComparator;
+  Text: IComparator;
+  Rejected: Boolean;
+begin
+  SetLength(Fields, 2);
+  Fields[0].TypeCode := $01; Fields[0].Width := 3;
+  Fields[1].TypeCode := $04; Fields[1].Width := 4;
+  Text := TDBParadoxIntl850ExperimentalComparator.Create;
+  Comparator := TDBParadoxSecondaryKeyComparator.Create(Fields, Text, True);
+  try
+    Rejected := False;
+    try
+      Comparator.Compare([$61, 0, 0, $80, 0, 0, 1], [$62, 0]);
+    except
+      on E: EDBParadoxSecondaryKeyError do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'Truncated keys must be rejected.');
+    Rejected := False;
+    try
+      Comparator.Compare([$61, 0, 0, $80, 0, 0, 1],
+        [$62, 0, $63, $80, 0, 0, 1]);
+    except
+      on E: EDBParadoxSecondaryKeyError do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'Data after NUL padding must be rejected.');
+  finally
+    Comparator.Free;
+  end;
+  Fields[1].Width := 2;
+  Rejected := False;
+  try
+    Comparator := TDBParadoxSecondaryKeyComparator.Create(Fields, Text, True);
+    Comparator.Free;
+  except
+    on E: EDBParadoxSecondaryKeyError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'Invalid numeric widths must be rejected.');
 end;
 
 procedure TTestDBParadoxComparator.ExperimentalIntl850RejectsUnsupportedInputs;
