@@ -13,6 +13,8 @@ type
   published
     procedure MatchesCrossImplementationGoldenVector;
     procedure EncodesWindows1252AlphaAndZeroPadding;
+    procedure EncodesExplicitAlphaCodePagesLosslessly;
+    procedure RejectsUnrepresentableExplicitAlphaText;
     procedure EncodesParadoxShortLongAndAutoIncrement;
     procedure EncodesSignedParadoxLongValuesAndZero;
     procedure EncodesNullAndEmptyValuesAsZeroes;
@@ -28,7 +30,67 @@ type
 implementation
 
 uses
-  SysUtils, DBParadoxConformanceVectors, DBParadoxRecordEncoder;
+  SysUtils, DBParadoxConformanceVectors, DBParadoxRecordEncoder, DBParadoxMemo;
+
+procedure TTestDBParadoxRecordEncoder.EncodesExplicitAlphaCodePagesLosslessly;
+const
+  Pages: array[0..2] of Word = (437, 850, 1252);
+  CentBytes: array[0..2] of Byte = ($9B, $BD, $A2);
+var
+  Fields: TDBParadoxRecordFields;
+  Encoded, Input: TBytes;
+  Text: UnicodeString;
+  PageIndex, ByteValue: Integer;
+begin
+  SetLength(Fields, 1);
+  Fields[0].Name := 'Label';
+  Fields[0].TypeCode := $01;
+  Fields[0].Length := 2;
+  for PageIndex := Low(Pages) to High(Pages) do
+  begin
+    Encoded := EncodeDBParadoxRecord(Fields, [WideChar($00A2)], nil,
+      Pages[PageIndex]);
+    CheckEquals(CentBytes[PageIndex], Encoded[0]);
+    CheckEquals(0, Encoded[1]);
+    for ByteValue := 1 to 255 do
+    begin
+      Input := [Byte(ByteValue)];
+      Text := DecodeDBParadoxMemoTextCodePage(Input, Pages[PageIndex]);
+      if Text = WideChar($FFFF) then Continue;
+      Encoded := EncodeDBParadoxRecord(Fields, [Text], nil, Pages[PageIndex]);
+      SetLength(Encoded, 1);
+      CheckTrue(DecodeDBParadoxMemoTextCodePage(Encoded, Pages[PageIndex]) = Text);
+    end;
+  end;
+end;
+
+procedure TTestDBParadoxRecordEncoder.RejectsUnrepresentableExplicitAlphaText;
+var
+  Fields: TDBParadoxRecordFields;
+
+  procedure CheckRejected(const Text: UnicodeString; CodePage: Word);
+  begin
+    try
+      EncodeDBParadoxRecord(Fields, [Text], nil, CodePage);
+      Fail('Expected strict alpha encoding to reject the value.');
+    except
+      on E: EDBParadoxRecordEncodingError do ;
+    end;
+  end;
+
+begin
+  SetLength(Fields, 1);
+  Fields[0].Name := 'Label';
+  Fields[0].TypeCode := $01;
+  Fields[0].Length := 4;
+  CheckRejected(WideChar($20AC), 850);
+  CheckRejected(WideChar($4E2D), 1252);
+  CheckRejected(WideChar($FFFF), 1252);
+  CheckRejected('A' + WideChar(0) + 'B', 850);
+  CheckRejected(WideChar($D83D) + WideChar($DE00), 850);
+  CheckRejected('ABCDE', 850);
+  CheckRejected('A', 999);
+end;
 
 procedure TTestDBParadoxRecordEncoder.MatchesCrossImplementationGoldenVector;
 var

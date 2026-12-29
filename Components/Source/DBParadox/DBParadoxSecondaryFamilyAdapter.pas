@@ -6,7 +6,7 @@ interface
 
 uses
   SysUtils, DBParadoxFamilyPublisher, DBParadoxRecordEncoder,
-  DBParadoxTableFileBuilder, DBParadoxSecondaryIndexBuilder;
+  DBParadoxTableFileBuilder, DBParadoxSecondaryIndexBuilder, DBParadoxComparator;
 
 type
   EDBParadoxSecondaryFamilyValidationError = class(Exception);
@@ -31,8 +31,10 @@ type
     FPrimaryIndexTemplate: TBytes;
     FFields: TDBParadoxRecordFields;
     FPrimaryKeyFieldIndex: SizeInt;
+    FAlphaCodePage: Word;
     FRows: TDBParadoxTableRows;
     FIndexes: TDBParadoxSecondaryFamilyIndexes;
+    FComparatorFactory: TDBParadoxComparatorFactory;
     FDatabaseEncryption: Cardinal;
     FDatabaseFile: TBytes;
     FPrimaryIndexFile: TBytes;
@@ -48,7 +50,9 @@ type
       const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
       const ARows: TDBParadoxTableRows;
       const AIndexes: TDBParadoxSecondaryFamilyIndexes;
-      const AMemoFile: TBytes = nil);
+      const AMemoFile: TBytes = nil; AAlphaCodePage: Word = 0;
+      AComparatorFactory: TDBParadoxComparatorFactory = nil);
+    destructor Destroy; override;
     procedure BeginBuild(const AStageDirectory, ATableBaseName: string;
       const AMembers: TDBParadoxFamilyMembers);
     procedure BuildMember(const AStageDirectory, ATableBaseName,
@@ -66,14 +70,18 @@ type
     FMemoTemplate: TBytes;
     FFields: TDBParadoxRecordFields;
     FPrimaryKeyFieldIndex: SizeInt;
+    FAlphaCodePage: Word;
     FRows: TDBParadoxTableRows;
     FIndexes: TDBParadoxSecondaryFamilyIndexes;
+    FComparatorFactory: TDBParadoxComparatorFactory;
   public
     constructor Create(const ADatabaseTemplate, APrimaryIndexTemplate: TBytes;
       const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
       const ARows: TDBParadoxTableRows;
       const AIndexes: TDBParadoxSecondaryFamilyIndexes;
-      const AMemoFile: TBytes = nil);
+      const AMemoFile: TBytes = nil; AAlphaCodePage: Word = 0;
+      AComparatorFactory: TDBParadoxComparatorFactory = nil);
+    destructor Destroy; override;
     procedure Validate(const AStageDirectory, ATableBaseName: string;
       const AMembers: TDBParadoxFamilyMembers);
   end;
@@ -82,7 +90,8 @@ procedure DiscoverDBParadoxSecondaryFamilyIndex(const DataFile,
   IndexFile: TBytes; const DataExtension, IndexExtension: string;
   const AFields: TDBParadoxRecordFields; APrimaryIndexRevision,
   ATableDataBlockCount: Integer; ADatabaseEncryption: Cardinal;
-  out AIndex: TDBParadoxSecondaryFamilyIndex);
+  out AIndex: TDBParadoxSecondaryFamilyIndex;
+  AComparatorFactory: TDBParadoxComparatorFactory = nil);
 
 implementation
 
@@ -145,7 +154,8 @@ procedure DiscoverDBParadoxSecondaryFamilyIndex(const DataFile,
   IndexFile: TBytes; const DataExtension, IndexExtension: string;
   const AFields: TDBParadoxRecordFields; APrimaryIndexRevision,
   ATableDataBlockCount: Integer; ADatabaseEncryption: Cardinal;
-  out AIndex: TDBParadoxSecondaryFamilyIndex);
+  out AIndex: TDBParadoxSecondaryFamilyIndex;
+  AComparatorFactory: TDBParadoxComparatorFactory);
 var
   KeyFields: TDBParadoxSecondaryIndexFields;
   FieldIndex, KeyFieldIndex, OtherIndex: SizeInt;
@@ -190,7 +200,7 @@ begin
   try
     DiscoverDBParadoxSecondaryIndexTemplates(DataFile, IndexFile,
       DiscoveredIndex.DataTemplate, DiscoveredIndex.IndexTemplate,
-      KeyFields);
+      KeyFields, AComparatorFactory);
     SetLength(DiscoveredIndex.KeyFieldIndexes, Length(KeyFields));
     for FieldIndex := 0 to High(KeyFields) do
     begin
@@ -220,9 +230,15 @@ begin
             [AFields[KeyFieldIndex].Name]);
       DiscoveredIndex.KeyFieldIndexes[FieldIndex] := KeyFieldIndex;
     end;
-    ValidateDBParadoxSecondaryIndexFiles(DiscoveredIndex.DataTemplate,
-      DiscoveredIndex.IndexTemplate, DataFile, IndexFile,
-      APrimaryIndexRevision, ATableDataBlockCount);
+    if AComparatorFactory = nil then
+      ValidateDBParadoxSecondaryIndexFiles(DiscoveredIndex.DataTemplate,
+        DiscoveredIndex.IndexTemplate, DataFile, IndexFile,
+        APrimaryIndexRevision, ATableDataBlockCount)
+    else
+      ValidateDBParadoxSecondaryIndexFilesWithComparators(
+        DiscoveredIndex.DataTemplate, DiscoveredIndex.IndexTemplate,
+        DataFile, IndexFile, APrimaryIndexRevision, ATableDataBlockCount,
+        AComparatorFactory);
   except
     on E: EDBParadoxSecondaryFamilyValidationError do
       raise;
@@ -534,7 +550,7 @@ end;
 
 function BuildSortedSourceRows(const ADatabaseTemplate: TBytes;
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-  const ARows: TDBParadoxTableRows): TEncodedSourceRows;
+  const ARows: TDBParadoxTableRows; AAlphaCodePage: Word): TEncodedSourceRows;
 var
   RecordSize, RecordsPerBlock, BlockSize, KeyOffset: SizeInt;
   FieldIndex, RowIndex, InsertAt: SizeInt;
@@ -575,7 +591,7 @@ begin
     for FieldIndex := 0 to High(AFields) do
       if AFields[FieldIndex].TypeCode in [$0C..$10] then
         ScalarValues[FieldIndex] := '';
-    Encoded := EncodeDBParadoxRecord(AFields, ScalarValues);
+    Encoded := EncodeDBParadoxRecord(AFields, ScalarValues, nil, AAlphaCodePage);
     if Length(Encoded) <> RecordSize then
       raise EDBParadoxSecondaryFamilyValidationError.Create(
         'Encoded table row width differs from the database template.');
@@ -643,7 +659,8 @@ procedure BuildFamilyFiles(const ADatabaseTemplate, APrimaryIndexTemplate: TByte
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
   const ARows: TDBParadoxTableRows;
   const AIndexes: TDBParadoxSecondaryFamilyIndexes;
-  const AMemoFile: TBytes;
+  const AMemoFile: TBytes; AAlphaCodePage: Word;
+  AComparatorFactory: TDBParadoxComparatorFactory;
   out ADatabaseFile, APrimaryIndexFile, AMemoOutput: TBytes;
   out ASecondaryFiles: array of TDBParadoxBuiltSecondaryIndex);
 var
@@ -661,13 +678,14 @@ begin
     ReadEncryption(ADatabaseTemplate));
   try
     TableFiles := BuildDBParadoxTableFiles(ADatabaseTemplate,
-      APrimaryIndexTemplate, AFields, APrimaryKeyFieldIndex, ARows, MemoWriter);
+      APrimaryIndexTemplate, AFields, APrimaryKeyFieldIndex, ARows, MemoWriter,
+      AAlphaCodePage);
     AMemoOutput := TableFiles.MemoFile;
   finally
     MemoWriter.Free;
   end;
   SourceRows := BuildSortedSourceRows(ADatabaseTemplate, AFields,
-    APrimaryKeyFieldIndex, ARows);
+    APrimaryKeyFieldIndex, ARows, AAlphaCodePage);
   ADatabaseFile := TableFiles.DatabaseFile;
   APrimaryIndexFile := TableFiles.PrimaryIndexFile;
   if Length(APrimaryIndexFile) <= $2C then
@@ -676,9 +694,14 @@ begin
   for Index := 0 to High(AIndexes) do
   begin
     Records := BuildSecondaryRecords(AFields, AIndexes, SourceRows, Index);
-    ASecondaryFiles[Index] := BuildDBParadoxSecondaryIndexFiles(
-      AIndexes[Index].DataTemplate, AIndexes[Index].IndexTemplate,
-      APrimaryIndexFile[$2C], Records);
+    if AComparatorFactory = nil then
+      ASecondaryFiles[Index] := BuildDBParadoxSecondaryIndexFiles(
+        AIndexes[Index].DataTemplate, AIndexes[Index].IndexTemplate,
+        APrimaryIndexFile[$2C], Records)
+    else
+      ASecondaryFiles[Index] := BuildDBParadoxSecondaryIndexFilesWithComparators(
+        AIndexes[Index].DataTemplate, AIndexes[Index].IndexTemplate,
+        APrimaryIndexFile[$2C], Records, AComparatorFactory);
   end;
 end;
 
@@ -704,7 +727,8 @@ constructor TDBParadoxSecondaryFamilyStageBuilder.Create(
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
   const ARows: TDBParadoxTableRows;
   const AIndexes: TDBParadoxSecondaryFamilyIndexes;
-  const AMemoFile: TBytes);
+  const AMemoFile: TBytes; AAlphaCodePage: Word;
+  AComparatorFactory: TDBParadoxComparatorFactory);
 begin
   inherited Create;
   FDatabaseTemplate := CopyBytes(ADatabaseTemplate);
@@ -713,8 +737,16 @@ begin
   FMemoTemplate := CopyBytes(AMemoFile);
   FFields := CopyFields(AFields);
   FPrimaryKeyFieldIndex := APrimaryKeyFieldIndex;
+  FAlphaCodePage := AAlphaCodePage;
   FRows := CopyRows(ARows);
   FIndexes := CopyIndexes(AIndexes);
+  if AComparatorFactory <> nil then FComparatorFactory := AComparatorFactory.Clone;
+end;
+
+destructor TDBParadoxSecondaryFamilyStageBuilder.Destroy;
+begin
+  FComparatorFactory.Free;
+  inherited Destroy;
 end;
 
 function TDBParadoxSecondaryFamilyStageBuilder.IncludesMemoMember: Boolean;
@@ -726,7 +758,8 @@ procedure TDBParadoxSecondaryFamilyStageBuilder.BuildFiles;
 begin
   SetLength(FSecondaryFiles, Length(FIndexes));
   BuildFamilyFiles(FDatabaseTemplate, FPrimaryIndexTemplate, FFields,
-    FPrimaryKeyFieldIndex, FRows, FIndexes, FMemoTemplate, FDatabaseFile,
+    FPrimaryKeyFieldIndex, FRows, FIndexes, FMemoTemplate, FAlphaCodePage,
+    FComparatorFactory, FDatabaseFile,
     FPrimaryIndexFile, FMemoFile, FSecondaryFiles);
 end;
 
@@ -833,7 +866,8 @@ constructor TDBParadoxSecondaryFamilyValidator.Create(
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
   const ARows: TDBParadoxTableRows;
   const AIndexes: TDBParadoxSecondaryFamilyIndexes;
-  const AMemoFile: TBytes);
+  const AMemoFile: TBytes; AAlphaCodePage: Word;
+  AComparatorFactory: TDBParadoxComparatorFactory);
 begin
   inherited Create;
   FDatabaseTemplate := CopyBytes(ADatabaseTemplate);
@@ -842,8 +876,16 @@ begin
   FPrimaryIndexTemplate := CopyBytes(APrimaryIndexTemplate);
   FFields := CopyFields(AFields);
   FPrimaryKeyFieldIndex := APrimaryKeyFieldIndex;
+  FAlphaCodePage := AAlphaCodePage;
   FRows := CopyRows(ARows);
   FIndexes := CopyIndexes(AIndexes);
+  if AComparatorFactory <> nil then FComparatorFactory := AComparatorFactory.Clone;
+end;
+
+destructor TDBParadoxSecondaryFamilyValidator.Destroy;
+begin
+  FComparatorFactory.Free;
+  inherited Destroy;
 end;
 
 procedure TDBParadoxSecondaryFamilyValidator.Validate(
@@ -872,6 +914,7 @@ begin
   try
     BuildFamilyFiles(FDatabaseTemplate, FPrimaryIndexTemplate, FFields,
       FPrimaryKeyFieldIndex, FRows, FIndexes, MemoWriter.CopyMemoFile,
+      FAlphaCodePage, FComparatorFactory,
       ExpectedDatabase, ExpectedPrimary, ExpectedMemo, ExpectedSecondary);
   finally
     MemoWriter.Free;
@@ -898,9 +941,15 @@ begin
   begin
     Actual := ReadFileBytes(BasePath + FIndexes[Index].DataExtension);
     ActualIndex := ReadFileBytes(BasePath + FIndexes[Index].IndexExtension);
-    ValidateDBParadoxSecondaryIndexFiles(FIndexes[Index].DataTemplate,
-      FIndexes[Index].IndexTemplate, Actual, ActualIndex, PrimaryRevision,
-      TableDataBlockCount);
+    if FComparatorFactory = nil then
+      ValidateDBParadoxSecondaryIndexFiles(FIndexes[Index].DataTemplate,
+        FIndexes[Index].IndexTemplate, Actual, ActualIndex, PrimaryRevision,
+        TableDataBlockCount)
+    else
+      ValidateDBParadoxSecondaryIndexFilesWithComparators(
+        FIndexes[Index].DataTemplate, FIndexes[Index].IndexTemplate,
+        Actual, ActualIndex, PrimaryRevision, TableDataBlockCount,
+        FComparatorFactory);
     if not SameBytes(ExpectedSecondary[Index].DataFile, Actual) then
       raise EDBParadoxSecondaryFamilyValidationError.CreateFmt(
         'Staged member %s differs from the expected secondary-index build.',
