@@ -5,7 +5,7 @@ unit tst_AHW52_PrivacyModeTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52PrivacyMode = class(TTestCase)

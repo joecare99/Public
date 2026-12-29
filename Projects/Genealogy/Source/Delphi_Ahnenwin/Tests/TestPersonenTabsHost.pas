@@ -11,7 +11,7 @@ uses
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
   AHNVirtuelleFelder, AHNWinModel, AHNEheSignale, AHNEheDaten, AHNPersonenDaten,
   AHNAdoptionDatenzugriff, AHNAdoptionVertrag, AHNAdoptionAnzeige,
-  AHNFamilienVerknuepfungVertrag;
+  AHNFamilienVerknuepfungVertrag, AHNDatenSchema;
 
 type
   TPersonenTabsHostTests = class(TTestCase)
@@ -32,6 +32,7 @@ type
     procedure FehlerBeimPartnerInsert(Sender: TDataSet);
     procedure FehlerBeimAdoptionPost(Sender: TDataSet);
     procedure FehlerBeimAdoptionOeffnen(Sender: TDataSet);
+    procedure FehlerBeimDetailsPost(Sender: TDataSet);
     function FamilienEintrag(AMenue: TMenuItem; AArt: TFamilienMenueArt;
       AZiel: Integer): TFamilienMenueEintrag;
   published
@@ -71,6 +72,10 @@ type
     procedure TestPersonenFramesVerwendenLokaleDataSources;
     procedure TestFramesBesitzenUnabhaengigePersonenDatenquellen;
     procedure TestDetailsEntwurfSchaltetBindingsFluechtigUndZurueck;
+    procedure TestPersonenquellenVerwendenEntwurfsdaten;
+    procedure TestPersonenquellenVerwendenDetailsDatenquelle;
+    procedure TestDetailsExitVerwendetFrameDatenquelle;
+    procedure TestBearbeitenTabExitVerwendetFrameDatenquelle;
     procedure TestReligionVerlassenUndBearbeiten;
     procedure TestReligionImPersonenentwurf;
     procedure TestReligionFokuswechsel;
@@ -1836,11 +1841,11 @@ begin
     CheckEquals('0001', DataModule2.tblEhenIndj.AsString);
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
-    CheckEquals(6, Form1.mniGeheZu.Count);
+    CheckEquals(7, Form1.mniGeheZu.Count);
     CheckEquals(6, Form1.mniTrennen.Count);
     Check(GetSubMenu(Form1.Datensatz1.Handle, Form1.mniGeheZu.MenuIndex) =
       Form1.mniGeheZu.Handle, 'Gehe-zu-Menue ist nativ eingebunden');
-    CheckEquals(6, GetMenuItemCount(Form1.mniGeheZu.Handle));
+    CheckEquals(7, GetMenuItemCount(Form1.mniGeheZu.Handle));
     for I := 0 to Form1.mniGeheZu.Count - 1 do
       Check(GetSubMenu(Form1.mniGeheZu.Handle, I) = 0,
         'Personen stehen direkt im nativen Menue');
@@ -1849,12 +1854,14 @@ begin
     CheckEquals(Ord(fmMutter), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[1]).Art));
     CheckEquals(Ord(fmPartner), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[2]).Art));
     CheckEquals(Ord(fmPartner), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[3]).Art));
-    CheckEquals(Ord(fmKindBiologisch), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[4]).Art));
+    CheckEquals(Ord(fmPartner), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[4]).Art));
     CheckEquals(Ord(fmKindBiologisch), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[5]).Art));
+    CheckEquals(Ord(fmKindBiologisch), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[6]).Art));
     Check(Pos('V: ', Form1.mniGeheZu.Items[0].Caption) = 1);
     Check(Pos('M: ', Form1.mniGeheZu.Items[1].Caption) = 1);
     Check(Pos('P: ', Form1.mniGeheZu.Items[2].Caption) = 1);
     Check(Pos('P: ', FamilienEintrag(Form1.mniGeheZu, fmPartner, Partner2).Caption) = 1);
+    Check(Pos('P: ', FamilienEintrag(Form1.mniGeheZu, fmPartner, Vater).Caption) = 1);
     Check(Pos('K: ', FamilienEintrag(Form1.mniGeheZu, fmKindBiologisch, Kind).Caption) = 1);
     Check(Pos('K: ', FamilienEintrag(Form1.mniGeheZu, fmKindBiologisch, Kind2).Caption) = 1);
     FamilienEintrag(Form1.mniGeheZu, fmVater, Vater).Click;
@@ -4431,6 +4438,349 @@ begin
     Form1.DetailsFrame.dscDetailsPerson);
 end;
 
+procedure TPersonenTabsHostTests.TestBearbeitenTabExitVerwendetFrameDatenquelle;
+var
+  Daten: TClientDataSet;
+  Alt: TDataSet;
+  Original, AlterModus: string;
+  AlteNummer: Integer;
+  Status: TDataSetState;
+  Fehler: Boolean;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Alt := Form1.BearbeitenFrame.dscBearbeitenPerson.DataSet;
+  Original := DataModule2.tblPersonenQuelleg.AsString;
+  Status := DataModule2.tblPersonen.State;
+  AlteNummer := gIntWert18;
+  AlterModus := gModus;
+  try
+    Daten.FieldDefs.Assign(Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldDefs);
+    Daten.FieldDefs.Add('Alter', ftString, 20);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Nummer').AsInteger := 424242;
+    Daten.FieldByName('Name').AsString := 'Lokale Person';
+    Daten.FieldByName('Quelle').AsString := '   ';
+    Daten.FieldByName('Quelleg').AsString := 'Lokale Quelle';
+    Daten.Post;
+    Form1.BearbeitenFrame.BindePersonenDaten(Daten);
+    Daten.Edit;
+    Daten.BeforePost := FehlerBeimAdoptionPost;
+    Fehler := False;
+    try
+      Form1.tabBearbeitenExit(nil);
+    except
+      on E: Exception do Fehler := Pos('Adoption-Testfehler', E.Message) > 0;
+    end;
+    Check(Fehler, 'Postfehler wird nicht unterdrueckt');
+    Check(Daten.State = dsEdit);
+    Daten.BeforePost := nil;
+    Form1.tabBearbeitenExit(nil);
+    Check(Daten.State = dsBrowse, 'Frame-Dataset wurde gespeichert');
+    CheckEquals('', Daten.FieldByName('Quelle').AsString);
+    CheckEquals('Lokale Quelle', Daten.FieldByName('Quelleg').AsString);
+    CheckEquals(424242, gIntWert18);
+    CheckEquals(Original, DataModule2.tblPersonenQuelleg.AsString);
+    Check(DataModule2.tblPersonen.State = Status);
+    Daten.EmptyDataSet;
+    Form1.tabBearbeitenExit(nil);
+    Check(Daten.IsEmpty, 'Leeres Dataset erzeugt keinen Datensatz');
+    Daten.Append;
+    Daten.FieldByName('Nummer').AsInteger := 424243;
+    Daten.FieldByName('Name').AsString := 'Neuer Datensatz';
+    Form1.tabBearbeitenExit(nil);
+    Check(Daten.State = dsBrowse, 'Offener Insert wird gespeichert');
+    CheckEquals(424243, Daten.FieldByName('Nummer').AsInteger);
+  finally
+    Daten.BeforePost := nil;
+    Form1.BearbeitenFrame.BindePersonenDaten(Alt);
+    Daten.Free;
+    gIntWert18 := AlteNummer;
+    gModus := AlterModus;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.FehlerBeimDetailsPost(Sender: TDataSet);
+begin
+  raise Exception.Create('Details-Postfehler');
+end;
+
+procedure TPersonenTabsHostTests.TestDetailsExitVerwendetFrameDatenquelle;
+var
+  Daten, Alt: TDataSet;
+  Lokal: TClientDataSet;
+  Alt110, Alt111, Alt18, GlobaleNummer: Integer;
+  AltRolle, GlobalerName: string;
+  AlterGlobalStatus, ErwarteterGlobalStatus: TDataSetState;
+  Fehler: Boolean;
+begin
+  Lokal := TClientDataSet.Create(nil);
+  Alt := Form1.DetailsFrame.dscDetailsPerson.DataSet;
+  Alt110 := gIntWert110;
+  Alt111 := gIntWert111;
+  Alt18 := gIntWert18;
+  AltRolle := Form1.DetailsFrame.lblKindvon.Caption;
+  AlterGlobalStatus := DataModule2.tblPersonen.State;
+  Check(AlterGlobalStatus in [dsBrowse, dsEdit, dsInsert],
+    'Globale Personentabelle muss aktiv sein');
+  if AlterGlobalStatus = dsBrowse then ErwarteterGlobalStatus := dsEdit
+  else ErwarteterGlobalStatus := AlterGlobalStatus;
+  GlobaleNummer := DataModule2.tblPersonenNummer.AsInteger;
+  GlobalerName := DataModule2.tblPersonenName.AsString;
+  try
+    Lokal.FieldDefs.Assign(Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldDefs);
+    Lokal.FieldDefs.Add('Indj', ftString, 4);
+    Lokal.FieldDefs.Add('Indm', ftString, 2);
+    Lokal.FieldDefs.Add('Indt', ftString, 2);
+    Lokal.CreateDataSet;
+    Lokal.Append;
+    Lokal.FieldByName('Nummer').AsInteger := 200;
+    Lokal.FieldByName('Name').AsString := 'Lokales Kind';
+    Lokal.Post;
+    Lokal.Append;
+    Lokal.FieldByName('Nummer').AsInteger := 201;
+    Lokal.FieldByName('Name').AsString := 'Lokaler Elternteil';
+    Lokal.FieldByName('Gebjahr').AsString := '1901';
+    Lokal.FieldByName('Gebmonat').AsString := '02';
+    Lokal.FieldByName('Gebtag').AsString := '03';
+    Lokal.Post;
+    Form1.DetailsFrame.BindePersonenDaten(Lokal);
+    Daten := Form1.DetailsFrame.dscDetailsPerson.DataSet;
+    if AlterGlobalStatus = dsBrowse then DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenName.AsString := 'Globale Aenderung';
+    gIntWert110 := 0;
+    gIntWert111 := 0;
+    gIntWert18 := 0;
+    Lokal.Edit;
+    Lokal.FieldByName('Name').AsString := 'Lokal geaendert';
+    Form1.tabDetailsExit(nil);
+    Check(Lokal.State = dsBrowse, 'Lokales Edit wird gepostet');
+    CheckEquals('Lokal geaendert', Lokal.FieldByName('Name').AsString);
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach lokalem Post editierbar');
+    CheckEquals('Globale Aenderung', DataModule2.tblPersonenName.AsString);
+    CheckEquals(GlobaleNummer, DataModule2.tblPersonenNummer.AsInteger);
+
+    DataModule2.AktualisiereDetailsIndexdatum(Daten);
+    CheckEquals('1901', Lokal.FieldByName('Indj').AsString);
+    CheckEquals('02', Lokal.FieldByName('Indm').AsString);
+    CheckEquals('03', Lokal.FieldByName('Indt').AsString);
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach Indexdatum editierbar');
+    Lokal.Edit;
+    Lokal.FieldByName('Gebjahr').Clear;
+    Lokal.FieldByName('Taufjahr').AsString := '1902';
+    Lokal.FieldByName('Taufmonat').AsString := '04';
+    Lokal.FieldByName('Tauftag').AsString := '05';
+    Lokal.Post;
+    DataModule2.AktualisiereDetailsIndexdatum(Daten);
+    CheckEquals('1902', Lokal.FieldByName('Indj').AsString);
+    CheckEquals('04', Lokal.FieldByName('Indm').AsString);
+    CheckEquals('05', Lokal.FieldByName('Indt').AsString);
+    Lokal.BeforePost := FehlerBeimDetailsPost;
+    Fehler := False;
+    try
+      DataModule2.AktualisiereDetailsIndexdatum(Daten);
+    except
+      on E: Exception do Fehler := E.Message = 'Details-Postfehler';
+    end;
+    Check(Fehler, 'Fehler beim Indexdatum wird gemeldet');
+    Lokal.BeforePost := nil;
+    if Lokal.State in [dsEdit, dsInsert] then Lokal.Cancel;
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus,
+      'Global bleibt nach Indexdatumsfehler editierbar');
+
+    Lokal.Append;
+    Lokal.FieldByName('Nummer').AsInteger := 202;
+    Form1.tabDetailsExit(nil);
+    Check(not Lokal.Locate('Nummer', 202, []),
+      'Leere lokale Neuanlage wird verworfen');
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach lokalem Abbruch editierbar');
+
+    Check(Lokal.Locate('Nummer', 201, []), 'Lokaler Elternteil vor Postfehler vorhanden');
+    Lokal.Edit;
+    Lokal.FieldByName('Name').AsString := 'Nicht gespeichert';
+    Lokal.BeforePost := FehlerBeimDetailsPost;
+    Fehler := False;
+    try
+      Form1.tabDetailsExit(nil);
+    except
+      on E: Exception do Fehler := E.Message = 'Details-Postfehler';
+    end;
+    Check(Fehler, 'Fehler beim lokalen Post wird gemeldet');
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach Postfehler editierbar');
+    Lokal.BeforePost := nil;
+    Lokal.Cancel;
+
+    Form1.DetailsFrame.lblKindvon.Caption := 'Vater von';
+    gIntWert111 := 1;
+    gIntWert18 := 200;
+    Form1.tabDetailsExit(nil);
+    CheckEquals(200, Lokal.FieldByName('Nummer').AsInteger);
+    CheckEquals(201, Lokal.FieldByName('Vater').AsInteger);
+    CheckEquals(0, gIntWert111);
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach Elternzuordnung editierbar');
+    CheckEquals('Globale Aenderung', DataModule2.tblPersonenName.AsString);
+
+    gIntWert110 := 1;
+    gIntWert18 := 201;
+    Fehler := False;
+    try
+      Form1.tabDetailsExit(nil);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Nicht-BDE-Dataset kann keine Ehe in fremden Tabellen anlegen');
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt nach abgelehnter Ehe editierbar');
+    gIntWert110 := 0;
+    gIntWert18 := 0;
+    Lokal.EmptyDataSet;
+    Form1.tabDetailsExit(nil);
+    Check(DataModule2.tblPersonen.State = ErwarteterGlobalStatus, 'Global bleibt bei leerem Dataset editierbar');
+    CheckEquals(GlobaleNummer, DataModule2.tblPersonenNummer.AsInteger);
+  finally
+    Lokal.BeforePost := nil;
+    if Lokal.State in [dsEdit, dsInsert] then Lokal.Cancel;
+    Form1.DetailsFrame.BindePersonenDaten(Alt);
+    Lokal.Free;
+    if AlterGlobalStatus = dsBrowse then
+    begin
+      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+        DataModule2.tblPersonen.Cancel;
+    end
+    else if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonenName.AsString := GlobalerName;
+    Form1.DetailsFrame.lblKindvon.Caption := AltRolle;
+    gIntWert110 := Alt110;
+    gIntWert111 := Alt111;
+    gIntWert18 := Alt18;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestPersonenquellenVerwendenDetailsDatenquelle;
+var
+  Daten: TClientDataSet;
+  Alt: TDataSet;
+  Original, AltAngezeigterName: string;
+  Status: TDataSetState;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Alt := Form1.DetailsFrame.dscDetailsPerson.DataSet;
+  Original := DataModule2.tblPersonenQuelleg.AsString;
+  AltAngezeigterName := Form1.DetailsFrame.cmbWert10.Text;
+  Status := DataModule2.tblPersonen.State;
+  try
+    Daten.FieldDefs.Assign(Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldDefs);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Nummer').AsInteger := 42;
+    Daten.FieldByName('Name').AsString := 'Lokaler Name';
+    Daten.FieldByName('Quelle').AsString := 'Lokale Quelle';
+    Daten.FieldByName('Quelleg').AsString := 'Lokaler Wert';
+    Daten.FieldByName('Quellet').AsString := 'Lokale Taufe';
+    Daten.FieldByName('Quelles').AsString := 'Lokaler Tod';
+    Daten.FieldByName('Quelleb').AsString := 'Lokale Bestattung';
+    Daten.Post;
+    Form1.DetailsFrame.BindePersonenDaten(Daten);
+    Form1.tabDetailsEnter(nil);
+    CheckEquals('Lokaler Name', Form1.DetailsFrame.cmbWert10.Text);
+    CheckEquals('Lokale Quelle', Form1.DetailsFrame.cmbWert11.Text);
+    CheckEquals('Lokaler Wert', Form1.DetailsFrame.cmbWert12.Text);
+    CheckEquals('Lokale Taufe', Form1.DetailsFrame.cmbWert13.Text);
+    CheckEquals('Lokaler Tod', Form1.DetailsFrame.cmbWert14.Text);
+    CheckEquals('Lokale Bestattung', Form1.DetailsFrame.cmbWert15.Text);
+    Form1.DetailsFrame.cmbWert12.Text := '';
+    Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert12);
+    CheckEquals('', Daten.FieldByName('Quelleg').AsString);
+    Check(Daten.State = dsBrowse, 'Lokales Dataset wurde gespeichert');
+    CheckEquals(Original, DataModule2.tblPersonenQuelleg.AsString);
+    Check(DataModule2.tblPersonen.State = Status);
+    Daten.EmptyDataSet;
+    Form1.tabDetailsEnter(nil);
+    CheckEquals('', Form1.DetailsFrame.cmbWert10.Text);
+    CheckEquals('', Form1.DetailsFrame.cmbWert11.Text);
+    CheckEquals('', Form1.DetailsFrame.cmbWert12.Text);
+    CheckEquals(Original, DataModule2.tblPersonenQuelleg.AsString);
+    Check(DataModule2.tblPersonen.State = Status);
+  finally
+    Form1.DetailsFrame.BindePersonenDaten(Alt);
+    Form1.DetailsFrame.cmbWert10.Text := AltAngezeigterName;
+    Daten.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestPersonenquellenVerwendenEntwurfsdaten;
+const
+  Titel = 'ProbeQuelle19000042';
+  Feldnamen: array[0..4] of string =
+    ('Quelle', 'Quelleg', 'Quellet', 'Quelles', 'Quelleb');
+var
+  Felder: array[0..4] of TComboBox;
+  Vorher: array[0..4] of string;
+  PersonStatus, EheStatus: TDataSetState;
+  Auftrag: TNeuePersonAuftrag;
+  I: Integer;
+begin
+  DataModule2.tblGedcomQuellenTitel.Open;
+  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+  Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Titel]));
+  Felder[0] := Form1.DetailsFrame.cmbWert11;
+  Felder[1] := Form1.DetailsFrame.cmbWert12;
+  Felder[2] := Form1.DetailsFrame.cmbWert13;
+  Felder[3] := Form1.DetailsFrame.cmbWert14;
+  Felder[4] := Form1.DetailsFrame.cmbWert15;
+  for I := Low(Felder) to High(Felder) do
+    Vorher[I] := DataModule2.tblPersonen.FieldByName(Feldnamen[I]).AsString;
+  PersonStatus := DataModule2.tblPersonen.State;
+  EheStatus := DataModule2.tblEhen.State;
+  try
+    Form1.DetailsFrame.BeginnePersonenEntwurf(
+      DataModule2.tblPersonenNummer.AsInteger, npbVater,
+      DataModule2.tblPersonenGeschlecht.AsString,
+      DataModule2.tblPersonenVater.AsInteger, DataModule2.tblPersonenMutter.AsInteger);
+    for I := Low(Felder) to High(Felder) do
+    begin
+      CheckEquals('', Felder[I].Text, 'Entwurf zeigt keine Quelle der Bezugsperson');
+      Felder[I].Text := Titel;
+      Form1.SchreibeQuellenfeld(Felder[I]);
+      CheckEquals(Titel,
+        Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName(Feldnamen[I]).AsString);
+      CheckEquals(Vorher[I], DataModule2.tblPersonen.FieldByName(Feldnamen[I]).AsString);
+    end;
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Titel]),
+      'Ein neuer Quellentitel wird im Entwurf nicht registriert');
+    CheckEquals(-1, Form1.EheFrame.cmbWert23.Items.IndexOf(Titel),
+      'Quellenlisten bleiben bis zur Bestaetigung unveraendert');
+    Check(Form1.DetailsFrame.PersonenEntwurf.Dataset.State = dsInsert,
+      'Quellen-Exit postet den Entwurf nicht');
+    Check(DataModule2.tblPersonen.State = PersonStatus);
+    Check(DataModule2.tblEhen.State = EheStatus);
+    Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString := 'Probe';
+    Form1.tabDetailsEnter(nil);
+    CheckEquals('Probe', Form1.DetailsFrame.cmbWert10.Text,
+      'Details-Anzeige verwendet den aktiven Entwurf');
+    for I := Low(Felder) to High(Felder) do
+      CheckEquals(Titel, Felder[I].Text, 'Quellen bleiben im Entwurf sichtbar');
+    Check(Form1.DetailsFrame.PersonenEntwurf.Dataset.State = dsInsert);
+    Auftrag := Form1.DetailsFrame.ErzeugeBestaetigungsAuftrag;
+    try
+      for I := Low(Felder) to High(Felder) do
+        CheckEquals(Titel, Auftrag.Feldwert(Feldnamen[I]));
+    finally
+      Auftrag.Free;
+    end;
+    Form1.DetailsFrame.VerwerfePersonenEntwurf;
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Titel]),
+      'Verwerfen hinterlaesst keinen Quellentitel');
+    for I := Low(Felder) to High(Felder) do
+      CheckEquals(Vorher[I], Felder[I].Text, 'Quellenanzeige nach Verwerfen');
+  finally
+    if Form1.DetailsFrame.PersonenEntwurfAktiv then
+      Form1.DetailsFrame.VerwerfePersonenEntwurf;
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    if DataModule2.tblGedcomQuellenTitel.FindKey([Titel]) then
+      DataModule2.tblGedcomQuellenTitel.Delete;
+  end;
+end;
+
 procedure TPersonenTabsHostTests.TestDetailsEntwurfSchaltetBindingsFluechtigUndZurueck;
 var
   alteNummer: Integer;
@@ -4484,34 +4834,74 @@ begin
 end;
 
 procedure TPersonenTabsHostTests.TestPersonenentwurfBestaetigtErzeugtPersonUndBeziehung;
+const
+  Quellentitel = 'ProbeCommitQuelle190042';
 var
-  bezugNummer, neueNummer, alteMaxNummer: Integer;
-  alterVater: Integer;
-  personenSchonOffen, nummernSchonOffen: Boolean;
+  bezugNummer, neueNummer, alteMaxNummer, alteQuellAnzahl, I: Integer;
+  alterMutter: Integer;
+  personenSchonOffen, nummernSchonOffen, nachnamenSchonOffen: Boolean;
+  namenssucheVorherAktiv: Boolean;
+  alterNachnamenIndex: string;
+  alterName, neuerNachname: string;
+  Quellenlisten: array[0..7] of TComboBox;
 begin
+  neuerNachname := 'Golden-Entwurf-' + IntToStr(GetTickCount);
   neueNummer := 0;
   personenSchonOffen := DataModule2.tblPersonen.Active;
   nummernSchonOffen := DataModule2.tblNummernReserve.Active;
+  nachnamenSchonOffen := DataModule2.tblNachnamen.Active;
+  alterNachnamenIndex := DataModule2.tblNachnamen.IndexName;
+  namenssucheVorherAktiv := Form1.schen1.Enabled;
   if not personenSchonOffen then
     DataModule2.tblPersonen.Open;
   if not nummernSchonOffen and not DataModule2.tblNummernReserve.Active then
     DataModule2.tblNummernReserve.Open;
+  if not nachnamenSchonOffen then
+    DataModule2.tblNachnamen.Open;
+  DataModule2.tblNachnamen.IndexName := DSIndexNachname;
   bezugNummer := DataModule2.tblPersonenNummer.AsInteger;
+  alterName := DataModule2.tblPersonenName.AsString;
   Check(bezugNummer > 0, 'Golden fixture current person has a positive number');
+  Check(not DataModule2.tblNachnamen.FindKey([neuerNachname]),
+    'Der neue Nachname ist vor dem Entwurf nicht registriert');
   alteMaxNummer := DataModule2.tblPersonenNummer.AsInteger;
   DataModule2.tblPersonen.Last;
   if DataModule2.tblPersonenNummer.AsInteger > alteMaxNummer then
     alteMaxNummer := DataModule2.tblPersonenNummer.AsInteger;
   DataModule2.tblPersonen.FindKey([bezugNummer]);
-  alterVater := DataModule2.tblPersonenVater.AsInteger;
+  alterMutter := DataModule2.tblPersonenMutter.AsInteger;
+  DataModule2.tblGedcomQuellenTitel.Open;
+  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+  Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]));
+  alteQuellAnzahl := DataModule2.tblGedcomQuellenTitel.RecordCount;
+  Quellenlisten[0] := Form1.DetailsFrame.cmbWert11;
+  Quellenlisten[1] := Form1.DetailsFrame.cmbWert12;
+  Quellenlisten[2] := Form1.DetailsFrame.cmbWert13;
+  Quellenlisten[3] := Form1.DetailsFrame.cmbWert14;
+  Quellenlisten[4] := Form1.DetailsFrame.cmbWert15;
+  Quellenlisten[5] := Form1.EheFrame.cmbWert23;
+  Quellenlisten[6] := Form1.EheFrame.cmbWert24;
+  Quellenlisten[7] := Form1.EheFrame.cmbWert25;
+  for I := Low(Quellenlisten) to High(Quellenlisten) do
+    CheckEquals(-1, Quellenlisten[I].Items.IndexOf(Quellentitel));
 
   try
+    Form1.tabDetailsEnter(nil);
     DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenVater.AsInteger := 0;
+    DataModule2.tblPersonenMutter.AsInteger := 0;
     DataModule2.tblPersonen.Post;
-    Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbVater);
-    Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString :=
-      'Golden-Entwurf';
+    Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbMutter);
+    CheckEquals(alterName, Form1.DetailsFrame.cmbWert10.Text,
+      'Der Nachname der Bezugsperson wird als neuer Entwurfsname vorbelegt');
+    Form1.DetailsFrame.cmbWert10.Text := neuerNachname;
+    Form1.DetailsFrame.cmbWert10.OnExit(Form1.DetailsFrame.cmbWert10);
+    CheckEquals(alterName, DataModule2.tblPersonenName.AsString,
+      'Die Nachnameneingabe aendert die Bezugsperson nicht');
+    CheckEquals(neuerNachname,
+      Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString,
+      'Der Nachname wird im aktiven Personenentwurf gespeichert');
+    Check(not DataModule2.tblNachnamen.FindKey([neuerNachname]),
+      'Ein nicht bestaetigter Nachname wird noch nicht registriert');
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Vornamen').AsString :=
       'Test';
     Form1.DetailsFrame.cmbWert16.Perform(CM_ENTER, 0, 0);
@@ -4522,8 +4912,24 @@ begin
       Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Gebort').AsString);
     TTestReligionCombo(Form1.DetailsFrame.dbcReligion).Eingeben('ev');
     Form1.DetailsFrame.dbcReligion.Perform(CM_EXIT, 0, 0);
+    Form1.DetailsFrame.cmbWert11.Text := Quellentitel;
+    Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert11);
+    Form1.DetailsFrame.cmbWert12.Text := ' ' + Quellentitel + ' ';
+    Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert12);
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]));
     neueNummer := Form1.DetailsFrame.BestaetigePersonenEntwurf;
 
+    DataModule2.tblGedcomQuellenTitel.Refresh;
+    Check(DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]),
+      'Neuer Quellentitel wurde beim Commit registriert');
+    CheckEquals(alteQuellAnzahl + 1, DataModule2.tblGedcomQuellenTitel.RecordCount,
+      'Mehrfach verwendeter Titel wird nur einmal registriert');
+    for I := Low(Quellenlisten) to High(Quellenlisten) do
+      Check(Quellenlisten[I].Items.IndexOf(Quellentitel) >= 0,
+        'Registrierte Quelle ist in jeder Auswahlliste verfuegbar');
+    DataModule2.tblNachnamen.Refresh;
+    Check(DataModule2.tblNachnamen.FindKey([neuerNachname]),
+      'Der neue Nachname wird zusammen mit der Person registriert');
     Check(neueNummer > alteMaxNummer,
       'Neue Person erhaelt eine bisher unbenutzte Nummer');
     CheckEquals(0, Form1.DetailsFrame.PersonenEntwurf.Dataset.RecordCount,
@@ -4536,33 +4942,51 @@ begin
       'Neue Personen erhalten eine dauerhafte UID');
     Check(HatPersonenCHAN(DataModule2.tblPersonenKommentar.AsString),
       'Neue Personen erhalten einen CHAN-Zeitstempel');
-    CheckEquals('Golden-Entwurf', DataModule2.tblPersonenName.AsString,
+    CheckEquals(neuerNachname, DataModule2.tblPersonenName.AsString,
       'Nachname persistent');
     CheckEquals('Test', DataModule2.tblPersonenVornamen.AsString,
       'Vorname persistent');
-    CheckEquals('m', DataModule2.tblPersonenGeschlecht.AsString,
-      'Vater bekommt Maenner-Kennung');
+    CheckEquals('w', DataModule2.tblPersonenGeschlecht.AsString,
+      'Mutter bekommt Frauen-Kennung');
     CheckEquals('ev', DataModule2.tblPersonenReligion.AsString,
       'Religion aus dem Entwurf wird gespeichert');
     CheckEquals('X', DataModule2.tblPersonenGebort.AsString,
       'Geburtsort aus dem Entwurf wird gespeichert');
-    CheckEquals(0, DataModule2.tblPersonenVater.AsInteger,
-      'Ein neuer Vater erhaelt selbst keinen zusaetzlichen Vaterverweis');
+    CheckEquals(Quellentitel, DataModule2.tblPersonenQuelle.AsString);
+    CheckEquals(' ' + Quellentitel, DataModule2.tblPersonenQuelleg.AsString);
+    CheckEquals(0, DataModule2.tblPersonenMutter.AsInteger,
+      'Eine neue Mutter erhaelt selbst keinen zusaetzlichen Mutterverweis');
     Check(DataModule2.tblPersonen.FindKey([bezugNummer]),
       'Bezugsperson nach Commit wieder auffindbar');
-    CheckEquals(neueNummer, DataModule2.tblPersonenVater.AsInteger,
-      'Die Bezugsperson zeigt nach Bestaetigung auf den neuen Vater');
+    CheckEquals(alterName, DataModule2.tblPersonenName.AsString,
+      'Der Nachname der Bezugsperson bleibt nach dem Commit unveraendert');
+    CheckEquals(neueNummer, DataModule2.tblPersonenMutter.AsInteger,
+      'Die Bezugsperson zeigt nach Bestaetigung auf die neue Mutter');
   finally
     { Der Fixture-Test schreibt ausschliesslich in seine Temp-Kopie und stellt
       den fachlichen Zustand fuer die folgenden Golden-Tests wieder her. }
     if DataModule2.tblPersonen.FindKey([bezugNummer]) then
     begin
       DataModule2.tblPersonen.Edit;
-      DataModule2.tblPersonenVater.AsInteger := alterVater;
+      DataModule2.tblPersonenMutter.AsInteger := alterMutter;
       DataModule2.tblPersonen.Post;
     end;
     if (neueNummer > 0) and DataModule2.tblPersonen.FindKey([neueNummer]) then
       DataModule2.tblPersonen.Delete;
+    DataModule2.tblNachnamen.IndexName := DSIndexNachname;
+    if DataModule2.tblNachnamen.FindKey([neuerNachname]) then
+      DataModule2.tblNachnamen.Delete;
+    I := Form1.DetailsFrame.cmbWert10.Items.IndexOf(neuerNachname);
+    if I >= 0 then Form1.DetailsFrame.cmbWert10.Items.Delete(I);
+    I := Form1.BearbeitenFrame.cmbWert4.Items.IndexOf(neuerNachname);
+    if I >= 0 then Form1.BearbeitenFrame.cmbWert4.Items.Delete(I);
+    Form1.schen1.Enabled := namenssucheVorherAktiv;
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    if DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]) then
+      DataModule2.tblGedcomQuellenTitel.Delete;
+    for I := Low(Quellenlisten) to High(Quellenlisten) do
+      if Quellenlisten[I].Items.IndexOf(Quellentitel) >= 0 then
+        Quellenlisten[I].Items.Delete(Quellenlisten[I].Items.IndexOf(Quellentitel));
     DataModule2.tblNummernReserve.Open;
     DataModule2.tblNummernReserve.IndexName := '';
     if (neueNummer > 0) and not DataModule2.tblNummernReserve.FindKey([neueNummer]) then
@@ -4578,6 +5002,9 @@ begin
       DataModule2.tblNummernReserve.Close;
     if not personenSchonOffen then
       DataModule2.tblPersonen.Close;
+    DataModule2.tblNachnamen.IndexName := alterNachnamenIndex;
+    if not nachnamenSchonOffen then
+      DataModule2.tblNachnamen.Close;
     gIntWert120 := alteMaxNummer;
   end;
 end;
@@ -4628,10 +5055,14 @@ begin
 end;
 
 procedure TPersonenTabsHostTests.TestPersonenentwurfCommitFehlerRaeumtRollbackAuf;
+const
+  Quellentitel = 'ProbeRollbackQuelle190042';
 var
   bezugNummer, maxNummer, reservierteNummer: Integer;
   transaktion: TDatabase;
   nummernSchonOffen: Boolean;
+  nachnamenSchonOffen: Boolean;
+  alterNachnamenIndex, neuerNachname: string;
   vorherigerNummernZaehler, vorherigerHoechstZaehler: Integer;
   altesBeforePost: TDataSetNotifyEvent;
   alterTable5Index: string;
@@ -4639,6 +5070,9 @@ var
   commitTable5Index: string;
   commitTable5MasterSource: TDataSource;
 begin
+  neuerNachname := 'Rollback-Partner-' + IntToStr(GetTickCount);
+  nachnamenSchonOffen := DataModule2.tblNachnamen.Active;
+  alterNachnamenIndex := DataModule2.tblNachnamen.IndexName;
   EntwurfBeimPartnerPostAktiv := False;
   vorherigerNummernZaehler := gIntWert16;
   vorherigerHoechstZaehler := gIntWert120;
@@ -4696,11 +5130,20 @@ begin
   commitTable5MasterSource := DataModule2.tblEhen.MasterSource;
   DataModule2.tblEhen.BeforePost := FehlerBeimPartnerInsert;
   try
+    DataModule2.tblGedcomQuellenTitel.Open;
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]));
+    if not nachnamenSchonOffen then
+      DataModule2.tblNachnamen.Open;
+    DataModule2.tblNachnamen.IndexName := DSIndexNachname;
+    Check(not DataModule2.tblNachnamen.FindKey([neuerNachname]));
     Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbPartnerFrau);
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString :=
-      'Rollback-Partner';
+      neuerNachname;
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Vornamen').AsString :=
       'Test';
+    Form1.DetailsFrame.cmbWert11.Text := Quellentitel;
+    Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert11);
     try
       Form1.DetailsFrame.BestaetigePersonenEntwurf;
       Fail('Der injizierte Fehler beim Partner-Insert wurde verschluckt');
@@ -4711,6 +5154,17 @@ begin
     end;
     Check(not DataModule2.tblPersonen.FindKey([reservierteNummer]),
       'Rollback entfernt Person bei spaeterem Beziehungsfehler');
+    DataModule2.tblGedcomQuellenTitel.Refresh;
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]),
+      'Rollback entfernt den gemeinsam eingefuegten Quellentitel');
+    DataModule2.tblNachnamen.Refresh;
+    Check(not DataModule2.tblNachnamen.FindKey([neuerNachname]),
+      'Rollback entfernt auch den gemeinsam registrierten Nachnamen');
+    CheckEquals(-1,
+      Form1.DetailsFrame.cmbWert10.Items.IndexOf(neuerNachname),
+      'Fehlgeschlagener Commit aendert die Nachnamenliste nicht');
+    CheckEquals(-1, Form1.EheFrame.cmbWert23.Items.IndexOf(Quellentitel),
+      'Fehlgeschlagener Commit aendert die Quellenlisten nicht');
     Check(not DataModule2.tblNummernReserve.FindKey([reservierteNummer]),
       'Rollback erzeugt keinen neuen Tombstone fuer eine nie bestaetigte Person');
     Check(EntwurfBeimPartnerPostAktiv,
@@ -4729,6 +5183,15 @@ begin
     DataModule2.tblEhen.MasterSource := nil;
     DataModule2.tblEhen.IndexName := alterTable5Index;
     DataModule2.tblEhen.MasterSource := alterTable5MasterSource;
+    if DataModule2.tblNachnamen.Active then
+    begin
+      DataModule2.tblNachnamen.IndexName := DSIndexNachname;
+      if DataModule2.tblNachnamen.FindKey([neuerNachname]) then
+        DataModule2.tblNachnamen.Delete;
+      DataModule2.tblNachnamen.IndexName := alterNachnamenIndex;
+    end;
+    if not nachnamenSchonOffen then
+      DataModule2.tblNachnamen.Close;
     gIntWert16 := vorherigerNummernZaehler;
     gIntWert120 := vorherigerHoechstZaehler;
   end;

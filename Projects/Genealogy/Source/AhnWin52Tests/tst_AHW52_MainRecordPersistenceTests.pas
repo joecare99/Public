@@ -5,7 +5,7 @@ unit tst_AHW52_MainRecordPersistenceTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52MainRecordPersistence = class(TTestCase)

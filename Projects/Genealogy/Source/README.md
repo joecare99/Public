@@ -6,7 +6,12 @@ Source files for genealogical programms
 Das Lazarus-Produktprojekt ist `FPC/AHNWIN52.lpi` (relativ zum
 Genealogie-Projektverzeichnis). `Delphi_Ahnenwin` bleibt die Delphi/BDE-Referenz
 für 5.1. Der frühere `FPC/AHNWIN52.dpr` bleibt als Listing erhalten; gebaut wird
-`FPC/AHNWIN52.lpr`.
+`FPC/AHNWIN52.lpr`. Das normale Produkt startet über das neue Hauptfenster
+`AhnWin52/Views/AHNHauptfenster.pas`; es kann ohne Mandant starten, Mandanten
+öffnen/wechseln und schließen. Das alte `frmAhnenWinMain.pas` ist nicht mehr
+Produktpfad und dient nur noch als Übergangsbestand für Tests. Die alte
+`AhnWin52/AHNWIN51.dpr/.lpi/.lps` sowie mORMot-/SynPDF-/wPDF-Altpfade wurden
+entfernt.
 
 ```powershell
 C:\Lazarus\lazbuild.exe -B FPC\AHNWIN52.lpi

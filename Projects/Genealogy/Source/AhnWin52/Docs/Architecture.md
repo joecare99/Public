@@ -26,23 +26,58 @@ a claim that the target architecture is already implemented.
 - A nonblank `AHNWIN52_DATA_DIRECTORY` still selects the legacy data
   module/forms. If its directory or required tables fail initial validation
   on an argument-free launch, a warning is followed by the empty preview.
-  Other startup errors are not covered by this fallback. The variable is a
-  directory, not a password; its value is read as UTF-8.
+  Configured startup preflights required AWD and MRG opens before binding the
+  selection query; this is not a cross-table snapshot or safe active switch.
+  A later coordinated view-binding failure is reported and exits without
+  entering the event loop. Other startup errors are not covered by the
+  directory-validation fallback. The variable is a directory, not a password;
+  its value is read as UTF-8.
   `--read-only [directory]` continues to force the separate preview.
-- `..\AhnWin52\Services\ReadOnlyPersonSearch.pas` implements the in-memory
+- Configured startup prepares an `IConfiguredTenantSession` and the main
+  form binds its seven read-only views and visible tenant identity through
+  that boundary. The session borrows the application-owned module and checks
+  its selection, read-only connection and transaction; the indicator also
+  reacts to selection activation and dataset replacement. Destruction of the
+  tracked selection source or module now routes through the coordinated view
+  unbind, clears the identity and disables chart actions. Switch and creation
+  entries remain disabled. If the selection closes or is rebound to another
+  dataset, its source-state notification hides the page control and a
+  coalesced UI callback detaches the seven read-only views after dataset
+  notification dispatch; restoring the exact validated selection rebinds them
+  before the page is shown again. The main-form action adapter is revoked on
+  invalidation and revalidates the source, session identity and directory on
+  each access; `DataModule2` is cleared on invalidation and restored only for
+  that exact validated selection. DataModule destruction clears the matching
+  global before teardown.
+  After the first successful configured bind, the main form rejects a
+  different module even if teardown cleared its tracked module pointer.
+  Global legacy adapters and direct form bindings remain, so this is
+  not full MVVM, module ownership by the interface, or a safe main-form
+  tenant switch; see
+  [AW52-0040](Tickets/AW52-0040.md).
+- `..\Services\ReadOnlyPersonSearch.pas` implements the in-memory
   search/family lookup and maps SQLDB datasets supplied by the DataModule into
-  the preview snapshot. Direct-reader helpers remain for compatibility tests,
-  but `ReadOnlyPersonSearchForm` no longer invokes them. Their eventual removal
-  is separate cleanup; encoding/collation/source-resolution restrictions
-  remain in force unless separately evidenced and tested.
+  the preview snapshot. The older direct-reader helpers now live solely in
+  `..\..\AhnWin52Tests\ReadOnlyPersonSearchLegacyReader.pas`, where their
+  existing compatibility tests still use them. Snapshot searches operate on
+  UTF-8 rather than rejecting characters outside CP850; source-resolution and
+  collation restrictions remain.
 - `..\AhnWin52\DataModules\GenealogyDataModule.pas` owns a tenant-scoped
   native DBParadox connection and transaction and binds its SQL datasets
   read-only. `TGenealogyTenantSession` prepares a candidate DataModule with
   required AWD and optional MRG/sour2 SQLDB queries before activation; failed
-  preparation leaves the active session in place. Synthetic Windows/Linux
+  preparation leaves the active session in place. Activation also rechecks
+  that the candidate connection remains read-only and its person and optional
+  queries are active, read-only, and bound to that same connection and
+  transaction before releasing the old module. Synthetic Windows/Linux
   selection-host tests cover this path, including a CP850 non-ASCII field.
-  This does not prove complete protected-tenant reads, cross-provider
-  behavior, safe writes or complete file-family persistence.
+  Its `IReadOnlyPersonSnapshot` deep-copies nested partnership arrays both
+  when created and when returning a person, so callers cannot mutate the
+  retained in-memory snapshot through shared dynamic arrays. Its overview,
+  given-name, family and indexed-lookup result arrays are also caller-owned;
+  regression tests mutate returned arrays and verify later queries remain
+  unchanged. This does not prove complete protected-tenant reads,
+  cross-provider behavior, safe writes or complete file-family persistence.
 - FPCUnit sources live in `..\..\AhnWin52Tests`; current product validation and
   cross-platform availability must be established by the baseline ticket.
 - The user confirms the DBParadox checkout is
@@ -51,23 +86,96 @@ a claim that the target architecture is already implemented.
   and redistribution terms remain open. The user prohibits any pxlib
   dependency; the former `TParadox` datasets and package search paths were
   removed from the product.
+  The package manifest is `C:\Projekte\Delphi\Components\FPC\DBParadox.lpk`;
+  the separate `Public_Genealogy\Components` tree is not the provider source
+  for AhnWin52 and is not included in the genealogy-only sparse checkout.
 - GEDCOM parser/model code and separate tests exist under
   `..\gedcom-import`, `..\Test_Gen` and `..\..\FPC\fpcTestGedComFile.lpi`, but
   they are not included in the main `AHNWIN52.lpi` unit/path list. Their
   existence and 5.5.1 header support do not establish product integration or
   conformance.
 
+## Cleanup and Delphi reuse boundary
+
+The configured name-day menu now uses a shared LCL preview over the existing
+`IReportPageSource` contract, with separately injected PDF and printer
+services. The name-day page source is the first caller; other Delphi reports
+have not yet been migrated. Both current output paths rasterize pages at
+96 DPI; the PDF is not searchable and real printer behavior has not been
+verified. This is an incremental preview foundation, not complete Unit16
+parity.
+
+The current product still needs its DataModule-backed DBParadox access,
+session/snapshot services and read-only views. The legacy main-form and
+secondary-form bindings also remain needed until their consumers are migrated;
+the separate preview is the only implemented interactive read-only tenant
+switch. Do not delete these transition paths or untracked Delphi resources
+merely because their names look old.
+
+The Delphi source tree is the preferred basis for replacing the legacy
+Lazarus forms, frames, models and services. Port each with its behavioral
+tests, adapting VCL/BDE dependencies to LCL and the existing tenant
+interfaces. Preserve the data module and tenant management.
+
+Concrete status and remaining reference candidates:
+
+- `Views\AHNText.pas`, `ViewModels\AHNTextVM.pas` and
+  `Models\AHNVirtuelleFelder.pas` now have FPC counterparts. The configured
+  text tab uses Delphi's title priority and separates leading virtual
+  GEDCOM lines from visible comment text. The text frame retains a temporary
+  validated data-module binding; the memo remains read-only. Delphi's
+  virtual-field editing routines are tested but are not connected to writes.
+- `Views\AHNAdresse.pas` and `ViewModels\AHNAdresseVM.pas` now have FPC
+  counterparts. The configured address tab uses its Delphi title rule with
+  UTF-8 uppercasing. The frame retains a temporary validated data-module
+  binding and suppresses editing and address callbacks in read-only mode.
+- `Views\AHNSuche.pas` and `ViewModels\AHNSucheVM.pas` now have FPC
+  counterparts with local data binding, title rules and an injected search
+  action contract. The legacy hidden tab still has no dataset or selection
+  actions; its existing right-click dialog is reached through an injected
+  host adapter. It is not yet a complete Delphi search workflow.
+- `ViewModels\AHNDatumsAnzeigeVM.pas` delegates dates and age calculations
+  through callbacks. The current FPC age/date models have focused tests but
+  are not connected to a corresponding date view model. Adapt the contract
+  to injected interfaces and verify locale, partial dates and delegate
+  lifetime rather than introducing global form access.
+- `ViewModels\AHNEheVM.pas` and `AHNGeschwisterVM.pas` contain existing row
+  and navigation-presentation rules and use `AHNEheSignale` /
+  `AHNGeschwisterSignale`. Compare their tests and input semantics with the
+  current read-only relationship grids before migrating them; direct
+  dataset access, subscriber ownership and teardown still need design.
+- `ViewModels\AHNAuswahlVM.pas` describes Delphi's inline numeric/name search
+  dispatch; the current FPC selection has its own search behavior. It is a
+  behavioral reference, not a drop-in replacement for the existing flow.
+
+Delphi VCL controls, BDE-backed data modules and Windows-specific hosts are
+not drop-in Lazarus components. Reuse workflow rules and test cases behind
+LCL views and DBParadox-backed interfaces; keep switching, creation and
+writes behind their existing evidence gates.
+
 ## Proposed runtime model
+
+### Text encoding
+
+The application-facing text contract is UTF-8 across views, view models,
+services and interfaces. The DataModule/provider boundary is responsible for
+converting database text to and from the actual storage encoding, with
+unrepresentable writes reported rather than silently corrupted. External OS
+and document APIs may require their own boundary representations. Existing
+legacy code and report paths have not all been migrated to this contract.
+The FOKO DBF report snapshot is now created through the DataModule; its
+data-layer adapter converts the supported CP437 fields and marks the returned
+string fields UTF-8. The caller owns the read-only snapshot.
 
 ### Reporting
 
-The user requires the new application to use LazReport and/or fpReport, not
-QuickReport. Existing QuickReport units and compatibility shims are legacy
-reference/test material, not a reporting dependency to introduce into the
-product. Existing LazReport/fpPDF work can be retained; fpPDF is a PDF
-backend, not a report engine. Do not claim fpReport integration until it is
-actually implemented and tested. Migrate each report workflow with its
-preview, printing, export and layout behavior verified before integration.
+The user now specifies the QuickReport-free Delphi 5.1a reporting design as
+the reference, with fpPDF for PDF output. Neither QuickReport nor LazReport
+is a target product dependency. Existing Lazarus LazReport work is evidence
+and transitional material, not the chosen target architecture. fpPDF is a
+PDF backend, not a report engine or preview. Migrate each report workflow
+with its preview, printing, export and layout behavior verified before
+integration; do not remove a working path before its replacement is verified.
 
 The longer-term direction is an output-neutral document model with separate
 output drivers, introduced incrementally rather than as an immediate rewrite.

@@ -8,7 +8,7 @@ unit Unit18DataSetExportSource;
 interface
 
 uses
-  Classes, DB, SysUtils, Unit18ExportWorkflow;
+  Classes, DB, SysUtils, Unit18ExportWorkflow, AHNDatenmodul;
 
 type
   EUnit18ExportSourceUnavailable = class(EDatabaseError);
@@ -17,10 +17,14 @@ type
     IUnit18ExportSource)
   private
     FDataSet: TDataSet;
+    FDataModule: TDataModule2;
+    FDataAccessGeneration: QWord;
+    FHasDataModuleGuard: Boolean;
     FDataSetObserver: TComponent;
     function RequireDataSet: TDataSet;
   public
-    constructor Create(DataSet: TDataSet);
+    constructor Create(DataSet: TDataSet;
+      ADataModule: TDataModule2 = nil);
     destructor Destroy; override;
     procedure First;
     function EOF: Boolean;
@@ -53,22 +57,42 @@ begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FSource.FDataSet) then
     FSource.FDataSet := nil;
+  if (Operation = opRemove) and (AComponent = FSource.FDataModule) then
+    FSource.FDataModule := nil;
 end;
 
-constructor TUnit18DataSetExportSource.Create(DataSet: TDataSet);
+constructor TUnit18DataSetExportSource.Create(DataSet: TDataSet;
+  ADataModule: TDataModule2);
 begin
   inherited Create;
   if DataSet = nil then
     raise EUnit18ExportArgumentError.Create('DataSet must not be nil.');
+  if ADataModule <> nil then
+  begin
+    if not ADataModule.DataAccessGenerationAvailable then
+      raise EUnit18ExportSourceUnavailable.Create(
+        'The export data module generation is unavailable.');
+    if ADataModule.Table16 <> DataSet then
+      raise EUnit18ExportArgumentError.Create(
+        'The export dataset must belong to the supplied data module.');
+  end;
   FDataSet := DataSet;
+  FDataModule := ADataModule;
+  FHasDataModuleGuard := ADataModule <> nil;
+  if FHasDataModuleGuard then
+    FDataAccessGeneration := ADataModule.DataAccessGeneration;
   FDataSetObserver := TUnit18DataSetObserver.CreateForSource(Self);
   FDataSet.FreeNotification(FDataSetObserver);
+  if FDataModule <> nil then
+    FDataModule.FreeNotification(FDataSetObserver);
 end;
 
 destructor TUnit18DataSetExportSource.Destroy;
 begin
   if (FDataSet <> nil) and (FDataSetObserver <> nil) then
     FDataSet.RemoveFreeNotification(FDataSetObserver);
+  if (FDataModule <> nil) and (FDataSetObserver <> nil) then
+    FDataModule.RemoveFreeNotification(FDataSetObserver);
   FDataSetObserver.Free;
   inherited Destroy;
 end;
@@ -79,6 +103,17 @@ begin
   if Result = nil then
     raise EUnit18ExportSourceUnavailable.Create(
       'The export dataset is no longer available.');
+  if FHasDataModuleGuard then
+  begin
+    if FDataModule = nil then
+      raise EUnit18ExportSourceUnavailable.Create(
+        'The export data module is no longer available.');
+    if not FDataModule.DataAccessGenerationAvailable or
+       (FDataModule.DataAccessGeneration <> FDataAccessGeneration) or
+       (FDataModule.Table16 <> Result) then
+      raise EUnit18ExportSourceUnavailable.Create(
+        'The export tenant has been reinitialized.');
+  end;
 end;
 
 procedure TUnit18DataSetExportSource.First;

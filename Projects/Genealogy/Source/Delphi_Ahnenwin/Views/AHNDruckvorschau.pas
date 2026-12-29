@@ -221,7 +221,8 @@ implementation
 {$R ..\Forms\Druckvorschau.DFM}
 
 uses
-  AHNHauptfenster, AHNDatenmodul, AHNImportExport;
+  AHNHauptfenster, AHNDatenmodul, AHNImportExport, AHNProgrammUIStrings,
+  AHNProgrammAusgabe;
 
 class function TDruckerPapierEinstellung.PapierformatStimmt(ABreite, AHoehe,
   ADpiX, ADpiY: Integer; AA3, AQuerformat: Boolean): Boolean;
@@ -1028,7 +1029,7 @@ begin
         if Pos('htm', dlgWert12.FileName) > 0 then       //0055BEDD
         begin
           Writeln(F, '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN//">'); //0055BEF3
-          Writeln(F, '<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->'); //0055BF0D
+          Writeln(F, ProgrammHTMLKommentar); //0055BF0D
           Writeln(F, '<HTML>');                             //0055BF27
           Writeln(F, '<BODY>');                             //0055BF41
         end;
@@ -1273,7 +1274,7 @@ begin
           end;
           //0055CE1C-0055CEFB: gemeinsamer Fuss aller bekannten Modi.
           Writeln(F, DASHES + s);                           //0055CE1C (Cat3)
-          Writeln(F, 'AHNENWIN 5.1 / ' + DateToStr(Now));   //0055CE4A-0055CE8D
+          Writeln(F, ProgrammName + ' / ' + DateToStr(Now));   //0055CE4A-0055CE8D
           //0055CE92-0055CEEB: dritter 'htm'-Test, dann HTML-Schluss.
           if Pos('htm', dlgWert12.FileName) > 0 then
           begin
@@ -1408,7 +1409,7 @@ begin
   c := WPPDFPrinter1.Canvas;
   c.Font.Name := 'Arial';
   c.Font.Size := 14;
-  c.TextOut(40, 40, 'AHNENWIN 5.1 - ' + gModus);
+  c.TextOut(40, 40, ProgrammName + ' - ' + gModus);
   c.Font.Size := 10;
   c.TextOut(40, 70, 'PDF-Export aus der Berichtsvorschau');
   c.TextOut(40, 90, 'Seite 1');
@@ -1543,7 +1544,7 @@ begin
           Rewrite(F);                              //0055DD85-DD90
           Writeln(F, '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN//">'); //0055DD95-DDAA
           Writeln(F, '<link rel="stylesheet" href="ofb.css" type="text/css">'); //0055DDAF-DDC4
-          Writeln(F, '<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->'); //0055DDC9-DDDE
+          Writeln(F, ProgrammHTMLKommentar); //0055DDC9-DDDE
           Writeln(F, '<HTML>');                    //0055DDE3-DDF8
           //0055DDFD-0055DE07: globaler Einrueck-String auf 14 Leerzeichen.
           gNamensZeile := '              ';
@@ -1573,7 +1574,7 @@ begin
           end;
           Writeln(F, '</li></OL>');                 //0055DFDD-DFF2
           Writeln(F, '<HR>');                       //0055DFF7-E00C
-          Writeln(F, 'AHNENWIN 5.1 / ' + DateToStr(Now)); //0055E011-E054 (@LStrCat3)
+          Writeln(F, ProgrammName + ' / ' + DateToStr(Now)); //0055E011-E054 (@LStrCat3)
           Writeln(F, '</BODY>');                    //0055E059-E06E
           Writeln(F, '</HTML>');                    //0055E073-E088
           CloseFile(F);                             //0055E08D-E098

@@ -1840,8 +1840,6 @@ begin
   Form1.BearbeitenFrame.ZeigeGedcomSchreibfortschritt(' '); //005A88A2-005A8917
   anzahl := DataModule2.tblPersonen.RecordCount;                //005A891C..8929 vtbl+14C [ebp-10]
   nummerRettung := DataModule2.tblPersonenNummer.AsInteger;            //005A892C..8939 vtbl+58 [ebp-20]
-  { 005A897E..8C74: Vorlauf ueber alle Personen - fehlende "andere
-    Beziehung"-Eintraege in Table10 nachtragen (beide Richtungen). }
   DataModule2.BereiteGedcomElternBeziehungenVor(ZeigeGedcomVorbereitungFortschritt);
   DataModule2.tblPersonen.IndexName := '';                   //005A8C86..8C8D
   DataModule2.tblPersonen.First;                             //005A8C92

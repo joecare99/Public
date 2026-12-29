@@ -21,7 +21,7 @@ implementation
 
 uses
   Controls, Forms, StdCtrls, SysUtils,
-  AHW52PersonSelectionFrame, AHW52RelatedPersonSelectionFrame,
+  AHNAuswahl, AHNSuche, frmAhnenWinMain,
   PersonSearchForm;
 
 type
@@ -58,13 +58,13 @@ var
   previousDialog: TPersonSearchForm;
   testDialog: TTestPersonSearchForm;
   otherDialog: TTestPersonSearchForm;
-  frame: TAHW52PersonSelectionFrame;
+  frame: TAuswahlFrame;
 begin
   Application.Initialize;
   previousDialog := PersonSearchDialog;
   testDialog := CreateTestSearchDialog;
   otherDialog := CreateTestSearchDialog;
-  frame := TAHW52PersonSelectionFrame.Create(nil);
+  frame := TAuswahlFrame.Create(nil);
   try
     PersonSearchDialog := testDialog;
     frame.SelectionTabMouseDown(frame, mbRight, [], 12, 34);
@@ -88,12 +88,14 @@ procedure TTestAHW52SelectionSearchLaunch.
 var
   previousDialog: TPersonSearchForm;
   testDialog: TTestPersonSearchForm;
-  frame: TAHW52RelatedPersonSelectionFrame;
+  frame: TSucheFrame;
+  mainForm: TForm1;
 begin
   Application.Initialize;
   previousDialog := PersonSearchDialog;
   testDialog := CreateTestSearchDialog;
-  frame := TAHW52RelatedPersonSelectionFrame.Create(nil);
+  mainForm := TForm1.Create(nil);
+  frame := mainForm.RelatedPersonSelectionFrame;
   try
     PersonSearchDialog := testDialog;
     frame.TabSheet7MouseDown(frame, mbRight, [], 56, 78);
@@ -104,7 +106,7 @@ begin
       testDialog.EditWasClearedAtModalCall);
   finally
     PersonSearchDialog := previousDialog;
-    frame.Free;
+    mainForm.Free;
     testDialog.Free;
   end;
 end;
@@ -114,14 +116,16 @@ procedure TTestAHW52SelectionSearchLaunch.
 var
   previousDialog: TPersonSearchForm;
   testDialog: TTestPersonSearchForm;
-  primaryFrame: TAHW52PersonSelectionFrame;
-  relatedFrame: TAHW52RelatedPersonSelectionFrame;
+  primaryFrame: TAuswahlFrame;
+  relatedFrame: TSucheFrame;
+  mainForm: TForm1;
 begin
   Application.Initialize;
   previousDialog := PersonSearchDialog;
   testDialog := CreateTestSearchDialog;
-  primaryFrame := TAHW52PersonSelectionFrame.Create(nil);
-  relatedFrame := TAHW52RelatedPersonSelectionFrame.Create(nil);
+  primaryFrame := TAuswahlFrame.Create(nil);
+  mainForm := TForm1.Create(nil);
+  relatedFrame := mainForm.RelatedPersonSelectionFrame;
   try
     PersonSearchDialog := testDialog;
     primaryFrame.SelectionTabMouseDown(primaryFrame, mbLeft, [], 0, 0);
@@ -135,7 +139,7 @@ begin
       'Existing search', testDialog.Edit1.Text);
   finally
     PersonSearchDialog := previousDialog;
-    relatedFrame.Free;
+    mainForm.Free;
     primaryFrame.Free;
     testDialog.Free;
   end;
@@ -145,15 +149,17 @@ procedure TTestAHW52SelectionSearchLaunch.
   TestMissingSearchDialogRaisesExplicitError;
 var
   previousDialog: TPersonSearchForm;
-  primaryFrame: TAHW52PersonSelectionFrame;
-  relatedFrame: TAHW52RelatedPersonSelectionFrame;
+  primaryFrame: TAuswahlFrame;
+  relatedFrame: TSucheFrame;
+  mainForm: TForm1;
   primaryRaised: Boolean;
   relatedRaised: Boolean;
 begin
   Application.Initialize;
   previousDialog := PersonSearchDialog;
-  primaryFrame := TAHW52PersonSelectionFrame.Create(nil);
-  relatedFrame := TAHW52RelatedPersonSelectionFrame.Create(nil);
+  primaryFrame := TAuswahlFrame.Create(nil);
+  mainForm := TForm1.Create(nil);
+  relatedFrame := mainForm.RelatedPersonSelectionFrame;
   try
     PersonSearchDialog := nil;
     primaryRaised := False;
@@ -177,7 +183,7 @@ begin
       relatedRaised);
   finally
     PersonSearchDialog := previousDialog;
-    relatedFrame.Free;
+    mainForm.Free;
     primaryFrame.Free;
   end;
 end;

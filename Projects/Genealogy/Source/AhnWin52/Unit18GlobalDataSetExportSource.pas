@@ -31,7 +31,7 @@ type
 implementation
 
 uses
-  Unit18DataSetExportSource, GenealogyDataModule;
+  Unit18DataSetExportSource, AHNDatenmodul;
 
 type
   TUnit18FactoryObserver = class(TComponent)
@@ -79,12 +79,12 @@ begin
   inherited Create;
   FDataModule := DataModule2;
   if FDataModule <> nil then
-    FDataSet := TGenealogyDataModule(FDataModule).Table16;
+    FDataSet := TDataModule2(FDataModule).Table16;
   if FDataSet <> nil then
   begin
-    FDatabase := TGenealogyDataModule(FDataModule).Table16.Database;
-    FTransaction := TGenealogyDataModule(FDataModule).Table16.Transaction;
-    FTableName := TGenealogyDataModule(FDataModule).Table16.TableName;
+    FDatabase := TDataModule2(FDataModule).Table16.Database;
+    FTransaction := TDataModule2(FDataModule).Table16.Transaction;
+    FTableName := TDataModule2(FDataModule).Table16.TableName;
     if FDatabase <> nil then
       FDatabaseName := FDatabase.DatabaseName;
   end;
@@ -123,13 +123,13 @@ begin
     (DataModule2 <> FDataModule) then
     raise EUnit18ExportSourceUnavailable.Create(
       'The original export data module or dataset is no longer available.');
-  if TGenealogyDataModule(FDataModule).Table16 <> FDataSet then
+  if TDataModule2(FDataModule).Table16 <> FDataSet then
     raise EUnit18ExportSourceUnavailable.Create(
       'The original export dataset has changed.');
   if FBindingInvalidated or
-    (TGenealogyDataModule(FDataModule).Table16.Database <> FDatabase) or
-    (TGenealogyDataModule(FDataModule).Table16.Transaction <> FTransaction) or
-    (TGenealogyDataModule(FDataModule).Table16.TableName <> FTableName) then
+    (TDataModule2(FDataModule).Table16.Database <> FDatabase) or
+    (TDataModule2(FDataModule).Table16.Transaction <> FTransaction) or
+    (TDataModule2(FDataModule).Table16.TableName <> FTableName) then
     raise EUnit18ExportSourceUnavailable.Create(
       'The original export dataset binding has changed.');
   if FDatabase <> nil then
@@ -139,7 +139,8 @@ begin
   if not FDataSet.Active then
     raise EUnit18ExportSourceUnavailable.Create(
       'The original export dataset is not active.');
-  Result := TUnit18DataSetExportSource.Create(FDataSet);
+  Result := TUnit18DataSetExportSource.Create(FDataSet,
+    TDataModule2(FDataModule));
 end;
 
 end.

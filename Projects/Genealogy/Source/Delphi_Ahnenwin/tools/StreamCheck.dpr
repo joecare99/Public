@@ -108,8 +108,13 @@ var
 begin
   if DataModule2 = nil then
     raise Exception.Create('DataModule2 is missing');
+  if (not DataModule2.cdsNamenstage.Active) or
+     (DataModule2.cdsNamenstage.RecordCount = 0) or
+     (DataModule2.dscNamenstage.DataSet <> DataModule2.cdsNamenstage) then
+    raise Exception.Create('Namenstage resource is not initialized');
   for I := 0 to DataModule2.ComponentCount - 1 do
     if (DataModule2.Components[I] is TDataSet) and
+       (DataModule2.Components[I] <> DataModule2.cdsNamenstage) and
        TDataSet(DataModule2.Components[I]).Active then
       raise Exception.CreateFmt('dataset %s is unexpectedly open',
         [DataModule2.Components[I].Name]);

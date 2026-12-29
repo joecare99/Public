@@ -2,7 +2,7 @@ object Form1: TForm1
   Left = 192
   Top = 92
   BorderStyle = bsSingle
-  Caption = 'AHNENWIN 5.1'
+  Caption = ''
   ClientHeight = 546
   ClientWidth = 792
   Color = clBtnFace
@@ -594,6 +594,10 @@ object Form1: TForm1
         HelpContext = 72
         OnClick = Grafik1Click
       end
+      object GrafikFaecher: TMenuItem
+        Caption = 'F'#228'cherdiagramm'
+        OnClick = GrafikFaecherClick
+      end
       object Neu2: TMenuItem
         Caption = '-'
       end
@@ -745,9 +749,9 @@ object Form1: TForm1
       object N10: TMenuItem
         Caption = '-'
       end
-      object zuAHNENWIN1: TMenuItem
-        Caption = 'zu AHNENWIN'
-        OnClick = zuAHNENWIN1Click
+      object mnuProgrammInfo: TMenuItem
+        Caption = ''
+        OnClick = mnuProgrammInfoClick
       end
       object N31: TMenuItem
         Caption = '-'

@@ -1,6 +1,7 @@
 unit tst_AHW52_CredentialStoreTests;
 
 {$mode objfpc}{$H+}
+{$WARN 5024 OFF}
 
 interface
 
@@ -33,6 +34,7 @@ uses
   Classes, SysUtils, SyncObjs, Forms, Controls, ExtCtrls, AHW52CredentialStore,
   AHW52CredentialSetupDialog
   {$IFDEF WINDOWS}, Windows{$ENDIF};
+{$WARN 5024 OFF}
 
 type
   TRecordingStore = class(TInterfacedObject, IAHW52CredentialStore)

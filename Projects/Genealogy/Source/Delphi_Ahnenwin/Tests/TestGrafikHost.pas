@@ -13,8 +13,12 @@ type
   private
     FFamilienblattDialogBestaetigt: Boolean;
     FMehrfachDialogBestaetigt: Boolean;
+    FFaecherDialogBestaetigt, FFaecherQuerformat, FFaecherAbbrechen: Boolean;
+    FFaecherPDFPfad, FFaecherFehler: string;
     procedure BestaetigeFamilienblattDialog(Sender: TObject);
     procedure BestaetigeMehrfachDialog(Sender: TObject);
+    procedure BestaetigeFaecherDialog(Sender: TObject);
+    procedure SchliesseFaecherVorschau(Sender: TObject);
   published
     procedure TestFilterEntfernenBewahrtAktuelleGrafikperson;
     procedure TestFamilienblattKindEheOeffnetGeschlosseneTabelle;
@@ -26,6 +30,11 @@ type
     procedure TestMehrfacheintraegeOeffnenVorschau;
     procedure TestQuellenlisteOeffnetVorschau;
     procedure TestSicherungEnthaeltVerborgenePersonenfelder;
+    procedure TestGrafikdatenquelleKannEingesetztWerden;
+    procedure TestFaecherMenueUndAusgabe;
+    procedure TestSplashUndUeberTexte;
+    procedure TestProgrammInfoMenue;
+    procedure TestTinyTafelProgrammname;
   end;
 
 implementation
@@ -33,16 +42,292 @@ implementation
 uses
   Windows, Classes, SysUtils, Dialogs, StdCtrls, ExtCtrls, AHNDatenmodul, AHNHauptfenster, AHNGlobals,
   AHNBearbeiten, AHNBrowserOstern, AHNFamilienblattParameter, AHNFokoVergleichParameter,
-  AHNDruckvorschau, AHNSicherung, GoldenKontext, AHNHelpers;
+  AHNDruckvorschau, AHNSicherung, GoldenKontext, AHNHelpers, AHNGrafikSitzungDaten,
+  AHNVerwandtschaftsgrafik, AHNGrafikQuellenDaten, AHNVorfahrenSpiegelQuelle,
+  AHNSplash, AHNUeber, AHNTinyTafelParameter, AHNProgrammUIStrings,
+  AHNGrafikoptionen, AHNFaecherQuelle, AHNFaecherDaten, JPEG;
 
 type
   TTestSpeicherDialog = class(TSaveDialog)
     function Execute(ParentWnd: HWND): Boolean; override;
   end;
+  TTestFaecherSpeicherDialog = class(TSaveDialog)
+  public
+    Ziel: string;
+    function Execute(ParentWnd: HWND): Boolean; override;
+  end;
+  TTestGrafikDatenQuelle = class(TBDEGrafikDatenQuelle)
+  public
+    PersonAbgefragt, QuelleAbgefragt: Boolean;
+    Freigaben: PInteger;
+    destructor Destroy; override;
+    function AktuellePerson: Integer; override;
+    function NeueVorfahrenSpiegelQuelle: TVorfahrenSpiegelQuelle; override;
+  end;
+
+procedure TGrafikHostTests.TestSplashUndUeberTexte;
+var
+  Splash: TForm8;
+  Ueber: TForm9;
+  I: Integer;
+begin
+  for I := 1 to 2 do
+  begin
+    Splash := TForm8.Create(nil);
+    try
+      CheckEquals('Hallo, Gr' + #252 + #223 + ' Gott', Splash.Caption);
+      CheckEquals(StringReplace(ProgrammName, '&', '&&', [rfReplaceAll]),
+        Splash.lblProgrammname.Caption);
+      CheckEquals(StringReplace(Format(ProgrammAutorTitel, [ProgrammAutor]),
+        '&', '&&', [rfReplaceAll]), Splash.lblAutor.Caption);
+      CheckEquals(StringReplace(ProgrammStrasse, '&', '&&', [rfReplaceAll]), Splash.lblStrasse.Caption);
+      CheckEquals(StringReplace(ProgrammOrt, '&', '&&', [rfReplaceAll]), Splash.lblOrt.Caption);
+      CheckEquals(StringReplace(ProgrammEmail, '&', '&&', [rfReplaceAll]), Splash.lblEmail.Caption);
+      CheckEquals(StringReplace(ProgrammCopyright, '&', '&&', [rfReplaceAll]), Splash.lblCopyright.Caption);
+    finally
+      Splash.Free;
+    end;
+    Ueber := TForm9.Create(nil);
+    try
+      CheckEquals(ProgrammName, Ueber.Caption);
+      CheckEquals(StringReplace(ProgrammName, '&', '&&', [rfReplaceAll]),
+        Ueber.lblProgrammname.Caption);
+      CheckEquals(StringReplace(Format(ProgrammAutorTitel, [ProgrammAutor]),
+        '&', '&&', [rfReplaceAll]), Ueber.lblAutor.Caption);
+      CheckEquals(StringReplace(ProgrammStrasse, '&', '&&', [rfReplaceAll]), Ueber.lblStrasse.Caption);
+      CheckEquals(StringReplace(ProgrammOrt, '&', '&&', [rfReplaceAll]), Ueber.lblOrt.Caption);
+      CheckEquals(StringReplace(ProgrammEmail, '&', '&&', [rfReplaceAll]), Ueber.lblEmail.Caption);
+      CheckEquals(StringReplace(ProgrammCopyright, '&', '&&', [rfReplaceAll]), Ueber.lblCopyright.Caption);
+      Ueber.FormActivate(nil);
+      CheckEquals(StringReplace(ProgrammCopyright, '&', '&&', [rfReplaceAll]),
+        Ueber.lblCopyright.Caption);
+    finally
+      Ueber.Free;
+    end;
+  end;
+end;
+
+procedure TGrafikHostTests.TestProgrammInfoMenue;
+begin
+  Check(SetupFehler = '', 'Golden-Setup muss erfolgreich sein: ' + SetupFehler);
+  CheckEquals(Format(ProgrammUeberMenue,
+    [StringReplace(ProgrammName, '&', '&&', [rfReplaceAll])]),
+    Form1.mnuProgrammInfo.Caption);
+end;
+
+procedure TGrafikHostTests.TestTinyTafelProgrammname;
+var
+  AlterPersonenIndex: string;
+  PersonenOffen, EhenOffen, AusgabeOffen: Boolean;
+begin
+  Check(SetupFehler = '', 'Golden-Setup muss erfolgreich sein: ' + SetupFehler);
+  PersonenOffen := DataModule2.tblPersonen6.Active;
+  EhenOffen := DataModule2.tblEhen3.Active;
+  AusgabeOffen := DataModule2.tblAusgabeZeilen.Active;
+  AlterPersonenIndex := DataModule2.tblPersonen6.IndexName;
+  try
+    Form22.sbtFertigClick(nil);
+    Check(DruckvorschauForm.ListenVorschauAktiv);
+    Check(DruckvorschauForm.ListenZeilen.IndexOf('F ' + ProgrammName) >= 0,
+      'Tiny-Tafel-Vorschau enthaelt den aktuellen Programmnamen');
+  finally
+    if DruckvorschauForm.Visible then DruckvorschauForm.Hide;
+    DataModule2.tblPersonen6.IndexName := AlterPersonenIndex;
+    if not PersonenOffen then DataModule2.tblPersonen6.Close;
+    if not EhenOffen then DataModule2.tblEhen3.Close;
+    if not AusgabeOffen then DataModule2.tblAusgabeZeilen.Close;
+  end;
+end;
+
+destructor TTestGrafikDatenQuelle.Destroy;
+begin
+  Inc(Freigaben^);
+  inherited Destroy;
+end;
+
+function TTestGrafikDatenQuelle.AktuellePerson: Integer;
+begin
+  PersonAbgefragt := True;
+  Result := 7;
+end;
+
+function TTestGrafikDatenQuelle.NeueVorfahrenSpiegelQuelle: TVorfahrenSpiegelQuelle;
+begin
+  QuelleAbgefragt := True;
+  Result := nil;
+end;
+
+procedure TGrafikHostTests.TestGrafikdatenquelleKannEingesetztWerden;
+var
+  Quelle: TTestGrafikDatenQuelle;
+  Freigaben: Integer;
+begin
+  Freigaben := 0;
+  Quelle := TTestGrafikDatenQuelle.Create(nil);
+  Quelle.Freigaben := @Freigaben;
+  Form13.SetzeGrafikDaten(Quelle);
+  try
+    try
+      Form13.Vorf_erm1(-1, 0);
+      Fail('Ungueltige Generationenzahl muss abgewiesen werden');
+    except
+      on E: Exception do
+        CheckEquals('Ungueltige Generationenzahl fuer den Vorfahrenspiegel.', E.Message);
+    end;
+    Check(Quelle.QuelleAbgefragt);
+    Check(Quelle.PersonAbgefragt);
+  finally
+    Form13.SetzeGrafikDaten(nil);
+  end;
+  CheckEquals(1, Freigaben);
+end;
 
 function TTestSpeicherDialog.Execute(ParentWnd: HWND): Boolean;
 begin
   Result := True;
+end;
+
+function TTestFaecherSpeicherDialog.Execute(ParentWnd: HWND): Boolean;
+begin
+  FileName := Ziel;
+  Result := True;
+end;
+
+procedure TGrafikHostTests.BestaetigeFaecherDialog(Sender: TObject);
+begin
+  if not Form12.Visible then Exit;
+  TTimer(Sender).Enabled := False;
+  FFaecherDialogBestaetigt := (Form12.SpinEdit1.Value = 6) and
+    not Form12.chkBilder.Visible and not Form12.SpinEdit2.Visible;
+  if FFaecherAbbrechen then Form12.sbtAbbruchClick(nil)
+  else Form12.sbtFertigClick(nil);
+end;
+
+procedure TGrafikHostTests.SchliesseFaecherVorschau(Sender: TObject);
+begin
+  if not DruckvorschauForm.Visible then Exit;
+  TTimer(Sender).Enabled := False;
+  try
+    FFaecherQuerformat := DruckvorschauForm.quer1.Checked and
+      DruckvorschauForm.FamilienblattVorschauAktiv;
+    DruckvorschauForm.ExportiereFamilienblattPDF(FFaecherPDFPfad);
+  except
+    on E: Exception do FFaecherFehler := E.Message;
+  end;
+  DruckvorschauForm.Close;
+end;
+
+procedure TGrafikHostTests.TestFaecherMenueUndAusgabe;
+var
+  Timer: TTimer;
+  Quelle: TBDEFaecherQuelle;
+  Person: TFaecherPerson;
+  Dialog: TTestFaecherSpeicherDialog;
+  AlterDialog: TSaveDialog;
+  Bild: TJPEGImage;
+  Datei: TFileStream;
+  Signatur: array[0..4] of AnsiChar;
+  AlterModus, JpegPfad, Personen7Index: string;
+  AlteNummer, AlteGenerationen, AltesBekenntnis: Integer;
+  Personen7WarOffen: Boolean;
+begin
+  CheckEquals('', SetupFehler);
+  AlteNummer := DataModule2.tblPersonenNummer.AsInteger;
+  AlteGenerationen := Form12.SpinEdit1.Value;
+  AltesBekenntnis := gIntWert126;
+  AlterModus := gModus;
+  Personen7WarOffen := DataModule2.tblPersonen7.Active;
+  Personen7Index := DataModule2.tblPersonen7.IndexName;
+  FFaecherPDFPfad := IncludeTrailingPathDelimiter(TempDatenPfad) + 'faecher.pdf';
+  JpegPfad := IncludeTrailingPathDelimiter(TempDatenPfad) + 'faecher.jpg';
+  Check(not FileExists(FFaecherPDFPfad));
+  Check(not FileExists(JpegPfad));
+  Timer := TTimer.Create(nil);
+  Quelle := TBDEFaecherQuelle.Create(DataModule2);
+  Dialog := TTestFaecherSpeicherDialog.Create(nil);
+  Bild := TJPEGImage.Create;
+  AlterDialog := Form13.dlgSpeichern;
+  try
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([7]));
+    Form1.anzeigen;
+    Quelle.Oeffne;
+    Check(Quelle.LesePerson(7, Person));
+    CheckEquals(7, Person.Nummer);
+    CheckEquals(DataModule2.tblPersonenName.AsString, string(Person.Name));
+    Check(not Quelle.LesePerson(2000001999, Person),
+      'Fehlende Person darf nicht die vorherige Person liefern');
+
+    FFaecherDialogBestaetigt := False;
+    FFaecherAbbrechen := False;
+    Timer.Interval := 50;
+    Timer.OnTimer := BestaetigeFaecherDialog;
+    Timer.Enabled := True;
+    Form1.GrafikFaecherClick(nil);
+    Timer.Enabled := False;
+    Check(FFaecherDialogBestaetigt);
+    Check(Form13.Visible, 'Faecher-Vorschau ist sichtbar');
+    Check(Form13.btnJPG.Visible, 'JPG-Ausgabe ist erreichbar');
+    CheckEquals(AlteGenerationen, Form12.SpinEdit1.Value,
+      'Die Einstellung fuer andere Grafiken bleibt erhalten');
+
+    Timer.Enabled := True;
+    Form1.GrafikFaecherClick(nil);
+    Timer.Enabled := False;
+    Check(Form13.Visible, 'Erneuter Aufruf aktualisiert die offene Grafik');
+    FFaecherAbbrechen := True;
+    gIntWert126 := 1;
+    Timer.Enabled := True;
+    Form1.GrafikFaecherClick(nil);
+    Timer.Enabled := False;
+    Check(Form13.Visible);
+    CheckEquals('VorgrFaecher', string(gModus),
+      'Abbruch bewahrt den bisherigen Grafikmodus');
+    CheckEquals(1, gIntWert126, 'Abbruch bewahrt bisherige Grafikoptionen');
+
+    Dialog.Ziel := JpegPfad;
+    Form13.dlgSpeichern := Dialog;
+    Form13.btnJPGClick(nil);
+    Check(FileExists(JpegPfad));
+    Bild.LoadFromFile(JpegPfad);
+    CheckEquals(2400, Bild.Width);
+    CheckEquals(1700, Bild.Height);
+
+    FFaecherQuerformat := False;
+    FFaecherFehler := '';
+    Timer.OnTimer := SchliesseFaecherVorschau;
+    Timer.Enabled := True;
+    Form13.sbtPDFClick(nil);
+    Timer.Enabled := False;
+    CheckEquals('', FFaecherFehler);
+    Check(FFaecherQuerformat, 'Druckvorschau verwendet Querformat');
+    Check(FileExists(FFaecherPDFPfad));
+    Datei := TFileStream.Create(FFaecherPDFPfad, fmOpenRead or fmShareDenyWrite);
+    try
+      Datei.ReadBuffer(Signatur, SizeOf(Signatur));
+      Check(CompareMem(@Signatur[0], PAnsiChar(AnsiString('%PDF-')), 5),
+        'PDF-Ausgabe besitzt eine gueltige Signatur');
+    finally
+      Datei.Free;
+    end;
+  finally
+    Timer.Free;
+    Form13.dlgSpeichern := AlterDialog;
+    if Form13.Visible then Form13.Close;
+    if DruckvorschauForm.Visible then DruckvorschauForm.Close;
+    Bild.Free;
+    Dialog.Free;
+    Quelle.Free;
+    if FileExists(JpegPfad) then DeleteFile(JpegPfad);
+    if FileExists(FFaecherPDFPfad) then DeleteFile(FFaecherPDFPfad);
+    DataModule2.tblPersonen7.IndexName := Personen7Index;
+    if not Personen7WarOffen then DataModule2.tblPersonen7.Close;
+    if AlteNummer > 0 then DataModule2.tblPersonen.FindKey([AlteNummer]);
+    Form1.anzeigen;
+    Form12.SpinEdit1.Value := AlteGenerationen;
+    gIntWert126 := AltesBekenntnis;
+    gModus := AlterModus;
+  end;
 end;
 
 procedure TGrafikHostTests.TestSicherungEnthaeltVerborgenePersonenfelder;
@@ -1129,6 +1414,15 @@ begin
       'aus1Click behaelt den aktuellen Datensatzzeiger bei');
     Check(SameText(DataModule2.tblPersonenVornamen.AsString, 'Jack'),
       'der wiederhergestellte Zeiger steht auf Jack Care');
+    BereiteGrafikdatenVor(DataModule2, 1);
+    CheckEquals(1, AktuelleGrafikperson(DataModule2));
+    Check(DataModule2.tblPersonen7.Active and DataModule2.tblEhen4.Active);
+    BereiteGrafikdatenVor(DataModule2, 0);
+    CheckEquals(1, AktuelleGrafikperson(DataModule2),
+      'Ohne angezeigte Person bleibt der aktuelle Datensatz erhalten');
+    BereiteGrafikdatenVor(DataModule2, 7);
+    CheckEquals(7, AktuelleGrafikperson(DataModule2));
+    DataModule2.tblPersonen7.Close;
   finally
     DataModule2.tblPersonen.Filtered := False;
     DataModule2.tblPersonen.Filter := originalFilter;

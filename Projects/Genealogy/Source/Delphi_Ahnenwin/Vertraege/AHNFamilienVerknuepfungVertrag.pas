@@ -5,7 +5,6 @@ interface
 type
   TFamilienVerknuepfung = (fvKeine, fvVater, fvMutter, fvKind, fvPartner);
   TFamilienMenueArt = (fmVater, fmMutter, fmKindBiologisch, fmPartner);
-  TDetailsElternrolleLesen = function: TFamilienVerknuepfung of object;
   TElternAbfrage = function(ANummer: Integer;
     out AVater, AMutter: Integer): Boolean of object;
   TFamilienAuswahlPruefen = procedure(AArt: TFamilienVerknuepfung;

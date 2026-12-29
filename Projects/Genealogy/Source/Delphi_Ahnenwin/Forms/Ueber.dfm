@@ -3,7 +3,7 @@ object Form9: TForm9
   Top = 153
   AutoScroll = False
   BorderIcons = []
-  Caption = 'AHNENWIN 5.1'
+  Caption = ''
   ClientHeight = 333
   ClientWidth = 440
   Color = clBtnFace
@@ -20,12 +20,12 @@ object Form9: TForm9
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object lblAHNENWIN51: TLabel
+  object lblProgrammname: TLabel
     Left = 24
     Top = 64
     Width = 146
     Height = 24
-    Caption = 'AHNENWIN 5.1'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -21
@@ -2992,12 +2992,12 @@ object Form9: TForm9
       0000}
     Stretch = True
   end
-  object lblWert2: TLabel
+  object lblCopyright: TLabel
     Left = 26
     Top = 121
     Width = 20
     Height = 16
-    Caption = '.....'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -3005,12 +3005,12 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object lblDrHeribertReitmeier: TLabel
+  object lblAutor: TLabel
     Left = 26
     Top = 149
     Width = 124
     Height = 16
-    Caption = 'Dr. Heribert Reitmeier'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -3018,12 +3018,12 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object lblPerlacherStr122e: TLabel
+  object lblStrasse: TLabel
     Left = 26
     Top = 173
     Width = 115
     Height = 16
-    Caption = 'Perlacher Str. 122 e'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -3031,12 +3031,12 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object lblD81539M252nchen: TLabel
+  object lblOrt: TLabel
     Left = 26
     Top = 197
     Width = 105
     Height = 16
-    Caption = 'D-81539 M'#252'nchen'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13
@@ -3044,12 +3044,12 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object lblEmailReitmeierHeriberttonlin: TLabel
+  object lblEmail: TLabel
     Left = 26
     Top = 245
     Width = 215
     Height = 16
-    Caption = 'e-mail Reitmeier.Heribert@t-online.de'
+    Caption = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -13

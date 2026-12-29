@@ -3,10 +3,16 @@ unit AHNZeichenHelfer;
 interface
 
 function UCaseOSB(const AText: AnsiString): AnsiString;
+function MaskiereTastenkurzzeichen(const AText: string): string;
 
 implementation
 
 uses SysUtils;
+
+function MaskiereTastenkurzzeichen(const AText: string): string;
+begin
+  Result := StringReplace(AText, '&', '&&', [rfReplaceAll]);
+end;
 
 function UCaseOSB(const AText: AnsiString): AnsiString;
 var

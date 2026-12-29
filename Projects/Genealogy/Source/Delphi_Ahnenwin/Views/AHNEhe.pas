@@ -16,14 +16,15 @@ interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, DB, DBCtrls,
-  AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo, AHNWinModel, AHNEheDaten;
+  AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo, AHNWinModel, AHNEheDaten,
+  AHNDatumsDaten;
 
 type
   TEheWochentagAbfrage = function(ADatum: TAHNEheDatum): string of object;
   TEheortEingabeAbschliessen = function(Sender: TObject): Boolean of object;
   TEheortSpeichern = procedure(AFeld: TField; const AOrt: string;
     AUnveraendert: Boolean) of object;
-  TEheVerbindungsartSpeichern = procedure(const AWert: string) of object;
+  TEheVerbindungsartSpeichern = procedure(AFeld: TField; const AWert: string) of object;
 
   TEheFrame = class(TFrame)
   private
@@ -90,6 +91,7 @@ type
   public
     destructor Destroy; override;
     procedure BindeDaten(ADataSet: TDataSet);
+    procedure SetzeVerbindungBearbeitbar(ABearbeitbar: Boolean);
     procedure SetzeEheAktionen(const AAktionen: IEheAktionen);
     procedure SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
     procedure SetzeEheortAktionen(AAbschliessen: TEheortEingabeAbschliessen;
@@ -107,7 +109,7 @@ type
     procedure SetzeTrennungswochentag(const AWochentag: string);
     procedure AktualisiereWochentag(ADatum: TAHNEheDatum);
     procedure AktualisiereWochentage;
-    procedure LeseSpiegelwerte(out AWerte: TEheSpiegelwerte);
+    procedure LeseEheDatum(ADatum: TAHNEheDatum; out ATeile: TAHNDatumsTeile);
     procedure AktualisierePartnerSpaltenbreiten;
     procedure InitialisierePartnerRaster(AZeilenhoehe: Integer;
       AFaktor: Double);
@@ -123,26 +125,52 @@ uses Dialogs, AHNHelpers;
 
 {$R ..\Forms\Ehe.dfm}
 
-procedure TEheFrame.LeseSpiegelwerte(out AWerte: TEheSpiegelwerte);
+procedure TEheFrame.SetzeVerbindungBearbeitbar(ABearbeitbar: Boolean);
 begin
-  AWerte.Verbindung := dbcVerbind.Text;
-  AWerte.HTag := dbeHtag.Text;
-  AWerte.HMonat := dbeHmonat.Text;
-  AWerte.HJahr := dbeHjahr.Text;
-  AWerte.HTrauzeugen := dbeTrauz.Text;
-  AWerte.HQuelle := cmbWert23.Text;
-  AWerte.HOrt := cmbWert20.Text;
-  AWerte.SaTag := dbeSatag.Text;
-  AWerte.SaMonat := dbeSamonat.Text;
-  AWerte.SaJahr := dbeSajahr.Text;
-  AWerte.SaTrauzeugen := dbeSatrauz.Text;
-  AWerte.SaQuelle := cmbWert24.Text;
-  AWerte.SaOrt := cmbWert21.Text;
-  AWerte.SchTag := dbeSchtag.Text;
-  AWerte.SchMonat := dbeSchmonat.Text;
-  AWerte.SchJahr := dbeSchjahr.Text;
-  AWerte.SchOrt := cmbWert22.Text;
-  AWerte.SchQuelle := cmbWert25.Text;
+  dscEhe.Enabled := ABearbeitbar;
+  cmbWert23.Enabled := ABearbeitbar;
+  cmbWert24.Enabled := ABearbeitbar;
+  cmbWert25.Enabled := ABearbeitbar;
+  if not ABearbeitbar then
+  begin
+    cmbWert23.Text := '';
+    cmbWert24.Text := '';
+    cmbWert25.Text := '';
+  end;
+end;
+
+procedure TEheFrame.LeseEheDatum(ADatum: TAHNEheDatum;
+  out ATeile: TAHNDatumsTeile);
+
+  function Feldwert(AFeld: TField): string;
+  begin
+    Result := '';
+    if Assigned(AFeld) then Result := AFeld.AsString;
+  end;
+begin
+  ATeile.Tag := '';
+  ATeile.Monat := '';
+  ATeile.Jahr := '';
+  case ADatum of
+    aedKirchlich:
+      begin
+        ATeile.Tag := Feldwert(dbeHtag.Field);
+        ATeile.Monat := Feldwert(dbeHmonat.Field);
+        ATeile.Jahr := Feldwert(dbeHjahr.Field);
+      end;
+    aedStandesamt:
+      begin
+        ATeile.Tag := Feldwert(dbeSatag.Field);
+        ATeile.Monat := Feldwert(dbeSamonat.Field);
+        ATeile.Jahr := Feldwert(dbeSajahr.Field);
+      end;
+    aedTrennung:
+      begin
+        ATeile.Tag := Feldwert(dbeSchtag.Field);
+        ATeile.Monat := Feldwert(dbeSchmonat.Field);
+        ATeile.Jahr := Feldwert(dbeSchjahr.Field);
+      end;
+  end;
 end;
 
 procedure TEheFrame.SetzeVerbindungsEintraege;
@@ -370,11 +398,11 @@ begin
   if Assigned(dbcVerbind.Field) and
     TEheViewModel.NormalisiereVerbindungsart(dbcVerbind.Field.AsString,
       evrEheschliessung, Wert) then
-    FVerbindungsartSpeichern(Wert);
+    FVerbindungsartSpeichern(dbcVerbind.Field, Wert);
   if Assigned(dbcVerbind.Field) and
     TEheViewModel.NormalisiereVerbindungsart(dbcVerbind.Field.AsString,
       evrAndere, Wert) then
-    FVerbindungsartSpeichern(Wert);
+    FVerbindungsartSpeichern(dbcVerbind.Field, Wert);
 end;
 
 procedure TEheFrame.OrtsfeldVerlassen(ACombo: TDBComboBox);

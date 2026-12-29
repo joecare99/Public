@@ -2,21 +2,22 @@ unit ReadOnlyPersonSearchForm;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 
 uses
   Classes, Forms, StdCtrls, ComCtrls, IndexedLookupContract, ReadOnlyPersonSearch,
-  AHW52SiblingsFrame, GenealogyDataModule;
+  AHNGeschwister, ReadOnlyTenantSession, ReadOnlyPersonAddress, Menus,
+  TenantSessionContracts;
 
 type
   TReadOnlyPersonSearchForm = class(TForm)
   private
-    FPeople: TReadOnlyPersonSearch;
-    FTenantSession: TGenealogyTenantSession;
+    FPeople: IReadOnlyPersonSnapshot;
+    FTenantSession: IReadOnlyTenantSession;
     FPartnershipsAvailable: Boolean;
     FSourceMetadataAvailable: Boolean;
-    FProvider: IIndexedLookupProvider;
     FCandidateNumbers, FGivenNameMatches, FRelatedNumbers,
       FHistory: TTable9RecordNumbers;
     FCurrentNumber: LongInt;
@@ -24,16 +25,19 @@ type
     FCandidates, FRelated: TListBox;
     FSearchButton, FResetButton, FOpenRelated, FBack: TButton;
     FDetail: TMemo;
-    FPersonDetails, FPartnershipDetails, FSiblingDetails: TMemo;
-    FSiblingsFrame: TAHW52SiblingsFrame;
+    FPersonDetails, FPartnershipDetails, FSiblingDetails, FAddressDetails: TMemo;
+    FSiblingsFrame: TGeschwisterFrame;
     FSelectionTab: TTabSheet;
     FStatus: TLabel;
     FActiveTenantLabel: TLabel;
+    FCloseTenantItem: TMenuItem;
     FActiveTenantDirectory: string;
     FUpdatingCandidates: Boolean;
+    FChangingTenant: Boolean;
     procedure Search(Sender: TObject);
     procedure ClearSearch(Sender: TObject);
     procedure SelectTenant(Sender: TObject);
+    procedure CloseTenantClick(Sender: TObject);
     procedure ShowCandidate(Sender: TObject; User: Boolean);
     procedure OpenRelated(Sender: TObject);
     procedure GoBack(Sender: TObject);
@@ -45,6 +49,7 @@ type
     procedure ShowPerson(const Person: TSearchPerson);
   protected
     function SelectTenantDirectory(out Directory: string): Boolean; virtual;
+    procedure ShowTenantError(const MessageText: string); virtual;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -52,12 +57,14 @@ type
       PartnershipsAvailable: Boolean = False;
       SourceMetadataAvailable: Boolean = False);
     procedure OpenTenantDirectory(const Directory: string);
+    procedure CloseTenant;
+    procedure SetTenantSession(const Session: IReadOnlyTenantSession);
   end;
 
 implementation
 
 uses
-  SysUtils, Controls, ExtCtrls, LCLType, Dialogs, Menus;
+  SysUtils, Controls, ExtCtrls, LCLType, Dialogs;
 
 function HasTextDatePart(const Year, Month, Day: string): Boolean;
 var
@@ -111,7 +118,7 @@ var
     MessageLabel.BorderSpacing.Around := 12;
     MessageLabel.WordWrap := True;
     MessageLabel.Caption := ACaption +
-      ' ist in der Nur-Lese-Vorschau noch nicht verfügbar.';
+      string(' ist in der Nur-Lese-Vorschau noch nicht verfügbar.');
   end;
 
   function AddReadOnlyMemo(ATab: TTabSheet; const AName: string): TMemo;
@@ -144,6 +151,17 @@ begin
   OpenTenantItem.Caption := 'Mandant öffnen/wechseln...';
   OpenTenantItem.OnClick := @SelectTenant;
   FileMenu.Add(OpenTenantItem);
+  OpenTenantItem := TMenuItem.Create(MainMenu);
+  OpenTenantItem.Name := 'miCreateTenant';
+  OpenTenantItem.Caption := 'Mandant erstellen (noch nicht verfügbar)';
+  OpenTenantItem.Enabled := False;
+  FileMenu.Add(OpenTenantItem);
+  FCloseTenantItem := TMenuItem.Create(MainMenu);
+  FCloseTenantItem.Name := 'miCloseTenant';
+  FCloseTenantItem.Caption := 'Mandant schließen';
+  FCloseTenantItem.Enabled := False;
+  FCloseTenantItem.OnClick := @CloseTenantClick;
+  FileMenu.Add(FCloseTenantItem);
   Menu := MainMenu;
 
   Pages := TPageControl.Create(Self);
@@ -159,21 +177,22 @@ begin
   FPartnershipDetails := AddReadOnlyMemo(Tab, 'memPartnershipDetails');
   Tab := AddTab('tabSiblings', 'Geschwister');
   FSiblingDetails := AddReadOnlyMemo(Tab, 'memSiblingDetails');
-  FSiblingsFrame := TAHW52SiblingsFrame.Create(Self);
+  FSiblingsFrame := TGeschwisterFrame.Create(Self);
   FSiblingsFrame.Name := 'previewSiblingsFrame';
   FSiblingsFrame.Parent := Tab;
   FSiblingsFrame.Align := alTop;
   FSiblingsFrame.Height := 250;
   FSiblingsFrame.BorderSpacing.Around := 12;
-  FSiblingsFrame.Label26.Align := alTop;
-  FSiblingsFrame.Label26.AutoSize := True;
-  FSiblingsFrame.Label26.Caption :=
+  FSiblingsFrame.lblWert26.Align := alTop;
+  FSiblingsFrame.lblWert26.AutoSize := True;
+  FSiblingsFrame.lblWert26.Caption :=
     'Geschwister aus verfügbaren Elternverweisen (unvollständig)';
-  FSiblingsFrame.StringGrid4.Align := alClient;
-  FSiblingsFrame.StringGrid4.ShowHint := False;
-  FSiblingsFrame.StringGrid4.OnDblClick := nil;
+  FSiblingsFrame.grdGeschwister.Align := alClient;
+  FSiblingsFrame.grdGeschwister.ShowHint := False;
+  FSiblingsFrame.grdGeschwister.OnDblClick := nil;
   AddUnavailableTab('tabText', 'Text');
-  AddUnavailableTab('tabAddress', 'Adresse');
+  Tab := AddTab('tabAddress', 'Adresse');
+  FAddressDetails := AddReadOnlyMemo(Tab, 'memAddressDetails');
   AddUnavailableTab('tabPictures', 'Bilder');
   Pages.ActivePage := SelectionTab;
 
@@ -318,87 +337,128 @@ end;
 
 destructor TReadOnlyPersonSearchForm.Destroy;
 begin
-  FreeAndNil(FTenantSession);
+  FTenantSession := nil;
   inherited Destroy;
+end;
+
+procedure TReadOnlyPersonSearchForm.SetTenantSession(
+  const Session: IReadOnlyTenantSession);
+begin
+  if FChangingTenant then
+    raise EReadOnlyPersonSearch.Create('Ein Mandantenwechsel läuft bereits.');
+  if FActiveTenantDirectory <> '' then
+    raise EReadOnlyPersonSearch.Create(
+      'Die Mandantensitzung kann bei geöffnetem Mandanten nicht ersetzt werden.');
+  FChangingTenant := True;
+  try
+    FTenantSession := Session;
+  finally
+    FChangingTenant := False;
+  end;
 end;
 
 procedure TReadOnlyPersonSearchForm.SetPeople(const People: TSearchPeople;
   PartnershipsAvailable, SourceMetadataAvailable: Boolean);
 var
-  NewPeople: TReadOnlyPersonSearch;
+  NewPeople: IReadOnlyPersonSnapshot;
 begin
-  NewPeople := TReadOnlyPersonSearch.Create(People);
-  FreeAndNil(FTenantSession);
-  FProvider := NewPeople;
-  FPeople := NewPeople;
-  FPartnershipsAvailable := PartnershipsAvailable;
-  FSourceMetadataAvailable := SourceMetadataAvailable;
-  FActiveTenantDirectory := '';
-  FActiveTenantLabel.Caption := 'Mandant: (keiner geöffnet)';
-  FSurname.Enabled := True;
-  FGivenNames.Enabled := True;
-  FSearchButton.Enabled := True;
-  FResetButton.Enabled := True;
-  FCandidates.Enabled := True;
-  FRelated.Enabled := True;
-  ClearSearch(nil);
+  if FChangingTenant then
+    raise EReadOnlyPersonSearch.Create('Ein Mandantenwechsel läuft bereits.');
+  FChangingTenant := True;
+  try
+    NewPeople := TReadOnlyPersonSearch.Create(People);
+    if FTenantSession <> nil then
+      FTenantSession.Reset;
+    FPeople := NewPeople;
+    FPartnershipsAvailable := PartnershipsAvailable;
+    FSourceMetadataAvailable := SourceMetadataAvailable;
+    FActiveTenantDirectory := '';
+    FActiveTenantLabel.Caption := 'Mandant: (keiner geöffnet)';
+    FCloseTenantItem.Enabled := False;
+    FSurname.Enabled := True;
+    FGivenNames.Enabled := True;
+    FSearchButton.Enabled := True;
+    FResetButton.Enabled := True;
+    FCandidates.Enabled := True;
+    FRelated.Enabled := True;
+    ClearSearch(nil);
+  finally
+    FChangingTenant := False;
+  end;
 end;
 
 procedure TReadOnlyPersonSearchForm.OpenTenantDirectory(const Directory: string);
 var
-  People: TSearchPeople;
-  PartnershipsAvailable, SourceMetadataAvailable: Boolean;
   NewDirectory: string;
-  NewDataModule: TGenealogyDataModule;
-  NewSession: TGenealogyTenantSession;
-  Session: TGenealogyTenantSession;
-  NewPeople: TReadOnlyPersonSearch;
-  NewProvider: IIndexedLookupProvider;
+  Snapshot: TReadOnlyTenantSnapshot;
 begin
+  if FChangingTenant then
+    raise EReadOnlyPersonSearch.Create('Ein Mandantenwechsel läuft bereits.');
   if Trim(Directory) = '' then
     raise EReadOnlyPersonSearch.Create('Mandantenverzeichnis fehlt.');
-  NewDirectory := ExpandFileName(Directory);
-  NewSession := nil;
-  Session := FTenantSession;
-  if Session = nil then
-  begin
-    NewSession := TGenealogyTenantSession.Create;
-    Session := NewSession;
-  end;
-  NewDataModule := nil;
+  FChangingTenant := True;
   try
+    NewDirectory := ExpandFileName(Directory);
+    if FTenantSession = nil then
+      FTenantSession := CreateReadOnlyTenantSession;
+    if not FTenantSession.Capabilities.CanSwitch then
+      raise EReadOnlyPersonSearch.Create(
+        'Die Mandantensitzung unterstützt keinen sicheren Wechsel.');
     try
-      NewDataModule := Session.PrepareReadOnlyTenant(NewDirectory);
-      ReadSearchSnapshotFromDataModule(NewDataModule, People,
-        PartnershipsAvailable, SourceMetadataAvailable);
-      NewPeople := TReadOnlyPersonSearch.Create(People);
-      NewProvider := NewPeople;
+      Snapshot := FTenantSession.Open(NewDirectory);
     except
       on E: EReadOnlyPersonSearch do raise;
       on E: Exception do
         raise EReadOnlyPersonSearch.Create(E.Message);
     end;
-    Session.ActivatePreparedTenant(NewDataModule);
-  except
-    NewDataModule.Free;
-    NewSession.Free;
-    raise;
+    if Snapshot.People = nil then
+      raise EReadOnlyPersonSearch.Create(
+        'Die Mandantensitzung lieferte keine Personenauswahl.');
+    FPeople := Snapshot.People;
+    FPartnershipsAvailable := Snapshot.PartnershipsAvailable;
+    FSourceMetadataAvailable := Snapshot.SourceMetadataAvailable;
+    FSurname.Enabled := True;
+    FGivenNames.Enabled := True;
+    FSearchButton.Enabled := True;
+    FResetButton.Enabled := True;
+    FCandidates.Enabled := True;
+    FRelated.Enabled := True;
+    FActiveTenantDirectory := FTenantSession.ActiveDirectory;
+    FActiveTenantLabel.Caption :=
+      UTF8String('Mandant: ' + FActiveTenantDirectory);
+    FCloseTenantItem.Enabled := True;
+    ClearSearch(nil);
+  finally
+    FChangingTenant := False;
   end;
-  if NewSession <> nil then
-    FTenantSession := NewSession;
-  FProvider := NewProvider;
-  FPeople := NewPeople;
-  FPartnershipsAvailable := PartnershipsAvailable;
-  FSourceMetadataAvailable := SourceMetadataAvailable;
-  FSurname.Enabled := True;
-  FGivenNames.Enabled := True;
-  FSearchButton.Enabled := True;
-  FResetButton.Enabled := True;
-  FCandidates.Enabled := True;
-  FRelated.Enabled := True;
-  FActiveTenantDirectory := NewDirectory;
-  FActiveTenantLabel.Caption := UTF8String('Mandant: ' + NewDirectory);
-  ClearSearch(nil);
+end;
+
+procedure TReadOnlyPersonSearchForm.CloseTenant;
+begin
+  if FChangingTenant then
+    raise EReadOnlyPersonSearch.Create('Ein Mandantenwechsel läuft bereits.');
+  if FActiveTenantDirectory = '' then Exit;
+  FChangingTenant := True;
+  try
+    if FTenantSession <> nil then
+      FTenantSession.Reset;
+    ClearSearch(nil);
+    FPeople := nil;
+    FPartnershipsAvailable := False;
+    FSourceMetadataAvailable := False;
+    FActiveTenantDirectory := '';
+    FActiveTenantLabel.Caption := 'Mandant: (keiner geöffnet)';
+    FCloseTenantItem.Enabled := False;
+    FSurname.Enabled := False;
+    FGivenNames.Enabled := False;
+    FSearchButton.Enabled := False;
+    FResetButton.Enabled := False;
+    FCandidates.Enabled := False;
+    FRelated.Enabled := False;
+    FStatus.Caption := 'Bitte wählen Sie unter Datei einen Mandanten aus.';
+  finally
+    FChangingTenant := False;
+  end;
 end;
 
 function TReadOnlyPersonSearchForm.SelectTenantDirectory(
@@ -424,8 +484,29 @@ procedure TReadOnlyPersonSearchForm.SelectTenant(Sender: TObject);
 var
   Directory: string;
 begin
-  if SelectTenantDirectory(Directory) then
-    OpenTenantDirectory(Directory);
+  try
+    if SelectTenantDirectory(Directory) then
+      OpenTenantDirectory(Directory);
+  except
+    on E: Exception do
+      ShowTenantError(string('Der Mandant konnte nicht geöffnet werden: ') +
+        E.Message);
+  end;
+end;
+
+procedure TReadOnlyPersonSearchForm.ShowTenantError(const MessageText: string);
+begin
+  MessageDlg(MessageText, mtError, [mbOK], 0);
+end;
+
+procedure TReadOnlyPersonSearchForm.CloseTenantClick(Sender: TObject);
+begin
+  try
+    CloseTenant;
+  except
+    on E: Exception do
+      ShowTenantError('Der Mandant konnte nicht geschlossen werden: ' + E.Message);
+  end;
 end;
 
 procedure TReadOnlyPersonSearchForm.ClearSearch(Sender: TObject);
@@ -462,7 +543,7 @@ begin
     FStatus.Caption := 'Bitte Namen oder Personen-Nr. eingeben.';
     Exit;
   end;
-  if not Assigned(FProvider) then Exit;
+  if FPeople = nil then Exit;
   try
     if Key = '' then
     begin
@@ -565,6 +646,7 @@ var
   Index: Integer;
   Person: TSearchPerson;
 begin
+  if User then ;
   if FUpdatingCandidates then Exit;
   Index := FCandidates.ItemIndex;
   if (Index >= 0) and (Index < Length(FCandidateNumbers)) and
@@ -599,13 +681,15 @@ begin
   FPersonDetails.Clear;
   FPartnershipDetails.Clear;
   FSiblingDetails.Clear;
-  for I := 0 to FSiblingsFrame.StringGrid4.ColCount - 1 do
-    FSiblingsFrame.StringGrid4.Cells[I, 0] := '';
-  FSiblingsFrame.StringGrid4.RowCount := 1;
+  FAddressDetails.Clear;
+  for I := 0 to FSiblingsFrame.grdGeschwister.ColCount - 1 do
+    FSiblingsFrame.grdGeschwister.Cells[I, 0] := '';
+  FSiblingsFrame.grdGeschwister.RowCount := 1;
 end;
 
 procedure TReadOnlyPersonSearchForm.RelatedSelectionChanged(Sender: TObject; User: Boolean);
 begin
+  if User then ;
   FOpenRelated.Enabled := (FRelated.ItemIndex >= 0) and
     (FRelated.ItemIndex < Length(FRelatedNumbers));
 end;
@@ -613,7 +697,7 @@ end;
 procedure TReadOnlyPersonSearchForm.RelatedKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_RETURN then
+  if (Key = VK_RETURN) and (Shift = []) then
   begin
     Key := 0;
     OpenRelated(Sender);
@@ -757,7 +841,7 @@ var
     begin
       AddValue('    Kürzel', Link.MarriageSourceAbbreviation);
       AddValue('    Quellereignis', Link.MarriageSourceEvent);
-      AddValue('    Zeitraum', Trim(Link.MarriageSourceFrom + ' – ' +
+      AddValue('    Zeitraum', Trim(Link.MarriageSourceFrom + string(' – ') +
         Link.MarriageSourceTo));
       AddValue('    Standort', Link.MarriageSourceLocation);
       AddValue('    Repository', Link.MarriageSourceRepository);
@@ -779,7 +863,7 @@ var
     begin
       AddValue('    Kürzel', Link.CivilSourceAbbreviation);
       AddValue('    Quellereignis', Link.CivilSourceEvent);
-      AddValue('    Zeitraum', Trim(Link.CivilSourceFrom + ' – ' +
+      AddValue('    Zeitraum', Trim(Link.CivilSourceFrom + string(' – ') +
         Link.CivilSourceTo));
       AddValue('    Standort', Link.CivilSourceLocation);
       AddValue('    Repository', Link.CivilSourceRepository);
@@ -800,7 +884,7 @@ var
     begin
       AddValue('    Kürzel', Link.SeparationSourceAbbreviation);
       AddValue('    Quellereignis', Link.SeparationSourceEvent);
-      AddValue('    Zeitraum', Trim(Link.SeparationSourceFrom + ' – ' +
+      AddValue('    Zeitraum', Trim(Link.SeparationSourceFrom + string(' – ') +
         Link.SeparationSourceTo));
       AddValue('    Standort', Link.SeparationSourceLocation);
       AddValue('    Repository', Link.SeparationSourceRepository);
@@ -856,6 +940,9 @@ var
 begin
   ClearPerson;
   FCurrentNumber := Person.Number;
+  FAddressDetails.Lines.Add('Personenadresse (nur Lesen)');
+  FAddressDetails.Lines.Add('');
+  AppendReadOnlyAddress(Person.Address, FAddressDetails.Lines);
   ListedPartners := nil;
   SetLength(ListedPartners, Length(Person.Partnerships));
   ListedPartnerCount := 0;
@@ -902,18 +989,18 @@ begin
     for Sibling in Siblings do
       if FPeople.TryGetPerson(Sibling.Number, SiblingPerson) then
       begin
-        FSiblingsFrame.StringGrid4.RowCount := SiblingRow + 1;
-        FSiblingsFrame.StringGrid4.Cells[0, SiblingRow] := IntToStr(Sibling.Number);
-        FSiblingsFrame.StringGrid4.Cells[1, SiblingRow] :=
+        FSiblingsFrame.grdGeschwister.RowCount := SiblingRow + 1;
+        FSiblingsFrame.grdGeschwister.Cells[0, SiblingRow] := IntToStr(Sibling.Number);
+        FSiblingsFrame.grdGeschwister.Cells[1, SiblingRow] :=
           Trim(SiblingPerson.Surname + ' ' + SiblingPerson.GivenNames);
         if SiblingPerson.BirthYear <> '' then
-          FSiblingsFrame.StringGrid4.Cells[2, SiblingRow] := '* ' + SiblingPerson.BirthYear
+          FSiblingsFrame.grdGeschwister.Cells[2, SiblingRow] := '* ' + SiblingPerson.BirthYear
         else if SiblingPerson.BaptismYear <> '' then
-          FSiblingsFrame.StringGrid4.Cells[2, SiblingRow] := '~ ' + SiblingPerson.BaptismYear;
+          FSiblingsFrame.grdGeschwister.Cells[2, SiblingRow] := '~ ' + SiblingPerson.BaptismYear;
         if SiblingPerson.DeathYear <> '' then
-          FSiblingsFrame.StringGrid4.Cells[3, SiblingRow] := '+ ' + SiblingPerson.DeathYear
+          FSiblingsFrame.grdGeschwister.Cells[3, SiblingRow] := '+ ' + SiblingPerson.DeathYear
         else if SiblingPerson.BurialYear <> '' then
-          FSiblingsFrame.StringGrid4.Cells[3, SiblingRow] := '# ' + SiblingPerson.BurialYear;
+          FSiblingsFrame.grdGeschwister.Cells[3, SiblingRow] := '# ' + SiblingPerson.BurialYear;
         Inc(SiblingRow);
       end;
     if Length(Siblings) = 0 then

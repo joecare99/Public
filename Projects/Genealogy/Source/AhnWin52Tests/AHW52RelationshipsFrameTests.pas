@@ -5,18 +5,87 @@ unit AHW52RelationshipsFrameTests;
 interface
 
 uses
-  AHW52RelationshipsFrame, fpcunit, testregistry;
+  AHNEhe, fpcunit, testregistry;
 
 type
   TTestAHW52RelationshipsFrame = class(TTestCase)
   published
     procedure TestMainFormStreamsRelationshipsFrameAndPreservesBindings;
+    procedure TestDayFieldsAllowModifiersAndNumbers;
   end;
 
 implementation
 
 uses
-  Forms, frmAhnenWinMain;
+  Classes, DB, BufDataset, DBCtrls, StdCtrls, Forms, frmAhnenWinMain, AHW52BufDataset;
+type
+  TDayComboProbe = class(TDBComboBox)
+  public
+    procedure EnterText(const AValue: string; ASelect: Boolean);
+  end;
+
+procedure TDayComboProbe.EnterText(const AValue: string; ASelect: Boolean);
+begin
+  if ASelect then
+  begin
+    ItemIndex := Items.IndexOf(AValue);
+    Select;
+  end
+  else
+    Text := AValue;
+  Change;
+  Application.ProcessMessages;
+  EditingDone;
+end;
+
+procedure TTestAHW52RelationshipsFrame.TestDayFieldsAllowModifiersAndNumbers;
+const
+  Codes: array[0..6] of string = ('vo', 'na', 'ab', 'ca', 'um', 'gs', 'er');
+var
+  Main: TForm1;
+  Data: TBufDataset;
+  Source: TDataSource;
+  Fields: array[0..2] of TDBComboBox;
+  I, J: Integer;
+begin
+  Application.Initialize;
+  Main := TForm1.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
+  Source := TDataSource.Create(nil);
+  try
+    for I := 0 to 2 do
+      case I of
+        0: Data.FieldDefs.Add('Htag', ftString, 2);
+        1: Data.FieldDefs.Add('Satag', ftString, 2);
+        2: Data.FieldDefs.Add('Schtag', ftString, 2);
+      end;
+    Data.CreateDataset;
+    Data.Append;
+    Data.Post;
+    Source.DataSet := Data;
+    Fields[0] := Main.EheFrame.dbeHtag;
+    Fields[1] := Main.EheFrame.dbeSatag;
+    Fields[2] := Main.EheFrame.dbeSchtag;
+    for I := 0 to High(Fields) do
+    begin
+      Fields[I].DataSource := Source;
+      AssertEquals(Ord(csOwnerDrawEditableFixed), Ord(Fields[I].Style));
+      for J := 0 to High(Codes) do
+        AssertTrue(Fields[I].Name + ': ' + Codes[J],
+          Fields[I].Items.IndexOf(Codes[J]) >= 0);
+      TDayComboProbe(Fields[I]).EnterText('gs', True);
+      Data.CheckBrowseMode;
+      AssertEquals('gs', Data.FieldByName(Fields[I].DataField).AsString);
+      TDayComboProbe(Fields[I]).EnterText('23', False);
+      Data.CheckBrowseMode;
+      AssertEquals('23', Data.FieldByName(Fields[I].DataField).AsString);
+    end;
+  finally
+    Main.Free;
+    Source.Free;
+    Data.Free;
+  end;
+end;
 
 procedure TTestAHW52RelationshipsFrame.
   TestMainFormStreamsRelationshipsFrameAndPreservesBindings;
@@ -27,85 +96,103 @@ begin
   mainForm := TForm1.Create(nil);
   try
     AssertTrue('TabSheet4 should stream its production relationships frame.',
-      Assigned(mainForm.RelationshipsFrame));
+      Assigned(mainForm.EheFrame));
     AssertTrue('The relationships frame should be parented by TabSheet4.',
-      mainForm.RelationshipsFrame.Parent = mainForm.TabSheet4);
+      mainForm.EheFrame.Parent = mainForm.TabSheet4);
     AssertEquals('The relationships tab caption should remain unchanged.',
       'Ehen u.a.', mainForm.TabSheet4.Caption);
     AssertEquals('The relationships tab image index should remain unchanged.',
       3, mainForm.TabSheet4.ImageIndex);
-    AssertEquals('The frame should own the original 37 tab controls.',
-      37, mainForm.RelationshipsFrame.ComponentCount);
+    AssertEquals('The frame should own the original 38 tab controls.',
+      38, mainForm.EheFrame.ComponentCount);
+    AssertTrue('The frame should own the reference relationship DataSource.',
+      mainForm.EheFrame.FindComponent('dscEhe') is TDataSource);
+    AssertTrue('The DB fields should be bound to the frame DataSource.',
+      mainForm.EheFrame.dbeHtag.DataSource = mainForm.EheFrame.dscEhe);
     AssertEquals('The spouse grid should retain its original horizontal position.',
-      55, mainForm.RelationshipsFrame.StringGrid3.Left);
+      55, mainForm.EheFrame.grdPartner.Left);
     AssertEquals('The spouse grid should retain its original width.',
-      531, mainForm.RelationshipsFrame.StringGrid3.Width);
+      531, mainForm.EheFrame.grdPartner.Width);
     AssertEquals('The church marriage day should retain its field binding.',
-      'Htag', mainForm.RelationshipsFrame.DBEdit35.DataField);
+      'Htag', mainForm.EheFrame.dbeHtag.DataField);
     AssertEquals('The church marriage month should retain its field binding.',
-      'Hmonat', mainForm.RelationshipsFrame.DBEdit36.DataField);
+      'Hmonat', mainForm.EheFrame.dbeHmonat.DataField);
     AssertEquals('The church marriage year should retain its field binding.',
-      'Hjahr', mainForm.RelationshipsFrame.DBEdit37.DataField);
+      'Hjahr', mainForm.EheFrame.dbeHjahr.DataField);
     AssertEquals('The church witnesses should retain their field binding.',
-      'Trauz', mainForm.RelationshipsFrame.DBEdit38.DataField);
+      'Trauz', mainForm.EheFrame.dbeTrauz.DataField);
     AssertEquals('The civil marriage day should retain its field binding.',
-      'Satag', mainForm.RelationshipsFrame.DBEdit39.DataField);
+      'Satag', mainForm.EheFrame.dbeSatag.DataField);
     AssertEquals('The civil marriage month should retain its field binding.',
-      'Samonat', mainForm.RelationshipsFrame.DBEdit41.DataField);
+      'Samonat', mainForm.EheFrame.dbeSamonat.DataField);
     AssertEquals('The civil marriage year should retain its field binding.',
-      'Sajahr', mainForm.RelationshipsFrame.DBEdit45.DataField);
+      'Sajahr', mainForm.EheFrame.dbeSajahr.DataField);
     AssertEquals('The civil witnesses should retain their field binding.',
-      'Satrauz', mainForm.RelationshipsFrame.DBEdit46.DataField);
+      'Satrauz', mainForm.EheFrame.dbeSatrauz.DataField);
     AssertEquals('The relationship type should retain its field binding.',
-      'Verbind', mainForm.RelationshipsFrame.DBComboBox1.DataField);
+      'Verbind', mainForm.EheFrame.dbcVerbind.DataField);
     AssertEquals('The separation day should retain its field binding.',
-      'Schtag', mainForm.RelationshipsFrame.DBEdit61.DataField);
+      'Schtag', mainForm.EheFrame.dbeSchtag.DataField);
     AssertEquals('The separation month should retain its field binding.',
-      'Schmonat', mainForm.RelationshipsFrame.DBEdit62.DataField);
+      'Schmonat', mainForm.EheFrame.dbeSchmonat.DataField);
     AssertEquals('The separation year should retain its field binding.',
-      'Schjahr', mainForm.RelationshipsFrame.DBEdit63.DataField);
+      'Schjahr', mainForm.EheFrame.dbeSchjahr.DataField);
+    AssertEquals('MM', mainForm.EheFrame.dbeHmonat.TextHint);
+    AssertEquals('MM', mainForm.EheFrame.dbeSamonat.TextHint);
+    AssertEquals('MM', mainForm.EheFrame.dbeSchmonat.TextHint);
+    AssertEquals('JJJJ', mainForm.EheFrame.dbeHjahr.TextHint);
+    AssertEquals('JJJJ', mainForm.EheFrame.dbeSajahr.TextHint);
+    AssertEquals('JJJJ', mainForm.EheFrame.dbeSchjahr.TextHint);
+    AssertEquals('Trauzeugen eingeben', mainForm.EheFrame.dbeTrauz.TextHint);
+    AssertEquals('Trauzeugen eingeben', mainForm.EheFrame.dbeSatrauz.TextHint);
+    AssertEquals('Kirchlichen Heiratsort eingeben',
+      mainForm.EheFrame.cmbWert20.TextHint);
+    AssertEquals('Standesamtort eingeben',
+      mainForm.EheFrame.cmbWert21.TextHint);
+    AssertEquals('Scheidungsort eingeben',
+      mainForm.EheFrame.cmbWert22.TextHint);
     AssertTrue('The spouse-grid click event should belong to the frame.',
-      mainForm.RelationshipsFrame.StringGrid3.OnClick =
-        @mainForm.RelationshipsFrame.StringGrid3Click);
+      mainForm.EheFrame.grdPartner.OnClick =
+        @mainForm.EheFrame.grdPartnerClick);
     AssertTrue('The church-marriage year exit event should belong to the frame.',
-      mainForm.RelationshipsFrame.DBEdit37.OnExit =
-        @mainForm.RelationshipsFrame.DBEdit37Exit);
+      mainForm.EheFrame.dbeHjahr.OnExit =
+        @mainForm.EheFrame.HjahrExit);
     AssertTrue('The civil-marriage year exit event should belong to the frame.',
-      mainForm.RelationshipsFrame.DBEdit45.OnExit =
-        @mainForm.RelationshipsFrame.DBEdit45Exit);
+      mainForm.EheFrame.dbeSajahr.OnExit =
+        @mainForm.EheFrame.SajahrExit);
     AssertTrue('The separation-year exit event should belong to the frame.',
-      mainForm.RelationshipsFrame.DBEdit63.OnExit =
-        @mainForm.RelationshipsFrame.DBEdit63Exit);
+      mainForm.EheFrame.dbeSchjahr.OnExit =
+        @mainForm.EheFrame.SchjahrExit);
     AssertTrue('The relationship-type exit event should belong to the frame.',
-      mainForm.RelationshipsFrame.DBComboBox1.OnExit =
-        @mainForm.RelationshipsFrame.DBComboBox1Exit);
+      mainForm.EheFrame.dbcVerbind.OnExit =
+        @mainForm.EheFrame.VerbindExit);
     AssertTrue('The church-marriage date combo should retain its exit event.',
-      mainForm.RelationshipsFrame.ComboBox20.OnExit =
-        @mainForm.RelationshipsFrame.ComboBox20Exit);
+      mainForm.EheFrame.cmbWert20.OnExit =
+        @mainForm.EheFrame.HeiratsortExit);
     AssertTrue('The civil-marriage date combo should retain its exit event.',
-      mainForm.RelationshipsFrame.ComboBox21.OnExit =
-        @mainForm.RelationshipsFrame.ComboBox20Exit);
+      mainForm.EheFrame.cmbWert21.OnExit =
+        @mainForm.EheFrame.StandesamtortExit);
     AssertTrue('The separation date combo should retain its exit event.',
-      mainForm.RelationshipsFrame.ComboBox22.OnExit =
-        @mainForm.RelationshipsFrame.ComboBox20Exit);
+      mainForm.EheFrame.cmbWert22.OnExit =
+        @mainForm.EheFrame.ScheidungsortExit);
     AssertTrue('The church-witness combo should retain its exit event.',
-      mainForm.RelationshipsFrame.ComboBox23.OnExit =
-        @mainForm.RelationshipsFrame.ComboBox11Exit);
+      mainForm.EheFrame.cmbWert23.OnExit =
+        @mainForm.EheFrame.HeiratsquelleExit);
     AssertTrue('The civil-witness combo should retain its exit event.',
-      mainForm.RelationshipsFrame.ComboBox24.OnExit =
-        @mainForm.RelationshipsFrame.ComboBox11Exit);
+      mainForm.EheFrame.cmbWert24.OnExit =
+        @mainForm.EheFrame.StandesamtsquelleExit);
     AssertTrue('The separation-source combo should retain its exit event.',
-      mainForm.RelationshipsFrame.ComboBox25.OnExit =
-        @mainForm.RelationshipsFrame.ComboBox11Exit);
+      mainForm.EheFrame.cmbWert25.OnExit =
+        @mainForm.EheFrame.ScheidungsquelleExit);
     AssertTrue('Tab enter should dispatch through the relationships frame.',
       mainForm.TabSheet4.OnEnter =
-        @mainForm.RelationshipsFrame.TabSheet4Enter);
+        @mainForm.EheFrame.TabSheet4Enter);
     AssertTrue('Tab exit should dispatch through the relationships frame.',
       mainForm.TabSheet4.OnExit =
-        @mainForm.RelationshipsFrame.TabSheet4Exit);
+        @mainForm.EheFrame.TabSheet4Exit);
     AssertTrue('Tab show should dispatch through the relationships frame.',
       mainForm.TabSheet4.OnShow =
-        @mainForm.RelationshipsFrame.TabSheet4Show);
+        @mainForm.EheFrame.TabSheet4Show);
   finally
     mainForm.Free;
   end;

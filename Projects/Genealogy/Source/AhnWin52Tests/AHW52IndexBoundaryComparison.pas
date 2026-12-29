@@ -85,8 +85,8 @@ var
   XgBlock, YgBlock: TBytes;
   ResultValue: TIndexBoundaryObservation;
 begin
-  FillChar(Observation, SizeOf(Observation), 0);
-  FillChar(ResultValue, SizeOf(ResultValue), 0);
+  Observation := Default(TIndexBoundaryObservation);
+  ResultValue := Default(TIndexBoundaryObservation);
   if (Length(Xg) < $78) or (Length(Yg) < $58) or
     (Xg[4] <> 8) or (Yg[4] <> 7) then
     raise EIndexBoundaryComparison.Create('Unsupported XG/YG types.');

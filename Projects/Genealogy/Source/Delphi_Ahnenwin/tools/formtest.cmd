@@ -18,6 +18,9 @@ set "OUT=%~dp0build"
 if not exist "%OUT%" mkdir "%OUT%"
 del /q "%OUT%\*.dcu" 2>nul
 
+call "%ROOT%ressourcen.cmd"
+if errorlevel 1 exit /b 1
+
 REM The resource of the form is included relative to the current directory
 REM ("..\Forms\Hauptfenster.DFM"), so the compiler runs in the directory of the
 REM tools.

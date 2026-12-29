@@ -3,8 +3,8 @@ unit FokoFilePrintForm;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics,
-  Controls, Forms, Dialogs, StdCtrls
+  SysUtils, Classes, Graphics,
+  Controls, Forms, Dialogs
   {$IFDEF FPC}, DB, FokoListReport{$ELSE}, QuickRpt, QRCtrls{$ENDIF};
   
 type
@@ -68,6 +68,7 @@ implementation
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}
+{$WARN 5024 OFF}
 
 procedure TFokoFilePrintForm._PROC_005CB970(Sender : TObject);
 begin

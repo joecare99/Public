@@ -1390,7 +1390,7 @@ end;
 procedure TForm1.anzeigen1Click(Sender : TObject);
 begin
   PageControl1.ActivePage := TabSheet2;
-  PersonEditFrame.ShowSearchGrid;
+  BearbeitenFrame.ShowSearchGrid;
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.

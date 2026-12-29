@@ -83,11 +83,13 @@ implementation
 
 procedure TQRPage.SetPaperSize(const Value: TQRPaperSize);
 begin
+  if Value = Value then ;
   raise EQuickReportCompatibilityUnsupported.Create('TQRPage.SetPaperSize');
 end;
 
 procedure TQRPage.SetColumns(const Value: Integer);
 begin
+  if Value = Value then ;
   raise EQuickReportCompatibilityUnsupported.Create('TQRPage.SetColumns');
 end;
 

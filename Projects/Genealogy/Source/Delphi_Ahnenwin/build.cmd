@@ -39,6 +39,9 @@ if /I "%1"=="-clean" (
   exit /b 0
 )
 
+call "%ROOT%ressourcen.cmd"
+if errorlevel 1 exit /b 1
+
 if /I "%1"=="-unit" (
   set "UNITNAME=Unit%2"
   if "%2"=="4" set "UNITNAME=AHNKindEinfuegen"
@@ -155,7 +158,15 @@ popd
 
 echo.
 if "%RC%"=="0" (
-  echo [build] SUCCESS
+  if exist "%OUT%\AhnWin51a.exe" del /q "%OUT%\AhnWin51a.exe"
+  move /Y "%OUT%\AHNWIN51.exe" "%OUT%\AhnWin51a.exe" >nul
+  if errorlevel 1 (
+    echo [build] FAILED to create AhnWin51a.exe
+    set "RC=1"
+  ) else (
+    echo [build] SUCCESS
+    echo [build] output: %OUT%\AhnWin51a.exe
+  )
 ) else (
   echo [build] FAILED (exit %RC%)
 )

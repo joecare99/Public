@@ -3743,7 +3743,7 @@ Framework/API calls: ComCtrls.TPageControl.SetActivePage(TPageControl;TTabSheet)
     QControls.TGraphicControl.PaintRequest(TGraphicControl);; System.IOResult:Integer;;
     System.Proc_00402988; System.Proc_00404EE0; TScreen instance
 Strings/files/dialog text: ' ('; '^[��]�'; 'Excel-Export ?'; 'Export schreiben'; 'num';
-    'Text-Dateien (*.txt)|*.txt'; 'txt'; '�e���^[��]�'; '�f���ꍅ,�����R���hK���E���';
+    'Text-Dateien ( *.txt)|*.txt'; 'txt'; '�e���^[��]�'; '�f���ꍅ,�����R���hK���E���';
     '��,�����R���hK���E���'
   Unknown: raw binary addresses, unlabelled object offsets, and indirect targets are unresolved.
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
@@ -3844,7 +3844,7 @@ begin
 005EC8D9   8B80FC030000           mov     eax, [eax+$03FC]
 005EC8DF   83C060                 add     eax, +$60
 
-* Possible String Reference to: 'Text-Dateien (*.txt)|*.txt'
+* Possible String Reference to: 'Text-Dateien ( *.txt)|*.txt'
 |
 005EC8E2   BA50DF5E00             mov     edx, $005EDF50
 
@@ -6627,7 +6627,7 @@ begin
 005EDF1C   5D                     pop     ebp
 005EDF1D   C3                     ret
 
-*)*)
+*)
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.

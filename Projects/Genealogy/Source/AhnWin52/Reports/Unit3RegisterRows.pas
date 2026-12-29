@@ -18,8 +18,7 @@ function CreateUnit3RegisterRows(AEntries: TStrings;
 implementation
 
 uses
-  SysUtils;
-
+  SysUtils, AHW52BufDataset;
 const
   RegisterSeparator = #15;
 
@@ -37,7 +36,7 @@ begin
   if AEntries = nil then
     raise EArgumentNilException.Create('AEntries');
 
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   try
     Result.Name := 'Unit3RegisterRows';
     Result.FieldDefs.Add('No', ftString, 50);

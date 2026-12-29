@@ -1,9 +1,361 @@
 # AHNENWIN 5.1 - Namens- und Architekturkonvention (ab 2026-11-30)
 
+Die Texte des Splash- und Ueber-Dialogs stehen in
+`Ressourcen\AHNProgrammUIStrings.pas` als Delphi-`resourcestring`s und
+werden vor der Anzeige gesetzt. E-Mail und Copyright sind auf beiden
+Oberflaechen vereinheitlicht; die Copyright-Zeile zeigt das Zeichen statt
+des zuvor im Ueber-Dialog angezeigten Texts `#169`.
+Dieselbe Programmbezeichnung wird beim Start und in Berichten verwendet;
+HTML-Ausgaben uebernehmen die eingestellten Ressourcenwerte. Ein gespeicherter
+Fenstertitel wird beim Start uebernommen. Auch die Info-Menuezeile
+und die `F`-Zeile des Tiny-Tafel-Exports verwenden den Programmnamen.
+Die technische GEDCOM-Quellkennung bleibt unveraendert. Fuer Labels und
+dynamische Menuebestandteile wird `&` als `&&` maskiert; in Exporten und
+Fenstertiteln bleiben die Ressourcenwerte unveraendert.
+Die Controls der beiden Dialoge sind nach ihrer Rolle statt ihrem aktuellen
+Text benannt, etwa `lblAutor` und `lblProgrammname`.
+
+## Mandantenkonfiguration
+
+`par.cfg` enthaelt laut Angabe des Anwenders den Mandantennamen als Pascal-String
+mit 51 Bytes (`0x33`): ein Laengenbyte und bis zu 50 ANSI-Bytes. Die Rekonstruktion
+verwendet ihn als Fenstertitel. Zu kurze Dateien oder ungueltige Laengen
+bleiben unveraendert und liefern den Standardtitel. Die Rekonstruktion
+speichert einen geaenderten Fenstertitel mit bis zu 50 ANSI-Bytes bei
+bestaetigtem Beenden in `par.cfg` im jeweiligen Mandanten. Dazu wird zuerst
+eine vollstaendige temporaere Datei im selben Ordner geschrieben und
+anschliessend die Zieldatei ersetzt. Ohne Titelaenderung wird grundsaetzlich
+nichts geschrieben.
+Eine vorhandene `AHNWIN51.rekonstruktion.cfg` hat beim ersten Start Vorrang:
+Ihr Titel wird beim bestaetigten Beenden nach `par.cfg` uebernommen, auch
+ohne Aenderung. Danach wird die alte Datei als `.bak` archiviert; vorhandene
+Sicherungen werden nicht ueberschrieben. Vorherige Versionen der eigenen
+Datei mit 33 oder 51 Bytes werden gelesen. Das alte 33-Byte-Format wird fuer
+`par.cfg` nicht akzeptiert,
+auch wenn fruehere Rekonstruktionsversionen es dort geschrieben haben.
+Eine bereits durch fruehere Versionen ueberschriebene `par.cfg` laesst sich
+nicht automatisch rekonstruieren und muss bei Bedarf aus einer passenden
+Sicherung wiederhergestellt werden.
+
+Der Anwender hat eine von der Rekonstruktion geschriebene Titeldatei in
+`par.cfg` umbenannt und mit dem Original geprueft: Sie wurde erkannt und der
+Name angezeigt. Dieser manuelle Originaltest bestaetigt den konkreten Fall,
+nicht alle moeglichen Inhalte oder die vollstaendige Originalkompatibilitaet.
+
+Die frueheren Konfigurationstests prueften unter anderem die Bytegleichheit
+von `par.cfg`, fehlende und schreibgeschuetzte Dateien sowie den getrennt
+gespeicherten Fenstertitel. Nach einem zwischenzeitlichen BDE-Fehler `$2109`
+bestanden damals der erneute Gesamttestlauf mit 624 Unit-, 200 Golden- und zehn
+GEDCOM-Tests. Ein separater GUI-Prozess auf einer Fixturekopie pruefte ausserdem
+Start und regulaeres Beenden mit und ohne programmatisch geaenderten Titel:
+`par.cfg` blieb bytegleich, und der geaenderte Titel war nach Neustart erhalten.
+Fuer die Korrektur des 51-Byte-Formats bestanden der Build, 626 Unit- und
+Smoke-Tests sowie 200 Golden- und zehn GEDCOM-Tests. Der GUI-Test mit einer
+Fixturekopie pruefte die 50-Zeichen-Vorgabe im Titeldialog, dessen Abbruch und
+die Persistenz eines programmatisch geaenderten 50-Zeichen-Titels.
+Nach der Umstellung auf das Schreiben in `par.cfg` bestanden der Build,
+629 Unit- und Smoke-, 200 Golden- und zehn GEDCOM-Tests auf isolierten
+Datenkopien. Ein GUI-Test pruefte Migration, regulaeres Beenden und Neustart
+mit programmatisch geaendertem Titel.
+
+## Vorfahren-Faecherdiagramm
+
+Unter `Vorfahren > Faecherdiagramm` steht neben den bisherigen Grafiken ein
+Faecher im Querformat zur Verfuegung. Vorgabe sind sechs Generationen
+einschliesslich Proband, waehlbar sind eine bis acht. Der Faecher umfasst
+224 Grad; Vater und Mutter liegen in dieser Reihenfolge links und rechts.
+Fehlende Personen behalten leere Felder, mehrfach vorkommende Ahnen werden
+an jeder genealogischen Position dargestellt. Der Proband und alle inneren
+Ringe zeigen Name und vorhandene Geburts- und Sterbejahre; im aeussersten
+Ring steht nur der Name. Sehr lange Namen und viele Generationen erfordern
+entsprechend kleinere Schrift.
+
+`AHNFaecherModell` berechnet die Positionen formular- und datenbankfrei
+ueber `AHNFaecherQuelle`. Die Zunahme des quadrierten Radius verdoppelt sich
+je Ring, sodass alle Ahnenfelder bei gleichem Segmentwinkel dieselbe Flaeche
+haben. `AHNFaecherDaten` liest die Personen aus dem vorhandenen separaten
+Grafik-Dataset und erkennt fehlende Verweise. `AHNFaecherZeichnen` zeichnet
+Felder und eingepasste, gedrehte Beschriftungen. Bei Eltern und Grosseltern
+folgen die einzelnen Zeichen dem Kreisbogen der jeweiligen Ringmitte; die
+Winkelberechnung liegt im Modell. Die Ansicht verwaltet nur Parameter,
+Vorschau und Ausgabe.
+
+JPG und Druck-/PDF-Vorschau verwenden eine Ausgabe von 2400 x 1700 Pixeln.
+Fuer die bestehende PDF-Engine wird der Faecher als DIB-Bild in die
+Metadatei eingebettet, da diese Engine die benoetigten gedrehten und
+beschnittenen Vektoroperationen nicht vollstaendig unterstuetzt. Die
+Druckausgabe ist daher ebenfalls rasterbasiert. Die Auswahl der bisherigen
+Grafikoptionen bleibt nach einem Faecheraufruf erhalten.
+Der Build und 621 Unit-, 200 Golden- sowie 10 GEDCOM-Integrationstests
+bestanden; die DFM-Ereignispruefung meldet keine Abweichungen. Die Tests
+pruefen Flaechengleichheit, Ahnenzuordnung, Beschriftung, identische
+Rasterausgabe sowie Menue, Abbruch, JPG und PDF anhand isolierter Daten.
+
+## Namenstage als Programmressource
+
+Die Namenstage sind mandantenunabhaengig. `Ressourcen\Namenstage.tsv`
+enthaelt den aus der bisherigen `chnt.db` uebernommenen Bestand als UTF-8
+ohne BOM: je Zeile Nummer, Name, Tag und Monat, getrennt durch Tabulatoren.
+Die Nummern beginnen bei 1 und muessen fortlaufend sein; Tag und Monat
+bleiben zweistellige Zeichenfolgen. Die Datei wird ueber
+`AHNNamenstage.rc` als RCDATA in das Programm eingebettet, nicht separat
+ausgeliefert. Nach Aenderungen erzeugt `ressourcen.cmd` die versionierte
+`AHNNamenstage.res` mit BRCC32 neu; Build-, Test- und Formularpruefskripte
+rufen diesen Schritt automatisch auf.
+
+`AHNNamenstageDaten` befuellt beim Erzeugen des Datenmoduls
+`cdsNamenstage` und indexiert nach Nummer. Ein spaeter geschlossenes Dataset
+wird bei der naechsten Vorbereitung erneut aus der Ressource geladen.
+Die Datenquelle und HTML-Ausgabe bleiben erhalten, benoetigen aber keine
+`chnt.db` im Mandanten mehr. `MidasLib` ist statisch eingebunden; die uebrige
+Anwendung benoetigt weiterhin ihre bestehende BDE-Installation. Wie andere
+ANSI-Ausgaben des Delphi-9-Programms haengt die Darstellung von der Windows-
+Codepage ab. Der Smoketest prueft das Laden ohne Mandantendatei und nach
+erneutem Oeffnen, der Golden-Test vergleicht alle Eintraege mit einer
+isolierten Kopie der bisherigen Tabelle.
+Build und Testsuiten bestanden mit 615 Unit-, 199 Golden- und 10 GEDCOM-
+Tests; die statischen Bindungspruefungen melden keine Abweichungen. Der
+StreamCheck prueft das initialisierte Dataset erfolgreich, meldet jedoch
+drei bestehende, hiervon unabhaengige Abweichungen bei `TEheFrame`,
+`TBearbeitenFrame` und `TDetailsFrame` (veraltete Kontrollannahmen).
+
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
+GEDCOM-Tags fuer das Importmodell und die vorhandenen Exportformate stehen
+gemeinsam als feste `const`-Werte in `Ressourcen\AHNGedcomTags.pas`;
+herstellerspezifische Erweiterungen sind dort mit `GedTagExt` gekennzeichnet.
+Die Ausgabezeilen kombinieren Tags mit ihren unveraenderten Ebenen,
+Trennzeichen und Werten. Modellinterne Zielfeld- und Ortsformatkennungen
+liegen in `AHNGedcomModellStrings.pas`; der Namensfakt-Praefix wird auch
+vom Datenadapter verwendet. Diese Protokoll- und Vergleichswerte sind
+bewusst keine uebersetzbaren `resourcestring`s.
+Die 107 bisherigen GEDCOM-Ausgabeformatwerte wurden gegen den vorherigen
+Stand verglichen. Build, 617 Unit- und 199 Golden-Tests sowie 10 GEDCOM-
+Integrationstests und der separate Import der Musterdatei bestanden.
+
+Die Familienanordnung der Verwandtschaftsgrafik liegt in
+`Models\AHNVerwandtschaftsLayout.pas`. Das Modell arbeitet auf einem
+uebergebenen Raster und hat keine Formular-, Datenbank- oder globalen
+Zugriffe; die bisherigen Rastertypen bleiben ueber `AHNGlobals` verfuegbar.
+Auch die historischen horizontalen und vertikalen Vorfahren-Normalisierer
+arbeiten dort mit einem explizit uebergebenen Raster. Ihre historische
+flache Indexarithmetik bleibt aus Kompatibilitaetsgruenden erhalten.
+Verschiebe-, Abstands- und Symmetrieberechnungen erhalten Raster und
+Darstellungsmasse explizit; sie lesen keine Formulare oder globalen Werte.
+Das Formular vermittelt weiterhin den historischen Grafikzustand aus
+`AHNGlobals` an diese Schichten und verwaltet Vorschau, Dialoge und Export.
+Die oeffentlichen Altmethoden bleiben als Delegationen erhalten.
+Die historischen Nummern-, Grossschreibungs- und Datumsformatierungen
+liegen separat in `Formatierung\AHNVerwandtschaftsFormat.pas`; ihre
+Darstellung und ANSI-Zeichenbehandlung bleiben unveraendert.
+Auch die Kennungen der Vorfahrengrafik (einschliesslich historischer
+Kuerzung einer alleinstehenden ID) werden dort formatiert.
+Auch die Namensmarker werden dort formatiert; der Canvas-Zeichner fuer
+Personennamen liegt in `Dienste\AHNGrafikTextZeichner.pas`.
+Beim Textumbruch bleiben die Schriftmarker fuer das Bekenntnis je Teilzeile
+erhalten; auch Folgezeilen der Nachfahrengrafik werden markerbewusst
+gezeichnet. Das Bekenntnis bleibt dadurch normal, waehrend der Namensstil
+erhalten bleibt. Die Grafiktests vergleichen die Zeichenpixel fuer Vor- und
+Nachfahren mit und ohne Umbruch.
+Die Text-, Rahmen- und Bildausgabe von Vor- und Nachfahren erfolgt im
+formularunabhaengigen Canvas-Adapter `AHNVerwandtschaftsPersonZeichner`.
+Die gesamte Nachfahren-Zeichnung koordiniert `AHNNachfahrenZeichnen` mit
+expliziten Optionen und einer abstrakten Personenquelle; die BDE-Quelle
+ist davon getrennt. Das Formular uebernimmt Vorschau und Scrollbalken.
+Die Vorfahren-Zeichenkoordination beider Ausrichtungen verwendet dieselbe
+Personenquellen-Abstraktion und explizite Optionen; Vorschau und Export
+behalten ihre unterschiedlichen Linien- und Scrollbehandlungen.
+Die vorbereitenden Kasten- und Abstandsmasse liegen im Modell
+`AHNGrafikVorbereitungModell`, einschliesslich der Startmasse und der
+Breitenanpassung fuer Bilder. Der Ermittlungsdienst gibt die
+Nachfahren-Startmasse auch bei leerem Ergebnis an die Ansicht zurueck.
+Der zugehoerige Canvas-Dienst setzt die
+Schrift- und Stiftmasse fuer Vorschau, Export und Druck; die unterschiedlichen
+historischen Skalierungsfaktoren bleiben erhalten. Die Formularmethoden
+uebergeben Optionen und kuemmern sich weiterhin um Scrollbalken und Cursor.
+Grafik-Personentexte werden aus Records in
+`Models\AHNVerwandtschaftsTextModell.pas` aufbereitet. Die BDE-Abbildung
+steht in `Daten\AHNVerwandtschaftsTextDaten.pas`, die Verbindung beider
+Schritte in `Dienste\AHNVerwandtschaftsTextDienst.pas`.
+Der Zeilenumbruch ist als Modellfunktion mit injizierter Textmessung
+ausgefuehrt; ein Canvas-Adapter misst fuer die jeweilige Ausgabe. Zu
+schmale Breiten laufen nicht mehr endlos, und nur vorhandene Textslots
+werden beschrieben.
+Die Nachfahren-Verbindungslinien berechnet
+`Models\AHNVerwandtschaftsLinien.pas` ohne Zeichenflaeche; ein Canvas-Adapter
+in `Dienste` setzt die Linien auf der jeweiligen Ausgabe um. Auch die
+Vorfahren-Verbindungen beider Ausrichtungen werden dort berechnet;
+die historischen Vorschau- und Exportabweichungen bleiben erhalten.
+`AHNGrafikErmittlungDienst` koordiniert Initialisierung, injizierte Quellen,
+Ermittlung und Abschluss der Vor- und Nachfahrenraster; Formularmeldungen
+und das Anfordern der Benutzerparameter bleiben in der Ansicht.
+`AHNGrafikLayoutVorbereitung` verbindet Textaufbereitung und Modelllayout
+fuer alle vier Grafikmodi mit expliziten Datenquellen, Rastern und Optionen.
+Die vier bisherigen Formularmethoden delegieren an diesen Dienst.
+Vorschau, Metadatei und JPEG verwenden denselben formularseitigen
+Zeichen-Dispatcher; die Vorfahrenrichtungen teilen einen Canvas-Adapter.
+`AHNGrafikZeichnenSitzung` verbindet die vier Zeichnungsvarianten mit einer
+injizierten Personenquelle und einem expliziten Zustandsrecord. Die sichtbare
+Kompatibilitaetsgrenze `AHNGrafikAltzustand` bildet dazu die historischen
+globalen Werte und Raster ab und schreibt die Zeichenergebnisse zurueck;
+der Sitzungsdienst selbst verwendet weder globale Werte noch ein Formular.
+Die Rueckgabe aktualisiert nur die Werte des jeweiligen Vor- oder
+Nachfahrenpfads, damit unveraenderte Altwerte nicht ueberschrieben werden.
+`TGrafikDatenQuelle` kapselt Datenvorbereitung, Personensuche,
+Verwandtschaftspruefung und Erzeugung der spezialisierten Quellen.
+`AHNGrafikQuellenDaten` implementiert diesen Vertrag mit dem explizit
+uebergebenen Datenmodul. `AHNGrafikKomposition` bindet fuer die
+Standardquelle das vorhandene globale Datenmodul ein; das Formular kennt
+weder dessen Typ noch die BDE-Implementierung. `SetzeGrafikDaten` erlaubt
+den Austausch und uebertraegt dem Formular die Verantwortung fuer dessen
+Freigabe. Ein `nil` setzt die
+Standardquelle fuer den naechsten Zugriff zurueck.
+Die Layoutvorbereitung selbst arbeitet ueber `AHNGrafikLayoutSitzung` mit
+explizitem Zustand, Canvas und injizierter Textquelle. Auch deren historische
+Zustandsabbildung ist in `AHNGrafikAltzustand` gekapselt; das Formular setzt
+nur Cursor und Scrollbalken.
+`AHNGrafikErmittlungSitzung` uebernimmt auch die Vor- und
+Nachfahrenermittlung mit explizitem Zustand und injizierten Quellen; die
+Altzustandsabbildung kapselt die Uebertragung der Ergebnisse. Die Ansicht
+liest die Dialogparameter und zeigt die Ergebnis- beziehungsweise
+Fehlermeldung an.
+Die Kopie und Skalierung einzelner Nachfahren-Rasterzeilen erfolgt mit
+expliziten Massen in `Models\AHNVerwandtschaftsRaster.pas`; dort werden auch
+Vorfahren-Rasterzeilen fuer beide Ausrichtungen vorbereitet.
+Verschiebung und Grenzen der Vorfahren-Vorschau werden ebenfalls dort
+mit expliziten Massen berechnet; die historischen Achsenunterschiede bleiben.
+Die Uebertragung der Vorfahrenkoordinaten endet an der tatsaechlichen
+Rastergrenze; der fruehere 10000. Zugriff schrieb hinter das 10000-zeilige
+Raster, dessen Index 0 unbenutzt ist.
+Die Nachkorrektur der ermittelten Vorfahrenkoordinaten arbeitet ebenfalls
+auf explizit uebergebenen Rastern und beruecksichtigt beide Ansichtsmodi.
+Die Vorfahren-Ermittlung verwendet eine abstrakte Personen- und Bildquelle;
+der BDE- und Dateizugriff liegt im Datenadapter. Das Modell liefert Anzahl
+und Generationen zurueck, das Formular zeigt die Meldung an.
+Auch der separat erhaltene historische Vorfahrenspiegel `Vorf_erm1` verwendet
+ein formularfreies Modell und eine injizierte Personen- und Verbindungsquelle;
+der BDE-Zugriff liegt in `Daten\AHNVorfahrenSpiegelDaten.pas`. Die oeffentliche
+Formularmethode delegiert und steuert nur Mauszeiger und Symmetrieschaltflaeche.
+Das Modell begrenzt Rasterzugriffe und stellt die Ausgangsperson auch bei
+Fehlern wieder her; es vermeidet den frueheren Schreibzugriff vor Rasterbeginn.
+Der historische Nachfahrenspiegel `nachf_neu` ist ebenfalls in ein Modell und
+einen BDE-Adapter getrennt. Das Modell erhaelt Knoten und Generationstexte
+explizit, bewahrt die historischen Partner- und Kindreferenzen und liefert
+die Statistik zur Anzeige. Die Quelle stellt den Personencursor und die
+Dataset-Benachrichtigungen auch bei Fehlern wieder her. Eine Abschlusszeile
+bleibt frei; Generationen und Knotenzahl werden vor Ueberschreitungen begrenzt.
+`AHNGrafikSpiegelSitzung` uebergibt die Spiegelraster und Parameter explizit
+an diese Modelle; die historische Raster- und Parameterbindung liegt in
+`AHNGrafikAltzustand`. Grafikstartwerte werden im Vorbereitungsmodell
+berechnet und an dieser Kompatibilitaetsgrenze gesetzt.
+Das Oeffnen der Grafik-Datasets und die Auswahl der angezeigten Startperson
+liegen in `Daten\AHNGrafikSitzungDaten.pas`; das Formular uebergibt nur die
+angezeigte Person und greift nicht mehr selbst auf Tabellenfelder zu.
+Die JPEG-Bitmapmasse werden aus dem uebergebenen Raster im Modell berechnet.
+`AHNGrafikExportDienst` erzeugt Metadatei und JPEG mit einer injizierten
+Zeichenfunktion und verwaltet deren Zwischenobjekte. Das Formular steuert
+die Dialoge und stellt den bisherigen Canvas nach dem Zeichnen auch bei
+Fehlern wieder her.
+Auch die Grenzen der Vorschau-Scrollbalken werden im Rastermodell aus
+expliziten Massen und Grafikausdehnungen berechnet.
+Auch die Nachfahren-Ermittlung verarbeitet Personen, Partner und Kinder
+ueber eine abstrakte Quelle; BDE-Indizes, Jahresfilter und Bilddateien
+liegen im Datenadapter. Das Raster haelt eine Abschlusszeile frei und
+meldet eine Ueberschreitung statt hinter das Raster zu schreiben.
+Auch die Zuordnung von Eltern- und Partnernummern zu Rasterzeilen liegt
+dort; historische Verarbeitungsmarker verhindern erneute Zuordnungen.
+Die separate Aufloesung von Elternzeilen beruecksichtigt eindeutige Paare
+und laesst mehrdeutige Zuordnungen offen.
+Die historische horizontale und vertikale Nachfahren-Anordnung arbeiten
+ebenfalls auf uebergebenen Rastern und liefern ihre Ausdehnung explizit
+zurueck.
+Die Verwandtschaftspruefung arbeitet auf einer abstrakten Personen- und
+Verbindungsquelle; die BDE-Implementierung liegt in `Daten`, ihre
+Zusammensetzung im `AHNVerwandtschaftsPruefDienst`. Die Personenauswahl und
+Feldzugriffe fuer den Vergleich liegen im Datenadapter, die Beschriftung
+der beiden Personen im Modell; Dialoge und Ergebnisanzeige bleiben im Formular.
+Die Suche direkter Kinder liegt in `Daten\AHNVerwandtschaftsKinderDaten`;
+der Dienst ergaenzt daraus die historischen Nummernketten und stellt die
+bisherige Positionierung des Personen-Datasets sicher.
+Bei der Textaufbereitung dienen lokale Listen statt des versteckten
+Formular-Memos als Puffer; eingebettete Zeilenumbrueche werden wie zuvor
+als getrennte Zeilen behandelt.
+Die Vorfahren-Textvorbereitung fuer beide Ausrichtungen verwendet eine
+injizierte Textquelle; BDE-Zugriff und Textaufbereitung bleiben getrennt.
+Die bisherigen Grenzen von 13 beziehungsweise 19 Folgezeilen bleiben erhalten.
+Auch die Nachfahren-Textvorbereitung verwendet diese Quelle; Markierungen
+und Hinweise auf doppelte Personen bleiben beim vertikalen Layout erhalten.
+Ein historischer Vorlauf der Nachfahrenermittlung wurde entfernt: Seine
+Nummernketten und Marker wurden anschliessend vollstaendig neu initialisiert.
+Initialisierung und Abschluss der Nachfahrenraster liegen im Rastermodell;
+auch hier werden keine Daten hinter dem Raster mehr ueberschrieben.
+
+Beim Verlassen des Ehe-Tabs wird das Dataset der Frame-DataSource gespeichert;
+Post-Fehler werden nicht unterdrueckt. Bei regulaerer BDE-Bindung werden
+Speicherung und Rueckrichtung fuer Verbindungsart, Eheort und Ehequelle sowie
+vor Partnerwechsel und Tab-Exit gemeinsam in einer Transaktion geschrieben.
+Ein fehlender Rueckdatensatz wird angelegt; mehrfach vorhandene Beziehungen
+eines Paares werden wegen fehlender eindeutiger Zuordnung nicht veraendert.
+Nach einem Fehler werden die Eingabewerte fuer einen erneuten Versuch erhalten.
+Andere Datasets werden nur selbst gespeichert; es gibt keinen globalen
+AfterPost-Hook und andere Schreibwege bleiben unveraendert.
+
+Die Verbindungslisten ergaenzen gespeicherte Beziehungen um weitere Eltern
+gemeinsamer biologischer Kinder. Beide Elternrollen werden unabhaengig vom
+Geschlecht durchsucht; mehrere Kinder und bereits gespeicherte Partner erzeugen
+keine zusaetzliche Zeile. Fehlende Personen und Selbstbezuege werden ignoriert.
+Die Anzeige legt keine Ehe-Datensaetze an. Bei einer nur abgeleiteten Zeile
+bleiben die Ehefelder und Quellen gesperrt; sie ist navigierbar, aber nicht
+als gespeicherte Verbindung entfernbar.
+
+Bei einer Person ohne gespeicherte Verbindung wird beim Anzeigen kein leerer
+Ehe-Datensatz begonnen; die Ehe- und Quellenfelder bleiben gesperrt. Nach
+Auswahl einer vorhandenen Verbindung sind sie wieder bearbeitbar. Ein
+BDE-Hosttest prueft alle drei Quellen-Exits, unveraenderte Ehedaten und den
+Wechsel zurueck zu einer Person mit Verbindung.
+
+Die Quellen-Exits des Ehe-Tabs speichern auf dem Dataset der Frame-DataSource,
+nicht auf einem parallel positionierten globalen Ehe-Dataset.
+Auch die Partnerauswahl positioniert dieses Dataset und speichert dessen
+offene Bearbeitung vor dem Wechsel. Die Wochentage werden aus den gebundenen
+Datumsfeldern des Frames statt aus dem globalen Ehe-Dataset gelesen.
+
+Die fuenf Personenquellen im Details-Tab lesen und schreiben das aktuell
+gebundene Personen-Dataset. Im Personenentwurf bleiben die Werte im offenen
+Entwurf und werden beim Verwerfen nicht auf die Bezugsperson uebertragen.
+Die Quellenanzeige folgt dem Wechsel zwischen Entwurf und Personen-Dataset.
+Neue Quellentitel aus dem Personenentwurf werden erst bei dessen Bestaetigung
+zusammen mit Person und Beziehungen transaktional registriert. Verwerfen oder
+Rollback hinterlaesst weder Titel noch Eintraege in den Auswahllisten;
+mehrfach verwendete Titel werden nur einmal angelegt.
+Beim Verlassen des Bearbeiten-Tabs werden Personennummer und Quellen aus
+dessen DataSource verarbeitet; Postfehler bleiben sichtbar und ein leeres
+Dataset erzeugt keinen neuen Datensatz.
+
+Bereits gespeicherte Personen ohne Vor- und Nachnamen werden beim Verlassen
+von Details und beim Speichern ueber den Navigator nicht mehr geloescht.
+Eine noch ungespeicherte Neuanlage ohne Namen wird weiterhin verworfen.
+
+GEDCOM-`ENGA` erzeugt bei zwei aufloesbaren Partnern beidseitig die
+Verbindungsart `Verlobung`; ein `MARR` hat immer Vorrang. Das Verlobungsdatum
+bleibt im geschuetzten Kommentar erhalten, nicht in einem Heiratsdatumsfeld.
+
+Der GEDCOM-BDE-Import schreibt Personen, Verbindungen, Adoptionen, Quellen
+und Orte in einer lokalen Transaktion derselben BDE-Datenbank und Sitzung.
+Offene BDE-Bearbeitungen im Datenmodul, unterschiedliche Datenbanken und
+bereits laufende Transaktionen verhindern den Import. Bei Schreibfehlern
+werden offene Importdatensaetze verworfen und ein Rollback versucht; danach
+wird die Personenansicht vor der Wiederaktivierung aktualisiert. Der Test
+vergleicht Tabelleninhalte nach Fehlern an mehreren Post-Stellen und prueft
+einen anschliessenden Import. Ein Fehler beim Rollback wird gemeldet; bei
+Prozessabsturz, BDE-/Speicherfehlern oder externen Zugriffen besteht keine
+pauschal nachgewiesene Wiederherstellungsgarantie. Sicherungen bleiben noetig.
+Ausserhalb des Datenmoduls geoeffnete Bearbeitungen werden nicht ermittelt.
+
 Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
-das Datenmodul fuehrt nur den uebergebenen Speicherauftrag aus. Die vier
+das Datenmodul speichert ueber das tatsaechlich ans Control gebundene Feld
+und dessen Dataset. Dasselbe gilt fuer die drei Eheorts-Exits; nur passende
+Eheort-Feldnamen werden angenommen. Die vier
 historischen Verbindungswerte stehen gemeinsam im Vertrag `AHNEheDaten`,
 da sie auch persistent und beim Import verwendet werden. Die beiden
 Teilstringregeln bleiben gross-/kleinschreibungsabhaengig und werden weiterhin
@@ -56,7 +408,8 @@ Basisahnen liegen in `AHNSpitzbasisAuswahl`. Ein lesender Vertrag bewahrt
 Kurzschlussauswertung und wiederholte Feldzugriffe; die Ehe- und
 Nachfahrensuche verbleibt beim Datenzugriff.
 Die nicht mehr benoetigten direkten `Controls`- und `Grids`-Abhaengigkeiten
-des Datenmoduls sind entfernt; der Ortsscan verwendet weiterhin `TTimer`.
+des Datenmoduls sind entfernt; ebenso die direkte `Forms`-Abhaengigkeit.
+Der Ortsscan verwendet weiterhin `TTimer`.
 Feldnamen fuer dynamische Tabellen und Datensaetze sind im technischen
 Schema `AHNDatenSchema` zentralisiert. Die dynamischen Feldzugriffe bleiben
 erhalten: Arbeitskopien und zur Laufzeit erzeugte Datensaetze besitzen eigene
@@ -153,6 +506,11 @@ dem Datenmodul als Funktionen uebergeben; es benoetigt das spezialisierte
 Familienmodell nicht mehr unmittelbar.
 Die GEDCOM-Exportprojektionen stehen in `AHNGedcomExportVertrag`;
 das Datenmodul haengt nicht mehr vom Vornamen-Formatierungsmodell ab.
+Beim Gesamtexport werden gemeinsame biologische Eltern ohne gespeicherte
+Partnerschaft nur in der Export-Paartabelle zusammengefuehrt; der Export
+legt keine Ehe- oder Partnerdatensaetze mehr an. Gefilterte Eltern werden
+bei diesen abgeleiteten Familien nicht referenziert. Familienverweise werden
+unabhaengig von einer Geschlechtsangabe und ohne doppelte `FAMC` ausgegeben.
 Personen-, Ehe- und Ereignisprojektionen des Familienblatts liegen in
 `AHNFamilienblattVertrag`; das Datenmodul braucht den HTML-Schreiber nicht.
 Der Namenstag-Datenvertrag ist ebenfalls vom HTML-Schreiber getrennt.
@@ -375,11 +733,21 @@ erfolgt im Datenmodul; die historische Suche mit zehn Zeichen bleibt erhalten.
 Das Indexdatum beim Verlassen des Details-Tabs wird dort aus Geburts- oder,
 bei fehlendem Geburtsjahr, Taufdatum geschrieben.
 Die Ehewerte liest der Details-Frame; Quellen kommen aus dem Ehe-Frame.
-Das Datenmodul entfernt ungueltige Ehezeilen und schreibt beide Richtungen.
-Die historische Elternzuordnung beim Verlassen des Details-Tabs und die
-abschliessende Positionierung erfolgen ebenfalls im Datenmodul; der Frame
-bestimmt die Rolle aus der angezeigten Beschriftung.
-Namenlose Datensaetze entfernt das Datenmodul weiterhin beim Details-Exit.
+Das Datenmodul schreibt Eheverbindungen in beide Richtungen. Beim Verlassen
+des Details-Tabs verwenden Elternzuordnung, Indexdatum, Verwerfen einer
+namenlosen Neuanlage und Rueckpositionierung das gebundene Personen-Dataset.
+Der Frame bestimmt die Elternrolle aus der Beschriftung; ein fehlendes oder
+ausgefiltertes Kind sowie Speicherfehler werden gemeldet. Eine Eheanlage aus
+einer unabhängigen BDE-Personentabelle verwendet eine eigene Ehetabelle
+derselben Datenbank und Sitzung. Andere Tabellen oder Dataset-Typen werden
+hier ausdruecklich abgelehnt, statt globale Daten zu veraendern. Die
+globale Personenanzeige wird beim Verlassen eines unabhaengigen Datasets
+nicht neu aufgebaut. Das Indexdatum wird vor der Eheanlage gespeichert;
+ein Fehler dabei verhindert die Anlage. Eheorte und Indexdatum sind nicht
+Teil der Ehetransaktion und koennen bei einem spaeteren Fehler bestehen bleiben.
+Beim Betreten des Details-Tabs kommen Name und Quellen dagegen aus dem
+gebundenen Dataset beziehungsweise dem aktiven Personenentwurf; eine leere
+Datenquelle zeigt keine Werte der global positionierten Person an.
 Auch die Tabellen-Vorbereitung vor dem Einfuegen eines Elternteils liegt dort.
 Auch die Massenbearbeitung von Personen-IDs erfolgt im Datenmodul; Dialoge
 und Fortschrittsanzeige bleiben im Hauptfenster.
@@ -454,10 +822,22 @@ Geschlechtsregeln im Modell; Tabellenpositionierung und Schreibzugriffe liegen
 im Datenmodul.
 Die Auswahl einer Verbindung positioniert den Ehedatensatz und liefert dessen
 Quellen aus dem Datenmodul; der Ehe-Frame aktualisiert weiterhin die Anzeige.
-Beim Verlassen des Ehe-Tabs liest der Frame die aktuellen Eingabewerte erst,
-wenn das Datenmodul den passenden Rueckdatensatz zum Spiegeln gefunden hat.
-Das Entfernen einer Partnerverbindung fuehrt das Datenmodul in beiden
-Richtungen aus; die Bestaetigung bleibt im Hauptfenster.
+Die Personennummer stammt aus dem aktuellen Satz der gebundenen Ehequelle,
+nicht aus einer parallel positionierten Personentabelle. Eine erfolglose
+Suche stellt die bisherige Position wieder her. Beim Tab-Eintritt wird nur
+die globale, personenabhaengige Ehetabelle automatisch auf den ersten Satz
+gesetzt; unabhaengige Quellen behalten ihre bisherige Personenzuordnung.
+Beim Speichern einer gebundenen BDE-Ehetabelle schreibt das Datenmodul den
+aktuellen Satz und die gemeinsamen Felder des Ruecksatzes in einer Transaktion.
+Auch eine unabhaengige `TTable` verwendet dabei ihre eigene Datenbank und
+Session; eine andere positionierte globale Ehetabelle wird nicht verwendet.
+Ein fehlender Ruecksatz wird angelegt, mehrdeutige Paare werden abgewiesen.
+Andere Dataset-Typen werden wie bisher nur gepostet und nicht gespiegelt.
+Auch die Partneranlage aus dem Details-Tab liest die Eingabewerte einmal und
+nutzt diese Spiegeltransaktion statt zwei unabhaengiger Schreibvorgaenge.
+Das Entfernen einer Partnerverbindung loescht alle Datensaetze dieses Paars
+in beiden Richtungen transaktional, ohne die Person zu wechseln; andere Paare
+bleiben erhalten. Die Bestaetigung bleibt im Hauptfenster.
 Index, Filter, Aktualisierung und Cursorpositionierung der Auswahl- und
 Suchtabellen laufen im Datenmodul; das Formular steuert weiterhin die Ansicht.
 Die Cursor- und Nummernvorbereitung nach DOS- und OS-Import erfolgt ebenfalls
@@ -1580,8 +1960,10 @@ Original-Binary zu verlieren:
 | `qrt` | TQRDBText | `qrtZeile` |
 
 Regeln:
-- Der Semantikteil kommt aus dem DFM-`Caption` (bereinigt, ohne Sonderzeichen),
-  aus der Verwendung im Code oder - falls beides fehlt - aus der Rolle im Form.
+- Der Semantikteil beschreibt Aufgabe und Bedeutung des Controls, nicht den
+  konkreten, uebersetzbaren oder veraenderlichen Inhalt. Beispielsweise heisst
+  das Autorenlabel `lblAutor`, nicht nach der aktuell angezeigten Person.
+  Vorhandene Namen werden bei passenden Arbeiten schrittweise angepasst.
 - Nummerierte Namen ohne Caption behalten ihre Ordnungszahl nur als letztes
   Segment (`edtWert1`, `edtWert2`), nie als alleinigen Namen (`edt1`).
 - Tabellenfelder folgen `fld<Entitaet><Feld>`, z.B. `fldPersonNummer` statt

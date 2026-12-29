@@ -13,7 +13,20 @@ Strings/files/dialog text: 'Bestehende FOKO-Datei wird �berschr
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 procedure TForm1.FOKODateierstellen1Click(Sender : TObject);
+var
+  FokoForm: TForm20;
 begin
+  FokoForm := TForm20.Create(Self);
+  try
+    if FTenantSession <> nil then
+      FokoForm.SetAssociationSource(
+        CreateAHW52ConfiguredFokoAssociationSource(FTenantSession))
+    else
+      FokoForm.SetAssociationSource(nil);
+    FokoForm.ShowModal;
+  finally
+    FokoForm.Free;
+  end;
 (*
 005FB954   53                     push    ebx
 005FB955   56                     push    esi
@@ -224,7 +237,28 @@ Strings/files/dialog text: 'Nichts zum Editieren gefunden.'
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 procedure TForm1.FOKODateieditieren1Click(Sender : TObject);
+var
+  FokoForm: TForm21;
 begin
+  if (FTenantSession = nil) or
+    (FTenantSession.ActiveModule = nil) then
+  begin
+    ShowMessage('Kein lesender Mandant verfügbar.');
+    Exit;
+  end;
+  FokoForm := TForm21.Create(Self);
+  try
+    try
+      FokoForm.SetRepository(
+        CreateAHW52ConfiguredFokoEditorRepository(FTenantSession));
+      FokoForm.ShowModal;
+    except
+      on E: Exception do
+        ShowMessage('FOKO-Datei konnte nicht angezeigt werden: ' + E.Message);
+    end;
+  finally
+    FokoForm.Free;
+  end;
 (*
 005FBAE0   53                     push    ebx
 005FBAE1   8BD8                   mov     ebx, eax
@@ -316,7 +350,7 @@ Framework/API calls: ComCtrls.TPageControl.SetActivePage(TPageControl;TTabSheet)
     Forms.TScreen.SetCursor(TScreen;TCursor);; Menus.TMenuItem.SetEnabled(TMenuItem;Boolean);;
     method TMenuItem.Click(); method TOpenDialog.Execute(); TScreen instance
 Strings/files/dialog text: '_^[��]�'; 'Bestehende Daten �berschreiben ?'; 'Gedcom-Datei einlesen';
-    'Gedcom-Dateien (*.ged)|*.ged'; 'Listen aktual.'; 'ort_'; 'tit'; '�E������<�a'; '�h(������<�a';
+    'Gedcom-Dateien ( *.ged)|*.ged'; 'Listen aktual.'; 'ort_'; 'tit'; '�E������<�a'; '�h(������<�a';
     '��)����_^[��]�'
   Unknown: raw binary addresses, unlabelled object offsets, and indirect targets are unresolved.
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
@@ -551,7 +585,7 @@ begin
 005FC336   8B8014040000           mov     eax, [eax+$0414]
 005FC33C   83C060                 add     eax, +$60
 
-* Possible String Reference to: 'Gedcom-Dateien (*.ged)|*.ged'
+* Possible String Reference to: 'Gedcom-Dateien ( *.ged)|*.ged'
 |
 005FC33F   BA04C75F00             mov     edx, $005FC704
 
@@ -1253,7 +1287,7 @@ begin
 005FC6F8   5D                     pop     ebp
 005FC6F9   C3                     ret
 
-*)*)
+*)
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.

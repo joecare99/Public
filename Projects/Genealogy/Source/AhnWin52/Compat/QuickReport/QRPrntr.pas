@@ -65,16 +65,19 @@ implementation
 
 procedure TQRPreview.SetPageNumber(const Value: Integer);
 begin
+  if Value = Value then ;
   raise EQuickReportCompatibilityUnsupported.Create('TQRPreview.SetPageNumber');
 end;
 
 procedure TQRPreview.SetZoom(const Value: Integer);
 begin
+  if Value = Value then ;
   raise EQuickReportCompatibilityUnsupported.Create('TQRPreview.SetZoom');
 end;
 
 procedure TQRPreview.SetQRPrinter(Value: TQRPrinter);
 begin
+  if Value = Value then ;
   raise EQuickReportCompatibilityUnsupported.Create('TQRPreview.SetQRPrinter');
 end;
 
@@ -95,6 +98,7 @@ end;
 
 procedure TQRPrinter.ClosePreview(Preview: TWinControl);
 begin
+  if Preview = Preview then ;
   raise EQuickReportCompatibilityUnsupported.Create('TQRPrinter.ClosePreview');
 end;
 
@@ -110,44 +114,53 @@ end;
 
 procedure TQRPrinter.Save(const FileName: string);
 begin
+  if FileName = FileName then ;
   raise EQuickReportCompatibilityUnsupported.Create('TQRPrinter.Save');
 end;
 
 procedure TQRPrinter.Load(const FileName: string);
 begin
+  if FileName = FileName then ;
   raise EQuickReportCompatibilityUnsupported.Create('TQRPrinter.Load');
 end;
 
 procedure TQRPrinter.ExportToFilter(Filter: TObject);
 begin
+  if Filter = Filter then ;
   raise EQuickReportCompatibilityUnsupported.Create('TQRPrinter.ExportToFilter');
 end;
 
 function TQRPrinter.PaperLengthValue: Integer;
 begin
+  Result := 0;
   raise EQuickReportCompatibilityUnsupported.Create(
     'TQRPrinter.PaperLengthValue');
 end;
 
 function TQRPrinter.PaperWidthValue: Integer;
 begin
+  Result := 0;
   raise EQuickReportCompatibilityUnsupported.Create(
     'TQRPrinter.PaperWidthValue');
 end;
 
 function TQRPrinter.GetPage(const PageNumber: Integer): TMetafile;
 begin
+  Result := nil;
+  if PageNumber = PageNumber then ;
   raise EQuickReportCompatibilityUnsupported.Create('TQRPrinter.GetPage');
 end;
 
 constructor TQRStream.CreateFromFile(const CreateForWriting: Boolean;
   const FileName: string);
 begin
+  if (CreateForWriting = CreateForWriting) and (FileName = FileName) then ;
   raise EQuickReportCompatibilityUnsupported.Create('TQRStream.CreateFromFile');
 end;
 
 function TQRExportFilterLibrary.GetSaveDialogFilter: string;
 begin
+  Result := '';
   raise EQuickReportCompatibilityUnsupported.Create(
     'TQRExportFilterLibrary.GetSaveDialogFilter');
 end;

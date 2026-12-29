@@ -193,26 +193,95 @@ var
   EditFenster: HWND;
   AktivesFenster, Fokus: HWND;
 
-  function HinweisSichtbar(AHandle: HWND): Boolean;
+  procedure BildErfassen(AHandle: HWND; ABild: TBitmap);
   var
     DC: HDC;
     R: TRect;
-    X, Y: Integer;
   begin
-    Result := False;
+    Windows.GetClientRect(AHandle, R);
+    ABild.PixelFormat := pf24bit;
+    ABild.Width := R.Right;
+    ABild.Height := R.Bottom;
     DC := GetDC(AHandle);
-    if DC = 0 then Exit;
+    if DC = 0 then
+      raise Exception.Create('Control-Fenster kann nicht gelesen werden.');
     try
-      Windows.GetClientRect(AHandle, R);
-      for Y := 1 to R.Bottom - 2 do
-        for X := 1 to R.Right - 2 do
-          if GetPixel(DC, X, Y) = GetSysColor(COLOR_GRAYTEXT) then
+      if not BitBlt(ABild.Canvas.Handle, 0, 0, R.Right, R.Bottom,
+        DC, 0, 0, SRCCOPY) then
+        RaiseLastOSError;
+    finally
+      ReleaseDC(AHandle, DC);
+    end;
+  end;
+
+  function BilderUnterscheiden(AErstes, AZweites: TBitmap): Boolean;
+  var
+    X, Y, Unterschied: Integer;
+  begin
+    Unterschied := 0;
+    for Y := 0 to AErstes.Height - 1 do
+      for X := 0 to AErstes.Width - 1 do
+        if AErstes.Canvas.Pixels[X, Y] <> AZweites.Canvas.Pixels[X, Y] then
+        begin
+          Inc(Unterschied);
+          if Unterschied >= 4 then
           begin
             Result := True;
             Exit;
           end;
+        end;
+    Result := False;
+  end;
+
+  function HinweisSichtbar(AEdit: TTextHintDBEdit): Boolean; overload;
+  var
+    Hinweisbild, Leerbild: TBitmap;
+    TextHint: string;
+  begin
+    TextHint := AEdit.TextHint;
+    Hinweisbild := TBitmap.Create;
+    Leerbild := TBitmap.Create;
+    HideCaret(AEdit.Handle);
+    try
+      UpdateWindow(AEdit.Handle);
+      BildErfassen(AEdit.Handle, Hinweisbild);
+      AEdit.TextHint := '';
+      UpdateWindow(AEdit.Handle);
+      BildErfassen(AEdit.Handle, Leerbild);
+      Result := BilderUnterscheiden(Hinweisbild, Leerbild);
     finally
-      ReleaseDC(AHandle, DC);
+      AEdit.TextHint := TextHint;
+      UpdateWindow(AEdit.Handle);
+      ShowCaret(AEdit.Handle);
+      Hinweisbild.Free;
+      Leerbild.Free;
+    end;
+  end;
+
+  function HinweisSichtbar(ACombo: TTextHintDBComboBox): Boolean; overload;
+  var
+    Hinweisbild, Leerbild: TBitmap;
+    TextHint: string;
+    EditHandle: HWND;
+  begin
+    TextHint := ACombo.TextHint;
+    EditHandle := GetWindow(ACombo.Handle, GW_CHILD);
+    Hinweisbild := TBitmap.Create;
+    Leerbild := TBitmap.Create;
+    HideCaret(EditHandle);
+    try
+      UpdateWindow(EditHandle);
+      BildErfassen(EditHandle, Hinweisbild);
+      ACombo.TextHint := '';
+      UpdateWindow(EditHandle);
+      BildErfassen(EditHandle, Leerbild);
+      Result := BilderUnterscheiden(Hinweisbild, Leerbild);
+    finally
+      ACombo.TextHint := TextHint;
+      UpdateWindow(EditHandle);
+      ShowCaret(EditHandle);
+      Hinweisbild.Free;
+      Leerbild.Free;
     end;
   end;
 
@@ -242,14 +311,14 @@ begin
     FFrame.dbeAnschrift1.SetFocus;
     InvalidateRect(FFrame.dbeAnschrift1.Handle, nil, True);
     UpdateWindow(FFrame.dbeAnschrift1.Handle);
-    Check(HinweisSichtbar(FFrame.dbeAnschrift1.Handle), 'Leeres DBEdit zeigt Hinweis');
+    Check(HinweisSichtbar(FFrame.dbeAnschrift1), 'Leeres DBEdit zeigt Hinweis');
     Check(Daten.FieldByName('Adr1').IsNull);
     Check(Daten.State = dsBrowse, 'Zeichnen und Fokus bearbeiten keinen Datensatz');
 
     SendMessage(FFrame.dbeAnschrift1.Handle, WM_CHAR, Ord('A'), 0);
     UpdateWindow(FFrame.dbeAnschrift1.Handle);
     CheckEquals('A', FFrame.dbeAnschrift1.Text);
-    Check(not HinweisSichtbar(FFrame.dbeAnschrift1.Handle), 'Text ersetzt den Hinweis');
+    Check(not HinweisSichtbar(FFrame.dbeAnschrift1), 'Text ersetzt den Hinweis');
     FFrame.cmbAdressort.SetFocus;
     CheckEquals('A', Daten.FieldByName('Adr1').AsString);
 
@@ -257,12 +326,12 @@ begin
     Check(EditFenster <> 0, 'ComboBox besitzt ein Eingabefenster');
     InvalidateRect(EditFenster, nil, True);
     UpdateWindow(EditFenster);
-    Check(HinweisSichtbar(EditFenster), 'Leere DBComboBox zeigt Hinweis');
+    Check(HinweisSichtbar(FFrame.cmbAdressort), 'Leere DBComboBox zeigt Hinweis');
     Check(Daten.FieldByName('Ort').IsNull);
     SendMessage(EditFenster, WM_CHAR, Ord('B'), 0);
     UpdateWindow(EditFenster);
     CheckEquals('B', FFrame.cmbAdressort.Text);
-    Check(not HinweisSichtbar(EditFenster), 'Ortseingabe ersetzt den Hinweis');
+    Check(not HinweisSichtbar(FFrame.cmbAdressort), 'Ortseingabe ersetzt den Hinweis');
     FFrame.dbeAnschrift1.SetFocus;
     CheckEquals('B', Daten.FieldByName('Ort').AsString);
     Daten.Cancel;
@@ -271,7 +340,7 @@ begin
     EditFenster := GetWindow(FFrame.cmbAdressort.Handle, GW_CHILD);
     InvalidateRect(EditFenster, nil, True);
     UpdateWindow(EditFenster);
-    Check(HinweisSichtbar(EditFenster), 'Abbrechen zeigt den Hinweis erneut');
+    Check(HinweisSichtbar(FFrame.cmbAdressort), 'Abbrechen zeigt den Hinweis erneut');
     Check(Daten.FieldByName('Adr1').IsNull);
     Check(Daten.FieldByName('Ort').IsNull);
     Check(Daten.State = dsBrowse);

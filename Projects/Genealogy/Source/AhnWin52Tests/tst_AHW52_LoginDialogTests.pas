@@ -19,7 +19,7 @@ implementation
 
 uses
   Forms, ExtCtrls, StdCtrls,
-  DBLogDlg in '..\Source\AhnWin52\Sys\DBLogDlg.pas';
+  AHW52DBLogDlg in '..\Source\AhnWin52\Sys\AHW52DBLogDlg.pas';
 
 procedure TTestAHW52LoginDialog.TestFormShowPreservesLabelWhenItFits;
 var

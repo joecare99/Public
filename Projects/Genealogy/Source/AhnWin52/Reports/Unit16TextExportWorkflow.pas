@@ -54,6 +54,8 @@ procedure ValidateUnit16ExportTextState(const Context: TUnit16TextExportContext)
 
 implementation
 
+uses AHNImportExportUIStrings;
+
 const
   Unit16Separator =
     '----------------------------------------------------------------------------';
@@ -203,7 +205,7 @@ begin
     end
     else
     begin
-      Writer.WriteLine('Vorfahren von ');
+      Writer.WriteLine(IEVorfahrenVon + ' ');
       if isHtml then
         Writer.WriteLine(Unit16HtmlBreak);
       Writer.WriteLine(Unit16Separator);
@@ -233,7 +235,7 @@ begin
     end
     else
     begin
-      Writer.WriteLine('OFB');
+      Writer.WriteLine(IEOFBUeberschriftTitel);
       Writer.WriteLine(Context.HeaderText02535438);
       WriteSeparator(Writer, HtmlSuffix);
     end;
