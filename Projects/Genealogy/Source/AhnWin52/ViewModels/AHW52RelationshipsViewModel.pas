@@ -32,7 +32,7 @@ uses
 
 type
   TAHW52RelationshipsViewModel = class(TInterfacedObject,
-    IAHW52RelationshipsViewModel)
+    IAHW52RelationshipsViewModel, IAHW52RelationshipsCacheControl)
   private
     FRepository: IAHW52RelationshipsRepository;
     FStatus: TAHW52RelationshipsStatus;
@@ -45,6 +45,7 @@ type
     function SelectRelationship(ARowIndex: Integer): Boolean;
     procedure ReadPlaces(AValues: TStrings);
     procedure ReadSources(AValues: TStrings);
+    procedure InvalidateDerivedCaches;
   end;
 
 function NormalizeRelationshipKind(const AValue: string;
@@ -117,6 +118,14 @@ begin
   AValues.Clear;
   if Supports(FRepository, IAHW52RelationshipSuggestions, Suggestions) then
     Suggestions.ReadSources(AValues);
+end;
+
+procedure TAHW52RelationshipsViewModel.InvalidateDerivedCaches;
+var
+  Control: IAHW52RelationshipsCacheControl;
+begin
+  if Supports(FRepository, IAHW52RelationshipsCacheControl, Control) then
+    Control.InvalidateDerivedCaches;
 end;
 
 function CreateAHW52RelationshipsViewModel(

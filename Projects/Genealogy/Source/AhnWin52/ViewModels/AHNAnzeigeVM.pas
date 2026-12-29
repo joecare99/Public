@@ -11,9 +11,22 @@ unit AHNAnzeigeVM;
 interface
 
 uses
-  SysUtils, AHNDatenmodul;
+  SysUtils, AHNDatenmodul, AHNWinModel;
 
 type
+  TBeziehungsListeViewModel = class
+  private
+    FPersonen: TBeziehungsPersonenModel;
+    FDarstellen: TBeziehungsPersonDarstellen;
+    FAnzahl: Integer;
+  public
+    constructor Create(ADarstellen: TBeziehungsPersonDarstellen);
+    destructor Destroy; override;
+    procedure EmpfangePerson(ANummer: Integer;
+      const AName, AVornamen: string);
+    property Anzahl: Integer read FAnzahl;
+  end;
+
   TAnzeigeVerbindungszeile = record
     Nummer: LongInt;
     Spalte: array[0..5] of string;
@@ -45,6 +58,28 @@ implementation
 
 uses
   GenealogyRomanNumber;
+
+constructor TBeziehungsListeViewModel.Create(
+  ADarstellen: TBeziehungsPersonDarstellen);
+begin
+  inherited Create;
+  FPersonen := TBeziehungsPersonenModel.Create;
+  FDarstellen := ADarstellen;
+  FAnzahl := 0;
+end;
+
+destructor TBeziehungsListeViewModel.Destroy;
+begin
+  FPersonen.Free;
+  inherited Destroy;
+end;
+
+procedure TBeziehungsListeViewModel.EmpfangePerson(ANummer: Integer;
+  const AName, AVornamen: string);
+begin
+  if FPersonen.MerkePerson(ANummer) then
+    FAnzahl := FDarstellen(ANummer, AName, AVornamen);
+end;
 
 class function TAnzeigeViewModel.VerbindungenText(ANAnzahl: Integer): string;
 begin

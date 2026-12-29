@@ -1036,10 +1036,15 @@ begin
     FCommentEdit.Visible := False;
   end;
   if cmbWert10 <> nil then cmbWert10.Visible := False;
-  FDetailsLink.DataSource := ASource;
-  SetReadOnlyVisualsVisible(ASource <> nil);
-  ConfigureReadOnlyDetailFields(ASource);
-  LadePersonenlisten;
+  FDetailsLink.OnChange := nil;
+  try
+    FDetailsLink.DataSource := ASource;
+    SetReadOnlyVisualsVisible(ASource <> nil);
+    ConfigureReadOnlyDetailFields(ASource);
+    LadePersonenlisten;
+  finally
+    FDetailsLink.OnChange := @UpdateReadOnlyDetails;
+  end;
   UpdateReadOnlyDetails(Self);
 end;
 
@@ -1051,7 +1056,11 @@ var
 begin
   if (AModule = nil) or (FDetailsLink = nil) or (FDetailsLink.DataSource = nil) then
     raise EInvalidOperation.Create('Lesende Personenauswahl ist nicht verfügbar.');
-  if FParentModule <> nil then FParentModule.RemoveFreeNotification(Self);
+  if FParentModule <> nil then
+  begin
+    AModule.InvalidateConfiguredParentCache;
+    FParentModule.RemoveFreeNotification(Self);
+  end;
   FParentModule := AModule;
   FParentModule.FreeNotification(Self);
   if FParentStatus <> nil then

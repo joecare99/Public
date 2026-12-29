@@ -223,11 +223,16 @@ begin
   if FEditableLink <> nil then FEditableLink.DataSource := nil;
   dscKommentar.DataSet := nil;
   UpdateEditableText(Self);
-  FTextLink.DataSource := nil;
-  if FTextModule <> nil then FTextModule.RemoveFreeNotification(Self);
-  FTextModule := AModule;
-  if FTextModule <> nil then FTextModule.FreeNotification(Self);
-  FTextLink.DataSource := ASource;
+  FTextLink.OnChange := nil;
+  try
+    FTextLink.DataSource := nil;
+    if FTextModule <> nil then FTextModule.RemoveFreeNotification(Self);
+    FTextModule := AModule;
+    if FTextModule <> nil then FTextModule.FreeNotification(Self);
+    FTextLink.DataSource := ASource;
+  finally
+    FTextLink.OnChange := @UpdateReadOnlyText;
+  end;
   UpdateReadOnlyText(Self);
 end;
 

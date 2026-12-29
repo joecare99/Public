@@ -37,6 +37,7 @@ type
     procedure PostCombo(ACombo: TComboBox; const AFieldName: string;
       ARefreshSources: Boolean);
     procedure LoadChoices(APlaces: Boolean);
+    procedure InvalidateDerivedCaches;
     procedure UpdateWeekday(ALabel: TLabel; const ADay, AMonth, AYear: string);
     procedure DateExit(ALabel: TLabel; ADay: TDBComboBox;
       AMonth, AYear: TDBEdit);
@@ -188,32 +189,37 @@ begin
     FLink.ReadOnly := True;
     FLink.OnChange := @UpdatePartnerships;
   end;
-  FLink.DataSource := nil;
-  if FDiscardButton <> nil then FDiscardButton.Visible := False;
-  cmbWert20.Items.Clear;
-  cmbWert21.Items.Clear;
-  cmbWert22.Items.Clear;
-  cmbWert23.Items.Clear;
-  cmbWert24.Items.Clear;
-  cmbWert25.Items.Clear;
-  SetPartnershipDataSource(nil);
-  if FPartnershipDataSource <> nil then
-    FPartnershipDataSource.RemoveFreeNotification(Self);
-  FViewModel := nil;
-  FPartnershipDataSource := APartnershipDataSource;
-  FViewModel := AViewModel;
-  SetPartnershipDataSource(APartnershipDataSource);
-  if FPartnershipDataSource <> nil then
-    FPartnershipDataSource.FreeNotification(Self);
-  FLink.DataSource := ASource;
-  lblWert67.Visible := True;
-  lblWert67.AutoSize := False;
-  lblWert67.Left := 59;
-  lblWert67.Top := 17;
-  lblWert67.Width := 600;
-  lblWert67.Height := 33;
-  lblWert67.Transparent := True;
-  lblWert67.Caption := 'Verbindung(en) von :';
+  FLink.OnChange := nil;
+  try
+    FLink.DataSource := nil;
+    if FDiscardButton <> nil then FDiscardButton.Visible := False;
+    cmbWert20.Items.Clear;
+    cmbWert21.Items.Clear;
+    cmbWert22.Items.Clear;
+    cmbWert23.Items.Clear;
+    cmbWert24.Items.Clear;
+    cmbWert25.Items.Clear;
+    SetPartnershipDataSource(nil);
+    if FPartnershipDataSource <> nil then
+      FPartnershipDataSource.RemoveFreeNotification(Self);
+    FViewModel := nil;
+    FPartnershipDataSource := APartnershipDataSource;
+    FViewModel := AViewModel;
+    SetPartnershipDataSource(APartnershipDataSource);
+    if FPartnershipDataSource <> nil then
+      FPartnershipDataSource.FreeNotification(Self);
+    FLink.DataSource := ASource;
+    lblWert67.Visible := True;
+    lblWert67.AutoSize := False;
+    lblWert67.Left := 59;
+    lblWert67.Top := 17;
+    lblWert67.Width := 600;
+    lblWert67.Height := 33;
+    lblWert67.Transparent := True;
+    lblWert67.Caption := 'Verbindung(en) von :';
+  finally
+    FLink.OnChange := @UpdatePartnerships;
+  end;
   UpdatePartnerships(Self);
   if FViewModel <> nil then LoadChoices(False);
 end;
@@ -442,8 +448,17 @@ begin
   UpdatePartnerships(Self);
 end;
 
+procedure TEheFrame.InvalidateDerivedCaches;
+var
+  Control: IAHW52RelationshipsCacheControl;
+begin
+  if Supports(FViewModel, IAHW52RelationshipsCacheControl, Control) then
+    Control.InvalidateDerivedCaches;
+end;
+
 procedure TEheFrame.TabSheet4Enter(Sender: TObject);
 begin
+  InvalidateDerivedCaches;
   if FLink <> nil then UpdatePartnerships(Self);
 end;
 

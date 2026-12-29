@@ -40,6 +40,13 @@ type
     procedure ReadSources(AValues: TStrings);
   end;
 
+  { Optionaler Steuerkanal fuer explizite Aktualisierungen (z.B. Tabwechsel),
+    die alle zwischengespeicherten Ableitungen verwerfen muessen. }
+  IAHW52RelationshipsCacheControl = interface
+    ['{B0F7C6A2-3E4B-4D6C-9A75-6A1E2D8C4F10}']
+    procedure InvalidateDerivedCaches;
+  end;
+
 implementation
 
 end.

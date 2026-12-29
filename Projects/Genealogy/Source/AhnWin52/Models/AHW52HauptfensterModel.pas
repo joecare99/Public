@@ -6,8 +6,9 @@ unit AHW52HauptfensterModel;
 interface
 
 uses
-  SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
-  AHNPlausibilitaetsVertrag, AHNWinModel, AHW52PictureGalleryContracts;
+  Classes, SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
+  AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
+  AHNWinModel, PrivacyModeState, AHW52PictureGalleryContracts;
 
 type
   TAHW52GrafikArt = (gaVorfahrenHorizontal, gaVorfahrenVertikal,
@@ -49,6 +50,36 @@ type
     function PruefePlausibilitaet(
       AFortschritt: TPlausibilitaetsFortschritt;
       AZeile: TPlausibilitaetszeileEmpfaenger): Integer;
+    function PersonenlistenAnzahl: Integer;
+    function BereitePersonenlistenScanVor: Integer;
+    procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
+    procedure ScannePersonenliste(APersonenlistenArt: TPersonenlistenArt;
+      AOptionen: TPersonenlistenOptionen;
+      const AFortschritt: IPersonenlistenFortschritt;
+      AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+      AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+      const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+      out ARasterZeilen: TPersonenlistenRaster);
+    function BerichtZeilenAnzahl: Integer;
+    procedure LeseBerichtZeilen(AValues: TStrings);
+    function OrtslistenPersonenAnzahl: Integer;
+    function SammleOrtsliste(const ANameOderOrt: string;
+      AAllePersonen, AOrtsliste: Boolean): TStringList;
+    procedure SchreibeOrtsliste(AOrte: TStrings);
+    function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
+      const AWert: string): Boolean;
+    procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
+      const AWert: string);
+    procedure FilterAus;
+    procedure SetzeDatenschutz(AJahr: Integer);
+    procedure DatenschutzAus;
+    function AktivePersonenfilterArt: TPersonenFilterArt;
+    function AktivePersonenfilterWert: string;
+    function BereiteNichtverknuepfteBeziehungenVor: Integer;
+    procedure PositionierePersonenFuerBeziehungssuche;
+    procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
+      APerson: TBeziehungsPersonEmpfaenger);
+    procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
     function PruefeBilder: TAHW52BilderPruefung;
     function FuegeBildHinzu(
       const AQuelle: string): TAHW52PictureWriteResult;
@@ -198,6 +229,179 @@ begin
       'Es ist kein Mandant geöffnet.');
   Result := FData.PruefeKonfiguriertePlausibilitaet(AFortschritt, AZeile,
     StandardPlausibilitaetsRegeln);
+end;
+
+function TAHW52HauptfensterModel.PersonenlistenAnzahl: Integer;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.PersonenlistenAnzahl;
+end;
+
+function TAHW52HauptfensterModel.BereitePersonenlistenScanVor: Integer;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.BereitePersonenlistenScanVor;
+end;
+
+procedure TAHW52HauptfensterModel.SchliessePersonenlistenScan(
+  APersonenNummer: Integer);
+begin
+  if FData = nil then Exit;
+  FData.SchliessePersonenlistenScan(APersonenNummer);
+end;
+
+procedure TAHW52HauptfensterModel.ScannePersonenliste(
+  APersonenlistenArt: TPersonenlistenArt; AOptionen: TPersonenlistenOptionen;
+  const AFortschritt: IPersonenlistenFortschritt;
+  AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+  AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+  const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+  out ARasterZeilen: TPersonenlistenRaster);
+begin
+  ARasterZeilen := nil;
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.ScannePersonenliste(APersonenlistenArt, AOptionen, AFortschritt,
+    AOptionenFormatieren, AEinzelpersonFormatieren, ADuplikate,
+    ARasterZeilen);
+end;
+
+function TAHW52HauptfensterModel.BerichtZeilenAnzahl: Integer;
+begin
+  if FData = nil then Exit(0);
+  Result := FData.BerichtZeilenAnzahl;
+end;
+
+procedure TAHW52HauptfensterModel.LeseBerichtZeilen(AValues: TStrings);
+begin
+  if AValues = nil then raise EArgumentNilException.Create('AValues');
+  if FData = nil then
+  begin
+    AValues.Clear;
+    Exit;
+  end;
+  FData.LeseBerichtZeilen(AValues);
+end;
+
+function TAHW52HauptfensterModel.OrtslistenPersonenAnzahl: Integer;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.OrtslistenPersonenAnzahl;
+end;
+
+function TAHW52HauptfensterModel.SammleOrtsliste(
+  const ANameOderOrt: string; AAllePersonen,
+  AOrtsliste: Boolean): TStringList;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.SammleOrtsliste(ANameOderOrt, AAllePersonen, AOrtsliste);
+end;
+
+procedure TAHW52HauptfensterModel.SchreibeOrtsliste(AOrte: TStrings);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.SchreibeOrtsliste(AOrte);
+end;
+
+function TAHW52HauptfensterModel.SuchePersonFuerFilter(
+  AArt: TPersonenFilterArt; const AWert: string): Boolean;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.SuchePersonFuerFilter(AArt, AWert);
+end;
+
+procedure TAHW52HauptfensterModel.SetzePersonenfilter(
+  AArt: TPersonenFilterArt; const AWert: string);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.SetzePersonenfilter(AArt, AWert);
+  if AArt <> pfaDatenschutz then
+    PrivacyModeState.SetPrivacyBirthYearLimit(0);
+end;
+
+procedure TAHW52HauptfensterModel.FilterAus;
+begin
+  if FData <> nil then FData.FilterAus;
+  PrivacyModeState.SetPrivacyBirthYearLimit(0);
+end;
+
+procedure TAHW52HauptfensterModel.SetzeDatenschutz(AJahr: Integer);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if AJahr <= 0 then
+  begin
+    DatenschutzAus;
+    Exit;
+  end;
+  FData.SetzeDatenschutzfilter(AJahr);
+  PrivacyModeState.SetPrivacyBirthYearLimit(AJahr);
+end;
+
+procedure TAHW52HauptfensterModel.DatenschutzAus;
+begin
+  if FData <> nil then FData.FilterAus;
+  PrivacyModeState.SetPrivacyBirthYearLimit(0);
+end;
+
+function TAHW52HauptfensterModel.AktivePersonenfilterArt:
+  TPersonenFilterArt;
+begin
+  if FData = nil then Exit(pfaKein);
+  Result := FData.AktivePersonenfilterArt;
+end;
+
+function TAHW52HauptfensterModel.AktivePersonenfilterWert: string;
+begin
+  if FData = nil then Exit('');
+  Result := FData.AktivePersonenfilterWert;
+end;
+
+function TAHW52HauptfensterModel.BereiteNichtverknuepfteBeziehungenVor:
+  Integer;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.BereiteNichtverknuepfteBeziehungenVor;
+end;
+
+procedure TAHW52HauptfensterModel.PositionierePersonenFuerBeziehungssuche;
+begin
+  if FData = nil then Exit;
+  FData.PositionierePersonenFuerBeziehungssuche;
+end;
+
+procedure TAHW52HauptfensterModel.SucheNichtverknuepfteBeziehungen(
+  var ANummer: Integer; APerson: TBeziehungsPersonEmpfaenger);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.SucheNichtverknuepfteBeziehungen(ANummer, APerson);
+end;
+
+procedure TAHW52HauptfensterModel.StellePersonNachBeziehungssucheWieder(
+  ANummer: Integer);
+begin
+  if FData = nil then Exit;
+  FData.StellePersonNachBeziehungssucheWieder(ANummer);
 end;
 
 function TAHW52HauptfensterModel.PruefeBilder: TAHW52BilderPruefung;

@@ -7,7 +7,8 @@ uses
   Controls, Forms, Dialogs, DB, BufDataset, sqldb, IBConnection, cmp_SQLTable,
   DBParadoxConnection, FokoDbfReportDataSet, AHW52ChangeEvents,
   AHW52DerivedListContracts, AHW52GraphicSnapshot, AHW52PictureGalleryContracts,
-  AHNPersonenDaten, AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag;
+  AHNPersonenDaten, AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag,
+  AHNPersonenlisteVertrag;
 
 type
   EFokoDbfDataSetError = FokoDbfReportDataSet.EFokoDbfDataSetError;
@@ -83,6 +84,17 @@ type
     IDNR: string;
   end;
   TConfiguredPersonListRows = array of TConfiguredPersonListRow;
+  TPersonenlistenPersonRow = record
+    Nummer, Vater, Mutter: Integer;
+    Name, Vornamen, Geschlecht, Beruf: string;
+    Gebtag, Gebmonat, Gebjahr, Gebort: string;
+    Tauftag, Taufmonat, Taufjahr, Taufort: string;
+    Sttag, Stmonat, Stjahr, Stort: string;
+    Begtag, Begmonat, Begjahr, Begort: string;
+    Lebensort: string;
+    IDNR, Kistat, Indj, Indm, Indt: string;
+  end;
+  TPersonenlistenPersonRows = array of TPersonenlistenPersonRow;
 
   { Legacy class name: TDataModule2 }
 
@@ -786,6 +798,9 @@ type
     FConfiguredSelectionQuery: TSQLQuery;
     FConfiguredSelectionSource: TDataSource;
     FConfiguredSelectionSearchActive: Boolean;
+    FConfiguredFilteredDataset: TBufDataset;
+    FConfiguredPersonFilterArt: TPersonenFilterArt;
+    FConfiguredPersonFilterWert: string;
     FConfiguredListDataset: TBufDataset;
     FConfiguredListSource: TDataSource;
     FConfiguredListSortField: string;
@@ -796,9 +811,26 @@ type
     FDataAccessGenerationExhausted: Boolean;
     FPreviewPersonQuery, FPreviewMarriageQuery,
       FPreviewSourceQuery: TSQLQuery;
+    FBerichtsZeilen: TStringList;
+    FPersonenlistenAktuell: TPersonenlistenPersonRow;
     FSurnameChanges: TAHW52ChangeEvents;
     FProfessionChanges, FHouseNameChanges: TAHW52ChangeEvents;
     FDerivedListsValid: Boolean;
+    FChildrenCacheValid: Boolean;
+    FChildrenCachePerson: LongInt;
+    FChildrenCacheFather, FChildrenCacheMother: TConfiguredChildFieldStatus;
+    FChildrenCacheChildren: TConfiguredChildren;
+    FChildrenCacheAmbiguous: Boolean;
+    FChildrenCacheStatus: TConfiguredChildrenStatus;
+    FPartnershipCacheValid: Boolean;
+    FPartnershipCachePerson: LongInt;
+    FPartnershipCacheRows: TConfiguredPartnerships;
+    FPartnershipCacheStatus: TConfiguredPartnershipStatus;
+    FParentCacheValid: Boolean;
+    FParentCachePerson: LongInt;
+    FParentCacheFather, FParentCacheMother: TConfiguredParentInfo;
+    FDerivedCacheStampValid: Boolean;
+    FDerivedCacheAWDStamp, FDerivedCacheMRGStamp: Int64;
     FDerivedConnection: TSQLConnection;
     FDerivedTransaction: TSQLTransaction;
     FDerivedPersonTable: string;
@@ -816,6 +848,16 @@ type
     procedure AppendMarriageRecord(Query: TSQLQuery; const TableName: string;
       const PersonNumber, PartnerNumber: Integer;
       const Details: TMarriageDetails);
+    function LeseEinzelpersonenWert(AWert: TEinzelpersonenWert): string;
+    function ActiveConfiguredBrowseDataSet: TDataSet;
+    function ResolveConfiguredSelectionDataSet(ASource: TDataSource;
+      out ADataSet: TDataSet): Boolean;
+    procedure RebuildConfiguredFilteredDataset;
+    procedure ApplyConfiguredPersonFilter(APreserveNumber: LongInt);
+    function SucheInAktiverPersonenliste(const AFieldName, AWert: string): Boolean;
+    function ConfiguredFilterFieldName(AArt: TPersonenFilterArt): string;
+    function ConfiguredPersonRowMatches(ADataSet: TDataSet): Boolean;
+    function ConfiguredDerivedCachesCurrent: Boolean;
   protected
     procedure NotifySurnamesChanged;
   public
@@ -860,6 +902,10 @@ type
     procedure SortConfiguredPersonList(ASource: TDataSource;
       const AFieldName: string; ADescending: Boolean);
     procedure ReloadConfiguredPersonList;
+    procedure InvalidateConfiguredDerivedCaches;
+    procedure InvalidateConfiguredChildrenCache;
+    procedure InvalidateConfiguredPartnershipCache;
+    procedure InvalidateConfiguredParentCache;
     procedure ValidateConfiguredPersonBrowseQuery(AQuery: TDataSet);
     function ResolveConfiguredPersonBrowseQuery(ASource: TDataSource;
       out AQuery: TDataSet): Boolean;
@@ -906,6 +952,38 @@ type
       AFortschritt: TPlausibilitaetsFortschritt;
       AZeile: TPlausibilitaetszeileEmpfaenger;
       const ARegeln: TPlausibilitaetsRegeln): Integer;
+    function PersonenlistenAnzahl: Integer;
+    function BereitePersonenlistenScanVor: Integer;
+    procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
+    procedure ScannePersonenliste(APersonenlistenArt: TPersonenlistenArt;
+      AOptionen: TPersonenlistenOptionen;
+      const AFortschritt: IPersonenlistenFortschritt;
+      AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+      AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+      const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+      out ARasterZeilen: TPersonenlistenRaster);
+    function BerichtZeilenAnzahl: Integer;
+    procedure LeseBerichtZeilen(AValues: TStrings);
+    function OrtslistenPersonenAnzahl: Integer;
+    function SammleOrtsliste(const ANameOderOrt: string;
+      AAllePersonen, AOrtsliste: Boolean): TStringList;
+    procedure SchreibeOrtsliste(AOrte: TStrings);
+    function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
+      const AWert: string): Boolean;
+    procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
+      const AWert: string);
+    procedure FilterAus;
+    procedure SetzeDatenschutzfilter(AJahr: Integer);
+    function AktivePersonenfilterArt: TPersonenFilterArt;
+    function AktivePersonenfilterWert: string;
+    function SucheHausnamen(const AName: string): Boolean;
+    procedure PositionierePerson(ANummer: Integer);
+    procedure SetzeHausnamenfilter(const AName: string);
+    function BereiteNichtverknuepfteBeziehungenVor: Integer;
+    procedure PositionierePersonenFuerBeziehungssuche;
+    procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
+      APerson: TBeziehungsPersonEmpfaenger);
+    procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
     procedure ReloadConfiguredPersonSelection(ASource: TDataSource);
     property PersonenEntwurfVaterNachnameUebernehmen: Boolean
       read FPersonenEntwurfVaterNachnameUebernehmen
@@ -974,11 +1052,12 @@ implementation
 uses LazUTF8, Generics.Collections, AHW52SurnameRenameSQL, AHW52NameDays,
   AHW52PictureGalleryRepository, AHW52MarriageWriter, AHW52SourceRegistryWriter,
   AHW52PersonDraft, AHW52PersonDraftWriter, AHW52FamilyRelationWriter,
-  AHNDatenmodulUIStrings,
+  AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   DBParadoxComparator,
   DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
   DBParadoxDBWinUS0Experimental
-  {$IFDEF MSWINDOWS}, Windows{$ELSE}, BaseUnix{$ENDIF}, AHW52BufDataset;
+  {$IFDEF MSWINDOWS}, Windows{$ELSE}, BaseUnix{$ENDIF}, AHW52BufDataset,
+  AHW52Profil;
 function PathSupportsWrite(const APath: string;
   ADirectory: Boolean = False): Boolean; forward;
 
@@ -1116,6 +1195,29 @@ type
   end;
   TPlausibilitaetsEheRows = array of TPlausibilitaetsEheRow;
 
+  TPersonenlistenDuplikatDaten = class(TInterfacedObject,
+    IPersonenlistenDuplikatDaten)
+  private
+    FDaten: TDataModule2;
+    FPerson: TPersonenlistenPersonRow;
+    FOptionen: TPersonenlistenOptionen;
+    FFormatieren: TPersonenlistenOptionenFormatieren;
+    FAktiveZeile: string;
+    FZeileAktiv: Boolean;
+  public
+    constructor Create(ADaten: TDataModule2;
+      const APerson: TPersonenlistenPersonRow;
+      AOptionen: TPersonenlistenOptionen;
+      AFormatieren: TPersonenlistenOptionenFormatieren);
+    function Name: string;
+    function Vornamen: string;
+    function Nummer: Integer;
+    function OptionenText: string;
+    procedure BeginneZeile;
+    procedure SetzeZeilentext(const AText: string);
+    procedure SpeichereZeile;
+  end;
+
 {$IFDEF FPC}
 {$R *.lfm}
 {$ELSE}
@@ -1175,6 +1277,38 @@ type
       AFortschritt: TPlausibilitaetsFortschritt;
       AZeile: TPlausibilitaetszeileEmpfaenger;
       const ARegeln: TPlausibilitaetsRegeln): Integer;
+    function PersonenlistenAnzahl: Integer;
+    function BereitePersonenlistenScanVor: Integer;
+    procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
+    procedure ScannePersonenliste(APersonenlistenArt: TPersonenlistenArt;
+      AOptionen: TPersonenlistenOptionen;
+      const AFortschritt: IPersonenlistenFortschritt;
+      AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+      AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+      const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+      out ARasterZeilen: TPersonenlistenRaster);
+    function BerichtZeilenAnzahl: Integer;
+    procedure LeseBerichtZeilen(AValues: TStrings);
+    function OrtslistenPersonenAnzahl: Integer;
+    function SammleOrtsliste(const ANameOderOrt: string;
+      AAllePersonen, AOrtsliste: Boolean): TStringList;
+    procedure SchreibeOrtsliste(AOrte: TStrings);
+    function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
+      const AWert: string): Boolean;
+    procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
+      const AWert: string);
+    procedure FilterAus;
+    procedure SetzeDatenschutzfilter(AJahr: Integer);
+    function AktivePersonenfilterArt: TPersonenFilterArt;
+    function AktivePersonenfilterWert: string;
+    function SucheHausnamen(const AName: string): Boolean;
+    procedure PositionierePerson(ANummer: Integer);
+    procedure SetzeHausnamenfilter(const AName: string);
+    function BereiteNichtverknuepfteBeziehungenVor: Integer;
+    procedure PositionierePersonenFuerBeziehungssuche;
+    procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
+      APerson: TBeziehungsPersonEmpfaenger);
+    procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
     procedure RenameVorname(const OldValue, NewValue: string);
     procedure MergeVorname(const OldValue, NewValue: string);
     procedure RenameNachname(const OldValue, NewValue: string);
@@ -1734,7 +1868,7 @@ begin
   try
     DataModule.RefreshConfiguredPersonSelection(Selection, CurrentNumber);
   except
-    { Die �"nderung ist bereits gespeichert. }
+    { Die Änderung ist bereits gespeichert. }
   end;
 end;
 
@@ -1775,6 +1909,314 @@ begin
       'Der Mandant ist nicht mehr verfügbar.');
   Result := DataModule.PruefeConfiguredPlausibilitaet(AFortschritt, AZeile,
     ARegeln);
+end;
+
+function TGenealogyDataModuleAdapter.PersonenlistenAnzahl: Integer;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.PersonenlistenAnzahl;
+end;
+
+function TGenealogyDataModuleAdapter.BereitePersonenlistenScanVor: Integer;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.BereitePersonenlistenScanVor;
+end;
+
+procedure TGenealogyDataModuleAdapter.SchliessePersonenlistenScan(
+  APersonenNummer: Integer);
+var
+  DataModule: TDataModule2;
+begin
+  DataModule := RequireDataModule;
+  if not DataModule.DataAccessGenerationAvailable then Exit;
+  DataModule.SchliessePersonenlistenScan(APersonenNummer);
+end;
+
+procedure TGenealogyDataModuleAdapter.ScannePersonenliste(
+  APersonenlistenArt: TPersonenlistenArt; AOptionen: TPersonenlistenOptionen;
+  const AFortschritt: IPersonenlistenFortschritt;
+  AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+  AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+  const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+  out ARasterZeilen: TPersonenlistenRaster);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  ARasterZeilen := nil;
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.ScannePersonenliste(APersonenlistenArt, AOptionen, AFortschritt,
+    AOptionenFormatieren, AEinzelpersonFormatieren, ADuplikate,
+    ARasterZeilen);
+end;
+
+function TGenealogyDataModuleAdapter.BerichtZeilenAnzahl: Integer;
+var
+  DataModule: TDataModule2;
+begin
+  DataModule := RequireDataModule;
+  if not DataModule.DataAccessGenerationAvailable then Exit(0);
+  Result := DataModule.BerichtZeilenAnzahl;
+end;
+
+procedure TGenealogyDataModuleAdapter.LeseBerichtZeilen(AValues: TStrings);
+var
+  DataModule: TDataModule2;
+begin
+  if AValues = nil then raise EArgumentNilException.Create('AValues');
+  DataModule := RequireDataModule;
+  if not DataModule.DataAccessGenerationAvailable then
+  begin
+    AValues.Clear;
+    Exit;
+  end;
+  DataModule.LeseBerichtZeilen(AValues);
+end;
+
+function TGenealogyDataModuleAdapter.OrtslistenPersonenAnzahl: Integer;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.OrtslistenPersonenAnzahl;
+end;
+
+function TGenealogyDataModuleAdapter.SammleOrtsliste(
+  const ANameOderOrt: string; AAllePersonen,
+  AOrtsliste: Boolean): TStringList;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.SammleOrtsliste(ANameOderOrt, AAllePersonen, AOrtsliste);
+end;
+
+procedure TGenealogyDataModuleAdapter.SchreibeOrtsliste(AOrte: TStrings);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.SchreibeOrtsliste(AOrte);
+end;
+
+function TGenealogyDataModuleAdapter.SuchePersonFuerFilter(
+  AArt: TPersonenFilterArt; const AWert: string): Boolean;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.SuchePersonFuerFilter(AArt, AWert);
+end;
+
+procedure TGenealogyDataModuleAdapter.SetzePersonenfilter(
+  AArt: TPersonenFilterArt; const AWert: string);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.SetzePersonenfilter(AArt, AWert);
+end;
+
+procedure TGenealogyDataModuleAdapter.FilterAus;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.FilterAus;
+end;
+
+procedure TGenealogyDataModuleAdapter.SetzeDatenschutzfilter(AJahr: Integer);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.SetzeDatenschutzfilter(AJahr);
+end;
+
+function TGenealogyDataModuleAdapter.AktivePersonenfilterArt:
+  TPersonenFilterArt;
+var
+  DataModule: TDataModule2;
+begin
+  DataModule := RequireDataModule;
+  if not DataModule.DataAccessGenerationAvailable then Exit(pfaKein);
+  Result := DataModule.AktivePersonenfilterArt;
+end;
+
+function TGenealogyDataModuleAdapter.AktivePersonenfilterWert: string;
+var
+  DataModule: TDataModule2;
+begin
+  DataModule := RequireDataModule;
+  if not DataModule.DataAccessGenerationAvailable then Exit('');
+  Result := DataModule.AktivePersonenfilterWert;
+end;
+
+function TGenealogyDataModuleAdapter.SucheHausnamen(
+  const AName: string): Boolean;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.SucheHausnamen(AName);
+end;
+
+procedure TGenealogyDataModuleAdapter.PositionierePerson(ANummer: Integer);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.PositionierePerson(ANummer);
+end;
+
+procedure TGenealogyDataModuleAdapter.SetzeHausnamenfilter(
+  const AName: string);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.SetzeHausnamenfilter(AName);
+end;
+
+function TGenealogyDataModuleAdapter.BereiteNichtverknuepfteBeziehungenVor:
+  Integer;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.BereiteNichtverknuepfteBeziehungenVor;
+end;
+
+procedure TGenealogyDataModuleAdapter.PositionierePersonenFuerBeziehungssuche;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.PositionierePersonenFuerBeziehungssuche;
+end;
+
+procedure TGenealogyDataModuleAdapter.SucheNichtverknuepfteBeziehungen(
+  var ANummer: Integer; APerson: TBeziehungsPersonEmpfaenger);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.SucheNichtverknuepfteBeziehungen(ANummer, APerson);
+end;
+
+procedure TGenealogyDataModuleAdapter.StellePersonNachBeziehungssucheWieder(
+  ANummer: Integer);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.StellePersonNachBeziehungssucheWieder(ANummer);
 end;
 
 function TGenealogyDataModuleAdapter.ReadPersonPictures(
@@ -2385,18 +2827,36 @@ var
   Query: TSQLQuery;
   Connection: TSQLConnection;
   Transaction: TSQLTransaction;
-  Names, Professions, HouseNames, Raw: TStringList;
+  Names, Professions, HouseNames: TStringList;
+  NameField, ProfessionField, HouseNameField: TField;
   StartedTransaction: Boolean;
 
-  procedure Collect(const FieldName: string; Values: TStringList);
-  var I: Integer; Value: string;
+  procedure CollectValue(Field: TField; Values: TStringList;
+    const ADescription: string);
+  var
+    Value: string;
+    I: SizeInt;
   begin
-    CopyTextFieldValues(Query, Raw, FieldName, 'Personenfeld ' + FieldName);
-    for I := 0 to Raw.Count - 1 do
-    begin
-      Value := Trim(Raw[I]);
-      if Value <> '' then Values.Add(Value);
-    end;
+    if (Field = nil) or not (Field.DataType in
+      [ftString, ftFixedChar, ftWideString, ftFixedWideChar]) then
+      raise EDatabaseError.CreateFmt('Das %s fehlt oder ist kein Textfeld.',
+        [ADescription]);
+    if Field.IsNull then Value := ''
+    else if Field.DataType in [ftWideString, ftFixedWideChar] then
+      Value := TrimRight(UTF8Encode(Field.AsWideString))
+    else Value := TrimRight(Field.AsString);
+    if (Field.DataType in [ftString, ftFixedChar]) and
+       (Field is TStringField) and
+       (TStringField(Field).CodePage <> CP_UTF8) then
+      for I := 1 to Length(Value) do
+        if Ord(Value[I]) > 127 then
+          raise EDatabaseError.Create(
+            'Die Kodierung von ' + ADescription + ' ist nicht verfügbar.');
+    if (Value <> '') and
+       (FindInvalidUTF8Codepoint(PChar(Value), Length(Value)) <> -1) then
+      raise EDatabaseError.Create('Das ' + ADescription + ' enthält ungültiges UTF-8.');
+    Value := Trim(Value);
+    if Value <> '' then Values.Add(Value);
   end;
 
   procedure Populate(DataSet: TBufDataset; const FieldName: string;
@@ -2413,7 +2873,9 @@ var
       DataSet.Append;
       DataSet.FieldByName(FieldName).AsString := Values[I];
       DataSet.Post;
+      if (I and 255) = 255 then DataSet.MergeChangeLog;
     end;
+    DataSet.MergeChangeLog;
     DataSet.First;
   end;
 
@@ -2442,7 +2904,6 @@ begin
   Names := NewValues;
   Professions := NewValues;
   HouseNames := NewValues;
-  Raw := TStringList.Create;
   Query := TSQLQuery.Create(nil);
   try
     StartedTransaction := not Transaction.Active;
@@ -2452,9 +2913,16 @@ begin
     Query.SQL.Text := 'SELECT Name, Beruf, Hausname FROM ' + Table17.TableName;
     try
       Query.Open;
-      Collect('Name', Names);
-      Collect('Beruf', Professions);
-      Collect('Hausname', HouseNames);
+      NameField := Query.FindField('Name');
+      ProfessionField := Query.FindField('Beruf');
+      HouseNameField := Query.FindField('Hausname');
+      while not Query.EOF do
+      begin
+        CollectValue(NameField, Names, 'Personenfeld Name');
+        CollectValue(ProfessionField, Professions, 'Personenfeld Beruf');
+        CollectValue(HouseNameField, HouseNames, 'Personenfeld Hausname');
+        Query.Next;
+      end;
     finally
       Query.Close;
       if StartedTransaction and Transaction.Active then Transaction.Rollback;
@@ -2468,7 +2936,6 @@ begin
     FDerivedListsValid := True;
   finally
     Query.Free;
-    Raw.Free;
     HouseNames.Free;
     Professions.Free;
     Names.Free;
@@ -2798,20 +3265,24 @@ class function TDataModule2.PrepareConfiguredTenantWithTableCheck(
   AOwner: TComponent; const ADataDirectory: string): TDataModule2;
 var
   Query: TSQLQuery;
+  T: QWord;
 begin
+  T := GetTickCount64;
   Result := PrepareConfiguredTenant(AOwner, ADataDirectory);
+  AHW52ProfilMark('  TableCheck: PrepareConfiguredTenant', T);
   try
     Query := TSQLQuery.Create(nil);
     try
       Query.SQLConnection := Result.FParadoxConnection;
       Query.SQLTransaction := Result.FParadoxTransaction;
       Query.ReadOnly := True;
-      Query.SQL.Text := 'SELECT * FROM ' + Result.Table17.TableName;
-      Query.Open;
-      Query.Close;
+      { Die Personentabelle (Table17) wird gleich in
+        OpenConfiguredPersonSelection geoeffnet. Ein zusaetzliches
+        SELECT * hier wuerde die gesamte AWD.DB ein weiteres Mal lesen. }
       Query.SQL.Text := 'SELECT * FROM ' + Result.Table18.TableName;
       Query.Open;
       Query.Close;
+      AHW52ProfilMark('  TableCheck: Table18 Open/Close', T);
     finally
       Query.Free;
     end;
@@ -2819,6 +3290,7 @@ begin
       Result.FParadoxTransaction.Rollback;
     if Result.FParadoxConnection.Connected then
       Result.FParadoxConnection.Connected := False;
+    AHW52ProfilMark('  TableCheck: Rollback/Disconnect', T);
   except
     Result.Free;
     raise;
@@ -2827,10 +3299,16 @@ end;
 
 class function TDataModule2.PrepareConfiguredTenantWithSelection(
   AOwner: TComponent; const ADataDirectory: string): TDataModule2;
+var
+  T: QWord;
 begin
+  T := GetTickCount64;
+  AHW52ProfilLog('PrepareWithSelection start');
   Result := PrepareConfiguredTenantWithTableCheck(AOwner, ADataDirectory);
+  AHW52ProfilMark('PrepareWithSelection: WithTableCheck', T);
   try
     Result.OpenConfiguredPersonSelection;
+    AHW52ProfilMark('PrepareWithSelection: OpenConfiguredPersonSelection', T);
   except
     Result.Free;
     raise;
@@ -3012,11 +3490,85 @@ begin
   end;
 end;
 
+function ConfiguredFileWriteStamp(const AFileName: string): Int64;
+{$IFDEF MSWINDOWS}
+var
+  FindData: TWin32FindDataW;
+  Handle: THandle;
+  WideName: UnicodeString;
+begin
+  Result := -1;
+  if AFileName = '' then Exit;
+  WideName := UTF8Decode(AFileName);
+  Handle := FindFirstFileW(PWideChar(WideName), @FindData);
+  if Handle = INVALID_HANDLE_VALUE then Exit;
+  Windows.FindClose(Handle);
+  Result := (Int64(FindData.ftLastWriteTime.dwHighDateTime) shl 32) or
+    Int64(FindData.ftLastWriteTime.dwLowDateTime);
+end;
+{$ELSE}
+begin
+  Result := FileAge(AFileName);
+end;
+{$ENDIF}
+
+procedure TDataModule2.InvalidateConfiguredChildrenCache;
+begin
+  FChildrenCacheValid := False;
+end;
+
+procedure TDataModule2.InvalidateConfiguredPartnershipCache;
+begin
+  FPartnershipCacheValid := False;
+end;
+
+procedure TDataModule2.InvalidateConfiguredParentCache;
+begin
+  FParentCacheValid := False;
+end;
+
+procedure TDataModule2.InvalidateConfiguredDerivedCaches;
+begin
+  FChildrenCacheValid := False;
+  FPartnershipCacheValid := False;
+  FParentCacheValid := False;
+end;
+
+function TDataModule2.ConfiguredDerivedCachesCurrent: Boolean;
+var
+  DirectoryName: string;
+  AWDStamp, MRGStamp: Int64;
+begin
+  Result := False;
+  if (FParadoxConnection = nil) or (Table17 = nil) then
+    Exit;
+  DirectoryName := IncludeTrailingPathDelimiter(FParadoxConnection.DatabaseName);
+  AWDStamp := ConfiguredFileWriteStamp(ExpandFileName(
+    DirectoryName + Table17.TableName));
+  MRGStamp := -1;
+  if Table5 <> nil then
+    MRGStamp := ConfiguredFileWriteStamp(ExpandFileName(
+      DirectoryName + Table5.TableName));
+  if (not FDerivedCacheStampValid) or
+     (AWDStamp <> FDerivedCacheAWDStamp) or
+     (MRGStamp <> FDerivedCacheMRGStamp) then
+  begin
+    InvalidateConfiguredDerivedCaches;
+    FDerivedCacheAWDStamp := AWDStamp;
+    FDerivedCacheMRGStamp := MRGStamp;
+    FDerivedCacheStampValid := True;
+    Exit;
+  end;
+  Result := True;
+end;
+
 procedure TDataModule2.ValidateConfiguredPersonBrowseQuery(AQuery: TDataSet);
 var
   Field: TField;
+  Fields: array[0..6] of TField;
   FieldName, Value: string;
-  Index: Integer;
+  Index, FieldIndex, QueryRow: Integer;
+  NeedsRowScan: Boolean;
 const
   DisplayTextFields: array[0..6] of string =
     ('Name', 'Vornamen', 'Gebjahr', 'Gebort', 'Taufjahr', 'Taufort', 'Stjahr');
@@ -3029,12 +3581,34 @@ begin
     raise EDatabaseError.Create('Ungueltiger Typ des Feldes Nummer.');
   AQuery.FieldByName('Name');
   AQuery.FieldByName('Vornamen');
+  for FieldIndex := 0 to High(Fields) do
+    Fields[FieldIndex] := AQuery.FindField(DisplayTextFields[FieldIndex]);
+  NeedsRowScan := False;
+  for FieldIndex := 0 to High(Fields) do
+  begin
+    Field := Fields[FieldIndex];
+    if (Field is TStringField) and
+       (TStringField(Field).CodePage <> CP_UTF8) then
+    begin
+      NeedsRowScan := True;
+      Break;
+    end;
+  end;
+  if not NeedsRowScan then
+  begin
+    AHW52ProfilLog('    Validate: keine Zeilenpruefung noetig');
+    Exit;
+  end;
   AQuery.First;
+  QueryRow := 0;
   while not AQuery.EOF do
   begin
-    for FieldName in DisplayTextFields do
+    Inc(QueryRow);
+    if (QueryRow and 2047) = 0 then
+      AHW52Pump;
+    for FieldIndex := 0 to High(Fields) do
     begin
-      Field := AQuery.FindField(FieldName);
+      Field := Fields[FieldIndex];
       if (Field is TStringField) and not Field.IsNull and
          (TStringField(Field).CodePage <> CP_UTF8) then
       begin
@@ -3043,24 +3617,27 @@ begin
           if Ord(Value[Index]) > 127 then
             raise EDatabaseError.CreateFmt(
               'Nicht-ASCII-Daten im Feld %s werden nicht unterstuetzt.',
-              [FieldName]);
+              [DisplayTextFields[FieldIndex]]);
       end;
     end;
     AQuery.Next;
   end;
   AQuery.First;
+  AHW52ProfilLog('    Validate: fertig');
 end;
 
 function TDataModule2.OpenConfiguredPersonSelection: TDataSource;
 var
   Query: TSQLQuery;
   Source: TDataSource;
+  T: QWord;
 begin
   if not Assigned(FParadoxConnection) or
      not FParadoxConnection.ReadOnlyAccess then
     raise EFOpenError.Create('Lesender Mandantenzugriff ist nicht verfuegbar.');
   if Assigned(FConfiguredSelectionSource) then
     Exit(FConfiguredSelectionSource);
+  T := GetTickCount64;
   Query := TSQLQuery.Create(Self);
   Source := nil;
   try
@@ -3069,7 +3646,9 @@ begin
     Query.ReadOnly := True;
     Query.SQL.Text := 'SELECT * FROM ' + Table17.TableName;
     Query.Open;
+    AHW52ProfilMark('    OpenSelection: Query.Open', T);
     ValidateConfiguredPersonBrowseQuery(Query);
+    AHW52ProfilMark('    OpenSelection: Validate', T);
     Source := TDataSource.Create(Self);
     Source.AutoEdit := False;
     Source.DataSet := Query;
@@ -3083,20 +3662,204 @@ begin
   end;
 end;
 
+function TDataModule2.ActiveConfiguredBrowseDataSet: TDataSet;
+begin
+  Result := nil;
+  if FConfiguredSelectionSource <> nil then
+    Result := FConfiguredSelectionSource.DataSet;
+end;
+
+function TDataModule2.ResolveConfiguredSelectionDataSet(ASource: TDataSource;
+  out ADataSet: TDataSet): Boolean;
+begin
+  Result := False;
+  ADataSet := nil;
+  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
+     (FConfiguredSelectionQuery = nil) or ASource.AutoEdit then Exit;
+  if not Assigned(FParadoxConnection) or not FParadoxConnection.Connected or
+     not FParadoxConnection.ReadOnlyAccess or
+     not Assigned(FParadoxTransaction) or
+     (FParadoxTransaction.Database <> FParadoxConnection) or
+     not FParadoxTransaction.Active or
+     not FConfiguredSelectionQuery.Active or
+     not FConfiguredSelectionQuery.ReadOnly or
+     FConfiguredSelectionQuery.CanModify or
+     (FConfiguredSelectionQuery.SQLConnection <> FParadoxConnection) or
+     (FConfiguredSelectionQuery.SQLTransaction <> FParadoxTransaction) then
+    Exit;
+  if ASource.DataSet = FConfiguredSelectionQuery then
+  begin
+    ADataSet := FConfiguredSelectionQuery;
+    Exit(True);
+  end;
+  if (FConfiguredFilteredDataset <> nil) and
+     (ASource.DataSet = FConfiguredFilteredDataset) and
+     FConfiguredFilteredDataset.Active and FConfiguredFilteredDataset.ReadOnly and
+     not FConfiguredFilteredDataset.CanModify then
+  begin
+    ADataSet := FConfiguredFilteredDataset;
+    Exit(True);
+  end;
+end;
+
 function TDataModule2.IsConfiguredPersonSelection(
   ASource: TDataSource): Boolean;
+var
+  DataSet: TDataSet;
 begin
-  Result := (ASource <> nil) and (ASource = FConfiguredSelectionSource) and
-    (FConfiguredSelectionQuery <> nil) and
-    (ASource.DataSet = FConfiguredSelectionQuery) and
-    FConfiguredSelectionQuery.Active and FConfiguredSelectionQuery.ReadOnly and
-    (FConfiguredSelectionQuery.SQLConnection = FParadoxConnection) and
-    (FConfiguredSelectionQuery.SQLTransaction = FParadoxTransaction) and
-    Assigned(FParadoxConnection) and FParadoxConnection.Connected and
-    FParadoxConnection.ReadOnlyAccess and Assigned(FParadoxTransaction) and
-    (FParadoxTransaction.Database = FParadoxConnection) and
-    FParadoxTransaction.Active and not ASource.AutoEdit and
-    not FConfiguredSelectionQuery.CanModify;
+  Result := ResolveConfiguredSelectionDataSet(ASource, DataSet);
+end;
+
+function TDataModule2.ConfiguredFilterFieldName(
+  AArt: TPersonenFilterArt): string;
+begin
+  case AArt of
+    pfaID: Result := 'IDNR';
+    pfaName: Result := 'Name';
+    pfaHausname: Result := 'Hausname';
+  else
+    Result := '';
+  end;
+end;
+
+function DatenschutzJahrPasst(const AJahr: string; AGrenze: Integer): Boolean;
+var
+  Text: string;
+  Wert: Integer;
+begin
+  Text := Trim(AJahr);
+  if Text = '' then Exit(True);
+  if TryStrToInt(Text, Wert) then Exit(Wert <= AGrenze);
+  Result := Text <= IntToStr(AGrenze);
+end;
+
+function TDataModule2.ConfiguredPersonRowMatches(ADataSet: TDataSet): Boolean;
+var
+  Field: TField;
+  Grenze: Integer;
+begin
+  if FConfiguredPersonFilterArt = pfaKein then Exit(True);
+  if FConfiguredPersonFilterArt = pfaDatenschutz then
+  begin
+    Grenze := StrToIntDef(Trim(FConfiguredPersonFilterWert), 0);
+    Field := ADataSet.FindField('Gebjahr');
+    if (Field = nil) or Field.IsNull or
+       not DatenschutzJahrPasst(Field.AsString, Grenze) then Exit(False);
+    Field := ADataSet.FindField('Taufjahr');
+    if (Field = nil) or Field.IsNull or
+       not DatenschutzJahrPasst(Field.AsString, Grenze) then Exit(False);
+    Exit(True);
+  end;
+  Field := ADataSet.FindField(
+    ConfiguredFilterFieldName(FConfiguredPersonFilterArt));
+  Result := (Field <> nil) and not Field.IsNull and
+    (Trim(Field.AsString) = Trim(FConfiguredPersonFilterWert));
+end;
+
+function TDataModule2.SucheInAktiverPersonenliste(const AFieldName,
+  AWert: string): Boolean;
+var
+  DataSet: TDataSet;
+  Field: TField;
+begin
+  Result := False;
+  DataSet := ActiveConfiguredBrowseDataSet;
+  if (DataSet = nil) or not DataSet.Active or DataSet.IsEmpty then Exit;
+  Field := DataSet.FindField(AFieldName);
+  if Field = nil then Exit;
+  DataSet.First;
+  while not DataSet.EOF do
+  begin
+    if not Field.IsNull and
+       (Trim(Field.AsString) = Trim(AWert)) then
+    begin
+      Result := True;
+      Exit;
+    end;
+    DataSet.Next;
+  end;
+end;
+
+procedure TDataModule2.RebuildConfiguredFilteredDataset;
+var
+  DataSet: TBufDataset;
+  Query: TSQLQuery;
+  I: Integer;
+  SrcField, DstField: TField;
+begin
+  if FConfiguredSelectionSource = nil then Exit;
+  if (FConfiguredSelectionSource.DataSet = FConfiguredFilteredDataset) then
+    FConfiguredSelectionSource.DataSet := FConfiguredSelectionQuery;
+  FreeAndNil(FConfiguredFilteredDataset);
+  if FConfiguredPersonFilterArt = pfaKein then Exit;
+  Query := FConfiguredSelectionQuery;
+  if (Query = nil) or not Query.Active then Exit;
+  DataSet := TAHW52BufDataset.Create(Self);
+  try
+    for I := 0 to Query.FieldCount - 1 do
+    begin
+      SrcField := Query.Fields[I];
+      if SameText(SrcField.FieldName, 'Bild') then Continue;
+      DataSet.FieldDefs.Add(SrcField.FieldName, SrcField.DataType, SrcField.Size);
+    end;
+    DataSet.CreateDataset;
+    DataSet.Open;
+    DataSet.ReadOnly := False;
+    try
+      Query.DisableControls;
+      try
+        Query.First;
+        while not Query.EOF do
+        begin
+          if ConfiguredPersonRowMatches(Query) then
+          begin
+            DataSet.Append;
+            for I := 0 to Query.FieldCount - 1 do
+            begin
+              SrcField := Query.Fields[I];
+              if SameText(SrcField.FieldName, 'Bild') then Continue;
+              DstField := DataSet.FindField(SrcField.FieldName);
+              if (DstField = nil) or SrcField.IsNull then Continue;
+              if DstField.DataType in [ftString, ftFixedChar, ftWideString,
+                ftFixedWideChar, ftMemo, ftWideMemo] then
+                DstField.AsString := SrcField.AsString
+              else if DstField.DataType in [ftSmallint, ftInteger, ftWord,
+                ftAutoInc, ftLargeint] then
+                DstField.AsLargeInt := SrcField.AsLargeInt
+              else
+                DstField.Value := SrcField.Value;
+            end;
+            DataSet.Post;
+          end;
+          Query.Next;
+        end;
+      finally
+        Query.EnableControls;
+      end;
+    finally
+      DataSet.ReadOnly := True;
+    end;
+    FConfiguredFilteredDataset := DataSet;
+    FConfiguredSelectionSource.DataSet := DataSet;
+    if not DataSet.IsEmpty then DataSet.First;
+  except
+    DataSet.Free;
+    raise;
+  end;
+end;
+
+procedure TDataModule2.ApplyConfiguredPersonFilter(APreserveNumber: LongInt);
+var
+  DataSet: TDataSet;
+begin
+  RebuildConfiguredFilteredDataset;
+  if FConfiguredSelectionSource = nil then Exit;
+  if (APreserveNumber > 0) and
+     (SelectConfiguredPersonNumber(FConfiguredSelectionSource,
+       APreserveNumber) = cpnFound) then Exit;
+  DataSet := ActiveConfiguredBrowseDataSet;
+  if (DataSet <> nil) and DataSet.Active and not DataSet.IsEmpty then
+    DataSet.First;
 end;
 
 function ConfiguredListTextCompare(const ALeft, ARight: string): Integer;
@@ -3202,6 +3965,8 @@ begin
 end;
 
 function TDataModule2.OpenConfiguredPersonList: TDataSource;
+var
+  T: QWord;
 begin
   if not Assigned(FParadoxConnection) or
      not FParadoxConnection.ReadOnlyAccess then
@@ -3210,6 +3975,7 @@ begin
     Exit(FConfiguredListSource);
   if (Table17 = nil) or (Table17.TableName = '') then
     raise EFOpenError.Create('Die Personentabelle ist nicht verfuegbar.');
+  T := GetTickCount64;
   FConfiguredListSortField := 'Name';
   FConfiguredListSortDescending := False;
   FConfiguredListDataset := TAHW52BufDataset.Create(Self);
@@ -3232,10 +3998,12 @@ begin
     end;
     FConfiguredListDataset.CreateDataset;
     FConfiguredListDataset.Open;
+    AHW52ProfilMark('    OpenPersonList: CreateDataset', T);
     FConfiguredListSource := TDataSource.Create(Self);
     FConfiguredListSource.AutoEdit := False;
     FConfiguredListSource.DataSet := FConfiguredListDataset;
     ReloadConfiguredPersonList;
+    AHW52ProfilMark('    OpenPersonList: ReloadConfiguredPersonList', T);
     Result := FConfiguredListSource;
   except
     FreeAndNil(FConfiguredListSource);
@@ -3260,74 +4028,157 @@ end;
 procedure TDataModule2.ReloadConfiguredPersonList;
 var
   Query: TSQLQuery;
+  OwnQuery: Boolean;
   Rows: TConfiguredPersonListRows;
   Row: TConfiguredPersonListRow;
   Count, I: Integer;
-  SelectedNumber: LongInt;
+  T: QWord;
+  SelectedNumber, RestoreNumber: LongInt;
   SelectedName, SelectedGiven, SelectedBirthYear: string;
   Found: Boolean;
   DataSet: TBufDataset;
-  NumberField: TField;
+  SrcNummer, SrcName, SrcVornamen, SrcGebjahr, SrcGebmonat, SrcGebtag,
+  SrcGebort, SrcTaufjahr, SrcTaufmonat, SrcTauftag, SrcTaufort, SrcStjahr,
+  SrcIDNR: TField;
+  DstNummer, DstName, DstVornamen, DstGebjahr, DstGebmonat, DstGebtag,
+  DstGebort, DstTaufjahr, DstTaufmonat, DstTauftag, DstTaufort, DstStjahr,
+  DstIDNR: TField;
+
+  function Txt(AField: TField): string;
+  begin
+    if (AField = nil) or AField.IsNull then
+      Result := ''
+    else
+      Result := AField.AsString;
+  end;
+
 begin
+  T := GetTickCount64;
+  AHW52ProfilLog('      ReloadList start');
   DataSet := FConfiguredListDataset;
   if DataSet = nil then Exit;
+  InvalidateConfiguredDerivedCaches;
+  DstNummer := DataSet.FindField('Nummer');
+  DstName := DataSet.FindField('Name');
+  DstVornamen := DataSet.FindField('Vornamen');
+  DstGebjahr := DataSet.FindField('Gebjahr');
+  DstGebmonat := DataSet.FindField('Gebmonat');
+  DstGebtag := DataSet.FindField('Gebtag');
+  DstGebort := DataSet.FindField('Gebort');
+  DstTaufjahr := DataSet.FindField('Taufjahr');
+  DstTaufmonat := DataSet.FindField('Taufmonat');
+  DstTauftag := DataSet.FindField('Tauftag');
+  DstTaufort := DataSet.FindField('Taufort');
+  DstStjahr := DataSet.FindField('Stjahr');
+  DstIDNR := DataSet.FindField('IDNR');
+
   SelectedNumber := 0;
   SelectedName := '';
   SelectedGiven := '';
   SelectedBirthYear := '';
   if DataSet.Active and not DataSet.IsEmpty then
   begin
-    NumberField := DataSet.FindField('Nummer');
-    if (NumberField <> nil) and not NumberField.IsNull then
-      SelectedNumber := NumberField.AsInteger;
-    SelectedName := ConfiguredListFieldText(DataSet, 'Name');
-    SelectedGiven := ConfiguredListFieldText(DataSet, 'Vornamen');
-    SelectedBirthYear := ConfiguredListFieldText(DataSet, 'Gebjahr');
+    if (DstNummer <> nil) and not DstNummer.IsNull then
+      SelectedNumber := DstNummer.AsInteger;
+    SelectedName := Txt(DstName);
+    SelectedGiven := Txt(DstVornamen);
+    SelectedBirthYear := Txt(DstGebjahr);
   end;
   Rows := nil;
   Count := 0;
-  Query := TSQLQuery.Create(Self);
-  try
+  Query := FConfiguredSelectionQuery;
+  OwnQuery := (Query = nil) or not Query.Active or
+    (Query.SQLConnection <> FParadoxConnection) or
+    (Query.SQLTransaction <> FParadoxTransaction);
+  if OwnQuery then
+  begin
+    Query := TSQLQuery.Create(Self);
     Query.SQLConnection := FParadoxConnection;
     Query.SQLTransaction := FParadoxTransaction;
     Query.ReadOnly := True;
     Query.SQL.Text := 'SELECT * FROM ' + Table17.TableName;
-    Query.Open;
-    ValidateConfiguredPersonBrowseQuery(Query);
+  end;
+  try
+    if OwnQuery then
+    begin
+      Query.Open;
+      AHW52ProfilMark('      ReloadList: Query.Open', T);
+      ValidateConfiguredPersonBrowseQuery(Query);
+      AHW52ProfilMark('      ReloadList: Validate', T);
+    end;
+    SrcNummer := Query.FindField('Nummer');
+    SrcName := Query.FindField('Name');
+    SrcVornamen := Query.FindField('Vornamen');
+    SrcGebjahr := Query.FindField('Gebjahr');
+    SrcGebmonat := Query.FindField('Gebmonat');
+    SrcGebtag := Query.FindField('Gebtag');
+    SrcGebort := Query.FindField('Gebort');
+    SrcTaufjahr := Query.FindField('Taufjahr');
+    SrcTaufmonat := Query.FindField('Taufmonat');
+    SrcTauftag := Query.FindField('Tauftag');
+    SrcTaufort := Query.FindField('Taufort');
+    SrcStjahr := Query.FindField('Stjahr');
+    SrcIDNR := Query.FindField('IDNR');
+
+    RestoreNumber := 0;
+    if (not OwnQuery) and (SrcNummer <> nil) and not SrcNummer.IsNull then
+      RestoreNumber := SrcNummer.AsInteger;
+
     Query.First;
     while not Query.EOF do
     begin
-      Row := Default(TConfiguredPersonListRow);
-      NumberField := Query.FieldByName('Nummer');
-      if not NumberField.IsNull then
-        Row.Nummer := NumberField.AsInteger;
-      Row.Name := ConfiguredListFieldText(Query, 'Name');
-      Row.Vornamen := ConfiguredListFieldText(Query, 'Vornamen');
-      Row.Gebjahr := ConfiguredListFieldText(Query, 'Gebjahr');
-      Row.Gebmonat := ConfiguredListFieldText(Query, 'Gebmonat');
-      Row.Gebtag := ConfiguredListFieldText(Query, 'Gebtag');
-      Row.Gebort := ConfiguredListFieldText(Query, 'Gebort');
-      Row.Taufjahr := ConfiguredListFieldText(Query, 'Taufjahr');
-      Row.Taufmonat := ConfiguredListFieldText(Query, 'Taufmonat');
-      Row.Tauftag := ConfiguredListFieldText(Query, 'Tauftag');
-      Row.Taufort := ConfiguredListFieldText(Query, 'Taufort');
-      Row.Stjahr := ConfiguredListFieldText(Query, 'Stjahr');
-      Row.IDNR := ConfiguredListFieldText(Query, 'IDNR');
-      if Count = Length(Rows) then
+      if ConfiguredPersonRowMatches(Query) then
       begin
-        if Count = 0 then SetLength(Rows, 16)
-        else SetLength(Rows, Count * 2);
+        Row := Default(TConfiguredPersonListRow);
+        if (SrcNummer <> nil) and not SrcNummer.IsNull then
+          Row.Nummer := SrcNummer.AsInteger;
+        Row.Name := Txt(SrcName);
+        Row.Vornamen := Txt(SrcVornamen);
+        Row.Gebjahr := Txt(SrcGebjahr);
+        Row.Gebmonat := Txt(SrcGebmonat);
+        Row.Gebtag := Txt(SrcGebtag);
+        Row.Gebort := Txt(SrcGebort);
+        Row.Taufjahr := Txt(SrcTaufjahr);
+        Row.Taufmonat := Txt(SrcTaufmonat);
+        Row.Tauftag := Txt(SrcTauftag);
+        Row.Taufort := Txt(SrcTaufort);
+        Row.Stjahr := Txt(SrcStjahr);
+        Row.IDNR := Txt(SrcIDNR);
+        if Count = Length(Rows) then
+        begin
+          if Count = 0 then SetLength(Rows, 16)
+          else SetLength(Rows, Count * 2);
+        end;
+        Rows[Count] := Row;
+        Inc(Count);
       end;
-      Rows[Count] := Row;
-      Inc(Count);
       Query.Next;
     end;
+    if not OwnQuery then
+    begin
+      if RestoreNumber > 0 then
+      begin
+        Query.First;
+        while not Query.EOF do
+        begin
+          if (SrcNummer <> nil) and not SrcNummer.IsNull and
+             (SrcNummer.AsInteger = RestoreNumber) then
+            Break;
+          Query.Next;
+        end;
+      end
+      else
+        Query.First;
+    end;
   finally
-    Query.Free;
+    if OwnQuery then
+      Query.Free;
   end;
+  AHW52ProfilMark(Format('      ReloadList: Zeilen lesen (%d)', [Count]), T);
   SetLength(Rows, Count);
   SortConfiguredListRows(Rows, FConfiguredListSortField,
     FConfiguredListSortDescending);
+  AHW52ProfilMark('      ReloadList: Sortieren', T);
   DataSet.DisableControls;
   try
     try
@@ -3337,24 +4188,30 @@ begin
       for I := 0 to High(Rows) do
       begin
         DataSet.Append;
-        DataSet.FieldByName('Nummer').AsInteger := Rows[I].Nummer;
-        DataSet.FieldByName('Name').AsString := Rows[I].Name;
-        DataSet.FieldByName('Vornamen').AsString := Rows[I].Vornamen;
-        DataSet.FieldByName('Gebjahr').AsString := Rows[I].Gebjahr;
-        DataSet.FieldByName('Gebmonat').AsString := Rows[I].Gebmonat;
-        DataSet.FieldByName('Gebtag').AsString := Rows[I].Gebtag;
-        DataSet.FieldByName('Gebort').AsString := Rows[I].Gebort;
-        DataSet.FieldByName('Taufjahr').AsString := Rows[I].Taufjahr;
-        DataSet.FieldByName('Taufmonat').AsString := Rows[I].Taufmonat;
-        DataSet.FieldByName('Tauftag').AsString := Rows[I].Tauftag;
-        DataSet.FieldByName('Taufort').AsString := Rows[I].Taufort;
-        DataSet.FieldByName('Stjahr').AsString := Rows[I].Stjahr;
-        DataSet.FieldByName('IDNR').AsString := Rows[I].IDNR;
+        if DstNummer <> nil then DstNummer.AsInteger := Rows[I].Nummer;
+        if DstName <> nil then DstName.AsString := Rows[I].Name;
+        if DstVornamen <> nil then DstVornamen.AsString := Rows[I].Vornamen;
+        if DstGebjahr <> nil then DstGebjahr.AsString := Rows[I].Gebjahr;
+        if DstGebmonat <> nil then DstGebmonat.AsString := Rows[I].Gebmonat;
+        if DstGebtag <> nil then DstGebtag.AsString := Rows[I].Gebtag;
+        if DstGebort <> nil then DstGebort.AsString := Rows[I].Gebort;
+        if DstTaufjahr <> nil then DstTaufjahr.AsString := Rows[I].Taufjahr;
+        if DstTaufmonat <> nil then DstTaufmonat.AsString := Rows[I].Taufmonat;
+        if DstTauftag <> nil then DstTauftag.AsString := Rows[I].Tauftag;
+        if DstTaufort <> nil then DstTaufort.AsString := Rows[I].Taufort;
+        if DstStjahr <> nil then DstStjahr.AsString := Rows[I].Stjahr;
+        if DstIDNR <> nil then DstIDNR.AsString := Rows[I].IDNR;
         DataSet.Post;
+        if (I and 255) = 255 then
+          DataSet.MergeChangeLog;
+        if (I and 4095) = 4095 then
+          AHW52Pump;
       end;
+      DataSet.MergeChangeLog;
     finally
       DataSet.ReadOnly := True;
     end;
+    AHW52ProfilMark('      ReloadList: BufDataset fuellen', T);
     Found := False;
     if (SelectedNumber > 0) or (SelectedName <> '') or
        (SelectedGiven <> '') or (SelectedBirthYear <> '') then
@@ -3364,9 +4221,9 @@ begin
       DataSet.First;
       while not DataSet.EOF do
       begin
-        if (DataSet.FieldByName('Nummer').AsInteger = SelectedNumber) and
-           (DataSet.FieldByName('Vornamen').AsString = SelectedGiven) and
-           (DataSet.FieldByName('Gebjahr').AsString = SelectedBirthYear) then
+        if (DstNummer <> nil) and (DstNummer.AsInteger = SelectedNumber) and
+           (Txt(DstVornamen) = SelectedGiven) and
+           (Txt(DstGebjahr) = SelectedBirthYear) then
         begin
           Found := True;
           Break;
@@ -3378,7 +4235,7 @@ begin
         DataSet.First;
         while not DataSet.EOF do
         begin
-          if DataSet.FieldByName('Nummer').AsInteger = SelectedNumber then
+          if (DstNummer <> nil) and (DstNummer.AsInteger = SelectedNumber) then
           begin
             Found := True;
             Break;
@@ -3392,7 +4249,9 @@ begin
   finally
     DataSet.EnableControls;
   end;
+  AHW52ProfilMark('      ReloadList: Auswahl wiederherstellen', T);
 end;
+
 
 procedure TDataModule2.RefreshConfiguredPersonList(ASource: TDataSource);
 begin
@@ -3416,28 +4275,14 @@ end;
 function TDataModule2.ResolveConfiguredPersonBrowseQuery(
   ASource: TDataSource; out AQuery: TDataSet): Boolean;
 begin
+  Result := False;
   AQuery := nil;
   if ASource = nil then Exit(False);
   { Zuerst nur die Identitaet pruefen: nach CloseDataAccess kann die
     uebergebene Quelle bereits freigegeben sein. }
   if (ASource = FConfiguredSelectionSource) and
-     (FConfiguredSelectionQuery <> nil) then
-  begin
-    if (ASource.DataSet <> FConfiguredSelectionQuery) or
-       not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-       not FConfiguredSelectionQuery.ReadOnly or
-       FConfiguredSelectionQuery.CanModify or
-       (FConfiguredSelectionQuery.SQLConnection <> FParadoxConnection) or
-       (FConfiguredSelectionQuery.SQLTransaction <> FParadoxTransaction) or
-       not Assigned(FParadoxConnection) or not FParadoxConnection.Connected or
-       not FParadoxConnection.ReadOnlyAccess or
-       not Assigned(FParadoxTransaction) or
-       (FParadoxTransaction.Database <> FParadoxConnection) or
-       not FParadoxTransaction.Active then
-      Exit(False);
-    AQuery := FConfiguredSelectionQuery;
+     ResolveConfiguredSelectionDataSet(ASource, AQuery) then
     Exit(True);
-  end;
   if (ASource = FConfiguredListSource) and IsConfiguredPersonList(ASource) then
   begin
     AQuery := FConfiguredListDataset;
@@ -4334,6 +5179,817 @@ begin
   Result := Anzahl;
 end;
 
+function PersonenlistenTextVergleich(const ALeft, ARight: string): Integer;
+begin
+  Result := ConfiguredListTextCompare(ALeft, ARight);
+end;
+
+function ComparePersonenlistenRows(const ALeft,
+  ARight: TPersonenlistenPersonRow): Integer;
+begin
+  Result := PersonenlistenTextVergleich(ALeft.Name, ARight.Name);
+  if Result <> 0 then Exit;
+  Result := PersonenlistenTextVergleich(ALeft.Vornamen, ARight.Vornamen);
+  if Result <> 0 then Exit;
+  Result := PersonenlistenTextVergleich(ALeft.Gebjahr, ARight.Gebjahr);
+  if Result <> 0 then Exit;
+  Result := PersonenlistenTextVergleich(ALeft.Indj, ARight.Indj);
+  if Result <> 0 then Exit;
+  Result := PersonenlistenTextVergleich(ALeft.Indm, ARight.Indm);
+  if Result <> 0 then Exit;
+  Result := PersonenlistenTextVergleich(ALeft.Indt, ARight.Indt);
+  if Result <> 0 then Exit;
+  if ALeft.Nummer < ARight.Nummer then Result := -1
+  else if ALeft.Nummer > ARight.Nummer then Result := 1
+  else Result := 0;
+end;
+
+procedure SortPersonenlistenRows(var ARows: TPersonenlistenPersonRows;
+  ALeft, ARight: Integer);
+var
+  I, J: Integer;
+  Pivot, Temp: TPersonenlistenPersonRow;
+begin
+  if ALeft >= ARight then Exit;
+  I := ALeft;
+  J := ARight;
+  Pivot := ARows[(ALeft + ARight) div 2];
+  repeat
+    while ComparePersonenlistenRows(ARows[I], Pivot) < 0 do Inc(I);
+    while ComparePersonenlistenRows(ARows[J], Pivot) > 0 do Dec(J);
+    if I <= J then
+    begin
+      Temp := ARows[I];
+      ARows[I] := ARows[J];
+      ARows[J] := Temp;
+      Inc(I);
+      Dec(J);
+    end;
+  until I > J;
+  if ALeft < J then SortPersonenlistenRows(ARows, ALeft, J);
+  if I < ARight then SortPersonenlistenRows(ARows, I, ARight);
+end;
+
+function CountTableRows(AConnection: TSQLConnection;
+  ATransaction: TSQLTransaction; const ATableName: string): Integer;
+var
+  Query: TSQLQuery;
+begin
+  Result := 0;
+  if Trim(ATableName) = '' then Exit;
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := AConnection;
+    Query.SQLTransaction := ATransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + ATableName;
+    Query.Open;
+    while not Query.EOF do
+    begin
+      Inc(Result);
+      Query.Next;
+    end;
+    Query.Close;
+  finally
+    Query.Free;
+  end;
+end;
+
+function LoadPersonenlistenRows(AConnection: TSQLConnection;
+  ATransaction: TSQLTransaction;
+  const ATableName: string): TPersonenlistenPersonRows;
+var
+  Query: TSQLQuery;
+  Row: TPersonenlistenPersonRow;
+  Count: Integer;
+begin
+  Result := nil;
+  Count := 0;
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := AConnection;
+    Query.SQLTransaction := ATransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + ATableName;
+    Query.Open;
+    while not Query.EOF do
+    begin
+      Row := Default(TPersonenlistenPersonRow);
+      Row.Nummer := PlausFieldInt(Query, 'Nummer');
+      Row.Vater := PlausFieldInt(Query, 'Vater');
+      Row.Mutter := PlausFieldInt(Query, 'Mutter');
+      Row.Name := PlausFieldText(Query, 'Name');
+      Row.Vornamen := PlausFieldText(Query, 'Vornamen');
+      Row.Geschlecht := PlausFieldText(Query, 'Geschlecht');
+      Row.Beruf := PlausFieldText(Query, 'Beruf');
+      Row.Gebtag := PlausFieldText(Query, 'Gebtag');
+      Row.Gebmonat := PlausFieldText(Query, 'Gebmonat');
+      Row.Gebjahr := PlausFieldText(Query, 'Gebjahr');
+      Row.Gebort := PlausFieldText(Query, 'Gebort');
+      Row.Tauftag := PlausFieldText(Query, 'Tauftag');
+      Row.Taufmonat := PlausFieldText(Query, 'Taufmonat');
+      Row.Taufjahr := PlausFieldText(Query, 'Taufjahr');
+      Row.Taufort := PlausFieldText(Query, 'Taufort');
+      Row.Sttag := PlausFieldText(Query, 'Sttag');
+      Row.Stmonat := PlausFieldText(Query, 'Stmonat');
+      Row.Stjahr := PlausFieldText(Query, 'Stjahr');
+      Row.Stort := PlausFieldText(Query, 'Stort');
+      Row.Begtag := PlausFieldText(Query, 'Begtag');
+      Row.Begmonat := PlausFieldText(Query, 'Begmonat');
+      Row.Begjahr := PlausFieldText(Query, 'Begjahr');
+      Row.Begort := PlausFieldText(Query, 'Begort');
+      Row.Lebensort := PlausFieldText(Query, 'Lebensort');
+      Row.IDNR := PlausFieldText(Query, 'IDNR');
+      Row.Kistat := PlausFieldText(Query, 'Kistat');
+      Row.Indj := PlausFieldText(Query, 'Indj');
+      Row.Indm := PlausFieldText(Query, 'Indm');
+      Row.Indt := PlausFieldText(Query, 'Indt');
+      if Count = Length(Result) then
+      begin
+        if Count = 0 then SetLength(Result, 16)
+        else SetLength(Result, Count * 2);
+      end;
+      Result[Count] := Row;
+      Inc(Count);
+      Query.Next;
+    end;
+    Query.Close;
+  finally
+    Query.Free;
+  end;
+  SetLength(Result, Count);
+  if Count > 1 then
+    SortPersonenlistenRows(Result, 0, Count - 1);
+end;
+
+constructor TPersonenlistenDuplikatDaten.Create(ADaten: TDataModule2;
+  const APerson: TPersonenlistenPersonRow;
+  AOptionen: TPersonenlistenOptionen;
+  AFormatieren: TPersonenlistenOptionenFormatieren);
+begin
+  inherited Create;
+  FDaten := ADaten;
+  FPerson := APerson;
+  FOptionen := AOptionen;
+  FFormatieren := AFormatieren;
+  FAktiveZeile := '';
+  FZeileAktiv := False;
+end;
+
+function TPersonenlistenDuplikatDaten.Name: string;
+begin
+  Result := FPerson.Name;
+end;
+
+function TPersonenlistenDuplikatDaten.Vornamen: string;
+begin
+  Result := FPerson.Vornamen;
+end;
+
+function TPersonenlistenDuplikatDaten.Nummer: Integer;
+begin
+  Result := FPerson.Nummer;
+end;
+
+function TPersonenlistenDuplikatDaten.OptionenText: string;
+var
+  Werte: TPersonenlistenOptionswerte;
+begin
+  Werte := Default(TPersonenlistenOptionswerte);
+  if ploGeburtsjahr in FOptionen then
+    Werte[ploGeburtsjahr] := FPerson.Gebjahr;
+  if ploGeburtsort in FOptionen then
+    Werte[ploGeburtsort] := FPerson.Gebort;
+  if ploTaufjahr in FOptionen then
+    Werte[ploTaufjahr] := FPerson.Taufjahr;
+  if ploTaufort in FOptionen then
+    Werte[ploTaufort] := FPerson.Taufort;
+  if ploSterbejahr in FOptionen then
+    Werte[ploSterbejahr] := FPerson.Stjahr;
+  if ploSterbeort in FOptionen then
+    Werte[ploSterbeort] := FPerson.Stort;
+  if ploBestattungsjahr in FOptionen then
+    Werte[ploBestattungsjahr] := FPerson.Begjahr;
+  if ploBestattungsort in FOptionen then
+    Werte[ploBestattungsort] := FPerson.Begort;
+  if ploBeruf in FOptionen then
+    Werte[ploBeruf] := FPerson.Beruf;
+  if ploIDNR in FOptionen then
+    Werte[ploIDNR] := FPerson.IDNR;
+  Result := FFormatieren(Werte, FOptionen);
+end;
+
+procedure TPersonenlistenDuplikatDaten.BeginneZeile;
+begin
+  FAktiveZeile := '';
+  FZeileAktiv := True;
+end;
+
+procedure TPersonenlistenDuplikatDaten.SetzeZeilentext(const AText: string);
+begin
+  FAktiveZeile := AText;
+end;
+
+procedure TPersonenlistenDuplikatDaten.SpeichereZeile;
+begin
+  if not FZeileAktiv then Exit;
+  if FDaten.FBerichtsZeilen = nil then
+    FDaten.FBerichtsZeilen := TStringList.Create;
+  FDaten.FBerichtsZeilen.Add(FAktiveZeile);
+  FZeileAktiv := False;
+end;
+
+function TDataModule2.LeseEinzelpersonenWert(AWert: TEinzelpersonenWert): string;
+begin
+  case AWert of
+    epName: Result := FPersonenlistenAktuell.Name;
+    epVornamen: Result := FPersonenlistenAktuell.Vornamen;
+    epBeruf: Result := FPersonenlistenAktuell.Beruf;
+    epGeburtsjahr: Result := FPersonenlistenAktuell.Gebjahr;
+    epGeburtsort: Result := FPersonenlistenAktuell.Gebort;
+    epGeburtstag: Result := FPersonenlistenAktuell.Gebtag;
+    epGeburtsmonat: Result := FPersonenlistenAktuell.Gebmonat;
+    epTaufjahr: Result := FPersonenlistenAktuell.Taufjahr;
+    epTaufort: Result := FPersonenlistenAktuell.Taufort;
+    epTauftag: Result := FPersonenlistenAktuell.Tauftag;
+    epTaufmonat: Result := FPersonenlistenAktuell.Taufmonat;
+    epSterbejahr: Result := FPersonenlistenAktuell.Stjahr;
+    epSterbeort: Result := FPersonenlistenAktuell.Stort;
+    epSterbetag: Result := FPersonenlistenAktuell.Sttag;
+    epSterbemonat: Result := FPersonenlistenAktuell.Stmonat;
+    epBestattungsjahr: Result := FPersonenlistenAktuell.Begjahr;
+    epBestattungsort: Result := FPersonenlistenAktuell.Begort;
+    epBestattungstag: Result := FPersonenlistenAktuell.Begtag;
+    epBestattungsmonat: Result := FPersonenlistenAktuell.Begmonat;
+  else
+    Result := '';
+  end;
+end;
+
+function TDataModule2.PersonenlistenAnzahl: Integer;
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDatabaseError.Create('Die Personentabelle ist nicht verfügbar.');
+  Result := CountTableRows(FParadoxConnection, FParadoxTransaction,
+    Table17.TableName);
+end;
+
+function TDataModule2.BereitePersonenlistenScanVor: Integer;
+var
+  AktuelleNummer: LongInt;
+  AktuellerName: string;
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if FBerichtsZeilen = nil then FBerichtsZeilen := TStringList.Create;
+  FBerichtsZeilen.Clear;
+  Result := 0;
+  if SelectionAktuelleNummer(FConfiguredSelectionSource, AktuelleNummer,
+    AktuellerName) then
+    Result := AktuelleNummer;
+end;
+
+procedure TDataModule2.SchliessePersonenlistenScan(APersonenNummer: Integer);
+begin
+  if (APersonenNummer > 0) and
+     IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    try
+      SelectConfiguredPersonNumber(FConfiguredSelectionSource, APersonenNummer);
+    except
+    end;
+end;
+
+procedure TDataModule2.ScannePersonenliste(
+  APersonenlistenArt: TPersonenlistenArt;
+  AOptionen: TPersonenlistenOptionen;
+  const AFortschritt: IPersonenlistenFortschritt;
+  AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+  AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+  const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+  out ARasterZeilen: TPersonenlistenRaster);
+var
+  Persons: TPersonenlistenPersonRows;
+  DuplikatObjekt: TPersonenlistenDuplikatDaten;
+  DuplikatDaten: IPersonenlistenDuplikatDaten;
+  Row: TPersonenlistenPersonRow;
+  MarriageCount, LaufNummer, I, J: Integer;
+  Gender: string;
+  HasChild: Boolean;
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDatabaseError.Create('Die Personentabelle ist nicht verfügbar.');
+  if (APersonenlistenArt = plaMehrfachEintraege) and
+     not Assigned(AOptionenFormatieren) then
+    raise Exception.Create(DMPersonenlistenFormatierungFehlt);
+  if (APersonenlistenArt = plaMehrfachEintraege) and (ADuplikate = nil) then
+    raise Exception.Create(DMMehrfacheintraegeVerarbeitungFehlt);
+  if (APersonenlistenArt = plaEinzelpersonen) and
+     not Assigned(AEinzelpersonFormatieren) then
+    raise Exception.Create(DMEinzelpersonenFormatierungFehlt);
+  ARasterZeilen := nil;
+  if FBerichtsZeilen = nil then FBerichtsZeilen := TStringList.Create;
+  FBerichtsZeilen.Clear;
+  Persons := LoadPersonenlistenRows(FParadoxConnection, FParadoxTransaction,
+    Table17.TableName);
+  DuplikatObjekt := nil;
+  DuplikatDaten := nil;
+  if APersonenlistenArt = plaMehrfachEintraege then
+  begin
+    ADuplikate.Zuruecksetzen;
+    DuplikatObjekt := TPersonenlistenDuplikatDaten.Create(Self,
+      Default(TPersonenlistenPersonRow), AOptionen, AOptionenFormatieren);
+    DuplikatDaten := DuplikatObjekt;
+  end;
+  LaufNummer := 1;
+  if APersonenlistenArt = plaEinzelpersonen then
+  begin
+    MarriageCount := 0;
+    if (Table5 <> nil) and (Table5.TableName <> '') then
+      MarriageCount := CountTableRows(FParadoxConnection, FParadoxTransaction,
+        Table5.TableName);
+    for I := 0 to High(Persons) do
+    begin
+      if Assigned(AFortschritt) then AFortschritt.Fortschritt(LaufNummer);
+      Inc(LaufNummer);
+      try
+        Row := Persons[I];
+        Gender := UpperCase(Row.Geschlecht);
+        if (Gender <> 'M') and (Gender <> 'W') then Continue;
+        HasChild := False;
+        if Gender = 'M' then
+        begin
+          for J := 0 to High(Persons) do
+            if (J <> I) and (Persons[J].Vater = Row.Nummer) then
+            begin
+              HasChild := True;
+              Break;
+            end;
+        end
+        else
+        begin
+          for J := 0 to High(Persons) do
+            if (J <> I) and (Persons[J].Mutter = Row.Nummer) then
+            begin
+              HasChild := True;
+              Break;
+            end;
+        end;
+        if (Row.Vater > 0) or (Row.Mutter > 0) or HasChild or
+           (MarriageCount <> 0) then Continue;
+        if Trim(Row.Kistat) <> '' then Continue;
+        FPersonenlistenAktuell := Row;
+        SetLength(ARasterZeilen, Length(ARasterZeilen) + 1);
+        ARasterZeilen[High(ARasterZeilen)].Name :=
+          AEinzelpersonFormatieren(@LeseEinzelpersonenWert);
+        ARasterZeilen[High(ARasterZeilen)].Nummer := Row.Nummer;
+      except
+      end;
+    end;
+  end
+  else
+  begin
+    for I := 0 to High(Persons) do
+    begin
+      if Assigned(AFortschritt) then AFortschritt.Fortschritt(LaufNummer);
+      Inc(LaufNummer);
+      try
+        DuplikatObjekt.FPerson := Persons[I];
+        ADuplikate.Verarbeite(DuplikatDaten);
+      except
+      end;
+    end;
+  end;
+end;
+
+function TDataModule2.BerichtZeilenAnzahl: Integer;
+begin
+  if FBerichtsZeilen = nil then Result := 0
+  else Result := FBerichtsZeilen.Count;
+end;
+
+procedure TDataModule2.LeseBerichtZeilen(AValues: TStrings);
+begin
+  if AValues = nil then raise EArgumentNilException.Create('AValues');
+  AValues.Clear;
+  if FBerichtsZeilen <> nil then AValues.Assign(FBerichtsZeilen);
+end;
+
+function TDataModule2.OrtslistenPersonenAnzahl: Integer;
+var
+  DataSet: TDataSet;
+  Bookmark: TBookmark;
+begin
+  Result := 0;
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataSet := ActiveConfiguredBrowseDataSet;
+  if (DataSet = nil) or not DataSet.Active or DataSet.IsEmpty then Exit;
+  DataSet.DisableControls;
+  Bookmark := DataSet.GetBookmark;
+  try
+    try
+      DataSet.First;
+      while not DataSet.EOF do
+      begin
+        Inc(Result);
+        DataSet.Next;
+      end;
+    finally
+      if (Bookmark <> nil) and DataSet.BookmarkValid(Bookmark) then
+        DataSet.GotoBookmark(Bookmark);
+      if Bookmark <> nil then DataSet.FreeBookmark(Bookmark);
+    end;
+  finally
+    DataSet.EnableControls;
+  end;
+end;
+
+function TDataModule2.SammleOrtsliste(const ANameOderOrt: string;
+  AAllePersonen, AOrtsliste: Boolean): TStringList;
+type
+  TOrtslisteEhe = record
+    Nummer, Epnum: Integer;
+    Hort, Saort, Schort: string;
+  end;
+var
+  Liste, PlaceList: TStringList;
+  Persons: TPersonenlistenPersonRows;
+  Ehen: array of TOrtslisteEhe;
+  Query: TSQLQuery;
+  I, J, EheCount: Integer;
+  Treffer: Boolean;
+begin
+  Liste := TStringList.Create;
+  try
+    Liste.Sorted := True;
+    Liste.Duplicates := dupIgnore;
+    if (Table17 = nil) or (Table17.TableName = '') then
+      raise EDatabaseError.Create('Die Personentabelle ist nicht verfügbar.');
+    Persons := LoadPersonenlistenRows(FParadoxConnection, FParadoxTransaction,
+      Table17.TableName);
+    Ehen := nil;
+    EheCount := 0;
+    if (Table5 <> nil) and (Table5.TableName <> '') then
+    begin
+      Query := TSQLQuery.Create(Self);
+      try
+        Query.SQLConnection := FParadoxConnection;
+        Query.SQLTransaction := FParadoxTransaction;
+        Query.ReadOnly := True;
+        Query.SQL.Text := 'SELECT * FROM ' + Table5.TableName;
+        Query.Open;
+        while not Query.EOF do
+        begin
+          if EheCount = Length(Ehen) then
+            SetLength(Ehen, EheCount * 2 + 16);
+          Ehen[EheCount] := Default(TOrtslisteEhe);
+          Ehen[EheCount].Nummer := PlausFieldInt(Query, 'Nummer');
+          Ehen[EheCount].Epnum := PlausFieldInt(Query, 'Epnum');
+          Ehen[EheCount].Hort := PlausFieldText(Query, 'Hort');
+          Ehen[EheCount].Saort := PlausFieldText(Query, 'Saort');
+          Ehen[EheCount].Schort := PlausFieldText(Query, 'Schort');
+          Inc(EheCount);
+          Query.Next;
+        end;
+        Query.Close;
+      finally
+        Query.Free;
+      end;
+    end;
+
+    if AOrtsliste and AAllePersonen then
+    begin
+      PlaceList := TStringList.Create;
+      try
+        ReadConfiguredPlaces(PlaceList);
+        for I := 0 to PlaceList.Count - 1 do
+          Liste.Add(PlaceList[I]);
+      finally
+        PlaceList.Free;
+      end;
+    end
+    else if AOrtsliste then
+    begin
+      for I := 0 to High(Persons) do
+        if Persons[I].Name = ANameOderOrt then
+        begin
+          Liste.Add(Persons[I].Gebort);
+          Liste.Add(Persons[I].Taufort);
+          Liste.Add(Persons[I].Stort);
+          Liste.Add(Persons[I].Begort);
+          for J := 0 to EheCount - 1 do
+            if Ehen[J].Nummer = Persons[I].Nummer then
+            begin
+              Liste.Add(Ehen[J].Hort);
+              Liste.Add(Ehen[J].Saort);
+              Liste.Add(Ehen[J].Schort);
+            end;
+        end;
+    end
+    else
+    begin
+      for I := 0 to High(Persons) do
+      begin
+        if AAllePersonen then
+        begin
+          if Trim(Persons[I].Name) <> '' then
+            Liste.Add(Persons[I].Name);
+        end
+        else
+        begin
+          Treffer := (Persons[I].Gebort = ANameOderOrt) or
+            (Persons[I].Taufort = ANameOderOrt) or
+            (Persons[I].Stort = ANameOderOrt) or
+            (Persons[I].Begort = ANameOderOrt) or
+            ((Trim(ANameOderOrt) <> '') and
+             (Pos(ANameOderOrt, Persons[I].Lebensort) > 0));
+          for J := 0 to EheCount - 1 do
+            if (Ehen[J].Nummer = Persons[I].Nummer) and
+               ((Ehen[J].Hort = ANameOderOrt) or
+                (Ehen[J].Saort = ANameOderOrt) or
+                (Ehen[J].Schort = ANameOderOrt)) then
+              Treffer := True;
+          if Treffer then
+            Liste.Add(Persons[I].Name);
+        end;
+      end;
+    end;
+    if (Liste.Count > 0) and (Trim(Liste.Strings[0]) = '') then
+      Liste.Delete(0);
+    Result := Liste;
+  except
+    Liste.Free;
+    raise;
+  end;
+end;
+
+procedure TDataModule2.SchreibeOrtsliste(AOrte: TStrings);
+begin
+  if FBerichtsZeilen = nil then FBerichtsZeilen := TStringList.Create;
+  FBerichtsZeilen.Clear;
+  if AOrte <> nil then FBerichtsZeilen.Assign(AOrte);
+end;
+
+function TDataModule2.SuchePersonFuerFilter(AArt: TPersonenFilterArt;
+  const AWert: string): Boolean;
+var
+  CurrentNumber: LongInt;
+  PersonName, FieldName: string;
+begin
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FieldName := ConfiguredFilterFieldName(AArt);
+  if FieldName = '' then Exit(False);
+  CurrentNumber := 0;
+  SelectionAktuelleNummer(FConfiguredSelectionSource, CurrentNumber,
+    PersonName);
+  Result := SucheInAktiverPersonenliste(FieldName, AWert);
+  if CurrentNumber > 0 then
+    PositionierePerson(CurrentNumber);
+end;
+
+procedure TDataModule2.SetzePersonenfilter(AArt: TPersonenFilterArt;
+  const AWert: string);
+var
+  CurrentNumber: LongInt;
+  PersonName: string;
+begin
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  CurrentNumber := 0;
+  SelectionAktuelleNummer(FConfiguredSelectionSource, CurrentNumber,
+    PersonName);
+  FConfiguredPersonFilterArt := AArt;
+  if AArt = pfaKein then
+    FConfiguredPersonFilterWert := ''
+  else
+    FConfiguredPersonFilterWert := AWert;
+  ApplyConfiguredPersonFilter(CurrentNumber);
+  if Assigned(FConfiguredListSource) then ReloadConfiguredPersonList;
+end;
+
+procedure TDataModule2.FilterAus;
+begin
+  SetzePersonenfilter(pfaKein, '');
+end;
+
+procedure TDataModule2.SetzeDatenschutzfilter(AJahr: Integer);
+begin
+  if AJahr <= 0 then
+  begin
+    SetzePersonenfilter(pfaKein, '');
+    Exit;
+  end;
+  SetzePersonenfilter(pfaDatenschutz, IntToStr(AJahr));
+end;
+
+function TDataModule2.AktivePersonenfilterArt: TPersonenFilterArt;
+begin
+  Result := FConfiguredPersonFilterArt;
+end;
+
+function TDataModule2.AktivePersonenfilterWert: string;
+begin
+  Result := FConfiguredPersonFilterWert;
+end;
+
+function TDataModule2.SucheHausnamen(const AName: string): Boolean;
+begin
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := SucheInAktiverPersonenliste('Hausname', AName);
+end;
+
+procedure TDataModule2.PositionierePerson(ANummer: Integer);
+begin
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) then Exit;
+  if ANummer > 0 then
+    SelectConfiguredPersonNumber(FConfiguredSelectionSource, ANummer);
+end;
+
+procedure TDataModule2.SetzeHausnamenfilter(const AName: string);
+begin
+  SetzePersonenfilter(pfaHausname, AName);
+end;
+
+function TDataModule2.BereiteNichtverknuepfteBeziehungenVor: Integer;
+var
+  Number: LongInt;
+  PersonName: string;
+begin
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Number := 0;
+  SelectionAktuelleNummer(FConfiguredSelectionSource, Number, PersonName);
+  if FBerichtsZeilen = nil then FBerichtsZeilen := TStringList.Create;
+  FBerichtsZeilen.Clear;
+  Result := Integer(Number);
+end;
+
+procedure TDataModule2.PositionierePersonenFuerBeziehungssuche;
+var
+  DataSet: TDataSet;
+begin
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) then Exit;
+  DataSet := ActiveConfiguredBrowseDataSet;
+  if (DataSet <> nil) and DataSet.Active and not DataSet.IsEmpty then
+    DataSet.First;
+end;
+
+procedure TDataModule2.SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
+  APerson: TBeziehungsPersonEmpfaenger);
+type
+  TBeziehungsSuchPerson = record
+    Nummer, Vater, Mutter: Int64;
+    Name, Vornamen: string;
+  end;
+var
+  DataSet: TDataSet;
+  Query: TSQLQuery;
+  Persons: array of TBeziehungsSuchPerson;
+  MarriageOwners, MarriagePartners: array of Int64;
+  NumberField, FatherField, MotherField, NameField, GivenField: TField;
+  OwnerField, PartnerField: TField;
+  I, J, PersonCount, MarriageCount, FatherIndex, MotherIndex: Integer;
+  Verknuepft: Boolean;
+begin
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataSet := ActiveConfiguredBrowseDataSet;
+  if (DataSet = nil) or not DataSet.Active then Exit;
+  Persons := nil;
+  PersonCount := 0;
+  NumberField := DataSet.FindField('Nummer');
+  FatherField := DataSet.FindField('Vater');
+  MotherField := DataSet.FindField('Mutter');
+  NameField := DataSet.FindField('Name');
+  GivenField := DataSet.FindField('Vornamen');
+  if NumberField = nil then Exit;
+  DataSet.DisableControls;
+  try
+    DataSet.First;
+    while not DataSet.EOF do
+    begin
+      if not NumberField.IsNull then
+      begin
+        if PersonCount = Length(Persons) then
+          SetLength(Persons, PersonCount * 2 + 16);
+        Persons[PersonCount] := Default(TBeziehungsSuchPerson);
+        Persons[PersonCount].Nummer := NumberField.AsLargeInt;
+        if (FatherField <> nil) and not FatherField.IsNull then
+          Persons[PersonCount].Vater := FatherField.AsLargeInt;
+        if (MotherField <> nil) and not MotherField.IsNull then
+          Persons[PersonCount].Mutter := MotherField.AsLargeInt;
+        if (NameField <> nil) and not NameField.IsNull then
+          Persons[PersonCount].Name := NameField.AsString;
+        if (GivenField <> nil) and not GivenField.IsNull then
+          Persons[PersonCount].Vornamen := GivenField.AsString;
+        Inc(PersonCount);
+      end;
+      DataSet.Next;
+    end;
+  finally
+    DataSet.EnableControls;
+  end;
+  SetLength(Persons, PersonCount);
+
+  MarriageOwners := nil;
+  MarriagePartners := nil;
+  MarriageCount := 0;
+  if (Table5 <> nil) and (Trim(Table5.TableName) <> '') then
+  begin
+    Query := TSQLQuery.Create(Self);
+    try
+      Query.SQLConnection := FParadoxConnection;
+      Query.SQLTransaction := FParadoxTransaction;
+      Query.ReadOnly := True;
+      Query.SQL.Text := 'SELECT * FROM ' + Table5.TableName;
+      Query.Open;
+      OwnerField := Query.FindField('Nummer');
+      PartnerField := Query.FindField('Epnum');
+      if (OwnerField <> nil) and (PartnerField <> nil) then
+        while not Query.EOF do
+        begin
+          if not OwnerField.IsNull and not PartnerField.IsNull then
+          begin
+            if MarriageCount = Length(MarriageOwners) then
+            begin
+              SetLength(MarriageOwners, MarriageCount * 2 + 16);
+              SetLength(MarriagePartners, MarriageCount * 2 + 16);
+            end;
+            MarriageOwners[MarriageCount] := OwnerField.AsLargeInt;
+            MarriagePartners[MarriageCount] := PartnerField.AsLargeInt;
+            Inc(MarriageCount);
+          end;
+          Query.Next;
+        end;
+      Query.Close;
+    finally
+      Query.Free;
+    end;
+  end;
+
+  for I := 0 to PersonCount - 1 do
+  begin
+    if (Persons[I].Vater > 0) and (Persons[I].Mutter > 0) then
+    begin
+      Verknuepft := False;
+      for J := 0 to MarriageCount - 1 do
+        if (MarriageOwners[J] = Persons[I].Vater) and
+           (MarriagePartners[J] = Persons[I].Mutter) then
+        begin
+          Verknuepft := True;
+          Break;
+        end;
+      if not Verknuepft then
+      begin
+        if (Persons[I].Nummer > 0) and
+           (Persons[I].Nummer <= High(Integer)) then
+          ANummer := Integer(Persons[I].Nummer);
+        FatherIndex := -1;
+        MotherIndex := -1;
+        for J := 0 to PersonCount - 1 do
+        begin
+          if Persons[J].Nummer = Persons[I].Vater then FatherIndex := J;
+          if Persons[J].Nummer = Persons[I].Mutter then MotherIndex := J;
+        end;
+        if Assigned(APerson) then
+        begin
+          if FatherIndex >= 0 then
+            APerson(Integer(Persons[FatherIndex].Nummer),
+              Persons[FatherIndex].Name, Persons[FatherIndex].Vornamen);
+          if MotherIndex >= 0 then
+            APerson(Integer(Persons[MotherIndex].Nummer),
+              Persons[MotherIndex].Name, Persons[MotherIndex].Vornamen);
+        end;
+      end;
+    end;
+  end;
+end;
+
+procedure TDataModule2.StellePersonNachBeziehungssucheWieder(ANummer: Integer);
+begin
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) then Exit;
+  if ANummer > 0 then
+    SelectConfiguredPersonNumber(FConfiguredSelectionSource, ANummer);
+end;
+
 procedure TDataModule2.ReloadConfiguredPersonSelection(ASource: TDataSource);
 begin
   if not IsConfiguredPersonSelection(ASource) or
@@ -4345,8 +6001,18 @@ begin
     FConfiguredSelectionQuery.Close;
     FConfiguredSelectionQuery.UnPrepare;
     FConfiguredSelectionQuery.Open;
-    if not FConfiguredSelectionQuery.IsEmpty then
+    if FConfiguredPersonFilterArt <> pfaKein then
+      RebuildConfiguredFilteredDataset
+    else if (FConfiguredSelectionSource <> nil) and
+      (FConfiguredSelectionSource.DataSet <> FConfiguredSelectionQuery) then
+      FConfiguredSelectionSource.DataSet := FConfiguredSelectionQuery;
+    if not FConfiguredSelectionQuery.IsEmpty and
+       (FConfiguredPersonFilterArt = pfaKein) then
       FConfiguredSelectionQuery.First;
+    if (ActiveConfiguredBrowseDataSet <> nil) and
+       ActiveConfiguredBrowseDataSet.Active and
+       not ActiveConfiguredBrowseDataSet.IsEmpty then
+      ActiveConfiguredBrowseDataSet.First;
   finally
     FConfiguredSelectionQuery.EnableControls;
   end;
@@ -4366,9 +6032,21 @@ begin
     FConfiguredSelectionQuery.Close;
     FConfiguredSelectionQuery.UnPrepare;
     FConfiguredSelectionQuery.Open;
+    if FConfiguredPersonFilterArt <> pfaKein then
+      RebuildConfiguredFilteredDataset
+    else if (FConfiguredSelectionSource <> nil) and
+      (FConfiguredSelectionSource.DataSet <> FConfiguredSelectionQuery) then
+      FConfiguredSelectionSource.DataSet := FConfiguredSelectionQuery;
     if SelectConfiguredPersonNumber(ASource, ANumber) <> cpnFound then
-      raise EDataModuleWriteUnavailable.Create(
-        'Die aktualisierte Person ist nicht mehr eindeutig verfuegbar.');
+    begin
+      if (FConfiguredPersonFilterArt <> pfaKein) and
+         (ASource.DataSet <> nil) and ASource.DataSet.Active and
+         not ASource.DataSet.IsEmpty then
+        ASource.DataSet.First
+      else
+        raise EDataModuleWriteUnavailable.Create(
+          'Die aktualisierte Person ist nicht mehr eindeutig verfuegbar.');
+    end;
   finally
     FConfiguredSelectionQuery.EnableControls;
   end;
@@ -4443,7 +6121,7 @@ begin
   end;
 end;
 
-function ConfiguredParentReference(Query: TSQLQuery;
+function ConfiguredParentReference(Query: TDataSet;
   AParent: TConfiguredParentKind): TConfiguredParentInfo;
 var
   ParentField, NumberField: TField;
@@ -4486,15 +6164,12 @@ function TDataModule2.SelectConfiguredParent(ASource: TDataSource;
 var
   ParentInfo: TConfiguredParentInfo;
   NumberResult: TConfiguredPersonNumberResult;
+  DataSet: TDataSet;
 begin
   Result := cprUnavailable;
-  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
-     (FConfiguredSelectionQuery = nil) or
-     (ASource.DataSet <> FConfiguredSelectionQuery) or
-     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-     FConfiguredSelectionQuery.CanModify then
+  if not ResolveConfiguredSelectionDataSet(ASource, DataSet) then
     Exit;
-  ParentInfo := ConfiguredParentReference(FConfiguredSelectionQuery, AParent);
+  ParentInfo := ConfiguredParentReference(DataSet, AParent);
   Result := ParentInfo.Status;
   if Result <> cprNotFound then Exit;
   NumberResult := SelectConfiguredPersonNumber(ASource, ParentInfo.Number);
@@ -4512,8 +6187,10 @@ var
   Father, Mother: TConfiguredParentInfo;
   Lookup: TSQLQuery;
   NumberField, SurnameField, GivenNamesField: TField;
-  FatherCount, MotherCount: Integer;
-  Number: Int64;
+  FatherCount, MotherCount, ParentIndex: Integer;
+  Number, CurrentNumber: Int64;
+  DataSet: TDataSet;
+  T: QWord;
 
   function SafeText(Field: TField): string;
   var
@@ -4549,46 +6226,75 @@ begin
   AMother := Default(TConfiguredParentInfo);
   AFather.Status := cprUnavailable;
   AMother.Status := cprUnavailable;
-  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
-     (FConfiguredSelectionQuery = nil) or
-     (ASource.DataSet <> FConfiguredSelectionQuery) or
-     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-     FConfiguredSelectionQuery.CanModify then
+  if not ResolveConfiguredSelectionDataSet(ASource, DataSet) then
     Exit;
-  Father := ConfiguredParentReference(FConfiguredSelectionQuery, cpFather);
-  Mother := ConfiguredParentReference(FConfiguredSelectionQuery, cpMother);
+  if DataSet.IsEmpty then
+    Exit;
+  NumberField := DataSet.FieldByName('Nummer');
+  if NumberField.IsNull then
+    Exit;
+  CurrentNumber := NumberField.AsLargeInt;
+  if ConfiguredDerivedCachesCurrent and FParentCacheValid and
+     (FParentCachePerson = LongInt(CurrentNumber)) then
+  begin
+    AFather := FParentCacheFather;
+    AMother := FParentCacheMother;
+    Exit;
+  end;
+  Father := ConfiguredParentReference(DataSet, cpFather);
+  Mother := ConfiguredParentReference(DataSet, cpMother);
   if (Father.Status = cprNotFound) or (Mother.Status = cprNotFound) then
   begin
     FatherCount := 0;
     MotherCount := 0;
-    Lookup := TSQLQuery.Create(Self);
-    try
-      Lookup.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
-      Lookup.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
-      Lookup.ReadOnly := True;
-      Lookup.SQL.Assign(FConfiguredSelectionQuery.SQL);
-      Lookup.Open;
-      NumberField := Lookup.FieldByName('Nummer');
-      SurnameField := Lookup.FieldByName('Name');
-      GivenNamesField := Lookup.FieldByName('Vornamen');
-      while not Lookup.EOF do
+    for ParentIndex := 0 to 1 do
+    begin
+      if ParentIndex = 0 then
       begin
-        if not NumberField.IsNull then
-        begin
-          Number := NumberField.AsLargeInt;
-          if (Father.Number > 0) and (Number = Father.Number) then
-            AcceptMatch(Father, FatherCount);
-          if (Mother.Number > 0) and (Number = Mother.Number) then
-            AcceptMatch(Mother, MotherCount);
-        end;
-        Lookup.Next;
+        if Father.Status <> cprNotFound then Continue;
+        Number := Father.Number;
+      end
+      else
+      begin
+        if Mother.Status <> cprNotFound then Continue;
+        Number := Mother.Number;
       end;
-    finally
-      Lookup.Free;
+      if Number <= 0 then Continue;
+      Lookup := TSQLQuery.Create(Self);
+      try
+        Lookup.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+        Lookup.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+        Lookup.ReadOnly := True;
+        Lookup.SQL.Text := 'SELECT Nummer, Name, Vornamen FROM ' +
+          Table17.TableName + ' WHERE Nummer = :nr';
+        Lookup.ParamByName('nr').AsLargeInt := Number;
+        Lookup.Open;
+        NumberField := Lookup.FieldByName('Nummer');
+        SurnameField := Lookup.FieldByName('Name');
+        GivenNamesField := Lookup.FieldByName('Vornamen');
+        while not Lookup.EOF do
+        begin
+          if not NumberField.IsNull and (NumberField.AsLargeInt = Number) then
+          begin
+            if ParentIndex = 0 then AcceptMatch(Father, FatherCount)
+            else AcceptMatch(Mother, MotherCount);
+          end;
+          Lookup.Next;
+        end;
+      finally
+        Lookup.Free;
+      end;
     end;
   end;
   AFather := Father;
   AMother := Mother;
+  if (CurrentNumber > 0) and (CurrentNumber <= High(LongInt)) then
+  begin
+    FParentCachePerson := LongInt(CurrentNumber);
+    FParentCacheFather := AFather;
+    FParentCacheMother := AMother;
+    FParentCacheValid := True;
+  end;
 end;
 
 function TDataModule2.GetConfiguredAdoptiveParents(ASource: TDataSource;
@@ -4600,6 +6306,7 @@ var
   CurrentNumber, Number, FatherNumber, MotherNumber: Int64;
   FatherCount, MotherCount: Integer;
   FoundRecord: Boolean;
+  DataSet: TDataSet;
 
   function IntegerField(Field: TField): Boolean;
   begin
@@ -4662,13 +6369,9 @@ begin
   AFather.Status := cprUnavailable;
   AMother.Status := cprUnavailable;
   Result := cprUnavailable;
-  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
-     (FConfiguredSelectionQuery = nil) or
-     (ASource.DataSet <> FConfiguredSelectionQuery) or
-     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-     FConfiguredSelectionQuery.CanModify then Exit;
-  if FConfiguredSelectionQuery.IsEmpty then Exit(cprNoPerson);
-  NumberField := FConfiguredSelectionQuery.FieldByName('Nummer');
+  if not ResolveConfiguredSelectionDataSet(ASource, DataSet) then Exit;
+  if DataSet.IsEmpty then Exit(cprNoPerson);
+  NumberField := DataSet.FieldByName('Nummer');
   if NumberField.IsNull or (NumberField.AsLargeInt <= 0) or
      (NumberField.AsLargeInt > High(LongInt)) then Exit(cprInvalid);
   CurrentNumber := NumberField.AsLargeInt;
@@ -4748,30 +6451,17 @@ function TDataModule2.GetConfiguredSiblings(ASource: TDataSource;
   out AAmbiguousRows: Boolean): TConfiguredSiblingStatus;
 var
   Father, Mother: TConfiguredParentInfo;
-  Lookup: TSQLQuery;
-  Counts: TPersonNumberCounts;
-  NumberField, FatherField, MotherField, SurnameField, GivenNamesField: TField;
+  NumberField, FatherField, MotherField: TField;
   CurrentNumber, Number: Int64;
   Candidates, Rows: TConfiguredSiblings;
   CandidateCount, RowCount, Occurrences, I: Integer;
   SharedFather, SharedMother: Boolean;
+  DataSet: TDataSet;
 
   function IntegerField(Field: TField): Boolean;
   begin
     Result := (Field <> nil) and
       (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc, ftLargeint]);
-  end;
-
-  function MatchesParent(Field: TField; const ParentInfo: TConfiguredParentInfo;
-    PersonNumber: Int64): Boolean;
-  var
-    Ref: Int64;
-  begin
-    Result := False;
-    if (ParentInfo.Status <> cprNotFound) or not IntegerField(Field) or
-       Field.IsNull then Exit;
-    Ref := Field.AsLargeInt;
-    Result := (Ref = ParentInfo.Number) and (Ref <> PersonNumber);
   end;
 
   function SafeText(Field: TField): string;
@@ -4786,18 +6476,151 @@ var
           raise EDatabaseError.Create('Nicht-ASCII-Geschwistername wird nicht unterstuetzt.');
   end;
 
-  function CountOf(PersonNumber: LongInt): Integer;
+  function CountNumber(ANumber: Int64): Integer;
+  var
+    Q: TSQLQuery;
+    F: TField;
   begin
-    if not Counts.TryGetValue(PersonNumber, Result) then Result := 0;
+    Result := 0;
+    if ANumber <= 0 then Exit;
+    Q := TSQLQuery.Create(Self);
+    try
+      Q.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Q.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Q.ReadOnly := True;
+      Q.SQL.Text := 'SELECT Nummer FROM ' + Table17.TableName +
+        ' WHERE Nummer = :nr';
+      Q.ParamByName('nr').AsLargeInt := ANumber;
+      Q.Open;
+      F := Q.FieldByName('Nummer');
+      while not Q.EOF do
+      begin
+        if not F.IsNull and (F.AsLargeInt = ANumber) then Inc(Result);
+        Q.Next;
+      end;
+    finally
+      Q.Free;
+    end;
   end;
 
   procedure ResolveParent(var ParentInfo: TConfiguredParentInfo);
   begin
     if ParentInfo.Status <> cprNotFound then Exit;
-    case CountOf(ParentInfo.Number) of
+    case CountNumber(ParentInfo.Number) of
       0: ParentInfo.Status := cprNotFound;
       1: ParentInfo.Status := cprFound;
       else ParentInfo.Status := cprAmbiguous;
+    end;
+  end;
+
+  procedure SortCandidates(ALeft, ARight: Integer);
+  var
+    L, R: Integer;
+    Pivot: TConfiguredSibling;
+    SwapItem: TConfiguredSibling;
+  begin
+    L := ALeft;
+    R := ARight;
+    Pivot := Candidates[(ALeft + ARight) div 2];
+    repeat
+      while Candidates[L].Number < Pivot.Number do Inc(L);
+      while Candidates[R].Number > Pivot.Number do Dec(R);
+      if L <= R then
+      begin
+        SwapItem := Candidates[L];
+        Candidates[L] := Candidates[R];
+        Candidates[R] := SwapItem;
+        Inc(L);
+        Dec(R);
+      end;
+    until L > R;
+    if ALeft < R then SortCandidates(ALeft, R);
+    if L < ARight then SortCandidates(L, ARight);
+  end;
+
+  procedure ScanParent(AParentIsFather: Boolean);
+  var
+    Q: TSQLQuery;
+    FldNummer, FldVater, FldMutter, FldName, FldVornamen: TField;
+    FieldList: string;
+    RefNumber, OtherRef: Int64;
+    IsFather, IsMother: Boolean;
+  begin
+    if AParentIsFather then
+    begin
+      if (Father.Status <> cprNotFound) or not IntegerField(FatherField) then Exit;
+    end
+    else
+    begin
+      if (Mother.Status <> cprNotFound) or not IntegerField(MotherField) then Exit;
+    end;
+    Q := TSQLQuery.Create(Self);
+    try
+      Q.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Q.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Q.ReadOnly := True;
+      FieldList := 'Nummer, Name, Vornamen';
+      if IntegerField(FatherField) then FieldList := FieldList + ', Vater';
+      if IntegerField(MotherField) then FieldList := FieldList + ', Mutter';
+      if AParentIsFather then
+        Q.SQL.Text := 'SELECT ' + FieldList + ' FROM ' +
+          Table17.TableName + ' WHERE Vater = :nr'
+      else
+        Q.SQL.Text := 'SELECT ' + FieldList + ' FROM ' +
+          Table17.TableName + ' WHERE Mutter = :nr';
+      if AParentIsFather then
+        Q.ParamByName('nr').AsLargeInt := Father.Number
+      else
+        Q.ParamByName('nr').AsLargeInt := Mother.Number;
+      Q.Open;
+      FldNummer := Q.FieldByName('Nummer');
+      FldVater := Q.FindField('Vater');
+      FldMutter := Q.FindField('Mutter');
+      FldName := Q.FieldByName('Name');
+      FldVornamen := Q.FieldByName('Vornamen');
+      while not Q.EOF do
+      begin
+        if not FldNummer.IsNull then
+        begin
+          Number := FldNummer.AsLargeInt;
+          if (Number > 0) and (Number <= High(LongInt)) then
+          begin
+            IsFather := False;
+            IsMother := False;
+            if (FldVater <> nil) and not FldVater.IsNull then
+            begin
+              RefNumber := FldVater.AsLargeInt;
+              IsFather := (Father.Status = cprNotFound) and
+                (RefNumber = Father.Number) and (RefNumber <> Number);
+            end;
+            if (FldMutter <> nil) and not FldMutter.IsNull then
+            begin
+              OtherRef := FldMutter.AsLargeInt;
+              IsMother := (Mother.Status = cprNotFound) and
+                (OtherRef = Mother.Number) and (OtherRef <> Number);
+            end;
+            if (not AParentIsFather) and IsFather then
+            begin
+              Q.Next;
+              Continue;
+            end;
+            if (Number <> CurrentNumber) and (IsFather or IsMother) then
+            begin
+              if CandidateCount = Length(Candidates) then
+                SetLength(Candidates, CandidateCount * 2 + 8);
+              Candidates[CandidateCount].Number := LongInt(Number);
+              Candidates[CandidateCount].Surname := SafeText(FldName);
+              Candidates[CandidateCount].GivenNames := SafeText(FldVornamen);
+              Candidates[CandidateCount].SharedFather := IsFather;
+              Candidates[CandidateCount].SharedMother := IsMother;
+              Inc(CandidateCount);
+            end;
+          end;
+        end;
+        Q.Next;
+      end;
+    finally
+      Q.Free;
     end;
   end;
 
@@ -4809,101 +6632,54 @@ begin
   AMother := cprUnavailable;
   ASiblings := nil;
   AAmbiguousRows := False;
-  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
-     (FConfiguredSelectionQuery = nil) or
-     (ASource.DataSet <> FConfiguredSelectionQuery) or
-     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-     FConfiguredSelectionQuery.CanModify then Exit;
-  if FConfiguredSelectionQuery.IsEmpty then Exit(cssNoPerson);
-  NumberField := FConfiguredSelectionQuery.FieldByName('Nummer');
+  if not ResolveConfiguredSelectionDataSet(ASource, DataSet) then Exit;
+  if DataSet.IsEmpty then Exit(cssNoPerson);
+  NumberField := DataSet.FieldByName('Nummer');
   if NumberField.IsNull then Exit(cssInvalidPerson);
   CurrentNumber := NumberField.AsLargeInt;
   if (CurrentNumber <= 0) or (CurrentNumber > High(LongInt)) then
     Exit(cssInvalidPerson);
-  Father := ConfiguredParentReference(FConfiguredSelectionQuery, cpFather);
-  Mother := ConfiguredParentReference(FConfiguredSelectionQuery, cpMother);
-  Counts := TPersonNumberCounts.Create;
-  try
-    Lookup := TSQLQuery.Create(Self);
-    try
-      Lookup.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
-      Lookup.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
-      Lookup.ReadOnly := True;
-      Lookup.SQL.Assign(FConfiguredSelectionQuery.SQL);
-      Lookup.Open;
-      NumberField := Lookup.FieldByName('Nummer');
-      FatherField := Lookup.FindField('Vater');
-      MotherField := Lookup.FindField('Mutter');
-      if (Father.Status = cprNotFound) and not IntegerField(FatherField) then
-        if FatherField = nil then Father.Status := cprFieldMissing
-        else Father.Status := cprInvalid;
-      if (Mother.Status = cprNotFound) and not IntegerField(MotherField) then
-        if MotherField = nil then Mother.Status := cprFieldMissing
-        else Mother.Status := cprInvalid;
-      SurnameField := Lookup.FieldByName('Name');
-      GivenNamesField := Lookup.FieldByName('Vornamen');
-      CandidateCount := 0;
-      while not Lookup.EOF do
-      begin
-        if not NumberField.IsNull then
-        begin
-          Number := NumberField.AsLargeInt;
-          if (Number > 0) and (Number <= High(LongInt)) then
-          begin
-            if Counts.TryGetValue(LongInt(Number), Occurrences) then
-              Counts.Items[LongInt(Number)] := Occurrences + 1
-            else
-              Counts.Add(LongInt(Number), 1);
-            SharedFather := MatchesParent(FatherField, Father, Number);
-            SharedMother := MatchesParent(MotherField, Mother, Number);
-            if (Number <> CurrentNumber) and (SharedFather or SharedMother) then
-            begin
-              if CandidateCount = Length(Candidates) then
-                SetLength(Candidates, CandidateCount * 2 + 8);
-              Candidates[CandidateCount].Number := LongInt(Number);
-              Candidates[CandidateCount].Surname := SafeText(SurnameField);
-              Candidates[CandidateCount].GivenNames := SafeText(GivenNamesField);
-              Candidates[CandidateCount].SharedFather := SharedFather;
-              Candidates[CandidateCount].SharedMother := SharedMother;
-              Inc(CandidateCount);
-            end;
-          end;
-        end;
-        Lookup.Next;
-      end;
-    finally
-      Lookup.Free;
-    end;
-    if CountOf(LongInt(CurrentNumber)) <> 1 then
-      Exit(cssAmbiguousPerson);
-    ResolveParent(Father);
-    ResolveParent(Mother);
-    RowCount := 0;
-    SetLength(Rows, CandidateCount);
-    for I := 0 to CandidateCount - 1 do
+  Father := ConfiguredParentReference(DataSet, cpFather);
+  Mother := ConfiguredParentReference(DataSet, cpMother);
+  FatherField := FConfiguredSelectionQuery.FindField('Vater');
+  MotherField := FConfiguredSelectionQuery.FindField('Mutter');
+  if (Father.Status = cprNotFound) and not IntegerField(FatherField) then
+    if FatherField = nil then Father.Status := cprFieldMissing
+    else Father.Status := cprInvalid;
+  if (Mother.Status = cprNotFound) and not IntegerField(MotherField) then
+    if MotherField = nil then Mother.Status := cprFieldMissing
+    else Mother.Status := cprInvalid;
+  CandidateCount := 0;
+  ScanParent(True);
+  ScanParent(False);
+  if CandidateCount > 1 then SortCandidates(0, CandidateCount - 1);
+  if CountNumber(CurrentNumber) <> 1 then
+    Exit(cssAmbiguousPerson);
+  ResolveParent(Father);
+  ResolveParent(Mother);
+  RowCount := 0;
+  SetLength(Rows, CandidateCount);
+  for I := 0 to CandidateCount - 1 do
+  begin
+    SharedFather := Candidates[I].SharedFather and (Father.Status = cprFound);
+    SharedMother := Candidates[I].SharedMother and (Mother.Status = cprFound);
+    if not (SharedFather or SharedMother) then
+      Continue;
+    if CountNumber(Candidates[I].Number) <> 1 then
     begin
-      Candidates[I].SharedFather := Candidates[I].SharedFather and
-        (Father.Status = cprFound);
-      Candidates[I].SharedMother := Candidates[I].SharedMother and
-        (Mother.Status = cprFound);
-      if not (Candidates[I].SharedFather or Candidates[I].SharedMother) then
-        Continue;
-      if CountOf(Candidates[I].Number) <> 1 then
-      begin
-        AAmbiguousRows := True;
-        Continue;
-      end;
-      Rows[RowCount] := Candidates[I];
-      Inc(RowCount);
+      AAmbiguousRows := True;
+      Continue;
     end;
-    SetLength(Rows, RowCount);
-    AFather := Father.Status;
-    AMother := Mother.Status;
-    ASiblings := Rows;
-    Result := cssAvailable;
-  finally
-    Counts.Free;
+    Rows[RowCount] := Candidates[I];
+    Rows[RowCount].SharedFather := SharedFather;
+    Rows[RowCount].SharedMother := SharedMother;
+    Inc(RowCount);
   end;
+  SetLength(Rows, RowCount);
+  AFather := Father.Status;
+  AMother := Mother.Status;
+  ASiblings := Rows;
+  Result := cssAvailable;
 end;
 
 function TDataModule2.GetConfiguredChildren(ASource: TDataSource;
@@ -4912,18 +6688,16 @@ function TDataModule2.GetConfiguredChildren(ASource: TDataSource;
   out AAmbiguousRows: Boolean): TConfiguredChildrenStatus;
 var
   Query, AdoptionQuery: TSQLQuery;
-  Counts: TPersonNumberCounts;
-  PeopleIndex: TConfiguredChildPersonIndex;
-  People: array of TConfiguredChildPersonRow;
   NumberField, FatherField, MotherField, SurnameField, GivenField: TField;
   BirthYearField, BaptismYearField, DeathYearField, BurialYearField: TField;
   AdoptionNumberField, AdoptionFatherField, AdoptionMotherField: TField;
   CurrentNumber, Number, AdoptionFatherNumber, AdoptionMotherNumber: Int64;
   Candidates, Rows: TConfiguredChildren;
-  CandidateCount, RowCount, Occurrences, I, ExistingIndex: Integer;
-  PersonCount, PersonIndex: SizeInt;
+  CandidateCount, RowCount, I, ExistingIndex: Integer;
   AsFather, AsMother: Boolean;
   Directory, AdoptionTable: string;
+  DataSet: TDataSet;
+  T: QWord;
 
   function FieldStatus(Field: TField): TConfiguredChildFieldStatus;
   begin
@@ -4951,13 +6725,238 @@ var
           raise EDatabaseError.Create('Nicht-ASCII-Kindername wird nicht unterstuetzt.');
   end;
 
-  function CountOf(PersonNumber: LongInt): Integer;
+  function CountNumber(ANumber: Int64): Integer;
+  var
+    Q: TSQLQuery;
+    F: TField;
   begin
-    if not Counts.TryGetValue(PersonNumber, Result) then Result := 0;
+    Result := 0;
+    if ANumber <= 0 then Exit;
+    Q := TSQLQuery.Create(Self);
+    try
+      Q.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Q.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Q.ReadOnly := True;
+      Q.SQL.Text := 'SELECT Nummer FROM ' + Table17.TableName +
+        ' WHERE Nummer = :nr';
+      Q.ParamByName('nr').AsLargeInt := ANumber;
+      Q.Open;
+      F := Q.FieldByName('Nummer');
+      while not Q.EOF do
+      begin
+        if not F.IsNull and (F.AsLargeInt = ANumber) then Inc(Result);
+        Q.Next;
+      end;
+    finally
+      Q.Free;
+    end;
+  end;
+
+  function PersonFieldList: string;
+  begin
+    Result := 'Nummer, Name, Vornamen';
+    if FConfiguredSelectionQuery.FindField('Gebjahr') <> nil then
+      Result := Result + ', Gebjahr';
+    if FConfiguredSelectionQuery.FindField('Taufjahr') <> nil then
+      Result := Result + ', Taufjahr';
+    if FConfiguredSelectionQuery.FindField('Stjahr') <> nil then
+      Result := Result + ', Stjahr';
+    if FConfiguredSelectionQuery.FindField('Begjahr') <> nil then
+      Result := Result + ', Begjahr';
+    if AFatherField = ccfAvailable then Result := Result + ', Vater';
+    if AMotherField = ccfAvailable then Result := Result + ', Mutter';
+  end;
+
+  procedure SortCandidates(ALeft, ARight: Integer);
+  var
+    L, R: Integer;
+    Pivot: TConfiguredChild;
+    SwapItem: TConfiguredChild;
+  begin
+    L := ALeft;
+    R := ARight;
+    Pivot := Candidates[(ALeft + ARight) div 2];
+    repeat
+      while Candidates[L].Number < Pivot.Number do Inc(L);
+      while Candidates[R].Number > Pivot.Number do Dec(R);
+      if L <= R then
+      begin
+        SwapItem := Candidates[L];
+        Candidates[L] := Candidates[R];
+        Candidates[R] := SwapItem;
+        Inc(L);
+        Dec(R);
+      end;
+    until L > R;
+    if ALeft < R then SortCandidates(ALeft, R);
+    if L < ARight then SortCandidates(L, ARight);
+  end;
+
+  procedure ScanChildren(AParentIsFather: Boolean);
+  var
+    Q: TSQLQuery;
+    FldNummer, FldVater, FldMutter, FldName, FldVornamen: TField;
+    FldGebjahr, FldTaufjahr, FldStjahr, FldBegjahr: TField;
+    RefFather, RefMother: Int64;
+    HasFather, HasMother: Boolean;
+    FieldList: string;
+  begin
+    if AParentIsFather then
+    begin
+      if AFatherField <> ccfAvailable then Exit;
+    end
+    else
+    begin
+      if AMotherField <> ccfAvailable then Exit;
+    end;
+    FieldList := PersonFieldList;
+    Q := TSQLQuery.Create(Self);
+    try
+      Q.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Q.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Q.ReadOnly := True;
+      if AParentIsFather then
+        Q.SQL.Text := 'SELECT ' + FieldList + ' FROM ' + Table17.TableName +
+          ' WHERE Vater = :nr'
+      else
+        Q.SQL.Text := 'SELECT ' + FieldList + ' FROM ' + Table17.TableName +
+          ' WHERE Mutter = :nr';
+      Q.ParamByName('nr').AsLargeInt := CurrentNumber;
+      Q.Open;
+      FldNummer := Q.FieldByName('Nummer');
+      FldVater := Q.FindField('Vater');
+      FldMutter := Q.FindField('Mutter');
+      FldName := Q.FieldByName('Name');
+      FldVornamen := Q.FieldByName('Vornamen');
+      FldGebjahr := Q.FindField('Gebjahr');
+      FldTaufjahr := Q.FindField('Taufjahr');
+      FldStjahr := Q.FindField('Stjahr');
+      FldBegjahr := Q.FindField('Begjahr');
+      while not Q.EOF do
+      begin
+        if not FldNummer.IsNull then
+        begin
+          Number := FldNummer.AsLargeInt;
+          if (Number > 0) and (Number <= High(LongInt)) then
+          begin
+            HasFather := (AFatherField = ccfAvailable) and (FldVater <> nil) and
+              not FldVater.IsNull;
+            HasMother := (AMotherField = ccfAvailable) and (FldMutter <> nil) and
+              not FldMutter.IsNull;
+            if HasFather then RefFather := FldVater.AsLargeInt else RefFather := 0;
+            if HasMother then RefMother := FldMutter.AsLargeInt else RefMother := 0;
+            AsFather := HasFather and (RefFather = CurrentNumber);
+            AsMother := HasMother and (RefMother = CurrentNumber);
+            if (not AParentIsFather) and AsFather then
+            begin
+              Q.Next;
+              Continue;
+            end;
+            if (Number <> CurrentNumber) and (AsFather or AsMother) then
+            begin
+              if CandidateCount = Length(Candidates) then
+                SetLength(Candidates, CandidateCount * 2 + 8);
+              Candidates[CandidateCount].Number := LongInt(Number);
+              Candidates[CandidateCount].Surname := SafeText(FldName);
+              Candidates[CandidateCount].GivenNames := SafeText(FldVornamen);
+              Candidates[CandidateCount].AsFather := AsFather;
+              Candidates[CandidateCount].AsMother := AsMother;
+              Candidates[CandidateCount].IsAdoptive := False;
+              Candidates[CandidateCount].BirthYear := SafeText(FldGebjahr);
+              Candidates[CandidateCount].BaptismYear := SafeText(FldTaufjahr);
+              Candidates[CandidateCount].DeathYear := SafeText(FldStjahr);
+              Candidates[CandidateCount].BurialYear := SafeText(FldBegjahr);
+              Candidates[CandidateCount].PartnerNumber := 0;
+              if AsFather and (RefMother <> CurrentNumber) then
+                Candidates[CandidateCount].PartnerNumber := RefMother
+              else if AsMother and (RefFather <> CurrentNumber) then
+                Candidates[CandidateCount].PartnerNumber := RefFather;
+              Inc(CandidateCount);
+            end;
+          end;
+        end;
+        Q.Next;
+      end;
+    finally
+      Q.Free;
+    end;
+  end;
+
+  procedure AppendAdoptive(ANumber, APartnerNumber: Int64);
+  var
+    Q: TSQLQuery;
+    FldNummer, FldName, FldVornamen: TField;
+    FldGebjahr, FldTaufjahr, FldStjahr, FldBegjahr: TField;
+    FieldList: string;
+    Count, J: Integer;
+    Row: TConfiguredChild;
+  begin
+    FieldList := PersonFieldList;
+    if AFatherField = ccfAvailable then
+      FieldList := StringReplace(FieldList, ', Vater', '', []);
+    if AMotherField = ccfAvailable then
+      FieldList := StringReplace(FieldList, ', Mutter', '', []);
+    Q := TSQLQuery.Create(Self);
+    try
+      Q.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Q.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Q.ReadOnly := True;
+      Q.SQL.Text := 'SELECT ' + FieldList + ' FROM ' + Table17.TableName +
+        ' WHERE Nummer = :nr';
+      Q.ParamByName('nr').AsLargeInt := ANumber;
+      Q.Open;
+      FldNummer := Q.FieldByName('Nummer');
+      FldName := Q.FieldByName('Name');
+      FldVornamen := Q.FieldByName('Vornamen');
+      FldGebjahr := Q.FindField('Gebjahr');
+      FldTaufjahr := Q.FindField('Taufjahr');
+      FldStjahr := Q.FindField('Stjahr');
+      FldBegjahr := Q.FindField('Begjahr');
+      Count := 0;
+      Row := Default(TConfiguredChild);
+      while not Q.EOF do
+      begin
+        if not FldNummer.IsNull and (FldNummer.AsLargeInt = ANumber) then
+        begin
+          Inc(Count);
+          if Count = 1 then
+          begin
+            Row.Number := LongInt(ANumber);
+            Row.Surname := SafeText(FldName);
+            Row.GivenNames := SafeText(FldVornamen);
+            Row.BirthYear := SafeText(FldGebjahr);
+            Row.BaptismYear := SafeText(FldTaufjahr);
+            Row.DeathYear := SafeText(FldStjahr);
+            Row.BurialYear := SafeText(FldBegjahr);
+          end;
+        end;
+        Q.Next;
+      end;
+    finally
+      Q.Free;
+    end;
+    if Count <> 1 then Exit;
+    ExistingIndex := -1;
+    for J := 0 to RowCount - 1 do
+      if Rows[J].Number = LongInt(ANumber) then
+      begin
+        ExistingIndex := J;
+        Break;
+      end;
+    if ExistingIndex >= 0 then
+      Rows[ExistingIndex].IsAdoptive := True
+    else
+    begin
+      SetLength(Rows, RowCount + 1);
+      Row.PartnerNumber := APartnerNumber;
+      if Row.PartnerNumber = CurrentNumber then Row.PartnerNumber := 0;
+      Row.IsAdoptive := True;
+      Rows[RowCount] := Row;
+      Inc(RowCount);
+    end;
   end;
 
 begin
-  People := nil;
   Candidates := nil;
   Rows := nil;
   Result := ccsUnavailable;
@@ -4965,206 +6964,105 @@ begin
   AMotherField := ccfMissing;
   AChildren := nil;
   AAmbiguousRows := False;
-  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
-     (FConfiguredSelectionQuery = nil) or
-     (ASource.DataSet <> FConfiguredSelectionQuery) or
-     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-     FConfiguredSelectionQuery.CanModify then Exit;
-  if FConfiguredSelectionQuery.IsEmpty then Exit(ccsNoPerson);
-  NumberField := FConfiguredSelectionQuery.FieldByName('Nummer');
+  if not ResolveConfiguredSelectionDataSet(ASource, DataSet) then Exit;
+  if DataSet.IsEmpty then Exit(ccsNoPerson);
+  NumberField := DataSet.FieldByName('Nummer');
   if NumberField.IsNull then Exit(ccsInvalidPerson);
   CurrentNumber := NumberField.AsLargeInt;
   if (CurrentNumber <= 0) or (CurrentNumber > High(LongInt)) then
     Exit(ccsInvalidPerson);
-  Counts := TPersonNumberCounts.Create;
-  PeopleIndex := TConfiguredChildPersonIndex.Create;
-  try
-    Query := TSQLQuery.Create(Self);
+  if ConfiguredDerivedCachesCurrent and FChildrenCacheValid and
+     (FChildrenCachePerson = LongInt(CurrentNumber)) then
+  begin
+    AFatherField := FChildrenCacheFather;
+    AMotherField := FChildrenCacheMother;
+    AChildren := FChildrenCacheChildren;
+    AAmbiguousRows := FChildrenCacheAmbiguous;
+    Exit(FChildrenCacheStatus);
+  end;
+  T := GetTickCount64;
+  AHW52ProfilLog('        Children: start');
+  FatherField := FConfiguredSelectionQuery.FindField('Vater');
+  MotherField := FConfiguredSelectionQuery.FindField('Mutter');
+  AFatherField := FieldStatus(FatherField);
+  AMotherField := FieldStatus(MotherField);
+  CandidateCount := 0;
+  ScanChildren(True);
+  ScanChildren(False);
+  if CandidateCount > 1 then SortCandidates(0, CandidateCount - 1);
+  AHW52ProfilMark('        Children: WHERE-Scan', T);
+  if CountNumber(CurrentNumber) <> 1 then Exit(ccsAmbiguousPerson);
+  RowCount := 0;
+  SetLength(Rows, CandidateCount);
+  for I := 0 to CandidateCount - 1 do
+    if CountNumber(Candidates[I].Number) <> 1 then
+      AAmbiguousRows := True
+    else
+    begin
+      Rows[RowCount] := Candidates[I];
+      Inc(RowCount);
+    end;
+
+  Directory := ReadOnlyPersonSelectionDirectory;
+  AdoptionTable := '';
+  if Directory <> '' then
+    AdoptionTable := ResolveTenantTableName(Directory, 'adp.DB', False);
+  if AdoptionTable <> '' then
+  begin
+    AdoptionQuery := TSQLQuery.Create(Self);
     try
-      Query.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
-      Query.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
-      Query.ReadOnly := True;
-      Query.SQL.Assign(FConfiguredSelectionQuery.SQL);
-      Query.Open;
-      NumberField := Query.FieldByName('Nummer');
-      FatherField := Query.FindField('Vater');
-      MotherField := Query.FindField('Mutter');
-      AFatherField := FieldStatus(FatherField);
-      AMotherField := FieldStatus(MotherField);
-      SurnameField := Query.FieldByName('Name');
-      GivenField := Query.FieldByName('Vornamen');
-      BirthYearField := Query.FindField('Gebjahr');
-      BaptismYearField := Query.FindField('Taufjahr');
-      DeathYearField := Query.FindField('Stjahr');
-      BurialYearField := Query.FindField('Begjahr');
-      PersonCount := 0;
-      while not Query.EOF do
+      AdoptionQuery.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      AdoptionQuery.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      AdoptionQuery.ReadOnly := True;
+      AdoptionQuery.SQL.Text := 'SELECT * FROM ' + AdoptionTable;
+      AdoptionQuery.Open;
+      AdoptionNumberField := AdoptionQuery.FindField('Nummer');
+      AdoptionFatherField := AdoptionQuery.FindField('Av');
+      AdoptionMotherField := AdoptionQuery.FindField('Am');
+      if IntegerField(AdoptionNumberField) and
+         IntegerField(AdoptionFatherField) and
+         IntegerField(AdoptionMotherField) then
       begin
-        if not NumberField.IsNull then
+        while not AdoptionQuery.EOF do
         begin
-          Number := NumberField.AsLargeInt;
-          if (Number > 0) and (Number <= High(LongInt)) then
+          if not AdoptionNumberField.IsNull then
           begin
-            if Counts.TryGetValue(LongInt(Number), Occurrences) then
-              Counts.Items[LongInt(Number)] := Occurrences + 1
-            else Counts.Add(LongInt(Number), 1);
-            if not PeopleIndex.ContainsKey(LongInt(Number)) then
+            Number := AdoptionNumberField.AsLargeInt;
+            AdoptionFatherNumber := 0;
+            AdoptionMotherNumber := 0;
+            if not AdoptionFatherField.IsNull then
+              AdoptionFatherNumber := AdoptionFatherField.AsLargeInt;
+            if not AdoptionMotherField.IsNull then
+              AdoptionMotherNumber := AdoptionMotherField.AsLargeInt;
+            if (Number > 0) and (Number <= High(LongInt)) and
+               (Number <> CurrentNumber) and
+               ((AdoptionFatherNumber = CurrentNumber) or
+                (AdoptionMotherNumber = CurrentNumber)) then
             begin
-              PeopleIndex.Add(LongInt(Number), PersonCount);
-              SetLength(People, PersonCount + 1);
-              People[PersonCount].Number := LongInt(Number);
-              People[PersonCount].Surname := SafeText(SurnameField);
-              People[PersonCount].GivenNames := SafeText(GivenField);
-              People[PersonCount].BirthYear := SafeText(BirthYearField);
-              People[PersonCount].BaptismYear := SafeText(BaptismYearField);
-              People[PersonCount].DeathYear := SafeText(DeathYearField);
-              People[PersonCount].BurialYear := SafeText(BurialYearField);
-              People[PersonCount].HasFather :=
-                (AFatherField = ccfAvailable) and not FatherField.IsNull;
-              People[PersonCount].HasMother :=
-                (AMotherField = ccfAvailable) and not MotherField.IsNull;
-              if People[PersonCount].HasFather then
-                People[PersonCount].FatherNumber := FatherField.AsLargeInt
+              if AdoptionFatherNumber = CurrentNumber then
+                AppendAdoptive(Number, AdoptionMotherNumber)
               else
-                People[PersonCount].FatherNumber := 0;
-              if People[PersonCount].HasMother then
-                People[PersonCount].MotherNumber := MotherField.AsLargeInt
-              else
-                People[PersonCount].MotherNumber := 0;
-              Inc(PersonCount);
+                AppendAdoptive(Number, AdoptionFatherNumber);
             end;
           end;
+          AdoptionQuery.Next;
         end;
-        Query.Next;
       end;
     finally
-      Query.Free;
+      AdoptionQuery.Free;
     end;
-    if CountOf(LongInt(CurrentNumber)) <> 1 then Exit(ccsAmbiguousPerson);
-    CandidateCount := 0;
-    SetLength(Candidates, 0);
-    for I := 0 to High(People) do
-    begin
-      AsFather := People[I].HasFather and
-        (People[I].FatherNumber = CurrentNumber);
-      AsMother := People[I].HasMother and
-        (People[I].MotherNumber = CurrentNumber);
-      if (People[I].Number <> CurrentNumber) and (AsFather or AsMother) then
-      begin
-        if CandidateCount = Length(Candidates) then
-          SetLength(Candidates, CandidateCount * 2 + 8);
-        Candidates[CandidateCount].Number := People[I].Number;
-        Candidates[CandidateCount].Surname := People[I].Surname;
-        Candidates[CandidateCount].GivenNames := People[I].GivenNames;
-        Candidates[CandidateCount].AsFather := AsFather;
-        Candidates[CandidateCount].AsMother := AsMother;
-        Candidates[CandidateCount].IsAdoptive := False;
-        Candidates[CandidateCount].BirthYear := People[I].BirthYear;
-        Candidates[CandidateCount].BaptismYear := People[I].BaptismYear;
-        Candidates[CandidateCount].DeathYear := People[I].DeathYear;
-        Candidates[CandidateCount].BurialYear := People[I].BurialYear;
-        if AsFather and (People[I].MotherNumber <> CurrentNumber) then
-          Candidates[CandidateCount].PartnerNumber := People[I].MotherNumber
-        else if AsMother and (People[I].FatherNumber <> CurrentNumber) then
-          Candidates[CandidateCount].PartnerNumber := People[I].FatherNumber;
-        Inc(CandidateCount);
-      end;
-    end;
-    RowCount := 0;
-    SetLength(Rows, CandidateCount);
-    for I := 0 to CandidateCount - 1 do
-      if CountOf(Candidates[I].Number) <> 1 then
-        AAmbiguousRows := True
-      else
-      begin
-        Rows[RowCount] := Candidates[I];
-        Inc(RowCount);
-      end;
-
-    Directory := ReadOnlyPersonSelectionDirectory;
-    AdoptionTable := '';
-    if Directory <> '' then
-      AdoptionTable := ResolveTenantTableName(Directory, 'adp.DB', False);
-    if AdoptionTable <> '' then
-    begin
-      AdoptionQuery := TSQLQuery.Create(Self);
-      try
-        AdoptionQuery.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
-        AdoptionQuery.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
-        AdoptionQuery.ReadOnly := True;
-        AdoptionQuery.SQL.Text := 'SELECT * FROM ' + AdoptionTable;
-        AdoptionQuery.Open;
-        AdoptionNumberField := AdoptionQuery.FindField('Nummer');
-        AdoptionFatherField := AdoptionQuery.FindField('Av');
-        AdoptionMotherField := AdoptionQuery.FindField('Am');
-        if IntegerField(AdoptionNumberField) and
-           IntegerField(AdoptionFatherField) and
-           IntegerField(AdoptionMotherField) then
-        begin
-          while not AdoptionQuery.EOF do
-          begin
-            if not AdoptionNumberField.IsNull then
-            begin
-              Number := AdoptionNumberField.AsLargeInt;
-              AdoptionFatherNumber := 0;
-              AdoptionMotherNumber := 0;
-              if not AdoptionFatherField.IsNull then
-                AdoptionFatherNumber := AdoptionFatherField.AsLargeInt;
-              if not AdoptionMotherField.IsNull then
-                AdoptionMotherNumber := AdoptionMotherField.AsLargeInt;
-              if (Number > 0) and (Number <= High(LongInt)) and
-                 (Number <> CurrentNumber) and
-                 ((AdoptionFatherNumber = CurrentNumber) or
-                  (AdoptionMotherNumber = CurrentNumber)) and
-                 PeopleIndex.TryGetValue(LongInt(Number), PersonIndex) and
-                 (CountOf(LongInt(Number)) = 1) then
-              begin
-                ExistingIndex := -1;
-                for I := 0 to RowCount - 1 do
-                  if Rows[I].Number = LongInt(Number) then
-                  begin
-                    ExistingIndex := I;
-                    Break;
-                  end;
-                if ExistingIndex >= 0 then
-                  Rows[ExistingIndex].IsAdoptive := True
-                else
-                begin
-                  SetLength(Rows, RowCount + 1);
-                  Rows[RowCount] := Default(TConfiguredChild);
-                  Rows[RowCount].Number := LongInt(Number);
-                  Rows[RowCount].Surname := People[PersonIndex].Surname;
-                  Rows[RowCount].GivenNames := People[PersonIndex].GivenNames;
-                  Rows[RowCount].BirthYear := People[PersonIndex].BirthYear;
-                  Rows[RowCount].BaptismYear := People[PersonIndex].BaptismYear;
-                  Rows[RowCount].DeathYear := People[PersonIndex].DeathYear;
-                  Rows[RowCount].BurialYear := People[PersonIndex].BurialYear;
-                  if AdoptionFatherNumber = CurrentNumber then
-                    Rows[RowCount].PartnerNumber := AdoptionMotherNumber
-                  else
-                    Rows[RowCount].PartnerNumber := AdoptionFatherNumber;
-                  if Rows[RowCount].PartnerNumber = CurrentNumber then
-                    Rows[RowCount].PartnerNumber := 0;
-                  Rows[RowCount].IsAdoptive := True;
-                  Inc(RowCount);
-                end;
-              end;
-            end;
-            AdoptionQuery.Next;
-          end;
-        end;
-      finally
-        AdoptionQuery.Free;
-      end;
-    end;
-
-    SetLength(Rows, RowCount);
-    AChildren := Rows;
-    Result := ccsAvailable;
-  finally
-    PeopleIndex.Free;
-    Counts.Free;
   end;
+
+  SetLength(Rows, RowCount);
+  AChildren := Rows;
+  Result := ccsAvailable;
+  FChildrenCachePerson := LongInt(CurrentNumber);
+  FChildrenCacheFather := AFatherField;
+  FChildrenCacheMother := AMotherField;
+  FChildrenCacheChildren := AChildren;
+  FChildrenCacheAmbiguous := AAmbiguousRows;
+  FChildrenCacheStatus := Result;
+  FChildrenCacheValid := True;
 end;
 
 function TDataModule2.GetConfiguredPartnerships(ASource: TDataSource;
@@ -5180,7 +7078,9 @@ var
     BaptismYearField, DeathDayField, DeathMonthField, DeathYearField,
     BurialDayField, BurialMonthField, BurialYearField: TField;
   CurrentNumber, Number, RecordNumber: Int64;
-  Count: Integer;
+  Count, QueryRow: Integer;
+  DataSet: TDataSet;
+  T: QWord;
 
   function IntegerField(Field: TField): Boolean;
   begin
@@ -5204,93 +7104,151 @@ var
           raise EDatabaseError.Create('Nicht-ASCII-Text in Partnerschaft wird nicht unterstuetzt.');
   end;
 
+  function PartnerFieldList: string;
+  begin
+    Result := 'Nummer, Name, Vornamen';
+    if FConfiguredSelectionQuery.FindField('Gebjahr') <> nil then
+      Result := Result + ', Gebjahr';
+    if FConfiguredSelectionQuery.FindField('Taufjahr') <> nil then
+      Result := Result + ', Taufjahr';
+    if FConfiguredSelectionQuery.FindField('Sttag') <> nil then
+      Result := Result + ', Sttag';
+    if FConfiguredSelectionQuery.FindField('Stmonat') <> nil then
+      Result := Result + ', Stmonat';
+    if FConfiguredSelectionQuery.FindField('Stjahr') <> nil then
+      Result := Result + ', Stjahr';
+    if FConfiguredSelectionQuery.FindField('Begtag') <> nil then
+      Result := Result + ', Begtag';
+    if FConfiguredSelectionQuery.FindField('Begmonat') <> nil then
+      Result := Result + ', Begmonat';
+    if FConfiguredSelectionQuery.FindField('Begjahr') <> nil then
+      Result := Result + ', Begjahr';
+  end;
+
+  function CurrentPersonIsUnique: Boolean;
+  var
+    Q: TSQLQuery;
+    F: TField;
+    Hits: Integer;
+  begin
+    Result := False;
+    Q := TSQLQuery.Create(Self);
+    try
+      Q.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Q.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Q.ReadOnly := True;
+      Q.SQL.Text := 'SELECT Nummer FROM ' + Table17.TableName +
+        ' WHERE Nummer = :nr';
+      Q.ParamByName('nr').AsLargeInt := CurrentNumber;
+      Q.Open;
+      F := Q.FieldByName('Nummer');
+      Hits := 0;
+      while not Q.EOF do
+      begin
+        if not F.IsNull and (F.AsLargeInt = CurrentNumber) then Inc(Hits);
+        Q.Next;
+      end;
+      Result := Hits = 1;
+    finally
+      Q.Free;
+    end;
+  end;
+
+  procedure ResolvePartner(APartnerNumber: Int64);
+  var
+    Q: TSQLQuery;
+    FldNummer, FldName, FldVornamen: TField;
+    FldBirthYear, FldBaptismYear, FldDeathDay, FldDeathMonth,
+      FldDeathYear, FldBurialDay, FldBurialMonth, FldBurialYear: TField;
+    Hits: Integer;
+  begin
+    if People.ContainsKey(LongInt(APartnerNumber)) then Exit;
+    Q := TSQLQuery.Create(Self);
+    try
+      Q.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Q.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Q.ReadOnly := True;
+      Q.SQL.Text := 'SELECT ' + PartnerFieldList + ' FROM ' + Table17.TableName +
+        ' WHERE Nummer = :nr';
+      Q.ParamByName('nr').AsLargeInt := APartnerNumber;
+      Q.Open;
+      FldNummer := Q.FieldByName('Nummer');
+      FldName := Q.FieldByName('Name');
+      FldVornamen := Q.FieldByName('Vornamen');
+      FldBirthYear := Q.FindField('Gebjahr');
+      FldBaptismYear := Q.FindField('Taufjahr');
+      FldDeathDay := Q.FindField('Sttag');
+      FldDeathMonth := Q.FindField('Stmonat');
+      FldDeathYear := Q.FindField('Stjahr');
+      FldBurialDay := Q.FindField('Begtag');
+      FldBurialMonth := Q.FindField('Begmonat');
+      FldBurialYear := Q.FindField('Begjahr');
+      Hits := 0;
+      Person := Default(TConfiguredParentInfo);
+      while not Q.EOF do
+      begin
+        if not FldNummer.IsNull and (FldNummer.AsLargeInt = APartnerNumber) then
+        begin
+          Inc(Hits);
+          if Hits = 1 then
+          begin
+            Person.Status := cprFound;
+            Person.Surname := SafeText(FldName);
+            Person.GivenNames := SafeText(FldVornamen);
+            Person.BirthYear := SafeText(FldBirthYear);
+            Person.BaptismYear := SafeText(FldBaptismYear);
+            Person.DeathYear := SafeText(FldDeathYear);
+            Person.BurialYear := SafeText(FldBurialYear);
+            Person.HasDeathEvent := (SafeText(FldDeathDay) <> '') or
+              (SafeText(FldDeathMonth) <> '') or (Person.DeathYear <> '');
+            Person.HasBurialEvent := (SafeText(FldBurialDay) <> '') or
+              (SafeText(FldBurialMonth) <> '') or (Person.BurialYear <> '');
+          end;
+        end;
+        Q.Next;
+      end;
+      if Hits = 0 then
+      begin
+        Person := Default(TConfiguredParentInfo);
+        Person.Status := cprNotFound;
+      end
+      else if Hits > 1 then
+      begin
+        Person := Default(TConfiguredParentInfo);
+        Person.Status := cprAmbiguous;
+      end;
+    finally
+      Q.Free;
+    end;
+    People.Add(LongInt(APartnerNumber), Person);
+  end;
+
 begin
   APartnerships := nil;
   Result := cpsUnavailable;
-  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
-     (FConfiguredSelectionQuery = nil) or
-     (ASource.DataSet <> FConfiguredSelectionQuery) or
-     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-     FConfiguredSelectionQuery.CanModify then Exit;
-  if FConfiguredSelectionQuery.IsEmpty then Exit(cpsNoPerson);
-  NumberField := FConfiguredSelectionQuery.FieldByName('Nummer');
+  if not ResolveConfiguredSelectionDataSet(ASource, DataSet) then Exit;
+  if DataSet.IsEmpty then Exit(cpsNoPerson);
+  NumberField := DataSet.FieldByName('Nummer');
   if NumberField.IsNull then Exit(cpsInvalidPerson);
   CurrentNumber := NumberField.AsLargeInt;
   if (CurrentNumber <= 0) or (CurrentNumber > High(LongInt)) then
     Exit(cpsInvalidPerson);
+  if ConfiguredDerivedCachesCurrent and FPartnershipCacheValid and
+     (FPartnershipCachePerson = LongInt(CurrentNumber)) then
+  begin
+    APartnerships := FPartnershipCacheRows;
+    Exit(FPartnershipCacheStatus);
+  end;
   People := TConfiguredPersonMap.Create;
   try
-    Query := TSQLQuery.Create(Self);
-    try
-      Query.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
-      Query.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
-      Query.ReadOnly := True;
-      Query.SQL.Assign(FConfiguredSelectionQuery.SQL);
-      Query.Open;
-      NumberField := Query.FieldByName('Nummer');
-      SurnameField := Query.FieldByName('Name');
-      GivenField := Query.FieldByName('Vornamen');
-      BirthYearField := Query.FindField('Gebjahr');
-      BaptismYearField := Query.FindField('Taufjahr');
-      DeathDayField := Query.FindField('Sttag');
-      DeathMonthField := Query.FindField('Stmonat');
-      DeathYearField := Query.FindField('Stjahr');
-      BurialDayField := Query.FindField('Begtag');
-      BurialMonthField := Query.FindField('Begmonat');
-      BurialYearField := Query.FindField('Begjahr');
-      while not Query.EOF do
-      begin
-        if not NumberField.IsNull then
-        begin
-          Number := NumberField.AsLargeInt;
-          if (Number > 0) and (Number <= High(LongInt)) then
-          begin
-            if People.TryGetValue(LongInt(Number), Person) then
-            begin
-              Person.Status := cprAmbiguous;
-              Person.Surname := '';
-              Person.GivenNames := '';
-              Person.BirthYear := '';
-              Person.BaptismYear := '';
-              Person.DeathYear := '';
-              Person.BurialYear := '';
-              Person.HasDeathEvent := False;
-              Person.HasBurialEvent := False;
-              People.Items[LongInt(Number)] := Person;
-            end
-            else
-            begin
-              Person := Default(TConfiguredParentInfo);
-              Person.Status := cprFound;
-              Person.Surname := SafeText(SurnameField);
-              Person.GivenNames := SafeText(GivenField);
-              Person.BirthYear := SafeText(BirthYearField);
-              Person.BaptismYear := SafeText(BaptismYearField);
-              Person.DeathYear := SafeText(DeathYearField);
-              Person.BurialYear := SafeText(BurialYearField);
-              Person.HasDeathEvent := (SafeText(DeathDayField) <> '') or
-                (SafeText(DeathMonthField) <> '') or
-                (Person.DeathYear <> '');
-              Person.HasBurialEvent := (SafeText(BurialDayField) <> '') or
-                (SafeText(BurialMonthField) <> '') or
-                (Person.BurialYear <> '');
-              People.Add(LongInt(Number), Person);
-            end;
-          end;
-        end;
-        Query.Next;
-      end;
-    finally
-      Query.Free;
-    end;
-    if not People.TryGetValue(LongInt(CurrentNumber), Person) or
-       (Person.Status <> cprFound) then Exit(cpsAmbiguousPerson);
+    if not CurrentPersonIsUnique then Exit(cpsAmbiguousPerson);
     Query := TSQLQuery.Create(Self);
     try
       Query.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
       Query.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
       Query.ReadOnly := True;
       Query.SQL.Text := 'SELECT * FROM ' + Table5.TableName;
+      T := GetTickCount64;
       Query.Open;
       OwnerField := Query.FindField('Nummer');
       if not IntegerField(OwnerField) then Exit(cpsInvalidTable);
@@ -5301,9 +7259,13 @@ begin
       YearField := Query.FindField('Hjahr');
       CivilYearField := Query.FindField('Sajahr');
       Count := 0;
+      QueryRow := 0;
       Rows := nil;
       while not Query.EOF do
       begin
+        Inc(QueryRow);
+        if (QueryRow and 2047) = 0 then
+          AHW52Pump;
         if not OwnerField.IsNull and (OwnerField.AsLargeInt = CurrentNumber) then
         begin
           if RecordNumberField.IsNull then Exit(cpsInvalidTable);
@@ -5334,31 +7296,42 @@ begin
             else
             begin
               Rows[Count].PartnerNumber := LongInt(Number);
-              if People.TryGetValue(LongInt(Number), Person) then
-              begin
-                Rows[Count].PartnerStatus := Person.Status;
-                Rows[Count].Surname := Person.Surname;
-                Rows[Count].GivenNames := Person.GivenNames;
-                Rows[Count].PartnerBirthYear := Person.BirthYear;
-                Rows[Count].PartnerBaptismYear := Person.BaptismYear;
-                Rows[Count].PartnerDeathYear := Person.DeathYear;
-                Rows[Count].PartnerBurialYear := Person.BurialYear;
-                Rows[Count].PartnerHasDeathEvent := Person.HasDeathEvent;
-                Rows[Count].PartnerHasBurialEvent := Person.HasBurialEvent;
-              end
-              else Rows[Count].PartnerStatus := cprNotFound;
+              Rows[Count].PartnerStatus := cprNotFound;
             end;
           end;
           Inc(Count);
         end;
         Query.Next;
       end;
+      AHW52ProfilMark('        Partnerships: MRG rows loop', T);
       SetLength(Rows, Count);
-      APartnerships := Rows;
-      Result := cpsAvailable;
     finally
       Query.Free;
     end;
+    for QueryRow := 0 to High(Rows) do
+      if (Rows[QueryRow].PartnerNumber > 0) and
+         (Rows[QueryRow].PartnerStatus = cprNotFound) then
+        ResolvePartner(Rows[QueryRow].PartnerNumber);
+    for QueryRow := 0 to High(Rows) do
+      if (Rows[QueryRow].PartnerNumber > 0) and
+         People.TryGetValue(Rows[QueryRow].PartnerNumber, Person) then
+      begin
+        Rows[QueryRow].PartnerStatus := Person.Status;
+        Rows[QueryRow].Surname := Person.Surname;
+        Rows[QueryRow].GivenNames := Person.GivenNames;
+        Rows[QueryRow].PartnerBirthYear := Person.BirthYear;
+        Rows[QueryRow].PartnerBaptismYear := Person.BaptismYear;
+        Rows[QueryRow].PartnerDeathYear := Person.DeathYear;
+        Rows[QueryRow].PartnerBurialYear := Person.BurialYear;
+        Rows[QueryRow].PartnerHasDeathEvent := Person.HasDeathEvent;
+        Rows[QueryRow].PartnerHasBurialEvent := Person.HasBurialEvent;
+      end;
+    APartnerships := Rows;
+    Result := cpsAvailable;
+    FPartnershipCachePerson := LongInt(CurrentNumber);
+    FPartnershipCacheRows := Rows;
+    FPartnershipCacheStatus := Result;
+    FPartnershipCacheValid := True;
   finally
     People.Free;
   end;
@@ -5375,6 +7348,7 @@ var
     GenderField: TField;
   CurrentNumber: LongInt;
   RowCount: Integer;
+  DataSet: TDataSet;
 
   function RelativeText(Field: TField): string;
   var
@@ -5511,13 +7485,9 @@ var
 begin
   ARows := nil;
   Result := cprUnavailable;
-  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
-     (FConfiguredSelectionQuery = nil) or
-     (ASource.DataSet <> FConfiguredSelectionQuery) or
-     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-     FConfiguredSelectionQuery.CanModify then Exit;
-  if FConfiguredSelectionQuery.IsEmpty then Exit(cprNoPerson);
-  NumberField := FConfiguredSelectionQuery.FieldByName('Nummer');
+  if not ResolveConfiguredSelectionDataSet(ASource, DataSet) then Exit;
+  if DataSet.IsEmpty then Exit(cprNoPerson);
+  NumberField := DataSet.FieldByName('Nummer');
   if NumberField.IsNull or (NumberField.AsLargeInt <= 0) or
      (NumberField.AsLargeInt > High(LongInt)) then Exit(cprInvalid);
   CurrentNumber := LongInt(NumberField.AsLargeInt);
@@ -5752,7 +7722,8 @@ begin
   if not IsConfiguredPersonSelection(ASource) then
     raise EDatabaseError.Create(
       'Grafikdaten sind nur für die aktive, schreibgeschützte Mandantenauswahl verfügbar.');
-  if FConfiguredSelectionQuery.IsEmpty then
+  if (ActiveConfiguredBrowseDataSet = nil) or
+     ActiveConfiguredBrowseDataSet.IsEmpty then
     raise EDatabaseError.Create('Es ist keine Person für die Grafik ausgewählt.');
 
   PeopleQuery := TSQLQuery.Create(Self);
@@ -5981,14 +7952,22 @@ begin
   else
     Inc(FDataAccessGeneration);
   FConfiguredTenantWritable := False;
+  InvalidateConfiguredDerivedCaches;
+  FDerivedCacheStampValid := False;
   FDerivedListsValid := False;
   FDerivedConnection := nil;
   FDerivedTransaction := nil;
   FDerivedPersonTable := '';
+  FreeAndNil(FBerichtsZeilen);
   FreeAndNil(FConfiguredListSource);
   FreeAndNil(FConfiguredListDataset);
   FConfiguredListSortField := '';
   FConfiguredListSortDescending := False;
+  if FConfiguredSelectionSource <> nil then
+    FConfiguredSelectionSource.DataSet := nil;
+  FreeAndNil(FConfiguredFilteredDataset);
+  FConfiguredPersonFilterArt := pfaKein;
+  FConfiguredPersonFilterWert := '';
   if Assigned(Table12) then Table12.Close;
   if Assigned(Table35) then Table35.Close;
   if Assigned(Table37) then Table37.Close;

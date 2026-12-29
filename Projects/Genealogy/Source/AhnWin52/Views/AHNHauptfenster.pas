@@ -13,6 +13,7 @@ uses
   AHNAuswahl, AHNBearbeiten, AHNDetails,
   AHNEhe, AHNGeschwister, AHNBilderGalerie,
   AHNText, AHNAdresse, AHNFamilienVerknuepfungVertrag,
+  AHNPersonenlisteVertrag, AHNAnzeigeVM, AHNOrtslisteDruckDienst,
   AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterViewModel,
   AHW52PictureGalleryContracts;
 
@@ -49,6 +50,10 @@ type
     FSwitchItem, FCloseItem, FNameListItem, FSourceListItem,
       FProfessionItem, FHouseNameItem, FVetternItem, FBasenItem: TMenuItem;
     Listenaktualisieren1, Hilfe1, Fenstertitelndern1, Prfen1: TMenuItem;
+    Einzelpersonen1, DoppelteEintrge1, nichtverknpfteBeziehungen1: TMenuItem;
+    Filter1, ID1, Name1, Hausname1, aus1: TMenuItem;
+    Datenschutzein1, Datenschutzaus1: TMenuItem;
+    allePersonen2, Probandenname1: TMenuItem;
     Einfgen1, Entfernen1: TMenuItem;
     Bmpjpg1, AlleBilderentfernen1, Bernehmen1: TMenuItem;
     Datensatz1, neu1, mniNeuAllgemein, mniNeuVater, mniNeuMutter,
@@ -88,6 +93,27 @@ type
     procedure DatensatzNrClick(Sender: TObject);
     procedure ListenAktualisierenClick(Sender: TObject);
     procedure Prfen1Click(Sender: TObject);
+    procedure Einzelpersonen1Click(Sender: TObject);
+    procedure DoppelteEintrge1Click(Sender: TObject);
+    procedure NichtverknpfteBeziehungen1Click(Sender: TObject);
+    procedure ID1Click(Sender: TObject);
+    procedure Name1Click(Sender: TObject);
+    procedure Hausname1Click(Sender: TObject);
+    procedure aus1Click(Sender: TObject);
+    procedure Datenschutzein1Click(Sender: TObject);
+    procedure Datenschutzaus1Click(Sender: TObject);
+    procedure allePersonen2Click(Sender: TObject);
+    procedure Probandenname1Click(Sender: TObject);
+    procedure OrtslistenDrucken(AArt: TOrtslistenArt;
+      const AName: string);
+    procedure EntferneDatenschutzMarker;
+    procedure FilterAusFuehren;
+    procedure ResetFilterAnzeige;
+    function ZeigeBeziehungsPerson(ANummer: Integer;
+      const AName, AVornamen: string): Integer;
+    procedure PersonenlisteAusfuehren(AArt: TPersonenlistenArt;
+      AOptionen: TPersonenlistenOptionen; const ADuplikatFilter: string);
+    procedure ZeigePersonenlistenfortschritt(ANummer: Integer);
     procedure ZeigePlausibilitaetsfortschritt(ABearbeitet, AGesamt: Integer);
     function ZeigePlausibilitaetszeile(ANummer: Integer;
       const AText: string): Integer;
@@ -141,6 +167,7 @@ type
     procedure CloseTenant;
     procedure SaveSelectedPersonName(ANumber: LongInt;
       const AExpectedName, AExpectedGiven, AName, AGiven: string);
+    procedure DatenschutzEin(const AJahr: Integer);
     function BildHinzufuegen(
       const ADatei: string): TAHW52PictureWriteResult;
     function BildEntfernen: TAHW52PictureWriteResult;
@@ -170,8 +197,240 @@ uses
   AHNGregorianischerKalender, AHNRevolutionskalender, GregorianCalendarViewModel,
   AHW52NameDaysForm, AHW52NameDaySource, AHNBrowserOstern, AHNUeber,
   AHNGrafikoptionen, AHNVerwandtschaftsgrafik,
-  AHW52ConfiguredGraphicSources, AHW52HauptfensterModel;
+  AHW52ConfiguredGraphicSources, AHW52HauptfensterModel,
+  AHNPersonenlisteDruckVM, AHNFokoVergleichParameter, AHNDruckvorschau,
+  FpPdfReportWriter, AHW52ReportPrinter, AHW52ListenVorschauSeiten,
+  PrivacyModeBehavior, PrivacyModeState, AHNOrtslisteDruckVM, AHW52Profil;
 {$WARN 5024 OFF}
+
+type
+  TPersonenlistenFortschrittAdapter = class(TInterfacedObject,
+    IPersonenlistenFortschritt)
+  private
+    FHost: TAHNHauptfenster;
+  public
+    constructor Create(AHost: TAHNHauptfenster);
+    procedure Fortschritt(ANummer: Integer);
+  end;
+
+constructor TPersonenlistenFortschrittAdapter.Create(AHost: TAHNHauptfenster);
+begin
+  inherited Create;
+  FHost := AHost;
+end;
+
+procedure TPersonenlistenFortschrittAdapter.Fortschritt(ANummer: Integer);
+begin
+  if FHost <> nil then FHost.ZeigePersonenlistenfortschritt(ANummer);
+end;
+
+type
+  IAHW52OrtslistenDruckPort = interface(IOrtslistenDruckPort)
+    ['{6E6D4D3C-6B0A-4F9A-BB6D-2A5F2F4F61D1}']
+    function GetTitle: string;
+    function GetLines: TStrings;
+    property Title: string read GetTitle;
+    property Lines: TStrings read GetLines;
+  end;
+
+  TAHW52OrtslistenDruckPort = class(TInterfacedObject,
+    IOrtslistenDruckPort, IAHW52OrtslistenDruckPort)
+  private
+    FHost: TAHNHauptfenster;
+    FTitle, FSubtitle: string;
+    FLines: TStringList;
+    FColumns: Integer;
+    FMode: TOrtslistenModus;
+  public
+    constructor Create(AHost: TAHNHauptfenster);
+    destructor Destroy; override;
+    function GetTitle: string;
+    function GetLines: TStrings;
+    procedure BereiteAllePersonenMenuebefehlVor(AArt: TOrtslistenArt);
+    procedure BereiteOrtsabfrageVor(AArt: TOrtslistenArt;
+      var AName: string; out APersonNummer: Integer);
+    procedure SetzeDruckmodus(AModus: TOrtslistenModus);
+    function PersonenAnzahl: Integer;
+    procedure ZeigeKeinePersonenMeldung;
+    procedure StelleBezugspersonWiederHer(APersonNummer: Integer);
+    function FrageOrt(const ATitel: string; var AOrt: string): Boolean;
+    procedure AktualisiereHostNachAbfrage;
+    procedure SetzeDruckkontext(AModus: TOrtslistenModus; const ATitel: string);
+    procedure SetzeUntertitel(const AUntertitel: string);
+    function SammleOrtsOderNamensliste(const ANameOderOrt: string;
+      AAllePersonen, AOrtsliste: Boolean): TStringList;
+    procedure SetzeSanduhr;
+    procedure SchreibeBerichtsdaten(AZeilen: TStrings);
+    procedure SetzeBerichtsspalten(ASpalten: Integer);
+    function NamenslistenSpalten: Integer;
+    procedure BereiteVorschauVor(const ATitel: string);
+    procedure OeffneListenberichtDaten;
+    procedure ZeigeKeineNamenMeldung(const AOrt: string);
+    procedure SetzeStandardCursor;
+  end;
+
+constructor TAHW52OrtslistenDruckPort.Create(AHost: TAHNHauptfenster);
+begin
+  inherited Create;
+  FHost := AHost;
+  FLines := TStringList.Create;
+  FColumns := 2;
+  FMode := olmOrteFuerName;
+end;
+
+destructor TAHW52OrtslistenDruckPort.Destroy;
+begin
+  FLines.Free;
+  inherited Destroy;
+end;
+
+function TAHW52OrtslistenDruckPort.GetTitle: string;
+begin
+  Result := FTitle;
+end;
+
+function TAHW52OrtslistenDruckPort.GetLines: TStrings;
+begin
+  Result := FLines;
+end;
+
+procedure TAHW52OrtslistenDruckPort.BereiteAllePersonenMenuebefehlVor(
+  AArt: TOrtslistenArt);
+begin
+  if (FHost = nil) or not (AArt in [olaOrteFuerAllePersonen,
+    olaNamenFuerAllePersonen]) then Exit;
+  if (FHost.FPageControl <> nil) and FHost.FPageControl.Visible then
+    FHost.ActivateTab(FHost.FTabs[1]);
+  FHost.FilterAusFuehren;
+end;
+
+procedure TAHW52OrtslistenDruckPort.BereiteOrtsabfrageVor(
+  AArt: TOrtslistenArt; var AName: string; out APersonNummer: Integer);
+begin
+  APersonNummer := 0;
+  if FHost = nil then Exit;
+  if AArt in [olaOrteFuerName, olaOrteFuerAllePersonen] then
+  begin
+    if (FHost.FPageControl <> nil) and FHost.FPageControl.Visible then
+      FHost.ActivateTab(FHost.FTabs[1]);
+    APersonNummer := FHost.FMenuAnzeige.PersonNummer;
+    FHost.FilterAusFuehren;
+    if AArt = olaOrteFuerAllePersonen then
+      AName := ''
+    else if FHost.FViewModel <> nil then
+      AName := FHost.FViewModel.LetzterKontext.Name;
+  end
+  else
+  begin
+    if AArt = olaNamenFuerAllePersonen then
+      AName := 'Namensliste (alle Personen)'
+    else
+    begin
+      AName := 'Namensliste für den Ort';
+      if (FHost.FPageControl <> nil) and FHost.FPageControl.Visible then
+        FHost.ActivateTab(FHost.FTabs[1]);
+      FHost.FilterAusFuehren;
+    end;
+  end;
+end;
+
+procedure TAHW52OrtslistenDruckPort.SetzeDruckmodus(AModus: TOrtslistenModus);
+begin
+  FMode := AModus;
+end;
+
+function TAHW52OrtslistenDruckPort.PersonenAnzahl: Integer;
+begin
+  if (FHost = nil) or (FHost.FViewModel = nil) then Exit(0);
+  Result := FHost.FViewModel.OrtslistenPersonenAnzahl;
+end;
+
+procedure TAHW52OrtslistenDruckPort.ZeigeKeinePersonenMeldung;
+begin
+  ShowMessage('Keine Daten verfügbar.');
+end;
+
+procedure TAHW52OrtslistenDruckPort.StelleBezugspersonWiederHer(
+  APersonNummer: Integer);
+begin
+  if (FHost <> nil) and (FHost.FViewModel <> nil) and (APersonNummer > 0) then
+    FHost.FViewModel.GeheZu(0, APersonNummer);
+end;
+
+function TAHW52OrtslistenDruckPort.FrageOrt(const ATitel: string;
+  var AOrt: string): Boolean;
+begin
+  Result := InputQuery(ATitel, '', AOrt);
+end;
+
+procedure TAHW52OrtslistenDruckPort.AktualisiereHostNachAbfrage;
+begin
+  if FHost <> nil then FHost.Refresh;
+end;
+
+procedure TAHW52OrtslistenDruckPort.SetzeDruckkontext(
+  AModus: TOrtslistenModus; const ATitel: string);
+begin
+  FMode := AModus;
+  FTitle := ATitel;
+end;
+
+procedure TAHW52OrtslistenDruckPort.SetzeUntertitel(
+  const AUntertitel: string);
+begin
+  FSubtitle := AUntertitel;
+end;
+
+function TAHW52OrtslistenDruckPort.SammleOrtsOderNamensliste(
+  const ANameOderOrt: string; AAllePersonen, AOrtsliste: Boolean): TStringList;
+begin
+  if (FHost = nil) or (FHost.FViewModel = nil) then
+    raise EInvalidOperation.Create('Die Ortsliste ist nicht verfügbar.');
+  Result := FHost.FViewModel.SammleOrtsliste(ANameOderOrt, AAllePersonen,
+    AOrtsliste);
+end;
+
+procedure TAHW52OrtslistenDruckPort.SetzeSanduhr;
+begin
+  Screen.Cursor := crHourGlass;
+end;
+
+procedure TAHW52OrtslistenDruckPort.SchreibeBerichtsdaten(AZeilen: TStrings);
+begin
+  if (FHost = nil) or (FHost.FViewModel = nil) then
+    raise EInvalidOperation.Create('Die Ortsliste ist nicht verfügbar.');
+  FHost.FViewModel.SchreibeOrtsliste(AZeilen);
+  FLines.Assign(AZeilen);
+end;
+
+procedure TAHW52OrtslistenDruckPort.SetzeBerichtsspalten(ASpalten: Integer);
+begin
+  FColumns := ASpalten;
+end;
+
+function TAHW52OrtslistenDruckPort.NamenslistenSpalten: Integer;
+begin
+  Result := 3;
+end;
+
+procedure TAHW52OrtslistenDruckPort.BereiteVorschauVor(const ATitel: string);
+begin
+  FTitle := ATitel;
+end;
+
+procedure TAHW52OrtslistenDruckPort.OeffneListenberichtDaten;
+begin
+end;
+
+procedure TAHW52OrtslistenDruckPort.ZeigeKeineNamenMeldung(const AOrt: string);
+begin
+  ShowMessage(string('Keine Namen für "') + AOrt + '" gefunden.');
+end;
+
+procedure TAHW52OrtslistenDruckPort.SetzeStandardCursor;
+begin
+  Screen.Cursor := crDefault;
+end;
 
 function TAHNHauptfenster.AddTab(const ACaption, AName: string): TTabSheet;
 begin
@@ -245,8 +504,10 @@ begin
   AddItem(FileMenu, 'IDSatznr1', 'ID = Satznr.', nil, False);
   AddItem(FileMenu, 'IDslschen1', 'IDs löschen', nil, False);
   AddSeparator(FileMenu, 'N4');
-  AddItem(FileMenu, 'Datenschutzein1', 'Datenschutz ein', nil, False);
-  AddItem(FileMenu, 'Datenschutzaus1', 'Datenschutz aus', nil, False);
+  Datenschutzein1 := AddItem(FileMenu, 'Datenschutzein1',
+    'Datenschutz ein', @Datenschutzein1Click, False);
+  Datenschutzaus1 := AddItem(FileMenu, 'Datenschutzaus1',
+    'Datenschutz aus', @Datenschutzaus1Click, False);
   AddSeparator(FileMenu, 'N5');
   AddItem(FileMenu, 'Druckereinstellung1', 'Druckereinstellung', nil, False);
   AddItem(FileMenu, 'Bildschirmdrucken1', 'Bildschirm drucken', nil, False);
@@ -337,8 +598,10 @@ begin
   FNameListItem := AddItem(ListenMenu, 'Namensliste1', 'Namensliste',
     @NameListClick, False);
   SubMenu := AddMenu(ListenMenu, 'Ortsliste1', 'Ortsliste');
-  AddItem(SubMenu, 'allePersonen2', 'alle Personen', nil, False);
-  AddItem(SubMenu, 'Probandenname1', 'Probandenname', nil, False);
+  allePersonen2 := AddItem(SubMenu, 'allePersonen2', 'alle Personen',
+    @allePersonen2Click, False);
+  Probandenname1 := AddItem(SubMenu, 'Probandenname1', 'Probandenname',
+    @Probandenname1Click, False);
   FSourceListItem := AddItem(ListenMenu, 'Quellenliste1', 'Quellenliste',
     @SourceListClick, False);
   AddSeparator(ListenMenu, 'N12');
@@ -405,17 +668,22 @@ begin
   Prfen1 := AddItem(CheckMenu, 'Prfen1', 'Plausibilitäts-Prüfung',
     @Prfen1Click, False);
   AddSeparator(CheckMenu, 'N29');
-  AddItem(CheckMenu, 'Einzelpersonen1', 'Einzelpersonen ', nil, False);
-  AddItem(CheckMenu, 'DoppelteEintrge1', 'Mehrfach-Einträge', nil, False);
+  Einzelpersonen1 := AddItem(CheckMenu, 'Einzelpersonen1',
+    'Einzelpersonen ', @Einzelpersonen1Click, False);
+  DoppelteEintrge1 := AddItem(CheckMenu, 'DoppelteEintrge1',
+    'Mehrfach-Einträge', @DoppelteEintrge1Click, False);
   AddSeparator(CheckMenu, 'N30');
-  AddItem(CheckMenu, 'nichtverknpfteBeziehungen1',
-    'nicht verknüpfte Beziehungen', nil, False);
-  SubMenu := AddMenu(CheckMenu, 'Filter1', 'Filter');
-  AddItem(SubMenu, 'ID1', 'ID', nil, False);
-  AddItem(SubMenu, 'Name1', 'Name', nil, False);
-  AddItem(SubMenu, 'Hausname1', 'Hofname', nil, False);
-  AddSeparator(SubMenu, 'N2');
-  AddItem(SubMenu, 'aus1', 'aus', nil, False);
+  nichtverknpfteBeziehungen1 := AddItem(CheckMenu,
+    'nichtverknpfteBeziehungen1', 'nicht verknüpfte Beziehungen',
+    @NichtverknpfteBeziehungen1Click, False);
+
+  Filter1 := TopMenu('Filter1', 'Filter');
+  ID1 := AddItem(Filter1, 'ID1', 'ID', @ID1Click, False);
+  Name1 := AddItem(Filter1, 'Name1', 'Name', @Name1Click, False);
+  Hausname1 := AddItem(Filter1, 'Hausname1', 'Hofname', @Hausname1Click,
+    False);
+  AddSeparator(Filter1, 'N2');
+  aus1 := AddItem(Filter1, 'aus1', 'aus', @aus1Click, False);
 
   InfoMenu := TopMenu('Info1', 'Info');
   Hilfe1 := AddItem(InfoMenu, 'Hilfe1', 'Hilfe', @HilfeClick);
@@ -672,6 +940,22 @@ begin
     Anzeige.Schreibbar;
   if Prfen1 <> nil then
     Prfen1.Enabled := Anzeige.MandantOffen and Anzeige.PersonAktiv;
+  if Einzelpersonen1 <> nil then
+    Einzelpersonen1.Enabled := Anzeige.MandantOffen;
+  if DoppelteEintrge1 <> nil then
+    DoppelteEintrge1.Enabled := Anzeige.MandantOffen;
+  if nichtverknpfteBeziehungen1 <> nil then
+    nichtverknpfteBeziehungen1.Enabled := Anzeige.MandantOffen;
+  if Filter1 <> nil then
+    Filter1.Enabled := Anzeige.MandantOffen;
+  if Datenschutzein1 <> nil then
+    Datenschutzein1.Enabled := Anzeige.MandantOffen;
+  if Datenschutzaus1 <> nil then
+    Datenschutzaus1.Enabled := Anzeige.MandantOffen;
+  if allePersonen2 <> nil then
+    allePersonen2.Enabled := Anzeige.MandantOffen;
+  if Probandenname1 <> nil then
+    Probandenname1.Enabled := Anzeige.MandantOffen;
   Bilder := FViewModel.PruefeBilder;
   if Einfgen1 <> nil then
     Einfgen1.Enabled := Bilder.MandantOffen and Bilder.Schreibbar and
@@ -1146,6 +1430,435 @@ begin
     begin
       FBearbeitenFrame.lblWert18.Visible := False;
       FBearbeitenFrame.lblWert19.Visible := False;
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.ZeigePersonenlistenfortschritt(ANummer: Integer);
+begin
+  if FBearbeitenFrame <> nil then
+    FBearbeitenFrame.SetzeFortschrittswert(IntToStr(ANummer));
+end;
+
+procedure TAHNHauptfenster.PersonenlisteAusfuehren(AArt: TPersonenlistenArt;
+  AOptionen: TPersonenlistenOptionen; const ADuplikatFilter: string);
+var
+  Anzahl, StartNummer: Integer;
+  Raster: TPersonenlistenRaster;
+  Fortschritt: IPersonenlistenFortschritt;
+  Duplikate: IPersonenlistenDuplikatVerarbeitung;
+  Lines: TStringList;
+  Preview: TDruckvorschauForm;
+  Titel, Untertitel: string;
+begin
+  if (FViewModel = nil) or (FBearbeitenFrame = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  FBearbeitenFrame.VerwerfeListenSprungdaten;
+  FBearbeitenFrame.grdListe.Visible := False;
+  try
+    Anzahl := FViewModel.PersonenlistenAnzahl;
+    if Anzahl < 2 then
+    begin
+      MessageDlg('Keine Daten verfügbar.', mtInformation, [mbOK], 0);
+      Exit;
+    end;
+    StartNummer := FViewModel.BereitePersonenlistenScanVor;
+    try
+      try
+        if AArt = plaEinzelpersonen then
+          FBearbeitenFrame.lblWert19.Caption := 'Einzelpers.ermitt. '
+        else
+          FBearbeitenFrame.lblWert19.Caption := 'Mehrfach-Eintr.ermitt. ';
+        FBearbeitenFrame.ZeigeFortschritt;
+        FBearbeitenFrame.BereitePersonenlistenRasterVor;
+        Fortschritt := TPersonenlistenFortschrittAdapter.Create(Self);
+        if AArt = plaMehrfachEintraege then
+          Duplikate := TPersonenlistenDuplikatVerarbeitung.Create
+        else
+          Duplikate := nil;
+        FViewModel.ScannePersonenliste(AArt, AOptionen, Fortschritt,
+          @PersonenlistenOptionenText, @EinzelpersonenText, Duplikate, Raster);
+      finally
+        FBearbeitenFrame.VerbergeFortschritt;
+      end;
+    finally
+      FViewModel.SchliessePersonenlistenScan(StartNummer);
+    end;
+    if AArt = plaEinzelpersonen then
+    begin
+      FBearbeitenFrame.ZeigeEinzelpersonen(Raster);
+      RefreshMenu;
+      Exit;
+    end;
+    if FViewModel.BerichtZeilenAnzahl <= 0 then
+    begin
+      MessageDlg('Keine Treffer gefunden.', mtInformation, [mbOK], 0);
+      Exit;
+    end;
+    Titel := 'Doppel-/Mehrfach-Einträge';
+    Untertitel := '(Name, Vorname' + ADuplikatFilter + ' gleich.)';
+    Lines := TStringList.Create;
+    try
+      FViewModel.LeseBerichtZeilen(Lines);
+      if Lines.Count = 0 then Lines.Add('Keine Eintraege.');
+      Preview := TDruckvorschauForm.CreatePreview(Self, Titel,
+        CreateAHW52ListenVorschauSeiten(Titel, Untertitel, Lines),
+        TFpPdfReportWriter.Create, CreateAHW52ReportPrinter);
+      try
+        Preview.ShowModal;
+      finally
+        Preview.Free;
+      end;
+    finally
+      Lines.Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      FBearbeitenFrame.VerbergeFortschritt;
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.Einzelpersonen1Click(Sender: TObject);
+begin
+  PersonenlisteAusfuehren(plaEinzelpersonen, [], '');
+end;
+
+procedure TAHNHauptfenster.DoppelteEintrge1Click(Sender: TObject);
+var
+  Dialog: TForm35;
+  Optionen: TPersonenlistenOptionen;
+  Filter: string;
+begin
+  if (FViewModel = nil) or (FBearbeitenFrame = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  GlobalVar_02535B68 := 0;
+  GlobalVar_02535B6C := 0;
+  GlobalVar_02535B70 := 0;
+  GlobalVar_02535B74 := 0;
+  GlobalVar_02535B78 := 0;
+  GlobalVar_02535B7C := 0;
+  GlobalVar_02535B80 := 0;
+  GlobalVar_02535B84 := 0;
+  GlobalVar_02535B88 := 0;
+  GlobalVar_02535B8C := 0;
+  GlobalVar_02535B90 := 0;
+  GlobalVar_02535B98 := '';
+  Dialog := TForm35.Create(Self);
+  try
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+  if GlobalVar_02535B90 <= 0 then Exit;
+  Optionen := [];
+  if GlobalVar_02535B68 = 1 then Include(Optionen, ploGeburtsjahr);
+  if GlobalVar_02535B6C = 1 then Include(Optionen, ploGeburtsort);
+  if GlobalVar_02535B70 = 1 then Include(Optionen, ploTaufjahr);
+  if GlobalVar_02535B74 = 1 then Include(Optionen, ploTaufort);
+  if GlobalVar_02535B78 = 1 then Include(Optionen, ploSterbejahr);
+  if GlobalVar_02535B7C = 1 then Include(Optionen, ploSterbeort);
+  if GlobalVar_02535B80 = 1 then Include(Optionen, ploBestattungsjahr);
+  if GlobalVar_02535B84 = 1 then Include(Optionen, ploBestattungsort);
+  if GlobalVar_02535B88 = 1 then Include(Optionen, ploBeruf);
+  if GlobalVar_02535B8C = 1 then Include(Optionen, ploIDNR);
+  Filter := GlobalVar_02535B98;
+  PersonenlisteAusfuehren(plaMehrfachEintraege, Optionen, Filter);
+end;
+
+procedure TAHNHauptfenster.EntferneDatenschutzMarker;
+var
+  MarkerPosition: Integer;
+begin
+  if Pos(PrivacyCaptionMarker, Caption) = 0 then Exit;
+  MarkerPosition := Pos(PrivacyCaptionSuffixMarker, Caption);
+  if MarkerPosition > 0 then
+    Caption := Copy(Caption, 1, MarkerPosition - 1)
+  else
+    Caption := '';
+end;
+
+procedure TAHNHauptfenster.ResetFilterAnzeige;
+begin
+  if ID1 <> nil then ID1.Checked := False;
+  if Name1 <> nil then Name1.Checked := False;
+  if Hausname1 <> nil then Hausname1.Checked := False;
+  EntferneDatenschutzMarker;
+  PrivacyModeState.SetPrivacyBirthYearLimit(0);
+  if FBearbeitenFrame <> nil then
+  begin
+    if FBearbeitenFrame.dbtNummer <> nil then
+      FBearbeitenFrame.dbtNummer.Color := clSilver;
+    if FBearbeitenFrame.grdListe <> nil then
+      FBearbeitenFrame.grdListe.Visible := False;
+  end;
+end;
+
+procedure TAHNHauptfenster.FilterAusFuehren;
+begin
+  if FViewModel = nil then Exit;
+  if (FPageControl <> nil) and FPageControl.Visible then
+    ActivateTab(FTabs[1]);
+  ResetFilterAnzeige;
+  FViewModel.FilterAus;
+  { Die Referenz entfernt hier dynamische Druckeintraege aus dem Datei-Menue;
+    solche dynamischen Eintraege gibt es im Port nicht. }
+  RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.aus1Click(Sender: TObject);
+begin
+  FilterAusFuehren;
+end;
+
+procedure TAHNHauptfenster.DatenschutzEin(const AJahr: Integer);
+begin
+  if (FViewModel = nil) or (AJahr <= 0) then Exit;
+  FViewModel.SetzeDatenschutz(AJahr);
+  if FBearbeitenFrame <> nil then
+  begin
+    if FBearbeitenFrame.dbtNummer <> nil then
+      FBearbeitenFrame.dbtNummer.Color := clYellow;
+  end;
+  if Pos(PrivacyCaptionMarker, Caption) = 0 then
+    Caption := Caption + PrivacyCaptionPrefix + IntToStr(AJahr) +
+      PrivacyCaptionSuffix;
+  RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.Datenschutzein1Click(Sender: TObject);
+var
+  JahrText: string;
+  Jahr: Integer;
+begin
+  if (FViewModel = nil) or not FMenuAnzeige.MandantOffen then Exit;
+  FilterAusFuehren;
+  ActivateTab(FTabs[1]);
+  JahrText := InputBox('Datenschutz', 'Geburtsjahr maximal', '');
+  if Trim(JahrText) = '' then Exit;
+  Jahr := StrToIntDef(Trim(JahrText), 0);
+  if Jahr <= 0 then Exit;
+  try
+    DatenschutzEin(Jahr);
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.Datenschutzaus1Click(Sender: TObject);
+begin
+  if FViewModel = nil then Exit;
+  FilterAusFuehren;
+end;
+
+procedure TAHNHauptfenster.OrtslistenDrucken(AArt: TOrtslistenArt;
+  const AName: string);
+var
+  Port: IAHW52OrtslistenDruckPort;
+  Dienst: TOrtslistenDruckDienst;
+  DruckVM: TOrtslistenDruckViewModel;
+  Ergebnis: TOrtslistenDruckErgebnis;
+  Preview: TDruckvorschauForm;
+  Lines: TStringList;
+begin
+  if (FViewModel = nil) or not FMenuAnzeige.MandantOffen then Exit;
+  Port := TAHW52OrtslistenDruckPort.Create(Self);
+  Dienst := nil;
+  DruckVM := nil;
+  try
+    try
+      Dienst := TOrtslistenDruckDienst.Create(Port);
+      DruckVM := TOrtslistenDruckViewModel.Create(Dienst);
+      Ergebnis := DruckVM.Druckbefehl(AArt, AName);
+      if Ergebnis = oldeVorschauVorbereitet then
+      begin
+        Lines := TStringList.Create;
+        try
+          Lines.Assign(Port.Lines);
+          if Lines.Count = 0 then Lines.Add('Keine Einträge.');
+          Preview := TDruckvorschauForm.CreatePreview(Self, Port.Title,
+            CreateAHW52ListenVorschauSeiten(Port.Title, '', Lines),
+            TFpPdfReportWriter.Create, CreateAHW52ReportPrinter);
+          try
+            Preview.ShowModal;
+          finally
+            Preview.Free;
+          end;
+        finally
+          Lines.Free;
+        end;
+      end;
+      RefreshMenu;
+    except
+      on E: Exception do
+      begin
+        MessageDlg(E.Message, mtError, [mbOK], 0);
+        RefreshMenu;
+      end;
+    end;
+  finally
+    DruckVM.Free;
+    Dienst.Free;
+    Port := nil;
+  end;
+end;
+
+procedure TAHNHauptfenster.allePersonen2Click(Sender: TObject);
+begin
+  OrtslistenDrucken(olaOrteFuerAllePersonen, '');
+end;
+
+procedure TAHNHauptfenster.Probandenname1Click(Sender: TObject);
+var
+  PersonName: string;
+begin
+  PersonName := '';
+  if FViewModel <> nil then PersonName := FViewModel.LetzterKontext.Name;
+  OrtslistenDrucken(olaOrteFuerName, PersonName);
+end;
+
+procedure TAHNHauptfenster.ID1Click(Sender: TObject);
+var
+  s: string;
+  gefunden: Boolean;
+begin
+  if (FViewModel = nil) or not FMenuAnzeige.MandantOffen then Exit;
+  ActivateTab(FTabs[1]);
+  s := InputBox('Filter', 'ID-Nr.', '');
+  if Trim(s) = '' then Exit;
+  try
+    gefunden := FViewModel.SuchePersonFuerFilter(pfaID, s);
+    if not gefunden then
+    begin
+      ShowMessage('Filterkriterium ID="' + s + '" nicht gefunden.');
+      Exit;
+    end;
+    FilterAusFuehren;
+    ID1.Checked := True;
+    FViewModel.SetzePersonenfilter(pfaID, s);
+    if FBearbeitenFrame <> nil then
+      FBearbeitenFrame.dbtNummer.Color := clRed;
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.Name1Click(Sender: TObject);
+var
+  s: string;
+  gefunden: Boolean;
+begin
+  if (FViewModel = nil) or not FMenuAnzeige.MandantOffen then Exit;
+  ActivateTab(FTabs[1]);
+  s := InputBox('Filter', 'Name ', '');
+  if Trim(s) = '' then Exit;
+  try
+    gefunden := FViewModel.SuchePersonFuerFilter(pfaName, s);
+    if not gefunden then
+    begin
+      ShowMessage('Filterkriterium Name = "' + s + '" nicht gefunden.');
+      Exit;
+    end;
+    FilterAusFuehren;
+    Name1.Checked := True;
+    FViewModel.SetzePersonenfilter(pfaName, s);
+    if FBearbeitenFrame <> nil then
+      FBearbeitenFrame.dbtNummer.Color := clRed;
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.Hausname1Click(Sender: TObject);
+var
+  s: string;
+  gefunden: Boolean;
+begin
+  if (FViewModel = nil) or not FMenuAnzeige.MandantOffen then Exit;
+  ActivateTab(FTabs[1]);
+  s := InputBox('Filter', 'Hofname ', '');
+  if Trim(s) = '' then Exit;
+  try
+    gefunden := FViewModel.SuchePersonFuerFilter(pfaHausname, s);
+    if not gefunden then
+    begin
+      ShowMessage('Filterkriterium Hofname = "' + s + '" nicht gefunden.');
+      Exit;
+    end;
+    FilterAusFuehren;
+    Hausname1.Checked := True;
+    FViewModel.SetzePersonenfilter(pfaHausname, s);
+    if FBearbeitenFrame <> nil then
+      FBearbeitenFrame.dbtNummer.Color := clRed;
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+function TAHNHauptfenster.ZeigeBeziehungsPerson(ANummer: Integer;
+  const AName, AVornamen: string): Integer;
+begin
+  if FBearbeitenFrame = nil then Exit(0);
+  Result := FBearbeitenFrame.FuegeBeziehungszeileHinzu(ANummer, AName,
+    AVornamen);
+end;
+
+procedure TAHNHauptfenster.NichtverknpfteBeziehungen1Click(Sender: TObject);
+var
+  personennummer, anzahl: Integer;
+  Liste: TBeziehungsListeViewModel;
+begin
+  if (FViewModel = nil) or (FBearbeitenFrame = nil) or
+     not FMenuAnzeige.MandantOffen then Exit;
+  FilterAusFuehren;
+  try
+    personennummer := FViewModel.BereiteNichtverknuepfteBeziehungenVor;
+    FViewModel.PositionierePersonenFuerBeziehungssuche;
+    FBearbeitenFrame.VerwerfeListenSprungdaten;
+    FBearbeitenFrame.grdListe.RowCount := 1;
+    FBearbeitenFrame.grdListe.Cells[1, 0] := 'nicht verknüpfte Beziehungen';
+    Liste := TBeziehungsListeViewModel.Create(@ZeigeBeziehungsPerson);
+    try
+      FViewModel.SucheNichtverknuepfteBeziehungen(personennummer,
+        @Liste.EmpfangePerson);
+      anzahl := Liste.Anzahl;
+    finally
+      Liste.Free;
+    end;
+    FViewModel.StellePersonNachBeziehungssucheWieder(personennummer);
+    if anzahl = 0 then
+      ShowMessage('Alle Beziehungen sind verknüpft.')
+    else
+      FBearbeitenFrame.grdListe.Visible := True;
+    ActivateTab(FTabs[1]);
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
       MessageDlg(E.Message, mtError, [mbOK], 0);
       RefreshMenu;
     end;
@@ -1665,34 +2378,49 @@ procedure TAHNHauptfenster.BindFrames(ASource: TDataSource;
 var
   Data: IGenealogyDataModule;
   ListSource: TDataSource;
+  T: QWord;
 begin
+  T := GetTickCount64;
+  AHW52ProfilLog('    BindFrames start');
   Data := CreateGenealogyDataModuleAdapter(AModule);
   ListSource := AModule.OpenConfiguredPersonList;
+  AHW52ProfilMark('    BindFrames: OpenConfiguredPersonList', T);
   FAuswahlFrame.BindIndependentSelection(ListSource, @AuswahlPersonOeffnen);
+  AHW52ProfilMark('    BindFrames: Auswahl.BindIndependentSelection', T);
   FDetailsFrame.BindReadOnlySelection(ASource);
+  AHW52ProfilMark('    BindFrames: Details.BindReadOnlySelection', T);
   FBearbeitenFrame.BindReadOnlyChildren(ASource, AModule);
+  AHW52ProfilMark('    BindFrames: Bearbeiten.BindReadOnlyChildren', T);
   FBearbeitenFrame.SetContextMenus(mnuVerbindungeinf252gen,
     mnuKindeinf252gen, mnuVatereinf252gen, mnuMuttereinf252gen);
   FTextFrame.BindReadOnlySelection(ASource, AModule);
   FAdresseFrame.BindReadOnlySelection(ASource, AModule);
   FAuswahlFrame.BindPersonNumberSearch(AModule);
   FDetailsFrame.BindParentNavigation(AModule);
+  AHW52ProfilMark('    BindFrames: Text/Adresse/Suche/Navigation', T);
   FBilderGalerieFrame.BindReadOnlySelection(ASource, AModule);
   FBilderGalerieFrame.SetPicturesViewModel(CreateAHW52PicturesViewModel(
     CreatePictureRepositoryFromDataModule(Data)));
+  AHW52ProfilMark('    BindFrames: BilderGalerie', T);
   FGeschwisterFrame.BindReadOnlySelection(ASource, AModule);
+  AHW52ProfilMark('    BindFrames: Geschwister', T);
   FEheFrame.BindSelection(ASource, FRelationshipDataSource,
     CreateAHW52ConfiguredRelationshipsViewModel(ASource, AModule,
       FRelationshipDataSource));
+  AHW52ProfilMark('    BindFrames: Ehe', T);
   FDetailsFrame.SetGenealogyDataModule(Data);
   FBearbeitenFrame.SetGenealogyDataModule(Data);
   FDetailsFrame.SetEditNameAction(@EditSelectedPersonName);
   FAuswahlFrame.IndicateReadOnlyDetailsConnected;
+  AHW52ProfilMark('    BindFrames: Details/Bearbeiten DataModule', T);
   FViewModel.SetDataModule(Data);
+  AHW52ProfilMark('    BindFrames: ViewModel.SetDataModule', T);
   FMenuSelectionSource := ASource;
   FSelectionLink.OnChange := @SelectionChanged;
   FSelectionLink.DataSource := ASource;
+  ResetFilterAnzeige;
   RefreshMenu;
+  AHW52ProfilMark('    BindFrames: SelectionLink/RefreshMenu', T);
 end;
 
 procedure TAHNHauptfenster.UnbindFrames;
@@ -1729,6 +2457,7 @@ begin
     FGeschwisterFrame.BindReadOnlySelection(nil, nil);
   if FEheFrame <> nil then FEheFrame.BindSelection(nil, nil, nil);
   FRelationshipDataSource := nil;
+  ResetFilterAnzeige;
   if FViewModel <> nil then
     FViewModel.SetDataModule(nil);
   RefreshMenu;
@@ -1802,11 +2531,15 @@ var
   CandidateModule, OldModule: TDataModule2;
   CandidateWriter, OldWriter: IAHW52PersonNameWriter;
   Source: TDataSource;
+  T: QWord;
 begin
+  T := GetTickCount64;
+  AHW52ProfilLog('SwitchTenant start');
   if Trim(Directory) = '' then
     raise EInvalidOperation.Create(
       'Für den Mandantenwechsel ist ein Verzeichnis erforderlich.');
   CandidateSession := PrepareConfiguredTenantSession(Application, Directory);
+  AHW52ProfilMark('SwitchTenant: PrepareConfiguredTenantSession', T);
   CandidateModule := CandidateSession.ActiveModule;
   CandidateWriter := CreatePersonNameWriter(CandidateSession);
   OldSession := nil;
@@ -1821,8 +2554,10 @@ begin
       DetachTenant;
     end;
     Source := CandidateModule.OpenConfiguredPersonSelection;
+    AHW52ProfilMark('SwitchTenant: OpenConfiguredPersonSelection', T);
     try
       BindFrames(Source, CandidateModule);
+      AHW52ProfilMark('SwitchTenant: BindFrames', T);
     except
       UnbindFrames;
       if OldSession <> nil then
@@ -1852,6 +2587,7 @@ begin
     OldSession := nil;
     if OldModule <> nil then FreeAndNil(OldModule);
     UpdateTenantDisplay;
+    AHW52ProfilMark('SwitchTenant: UpdateTenantDisplay', T);
   except
     CandidateWriter := nil;
     CandidateSession := nil;

@@ -15,7 +15,7 @@ uses
   AHNUeber, AHNSplash, Dialogs, AHNProgrammUIStrings,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
   AHW52StartupDirectory, AHW52CredentialSetupDialog,
-  AHW52CredentialStore
+  AHW52CredentialStore, AHW52Profil
   {$IFDEF UNIX}, clocale{$ENDIF};
 {$WARN 5024 OFF}
 
@@ -153,11 +153,13 @@ begin
     DataDirectory := SelectedDirectory;
   Application.CreateForm(TAHNHauptfenster, Hauptfenster);
   Application.CreateForm(TForm9, Form9);
+  Form8 := nil;
   StartupError := '';
   if Trim(DataDirectory) <> '' then
   begin
     Form8 := TForm8.Create(Application);
     try
+      AHW52PumpMethod := @Application.ProcessMessages;
       Form8.Show;
       Form8.Update;
       LogStartup(string('Mandant wird geöffnet: ') + DataDirectory);
@@ -173,7 +175,10 @@ begin
         end;
       end;
     finally
-      FreeAndNil(Form8);
+      { Nur die Freigabe erteilen; der Splash beendet seine Animation und
+        schliesst sich selbst (ab Frame 60). }
+      AHW52PumpMethod := nil;
+      Form8.FreigabeZumSchliessen;
     end;
     if StartupError <> '' then
       MessageDlg(Format('Der Mandant konnte nicht geöffnet werden: %s%s' +
@@ -181,8 +186,12 @@ begin
         'kann ein Verzeichnis gewählt werden.', [StartupError, LineEnding]),
         mtWarning, [mbOK], 0);
   end;
-  Application.Run;
-  LogStartup('Anwendung beendet');
+  try
+    Application.Run;
+  finally
+    FreeAndNil(Form8);
+    LogStartup('Anwendung beendet');
+  end;
 end;
 
 end.

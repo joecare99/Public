@@ -8,7 +8,8 @@ uses
   Classes, SysUtils, Types, Graphics, LCLType, Forms, Controls, ComCtrls,
   Menus, ExtCtrls, StdCtrls, Buttons, Grids, DbCtrls, DBGrids, DB, AHNDatenmodul,
   GenealogyDataModuleAccess, AHNTextHint, AHNCodeCombo, AHNAnzeigeVM,
-  AHW52PictureGalleryContracts, AHW52PersonEditViewModel, AHNErgebnislisteVM;
+  AHW52PictureGalleryContracts, AHW52PersonEditViewModel, AHNErgebnislisteVM,
+  AHNPersonenlisteVertrag;
 
 type
   TChildrenDataLink = class(TDataLink)
@@ -195,6 +196,10 @@ type
       AModule: TDataModule2);
     procedure ShowRelativesList(AMale: Boolean);
     procedure VerwerfeListenSprungdaten;
+    procedure BereitePersonenlistenRasterVor;
+    procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
+    function ListenSprungnummer(AZeile: Integer;
+      out ANummer: Integer): Boolean;
     function FuegeBeziehungszeileHinzu(ANummer: Integer;
       const AName, AVornamen: string): Integer;
     function FuegePlausibilitaetszeileHinzu(ANummer: Integer;
@@ -208,6 +213,8 @@ type
       TextCol3: string; var RowIndex: Integer);
     procedure ShowProgress;
     procedure ZeigeFortschritt;
+    procedure SetzeFortschrittswert(const AWert: string);
+    procedure VerbergeFortschritt;
     procedure AppendSearchGridRow(const TextCol0, TextCol1: string;
       var RowIndex: Integer);
     procedure SetContextMenus(APartner, AChild, AFather,
@@ -231,7 +238,7 @@ function FormatReadOnlyPersonContext(ADataSet: TDataSet): string;
 implementation
 
 uses
-  AHW52LegacySharedState, DateWeekdayAbbreviation, Dialogs;
+  AHW52LegacySharedState, DateWeekdayAbbreviation, Dialogs, AHW52Profil;
 
 {$R *.lfm}
 {$WARN 5024 OFF}
@@ -742,8 +749,13 @@ begin
   FChildrenModule := AModule;
   if AModule = nil then FGenealogyDataModule := nil;
   if FChildrenModule <> nil then FChildrenModule.FreeNotification(Self);
-  FChildrenLink.DataSource := ASource;
-  ConfigureReadOnlyFields(ASource);
+  FChildrenLink.OnChange := nil;
+  try
+    FChildrenLink.DataSource := ASource;
+    ConfigureReadOnlyFields(ASource);
+  finally
+    FChildrenLink.OnChange := @UpdateReadOnlyChildren;
+  end;
   UpdateReadOnlyChildren(Self);
 end;
 
@@ -1234,6 +1246,7 @@ var
   AnzeigeZeilen: TAnzeigeKinderzeilen;
   Ambiguous, HatAdoptiv: Boolean;
   I: Integer;
+  T: QWord;
   Relation: string;
 
   function FieldWarning(const FieldName: string;
@@ -1248,11 +1261,15 @@ var
 
 begin
   if FChildrenLink = nil then Exit;
+  T := GetTickCount64;
   if FViewModel <> nil then FViewModel.KinderSprungLeeren;
   UpdatePersonContext;
   UpdateReadOnlyVisualFields;
+  AHW52ProfilMark('UpdateChildren: Context/Visual', T);
   UpdateReadOnlyParentFields;
+  AHW52ProfilMark('UpdateChildren: ParentFields', T);
   UpdateReadOnlyConnections;
+  AHW52ProfilMark('UpdateChildren: Connections', T);
   ClearChildren;
   ClearVisualChildGrid;
   lblWert7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
@@ -1260,6 +1277,7 @@ begin
   try
     Status := FChildrenModule.GetConfiguredChildren(FChildrenLink.DataSource,
       FatherField, MotherField, Children, Ambiguous);
+    AHW52ProfilMark('UpdateChildren: GetConfiguredChildren', T);
     case Status of
       ccsNoPerson: lblWert7.Caption := 'Kinder: Keine Person ausgewählt.';
       ccsInvalidPerson: lblWert7.Caption := 'Kinder: Ungültige Personennummer.';
@@ -1362,6 +1380,39 @@ end;
 procedure TBearbeitenFrame.OeffneMarkierteEinzelperson;
 begin
   if grdListe <> nil then SelectRelativeRow(grdListe.Row);
+end;
+
+procedure TBearbeitenFrame.BereitePersonenlistenRasterVor;
+begin
+  VerwerfeListenSprungdaten;
+  grdListe.RowCount := 1;
+  grdListe.Cells[1, 0] := 'Einzelpersonen';
+end;
+
+procedure TBearbeitenFrame.ZeigeEinzelpersonen(
+  const ARasterZeilen: TPersonenlistenRaster);
+var
+  I: Integer;
+begin
+  VerwerfeListenSprungdaten;
+  grdListe.RowCount := Length(ARasterZeilen) + 1;
+  SetLength(FListNumbers, Length(ARasterZeilen) + 1);
+  for I := 0 to High(ARasterZeilen) do
+  begin
+    grdListe.Cells[0, I + 1] := ARasterZeilen[I].Name;
+    grdListe.Cells[1, I + 1] := IntToStr(ARasterZeilen[I].Nummer);
+    FListNumbers[I + 1] := ARasterZeilen[I].Nummer;
+  end;
+  grdListe.Visible := True;
+end;
+
+function TBearbeitenFrame.ListenSprungnummer(AZeile: Integer;
+  out ANummer: Integer): Boolean;
+begin
+  ANummer := 0;
+  if (AZeile >= 0) and (AZeile < Length(FListNumbers)) then
+    ANummer := FListNumbers[AZeile];
+  Result := ANummer > 0;
 end;
 
 procedure TBearbeitenFrame.ClearRelativesList;
@@ -1693,6 +1744,18 @@ begin
   lblWert19.Refresh;
 end;
 
+procedure TBearbeitenFrame.SetzeFortschrittswert(const AWert: string);
+begin
+  lblWert18.Caption := AWert;
+  lblWert18.Refresh;
+end;
+
+procedure TBearbeitenFrame.VerbergeFortschritt;
+begin
+  lblWert18.Visible := False;
+  lblWert19.Visible := False;
+end;
+
 procedure TBearbeitenFrame.AppendSearchGridRow(const TextCol0,
   TextCol1: string; var RowIndex: Integer);
 begin
@@ -1933,6 +1996,8 @@ procedure TBearbeitenFrame.TabSheet2Enter(Sender: TObject);
 begin
   if not ReadOnlyChildrenMode and Assigned(FOnHostAction) then
     FOnHostAction(Sender, peaTabSheet2Enter);
+  if FChildrenModule <> nil then
+    FChildrenModule.InvalidateConfiguredChildrenCache;
   if FChildrenLink <> nil then UpdateReadOnlyChildren(Self);
 end;
 

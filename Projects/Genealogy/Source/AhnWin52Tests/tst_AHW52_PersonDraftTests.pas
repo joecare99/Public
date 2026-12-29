@@ -33,6 +33,14 @@ type
     procedure TestDeletePersonCompensatesMarriageRowsOnPublishFailure;
     procedure TestAdapterPlausibilityCheckReadsConfiguredTenant;
     procedure TestMainWindowPlausibilityMenuAndFrameRows;
+    procedure TestAdapterPersonListScanReadsConfiguredTenant;
+    procedure TestMainWindowPersonListMenusAndFrameRows;
+    procedure TestAdapterFilterAndNonLinkedRelationshipsReadConfiguredTenant;
+    procedure TestMainWindowFilterMenusAndNonLinkedRelationships;
+    procedure TestAdapterPrivacyFilterReadsConfiguredTenant;
+    procedure TestMainWindowPrivacyModeMenus;
+    procedure TestAdapterOrtslisteReadsConfiguredTenant;
+    procedure TestMainWindowOrtslisteMenus;
     procedure TestMainWindowDraftEditsFieldsAndConfirms;
     procedure TestMainWindowFamilyDraftsAndRelations;
   end;
@@ -40,10 +48,11 @@ type
 implementation
 
 uses
-  Classes, SysUtils, DB, BufDataset, SQLDB, SQLite3Conn, Forms,
+  Classes, SysUtils, DB, BufDataset, SQLDB, SQLite3Conn, Forms, Graphics,
   GenealogyDataModuleAccess, AHNPersonenDaten, AHW52PersonDraft,
   AHW52PersonDraftWriter, AHW52FamilyRelationWriter,
-  AHNFamilienVerknuepfungVertrag,
+  AHNFamilienVerknuepfungVertrag, AHNPersonenlisteVertrag,
+  AHNPersonenlisteDruckVM, AHNAnzeigeVM, PrivacyModeState,
   AHW52HauptfensterViewModel, AHNDatenmodul, AHNDetails,
   AHNBearbeiten, DBCtrls, Menus,
   ComCtrls, StdCtrls, AHNHauptfenster, AHNAuswahl,
@@ -51,6 +60,22 @@ uses
   DBParadoxFamilyPublisher,
   tst_AHW52_MarriagePairDataModuleAdapterTests, AHW52BufDataset;
 type
+  TPersonenlistenFortschrittProbe = class(TInterfacedObject,
+    IPersonenlistenFortschritt)
+  public
+    Nummern: string;
+    Count: Integer;
+    procedure Fortschritt(ANummer: Integer);
+  end;
+
+  TBeziehungsZeilenProbe = class
+  public
+    Anzahl: Integer;
+    Nummern: string;
+    function Hinzufuegen(ANummer: Integer;
+      const AName, AVornamen: string): Integer;
+  end;
+
   TCommitProbe = class
   public
     Calls: Integer;
@@ -59,6 +84,20 @@ type
     function Commit(const AEntwurf: IPersonenEntwurf;
       const ADaten: TPersonenEntwurfDaten): LongInt;
   end;
+
+procedure TPersonenlistenFortschrittProbe.Fortschritt(ANummer: Integer);
+begin
+  Inc(Count);
+  Nummern := Nummern + IntToStr(ANummer) + ';';
+end;
+
+function TBeziehungsZeilenProbe.Hinzufuegen(ANummer: Integer;
+  const AName, AVornamen: string): Integer;
+begin
+  Inc(Anzahl);
+  Nummern := Nummern + IntToStr(ANummer) + ':' + AName + ' ' + AVornamen + ';';
+  Result := Anzahl;
+end;
 
 function TCommitProbe.Commit(const AEntwurf: IPersonenEntwurf;
   const ADaten: TPersonenEntwurfDaten): LongInt;
@@ -863,6 +902,155 @@ begin
     Rows[2][4] := 'Lena';
     Rows[2][5] := 'W';
   end;
+  Built := BuildDBParadoxTableFiles(Template, IndexTemplate, Fields, 0, Rows);
+
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Built.DatabaseFile[0], Length(Built.DatabaseFile));
+  finally
+    Stream.Free;
+  end;
+  Stream := TFileStream.Create(ChangeFileExt(FileName, '.PX'), fmCreate);
+  try
+    Stream.WriteBuffer(Built.PrimaryIndexFile[0],
+      Length(Built.PrimaryIndexFile));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticFilterPersonTable(const FileName: string);
+const
+  FieldCount = 39;
+  FieldNames: array[0..FieldCount - 1] of string = (
+    'Nummer', 'Vater', 'Mutter', 'Name', 'Vornamen', 'Geschlecht',
+    'Religion', 'Beruf', 'Gebtag', 'Gebmonat', 'Gebjahr', 'Gebort',
+    'Tauftag', 'Taufmonat', 'Taufjahr', 'Taufort', 'Taufpat', 'Lebensort',
+    'Sttag', 'Stmonat', 'Stjahr', 'Stort', 'Todesurs', 'Begtag', 'Begmonat',
+    'Begjahr', 'Begort', 'Quelleg', 'Quellet', 'Quelles', 'Quelleb',
+    'Quelle', 'Lebt', 'Namex', 'IDNR', 'Kistat', 'Hausname', 'Rufname',
+    'Kommentar');
+  FieldWidths: array[0..FieldCount - 1] of Byte = (
+    4, 4, 4, 15, 15, 1, 2, 20, 2, 2, 4, 20,
+    2, 2, 4, 20, 20, 20, 2, 2, 4, 20, 20, 2, 2, 4, 20,
+    20, 20, 20, 20, 20, 1, 20, 10, 2, 20, 20, 80);
+var
+  Template, IndexTemplate: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Built: TDBParadoxBuiltFiles;
+  Stream: TFileStream;
+  I, J, RecordSize, TableNameOffset, FieldNamesOffset: SizeInt;
+begin
+  Template := nil;
+  IndexTemplate := nil;
+  Fields := nil;
+  Rows := nil;
+  RecordSize := 0;
+  for I := 0 to FieldCount - 1 do
+    Inc(RecordSize, FieldWidths[I]);
+  SetLength(Template, $800);
+  FillChar(Template[0], Length(Template), 0);
+  Template[0] := Byte(RecordSize);
+  Template[1] := Byte(RecordSize shr 8);
+  Template[3] := 8;
+  Template[5] := 2;
+  Template[$21] := FieldCount;
+  Template[$23] := 1;
+  Template[$39] := $0C;
+  TableNameOffset := $78 + FieldCount * 2 + 4 + FieldCount * 4;
+  Move('SyntheticFilter'#0, Template[TableNameOffset],
+    Length('SyntheticFilter') + 1);
+  FieldNamesOffset := TableNameOffset + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I < 3 then Template[$78 + I * 2] := $04
+    else Template[$78 + I * 2] := $01;
+    Template[$79 + I * 2] := FieldWidths[I];
+    Move(FieldNames[I][1], Template[FieldNamesOffset],
+      Length(FieldNames[I]));
+    Inc(FieldNamesOffset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(FieldNamesOffset, FieldCount * SizeOf(Word));
+  Move('intl850', Template[FieldNamesOffset], Length('intl850'));
+
+  SetLength(IndexTemplate, $800);
+  FillChar(IndexTemplate[0], Length(IndexTemplate), 0);
+  IndexTemplate[0] := 10;
+  IndexTemplate[3] := 8;
+  IndexTemplate[4] := 1;
+  IndexTemplate[5] := 2;
+  IndexTemplate[$21] := 1;
+  IndexTemplate[$58] := $04;
+  IndexTemplate[$59] := 4;
+
+  SetLength(Fields, FieldCount);
+  for I := 0 to FieldCount - 1 do
+  begin
+    Fields[I].Name := FieldNames[I];
+    if I < 3 then Fields[I].TypeCode := $04 else Fields[I].TypeCode := $01;
+    Fields[I].Length := FieldWidths[I];
+  end;
+  SetLength(Rows, 5);
+  for I := 0 to High(Rows) do
+  begin
+    SetLength(Rows[I], FieldCount);
+    for J := 0 to FieldCount - 1 do
+      Rows[I][J] := '';
+  end;
+  Rows[0][0] := '10';
+  Rows[0][3] := 'Mueller';
+  Rows[0][4] := 'Anna';
+  Rows[0][5] := 'W';
+  Rows[0][10] := '1900';
+  Rows[0][11] := 'Bonn';
+  Rows[0][14] := '1901';
+  Rows[0][15] := 'Koeln';
+  Rows[0][17] := 'Bonn';
+  Rows[0][34] := 'A-1';
+  Rows[0][36] := 'Lindenhof';
+  Rows[0][38] := 'Kommentar Anna';
+  Rows[1][0] := '20';
+  Rows[1][3] := 'Schmidt';
+  Rows[1][4] := 'Paul';
+  Rows[1][5] := 'M';
+  Rows[1][10] := '1960';
+  Rows[1][11] := 'Berlin';
+  Rows[1][14] := '1961';
+  Rows[1][15] := 'Hamburg';
+  Rows[1][17] := 'Hamburg';
+  Rows[1][21] := 'Muenchen';
+  Rows[1][34] := 'B-2';
+  Rows[1][36] := 'Eichenhof';
+  Rows[2][0] := '30';
+  Rows[2][3] := 'Mueller';
+  Rows[2][4] := 'Anna';
+  Rows[2][5] := 'W';
+  Rows[2][10] := '1940';
+  Rows[2][11] := 'Bonn';
+  Rows[2][14] := '1941';
+  Rows[2][34] := 'A-2';
+  Rows[2][36] := 'Lindenhof';
+  Rows[3][0] := '40';
+  Rows[3][1] := '10';
+  Rows[3][2] := '20';
+  Rows[3][3] := 'Kind';
+  Rows[3][4] := 'Lena';
+  Rows[3][5] := 'W';
+  Rows[3][10] := '1930';
+  Rows[3][11] := 'Wien';
+  Rows[3][14] := '1931';
+  Rows[4][0] := '50';
+  Rows[4][1] := '10';
+  Rows[4][2] := '30';
+  Rows[4][3] := 'Kind';
+  Rows[4][4] := 'Zwei';
+  Rows[4][5] := 'W';
+  Rows[4][10] := '1950';
+  Rows[4][11] := 'Bonn';
+  Rows[4][14] := '1950';
+  Rows[4][15] := 'Koeln';
+  Rows[4][17] := 'Berlin';
   Built := BuildDBParadoxTableFiles(Template, IndexTemplate, Fields, 0, Rows);
 
   Stream := TFileStream.Create(FileName, fmCreate);
@@ -1817,6 +2005,861 @@ begin
     DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
     DeleteFile(PersonFile + '.dbparadox.lock');
     DeleteFile(MarriageFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestAdapterPersonListScanReadsConfiguredTenant;
+var
+  Root1, Tenant1, PersonFile1, MarriageFile1, Root2, Tenant2, PersonFile2,
+    MarriageFile2: string;
+  Module: TDataModule2;
+  Adapter: IGenealogyDataModule;
+  ViewModel: TAHW52HauptfensterViewModel;
+  Progress: TPersonenlistenFortschrittProbe;
+  ProgressIntf: IPersonenlistenFortschritt;
+  Duplikate: IPersonenlistenDuplikatVerarbeitung;
+  Raster: TPersonenlistenRaster;
+  Lines: TStringList;
+  Writer: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  StartNummer: Integer;
+begin
+  Application.Initialize;
+  Root1 := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52ListEinzel-' + IntToStr(GetTickCount64);
+  Tenant1 := IncludeTrailingPathDelimiter(Root1) + 'Mandant';
+  PersonFile1 := IncludeTrailingPathDelimiter(Tenant1) + 'AWD.DB';
+  MarriageFile1 := IncludeTrailingPathDelimiter(Tenant1) + 'MRG.DB';
+  Root2 := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52ListDopp-' + IntToStr(GetTickCount64 + 1);
+  Tenant2 := IncludeTrailingPathDelimiter(Root2) + 'Mandant';
+  PersonFile2 := IncludeTrailingPathDelimiter(Tenant2) + 'AWD.DB';
+  MarriageFile2 := IncludeTrailingPathDelimiter(Tenant2) + 'MRG.DB';
+  if not ForceDirectories(Tenant1) or not ForceDirectories(Tenant2) then
+    raise Exception.Create('Could not create synthetic person-list tenants.');
+  Module := nil;
+  Adapter := nil;
+  ViewModel := nil;
+  Lines := nil;
+  Writer := nil;
+  Transaction := nil;
+  Query := nil;
+  try
+    WriteSyntheticFullDraftPersonTable(PersonFile1, True);
+    WriteSyntheticEmptyMarriageFamily(Tenant1);
+    Module := TDataModule2.PrepareConfiguredTenant(nil, Tenant1);
+    try
+      Module.OpenConfiguredPersonSelection;
+      Adapter := CreateGenealogyDataModuleAdapter(Module);
+      ViewModel := TAHW52HauptfensterViewModel.Create;
+      ViewModel.SetDataModule(Adapter);
+      AssertEquals(3, ViewModel.PersonenlistenAnzahl);
+      StartNummer := ViewModel.BereitePersonenlistenScanVor;
+      AssertTrue('A current person number must be available.', StartNummer > 0);
+      Progress := TPersonenlistenFortschrittProbe.Create;
+      ProgressIntf := Progress;
+      ViewModel.ScannePersonenliste(plaEinzelpersonen, [], ProgressIntf,
+        @PersonenlistenOptionenText, @EinzelpersonenText, nil, Raster);
+      AssertEquals(3, Progress.Count);
+      AssertEquals('1;2;3;', Progress.Nummern);
+      AssertEquals(2, Length(Raster));
+      AssertEquals(10, Raster[0].Nummer);
+      AssertEquals('MUELLER Anna,  ', Raster[0].Name);
+      AssertEquals(20, Raster[1].Nummer);
+      AssertEquals('SCHMIDT Paul,  ', Raster[1].Name);
+      ViewModel.SchliessePersonenlistenScan(StartNummer);
+    finally
+      ViewModel.Free;
+      ViewModel := nil;
+      Adapter := nil;
+      Module.Free;
+      Module := nil;
+    end;
+
+    WriteSyntheticFullDraftPersonTable(PersonFile2, False);
+    WriteSyntheticEmptyMarriageFamily(Tenant2);
+    Writer := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Writer.DatabaseName := Tenant2;
+    Writer.StrictAlphaCodePageWrites := True;
+    Writer.Transaction := Transaction;
+    Transaction.Database := Writer;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Writer;
+    Query.SQLTransaction := Transaction;
+    Writer.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE AWD SET Name = :name, Vornamen = :vornamen, ' +
+      'Gebjahr = :gebjahr WHERE Nummer = :nummer';
+    Query.ParamByName('name').AsUnicodeString := 'Mueller';
+    Query.ParamByName('vornamen').AsUnicodeString := 'Anna';
+    Query.ParamByName('gebjahr').AsUnicodeString := '1900';
+    Query.ParamByName('nummer').AsInteger := 20;
+    Query.ExecSQL;
+    Query.ParamByName('nummer').AsInteger := 10;
+    Query.ExecSQL;
+    Transaction.Commit;
+    Writer.Connected := False;
+    Query.Free;
+    Query := nil;
+    Transaction.Free;
+    Transaction := nil;
+    Writer.Free;
+    Writer := nil;
+
+    Module := TDataModule2.PrepareConfiguredTenant(nil, Tenant2);
+    try
+      Module.OpenConfiguredPersonSelection;
+      Adapter := CreateGenealogyDataModuleAdapter(Module);
+      ViewModel := TAHW52HauptfensterViewModel.Create;
+      ViewModel.SetDataModule(Adapter);
+      Progress := TPersonenlistenFortschrittProbe.Create;
+      ProgressIntf := Progress;
+      Duplikate := TPersonenlistenDuplikatVerarbeitung.Create;
+      ViewModel.ScannePersonenliste(plaMehrfachEintraege, [ploGeburtsjahr],
+        ProgressIntf, @PersonenlistenOptionenText, @EinzelpersonenText,
+        Duplikate, Raster);
+      AssertEquals(0, Length(Raster));
+      AssertEquals(2, Progress.Count);
+      AssertEquals(2, ViewModel.BerichtZeilenAnzahl);
+      Lines := TStringList.Create;
+      ViewModel.LeseBerichtZeilen(Lines);
+      AssertEquals(2, Lines.Count);
+      AssertEquals('(10) MUELLER Anna * 1900', Lines[0]);
+      AssertEquals('(20) MUELLER Anna * 1900', Lines[1]);
+    finally
+      Lines.Free;
+      Lines := nil;
+      ViewModel.Free;
+      ViewModel := nil;
+      Adapter := nil;
+      Module.Free;
+      Module := nil;
+    end;
+  finally
+    ViewModel.Free;
+    Adapter := nil;
+    if Module <> nil then Module.Free;
+    Lines.Free;
+    Query.Free;
+    Transaction.Free;
+    Writer.Free;
+    DeleteFile(PersonFile1);
+    DeleteFile(ChangeFileExt(PersonFile1, '.PX'));
+    DeleteFile(PersonFile1 + '.dbparadox.lock');
+    DeleteFile(MarriageFile1);
+    DeleteFile(ChangeFileExt(MarriageFile1, '.PX'));
+    DeleteFile(MarriageFile1 + '.dbparadox.lock');
+    DeleteFile(PersonFile2);
+    DeleteFile(ChangeFileExt(PersonFile2, '.PX'));
+    DeleteFile(PersonFile2 + '.dbparadox.lock');
+    DeleteFile(MarriageFile2);
+    DeleteFile(ChangeFileExt(MarriageFile2, '.PX'));
+    DeleteFile(MarriageFile2 + '.dbparadox.lock');
+    RemoveDir(Tenant1);
+    RemoveDir(Root1);
+    RemoveDir(Tenant2);
+    RemoveDir(Root2);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestMainWindowPersonListMenusAndFrameRows;
+var
+  Root, Tenant, PersonFile, MarriageFile: string;
+  Main: TAHNHauptfenster;
+  EditFrame: TBearbeitenFrame;
+  Einzelpersonen1, DoppelteEintrge1: TMenuItem;
+  Data: TDataSet;
+  Rows: TPersonenlistenRaster;
+  Ziel: Integer;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52ListMain-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic person-list tenant.');
+  Main := nil;
+  try
+    WriteSyntheticFullDraftPersonTable(PersonFile, True);
+    CreateSyntheticMarriageFamily(Tenant, '10', '20');
+    Main := TAHNHauptfenster.Create(nil);
+    Einzelpersonen1 := Main.FindComponent('Einzelpersonen1') as TMenuItem;
+    DoppelteEintrge1 := Main.FindComponent('DoppelteEintrge1') as TMenuItem;
+    AssertNotNull(Einzelpersonen1);
+    AssertNotNull(DoppelteEintrge1);
+    AssertTrue(Assigned(Einzelpersonen1.OnClick));
+    AssertTrue(Assigned(DoppelteEintrge1.OnClick));
+    AssertFalse('Einzelpersonen is disabled without tenant.',
+      Einzelpersonen1.Enabled);
+    AssertFalse('Mehrfach-Eintraege is disabled without tenant.',
+      DoppelteEintrge1.Enabled);
+    Main.SwitchTenant(Tenant);
+    AssertTrue('Einzelpersonen is enabled with tenant.',
+      Einzelpersonen1.Enabled);
+    AssertTrue('Mehrfach-Eintraege is enabled with tenant.',
+      DoppelteEintrge1.Enabled);
+    EditFrame := Main.FindComponent('BearbeitenFrame') as TBearbeitenFrame;
+    AssertNotNull(EditFrame);
+    Data := EditFrame.dbeVornamen.DataSource.DataSet;
+    AssertEquals(10, Data.FieldByName('Nummer').AsInteger);
+
+    EditFrame.VerwerfeListenSprungdaten;
+    EditFrame.grdListe.RowCount := 2;
+    EditFrame.grdListe.Cells[0, 0] := 'Bestehender Kopf';
+    EditFrame.grdListe.Cells[2, 0] := 'Unveraendert';
+    EditFrame.BereitePersonenlistenRasterVor;
+    AssertEquals(1, EditFrame.grdListe.RowCount);
+    AssertEquals('Bestehender Kopf', EditFrame.grdListe.Cells[0, 0]);
+    AssertEquals('Einzelpersonen', EditFrame.grdListe.Cells[1, 0]);
+    AssertEquals('Unveraendert', EditFrame.grdListe.Cells[2, 0]);
+    Rows := nil;
+    SetLength(Rows, 2);
+    Rows[0].Name := 'Erste Person';
+    Rows[0].Nummer := 12;
+    Rows[1].Name := 'Zweite Person';
+    Rows[1].Nummer := 34;
+    EditFrame.ZeigeEinzelpersonen(Rows);
+    AssertEquals(3, EditFrame.grdListe.RowCount);
+    AssertEquals('Erste Person', EditFrame.grdListe.Cells[0, 1]);
+    AssertEquals('12', EditFrame.grdListe.Cells[1, 1]);
+    AssertTrue(EditFrame.ListenSprungnummer(1, Ziel));
+    AssertEquals(12, Ziel);
+    AssertTrue(EditFrame.ListenSprungnummer(2, Ziel));
+    AssertEquals(34, Ziel);
+    AssertFalse(EditFrame.ListenSprungnummer(0, Ziel));
+    AssertTrue(EditFrame.grdListe.Visible);
+
+    Einzelpersonen1.OnClick(Einzelpersonen1);
+    AssertEquals('Header remains after the real list scan.',
+      1, EditFrame.grdListe.RowCount);
+    AssertEquals('Einzelpersonen', EditFrame.grdListe.Cells[1, 0]);
+    AssertTrue(EditFrame.grdListe.Visible);
+    AssertEquals('The scan must keep the current person.',
+      10, Data.FieldByName('Nummer').AsInteger);
+  finally
+    if Main <> nil then
+    begin
+      Main.CloseTenant;
+      Main.Free;
+    end;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestAdapterFilterAndNonLinkedRelationshipsReadConfiguredTenant;
+var
+  Root, Tenant, PersonFile, MarriageFile: string;
+  Module: TDataModule2;
+  Adapter: IGenealogyDataModule;
+  ViewModel: TAHW52HauptfensterViewModel;
+  Source, ListSource: TDataSource;
+  Zeilen: TBeziehungsZeilenProbe;
+  Liste: TBeziehungsListeViewModel;
+  Nummer, StartNummer: Integer;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52Filter-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic filter tenant.');
+  Module := nil;
+  Adapter := nil;
+  ViewModel := nil;
+  Liste := nil;
+  try
+    WriteSyntheticFilterPersonTable(PersonFile);
+    CreateSyntheticMarriageFamily(Tenant, '10', '30');
+    Module := TDataModule2.PrepareConfiguredTenant(nil, Tenant);
+    try
+      Source := Module.OpenConfiguredPersonSelection;
+      AssertEquals(5, Source.DataSet.RecordCount);
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+      ListSource := Module.OpenConfiguredPersonList;
+      AssertEquals(5, ListSource.DataSet.RecordCount);
+      Adapter := CreateGenealogyDataModuleAdapter(Module);
+      ViewModel := TAHW52HauptfensterViewModel.Create;
+      ViewModel.SetDataModule(Adapter);
+
+      AssertTrue(ViewModel.SuchePersonFuerFilter(pfaID, 'A-2'));
+      AssertEquals('The filter search must restore the current person.',
+        10, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(ViewModel.AktivePersonenfilterArt = pfaKein);
+
+      ViewModel.SetzePersonenfilter(pfaID, 'A-2');
+      AssertTrue(ViewModel.AktivePersonenfilterArt = pfaID);
+      AssertEquals('A-2', ViewModel.AktivePersonenfilterWert);
+      AssertEquals(1, Source.DataSet.RecordCount);
+      AssertEquals(30, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertEquals('Mueller', Source.DataSet.FieldByName('Name').AsString);
+      AssertEquals('The independent selection list is filtered too.',
+        1, ListSource.DataSet.RecordCount);
+      AssertEquals('Mueller', ListSource.DataSet.FieldByName('Name').AsString);
+      AssertFalse('Filter search only scans the visible filtered set.',
+        ViewModel.SuchePersonFuerFilter(pfaName, 'Schmidt'));
+      AssertEquals(30, Source.DataSet.FieldByName('Nummer').AsInteger);
+
+      ViewModel.FilterAus;
+      AssertTrue(ViewModel.AktivePersonenfilterArt = pfaKein);
+      AssertEquals(5, Source.DataSet.RecordCount);
+      AssertEquals(5, ListSource.DataSet.RecordCount);
+      AssertEquals('Filter clear keeps the current person.',
+        30, Source.DataSet.FieldByName('Nummer').AsInteger);
+
+      AssertTrue(ViewModel.SuchePersonFuerFilter(pfaName, 'Schmidt'));
+      AssertEquals(30, Source.DataSet.FieldByName('Nummer').AsInteger);
+      ViewModel.SetzePersonenfilter(pfaName, 'Schmidt');
+      AssertEquals(1, Source.DataSet.RecordCount);
+      AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+
+      ViewModel.FilterAus;
+      AssertTrue(ViewModel.SuchePersonFuerFilter(pfaHausname, 'Lindenhof'));
+      ViewModel.SetzePersonenfilter(pfaHausname, 'Lindenhof');
+      AssertEquals(2, Source.DataSet.RecordCount);
+      AssertEquals('A non-matching current person moves to the first match.',
+        10, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertFalse(ViewModel.SuchePersonFuerFilter(pfaHausname, 'Eichenhof'));
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+
+      ViewModel.FilterAus;
+      AssertTrue(Adapter.SucheHausnamen(' Lindenhof '));
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+      Adapter.PositionierePerson(30);
+      AssertEquals(30, Source.DataSet.FieldByName('Nummer').AsInteger);
+      Adapter.SetzeHausnamenfilter('Lindenhof');
+      AssertEquals(2, Source.DataSet.RecordCount);
+      AssertEquals(30, Source.DataSet.FieldByName('Nummer').AsInteger);
+      Adapter.FilterAus;
+      AssertEquals(5, Source.DataSet.RecordCount);
+
+      StartNummer := ViewModel.BereiteNichtverknuepfteBeziehungenVor;
+      AssertEquals(30, StartNummer);
+      ViewModel.PositionierePersonenFuerBeziehungssuche;
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+      Nummer := StartNummer;
+      Zeilen := TBeziehungsZeilenProbe.Create;
+      Liste := TBeziehungsListeViewModel.Create(@Zeilen.Hinzufuegen);
+      try
+        ViewModel.SucheNichtverknuepfteBeziehungen(Nummer,
+          @Liste.EmpfangePerson);
+        AssertEquals(2, Liste.Anzahl);
+        AssertEquals('10:Mueller Anna;20:Schmidt Paul;', Zeilen.Nummern);
+        AssertEquals(40, Nummer);
+      finally
+        Liste.Free;
+        Liste := nil;
+        Zeilen.Free;
+      end;
+      ViewModel.StellePersonNachBeziehungssucheWieder(Nummer);
+      AssertEquals(40, Source.DataSet.FieldByName('Nummer').AsInteger);
+
+      ViewModel.SetzePersonenfilter(pfaID, 'B-2');
+      Nummer := ViewModel.BereiteNichtverknuepfteBeziehungenVor;
+      AssertEquals(20, Nummer);
+      Zeilen := TBeziehungsZeilenProbe.Create;
+      Liste := TBeziehungsListeViewModel.Create(@Zeilen.Hinzufuegen);
+      try
+        ViewModel.SucheNichtverknuepfteBeziehungen(Nummer,
+          @Liste.EmpfangePerson);
+        AssertEquals(0, Liste.Anzahl);
+        AssertEquals('', Zeilen.Nummern);
+      finally
+        Liste.Free;
+        Liste := nil;
+        Zeilen.Free;
+      end;
+      ViewModel.StellePersonNachBeziehungssucheWieder(Nummer);
+      AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      Liste.Free;
+      ViewModel.Free;
+      ViewModel := nil;
+      Adapter := nil;
+      Module.Free;
+      Module := nil;
+    end;
+  finally
+    Liste.Free;
+    ViewModel.Free;
+    Adapter := nil;
+    if Module <> nil then Module.Free;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestMainWindowFilterMenusAndNonLinkedRelationships;
+var
+  Root, Tenant, PersonFile, MarriageFile: string;
+  Main: TAHNHauptfenster;
+  EditFrame: TBearbeitenFrame;
+  Filter1, ID1, Name1, Hausname1, aus1, Nichtverkn: TMenuItem;
+  Data: TDataSet;
+  Ziel: Integer;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52FilterMain-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic filter main tenant.');
+  Main := nil;
+  try
+    WriteSyntheticFilterPersonTable(PersonFile);
+    CreateSyntheticMarriageFamily(Tenant, '10', '30');
+    Main := TAHNHauptfenster.Create(nil);
+    Filter1 := Main.FindComponent('Filter1') as TMenuItem;
+    ID1 := Main.FindComponent('ID1') as TMenuItem;
+    Name1 := Main.FindComponent('Name1') as TMenuItem;
+    Hausname1 := Main.FindComponent('Hausname1') as TMenuItem;
+    aus1 := Main.FindComponent('aus1') as TMenuItem;
+    Nichtverkn := Main.FindComponent('nichtverknpfteBeziehungen1') as TMenuItem;
+    AssertNotNull(Filter1);
+    AssertNotNull(ID1);
+    AssertNotNull(Name1);
+    AssertNotNull(Hausname1);
+    AssertNotNull(aus1);
+    AssertNotNull(Nichtverkn);
+    AssertTrue(Assigned(ID1.OnClick));
+    AssertTrue(Assigned(Name1.OnClick));
+    AssertTrue(Assigned(Hausname1.OnClick));
+    AssertTrue(Assigned(aus1.OnClick));
+    AssertTrue(Assigned(Nichtverkn.OnClick));
+    AssertFalse('Filter menu is disabled without tenant.', Filter1.Enabled);
+    AssertFalse('Unlinked relations are disabled without tenant.',
+      Nichtverkn.Enabled);
+    Main.SwitchTenant(Tenant);
+    AssertTrue('Filter menu is enabled with tenant.', Filter1.Enabled);
+    AssertTrue('Unlinked relations are enabled with tenant.',
+      Nichtverkn.Enabled);
+    EditFrame := Main.FindComponent('BearbeitenFrame') as TBearbeitenFrame;
+    AssertNotNull(EditFrame);
+    Data := EditFrame.dbeVornamen.DataSource.DataSet;
+    AssertEquals(10, Data.FieldByName('Nummer').AsInteger);
+
+    Nichtverkn.OnClick(Nichtverkn);
+    AssertEquals('nicht verknüpfte Beziehungen',
+      EditFrame.grdListe.Cells[1, 0]);
+    AssertEquals(3, EditFrame.grdListe.RowCount);
+    AssertEquals('Mueller Anna', EditFrame.grdListe.Cells[0, 1]);
+    AssertEquals('10', EditFrame.grdListe.Cells[1, 1]);
+    AssertEquals('Schmidt Paul', EditFrame.grdListe.Cells[0, 2]);
+    AssertEquals('20', EditFrame.grdListe.Cells[1, 2]);
+    AssertTrue(EditFrame.ListenSprungnummer(1, Ziel));
+    AssertEquals(10, Ziel);
+    AssertTrue(EditFrame.ListenSprungnummer(2, Ziel));
+    AssertEquals(20, Ziel);
+    AssertTrue(EditFrame.grdListe.Visible);
+    AssertEquals('The search restores the last unlinked child.',
+      40, Data.FieldByName('Nummer').AsInteger);
+
+    ID1.Checked := True;
+    Name1.Checked := True;
+    Hausname1.Checked := True;
+    EditFrame.dbtNummer.Color := clRed;
+    aus1.OnClick(aus1);
+    AssertFalse(EditFrame.grdListe.Visible);
+    AssertEquals(Ord(clSilver), Ord(EditFrame.dbtNummer.Color));
+    AssertFalse(ID1.Checked);
+    AssertFalse(Name1.Checked);
+    AssertFalse(Hausname1.Checked);
+  finally
+    if Main <> nil then
+    begin
+      Main.CloseTenant;
+      Main.Free;
+    end;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestAdapterPrivacyFilterReadsConfiguredTenant;
+var
+  Root, Tenant, PersonFile, MarriageFile: string;
+  Module: TDataModule2;
+  Adapter: IGenealogyDataModule;
+  ViewModel: TAHW52HauptfensterViewModel;
+  Source, ListSource: TDataSource;
+  Numbers: string;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52Privacy-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic privacy tenant.');
+  Module := nil;
+  Adapter := nil;
+  ViewModel := nil;
+  PrivacyModeState.SetPrivacyBirthYearLimit(0);
+  try
+    WriteSyntheticFilterPersonTable(PersonFile);
+    WriteSyntheticEmptyMarriageFamily(Tenant);
+    Module := TDataModule2.PrepareConfiguredTenant(nil, Tenant);
+    try
+      Source := Module.OpenConfiguredPersonSelection;
+      ListSource := Module.OpenConfiguredPersonList;
+      Adapter := CreateGenealogyDataModuleAdapter(Module);
+      ViewModel := TAHW52HauptfensterViewModel.Create;
+      ViewModel.SetDataModule(Adapter);
+
+      ViewModel.SetzeDatenschutz(1950);
+      AssertTrue(ViewModel.AktivePersonenfilterArt = pfaDatenschutz);
+      AssertEquals('1950', ViewModel.AktivePersonenfilterWert);
+      AssertEquals(1950, PrivacyModeState.GetPrivacyBirthYearLimit);
+      AssertEquals(4, Source.DataSet.RecordCount);
+      AssertEquals(4, ListSource.DataSet.RecordCount);
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+      Numbers := '';
+      Source.DataSet.First;
+      while not Source.DataSet.EOF do
+      begin
+        Numbers := Numbers + Source.DataSet.FieldByName('Nummer').AsString + ',';
+        Source.DataSet.Next;
+      end;
+      AssertEquals('10,30,40,50,', Numbers);
+      Source.DataSet.First;
+
+      ViewModel.DatenschutzAus;
+      AssertTrue(ViewModel.AktivePersonenfilterArt = pfaKein);
+      AssertEquals(0, PrivacyModeState.GetPrivacyBirthYearLimit);
+      AssertEquals(5, Source.DataSet.RecordCount);
+      AssertEquals(5, ListSource.DataSet.RecordCount);
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+
+      ViewModel.SetzeDatenschutz(1940);
+      AssertEquals(2, Source.DataSet.RecordCount);
+      AssertEquals(2, ListSource.DataSet.RecordCount);
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+      Numbers := '';
+      Source.DataSet.First;
+      while not Source.DataSet.EOF do
+      begin
+        Numbers := Numbers + Source.DataSet.FieldByName('Nummer').AsString + ',';
+        Source.DataSet.Next;
+      end;
+      AssertEquals('10,40,', Numbers);
+
+      ViewModel.SetzePersonenfilter(pfaID, 'B-2');
+      AssertTrue(ViewModel.AktivePersonenfilterArt = pfaID);
+      AssertEquals(0, PrivacyModeState.GetPrivacyBirthYearLimit);
+      AssertEquals(1, Source.DataSet.RecordCount);
+      AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertEquals(1, ListSource.DataSet.RecordCount);
+
+      ViewModel.FilterAus;
+      Adapter.SetzeDatenschutzfilter(1940);
+      AssertEquals(2, Source.DataSet.RecordCount);
+      Adapter.FilterAus;
+      AssertEquals(5, Source.DataSet.RecordCount);
+    finally
+      ViewModel.Free;
+      ViewModel := nil;
+      Adapter := nil;
+      Module.Free;
+      Module := nil;
+    end;
+  finally
+    ViewModel.Free;
+    Adapter := nil;
+    if Module <> nil then Module.Free;
+    PrivacyModeState.SetPrivacyBirthYearLimit(0);
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestMainWindowPrivacyModeMenus;
+var
+  Root, Tenant, PersonFile, MarriageFile: string;
+  Main: TAHNHauptfenster;
+  EditFrame: TBearbeitenFrame;
+  EinItem, AusItem: TMenuItem;
+  Data: TDataSet;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52PrivacyMain-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic privacy main tenant.');
+  Main := nil;
+  PrivacyModeState.SetPrivacyBirthYearLimit(0);
+  try
+    WriteSyntheticFilterPersonTable(PersonFile);
+    CreateSyntheticMarriageFamily(Tenant, '10', '30');
+    Main := TAHNHauptfenster.Create(nil);
+    EinItem := Main.FindComponent('Datenschutzein1') as TMenuItem;
+    AusItem := Main.FindComponent('Datenschutzaus1') as TMenuItem;
+    AssertNotNull(EinItem);
+    AssertNotNull(AusItem);
+    AssertTrue(Assigned(EinItem.OnClick));
+    AssertTrue(Assigned(AusItem.OnClick));
+    AssertFalse('Privacy enable is disabled without tenant.',
+      EinItem.Enabled);
+    AssertFalse('Privacy disable is disabled without tenant.',
+      AusItem.Enabled);
+    Main.SwitchTenant(Tenant);
+    AssertTrue('Privacy enable is enabled with tenant.', EinItem.Enabled);
+    AssertTrue('Privacy disable is enabled with tenant.', AusItem.Enabled);
+    EditFrame := Main.FindComponent('BearbeitenFrame') as TBearbeitenFrame;
+    AssertNotNull(EditFrame);
+    Data := EditFrame.dbeVornamen.DataSource.DataSet;
+    AssertEquals(5, Data.RecordCount);
+    AssertEquals(10, Data.FieldByName('Nummer').AsInteger);
+
+    Main.DatenschutzEin(1950);
+    Data := EditFrame.dbeVornamen.DataSource.DataSet;
+    AssertEquals(4, Data.RecordCount);
+    AssertEquals(10, Data.FieldByName('Nummer').AsInteger);
+    AssertEquals(Ord(clYellow), Ord(EditFrame.dbtNummer.Color));
+    AssertTrue(Pos('(Datenschutz: geb. max. 1950)', Main.Caption) > 0);
+    AssertEquals(1950, PrivacyModeState.GetPrivacyBirthYearLimit);
+
+    AusItem.OnClick(AusItem);
+    Data := EditFrame.dbeVornamen.DataSource.DataSet;
+    AssertEquals(5, Data.RecordCount);
+    AssertEquals(10, Data.FieldByName('Nummer').AsInteger);
+    AssertEquals(Ord(clSilver), Ord(EditFrame.dbtNummer.Color));
+    AssertTrue(Pos('Datenschutz', Main.Caption) = 0);
+    AssertEquals(0, PrivacyModeState.GetPrivacyBirthYearLimit);
+  finally
+    if Main <> nil then
+    begin
+      Main.CloseTenant;
+      Main.Free;
+    end;
+    PrivacyModeState.SetPrivacyBirthYearLimit(0);
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestAdapterOrtslisteReadsConfiguredTenant;
+var
+  Root, Tenant, PersonFile, MarriageFile, PlaceFile: string;
+  Module: TDataModule2;
+  Adapter: IGenealogyDataModule;
+  ViewModel: TAHW52HauptfensterViewModel;
+  Liste, Lines: TStringList;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52Ortsliste-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  PlaceFile := IncludeTrailingPathDelimiter(Tenant) + 'LOC.db';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic place-list tenant.');
+  Module := nil;
+  Adapter := nil;
+  ViewModel := nil;
+  Liste := nil;
+  Lines := nil;
+  try
+    WriteSyntheticFilterPersonTable(PersonFile);
+    CreateSyntheticMarriageFamily(Tenant, '10', '30');
+    WriteSyntheticDraftPlaceTable(PlaceFile);
+    Module := TDataModule2.PrepareConfiguredTenant(nil, Tenant);
+    try
+      Module.OpenConfiguredPersonSelection;
+      Adapter := CreateGenealogyDataModuleAdapter(Module);
+      ViewModel := TAHW52HauptfensterViewModel.Create;
+      ViewModel.SetDataModule(Adapter);
+
+      AssertEquals(5, Adapter.OrtslistenPersonenAnzahl);
+      AssertEquals(5, ViewModel.OrtslistenPersonenAnzahl);
+
+      Liste := Adapter.SammleOrtsliste('', True, True);
+      try
+        AssertEquals(2, Liste.Count);
+        AssertEquals('Bonn', Liste[0]);
+        AssertEquals('Koeln', Liste[1]);
+      finally
+        Liste.Free;
+        Liste := nil;
+      end;
+
+      Liste := Adapter.SammleOrtsliste('Mueller', False, True);
+      try
+        AssertEquals(2, Liste.Count);
+        AssertEquals('Bonn', Liste[0]);
+        AssertEquals('Koeln', Liste[1]);
+      finally
+        Liste.Free;
+        Liste := nil;
+      end;
+
+      Liste := ViewModel.SammleOrtsliste('', True, False);
+      try
+        AssertEquals(3, Liste.Count);
+        AssertEquals('Kind', Liste[0]);
+        AssertEquals('Mueller', Liste[1]);
+        AssertEquals('Schmidt', Liste[2]);
+      finally
+        Liste.Free;
+        Liste := nil;
+      end;
+
+      Liste := Adapter.SammleOrtsliste('Bonn', False, False);
+      try
+        AssertEquals(2, Liste.Count);
+        AssertEquals('Kind', Liste[0]);
+        AssertEquals('Mueller', Liste[1]);
+      finally
+        Liste.Free;
+        Liste := nil;
+      end;
+
+      Liste := Adapter.SammleOrtsliste('Hamburg', False, False);
+      try
+        AssertEquals(1, Liste.Count);
+        AssertEquals('Schmidt', Liste[0]);
+      finally
+        Liste.Free;
+        Liste := nil;
+      end;
+
+      Lines := TStringList.Create;
+      Lines.Add('Bonn');
+      Lines.Add('Koeln');
+      ViewModel.SchreibeOrtsliste(Lines);
+      AssertEquals(2, Adapter.BerichtZeilenAnzahl);
+      Lines.Clear;
+      Adapter.LeseBerichtZeilen(Lines);
+      AssertEquals(2, Lines.Count);
+      AssertEquals('Bonn', Lines[0]);
+      AssertEquals('Koeln', Lines[1]);
+    finally
+      Lines.Free;
+      Lines := nil;
+      Liste.Free;
+      Liste := nil;
+      ViewModel.Free;
+      ViewModel := nil;
+      Adapter := nil;
+      Module.Free;
+      Module := nil;
+    end;
+  finally
+    Lines.Free;
+    Liste.Free;
+    ViewModel.Free;
+    Adapter := nil;
+    if Module <> nil then Module.Free;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PlaceFile);
+    DeleteFile(ChangeFileExt(PlaceFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    DeleteFile(PlaceFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestMainWindowOrtslisteMenus;
+var
+  Root, Tenant, PersonFile, MarriageFile, PlaceFile: string;
+  Main: TAHNHauptfenster;
+  AlleItem, ProbandItem: TMenuItem;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52OrtslisteMain-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  PlaceFile := IncludeTrailingPathDelimiter(Tenant) + 'LOC.db';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic place-list main tenant.');
+  Main := nil;
+  try
+    WriteSyntheticFilterPersonTable(PersonFile);
+    CreateSyntheticMarriageFamily(Tenant, '10', '30');
+    WriteSyntheticDraftPlaceTable(PlaceFile);
+    Main := TAHNHauptfenster.Create(nil);
+    AlleItem := Main.FindComponent('allePersonen2') as TMenuItem;
+    ProbandItem := Main.FindComponent('Probandenname1') as TMenuItem;
+    AssertNotNull(AlleItem);
+    AssertNotNull(ProbandItem);
+    AssertTrue(Assigned(AlleItem.OnClick));
+    AssertTrue(Assigned(ProbandItem.OnClick));
+    AssertFalse('Ortsliste alle Personen is disabled without tenant.',
+      AlleItem.Enabled);
+    AssertFalse('Ortsliste Probandenname is disabled without tenant.',
+      ProbandItem.Enabled);
+    Main.SwitchTenant(Tenant);
+    AssertTrue('Ortsliste alle Personen is enabled with tenant.',
+      AlleItem.Enabled);
+    AssertTrue('Ortsliste Probandenname is enabled with tenant.',
+      ProbandItem.Enabled);
+  finally
+    if Main <> nil then
+    begin
+      Main.CloseTenant;
+      Main.Free;
+    end;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PlaceFile);
+    DeleteFile(ChangeFileExt(PlaceFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    DeleteFile(PlaceFile + '.dbparadox.lock');
     RemoveDir(Tenant);
     RemoveDir(Root);
   end;

@@ -21,7 +21,7 @@ function PrepareConfiguredTenantSession(AOwner: TComponent;
 implementation
 
 uses
-  SysUtils;
+  SysUtils, AHW52Profil;
 
 type
   TModuleObserver = class(TComponent)
@@ -82,18 +82,23 @@ constructor TConfiguredTenantSession.Create(AOwner: TComponent;
 var
   DataModule: TDataModule2;
   Observer: TModuleObserver;
+  T: QWord;
 begin
   inherited Create;
   if AOwner = nil then
     raise EArgumentNilException.Create('AOwner');
   DataModule := nil;
   Observer := nil;
+  T := GetTickCount64;
+  AHW52ProfilLog('Session.Create start');
   try
     DataModule := TDataModule2.PrepareConfiguredTenantWithSelection(
       AOwner, Directory);
+    AHW52ProfilMark('Session: PrepareConfiguredTenantWithSelection', T);
     FDirectory := ExpandFileName(Directory);
     Observer := TModuleObserver.Create(nil);
     Observer.Observe(DataModule, DataModule.OpenConfiguredPersonSelection);
+    AHW52ProfilMark('Session: Observer.Observe', T);
     FObserver := Observer;
     Observer := nil;
   except

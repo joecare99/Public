@@ -6,6 +6,10 @@ unit AHNPersonenDaten;
 interface
 
 type
+  { Empfaenger fuer die Suche nach nicht verknuepften Beziehungen. }
+  TBeziehungsPersonEmpfaenger = procedure(ANummer: Integer;
+    const AName, AVornamen: string) of object;
+
   { Unveraenderlicher Wertesatz eines Personenentwurfs. Die Feldnamen
     entsprechen den Spalten der Personentabelle (AWD.DB). }
   TPersonenEntwurfDaten = record

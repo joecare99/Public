@@ -157,11 +157,16 @@ begin
     OnResize := @ReadOnlySiblingsResize;
     LayoutReadOnlySiblings;
   end;
-  FLink.DataSource := nil;
-  if FModule <> nil then FModule.RemoveFreeNotification(Self);
-  FModule := AModule;
-  if FModule <> nil then FModule.FreeNotification(Self);
-  FLink.DataSource := ASource;
+  FLink.OnChange := nil;
+  try
+    FLink.DataSource := nil;
+    if FModule <> nil then FModule.RemoveFreeNotification(Self);
+    FModule := AModule;
+    if FModule <> nil then FModule.FreeNotification(Self);
+    FLink.DataSource := ASource;
+  finally
+    FLink.OnChange := @UpdateReadOnlySiblings;
+  end;
   UpdateReadOnlySiblings(Self);
 end;
 

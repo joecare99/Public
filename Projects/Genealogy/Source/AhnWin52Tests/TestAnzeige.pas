@@ -28,6 +28,7 @@ type
     procedure TestPlausibilitaetsPartnergeschlecht;
     procedure TestPlausibilitaetsElternLebenszeit;
     procedure TestErgebnislistenModelUndViewModel;
+    procedure TestBeziehungslisteBehaeltHistorischeDeduplizierung;
   end;
 
 implementation
@@ -43,11 +44,27 @@ type
     function Melden(ANummer: Integer; const AText: string): Integer;
   end;
 
+  TBeziehungsZeilenTest = class
+  public
+    Anzahl: Integer;
+    Nummern: string;
+    function Hinzufuegen(ANummer: Integer;
+      const AName, AVornamen: string): Integer;
+  end;
+
 function TPlausibilitaetsTest.Melden(ANummer: Integer;
   const AText: string): Integer;
 begin
   Inc(Anzahl);
   Meldungen := Meldungen + IntToStr(ANummer) + ':' + AText + ';';
+  Result := Anzahl;
+end;
+
+function TBeziehungsZeilenTest.Hinzufuegen(ANummer: Integer;
+  const AName, AVornamen: string): Integer;
+begin
+  Inc(Anzahl);
+  Nummern := Nummern + IntToStr(ANummer) + ':' + AName + ' ' + AVornamen + ';';
   Result := Anzahl;
 end;
 
@@ -496,6 +513,26 @@ begin
   finally
     VM.Free;
     Model.Free;
+  end;
+end;
+
+procedure TAnzeigeViewModelTests.TestBeziehungslisteBehaeltHistorischeDeduplizierung;
+var
+  Zeilen: TBeziehungsZeilenTest;
+  Liste: TBeziehungsListeViewModel;
+begin
+  Zeilen := TBeziehungsZeilenTest.Create;
+  Liste := TBeziehungsListeViewModel.Create(@Zeilen.Hinzufuegen);
+  try
+    Liste.EmpfangePerson(123, 'A', 'B');
+    Liste.EmpfangePerson(123, 'Andere', 'Person');
+    Liste.EmpfangePerson(23, 'Historischer', 'Teilstring');
+    Liste.EmpfangePerson(124, 'C', 'D');
+    AssertEquals(2, Liste.Anzahl);
+    AssertEquals('123:A B;124:C D;', Zeilen.Nummern);
+  finally
+    Liste.Free;
+    Zeilen.Free;
   end;
 end;
 

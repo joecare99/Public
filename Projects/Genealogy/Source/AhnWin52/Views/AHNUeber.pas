@@ -4,7 +4,7 @@ interface
 
 uses
    SysUtils, Classes, Graphics, AboutFormMessageServiceIntf,
-  Controls, Forms, Dialogs, StdCtrls,ExtCtrls;
+  Controls, Forms, Dialogs, StdCtrls,ExtCtrls, AHNAnimation;
 
 type
 
@@ -54,6 +54,8 @@ type
     /// Requests an immediate repaint of the About form after it is shown.
     /// <param name="Sender">The form that has just been shown.</param>
     procedure FormShow(Sender : TObject);
+    /// Stops the portrait animation when the About form is hidden.
+    procedure FormHide(Sender : TObject);
     /// Captures the form's client dimensions and local file dates.
     /// <param name="Sender">The form being created.</param>
     procedure FormCreate(Sender : TObject);
@@ -62,12 +64,14 @@ type
     /// Decrements the address-backed counter; resource reachability is unknown.
     procedure _PROC_005C6EB0(Sender : TObject);
   private
+    FAnim: TAHNAnimation;
     FExecutableModificationDate: TDateTime;
     FDatabaseModificationDate: TDateTime;
     FMetadataError: string;
     FMessageService: IAboutFormMessageService;
     function GetMessageService: IAboutFormMessageService;
   public
+    destructor Destroy; override;
     /// Injectable notification boundary; assign a test double before activation.
     property MessageService: IAboutFormMessageService read GetMessageService
       write FMessageService;
@@ -91,6 +95,7 @@ uses
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}
+{$R ..\Assets\AHNUeberAnimation.res}
 {$WARN 5024 OFF}
 
 resourcestring
@@ -168,6 +173,14 @@ end;
 procedure TForm9.FormShow(Sender : TObject);
 begin
   Refresh;
+  if FAnim <> nil then
+    FAnim.Start;
+end;
+
+procedure TForm9.FormHide(Sender : TObject);
+begin
+  if FAnim <> nil then
+    FAnim.Stop;
 end;
 
 procedure TForm9.FormCreate(Sender : TObject);
@@ -178,6 +191,17 @@ begin
   lblStrasse.Caption := ProgrammStrasse;
   lblOrt.Caption := ProgrammOrt;
   lblEmail.Caption := ProgrammEmail;
+  if FAnim = nil then
+  begin
+    FAnim := TAHNAnimation.Create('AHN_INFO_ANIM');
+    FAnim.Loop := False;
+  end;
+  FAnim.TargetImage := imgPersonenbild;
+  {$IFDEF FPC}
+  OnHide := @FormHide;
+  {$ELSE}
+  OnHide := FormHide;
+  {$ENDIF}
   GlobalVar_02535884 := ClientWidth;
   GlobalVar_02535888 := ClientHeight;
 
@@ -193,6 +217,17 @@ begin
     FDatabaseModificationDate) then
     FMetadataError := Format(rsUnableToReadFileDate,
       [GenealogyDatabaseFileName]);
+end;
+
+destructor TForm9.Destroy;
+begin
+  if FAnim <> nil then
+  begin
+    FAnim.Stop;
+    FAnim.Free;
+    FAnim := nil;
+  end;
+  inherited Destroy;
 end;
 
 procedure TForm9._PROC_005C6E80(Sender : TObject);

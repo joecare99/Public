@@ -6,8 +6,8 @@ unit AHW52HauptfensterViewModel;
 interface
 
 uses
-  SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
-  AHNPlausibilitaetsVertrag,
+  Classes, SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
+  AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
   AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterModel,
   AHW52PictureGalleryContracts;
 
@@ -44,6 +44,36 @@ type
     function PruefePlausibilitaet(
       AFortschritt: TPlausibilitaetsFortschritt;
       AZeile: TPlausibilitaetszeileEmpfaenger): Integer;
+    function PersonenlistenAnzahl: Integer;
+    function BereitePersonenlistenScanVor: Integer;
+    procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
+    procedure ScannePersonenliste(APersonenlistenArt: TPersonenlistenArt;
+      AOptionen: TPersonenlistenOptionen;
+      const AFortschritt: IPersonenlistenFortschritt;
+      AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+      AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+      const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+      out ARasterZeilen: TPersonenlistenRaster);
+    function BerichtZeilenAnzahl: Integer;
+    procedure LeseBerichtZeilen(AValues: TStrings);
+    function OrtslistenPersonenAnzahl: Integer;
+    function SammleOrtsliste(const ANameOderOrt: string;
+      AAllePersonen, AOrtsliste: Boolean): TStringList;
+    procedure SchreibeOrtsliste(AOrte: TStrings);
+    function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
+      const AWert: string): Boolean;
+    procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
+      const AWert: string);
+    procedure FilterAus;
+    procedure SetzeDatenschutz(AJahr: Integer);
+    procedure DatenschutzAus;
+    function AktivePersonenfilterArt: TPersonenFilterArt;
+    function AktivePersonenfilterWert: string;
+    function BereiteNichtverknuepfteBeziehungenVor: Integer;
+    procedure PositionierePersonenFuerBeziehungssuche;
+    procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
+      APerson: TBeziehungsPersonEmpfaenger);
+    procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
     function PruefeBilder: TAHW52BilderPruefung;
     function FuegeBildHinzu(
       const AQuelle: string): TAHW52PictureWriteResult;
@@ -222,6 +252,123 @@ function TAHW52HauptfensterViewModel.PruefePlausibilitaet(
   AZeile: TPlausibilitaetszeileEmpfaenger): Integer;
 begin
   Result := FModel.PruefePlausibilitaet(AFortschritt, AZeile);
+end;
+
+function TAHW52HauptfensterViewModel.PersonenlistenAnzahl: Integer;
+begin
+  Result := FModel.PersonenlistenAnzahl;
+end;
+
+function TAHW52HauptfensterViewModel.BereitePersonenlistenScanVor: Integer;
+begin
+  Result := FModel.BereitePersonenlistenScanVor;
+end;
+
+procedure TAHW52HauptfensterViewModel.SchliessePersonenlistenScan(
+  APersonenNummer: Integer);
+begin
+  FModel.SchliessePersonenlistenScan(APersonenNummer);
+end;
+
+procedure TAHW52HauptfensterViewModel.ScannePersonenliste(
+  APersonenlistenArt: TPersonenlistenArt; AOptionen: TPersonenlistenOptionen;
+  const AFortschritt: IPersonenlistenFortschritt;
+  AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+  AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+  const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+  out ARasterZeilen: TPersonenlistenRaster);
+begin
+  FModel.ScannePersonenliste(APersonenlistenArt, AOptionen, AFortschritt,
+    AOptionenFormatieren, AEinzelpersonFormatieren, ADuplikate,
+    ARasterZeilen);
+end;
+
+function TAHW52HauptfensterViewModel.BerichtZeilenAnzahl: Integer;
+begin
+  Result := FModel.BerichtZeilenAnzahl;
+end;
+
+procedure TAHW52HauptfensterViewModel.LeseBerichtZeilen(AValues: TStrings);
+begin
+  FModel.LeseBerichtZeilen(AValues);
+end;
+
+function TAHW52HauptfensterViewModel.OrtslistenPersonenAnzahl: Integer;
+begin
+  Result := FModel.OrtslistenPersonenAnzahl;
+end;
+
+function TAHW52HauptfensterViewModel.SammleOrtsliste(
+  const ANameOderOrt: string; AAllePersonen,
+  AOrtsliste: Boolean): TStringList;
+begin
+  Result := FModel.SammleOrtsliste(ANameOderOrt, AAllePersonen, AOrtsliste);
+end;
+
+procedure TAHW52HauptfensterViewModel.SchreibeOrtsliste(AOrte: TStrings);
+begin
+  FModel.SchreibeOrtsliste(AOrte);
+end;
+
+function TAHW52HauptfensterViewModel.SuchePersonFuerFilter(
+  AArt: TPersonenFilterArt; const AWert: string): Boolean;
+begin
+  Result := FModel.SuchePersonFuerFilter(AArt, AWert);
+end;
+
+procedure TAHW52HauptfensterViewModel.SetzePersonenfilter(
+  AArt: TPersonenFilterArt; const AWert: string);
+begin
+  FModel.SetzePersonenfilter(AArt, AWert);
+end;
+
+procedure TAHW52HauptfensterViewModel.FilterAus;
+begin
+  FModel.FilterAus;
+end;
+
+procedure TAHW52HauptfensterViewModel.SetzeDatenschutz(AJahr: Integer);
+begin
+  FModel.SetzeDatenschutz(AJahr);
+end;
+
+procedure TAHW52HauptfensterViewModel.DatenschutzAus;
+begin
+  FModel.DatenschutzAus;
+end;
+
+function TAHW52HauptfensterViewModel.AktivePersonenfilterArt:
+  TPersonenFilterArt;
+begin
+  Result := FModel.AktivePersonenfilterArt;
+end;
+
+function TAHW52HauptfensterViewModel.AktivePersonenfilterWert: string;
+begin
+  Result := FModel.AktivePersonenfilterWert;
+end;
+
+function TAHW52HauptfensterViewModel.BereiteNichtverknuepfteBeziehungenVor:
+  Integer;
+begin
+  Result := FModel.BereiteNichtverknuepfteBeziehungenVor;
+end;
+
+procedure TAHW52HauptfensterViewModel.PositionierePersonenFuerBeziehungssuche;
+begin
+  FModel.PositionierePersonenFuerBeziehungssuche;
+end;
+
+procedure TAHW52HauptfensterViewModel.SucheNichtverknuepfteBeziehungen(
+  var ANummer: Integer; APerson: TBeziehungsPersonEmpfaenger);
+begin
+  FModel.SucheNichtverknuepfteBeziehungen(ANummer, APerson);
+end;
+
+procedure TAHW52HauptfensterViewModel.StellePersonNachBeziehungssucheWieder(
+  ANummer: Integer);
+begin
+  FModel.StellePersonNachBeziehungssucheWieder(ANummer);
 end;
 
 function TAHW52HauptfensterViewModel.PruefeBilder: TAHW52BilderPruefung;

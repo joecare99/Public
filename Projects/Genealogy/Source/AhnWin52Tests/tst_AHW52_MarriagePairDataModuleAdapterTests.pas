@@ -52,6 +52,7 @@ type
 
 procedure CreateSyntheticMarriageFamily(const DirectoryName: string;
   const APersonNumber: string = '303'; const APartnerNumber: string = '404');
+procedure WriteSyntheticEmptyMarriageFamily(const DirectoryName: string);
 
 implementation
 
@@ -176,6 +177,16 @@ begin
   WriteSyntheticMarriageFile(
     IncludeTrailingPathDelimiter(DirectoryName) + 'MRG.PX',
     Built.PrimaryIndexFile);
+end;
+
+procedure WriteSyntheticEmptyMarriageFamily(const DirectoryName: string);
+begin
+  WriteSyntheticMarriageFile(
+    IncludeTrailingPathDelimiter(DirectoryName) + 'MRG.DB',
+    EmptyMarriageDatabaseTemplate);
+  WriteSyntheticMarriageFile(
+    IncludeTrailingPathDelimiter(DirectoryName) + 'MRG.PX',
+    EmptyMarriagePrimaryIndexTemplate);
 end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.

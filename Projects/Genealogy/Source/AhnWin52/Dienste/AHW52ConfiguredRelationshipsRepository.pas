@@ -39,7 +39,8 @@ type
   end;
 
   TAHW52ConfiguredRelationshipsRepository = class(TInterfacedObject,
-    IAHW52RelationshipsRepository, IAHW52RelationshipSuggestions)
+    IAHW52RelationshipsRepository, IAHW52RelationshipSuggestions,
+    IAHW52RelationshipsCacheControl)
   private
     FDataSource: TDataSource;
     FDataModule: TDataModule2;
@@ -61,6 +62,7 @@ type
     function SelectRelationship(ARecordNumber: LongInt): Boolean;
     procedure ReadPlaces(AValues: TStrings);
     procedure ReadSources(AValues: TStrings);
+    procedure InvalidateDerivedCaches;
     property PartnershipDataSource: TDataSource read FPartnershipDataSource;
   end;
 
@@ -399,6 +401,12 @@ begin
     if FPartnershipBuffer <> nil then FPartnershipBuffer.Close;
     raise;
   end;
+end;
+
+procedure TAHW52ConfiguredRelationshipsRepository.InvalidateDerivedCaches;
+begin
+  if FDataModule <> nil then
+    FDataModule.InvalidateConfiguredPartnershipCache;
 end;
 
 procedure TAHW52ConfiguredRelationshipsRepository.ReadPlaces(AValues: TStrings);

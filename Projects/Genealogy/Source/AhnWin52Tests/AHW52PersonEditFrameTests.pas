@@ -46,8 +46,8 @@ uses
   BufDataset, Forms, AHNDatenmodul, Grids, LCLType, SQLite3Conn, SQLDB, StdCtrls,
   SysUtils, AHW52PictureGalleryContracts, AHNTextHint,
   GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
-  AHNPlausibilitaetsVertrag, frmAhnenWinMain,
-  AHW52HauptfensterViewModel, AHW52BufDataset;
+  AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
+  frmAhnenWinMain, AHW52HauptfensterViewModel, AHW52BufDataset;
 type
   ERefreshTestFailure = class(Exception);
 
@@ -77,6 +77,38 @@ type
       AFortschritt: TPlausibilitaetsFortschritt;
       AZeile: TPlausibilitaetszeileEmpfaenger;
       const ARegeln: TPlausibilitaetsRegeln): Integer;
+    function PersonenlistenAnzahl: Integer;
+    function BereitePersonenlistenScanVor: Integer;
+    procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
+    procedure ScannePersonenliste(APersonenlistenArt: TPersonenlistenArt;
+      AOptionen: TPersonenlistenOptionen;
+      const AFortschritt: IPersonenlistenFortschritt;
+      AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+      AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+      const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+      out ARasterZeilen: TPersonenlistenRaster);
+    function BerichtZeilenAnzahl: Integer;
+    procedure LeseBerichtZeilen(AValues: TStrings);
+    function OrtslistenPersonenAnzahl: Integer;
+    function SammleOrtsliste(const ANameOderOrt: string;
+      AAllePersonen, AOrtsliste: Boolean): TStringList;
+    procedure SchreibeOrtsliste(AOrte: TStrings);
+    function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
+      const AWert: string): Boolean;
+    procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
+      const AWert: string);
+    procedure FilterAus;
+    procedure SetzeDatenschutzfilter(AJahr: Integer);
+    function AktivePersonenfilterArt: TPersonenFilterArt;
+    function AktivePersonenfilterWert: string;
+    function SucheHausnamen(const AName: string): Boolean;
+    procedure PositionierePerson(ANummer: Integer);
+    procedure SetzeHausnamenfilter(const AName: string);
+    function BereiteNichtverknuepfteBeziehungenVor: Integer;
+    procedure PositionierePersonenFuerBeziehungssuche;
+    procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
+      APerson: TBeziehungsPersonEmpfaenger);
+    procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
     procedure RenameVorname(const OldValue, NewValue: string);
     procedure MergeVorname(const OldValue, NewValue: string);
     procedure RenameNachname(const OldValue, NewValue: string);
@@ -212,6 +244,148 @@ begin
   if (AFortschritt = nil) and (AZeile = nil) and
      not Assigned(ARegeln.Grunddaten) then ;
   Result := 0;
+end;
+
+function TFakeGenealogyDataModule.PersonenlistenAnzahl: Integer;
+begin
+  Result := 0;
+end;
+
+function TFakeGenealogyDataModule.BereitePersonenlistenScanVor: Integer;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.SchliessePersonenlistenScan(
+  APersonenNummer: Integer);
+begin
+  if APersonenNummer = APersonenNummer then ;
+end;
+
+procedure TFakeGenealogyDataModule.ScannePersonenliste(
+  APersonenlistenArt: TPersonenlistenArt; AOptionen: TPersonenlistenOptionen;
+  const AFortschritt: IPersonenlistenFortschritt;
+  AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+  AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+  const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+  out ARasterZeilen: TPersonenlistenRaster);
+begin
+  ARasterZeilen := nil;
+  if (APersonenlistenArt = plaEinzelpersonen) and (AOptionen = []) and
+     (AFortschritt = nil) and not Assigned(AOptionenFormatieren) and
+     not Assigned(AEinzelpersonFormatieren) and (ADuplikate = nil) then ;
+end;
+
+function TFakeGenealogyDataModule.BerichtZeilenAnzahl: Integer;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.LeseBerichtZeilen(AValues: TStrings);
+begin
+  if AValues <> nil then AValues.Clear;
+end;
+
+function TFakeGenealogyDataModule.OrtslistenPersonenAnzahl: Integer;
+begin
+  Result := 0;
+end;
+
+function TFakeGenealogyDataModule.SammleOrtsliste(
+  const ANameOderOrt: string; AAllePersonen,
+  AOrtsliste: Boolean): TStringList;
+begin
+  if (ANameOderOrt = ANameOderOrt) and (AAllePersonen = AAllePersonen) and
+     (AOrtsliste = AOrtsliste) then ;
+  Result := TStringList.Create;
+end;
+
+procedure TFakeGenealogyDataModule.SchreibeOrtsliste(AOrte: TStrings);
+begin
+  if AOrte = AOrte then ;
+end;
+
+function TFakeGenealogyDataModule.SuchePersonFuerFilter(
+  AArt: TPersonenFilterArt; const AWert: string): Boolean;
+begin
+  if (AArt = pfaKein) and (AWert = AWert) then ;
+  Result := False;
+end;
+
+procedure TFakeGenealogyDataModule.SetzePersonenfilter(
+  AArt: TPersonenFilterArt; const AWert: string);
+begin
+  if (AArt = pfaKein) and (AWert = AWert) then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person filters.');
+end;
+
+procedure TFakeGenealogyDataModule.FilterAus;
+begin
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person filters.');
+end;
+
+procedure TFakeGenealogyDataModule.SetzeDatenschutzfilter(AJahr: Integer);
+begin
+  if AJahr = AJahr then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person filters.');
+end;
+
+function TFakeGenealogyDataModule.AktivePersonenfilterArt:
+  TPersonenFilterArt;
+begin
+  Result := pfaKein;
+end;
+
+function TFakeGenealogyDataModule.AktivePersonenfilterWert: string;
+begin
+  Result := '';
+end;
+
+function TFakeGenealogyDataModule.SucheHausnamen(
+  const AName: string): Boolean;
+begin
+  if AName = AName then ;
+  Result := False;
+end;
+
+procedure TFakeGenealogyDataModule.PositionierePerson(ANummer: Integer);
+begin
+  if ANummer = ANummer then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person filters.');
+end;
+
+procedure TFakeGenealogyDataModule.SetzeHausnamenfilter(
+  const AName: string);
+begin
+  if AName = AName then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person filters.');
+end;
+
+function TFakeGenealogyDataModule.BereiteNichtverknuepfteBeziehungenVor:
+  Integer;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.PositionierePersonenFuerBeziehungssuche;
+begin
+end;
+
+procedure TFakeGenealogyDataModule.SucheNichtverknuepfteBeziehungen(
+  var ANummer: Integer; APerson: TBeziehungsPersonEmpfaenger);
+begin
+  if (ANummer = ANummer) and (APerson = nil) then ;
+end;
+
+procedure TFakeGenealogyDataModule.StellePersonNachBeziehungssucheWieder(
+  ANummer: Integer);
+begin
+  if ANummer = ANummer then ;
 end;
 
 procedure TFakeGenealogyDataModule.RenameVorname(const OldValue, NewValue: string);

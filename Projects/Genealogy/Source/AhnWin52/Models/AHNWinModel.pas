@@ -50,6 +50,15 @@ type
       TFamilienMenueZustand; static;
   end;
 
+  TBeziehungsPersonDarstellen = function(ANummer: Integer;
+    const AName, AVornamen: string): Integer of object;
+  TBeziehungsPersonenModel = class
+  private
+    FPersonen: string;
+  public
+    function MerkePerson(ANummer: Integer): Boolean;
+  end;
+
   TPlausibilitaetsModel = class
   public
     class procedure PruefeGrunddaten(ANummer: Integer;
@@ -102,7 +111,15 @@ function StandardPlausibilitaetsRegeln: TPlausibilitaetsRegeln;
 
 implementation
 
-uses SysUtils, LazUTF8;
+uses SysUtils, LazUTF8, AHNHelpers;
+
+function TBeziehungsPersonenModel.MerkePerson(ANummer: Integer): Boolean;
+begin
+  { Die Referenz prueft historisch per Teilstring, nicht per exakter Nummer. }
+  Result := Pos(IntToStr(ANummer), FPersonen) = 0;
+  if Result then
+    FPersonen := FPersonen + IntToStr(ANummer) + '*';
+end;
 
 class function TFamilienMenueModel.Berechne(
   const AEingabe: TFamilienMenueEingabe): TFamilienMenueZustand;
@@ -183,11 +200,6 @@ begin
   if (AIndex < 0) or (AIndex >= Length(FAktionen)) then
     raise ERangeError.Create('Familienmenue-Aktion ausserhalb der Liste');
   Result := FAktionen[AIndex];
-end;
-
-function UmlautObercase(const AText: string): string;
-begin
-  Result := UTF8UpperCase(AText);
 end;
 
 procedure PlausGrunddaten(ANummer: Integer;

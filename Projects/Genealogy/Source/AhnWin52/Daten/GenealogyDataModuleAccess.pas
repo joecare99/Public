@@ -6,9 +6,15 @@ interface
 
 uses
   Classes, DB, SysUtils, AHW52PictureGalleryContracts,
-  AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag;
+  AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag,
+  AHNPersonenlisteVertrag, AHNPersonenDaten;
 
 type
+  { Filter des Filter-Menues und des Datenschutzmodus. Die Werte entsprechen
+    den Referenzaktionen ID1, Name1 und Hausname1; pfaDatenschutz bildet den
+    Jahresfilter gebjahr<=J and taufjahr<=J ab; pfaKein bedeutet ungefiltert. }
+  TPersonenFilterArt = (pfaKein, pfaID, pfaName, pfaHausname, pfaDatenschutz);
+
   EDataModuleInterfaceUnavailable = class(Exception);
   EUnsupportedGenealogyDataIndex = class(Exception);
   EDataModuleTransactionUnavailable = class(Exception);
@@ -153,6 +159,52 @@ type
       AFortschritt: TPlausibilitaetsFortschritt;
       AZeile: TPlausibilitaetszeileEmpfaenger;
       const ARegeln: TPlausibilitaetsRegeln): Integer;
+    { Datenpruefung Personenlisten: Einzelpersonen-Raster bzw.
+      Mehrfach-Eintraege. Der Scan bewegt den Hauptcursor nicht; die
+      uebergebenen Formatierer und die Duplikatverarbeitung stammen aus dem
+      ViewModel. }
+    function PersonenlistenAnzahl: Integer;
+    function BereitePersonenlistenScanVor: Integer;
+    procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
+    procedure ScannePersonenliste(APersonenlistenArt: TPersonenlistenArt;
+      AOptionen: TPersonenlistenOptionen;
+      const AFortschritt: IPersonenlistenFortschritt;
+      AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+      AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+      const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+      out ARasterZeilen: TPersonenlistenRaster);
+    function BerichtZeilenAnzahl: Integer;
+    procedure LeseBerichtZeilen(AValues: TStrings);
+    { Ortsliste/Namensliste: Anzahl der sichtbaren Personen, Sammeln der
+      sortierten Orts- bzw. Namensliste und Schreiben der Berichtszeilen. }
+    function OrtslistenPersonenAnzahl: Integer;
+    function SammleOrtsliste(const ANameOderOrt: string;
+      AAllePersonen, AOrtsliste: Boolean): TStringList;
+    procedure SchreibeOrtsliste(AOrte: TStrings);
+    { Filter-Menue: Suche im aktuell sichtbaren Personenbestand, Setzen
+      eines Filters und Aufheben. Die Suche veraendert den Filter nicht und
+      stellt die Position wieder her. }
+    function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
+      const AWert: string): Boolean;
+    procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
+      const AWert: string);
+    procedure FilterAus;
+    { Datenschutzmodus: Filter gebjahr<=J and taufjahr<=J auf Haupt- und
+      Auswahlliste; DatenschutzAus hebt ihn auf. }
+    procedure SetzeDatenschutzfilter(AJahr: Integer);
+    function AktivePersonenfilterArt: TPersonenFilterArt;
+    function AktivePersonenfilterWert: string;
+    { Referenznamen aus AHNDatenmodul (Hausname/Positionierung). }
+    function SucheHausnamen(const AName: string): Boolean;
+    procedure PositionierePerson(ANummer: Integer);
+    procedure SetzeHausnamenfilter(const AName: string);
+    { Datenpruefung: nicht verknuepfte Beziehungen (Elternpaar ohne
+      gespeicherte Partnerschaft). Der Personenbestand bleibt lesend. }
+    function BereiteNichtverknuepfteBeziehungenVor: Integer;
+    procedure PositionierePersonenFuerBeziehungssuche;
+    procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
+      APerson: TBeziehungsPersonEmpfaenger);
+    procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
     { Current person cursor. Classes ask for the person table/fields, never
       for an internal component number. }
     function GetPersonenTable: TDataSet;

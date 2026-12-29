@@ -112,7 +112,9 @@ uses
   tst_AHW52_SiblingListModelTests,
   AHW52RelationshipsViewModelTests,
   AHW52CodeComboTests,
-  TestAnzeige;
+  TestAnzeige,
+  TestPersonenlisteDruck,
+  TestOrtslisteDruck;
 
 var
   TestRunner: TTestRunner;

@@ -203,11 +203,16 @@ begin
   if FEditableLink <> nil then FEditableLink.DataSource := nil;
   dscAdresse.DataSet := nil;
   UpdateEditableAddress(Self);
-  FAddressLink.DataSource := nil;
-  if FAddressModule <> nil then FAddressModule.RemoveFreeNotification(Self);
-  FAddressModule := AModule;
-  if FAddressModule <> nil then FAddressModule.FreeNotification(Self);
-  FAddressLink.DataSource := ASource;
+  FAddressLink.FOnChange := nil;
+  try
+    FAddressLink.DataSource := nil;
+    if FAddressModule <> nil then FAddressModule.RemoveFreeNotification(Self);
+    FAddressModule := AModule;
+    if FAddressModule <> nil then FAddressModule.FreeNotification(Self);
+    FAddressLink.DataSource := ASource;
+  finally
+    FAddressLink.FOnChange := @UpdateReadOnlyAddress;
+  end;
   UpdateReadOnlyAddress(Self);
 end;
 
