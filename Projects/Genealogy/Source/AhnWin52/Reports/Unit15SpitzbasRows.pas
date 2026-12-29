@@ -14,8 +14,7 @@ function CreateUnit15SpitzbasRows(ASource: TDataSet): TBufDataset;
 implementation
 
 uses
-  SysUtils;
-
+  SysUtils, AHW52BufDataset;
 const
   RequiredReportFieldCount = 15;
 
@@ -60,7 +59,7 @@ begin
   namvornField := ASource.FindField('Namvorn');
   knField := ASource.FindField('Kn');
 
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   try
     Result.Name := 'Unit15SpitzbasRows';
     Result.FieldDefs.Add('QRDBText1', ftString, 255);

@@ -329,10 +329,6 @@ object Form13: TForm13
     TabStop = False
     OnChange = scrVertikalChange
   end
-  object dlgDrucken: TPrintDialog
-    Left = 40
-    Top = 48
-  end
   object dlgSchrift: TFontDialog
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -353,42 +349,5 @@ object Form13: TForm13
   object dlgDruckerEinstellung: TPrinterSetupDialog
     Left = 216
     Top = 47
-  end
-  object pdfDrucker: TWPPDFPrinter
-    CidFontMode = wpCIDOff
-    PDFAMode = wpdfaOff
-    PreselectedCJK = 128
-    PDFReadMode = wpdfStandard
-    CanvasReference = wprefScreen
-    Filename = 'xxx.pdf'
-    AutoLaunch = True
-    EncodeStreamMethod = wpEncodeNone
-    CompressStreamMethod = wpCompressNone
-    Info.IsUTF8 = False
-    Info.Producer = 'wPDF - http://www.wptools.de'
-    CreateThumbnails = False
-    CreateOutlines = False
-    Modes = []
-    Options = []
-    PageMode = pwUseNone
-    ZoomMode = pwZoomDefault
-    FontMode = wpUseTrueTypeFonts
-    Encryption = []
-    Security = wpp40bit
-    InMemoryMode = False
-    JPEGQuality = wpNoJPEG
-    ExtraMessages = []
-    InputfileMode = pwIgnoreInput
-    ConvertJPEGData = False
-    DebugMode = False
-    Left = 280
-    Top = 48
-  end
-  object pdfEigenschaften: TWPPDFProperties
-    PDFPrinter = pdfDrucker
-    ShowStartButton = False
-    ShowInputModes = False
-    Left = 328
-    Top = 48
   end
 end

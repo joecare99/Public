@@ -22,7 +22,7 @@ type
 implementation
 
 uses
-  SysUtils, DBTables, DBTablesCompatErrors, Cmp_SQLTable;
+  SysUtils, DBTables, DBTablesCompatErrors, cmp_SQLTable;
 
 type
   TQueryOperation = (qoOpen, qoActivate, qoExecute, qoPrepare);

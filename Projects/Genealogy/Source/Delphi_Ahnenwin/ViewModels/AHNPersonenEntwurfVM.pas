@@ -9,7 +9,7 @@ unit AHNPersonenEntwurfVM;
 interface
 
 uses
-  SysUtils, Classes, DB, DBClient;
+  SysUtils, Classes, DB, DBClient, AHNWinModel, AHNPersonenDaten;
 
 type
   TNeuePersonBeziehung = (
@@ -19,18 +19,13 @@ type
     npbPartnerFrau,
     npbKind,
     npbBruder,
-    npbSchwester);
+    npbSchwester,
+    npbPartner,
+    npbGeschwister);
 
   TNeuePersonAuftrag = class;
 
   TPersonenEntwurfStatus = (pesInaktiv, pesErfassung);
-
-  TPersonenBezug = record
-    Nummer: Integer;
-    Geschlecht: string;
-    VaterNummer: Integer;
-    MutterNummer: Integer;
-  end;
 
   IPersonenEntwurfAktionen = interface(IInterface)
     ['{1A8EAB1B-DA7D-49EC-8E21-75A2C646CB8E}']
@@ -38,18 +33,6 @@ type
     function PersonenEntwurfBestaetigen(
       AAuftrag: TNeuePersonAuftrag): Integer;
   end;
-
-  TPersonenAenderungArt = (paaElternverweis, paaPartnerverbindung);
-  TPersonenElternfeld = (pefVater, pefMutter);
-  TPersonenAenderung = record
-    Art: TPersonenAenderungArt;
-    PersonNummer: Integer;
-    Elternfeld: TPersonenElternfeld;
-    Wert: Integer;
-    PartnerNummer: Integer;
-    Verbindungsart: string;
-  end;
-  TPersonenAenderungen = array of TPersonenAenderung;
 
   { Unveraenderlicher Snapshot des zu bestaetigenden Entwurfs. Die Felder
     werden nach ihrem originalen Table1-Feldnamen adressiert. }
@@ -63,7 +46,9 @@ type
     Beziehung: TNeuePersonBeziehung;
     constructor Create;
     destructor Destroy; override;
+    class procedure PruefeBestaetigung(AAuftrag: TNeuePersonAuftrag); static;
     function Feldwert(const AFeld: string): string;
+    function PersonenDaten: TPersonenEntwurfDaten;
     function ErzeugeBeziehungsPlan(ANeuePersonNummer: Integer):
       TPersonenAenderungen;
     property Werte: TStringList read FWerte;
@@ -82,6 +67,7 @@ type
     procedure SetzeAktionen(const AAktionen: IPersonenEntwurfAktionen);
     function BeginneEntwurfAusAktuellemBezug(
       ABeziehung: TNeuePersonBeziehung): Boolean;
+    procedure SetzePersonenname(const AName: string);
     function Bestaetigen: Integer;
     procedure Abbrechen;
     procedure BeginneEntwurf(AAktuellePersonNummer: Integer;
@@ -99,10 +85,23 @@ type
 
 implementation
 
+uses AHNEheDaten;
+
 constructor TNeuePersonAuftrag.Create;
 begin
   inherited Create;
   FWerte := TStringList.Create;
+end;
+
+class procedure TNeuePersonAuftrag.PruefeBestaetigung(AAuftrag: TNeuePersonAuftrag);
+begin
+  if AAuftrag = nil then
+    raise Exception.Create('Kein Personenentwurf zur Bestaetigung vorhanden.');
+  if AAuftrag.AktuellePersonNummer <= 0 then
+    raise Exception.Create('Die Bezugsperson des Entwurfs ist nicht mehr gueltig.');
+  if (Trim(AAuftrag.Feldwert('Name')) = '') and
+     (Trim(AAuftrag.Feldwert('Vornamen')) = '') then
+    raise Exception.Create('Bitte mindestens Name oder Vornamen eingeben.');
 end;
 
 destructor TNeuePersonAuftrag.Destroy;
@@ -114,6 +113,48 @@ end;
 function TNeuePersonAuftrag.Feldwert(const AFeld: string): string;
 begin
   Result := FWerte.Values[AFeld];
+end;
+
+function TNeuePersonAuftrag.PersonenDaten: TPersonenEntwurfDaten;
+begin
+  Result.Vater := StrToIntDef(Feldwert('Vater'), 0);
+  Result.Mutter := StrToIntDef(Feldwert('Mutter'), 0);
+  Result.Name := Feldwert('Name');
+  Result.Vornamen := Feldwert('Vornamen');
+  Result.Geschlecht := Feldwert('Geschlecht');
+  Result.Religion := Feldwert('Religion');
+  Result.Beruf := Feldwert('Beruf');
+  Result.Gebtag := Feldwert('Gebtag');
+  Result.Gebmonat := Feldwert('Gebmonat');
+  Result.Gebjahr := Feldwert('Gebjahr');
+  Result.Gebort := Feldwert('Gebort');
+  Result.Tauftag := Feldwert('Tauftag');
+  Result.Taufmonat := Feldwert('Taufmonat');
+  Result.Taufjahr := Feldwert('Taufjahr');
+  Result.Taufort := Feldwert('Taufort');
+  Result.Taufpat := Feldwert('Taufpat');
+  Result.Lebensort := Feldwert('Lebensort');
+  Result.Sttag := Feldwert('Sttag');
+  Result.Stmonat := Feldwert('Stmonat');
+  Result.Stjahr := Feldwert('Stjahr');
+  Result.Stort := Feldwert('Stort');
+  Result.Todesurs := Feldwert('Todesurs');
+  Result.Begtag := Feldwert('Begtag');
+  Result.Begmonat := Feldwert('Begmonat');
+  Result.Begjahr := Feldwert('Begjahr');
+  Result.Begort := Feldwert('Begort');
+  Result.Quelleg := Feldwert('Quelleg');
+  Result.Quellet := Feldwert('Quellet');
+  Result.Quelles := Feldwert('Quelles');
+  Result.Quelleb := Feldwert('Quelleb');
+  Result.Quelle := Feldwert('Quelle');
+  Result.Lebt := Feldwert('Lebt');
+  Result.Namex := Feldwert('Namex');
+  Result.IDNR := Feldwert('IDNR');
+  Result.Kistat := Feldwert('Kistat');
+  Result.Hausname := Feldwert('Hausname');
+  Result.Rufname := Feldwert('Rufname');
+  Result.Kommentar := Feldwert('Kommentar');
 end;
 
 function TNeuePersonAuftrag.ErzeugeBeziehungsPlan(
@@ -143,19 +184,19 @@ begin
         aenderung.PartnerNummer := 0;
         Result[0] := aenderung;
       end;
-    npbPartnerMann, npbPartnerFrau:
+    npbPartnerMann, npbPartnerFrau, npbPartner:
       begin
         SetLength(Result, 2);
         aenderung.Art := paaPartnerverbindung;
         aenderung.PersonNummer := AktuellePersonNummer;
         aenderung.PartnerNummer := ANeuePersonNummer;
-        aenderung.Verbindungsart := 'Eheschliessung';
+        aenderung.Verbindungsart := EheVerbindungEheschliessung;
         aenderung.Elternfeld := pefVater;
         aenderung.Wert := 0;
         Result[0] := aenderung;
         aenderung.PersonNummer := ANeuePersonNummer;
         aenderung.PartnerNummer := AktuellePersonNummer;
-        aenderung.Verbindungsart := 'Eheschliessung';
+        aenderung.Verbindungsart := EheVerbindungEheschliessung;
         Result[1] := aenderung;
       end;
     npbKind:
@@ -171,7 +212,7 @@ begin
         aenderung.PartnerNummer := 0;
         Result[0] := aenderung;
       end;
-    npbBruder, npbSchwester:
+    npbBruder, npbSchwester, npbGeschwister:
       begin
         SetLength(Result, 0);
         if AktuellerVaterNummer > 0 then
@@ -224,6 +265,15 @@ begin
   BeginneEntwurf(bezug.Nummer, ABeziehung, bezug.Geschlecht,
     bezug.VaterNummer, bezug.MutterNummer);
   Result := True;
+end;
+
+procedure TPersonenEntwurfViewModel.SetzePersonenname(const AName: string);
+begin
+  if FStatus <> pesErfassung then
+    raise Exception.Create('Es gibt keinen aktiven Personenentwurf.');
+  if FDataset.State = dsBrowse then
+    FDataset.Edit;
+  FDataset.FieldByName('Name').AsString := AName;
 end;
 
 function TPersonenEntwurfViewModel.Bestaetigen: Integer;
@@ -291,6 +341,7 @@ begin
   FDataset.FieldDefs.Add('Kistat', ftString, 2, False);
   FDataset.FieldDefs.Add('Hausname', ftString, 70, False);
   FDataset.FieldDefs.Add('Rufname', ftString, 40, False);
+  FDataset.FieldDefs.Add('Kommentar', ftMemo, 0, False);
 end;
 
 procedure TPersonenEntwurfViewModel.BeginneEntwurf(
@@ -303,13 +354,13 @@ begin
     raise Exception.Create('Fuer einen Personenentwurf muss eine aktuelle Person ausgewaehlt sein.');
 
   geschlecht := UpperCase(Trim(AAktuellesGeschlecht));
-  if (ABeziehung = npbBruder) or (ABeziehung = npbSchwester) then
+  if (ABeziehung = npbBruder) or (ABeziehung = npbSchwester) or
+     (ABeziehung = npbGeschwister) then
     if (AVaterNummer <= 0) and (AMutterNummer <= 0) then
       raise Exception.Create('Ein Geschwisterentwurf braucht mindestens einen bekannten gemeinsamen Elternteil.');
-  if ABeziehung = npbKind then
-    if (geschlecht <> 'M') and (geschlecht <> 'W') then
-      raise Exception.Create('Fuer die Beziehung Kind muss das Geschlecht der aktuellen Person bekannt sein.');
-
+  if (ABeziehung = npbKind) and (geschlecht <> 'M') and
+     (geschlecht <> 'W') and (geschlecht <> 'D') then
+    raise Exception.Create('Fuer die Beziehung Kind muss das Geschlecht der Bezugsperson bekannt sein.');
   VerwerfeEntwurf;
   FAktuellePersonNummer := AAktuellePersonNummer;
   FBeziehung := ABeziehung;
@@ -323,7 +374,8 @@ begin
   { Eine Geschwisterperson uebernimmt die bereits bekannten Eltern.
     Ein neuer Elternteil wird dagegen spaeter als Beziehung zur aktuellen
     Person gespeichert, nicht als Elternteil des neuen Datensatzes. }
-  if (ABeziehung = npbBruder) or (ABeziehung = npbSchwester) then
+  if (ABeziehung = npbBruder) or (ABeziehung = npbSchwester) or
+     (ABeziehung = npbGeschwister) then
   begin
     FDataset.FieldByName('Vater').AsInteger := AVaterNummer;
     FDataset.FieldByName('Mutter').AsInteger := AMutterNummer;

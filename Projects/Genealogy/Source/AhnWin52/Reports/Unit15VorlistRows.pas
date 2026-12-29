@@ -14,8 +14,7 @@ function CreateUnit15VorlistRows(ASource: TDataSet): TBufDataset;
 implementation
 
 uses
-  SysUtils;
-
+  SysUtils, AHW52BufDataset;
 const
   RequiredReportFieldCount = 15;
 
@@ -61,7 +60,7 @@ begin
   zeileField := ASource.FindField('Zeile');
   nmField := ASource.FindField('Nm');
 
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   try
     Result.Name := 'Unit15VorlistRows';
     Result.FieldDefs.Add('QRDBText1', ftMemo);

@@ -23,6 +23,7 @@ type
     procedure TestTabEintrittZeilen;
     procedure TestKetteVerdrahtet;
     procedure TestDoppelklickOeffnetPersonSenderlos;
+    procedure TestGeschwisterAusFamilienDatenOhneDuplikate;
     procedure TestBruderUndSchwesterStartenFluechtigenEntwurf;
     procedure TestGeometrieLive;
   end;
@@ -32,6 +33,100 @@ implementation
 uses
   AHNDatenmodul, AHNHauptfenster, GoldenKontext, AHNGeschwisterVM,
   AHNGeschwisterSignale, AHNPersonenEntwurfVM;
+
+procedure TGeschwisterHostTests.TestGeschwisterAusFamilienDatenOhneDuplikate;
+const
+  Basis = 1900001000;
+var
+  i, j, nummer, alt, hinzu, ehenHinzu: Integer;
+  gefunden: array[1..5] of Integer;
+  ehenNummern: array[1..3] of Integer;
+  frame: TGeschwisterFrame;
+begin
+  frame := Form1.GeschwisterFrame;
+  alt := DataModule2.tblPersonenNummer.AsInteger;
+  hinzu := 0;
+  ehenHinzu := 0;
+  try
+    DataModule2.tblPersonen7.Open;
+    DataModule2.tblPersonen7.IndexName := '';
+    for i := 0 to 5 do
+      Check(not DataModule2.tblPersonen7.FindKey([Basis + i]));
+    for i := 0 to 5 do
+    begin
+      DataModule2.tblPersonen7.Append;
+      DataModule2.tblPersonen7Nummer.AsInteger := Basis + i;
+      DataModule2.tblPersonen7Name.AsString := 'Testgeschwister';
+      DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+      if i < 3 then
+        DataModule2.tblPersonen7Vater.AsInteger := Basis + 10
+      else if i = 3 then
+        DataModule2.tblPersonen7Vater.AsInteger := Basis + 12
+      else
+        DataModule2.tblPersonen7Vater.AsInteger := Basis + 99;
+      if (i <> 2) and (i < 4) then
+        DataModule2.tblPersonen7Mutter.AsInteger := Basis + 11
+      else if i = 2 then
+        DataModule2.tblPersonen7Mutter.AsInteger := Basis + 13
+      else
+        DataModule2.tblPersonen7Mutter.AsInteger := Basis + 16 + i;
+      DataModule2.tblPersonen7.Post;
+      Inc(hinzu);
+    end;
+    DataModule2.tblEhen4.Open;
+    for i := 1 to 3 do
+    begin
+      DataModule2.tblEhen4.Append;
+      DataModule2.tblEhen4Nummer.AsInteger := Basis + 10;
+      if i < 3 then
+        DataModule2.tblEhen4Epnum.AsInteger := Basis + 20
+      else
+        DataModule2.tblEhen4Epnum.AsInteger := Basis + 21;
+      DataModule2.tblEhen4.Post;
+      Inc(ehenHinzu);
+      ehenNummern[ehenHinzu] := DataModule2.tblEhen4Numr.AsInteger;
+    end;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Basis]));
+    Form1.anzeigen;
+    Form1.tabGeschwisterEnter(nil);
+    FillChar(gefunden, SizeOf(gefunden), 0);
+    for i := 0 to frame.grdGeschwister.RowCount - 1 do
+    begin
+      Check(frame.VM.Sprungnummer(i, nummer));
+      Check(nummer <> Basis, 'die ausgewaehlte Person ist kein Geschwister');
+      j := nummer - Basis;
+      Check((j >= 1) and (j <= 5), 'unerwartetes Geschwister');
+      if (j >= 1) and (j <= 5) then
+      begin
+        Inc(gefunden[j]);
+        if j = 1 then
+          CheckEquals('G', frame.grdGeschwister.Cells[4, i])
+        else if j <= 3 then
+          CheckEquals('H', frame.grdGeschwister.Cells[4, i]);
+        if j >= 4 then
+          CheckEquals('S', frame.grdGeschwister.Cells[4, i]);
+      end;
+    end;
+    for i := 1 to 5 do CheckEquals(1, gefunden[i], 'jedes Geschwister genau einmal');
+    Form1.tabGeschwisterEnter(nil);
+    CheckEquals(5, frame.grdGeschwister.RowCount, 'Refresh erzeugt keine Duplikate');
+  finally
+    DataModule2.tblEhen4.IndexName := '';
+    for i := 1 to ehenHinzu do
+      if DataModule2.tblEhen4.FindKey([ehenNummern[i]]) then
+        DataModule2.tblEhen4.Delete;
+    DataModule2.tblPersonen7.IndexName := '';
+    for i := 0 to hinzu - 1 do
+      if DataModule2.tblPersonen7.FindKey([Basis + i]) then
+        DataModule2.tblPersonen7.Delete;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.FindKey([alt]);
+    Form1.anzeigen;
+  end;
+end;
 
 procedure TGeschwisterHostTests.TestFrameIstImHostDfmEingebaut;
 var
@@ -205,13 +300,14 @@ begin
     BDE-Datensatz geaendert. Damit prueft der Golden-Test den echten
     Interface-Pfad bis zum Host-Handler. }
   nummer := DataModule2.tblPersonenNummer.AsInteger;
-  frame.grdGeschwister.RowCount := 1;
-  frame.grdGeschwister.Row := 0;
-  frame.grdGeschwister.Cells[0, 0] := IntToStr(nummer);
+  frame.VM.LeerenEingetroffen(nil);
+  frame.VM.ZeilenEingetroffen(nil, 1, nummer, '', '', '', '', '', '',
+    'S', 0, 0, 0, 'S');
+  frame.grdGeschwister.Cells[0, 0] := 'abweichende Anzeige';
   frame.GeschwisterDoppelklick(nil);
 
   CheckEquals(nummer, DataModule2.tblPersonenNummer.AsInteger,
-    'Die Nummer aus der Zelle wird am aktuellen BDE-Datensatz gefunden');
+    'Die Nummer aus dem ViewModel wird am BDE-Datensatz gefunden');
   Check(Form1.pagWert1.ActivePage = Form1.tabBearbeiten,
     'Die senderlose Hostaktion wechselt wie bisher zur Personenanzeige');
 

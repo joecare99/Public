@@ -1,0 +1,581 @@
+object EheFrame: TEheFrame
+  Left = 0
+  Height = 1255
+  Top = 0
+  Width = 1877
+  DesignTimePPI = 128
+  ClientHeight = 1255
+  ClientWidth = 1877
+  Font.CharSet = ANSI_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -16
+  Font.Name = 'Arial'
+  Font.Style = [fsBold]
+  ParentFont = False
+    object dscEhe: TDataSource
+      Left = 8
+      Top = 8
+    end
+    object shpWert8: TShape
+      Left = 55
+      Height = 357
+      Top = 316
+      Width = 949
+      Brush.Style = bsClear
+    end
+    object shpWert6: TShape
+      Left = 71
+      Height = 1
+      Top = 448
+      Width = 913
+    end
+    object shpWert7: TShape
+      Left = 71
+      Height = 1
+      Top = 581
+      Width = 915
+    end
+    object lblArtderVerbindung: TLabel
+      Left = 709
+      Height = 33
+      Top = 27
+      Width = 253
+      Caption = 'Art der Verbindung'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblKirche: TLabel
+      Left = 69
+      Height = 33
+      Top = 333
+      Width = 98
+      Caption = 'Kirche:'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblHeirat: TLabel
+      Left = 192
+      Height = 32
+      Top = 333
+      Width = 81
+      Caption = 'Heirat '
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblTrauzeugen: TLabel
+      Left = 192
+      Height = 32
+      Top = 376
+      Width = 147
+      Caption = 'Trauzeugen'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblQuelle: TLabel
+      Left = 192
+      Height = 32
+      Top = 411
+      Width = 80
+      Caption = 'Quelle'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblStandesamt: TLabel
+      Left = 69
+      Height = 33
+      Top = 468
+      Width = 170
+      Caption = 'Standesamt:'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblHeirat2: TLabel
+      Left = 192
+      Height = 32
+      Top = 468
+      Width = 81
+      Caption = 'Heirat '
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblTrauzeugen2: TLabel
+      Left = 192
+      Height = 32
+      Top = 508
+      Width = 147
+      Caption = 'Trauzeugen'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblQuelle2: TLabel
+      Left = 192
+      Height = 32
+      Top = 543
+      Width = 80
+      Caption = 'Quelle'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblScheidungTrennung: TLabel
+      Left = 69
+      Height = 33
+      Top = 600
+      Width = 298
+      Caption = 'Scheidung (Trennung)'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblQuelle3: TLabel
+      Left = 197
+      Height = 32
+      Top = 635
+      Width = 80
+      Caption = 'Quelle'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblWert67: TLabel
+      Left = 59
+      Height = 1
+      Top = 17
+      Width = 1
+      Color = clSilver
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+      Transparent = False
+    end
+    object lblWochentagKirchlich: TLabel
+      Left = 268
+      Height = 33
+      Top = 333
+      Width = 106
+      Caption = 'Label22'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+      Visible = False
+    end
+    object lblWochentagTrennung: TLabel
+      Left = 269
+      Height = 33
+      Top = 600
+      Width = 106
+      Caption = 'Label22'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+      Visible = False
+    end
+    object lblWochentagStandesamt: TLabel
+      Left = 268
+      Height = 33
+      Top = 468
+      Width = 106
+      Caption = 'Label22'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+      Visible = False
+    end
+    object grdPartner: TStringGrid
+      Left = 55
+      Height = 235
+      Hint = 'Datenanzeige durch Click auf Name'
+      Top = 60
+      Width = 531
+      DefaultRowHeight = 27
+      FixedCols = 0
+      FixedRows = 0
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRangeSelect, goColSizing, goRowSelect]
+      ParentFont = False
+      RowCount = 1
+      ScrollBars = ssVertical
+      TabOrder = 17
+      TabStop = False
+      TitleFont.Color = clBlack
+      TitleFont.Height = -21
+      TitleFont.Name = 'Arial'
+      OnClick = grdPartnerClick
+      ColWidths = (
+        79
+        299
+        81
+        80
+        84
+      )
+    end
+    object dbeHtag: TDatumTagComboBox
+      Left = 301
+      Height = 40
+      Top = 329
+      Width = 60
+      DataField = 'Htag'
+      DataSource = dscEhe
+      TextHint = 'TT'
+      Hint = 'vo = vor; na = nach; ab = ab; ca/um = ungefähr; gs = geschätzt; er = errechnet'
+      ShowHint = True
+      AutoComplete = False
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentFont = False
+      TabOrder = 0
+    end
+    object dbeHmonat: TTextHintDBEdit
+      Left = 368
+      Height = 40
+      Top = 329
+      Width = 32
+      DataField = 'Hmonat'
+      DataSource = dscEhe
+      TextHint = 'MM'
+      CharCase = ecNormal
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 1
+    end
+    object dbeHjahr: TTextHintDBEdit
+      Left = 405
+      Height = 40
+      Top = 329
+      Width = 61
+      DataField = 'Hjahr'
+      DataSource = dscEhe
+      TextHint = 'JJJJ'
+      CharCase = ecNormal
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 2
+      OnExit = HjahrExit
+    end
+    object dbeTrauz: TTextHintDBEdit
+      Left = 301
+      Height = 40
+      Top = 369
+      Width = 679
+      DataField = 'Trauz'
+      DataSource = dscEhe
+      TextHint = 'Trauzeugen eingeben'
+      CharCase = ecNormal
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 4
+    end
+    object dbeSatag: TDatumTagComboBox
+      Left = 301
+      Height = 40
+      Top = 464
+      Width = 60
+      DataField = 'Satag'
+      DataSource = dscEhe
+      TextHint = 'TT'
+      Hint = 'vo = vor; na = nach; ab = ab; ca/um = ungefähr; gs = geschätzt; er = errechnet'
+      ShowHint = True
+      AutoComplete = False
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentFont = False
+      TabOrder = 6
+    end
+    object dbeSamonat: TTextHintDBEdit
+      Left = 368
+      Height = 40
+      Top = 464
+      Width = 32
+      DataField = 'Samonat'
+      DataSource = dscEhe
+      TextHint = 'MM'
+      CharCase = ecNormal
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 7
+    end
+    object dbeSajahr: TTextHintDBEdit
+      Left = 405
+      Height = 40
+      Top = 464
+      Width = 61
+      DataField = 'Sajahr'
+      DataSource = dscEhe
+      TextHint = 'JJJJ'
+      CharCase = ecNormal
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 8
+      OnExit = SajahrExit
+    end
+    object dbeSatrauz: TTextHintDBEdit
+      Left = 301
+      Height = 40
+      Top = 504
+      Width = 679
+      DataField = 'Satrauz'
+      DataSource = dscEhe
+      TextHint = 'Trauzeugen eingeben'
+      CharCase = ecNormal
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 18
+    end
+    object dbcVerbind: TTextHintDBComboBox
+      Left = 711
+      Height = 35
+      Top = 57
+      Width = 241
+      DataField = 'Verbind'
+      DataSource = dscEhe
+      TextHint = 'Verbindung eingeben oder auswählen'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ItemHeight = 27
+      Items.Strings = (
+        'Eheschliessung'
+        'Verlobung'
+        'Lebensgemeinschaft'
+        'andere Beziehung'
+      )
+      MaxLength = 0
+      OnExit = VerbindExit
+      ParentFont = False
+      TabOrder = 10
+      TabStop = False
+    end
+    object dbeSchtag: TDatumTagComboBox
+      Left = 301
+      Height = 40
+      Top = 596
+      Width = 60
+      DataField = 'Schtag'
+      DataSource = dscEhe
+      TextHint = 'TT'
+      Hint = 'vo = vor; na = nach; ab = ab; ca/um = ungefähr; gs = geschätzt; er = errechnet'
+      ShowHint = True
+      AutoComplete = False
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentFont = False
+      TabOrder = 12
+    end
+    object dbeSchmonat: TTextHintDBEdit
+      Left = 368
+      Height = 40
+      Top = 596
+      Width = 32
+      DataField = 'Schmonat'
+      DataSource = dscEhe
+      TextHint = 'MM'
+      CharCase = ecNormal
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 13
+    end
+    object dbeSchjahr: TTextHintDBEdit
+      Left = 405
+      Height = 40
+      Top = 596
+      Width = 61
+      DataField = 'Schjahr'
+      DataSource = dscEhe
+      TextHint = 'JJJJ'
+      CharCase = ecNormal
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 14
+      OnExit = SchjahrExit
+    end
+    object cmbWert20: TComboBox
+      Left = 478
+      Height = 23
+      Top = 329
+      Width = 347
+      TextHint = 'Kirchlichen Heiratsort eingeben'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ItemHeight = 27
+      OnEnter = OrtsfeldBetreten
+      OnExit = HeiratsortExit
+      ParentFont = False
+      TabOrder = 3
+    end
+    object cmbWert21: TComboBox
+      Left = 478
+      Height = 23
+      Top = 464
+      Width = 347
+      TextHint = 'Standesamtort eingeben'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ItemHeight = 27
+      OnEnter = OrtsfeldBetreten
+      OnExit = StandesamtortExit
+      ParentFont = False
+      TabOrder = 9
+    end
+    object cmbWert22: TComboBox
+      Left = 478
+      Height = 23
+      Top = 596
+      Width = 347
+      TextHint = 'Scheidungsort eingeben'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ItemHeight = 27
+      OnEnter = OrtsfeldBetreten
+      OnExit = ScheidungsortExit
+      ParentFont = False
+      TabOrder = 15
+    end
+    object cmbWert23: TComboBox
+      Left = 301
+      Height = 23
+      Top = 408
+      Width = 679
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ItemHeight = 27
+      MaxLength = 150
+      OnExit = HeiratsquelleExit
+      ParentFont = False
+      Sorted = True
+      Style = csSimple
+      TabOrder = 5
+    end
+    object cmbWert24: TComboBox
+      Left = 301
+      Height = 23
+      Top = 543
+      Width = 679
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ItemHeight = 27
+      MaxLength = 150
+      OnExit = StandesamtsquelleExit
+      ParentFont = False
+      Sorted = True
+      Style = csSimple
+      TabOrder = 11
+    end
+    object cmbWert25: TComboBox
+      Left = 301
+      Height = 23
+      Top = 633
+      Width = 679
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ItemHeight = 27
+      MaxLength = 150
+      OnExit = ScheidungsquelleExit
+      ParentFont = False
+      Sorted = True
+      Style = csSimple
+      TabOrder = 16
+    end
+end

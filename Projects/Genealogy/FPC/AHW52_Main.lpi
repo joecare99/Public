@@ -26,7 +26,7 @@
           </Target>
           <SearchPaths>
             <IncludeFiles Value="$(ProjOutDir)"/>
-            <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Forms;..\Source\AhnWin52\DataModules;..\Source\AhnWin52\Services;..\Source\AhnWin52\Test;..\Source\AhnWin52\Model;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\DBTables"/>
+            <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Forms;..\Source\AhnWin52\Daten;..\Source\AhnWin52\Dienste;..\Source\AhnWin52\Formatierung;..\Source\AhnWin52\Vertraege;..\Source\AhnWin52\Tests;..\Source\AhnWin52\Models;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\DBTables"/>
             <UnitOutputDirectory Value="..\..\..\bin\$(TargetCPU)-$(TargetOS)\units-AHW52_Main"/>
           </SearchPaths>
           <Parsing>
@@ -67,7 +67,7 @@
           </Target>
           <SearchPaths>
             <IncludeFiles Value="$(ProjOutDir)"/>
-            <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Forms;..\Source\AhnWin52\DataModules;..\Source\AhnWin52\Services;..\Source\AhnWin52\Test;..\Source\AhnWin52\Model;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\DBTables"/>
+            <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Forms;..\Source\AhnWin52\Daten;..\Source\AhnWin52\Dienste;..\Source\AhnWin52\Formatierung;..\Source\AhnWin52\Vertraege;..\Source\AhnWin52\Tests;..\Source\AhnWin52\Models;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\DBTables"/>
             <UnitOutputDirectory Value="..\..\..\bin\$(TargetCPU)-$(TargetOS)\units-AHW52_Main"/>
           </SearchPaths>
           <CodeGeneration>
@@ -98,7 +98,7 @@
           </Target>
           <SearchPaths>
             <IncludeFiles Value="$(ProjOutDir)"/>
-            <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Forms;..\Source\AhnWin52\DataModules;..\Source\AhnWin52\Services;..\Source\AhnWin52\Test;..\Source\AhnWin52\Model;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\DBTables"/>
+            <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Forms;..\Source\AhnWin52\Daten;..\Source\AhnWin52\Dienste;..\Source\AhnWin52\Formatierung;..\Source\AhnWin52\Vertraege;..\Source\AhnWin52\Tests;..\Source\AhnWin52\Models;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\DBTables"/>
             <UnitOutputDirectory Value="..\..\..\bin\$(TargetCPU)-$(TargetOS)\units-AHW52_Main"/>
           </SearchPaths>
           <CodeGeneration>
@@ -162,7 +162,7 @@
         <ResourceBaseClass Value="Form"/>
       </Unit1>
       <Unit2>
-        <Filename Value="..\Source\AhnWin52\DataModules\GenealogyDataModule.pas"/>
+        <Filename Value="..\Source\AhnWin52\Daten\AHNDatenmodul.pas"/>
         <IsPartOfProject Value="True"/>
         <ComponentName Value="DataModule2"/>
         <HasResources Value="True"/>
@@ -225,23 +225,23 @@
         <ResourceBaseClass Value="Frame"/>
       </Unit10>
       <Unit11>
-        <Filename Value="..\Source\AhnWin52\Forms\AHW52PersonTextFrame.pas"/>
+        <Filename Value="..\Source\AhnWin52\Forms\AHNText.pas"/>
         <IsPartOfProject Value="True"/>
-        <ComponentName Value="AHW52PersonTextFrame"/>
+        <ComponentName Value="TextFrame"/>
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Frame"/>
       </Unit11>
       <Unit12>
-        <Filename Value="..\Source\AhnWin52\Forms\AHW52RelatedPersonSelectionFrame.pas"/>
+        <Filename Value="..\Source\AhnWin52\Forms\AHNSuche.pas"/>
         <IsPartOfProject Value="True"/>
-        <ComponentName Value="AHW52RelatedPersonSelectionFrame"/>
+        <ComponentName Value="SucheFrame"/>
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Frame"/>
       </Unit12>
       <Unit13>
-        <Filename Value="..\Source\AhnWin52\Forms\AHW52AddressFrame.pas"/>
+        <Filename Value="..\Source\AhnWin52\Forms\AHNAdresse.pas"/>
         <IsPartOfProject Value="True"/>
-        <ComponentName Value="AHW52AddressFrame"/>
+        <ComponentName Value="AdresseFrame"/>
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Frame"/>
       </Unit13>
@@ -262,7 +262,7 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Forms;..\Source\AhnWin52\DataModules;..\Source\AhnWin52\Services;..\Source\AhnWin52\Test;..\Source\AhnWin52\Model;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\DBTables"/>
+      <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Forms;..\Source\AhnWin52\Daten;..\Source\AhnWin52\Dienste;..\Source\AhnWin52\Formatierung;..\Source\AhnWin52\Vertraege;..\Source\AhnWin52\Tests;..\Source\AhnWin52\Models;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\DBTables"/>
       <UnitOutputDirectory Value="..\..\..\bin\$(TargetCPU)-$(TargetOS)\units-AHW52_Main"/>
     </SearchPaths>
     <Linking>

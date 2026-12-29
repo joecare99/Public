@@ -9,9 +9,9 @@ program FormTest;
 
 uses
   SysUtils, Classes, Forms, Controls, Graphics, DBTables,
-  AHNStart in '..\Units\AHNStart.pas',
-  AHNHauptfenster in '..\Units\AHNHauptfenster.pas',
-  AHNDatenmodul in '..\Units\AHNDatenmodul.pas';
+  AHNStart in '..\Infrastruktur\AHNStart.pas',
+  AHNHauptfenster in '..\Views\AHNHauptfenster.pas',
+  AHNDatenmodul in '..\Daten\AHNDatenmodul.pas';
 
 var
   F: TForm1;

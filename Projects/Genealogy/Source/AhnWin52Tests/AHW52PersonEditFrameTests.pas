@@ -5,7 +5,7 @@ unit AHW52PersonEditFrameTests;
 interface
 
 uses
-  AHW52PersonEditFrame, AHW52LegacySharedState, Classes, Controls, DB, DBGrids,
+  AHNBearbeiten, AHW52LegacySharedState, Classes, Controls, DB, DBGrids,
   DBCtrls, ComCtrls, fpcunit, testregistry;
 
 type
@@ -37,20 +37,21 @@ type
     procedure TestTemporaryDataModuleCanBeSubstituted;
     procedure TestTemporaryDataModuleRequiresInitialization;
     procedure TestDBEdit69ChangeResetsSharedStateWithoutHostDispatch;
-    procedure TestUnit32CleanupUsesSharedStateCells;
+    procedure TestViewModelRefreshesDerivedLists;
   end;
 
 implementation
 
 uses
-  BufDataset, Forms, GenealogyDataModule, LCLType, SQLite3Conn, SQLDB, StdCtrls,
-  SysUtils, Unit32,
-  GenealogyDataModuleAccess, frmAhnenWinMain;
-
+  BufDataset, Forms, AHNDatenmodul, Grids, LCLType, SQLite3Conn, SQLDB, StdCtrls,
+  SysUtils, AHW52PictureGalleryContracts, AHNTextHint,
+  GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
+  AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
+  frmAhnenWinMain, AHW52HauptfensterViewModel, AHW52BufDataset;
 type
   ERefreshTestFailure = class(Exception);
 
-  TRecordingRefreshDataSet = class(TBufDataset)
+  TRecordingRefreshDataSet = class(TAHW52BufDataset)
   protected
     procedure InternalRefresh; override;
   public
@@ -61,8 +62,53 @@ type
   TFakeGenealogyDataModule = class(TInterfacedObject, IGenealogyDataModule)
   private
     FTable1: TDataSet;
-    procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
-      const Details: TMarriageDetails);
+    function BeginnePersonenEntwurf(ABezugspersonNummer: Integer;
+      ABeziehung: TNeuePersonBeziehung; const ABezugspersonGeschlecht: string;
+      AVaterNummer, AMutterNummer: Integer): IPersonenEntwurf;
+    function ReadMenuContext: TAHW52MenuContext;
+    procedure SelectPersonNumber(ANumber: LongInt);
+    procedure TrenneFamilienbeziehung(ABezug, AZiel: LongInt;
+      AArt: TFamilienMenueArt);
+    procedure VerbindeFamilienperson(ABezug, AZiel: LongInt;
+      AArt: TFamilienVerknuepfung);
+    procedure EntferneBiologischeEltern(ANummer: LongInt);
+    procedure LoeschePerson(ANummer: LongInt);
+    function PruefeKonfiguriertePlausibilitaet(
+      AFortschritt: TPlausibilitaetsFortschritt;
+      AZeile: TPlausibilitaetszeileEmpfaenger;
+      const ARegeln: TPlausibilitaetsRegeln): Integer;
+    function PersonenlistenAnzahl: Integer;
+    function BereitePersonenlistenScanVor: Integer;
+    procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
+    procedure ScannePersonenliste(APersonenlistenArt: TPersonenlistenArt;
+      AOptionen: TPersonenlistenOptionen;
+      const AFortschritt: IPersonenlistenFortschritt;
+      AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+      AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+      const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+      out ARasterZeilen: TPersonenlistenRaster);
+    function BerichtZeilenAnzahl: Integer;
+    procedure LeseBerichtZeilen(AValues: TStrings);
+    function OrtslistenPersonenAnzahl: Integer;
+    function SammleOrtsliste(const ANameOderOrt: string;
+      AAllePersonen, AOrtsliste: Boolean): TStringList;
+    procedure SchreibeOrtsliste(AOrte: TStrings);
+    function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
+      const AWert: string): Boolean;
+    procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
+      const AWert: string);
+    procedure FilterAus;
+    procedure SetzeDatenschutzfilter(AJahr: Integer);
+    function AktivePersonenfilterArt: TPersonenFilterArt;
+    function AktivePersonenfilterWert: string;
+    function SucheHausnamen(const AName: string): Boolean;
+    procedure PositionierePerson(ANummer: Integer);
+    procedure SetzeHausnamenfilter(const AName: string);
+    function BereiteNichtverknuepfteBeziehungenVor: Integer;
+    procedure PositionierePersonenFuerBeziehungssuche;
+    procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
+      APerson: TBeziehungsPersonEmpfaenger);
+    procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
     procedure RenameVorname(const OldValue, NewValue: string);
     procedure MergeVorname(const OldValue, NewValue: string);
     procedure RenameNachname(const OldValue, NewValue: string);
@@ -73,26 +119,43 @@ type
     procedure MergeQuelle(const OldValue, NewValue: string);
     procedure RenameBeruf(const OldValue, NewValue: string);
     procedure MergeBeruf(const OldValue, NewValue: string);
-    function GetTable1: TDataSet;
-    function GetTable3: TDataSet;
-    function GetTable1Nummer: TField;
-    function GetTable1Vater: TField;
-    function GetTable1Mutter: TField;
-    function GetTable1Name: TField;
-    function GetTable1Vornamen: TField;
-    function GetTable1Religion: TField;
-    function GetTable5: TDataSet;
-    function GetTable5Numr: TField;
-    function GetTable5Epnum: TField;
-    function GetTable17: TDataSet;
-    function GetTable18: TDataSet;
-    function GetTable7: TDataSet;
-    function GetTable8: TDataSet;
-    function GetTable9: TDataSet;
-    function GetTable13: TDataSet;
-    function GetTable13Ort: TField;
-    procedure SetTable13Index(const IndexName: string);
+    procedure ReadConfiguredSurnames(AValues: TStrings);
+    procedure ReadConfiguredPlaces(AValues: TStrings);
+    procedure ReadConfiguredHouseNames(AValues: TStrings);
+    procedure RefreshConfiguredDerivedLists;
+    procedure CloseApplicationDataSets;
+    function ReadConfiguredPersonPictures(
+      APersonNumber: LongInt): TAHW52PictureImages;
+    function ReadConfiguredPersonEditPictures(
+      APersonNumber: LongInt): TAHW52EditPictureImages;
+    function AddConfiguredPersonPicture(APersonNumber: LongInt;
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemoveConfiguredPersonPicture(APersonNumber: LongInt;
+      ASlot: Integer): TAHW52PictureWriteResult;
+    function HasConfiguredPictures: Boolean;
+    function ConvertConfiguredBmpToJpeg(
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemoveAllConfiguredPictures(
+      const AArchiveFolderName: string): TAHW52PictureBatchResult;
+    function ImportConfiguredPictures(
+      const ASourceDirectory: string): TAHW52PictureBatchResult;
+    function GetPersonenTable: TDataSet;
+    function GetPersonenNummer: TField;
+    function GetPersonenVater: TField;
+    function GetPersonenMutter: TField;
+    function GetPersonenName: TField;
+    function GetPersonenVornamen: TField;
+    function GetEheTable: TDataSet;
+    function GetEheNumr: TField;
+    function GetEheEpnum: TField;
+    function GetPersonenPruefTable: TDataSet;
+    function GetPersonenAuswahlTable: TDataSet;
+    function GetEheAuswahlTable: TDataSet;
+    function GetOrteTable: TDataSet;
+    function GetOrteOrt: TField;
+    procedure SetOrteIndex(const AIndexName: string);
   public
+    DerivedListsRefreshCount: Integer;
     constructor Create(ATable1: TDataSet);
   end;
 
@@ -112,171 +175,436 @@ begin
   FTable1 := ATable1;
 end;
 
-function TFakeGenealogyDataModule.GetTable1: TDataSet;
+function TFakeGenealogyDataModule.GetPersonenTable: TDataSet;
 begin
   Result := FTable1;
 end;
 
-procedure TFakeGenealogyDataModule.WriteMarriagePair(
-  const PersonNumber, PartnerNumber: Integer; const Details: TMarriageDetails);
+function TFakeGenealogyDataModule.BeginnePersonenEntwurf(
+  ABezugspersonNummer: Integer; ABeziehung: TNeuePersonBeziehung;
+  const ABezugspersonGeschlecht: string; AVaterNummer,
+  AMutterNummer: Integer): IPersonenEntwurf;
+begin
+  if (ABezugspersonNummer = 0) and (AVaterNummer = 0) and
+     (AMutterNummer = 0) and (ABezugspersonGeschlecht = '') and
+     (Ord(ABeziehung) = 0) then ;
+  Result := nil;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person drafts.');
+end;
+
+function TFakeGenealogyDataModule.ReadMenuContext: TAHW52MenuContext;
+begin
+  Result := Default(TAHW52MenuContext);
+end;
+
+procedure TFakeGenealogyDataModule.SelectPersonNumber(ANumber: LongInt);
+begin
+  if ANumber = ANumber then ;
+  raise EDataModuleInterfaceUnavailable.Create(
+    'The synthetic module has no configured person selection.');
+end;
+
+procedure TFakeGenealogyDataModule.TrenneFamilienbeziehung(ABezug,
+  AZiel: LongInt; AArt: TFamilienMenueArt);
+begin
+  if (ABezug = 0) and (AZiel = 0) and (Ord(AArt) = 0) then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide family writes.');
+end;
+
+procedure TFakeGenealogyDataModule.VerbindeFamilienperson(ABezug, AZiel: LongInt;
+  AArt: TFamilienVerknuepfung);
+begin
+  if (ABezug = 0) and (AZiel = 0) and (Ord(AArt) = 0) then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide family writes.');
+end;
+
+procedure TFakeGenealogyDataModule.EntferneBiologischeEltern(
+  ANummer: LongInt);
+begin
+  if ANummer = ANummer then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide family writes.');
+end;
+
+procedure TFakeGenealogyDataModule.LoeschePerson(ANummer: LongInt);
+begin
+  if ANummer = ANummer then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person deletion.');
+end;
+
+function TFakeGenealogyDataModule.PruefeKonfiguriertePlausibilitaet(
+  AFortschritt: TPlausibilitaetsFortschritt;
+  AZeile: TPlausibilitaetszeileEmpfaenger;
+  const ARegeln: TPlausibilitaetsRegeln): Integer;
+begin
+  if (AFortschritt = nil) and (AZeile = nil) and
+     not Assigned(ARegeln.Grunddaten) then ;
+  Result := 0;
+end;
+
+function TFakeGenealogyDataModule.PersonenlistenAnzahl: Integer;
+begin
+  Result := 0;
+end;
+
+function TFakeGenealogyDataModule.BereitePersonenlistenScanVor: Integer;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.SchliessePersonenlistenScan(
+  APersonenNummer: Integer);
+begin
+  if APersonenNummer = APersonenNummer then ;
+end;
+
+procedure TFakeGenealogyDataModule.ScannePersonenliste(
+  APersonenlistenArt: TPersonenlistenArt; AOptionen: TPersonenlistenOptionen;
+  const AFortschritt: IPersonenlistenFortschritt;
+  AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
+  AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+  const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
+  out ARasterZeilen: TPersonenlistenRaster);
+begin
+  ARasterZeilen := nil;
+  if (APersonenlistenArt = plaEinzelpersonen) and (AOptionen = []) and
+     (AFortschritt = nil) and not Assigned(AOptionenFormatieren) and
+     not Assigned(AEinzelpersonFormatieren) and (ADuplikate = nil) then ;
+end;
+
+function TFakeGenealogyDataModule.BerichtZeilenAnzahl: Integer;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.LeseBerichtZeilen(AValues: TStrings);
+begin
+  if AValues <> nil then AValues.Clear;
+end;
+
+function TFakeGenealogyDataModule.OrtslistenPersonenAnzahl: Integer;
+begin
+  Result := 0;
+end;
+
+function TFakeGenealogyDataModule.SammleOrtsliste(
+  const ANameOderOrt: string; AAllePersonen,
+  AOrtsliste: Boolean): TStringList;
+begin
+  if (ANameOderOrt = ANameOderOrt) and (AAllePersonen = AAllePersonen) and
+     (AOrtsliste = AOrtsliste) then ;
+  Result := TStringList.Create;
+end;
+
+procedure TFakeGenealogyDataModule.SchreibeOrtsliste(AOrte: TStrings);
+begin
+  if AOrte = AOrte then ;
+end;
+
+function TFakeGenealogyDataModule.SuchePersonFuerFilter(
+  AArt: TPersonenFilterArt; const AWert: string): Boolean;
+begin
+  if (AArt = pfaKein) and (AWert = AWert) then ;
+  Result := False;
+end;
+
+procedure TFakeGenealogyDataModule.SetzePersonenfilter(
+  AArt: TPersonenFilterArt; const AWert: string);
+begin
+  if (AArt = pfaKein) and (AWert = AWert) then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person filters.');
+end;
+
+procedure TFakeGenealogyDataModule.FilterAus;
 begin
   raise EDataModuleWriteUnavailable.Create(
-    'The synthetic module does not provide marriage writes.');
+    'The synthetic module does not provide person filters.');
+end;
+
+procedure TFakeGenealogyDataModule.SetzeDatenschutzfilter(AJahr: Integer);
+begin
+  if AJahr = AJahr then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person filters.');
+end;
+
+function TFakeGenealogyDataModule.AktivePersonenfilterArt:
+  TPersonenFilterArt;
+begin
+  Result := pfaKein;
+end;
+
+function TFakeGenealogyDataModule.AktivePersonenfilterWert: string;
+begin
+  Result := '';
+end;
+
+function TFakeGenealogyDataModule.SucheHausnamen(
+  const AName: string): Boolean;
+begin
+  if AName = AName then ;
+  Result := False;
+end;
+
+procedure TFakeGenealogyDataModule.PositionierePerson(ANummer: Integer);
+begin
+  if ANummer = ANummer then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person filters.');
+end;
+
+procedure TFakeGenealogyDataModule.SetzeHausnamenfilter(
+  const AName: string);
+begin
+  if AName = AName then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'The synthetic module does not provide person filters.');
+end;
+
+function TFakeGenealogyDataModule.BereiteNichtverknuepfteBeziehungenVor:
+  Integer;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.PositionierePersonenFuerBeziehungssuche;
+begin
+end;
+
+procedure TFakeGenealogyDataModule.SucheNichtverknuepfteBeziehungen(
+  var ANummer: Integer; APerson: TBeziehungsPersonEmpfaenger);
+begin
+  if (ANummer = ANummer) and (APerson = nil) then ;
+end;
+
+procedure TFakeGenealogyDataModule.StellePersonNachBeziehungssucheWieder(
+  ANummer: Integer);
+begin
+  if ANummer = ANummer then ;
 end;
 
 procedure TFakeGenealogyDataModule.RenameVorname(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.MergeVorname(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.RenameNachname(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.MergeNachname(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.RenameOrt(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.MergeOrt(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.RenameQuelle(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.MergeQuelle(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.RenameBeruf(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.MergeBeruf(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 
-function TFakeGenealogyDataModule.GetTable3: TDataSet;
+procedure TFakeGenealogyDataModule.ReadConfiguredSurnames(AValues: TStrings);
 begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table3.');
+  if AValues = AValues then ;
+  raise EInvalidOperation.Create('The synthetic module has no surname list.');
 end;
 
-function TFakeGenealogyDataModule.GetTable1Nummer: TField;
+procedure TFakeGenealogyDataModule.ReadConfiguredPlaces(AValues: TStrings);
 begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table1Nummer.');
+  if AValues = AValues then ;
+  raise EInvalidOperation.Create('The synthetic module has no place list.');
 end;
 
-function TFakeGenealogyDataModule.GetTable1Vater: TField;
+procedure TFakeGenealogyDataModule.ReadConfiguredHouseNames(AValues: TStrings);
 begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table1Vater.');
+  if AValues = AValues then ;
+  raise EInvalidOperation.Create('The synthetic module has no house-name list.');
 end;
 
-function TFakeGenealogyDataModule.GetTable1Mutter: TField;
+procedure TFakeGenealogyDataModule.RefreshConfiguredDerivedLists;
 begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table1Mutter.');
+  Inc(DerivedListsRefreshCount);
 end;
 
-function TFakeGenealogyDataModule.GetTable1Name: TField;
+procedure TFakeGenealogyDataModule.CloseApplicationDataSets;
 begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table1Name.');
 end;
 
-function TFakeGenealogyDataModule.GetTable1Vornamen: TField;
+function TFakeGenealogyDataModule.ReadConfiguredPersonPictures(
+  APersonNumber: LongInt): TAHW52PictureImages;
 begin
+  if APersonNumber = APersonNumber then ;
   Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table1Vornamen.');
 end;
 
-function TFakeGenealogyDataModule.GetTable1Religion: TField;
+function TFakeGenealogyDataModule.ReadConfiguredPersonEditPictures(
+  APersonNumber: LongInt): TAHW52EditPictureImages;
 begin
+  if APersonNumber = APersonNumber then ;
   Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table1Religion.');
 end;
 
-function TFakeGenealogyDataModule.GetTable5: TDataSet;
+function TFakeGenealogyDataModule.AddConfiguredPersonPicture(
+  APersonNumber: LongInt;
+  const ASourceFileName: string): TAHW52PictureWriteResult;
 begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table5.');
+  if (APersonNumber = APersonNumber) and (ASourceFileName = ASourceFileName) then ;
+  Result := Default(TAHW52PictureWriteResult);
+  Result.Message := 'Synthetic picture writes are unavailable.';
 end;
 
-function TFakeGenealogyDataModule.GetTable5Numr: TField;
+function TFakeGenealogyDataModule.RemoveConfiguredPersonPicture(
+  APersonNumber: LongInt; ASlot: Integer): TAHW52PictureWriteResult;
 begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table5Numr.');
+  if (APersonNumber = APersonNumber) and (ASlot = ASlot) then ;
+  Result := Default(TAHW52PictureWriteResult);
+  Result.Message := 'Synthetic picture writes are unavailable.';
 end;
 
-function TFakeGenealogyDataModule.GetTable5Epnum: TField;
+function TFakeGenealogyDataModule.HasConfiguredPictures: Boolean;
 begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table5Epnum.');
+  Result := False;
 end;
 
-function TFakeGenealogyDataModule.GetTable17: TDataSet;
+function TFakeGenealogyDataModule.ConvertConfiguredBmpToJpeg(
+  const ASourceFileName: string): TAHW52PictureWriteResult;
 begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table17.');
+  if ASourceFileName = ASourceFileName then ;
+  Result := Default(TAHW52PictureWriteResult);
+  Result.Message := 'Synthetic picture writes are unavailable.';
 end;
 
-function TFakeGenealogyDataModule.GetTable18: TDataSet;
+function TFakeGenealogyDataModule.RemoveAllConfiguredPictures(
+  const AArchiveFolderName: string): TAHW52PictureBatchResult;
 begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table18.');
+  if AArchiveFolderName = AArchiveFolderName then ;
+  Result := Default(TAHW52PictureBatchResult);
+  Result.Message := 'Synthetic picture writes are unavailable.';
 end;
 
-function TFakeGenealogyDataModule.GetTable7: TDataSet;
+function TFakeGenealogyDataModule.ImportConfiguredPictures(
+  const ASourceDirectory: string): TAHW52PictureBatchResult;
 begin
-  Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table7.');
+  if ASourceDirectory = ASourceDirectory then ;
+  Result := Default(TAHW52PictureBatchResult);
+  Result.Message := 'Synthetic picture writes are unavailable.';
 end;
 
-function TFakeGenealogyDataModule.GetTable8: TDataSet;
+function TFakeGenealogyDataModule.GetPersonenNummer: TField;
 begin
   Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table8.');
+  raise EInvalidOperation.Create('The synthetic module has no PersonenNummer.');
 end;
 
-function TFakeGenealogyDataModule.GetTable9: TDataSet;
+function TFakeGenealogyDataModule.GetPersonenVater: TField;
 begin
   Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table9.');
+  raise EInvalidOperation.Create('The synthetic module has no PersonenVater.');
 end;
 
-function TFakeGenealogyDataModule.GetTable13: TDataSet;
+function TFakeGenealogyDataModule.GetPersonenMutter: TField;
 begin
   Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table13.');
+  raise EInvalidOperation.Create('The synthetic module has no PersonenMutter.');
 end;
 
-function TFakeGenealogyDataModule.GetTable13Ort: TField;
+function TFakeGenealogyDataModule.GetPersonenName: TField;
 begin
   Result := nil;
-  raise EInvalidOperation.Create('The synthetic module has no Table13Ort.');
+  raise EInvalidOperation.Create('The synthetic module has no PersonenName.');
 end;
 
-procedure TFakeGenealogyDataModule.SetTable13Index(const IndexName: string);
+function TFakeGenealogyDataModule.GetPersonenVornamen: TField;
 begin
+  Result := nil;
+  raise EInvalidOperation.Create('The synthetic module has no PersonenVornamen.');
+end;
+
+function TFakeGenealogyDataModule.GetEheTable: TDataSet;
+begin
+  Result := nil;
+  raise EInvalidOperation.Create('The synthetic module has no EheTable.');
+end;
+
+function TFakeGenealogyDataModule.GetEheNumr: TField;
+begin
+  Result := nil;
+  raise EInvalidOperation.Create('The synthetic module has no EheNumr.');
+end;
+
+function TFakeGenealogyDataModule.GetEheEpnum: TField;
+begin
+  Result := nil;
+  raise EInvalidOperation.Create('The synthetic module has no EheEpnum.');
+end;
+
+function TFakeGenealogyDataModule.GetPersonenPruefTable: TDataSet;
+begin
+  Result := nil;
+  raise EInvalidOperation.Create('The synthetic module has no PersonenPruefTable.');
+end;
+
+function TFakeGenealogyDataModule.GetPersonenAuswahlTable: TDataSet;
+begin
+  Result := nil;
+  raise EInvalidOperation.Create('The synthetic module has no PersonenAuswahlTable.');
+end;
+
+function TFakeGenealogyDataModule.GetEheAuswahlTable: TDataSet;
+begin
+  Result := nil;
+  raise EInvalidOperation.Create('The synthetic module has no EheAuswahlTable.');
+end;
+
+function TFakeGenealogyDataModule.GetOrteTable: TDataSet;
+begin
+  Result := nil;
+  raise EInvalidOperation.Create('The synthetic module has no OrteTable.');
+end;
+
+function TFakeGenealogyDataModule.GetOrteOrt: TField;
+begin
+  Result := nil;
+  raise EInvalidOperation.Create('The synthetic module has no OrteOrt.');
+end;
+
+procedure TFakeGenealogyDataModule.SetOrteIndex(const AIndexName: string);
+begin
+  if AIndexName = AIndexName then ;
   raise EInvalidOperation.Create(
-    'The synthetic module does not provide Table13 index operations.');
+    'The synthetic module does not provide places index operations.');
 end;
 
 procedure TTestAHW52PersonEditFrame.
   TestDBCheckBoxExitRefreshesDatasetThroughInterface;
 var
-  editFrame: TAHW52PersonEditFrame;
+  editFrame: TBearbeitenFrame;
   dataSet: TRecordingRefreshDataSet;
   fakeDataModule: IGenealogyDataModule;
   previousDataModule: IGenealogyDataModule;
 begin
   Application.Initialize;
-  previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
-  editFrame := TAHW52PersonEditFrame.Create(nil);
+  previousDataModule := GenealogyDataModuleAccess.AHNDatenmodul;
+  editFrame := TBearbeitenFrame.Create(nil);
   dataSet := TRecordingRefreshDataSet.Create(nil);
   dataSet.FieldDefs.Add('VALUE', ftString, 1);
   dataSet.CreateDataset;
   fakeDataModule := TFakeGenealogyDataModule.Create(dataSet);
   try
-    GenealogyDataModuleAccess.GenealogyDataModule := fakeDataModule;
+    editFrame.SetGenealogyDataModule(fakeDataModule);
 
-    editFrame.DBCheckBox1Exit(editFrame.DBCheckBox1);
+    editFrame.LebensstatusVerlassen(editFrame.dbcLebt);
 
     AssertEquals('One checkbox exit should refresh the active dataset once.',
       1, dataSet.RefreshCount);
   finally
-    GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
+    GenealogyDataModuleAccess.AHNDatenmodul := previousDataModule;
     fakeDataModule := nil;
     dataSet.Free;
     editFrame.Free;
@@ -286,18 +614,18 @@ end;
 procedure TTestAHW52PersonEditFrame.
   TestDBCheckBoxExitRequiresInitializedInterface;
 var
-  editFrame: TAHW52PersonEditFrame;
+  editFrame: TBearbeitenFrame;
   previousDataModule: IGenealogyDataModule;
   raisedExpectedError: Boolean;
 begin
   Application.Initialize;
-  previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
-  editFrame := TAHW52PersonEditFrame.Create(nil);
+  previousDataModule := GenealogyDataModuleAccess.AHNDatenmodul;
+  editFrame := TBearbeitenFrame.Create(nil);
   try
-    GenealogyDataModuleAccess.GenealogyDataModule := nil;
+    GenealogyDataModuleAccess.AHNDatenmodul := nil;
     raisedExpectedError := False;
     try
-      editFrame.DBCheckBox1Exit(editFrame.DBCheckBox1);
+      editFrame.LebensstatusVerlassen(editFrame.dbcLebt);
     except
       on EDataModuleInterfaceUnavailable do
         raisedExpectedError := True;
@@ -305,7 +633,7 @@ begin
     AssertTrue('A missing data-module interface must fail explicitly.',
       raisedExpectedError);
   finally
-    GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
+    GenealogyDataModuleAccess.AHNDatenmodul := previousDataModule;
     editFrame.Free;
   end;
 end;
@@ -313,25 +641,25 @@ end;
 procedure TTestAHW52PersonEditFrame.
   TestDBCheckBoxExitPropagatesRefreshErrors;
 var
-  editFrame: TAHW52PersonEditFrame;
+  editFrame: TBearbeitenFrame;
   dataSet: TRecordingRefreshDataSet;
   fakeDataModule: IGenealogyDataModule;
   previousDataModule: IGenealogyDataModule;
   raisedExpectedError: Boolean;
 begin
   Application.Initialize;
-  previousDataModule := GenealogyDataModuleAccess.GenealogyDataModule;
-  editFrame := TAHW52PersonEditFrame.Create(nil);
+  previousDataModule := GenealogyDataModuleAccess.AHNDatenmodul;
+  editFrame := TBearbeitenFrame.Create(nil);
   dataSet := TRecordingRefreshDataSet.Create(nil);
   dataSet.FieldDefs.Add('VALUE', ftString, 1);
   dataSet.CreateDataset;
   dataSet.RaiseOnRefresh := True;
   fakeDataModule := TFakeGenealogyDataModule.Create(dataSet);
   try
-    GenealogyDataModuleAccess.GenealogyDataModule := fakeDataModule;
+    editFrame.SetGenealogyDataModule(fakeDataModule);
     raisedExpectedError := False;
     try
-      editFrame.DBCheckBox1Exit(editFrame.DBCheckBox1);
+      editFrame.LebensstatusVerlassen(editFrame.dbcLebt);
     except
       on ERefreshTestFailure do
         raisedExpectedError := True;
@@ -342,7 +670,7 @@ begin
     AssertEquals('The failing refresh should still be dispatched once.',
       1, dataSet.RefreshCount);
   finally
-    GenealogyDataModuleAccess.GenealogyDataModule := previousDataModule;
+    GenealogyDataModuleAccess.AHNDatenmodul := previousDataModule;
     fakeDataModule := nil;
     dataSet.Free;
     editFrame.Free;
@@ -352,13 +680,13 @@ end;
 procedure TTestAHW52PersonEditFrame.
   TestDataModuleAdapterDelegatesTable1;
 var
-  dataModule: TGenealogyDataModule;
+  dataModule: TDataModule2;
   adapter: IGenealogyDataModule;
   temporaryAdapter: ITemporaryDataModule;
   raisedExpectedError: Boolean;
 begin
   Application.Initialize;
-  dataModule := TGenealogyDataModule.Create(nil);
+  dataModule := TDataModule2.Create(nil);
   try
     if dataModule.Table1Nummer = nil then
       dataModule.Table1Nummer := TIntegerField.Create(dataModule);
@@ -367,93 +695,51 @@ begin
     if dataModule.Table1Mutter = nil then
       dataModule.Table1Mutter := TIntegerField.Create(dataModule);
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    if adapter = nil then ;
     temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
-    AssertTrue('The backing form should expose Table1.',
-      Assigned(dataModule.Table1));
-    AssertTrue('The adapter should expose the streamed Table1 instance.',
-      adapter.Table1 = dataModule.Table1);
-    AssertTrue('The backing form should expose Table3.',
-      Assigned(dataModule.Table3));
-    AssertTrue('The adapter should expose the streamed Table3 instance.',
-      adapter.Table3 = dataModule.Table3);
-    AssertTrue('The backing form should expose Table1Nummer.',
-      Assigned(dataModule.Table1Nummer));
-    AssertTrue('The adapter should expose the streamed Table1 number field.',
-      adapter.Table1Nummer = dataModule.Table1Nummer);
-    AssertTrue('The backing form should expose Table1Vater.',
-      Assigned(dataModule.Table1Vater));
-    AssertTrue('The adapter should expose the streamed Table1 father field.',
-      adapter.Table1Vater = dataModule.Table1Vater);
-    AssertTrue('The backing form should expose Table1Mutter.',
-      Assigned(dataModule.Table1Mutter));
-    AssertTrue('The adapter should expose the streamed Table1 mother field.',
-      adapter.Table1Mutter = dataModule.Table1Mutter);
-    AssertTrue('The backing form should expose Table1Name.',
-      Assigned(dataModule.Table1Name));
-    AssertTrue('The adapter should expose the streamed Table1 name field.',
-      adapter.Table1Name = dataModule.Table1Name);
-    AssertTrue('The backing form should expose Table1Vornamen.',
-      Assigned(dataModule.Table1Vornamen));
-    AssertTrue('The adapter should expose the streamed Table1 given-name field.',
-      adapter.Table1Vornamen = dataModule.Table1Vornamen);
-    AssertTrue('The backing form should expose Table1Religion.',
-      Assigned(dataModule.Table1Religion));
-    AssertTrue('The adapter should expose the streamed Table1 religion field.',
-      adapter.Table1Religion = dataModule.Table1Religion);
-    AssertTrue('The backing form should expose Table5.',
-      Assigned(dataModule.Table5));
-    AssertTrue('The adapter should expose the streamed Table5 instance.',
-      adapter.Table5 = dataModule.Table5);
-    AssertTrue('The backing form should expose Table5Numr.',
-      Assigned(dataModule.Table5Numr));
-    AssertTrue('The adapter should expose the streamed Table5 Numr field.',
-      adapter.Table5Numr = dataModule.Table5Numr);
-    AssertTrue('The backing form should expose Table5Epnum.',
-      Assigned(dataModule.Table5Epnum));
-    AssertTrue('The adapter should expose the streamed Table5 Epnum field.',
-      adapter.Table5Epnum = dataModule.Table5Epnum);
-    AssertTrue('The backing form should expose Table17.',
-      Assigned(dataModule.Table17));
-    AssertTrue('The adapter should expose the streamed Table17 instance.',
-      adapter.Table17 = dataModule.Table17);
-    AssertTrue('The backing form should expose Table18.',
-      Assigned(dataModule.Table18));
-    AssertTrue('The adapter should expose the streamed Table18 instance.',
-      adapter.Table18 = dataModule.Table18);
-    AssertTrue('The backing form should expose Table7.',
-      Assigned(dataModule.Table7));
-    AssertTrue('The adapter should expose the streamed Table7 instance.',
-      adapter.Table7 = dataModule.Table7);
-    AssertTrue('The backing form should expose Table8.',
-      Assigned(dataModule.Table8));
-    AssertTrue('The adapter should expose the streamed Table8 instance.',
-      adapter.Table8 = dataModule.Table8);
-    AssertTrue('The backing form should expose Table9.',
-      Assigned(dataModule.Table9));
-    AssertTrue('The adapter should expose the streamed Table9 instance.',
-      adapter.Table9 = dataModule.Table9);
-    AssertTrue('The backing form should expose Table13.',
-      Assigned(dataModule.Table13));
-    AssertTrue('The adapter should expose the streamed Table13 instance.',
-      adapter.Table13 = dataModule.Table13);
-    AssertTrue('The backing form should expose Table13Ort.',
-      Assigned(dataModule.Table13Ort));
-    AssertTrue('The adapter should expose the streamed Table13 place field.',
-      adapter.Table13Ort = dataModule.Table13Ort);
-    AssertFalse('The Table13 index mapping must not open its dataset.',
+    if temporaryAdapter = nil then ;
+    AssertTrue('The adapter should expose the current person table.',
+      adapter.PersonenTable = dataModule.Table1);
+    AssertTrue('The adapter should expose the person number field.',
+      adapter.PersonenNummer = dataModule.Table1Nummer);
+    AssertTrue('The adapter should expose the person father field.',
+      adapter.PersonenVater = dataModule.Table1Vater);
+    AssertTrue('The adapter should expose the person mother field.',
+      adapter.PersonenMutter = dataModule.Table1Mutter);
+    AssertTrue('The adapter should expose the person name field.',
+      adapter.PersonenName = dataModule.Table1Name);
+    AssertTrue('The adapter should expose the person given-name field.',
+      adapter.PersonenVornamen = dataModule.Table1Vornamen);
+    AssertTrue('The adapter should expose the current marriage table.',
+      adapter.EheTable = dataModule.Table5);
+    AssertTrue('The adapter should expose the marriage Numr field.',
+      adapter.EheNumr = dataModule.Table5Numr);
+    AssertTrue('The adapter should expose the marriage Epnum field.',
+      adapter.EheEpnum = dataModule.Table5Epnum);
+    AssertTrue('The adapter should expose the read-only person check table.',
+      adapter.PersonenPruefTable = dataModule.Table3);
+    AssertTrue('The adapter should expose the read-only person browse table.',
+      adapter.PersonenAuswahlTable = dataModule.Table17);
+    AssertTrue('The adapter should expose the read-only marriage browse table.',
+      adapter.EheAuswahlTable = dataModule.Table18);
+    AssertTrue('The adapter should expose the read-only places table.',
+      adapter.OrteTable = dataModule.Table13);
+    AssertTrue('The adapter should expose the places Ort field.',
+      adapter.OrteOrt = dataModule.Table13Ort);
+    AssertFalse('The places index mapping must not open its dataset.',
       dataModule.Table13.Active);
-    adapter.SetTable13Index('ort_');
+    adapter.SetOrteIndex('ort_');
     AssertEquals('Ort', dataModule.Table13.IndexFieldNames);
-    AssertFalse('Setting the Table13 index must not open its dataset.',
+    AssertFalse('Setting the places index must not open its dataset.',
       dataModule.Table13.Active);
     raisedExpectedError := False;
     try
-      adapter.SetTable13Index('unsupported');
+      adapter.SetOrteIndex('unsupported');
     except
       on EUnsupportedGenealogyDataIndex do
         raisedExpectedError := True;
     end;
-    AssertTrue('Unknown Table13 indexes must fail explicitly.',
+    AssertTrue('Unknown places indexes must fail explicitly.',
       raisedExpectedError);
     AssertTrue('The form adapter should implement the temporary-data contract.',
       temporaryAdapter <> nil);
@@ -469,13 +755,13 @@ procedure TTestAHW52PersonEditFrame.
 var
   adapter: IGenealogyDataModule;
   connection: TSQLite3Connection;
-  dataModule: TGenealogyDataModule;
+  dataModule: TDataModule2;
   transaction: TSQLTransaction;
   details: TMarriageDetails;
   rejected: Boolean;
 begin
   Application.Initialize;
-  dataModule := TGenealogyDataModule.Create(nil);
+  dataModule := TDataModule2.Create(nil);
   connection := TSQLite3Connection.Create(nil);
   transaction := TSQLTransaction.Create(nil);
   try
@@ -488,12 +774,13 @@ begin
     dataModule.Table5.Database := connection;
     dataModule.Table5.ReadOnly := False;
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    if adapter = nil then ;
 
     transaction.StartTransaction;
     details := Default(TMarriageDetails);
     rejected := False;
     try
-      adapter.WriteMarriagePair(1, 2, details);
+      dataModule.WriteMarriagePair(1, 2, details);
     except
       on EDataModuleTransactionUnavailable do
         rejected := True;
@@ -522,17 +809,18 @@ procedure TTestAHW52PersonEditFrame.
   TestDataModuleAdapterRequiresConfiguredTransaction;
 var
   adapter: IGenealogyDataModule;
-  dataModule: TGenealogyDataModule;
+  dataModule: TDataModule2;
   raisedExpectedError: Boolean;
 begin
   Application.Initialize;
-  dataModule := TGenealogyDataModule.Create(nil);
+  dataModule := TDataModule2.Create(nil);
   try
     dataModule.Table5.ReadOnly := False;
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    if adapter = nil then ;
     raisedExpectedError := False;
     try
-      adapter.WriteMarriagePair(1, 2, Default(TMarriageDetails));
+      dataModule.WriteMarriagePair(1, 2, Default(TMarriageDetails));
     except
       on EDataModuleTransactionUnavailable do
         raisedExpectedError := True;
@@ -555,6 +843,7 @@ begin
   raisedExpectedError := False;
   try
     adapter := CreateGenealogyDataModuleAdapter(nil);
+    if adapter = nil then ;
   except
     on EDataModuleInterfaceUnavailable do
       raisedExpectedError := True;
@@ -566,6 +855,7 @@ begin
   raisedExpectedError := False;
   try
     temporaryAdapter := CreateTemporaryDataModuleAdapter(nil);
+    if temporaryAdapter = nil then ;
   except
     on EDataModuleInterfaceUnavailable do
       raisedExpectedError := True;
@@ -579,45 +869,41 @@ procedure TTestAHW52PersonEditFrame.TestDataModuleAdapterRejectsDestroyedForm;
 var
   adapter: IGenealogyDataModule;
   temporaryAdapter: ITemporaryDataModule;
-  dataModule: TGenealogyDataModule;
-  details: TMarriageDetails;
+  dataModule: TDataModule2;
   index: Integer;
   rejected: Boolean;
 begin
   Application.Initialize;
-  dataModule := TGenealogyDataModule.Create(nil);
+  dataModule := TDataModule2.Create(nil);
   adapter := nil;
   temporaryAdapter := nil;
   try
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    if adapter = nil then ;
     temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
+    if temporaryAdapter = nil then ;
     FreeAndNil(dataModule);
-    details := Default(TMarriageDetails);
-    for index := 0 to 19 do
+    for index := 0 to 15 do
     begin
       rejected := False;
       try
         case index of
-          0: adapter.WriteMarriagePair(1, 2, details);
-          1: adapter.GetTable1;
-          2: adapter.GetTable3;
-          3: adapter.GetTable1Nummer;
-          4: adapter.GetTable1Vater;
-          5: adapter.GetTable1Mutter;
-          6: adapter.GetTable1Name;
-          7: adapter.GetTable1Vornamen;
-          8: adapter.GetTable1Religion;
-          9: adapter.GetTable5;
-          10: adapter.GetTable5Numr;
-          11: adapter.GetTable5Epnum;
-          12: adapter.GetTable17;
-          13: adapter.GetTable18;
-          14: adapter.GetTable7;
-          15: adapter.GetTable8;
-          16: adapter.GetTable9;
-          17: adapter.GetTable13;
-          18: adapter.GetTable13Ort;
-          19: adapter.SetTable13Index('ort_');
+          0: adapter.BeginnePersonenEntwurf(1, npbVater, 'M', 0, 0);
+          1: adapter.PersonenTable;
+          2: adapter.PersonenNummer;
+          3: adapter.PersonenVater;
+          4: adapter.PersonenMutter;
+          5: adapter.PersonenName;
+          6: adapter.PersonenVornamen;
+          7: adapter.EheTable;
+          8: adapter.EheNumr;
+          9: adapter.EheEpnum;
+          10: adapter.PersonenPruefTable;
+          11: adapter.PersonenAuswahlTable;
+          12: adapter.EheAuswahlTable;
+          13: adapter.OrteTable;
+          14: adapter.OrteOrt;
+          15: adapter.SetOrteIndex('ort_');
         end;
       except
         on EDataModuleInterfaceUnavailable do
@@ -637,14 +923,16 @@ procedure TTestAHW52PersonEditFrame.TestDataModuleAdapterCanBeReleasedBeforeForm
 var
   adapter: IGenealogyDataModule;
   temporaryAdapter: ITemporaryDataModule;
-  dataModule: TGenealogyDataModule;
+  dataModule: TDataModule2;
 begin
   Application.Initialize;
-  dataModule := TGenealogyDataModule.Create(nil);
+  dataModule := TDataModule2.Create(nil);
   try
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    if adapter = nil then ;
     temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
-    AssertTrue(adapter.Table1 = dataModule.Table1);
+    if temporaryAdapter = nil then ;
+    AssertTrue(adapter.PersonenTable = dataModule.Table1);
     adapter := nil;
     temporaryAdapter := nil;
     AssertTrue('Releasing adapters must leave the module usable.',
@@ -656,25 +944,25 @@ end;
 
 procedure TTestAHW52PersonEditFrame.TestRetainedAdapterRejectsOldDestroyedForm;
 var
-  oldModule, newModule: TGenealogyDataModule;
+  oldModule, newModule: TDataModule2;
   previousAdapter, oldAdapter: IGenealogyDataModule;
   rejected: Boolean;
 begin
   Application.Initialize;
   oldModule := nil;
   newModule := nil;
-  previousAdapter := GenealogyDataModuleAccess.GenealogyDataModule;
+  previousAdapter := GenealogyDataModuleAccess.AHNDatenmodul;
   try
-    oldModule := TGenealogyDataModule.Create(nil);
-    newModule := TGenealogyDataModule.Create(nil);
+    oldModule := TDataModule2.Create(nil);
+    newModule := TDataModule2.Create(nil);
     oldAdapter := CreateGenealogyDataModuleAdapter(oldModule);
-    GenealogyDataModuleAccess.GenealogyDataModule := oldAdapter;
-    GenealogyDataModuleAccess.GenealogyDataModule :=
+    GenealogyDataModuleAccess.AHNDatenmodul := oldAdapter;
+    GenealogyDataModuleAccess.AHNDatenmodul :=
       CreateGenealogyDataModuleAdapter(newModule);
     FreeAndNil(oldModule);
     rejected := False;
     try
-      oldAdapter.GetTable1;
+      oldAdapter.PersonenTable;
     except
       on EDataModuleInterfaceUnavailable do
         rejected := True;
@@ -682,9 +970,9 @@ begin
     AssertTrue('A retained old adapter must reject its destroyed module.',
       rejected);
     AssertTrue('The replacement adapter still resolves its own module.',
-      RequireGenealogyDataModule.Table1 = newModule.Table1);
+      RequireGenealogyDataModule.PersonenTable = newModule.Table1);
   finally
-    GenealogyDataModuleAccess.GenealogyDataModule := previousAdapter;
+    GenealogyDataModuleAccess.AHNDatenmodul := previousAdapter;
     oldAdapter := nil;
     oldModule.Free;
     newModule.Free;
@@ -754,47 +1042,47 @@ begin
   mainForm := TForm1.Create(nil);
   try
     AssertTrue('TabSheet2 should stream its production edit frame.',
-      Assigned(mainForm.PersonEditFrame));
+      Assigned(mainForm.BearbeitenFrame));
     AssertTrue('The edit frame should be parented by TabSheet2.',
-      mainForm.PersonEditFrame.Parent = mainForm.TabSheet2);
+      mainForm.BearbeitenFrame.Parent = mainForm.TabSheet2);
     AssertEquals('The edit tab caption should remain unchanged.',
       'Bearbeiten', mainForm.TabSheet2.Caption);
     AssertEquals('The edit frame should own 68 active streamed controls.',
-      68, mainForm.PersonEditFrame.ComponentCount);
+      68, mainForm.BearbeitenFrame.ComponentCount);
     AssertTrue('The unused developer-path file browsers must not be streamed.',
-      (mainForm.PersonEditFrame.FindComponent('FileListBox1') = nil) and
-      (mainForm.PersonEditFrame.FindComponent('FileListBox2') = nil));
-    AssertEquals('DBEdit2 should retain its original data field.',
-      'Vornamen', mainForm.PersonEditFrame.DBEdit2.DataField);
-    AssertEquals('DBComboBox3 should retain its original data field.',
-      'Kistat', mainForm.PersonEditFrame.DBComboBox3.DataField);
-    AssertTrue('DBEdit69 should retain its frame-owned reset binding.',
-      mainForm.PersonEditFrame.DBEdit69.OnChange =
-        @mainForm.PersonEditFrame.DBEdit69Change);
-    AssertTrue('DBCheckBox1 should retain its frame-owned refresh binding.',
-      mainForm.PersonEditFrame.DBCheckBox1.OnExit =
-        @mainForm.PersonEditFrame.DBCheckBox1Exit);
-    AssertTrue('DBGrid3 should retain its double-click binding.',
-      Assigned(mainForm.PersonEditFrame.DBGrid3.OnDblClick));
+      (mainForm.BearbeitenFrame.FindComponent('FileListBox1') = nil) and
+      (mainForm.BearbeitenFrame.FindComponent('FileListBox2') = nil));
+    AssertEquals('dbeVornamen should retain its original data field.',
+      'Vornamen', mainForm.BearbeitenFrame.dbeVornamen.DataField);
+    AssertEquals('dbcKistat should retain its original data field.',
+      'Kistat', mainForm.BearbeitenFrame.dbcKistat.DataField);
+    AssertTrue('dbeNummer should retain its frame-owned reset binding.',
+      mainForm.BearbeitenFrame.dbeNummer.OnChange =
+        @mainForm.BearbeitenFrame.NummerAenderung);
+    AssertTrue('dbcLebt should retain its frame-owned refresh binding.',
+      mainForm.BearbeitenFrame.dbcLebt.OnExit =
+        @mainForm.BearbeitenFrame.LebensstatusVerlassen);
+    AssertTrue('dbgPersonen should retain its double-click binding.',
+      Assigned(mainForm.BearbeitenFrame.dbgPersonen.OnDblClick));
     AssertFalse('The transient lookup grid is hidden at startup.',
-      mainForm.PersonEditFrame.DBGrid3.Visible);
+      mainForm.BearbeitenFrame.dbgPersonen.Visible);
     AssertFalse('The transient lookup label is hidden at startup.',
-      mainForm.PersonEditFrame.Label81.Visible);
-    AssertTrue('DBGrid3 should retain its key-down binding.',
-      Assigned(mainForm.PersonEditFrame.DBGrid3.OnKeyDown));
+      mainForm.BearbeitenFrame.lblWert81.Visible);
+    AssertTrue('dbgPersonen should retain its key-down binding.',
+      Assigned(mainForm.BearbeitenFrame.dbgPersonen.OnKeyDown));
     AssertTrue('The grid should retain its lifecycle event bindings.',
-      Assigned(mainForm.PersonEditFrame.DBGrid3.OnExit));
+      Assigned(mainForm.BearbeitenFrame.dbgPersonen.OnExit));
     AssertTrue('The navigator should retain its before-action binding.',
-      mainForm.PersonEditFrame.DBNavigator1.BeforeAction =
-        @mainForm.PersonEditFrame.DBNavigator1BeforeAction);
+      mainForm.BearbeitenFrame.dbnPersonen.BeforeAction =
+        @mainForm.BearbeitenFrame.dbnPersonenBeforeAction);
     AssertTrue('The navigator save request should use the shared save workflow.',
-      mainForm.PersonEditFrame.OnSaveRequested = @mainForm.speich1);
+      mainForm.BearbeitenFrame.OnSaveRequested = @mainForm.speich1);
     AssertTrue('Tab enter should dispatch through the frame.',
-      mainForm.TabSheet2.OnEnter = @mainForm.PersonEditFrame.TabSheet2Enter);
+      mainForm.TabSheet2.OnEnter = @mainForm.BearbeitenFrame.TabSheet2Enter);
     AssertTrue('Tab exit should dispatch through the frame.',
-      mainForm.TabSheet2.OnExit = @mainForm.PersonEditFrame.TabSheet2Exit);
+      mainForm.TabSheet2.OnExit = @mainForm.BearbeitenFrame.TabSheet2Exit);
     AssertTrue('Tab show should dispatch through the frame.',
-      mainForm.TabSheet2.OnShow = @mainForm.PersonEditFrame.TabSheet2Show);
+      mainForm.TabSheet2.OnShow = @mainForm.BearbeitenFrame.TabSheet2Show);
   finally
     mainForm.Free;
   end;
@@ -802,10 +1090,10 @@ end;
 
 procedure TTestAHW52PersonEditFrame.TestFrameForwardsOnlyHostOwnedActions;
 var
-  editFrame: TAHW52PersonEditFrame;
+  editFrame: TBearbeitenFrame;
 begin
   Application.Initialize;
-  editFrame := TAHW52PersonEditFrame.Create(nil);
+  editFrame := TBearbeitenFrame.Create(nil);
   try
     FHostActionCount := 0;
     FLastAction := -1;
@@ -822,7 +1110,7 @@ begin
     GlobalVar_0061E0A0 := 'first synthetic value';
     GlobalVar_0061E0A4 := 'second synthetic value';
     GlobalVar_02535B58 := 'third synthetic value';
-    editFrame.DBEdit69.OnChange(editFrame.DBEdit69);
+    editFrame.dbeNummer.OnChange(editFrame.dbeNummer);
     AssertEquals('The reset must not dispatch another host action.',
       Ord(peaTabSheet2Enter), FLastAction);
     AssertEquals(1, FHostActionCount);
@@ -832,19 +1120,19 @@ begin
     AssertEquals('', GlobalVar_0061E0A4);
     AssertEquals('', GlobalVar_02535B58);
 
-    editFrame.DBEdit12Exit(editFrame.DBEdit12);
-    editFrame.DBEdit13Exit(editFrame.DBEdit13);
-    editFrame.DBEdit20Exit(editFrame.DBEdit20);
-    editFrame.DBEdit21Exit(editFrame.DBEdit21);
+    editFrame.DatumVerlassen(editFrame.dbeTauftag);
+    editFrame.DatumVerlassen(editFrame.dbeTaufmonat);
+    editFrame.DatumVerlassen(editFrame.dbeBegtag);
+    editFrame.DatumVerlassen(editFrame.dbeBegmonat);
     AssertEquals('Listing-only field exits should not dispatch to the host.',
       Ord(peaTabSheet2Enter), FLastAction);
     AssertEquals(1, FHostActionCount);
     AssertTrue('Inert exits should not replace the active host sender.',
       FLastSender = editFrame);
 
-    editFrame.DBNavigator1.BeforeAction(editFrame.DBNavigator1, nbPost);
+    editFrame.dbnPersonen.BeforeAction(editFrame.dbnPersonen, nbPost);
     AssertTrue('Navigator save request should preserve the navigator sender.',
-      FLastSender = editFrame.DBNavigator1);
+      FLastSender = editFrame.dbnPersonen);
     AssertEquals('Navigator save should not dispatch through the tab host.',
       Ord(peaTabSheet2Enter), FLastAction);
     AssertEquals('Navigator save should not invoke the tab host action.',
@@ -860,10 +1148,10 @@ end;
 procedure TTestAHW52PersonEditFrame.
   TestDBEdit69ChangeResetsSharedStateWithoutHostDispatch;
 var
-  editFrame: TAHW52PersonEditFrame;
+  editFrame: TBearbeitenFrame;
 begin
   Application.Initialize;
-  editFrame := TAHW52PersonEditFrame.Create(nil);
+  editFrame := TBearbeitenFrame.Create(nil);
   try
     FLastAction := -1;
     FLastSender := nil;
@@ -872,9 +1160,9 @@ begin
     GlobalVar_0061E0A4 := 'search state two';
     GlobalVar_02535B58 := 'shared image state';
 
-    editFrame.DBEdit69Change(editFrame.DBEdit69);
+    editFrame.NummerAenderung(editFrame.dbeNummer);
 
-    AssertEquals('DBEdit69Change should not call the host dispatcher.',
+    AssertEquals('NummerAenderung should not call the host dispatcher.',
       -1, FLastAction);
     AssertEquals('', GlobalVar_0061E0A0);
     AssertEquals('', GlobalVar_0061E0A4);
@@ -887,77 +1175,51 @@ begin
   end;
 end;
 
-procedure TTestAHW52PersonEditFrame.TestUnit32CleanupUsesSharedStateCells;
-var
-  familySheet: TForm32;
-begin
-  familySheet := TForm32.CreateNew(nil);
-  try
-    GlobalVar_0061E0A0 := 'shared first cell';
-    GlobalVar_0061E0A4 := 'shared second cell';
-    GlobalVar_02535B58 := 'independent third cell';
-    GlobalVar_0061E0A8 := -1;
-
-    familySheet._PROC_00559D3C(familySheet);
-
-    AssertEquals('', GlobalVar_0061E0A0);
-    AssertEquals('', GlobalVar_0061E0A4);
-    AssertEquals('The Unit32 cleanup does not clear the third cell.',
-      'independent third cell', GlobalVar_02535B58);
-  finally
-    GlobalVar_0061E0A8 := 0;
-    GlobalVar_0061E0A0 := '';
-    GlobalVar_0061E0A4 := '';
-    GlobalVar_02535B58 := '';
-    familySheet.Free;
-  end;
-end;
-
 procedure TTestAHW52PersonEditFrame.
   TestGridEscapeAndExitBehaviorStaysInsideFrame;
 var
   mainForm: TForm1;
-  editFrame: TAHW52PersonEditFrame;
+  editFrame: TBearbeitenFrame;
   key: Word;
 begin
   Application.Initialize;
   mainForm := TForm1.Create(nil);
   try
-    editFrame := mainForm.PersonEditFrame;
+    editFrame := mainForm.BearbeitenFrame;
 
-    editFrame.DBGrid3.Visible := True;
-    editFrame.Label81.Visible := True;
-    editFrame.DBGrid3Exit(editFrame.DBGrid3);
-    AssertFalse(editFrame.DBGrid3.Visible);
-    AssertFalse(editFrame.Label81.Visible);
-    AssertTrue('Leaving the grid should focus DBComboBox3 on the form.',
-      mainForm.ActiveControl = editFrame.DBComboBox3);
+    editFrame.dbgPersonen.Visible := True;
+    editFrame.lblWert81.Visible := True;
+    editFrame.dbgPersonenExit(editFrame.dbgPersonen);
+    AssertFalse(editFrame.dbgPersonen.Visible);
+    AssertFalse(editFrame.lblWert81.Visible);
+    AssertTrue('Leaving the grid should focus dbcKistat on the form.',
+      mainForm.ActiveControl = editFrame.dbcKistat);
 
-    editFrame.DBGrid3.Visible := True;
-    editFrame.Label81.Visible := True;
-    editFrame.DBComboBox3.Text := 'synthetic value';
+    editFrame.dbgPersonen.Visible := True;
+    editFrame.lblWert81.Visible := True;
+    editFrame.dbcKistat.Text := 'synthetic value';
     key := VK_ESCAPE;
-    editFrame.DBGrid3KeyDown(editFrame.DBGrid3, key, []);
-    AssertEquals('', editFrame.DBComboBox3.Text);
-    AssertFalse(editFrame.DBGrid3.Visible);
-    AssertFalse(editFrame.Label81.Visible);
-    AssertTrue('Escape should focus DBComboBox3 on the form.',
-      mainForm.ActiveControl = editFrame.DBComboBox3);
+    editFrame.dbgPersonenKeyDown(editFrame.dbgPersonen, key, []);
+    AssertEquals('', editFrame.dbcKistat.Text);
+    AssertFalse(editFrame.dbgPersonen.Visible);
+    AssertFalse(editFrame.lblWert81.Visible);
+    AssertTrue('Escape should focus dbcKistat on the form.',
+      mainForm.ActiveControl = editFrame.dbcKistat);
     AssertEquals('The frame should not consume the Escape key.',
       VK_ESCAPE, key);
 
-    editFrame.StringGrid5.Visible := True;
+    editFrame.grdListe.Visible := True;
     key := VK_ESCAPE;
-    editFrame.StringGrid5KeyDown(editFrame.StringGrid5, key, []);
-    AssertFalse(editFrame.StringGrid5.Visible);
+    editFrame.ListenTastendruck(editFrame.grdListe, key, []);
+    AssertFalse(editFrame.grdListe.Visible);
     AssertEquals('The string grid handler should not consume Escape.',
       VK_ESCAPE, key);
 
-    editFrame.StringGrid5.Visible := True;
+    editFrame.grdListe.Visible := True;
     key := Ord('A');
-    editFrame.StringGrid5KeyDown(editFrame.StringGrid5, key, []);
+    editFrame.ListenTastendruck(editFrame.grdListe, key, []);
     AssertTrue('Ordinary keys should leave the string grid visible.',
-      editFrame.StringGrid5.Visible);
+      editFrame.grdListe.Visible);
     AssertEquals(Ord('A'), key);
   finally
     mainForm.Free;
@@ -974,11 +1236,11 @@ begin
   try
     mainForm.TabSheet2.OnShow(mainForm.TabSheet2);
     AssertTrue('Showing the edit tab should focus its primary field locally.',
-      mainForm.ActiveControl = mainForm.PersonEditFrame.DBEdit2);
+      mainForm.ActiveControl = mainForm.BearbeitenFrame.dbeVornamen);
     mainForm.ActiveControl := nil;
     mainForm.FormActivate(mainForm);
     AssertTrue('Form activation should focus the primary field locally.',
-      mainForm.ActiveControl = mainForm.PersonEditFrame.DBEdit2);
+      mainForm.ActiveControl = mainForm.BearbeitenFrame.dbeVornamen);
   finally
     mainForm.Free;
   end;
@@ -987,16 +1249,15 @@ end;
 procedure TTestAHW52PersonEditFrame.TestConfiguredReadOnlyHostSuppressesLegacyActions;
 var
   MainForm: TForm1;
-  EditFrame: TAHW52PersonEditFrame;
+  EditFrame: TBearbeitenFrame;
   Context: TMemo;
   PreviousControl: TWinControl;
-  I: Integer;
   Key: Word;
 begin
   Application.Initialize;
   MainForm := TForm1.Create(nil);
   try
-    EditFrame := MainForm.PersonEditFrame;
+    EditFrame := MainForm.BearbeitenFrame;
     FHostActionCount := 0;
     FLastSender := nil;
     EditFrame.OnHostAction := @RecordHostAction;
@@ -1005,52 +1266,66 @@ begin
     MainForm.Show;
     MainForm.PageControl1.ActivePage := MainForm.TabSheet2;
     Application.ProcessMessages;
-    MainForm.ActiveControl := EditFrame.DBCheckBox1;
-    AssertTrue(MainForm.ActiveControl = EditFrame.DBCheckBox1);
+    MainForm.ActiveControl := EditFrame.dbcLebt;
+    AssertTrue(MainForm.ActiveControl = EditFrame.dbcLebt);
     FHostActionCount := 0;
     FLastSender := nil;
     EditFrame.BindReadOnlyChildren(nil, nil);
     Context := EditFrame.FindComponent('ReadOnlyPersonContext') as TMemo;
     AssertNotNull(Context);
     AssertTrue(Context.ReadOnly);
-    AssertTrue(Context.Visible);
-    AssertTrue(EditFrame.StringGrid2.Visible);
-    AssertTrue(EditFrame.StringGrid2.Enabled);
-    for I := 0 to EditFrame.ControlCount - 1 do
-      if (EditFrame.Controls[I] <> Context) and
-         (EditFrame.Controls[I] <> EditFrame.StringGrid2) and
-         (EditFrame.Controls[I] <> EditFrame.Label7) then
-      begin
-        AssertFalse('Legacy control remains visible: ' + EditFrame.Controls[I].Name,
-          EditFrame.Controls[I].Visible);
-        AssertFalse('Legacy control remains enabled: ' + EditFrame.Controls[I].Name,
-          EditFrame.Controls[I].Enabled);
-      end;
+    AssertFalse('The compatibility memo is hidden behind the visual layout.',
+      Context.Visible);
+    AssertFalse('The compatibility child grid is hidden behind the visual grid.',
+      EditFrame.grdKinder.Visible);
+    AssertTrue('The visual name field is shown read-only.',
+      (EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit).Visible);
+    AssertTrue((EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit).ReadOnly);
+    AssertTrue(EditFrame.dbeVornamen.Visible and EditFrame.dbeVornamen.ReadOnly);
+    AssertEquals('Vornamen eingeben', EditFrame.dbeVornamen.TextHint);
+    AssertEquals('Geburtsort eingeben', EditFrame.cmbWert6.TextHint);
+    AssertTrue('Place combos stream as reference text-hint combos.',
+      EditFrame.cmbWert6 is TTextHintDBComboBox);
+    AssertEquals('Name eingeben',
+      (EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit).TextHint);
+    AssertTrue(EditFrame.grdVerbindungen.Visible);
+    AssertTrue((EditFrame.FindComponent('ReadOnlyChildGrid') as TStringGrid).Visible);
+    AssertTrue((EditFrame.FindComponent('ReadOnlyChildGrid') as TStringGrid).ShowHint);
+    AssertTrue(Pos('A = adoptiert',
+      (EditFrame.FindComponent('ReadOnlyChildGrid') as TStringGrid).Hint) = 1);
+    AssertFalse(EditFrame.dbgPersonen.Visible);
+    AssertTrue('The person image area stays visible like the reference.',
+      EditFrame.imgPersonenbild.Visible);
+    AssertFalse('The image switch stays hidden without an image.',
+      EditFrame.updWert1.Visible);
+    AssertFalse(EditFrame.dbeNummer.Visible);
+    AssertFalse(EditFrame.memKommentar.Visible);
     EditFrame.TabSheet2Enter(EditFrame);
-    EditFrame.DBNavigator1BeforeAction(EditFrame.DBNavigator1, nbPost);
+    EditFrame.dbnPersonenBeforeAction(EditFrame.dbnPersonen, nbPost);
     AssertEquals(0, FHostActionCount);
     AssertTrue(FLastSender = nil);
-    EditFrame.DBCheckBox1Exit(EditFrame.DBCheckBox1);
+    EditFrame.LebensstatusVerlassen(EditFrame.dbcLebt);
     GlobalVar_0061E0A0 := 'read-only sentinel';
-    EditFrame.DBEdit69Change(EditFrame.DBEdit69);
+    EditFrame.NummerAenderung(EditFrame.dbeNummer);
     AssertEquals('read-only sentinel', GlobalVar_0061E0A0);
     EditFrame.ShowSearchGrid;
     EditFrame.ShowProgress;
-    AssertFalse(EditFrame.StringGrid5.Visible);
-    AssertFalse(EditFrame.Label18.Visible);
-    AssertFalse(EditFrame.Label19.Visible);
+    AssertFalse(EditFrame.grdListe.Visible);
+    AssertFalse(EditFrame.lblWert18.Visible);
+    AssertFalse(EditFrame.lblWert19.Visible);
     Key := VK_ESCAPE;
-    EditFrame.DBGrid3KeyDown(EditFrame.DBGrid3, Key, []);
-    EditFrame.DBGrid3Exit(EditFrame.DBGrid3);
+    EditFrame.dbgPersonenKeyDown(EditFrame.dbgPersonen, Key, []);
+    EditFrame.dbgPersonenExit(EditFrame.dbgPersonen);
     AssertEquals(VK_ESCAPE, Key);
     Application.ProcessMessages;
-    AssertTrue('The read-only child grid should be focusable.',
-      EditFrame.StringGrid2.CanFocus);
+    AssertTrue('The read-only name field should be focusable.',
+      (EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit).CanFocus);
     EditFrame.FocusPrimaryField;
-    AssertTrue(MainForm.ActiveControl = EditFrame.StringGrid2);
+    AssertTrue(MainForm.ActiveControl =
+      (EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit));
     MainForm.PageControl1.ActivePage := MainForm.TabSheet1;
     Application.ProcessMessages;
-    MainForm.ActiveControl := MainForm.PersonSelectionFrame.DBGrid1;
+    MainForm.ActiveControl := MainForm.AuswahlFrame.dbgPersonen;
     PreviousControl := MainForm.ActiveControl;
     MainForm.FormActivate(MainForm);
     AssertTrue('Activating another tab must not steal focus.',
@@ -1064,11 +1339,11 @@ end;
 
 procedure TTestAHW52PersonEditFrame.TestUnparentedFocusRaisesExplicitError;
 var
-  editFrame: TAHW52PersonEditFrame;
+  editFrame: TBearbeitenFrame;
   raisedExpectedError: Boolean;
 begin
   Application.Initialize;
-  editFrame := TAHW52PersonEditFrame.Create(nil);
+  editFrame := TBearbeitenFrame.Create(nil);
   try
     raisedExpectedError := False;
     try
@@ -1081,6 +1356,27 @@ begin
       raisedExpectedError);
   finally
     editFrame.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonEditFrame.TestViewModelRefreshesDerivedLists;
+var
+  FakeObject: TFakeGenealogyDataModule;
+  Fake: IGenealogyDataModule;
+  ViewModel: TAHW52HauptfensterViewModel;
+begin
+  FakeObject := TFakeGenealogyDataModule.Create(nil);
+  Fake := FakeObject;
+  ViewModel := TAHW52HauptfensterViewModel.Create;
+  try
+    ViewModel.SetDataModule(Fake);
+    ViewModel.AktualisiereListen;
+    AssertEquals(1, FakeObject.DerivedListsRefreshCount);
+    ViewModel.AktualisiereListen;
+    AssertEquals(2, FakeObject.DerivedListsRefreshCount);
+  finally
+    ViewModel.Free;
+    Fake := nil;
   end;
 end;
 

@@ -5,8 +5,7 @@ unit tst_AHW52_FokoDbfReportDataSetTests;
 interface
 
 uses
-  fpcunit, testregistry, Classes, SysUtils, DB, BufDataset,
-  FokoDbfReportDataSet;
+  fpcunit, testregistry, Classes, SysUtils, DB, AHNDatenmodul;
 
 type
   TTestAHW52FokoDbfReportDataSet = class(TTestCase)
@@ -89,6 +88,7 @@ begin
   for FieldIndex := Low(FieldSizes) to AFieldCount - 1 do
     Inc(RecordLength, FieldSizes[FieldIndex]);
 
+  Header[0] := 0;
   FillChar(Header, SizeOf(Header), 0);
   Header[0] := $03;
   Header[1] := 126;
@@ -107,6 +107,7 @@ begin
 
     for FieldIndex := Low(FieldNames) to AFieldCount - 1 do
     begin
+      Descriptor[0] := 0;
       FillChar(Descriptor, SizeOf(Descriptor), 0);
       for CharacterIndex := 1 to Length(FieldNames[FieldIndex]) do
         Descriptor[CharacterIndex - 1] :=
@@ -180,7 +181,7 @@ end;
 
 procedure TTestAHW52FokoDbfReportDataSet.TestConvertsCp437AndLeavesSourceUnchanged;
 var
-  DataSet: TBufDataset;
+  DataSet: TDataSet;
   FileName: string;
   Stream: TFileStream;
   BeforeRead, AfterRead: RawByteString;
@@ -194,17 +195,20 @@ begin
     WriteSyntheticDbf(FileName, $0F, 2);
     Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
     try
+      BeforeRead := '';
       SetLength(BeforeRead, Stream.Size);
       Stream.ReadBuffer(BeforeRead[1], Length(BeforeRead));
     finally
       Stream.Free;
     end;
 
-    DataSet := CreateFokoDbfReportDataSet(FileName);
+    DataSet := TDataModule2.OpenFokoReportData(FileName);
     AssertTrue('The report snapshot should be active.', DataSet.Active);
     AssertEquals('Table20', DataSet.Name);
     AssertFalse('The report snapshot must not be editable.', DataSet.CanModify);
     AssertEquals(2, DataSet.RecordCount);
+    AssertEquals('The DataModule must expose report text as UTF-8.',
+      CP_UTF8, TStringField(DataSet.FieldByName('NAME')).CodePage);
     AssertEquals('Müller Änne', DataSet.FieldByName('NAME').AsString);
     AssertEquals('Köln', DataSet.FieldByName('ORT').AsString);
     AssertEquals('vo.r', DataSet.FieldByName('VON').AsString);
@@ -221,6 +225,7 @@ begin
 
     Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
     try
+      AfterRead := '';
       SetLength(AfterRead, Stream.Size);
       Stream.ReadBuffer(AfterRead[1], Length(AfterRead));
     finally
@@ -260,7 +265,7 @@ end;
 
 procedure TTestAHW52FokoDbfReportDataSet.TestRejectsUnsupportedCodePage;
 var
-  DataSet: TBufDataset;
+  DataSet: TDataSet;
   FileName: string;
 begin
   FileName := NewSyntheticDbfName;
@@ -268,7 +273,7 @@ begin
   try
     WriteSyntheticDbf(FileName, 0, 0);
     try
-      DataSet := CreateFokoDbfReportDataSet(FileName);
+      DataSet := TDataModule2.OpenFokoReportData(FileName);
       Fail('A DBF without the expected CP437 language ID must be rejected.');
     except
       on E: EFokoDbfDataSetError do
@@ -283,7 +288,7 @@ end;
 
 procedure TTestAHW52FokoDbfReportDataSet.TestRejectsUnsupportedSchema;
 var
-  DataSet: TBufDataset;
+  DataSet: TDataSet;
   FileName: string;
   Rejected: Boolean;
 begin
@@ -293,7 +298,7 @@ begin
   try
     WriteSyntheticDbf(FileName, $0F, 0, 13);
     try
-      DataSet := CreateFokoDbfReportDataSet(FileName);
+      DataSet := TDataModule2.OpenFokoReportData(FileName);
     except
       on E: EFokoDbfDataSetError do
         Rejected := Pos('expected 14', E.Message) > 0;
@@ -308,14 +313,14 @@ end;
 
 procedure TTestAHW52FokoDbfReportDataSet.TestAcceptsEmptyTableAsReadOnly;
 var
-  DataSet: TBufDataset;
+  DataSet: TDataSet;
   FileName: string;
 begin
   FileName := NewSyntheticDbfName;
   DataSet := nil;
   try
     WriteSyntheticDbf(FileName, $0F, 0);
-    DataSet := CreateFokoDbfReportDataSet(FileName);
+    DataSet := TDataModule2.OpenFokoReportData(FileName);
     AssertTrue(DataSet.Active);
     AssertEquals(0, DataSet.RecordCount);
     AssertFalse(DataSet.CanModify);
@@ -335,7 +340,7 @@ begin
     'AhnWin52-missing-foko.dbf';
   Raised := False;
   try
-    CreateFokoDbfReportDataSet(FileName);
+    TDataModule2.OpenFokoReportData(FileName);
   except
     on E: EFokoDbfDataSetError do
       Raised := Pos('FOKO DBF file not found', E.Message) > 0;

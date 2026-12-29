@@ -4,7 +4,7 @@ object Form19: TForm19
   BorderIcons = []
   BorderStyle = bsSingle
   Caption = 'Parameter f'#252'r Nachfahrenlisten'
-  ClientHeight = 364
+  ClientHeight = 410
   ClientWidth = 427
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
@@ -110,7 +110,7 @@ object Form19: TForm19
   end
   object bbtFertig: TBitBtn
     Left = 80
-    Top = 326
+    Top = 372
     Width = 84
     Height = 26
     Caption = 'Fertig'
@@ -126,7 +126,7 @@ object Form19: TForm19
   end
   object bbtAbbruch: TBitBtn
     Left = 256
-    Top = 326
+    Top = 372
     Width = 94
     Height = 26
     Caption = 'Abbruch'
@@ -144,7 +144,7 @@ object Form19: TForm19
     Left = 0
     Top = 0
     Width = 235
-    Height = 274
+    Height = 320
     TabOrder = 2
     object chkQuellen: TCheckBox
       Left = 18
@@ -358,6 +358,22 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 13
     end
+    object chkUID: TCheckBox
+      Left = 18
+      Top = 274
+      Width = 160
+      Height = 17
+      Caption = 'UID'
+      TabOrder = 14
+    end
+    object chkLetzteAenderung: TCheckBox
+      Left = 18
+      Top = 296
+      Width = 180
+      Height = 17
+      Caption = 'Letzte '#196'nderung'
+      TabOrder = 15
+    end
   end
   object panListenoptionen: TPanel
     Left = 236
@@ -413,7 +429,7 @@ object Form19: TForm19
   end
   object panMarkierung: TPanel
     Left = 0
-    Top = 274
+    Top = 320
     Width = 426
     Height = 41
     TabOrder = 5

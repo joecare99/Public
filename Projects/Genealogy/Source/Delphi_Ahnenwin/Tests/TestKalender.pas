@@ -68,7 +68,7 @@ var
 begin
   lines := TStringList.Create;
   try
-    src := ExtractFilePath(ParamStr(0)) + '..\Units\AHNGregorianischerKalender.pas';
+    src := ExtractFilePath(ParamStr(0)) + '..\Views\AHNGregorianischerKalender.pas';
     Check(FileExists(src), 'Quelldatei vorhanden: ' + src);
     if not FileExists(src) then
       Exit;
@@ -131,7 +131,7 @@ var
 begin
   lines := TStringList.Create;
   try
-    src := ExtractFilePath(ParamStr(0)) + '..\Units\AHNRevolutionskalender.pas';
+    src := ExtractFilePath(ParamStr(0)) + '..\Views\AHNRevolutionskalender.pas';
     Check(FileExists(src), 'Quelldatei vorhanden: ' + src);
     if not FileExists(src) then
       Exit;

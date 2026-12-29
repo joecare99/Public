@@ -2180,13 +2180,13 @@ end;
 procedure TForm1.Vaterentfernen1Click(Sender : TObject);
 begin
   ExecuteParentUnlink(TMainFormParentUnlinkActions.Create(Self), prFather,
-    PersonEditFrame.FatherSearchText);
+    BearbeitenFrame.FatherSearchText);
 end;
 
 procedure TForm1.Mutterentfernen1Click(Sender : TObject);
 begin
   ExecuteParentUnlink(TMainFormParentUnlinkActions.Create(Self), prMother,
-    PersonEditFrame.MotherSearchText);
+    BearbeitenFrame.MotherSearchText);
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.

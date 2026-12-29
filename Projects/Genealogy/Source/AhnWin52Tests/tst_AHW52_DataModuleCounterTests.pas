@@ -16,13 +16,13 @@ type
 implementation
 
 uses
-  Forms, GenealogyDataModule;
+  Forms, AHNDatenmodul;
 
 procedure TTestAHW52DataModuleCounters.TestDirectCounterDecrement;
 var
-  dataModule: TGenealogyDataModule;
+  dataModule: TDataModule2;
 begin
-  dataModule := TGenealogyDataModule.CreateNew(nil);
+  dataModule := TDataModule2.CreateNew(nil);
   try
     GlobalVar_0061DF0C := 9;
     dataModule._PROC_00533514(dataModule);

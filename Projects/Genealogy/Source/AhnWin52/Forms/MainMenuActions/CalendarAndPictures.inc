@@ -15,25 +15,25 @@ begin
   speich1(Sender);
 end;
 
-function TForm1.CreateGregorianCalendarForm: TGregorianCalendarForm;
+function TForm1.CreateGregorianCalendarForm: TForm6;
 begin
-  Result := TGregorianCalendarForm.Create(Self);
+  Result := TForm6.Create(Self);
 end;
 
 procedure TForm1.ConfigureGregorianCalendarForm(
-  CalendarForm: TGregorianCalendarForm);
+  CalendarForm: TForm6);
 begin
   CalendarForm.ViewModel := TGregorianCalendarViewModel.Create;
 end;
 
 procedure TForm1.ShowGregorianCalendarForm(
-  CalendarForm: TGregorianCalendarForm);
+  CalendarForm: TForm6);
 begin
   CalendarForm.ShowModal;
 end;
 
 procedure TForm1.DisposeGregorianCalendarForm(
-  CalendarForm: TGregorianCalendarForm);
+  CalendarForm: TForm6);
 begin
   CalendarForm.Free;
 end;
@@ -54,39 +54,39 @@ begin
 end;
 
 function TForm1.CreateFrenchRepublicanCalendarForm:
-  TFrenchRepublicanCalendarForm;
+  TForm7;
 begin
-  Result := TFrenchRepublicanCalendarForm.Create(Self);
+  Result := TForm7.Create(Self);
 end;
 
 procedure TForm1.AssignFrenchCalendarFormReference(
-  CalendarForm: TFrenchRepublicanCalendarForm);
+  CalendarForm: TForm7);
 begin
-  FrenchRepublicanCalendarForm.Form7 := CalendarForm;
+  AHNRevolutionskalender.Form7 := CalendarForm;
 end;
 
 procedure TForm1.ShowFrenchRepublicanCalendarForm(
-  CalendarForm: TFrenchRepublicanCalendarForm);
+  CalendarForm: TForm7);
 begin
   CalendarForm.ShowModal;
 end;
 
 procedure TForm1.ReleaseFrenchRepublicanCalendarForm(
-  CalendarForm: TFrenchRepublicanCalendarForm);
+  CalendarForm: TForm7);
 begin
   CalendarForm.Release;
 end;
 
 procedure TForm1.ClearFrenchCalendarFormReference;
 begin
-  FrenchRepublicanCalendarForm.Form7 := nil;
+  AHNRevolutionskalender.Form7 := nil;
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.
 UI/forms: TForm1.PageControl1 (TPageControl); TForm1.TabSheet2 (TTabSheet)
 Global state: GlobalVar_025358F0
 Unresolved field offsets: OFFS_00E8
-Project calls: class TForm7 (reconstructed as TFrenchRepublicanCalendarForm); TForm1.speich1()
+Project calls: class TForm7 (reconstructed as TForm7); TForm1.speich1()
 Framework/API calls: ComCtrls.TPageControl.SetActivePage(TPageControl;TTabSheet);;
     Forms.TCustomForm.Create(TCustomForm;boolean;TComponent);;
     Forms.TCustomForm.Release(TCustomForm)
@@ -122,7 +122,7 @@ begin
 005EEBFA   8BCB                   mov     ecx, ebx
 005EEBFC   B201                   mov     dl, $01
 
-* Reference to class TForm7 (reconstructed as TFrenchRepublicanCalendarForm)
+* Reference to class TForm7 (reconstructed as TForm7)
 |
 005EEBFE   A150E65C00             mov     eax, dword ptr [$005CE650]
 
@@ -271,7 +271,16 @@ Strings/files/dialog text: '.</tabcnt>'; '.</tabcnt></tblcnt>'; '<!--Converted f
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 procedure TForm1.ChristlicheNamenstage1Click(Sender : TObject);
+var
+  NameDaysForm: TAHW52NameDaysForm;
 begin
+  NameDaysForm := TAHW52NameDaysForm.Create(Self);
+  try
+    NameDaysForm.SetSource(CreateAHW52NameDaySource);
+    NameDaysForm.ShowModal;
+  finally
+    NameDaysForm.Free;
+  end;
 (*
 005F959C   55                     push    ebp
 005F959D   8BEC                   mov     ebp, esp

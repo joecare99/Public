@@ -2,7 +2,6 @@ unit PersonSearchForm;
 
 {$IFDEF FPC}
   {$MODE DELPHI}
-  {$NESTEDCOMMENTS OFF}
 {$ENDIF}
 
 interface
@@ -263,9 +262,10 @@ var
 implementation
 
 {$R *.dfm}
+{$WARN 5024 OFF}
 
 uses
-  AncestorChartOptionsForm;
+  AHNGrafikoptionen;
 
 { ASM listing resource map; extracted from commented binary evidence only.
 UI/forms: Label3 (TLabel); TForm3.Edit1 (TEdit); TForm3.Edit2 (TEdit)
@@ -696,19 +696,21 @@ end;
 
 procedure TPersonSearchForm.BitBtn2Click(Sender : TObject);
 begin
-  if AncestorChartOptionsForm.GlobalVar_0253592C <> 'Verw' then
+  if AHNGrafikoptionen.gModus <> 'Verw' then
     PersonSearchDialog.ModalResult := mrCancel;
 end;
 
 procedure TPersonSearchForm.Edit1KeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
+  if Shift = [] then ;
   SetCancelResultOnEscape(Self, Key);
 end;
 
 procedure TPersonSearchForm.Edit2KeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
+  if Shift = [] then ;
   SetCancelResultOnEscape(Self, Key);
 end;
 
@@ -920,6 +922,7 @@ end;
 procedure TPersonSearchForm.FormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
+  if Shift = [] then ;
   if IsEscapeKey(Key) then
     Close;
 end;

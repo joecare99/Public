@@ -8,7 +8,7 @@ REM  caller select an isolated copy instead of the default test data.
 REM ============================================================================
 setlocal
 
-set "ROOT=%~dp0.."
+for %%I in ("%~dp0..") do set "ROOT=%%~fI\"
 set "DATA=%~1"
 if not defined DATA set "DATA=%AHNENWIN_DATEN%"
 if not defined DATA set "DATA=C:\ProgramData\AHNENWIN Test"
@@ -18,11 +18,15 @@ set "OUT=%~dp0build"
 if not exist "%OUT%" mkdir "%OUT%"
 del /q "%OUT%\*.dcu" 2>nul
 
+call "%ROOT%ressourcen.cmd"
+if errorlevel 1 exit /b 1
+
 REM The resource of the form is included relative to the current directory
 REM ("..\Forms\Hauptfenster.DFM"), so the compiler runs in the directory of the
 REM tools.
 pushd "%~dp0"
-"%DCC%" -B -Q -TWD -N0"%OUT%" -E"%OUT%" -U"%ROOT%\Units;%ROOT%\ViewModels;%ROOT%\Forms;%ROOT%\Compat\QuickReport;%ROOT%\Compat\WPPDF;%OUT%;%LIB%" "%~dp0FormTest.dpr"
+call "%ROOT%quellpfade.cmd"
+"%DCC%" -B -Q -TWD -N0"%OUT%" -E"%OUT%" -U"%AHN_QUELLEN%;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%OUT%;%LIB%" "%~dp0FormTest.dpr"
 set "RC=%errorlevel%"
 popd
 if not "%RC%"=="0" (
