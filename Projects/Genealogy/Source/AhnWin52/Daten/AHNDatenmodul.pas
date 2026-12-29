@@ -7,7 +7,7 @@ uses
   Controls, Forms, Dialogs, DB, BufDataset, sqldb, IBConnection, cmp_SQLTable,
   DBParadoxConnection, FokoDbfReportDataSet, AHW52ChangeEvents,
   AHW52DerivedListContracts, AHW52GraphicSnapshot, AHW52PictureGalleryContracts,
-  AHNPersonenDaten, AHNFamilienVerknuepfungVertrag;
+  AHNPersonenDaten, AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag;
 
 type
   EFokoDbfDataSetError = FokoDbfReportDataSet.EFokoDbfDataSetError;
@@ -902,6 +902,10 @@ type
       AGeneration: QWord; ANumber: LongInt);
     procedure LoescheConfiguredPerson(ASource: TDataSource;
       AGeneration: QWord; APersonNumber: LongInt);
+    function PruefeConfiguredPlausibilitaet(
+      AFortschritt: TPlausibilitaetsFortschritt;
+      AZeile: TPlausibilitaetszeileEmpfaenger;
+      const ARegeln: TPlausibilitaetsRegeln): Integer;
     procedure ReloadConfiguredPersonSelection(ASource: TDataSource);
     property PersonenEntwurfVaterNachnameUebernehmen: Boolean
       read FPersonenEntwurfVaterNachnameUebernehmen
@@ -970,6 +974,7 @@ implementation
 uses LazUTF8, Generics.Collections, AHW52SurnameRenameSQL, AHW52NameDays,
   AHW52PictureGalleryRepository, AHW52MarriageWriter, AHW52SourceRegistryWriter,
   AHW52PersonDraft, AHW52PersonDraftWriter, AHW52FamilyRelationWriter,
+  AHNDatenmodulUIStrings,
   DBParadoxComparator,
   DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
   DBParadoxDBWinUS0Experimental
@@ -1096,6 +1101,21 @@ type
     specialize TDictionary<LongInt, TConfiguredRelativeNode>;
   TConfiguredRelativeNumbers = array of LongInt;
 
+  TPlausibilitaetsPersonRow = record
+    Nummer, Vater, Mutter: Integer;
+    Name, Vornamen, Gebtag, Gebmonat, Gebjahr, Gebort,
+      Tauftag, Taufmonat, Taufjahr, Taufort,
+      Sttag, Stmonat, Stjahr, Stort,
+      Begtag, Begmonat, Begjahr, Begort,
+      Geschlecht, Rufname, Lebt: string;
+  end;
+  TPlausibilitaetsPersonRows = array of TPlausibilitaetsPersonRow;
+  TPlausibilitaetsEheRow = record
+    Nummer, Epnum: Integer;
+    Hort, Saort, Schort, Hjahr, Sajahr, Schjahr: string;
+  end;
+  TPlausibilitaetsEheRows = array of TPlausibilitaetsEheRow;
+
 {$IFDEF FPC}
 {$R *.lfm}
 {$ELSE}
@@ -1151,6 +1171,10 @@ type
       AArt: TFamilienVerknuepfung);
     procedure EntferneBiologischeEltern(ANummer: LongInt);
     procedure LoeschePerson(ANummer: LongInt);
+    function PruefeKonfiguriertePlausibilitaet(
+      AFortschritt: TPlausibilitaetsFortschritt;
+      AZeile: TPlausibilitaetszeileEmpfaenger;
+      const ARegeln: TPlausibilitaetsRegeln): Integer;
     procedure RenameVorname(const OldValue, NewValue: string);
     procedure MergeVorname(const OldValue, NewValue: string);
     procedure RenameNachname(const OldValue, NewValue: string);
@@ -1731,6 +1755,26 @@ begin
   Generation := DataModule.DataAccessGeneration;
   DataModule.LoescheConfiguredPerson(Selection, Generation, ANummer);
   DataModule.ReloadConfiguredPersonSelection(Selection);
+end;
+
+function TGenealogyDataModuleAdapter.PruefeKonfiguriertePlausibilitaet(
+  AFortschritt: TPlausibilitaetsFortschritt;
+  AZeile: TPlausibilitaetszeileEmpfaenger;
+  const ARegeln: TPlausibilitaetsRegeln): Integer;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Die Personenauswahl ist nicht verfügbar.');
+  if not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  Result := DataModule.PruefeConfiguredPlausibilitaet(AFortschritt, AZeile,
+    ARegeln);
 end;
 
 function TGenealogyDataModuleAdapter.ReadPersonPictures(
@@ -3955,6 +3999,339 @@ begin
     Connection.Free;
     Comparators.Free;
   end;
+end;
+
+function PlausFieldText(ADataSet: TDataSet; const AFieldName: string): string;
+var
+  Field: TField;
+begin
+  Result := '';
+  if ADataSet = nil then Exit;
+  Field := ADataSet.FindField(AFieldName);
+  if (Field = nil) or Field.IsNull then Exit;
+  if Field is TStringField then
+    Result := Field.AsUTF8String
+  else
+    Result := Field.AsString;
+end;
+
+function PlausFieldInt(ADataSet: TDataSet; const AFieldName: string): Integer;
+var
+  Field: TField;
+begin
+  Result := 0;
+  if ADataSet = nil then Exit;
+  Field := ADataSet.FindField(AFieldName);
+  if (Field = nil) or Field.IsNull then Exit;
+  Result := Field.AsInteger;
+end;
+
+function FindPlausibilitaetsPerson(const APersons: TPlausibilitaetsPersonRows;
+  ANummer: Integer): Integer;
+var
+  I: Integer;
+begin
+  for I := 0 to High(APersons) do
+    if APersons[I].Nummer = ANummer then Exit(I);
+  Result := -1;
+end;
+
+function PlausibilitaetsGrunddaten(
+  const APerson: TPlausibilitaetsPersonRow): TPlausibilitaetsGrunddaten;
+begin
+  Result := Default(TPlausibilitaetsGrunddaten);
+  Result.Name := APerson.Name;
+  Result.Vornamen := APerson.Vornamen;
+  Result.Geburtsort := APerson.Gebort;
+  Result.Taufort := APerson.Taufort;
+  Result.Sterbeort := APerson.Stort;
+  Result.Bestattungsort := APerson.Begort;
+  Result.Geschlecht := APerson.Geschlecht;
+  Result.Rufname := APerson.Rufname;
+end;
+
+function PlausibilitaetsLebensdaten(
+  const APerson: TPlausibilitaetsPersonRow): TPlausibilitaetsLebensdaten;
+begin
+  Result := Default(TPlausibilitaetsLebensdaten);
+  Result.Lebt := APerson.Lebt;
+  Result.Geburtsjahr := APerson.Gebjahr;
+  Result.Taufjahr := APerson.Taufjahr;
+  Result.Sterbejahr := APerson.Stjahr;
+  Result.Sterbemonat := APerson.Stmonat;
+  Result.Sterbetag := APerson.Sttag;
+  Result.Sterbeort := APerson.Stort;
+  Result.Bestattungsjahr := APerson.Begjahr;
+  Result.Bestattungsmonat := APerson.Begmonat;
+  Result.Bestattungstag := APerson.Begtag;
+  Result.Bestattungsort := APerson.Begort;
+end;
+
+function PlausibilitaetsElternteil(const APersons: TPlausibilitaetsPersonRows;
+  AIndex: Integer; AVater: Boolean): TPlausibilitaetsElternteil;
+var
+  Verweis, ElternIndex: Integer;
+begin
+  Result := Default(TPlausibilitaetsElternteil);
+  if AVater then
+    Verweis := APersons[AIndex].Vater
+  else
+    Verweis := APersons[AIndex].Mutter;
+  Result.Verweis := Verweis;
+  if Verweis > 0 then
+  begin
+    ElternIndex := FindPlausibilitaetsPerson(APersons, Verweis);
+    if ElternIndex >= 0 then
+    begin
+      Result.Nummer := APersons[ElternIndex].Nummer;
+      Result.Geschlecht := APersons[ElternIndex].Geschlecht;
+    end;
+  end;
+end;
+
+function PlausibilitaetsEhe(const APerson: TPlausibilitaetsPersonRow;
+  const AEhe: TPlausibilitaetsEheRow): TPlausibilitaetsEhe;
+begin
+  Result := Default(TPlausibilitaetsEhe);
+  Result.Geburtsjahr := APerson.Gebjahr;
+  Result.Taufjahr := APerson.Taufjahr;
+  Result.Sterbejahr := APerson.Stjahr;
+  Result.Bestattungsjahr := APerson.Begjahr;
+  Result.Heiratsort := AEhe.Hort;
+  Result.Standesamtsort := AEhe.Saort;
+  Result.Scheidungsort := AEhe.Schort;
+  Result.Heiratsjahr := AEhe.Hjahr;
+  Result.Standesamtsjahr := AEhe.Sajahr;
+  Result.Scheidungsjahr := AEhe.Schjahr;
+end;
+
+procedure PruefeConfiguredPlausibilitaetsPartner(
+  const APersons: TPlausibilitaetsPersonRows;
+  const AMarriages: TPlausibilitaetsEheRows; AIndex: Integer;
+  var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger;
+  const ARegeln: TPlausibilitaetsRegeln);
+var
+  I, PartnerIndex, Aktuell: Integer;
+  Geschlecht, PartnerGeschlecht: string;
+begin
+  if Length(AMarriages) = 0 then Exit;
+  Aktuell := APersons[AIndex].Nummer;
+  Geschlecht := APersons[AIndex].Geschlecht;
+  for I := 0 to High(AMarriages) do
+    if AMarriages[I].Nummer = Aktuell then
+    begin
+      PartnerIndex := FindPlausibilitaetsPerson(APersons,
+        AMarriages[I].Epnum);
+      if PartnerIndex >= 0 then
+        PartnerGeschlecht := APersons[PartnerIndex].Geschlecht
+      else
+        PartnerGeschlecht := '';
+      ARegeln.Partner(Aktuell, Geschlecht, PartnerGeschlecht, AAnzahl,
+        AZeile);
+    end;
+end;
+
+procedure PruefeConfiguredElternLebenszeit(
+  const APersons: TPlausibilitaetsPersonRows; AIndex: Integer;
+  AVater: Boolean; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger;
+  const ARegeln: TPlausibilitaetsRegeln);
+var
+  Kind: TPlausibilitaetsPersonRow;
+  ElternIndex, Elternnummer, Kindjahr, Elternmonate, Kindmonate,
+    Sterbejahr: Integer;
+begin
+  Kind := APersons[AIndex];
+  if AVater then
+    Elternnummer := Kind.Vater
+  else
+    Elternnummer := Kind.Mutter;
+  if (Elternnummer <= 0) or (Trim(Kind.Gebjahr) = '') then Exit;
+  Kindjahr := StrToInt(Trim(Kind.Gebjahr));
+  ElternIndex := FindPlausibilitaetsPerson(APersons, Elternnummer);
+  if Trim(Kind.Gebmonat) <> '' then
+  begin
+    if ElternIndex >= 0 then
+      ARegeln.Elterngeburt(Kind.Nummer, Kindjahr, AVater,
+        APersons[ElternIndex].Gebjahr, AAnzahl, AZeile);
+    if (ElternIndex >= 0) and
+       (Trim(APersons[ElternIndex].Stjahr) <> '') then
+    begin
+      if Trim(APersons[ElternIndex].Stmonat) <> '' then
+      begin
+        try
+          Elternmonate := ARegeln.Monatszahl(APersons[ElternIndex].Stjahr,
+            APersons[ElternIndex].Stmonat);
+          Kindmonate := ARegeln.Monatszahl(Kind.Gebjahr, Kind.Gebmonat);
+          ARegeln.Elternsterbemonat(Kind.Nummer, Kindmonate, Elternmonate,
+            AVater, AAnzahl, AZeile);
+        except
+        end;
+      end
+      else
+      begin
+        if ElternIndex >= 0 then
+          ARegeln.Elterngeburt(Kind.Nummer, Kindjahr, AVater,
+            APersons[ElternIndex].Gebjahr, AAnzahl, AZeile);
+        if (ElternIndex >= 0) and
+           (Trim(APersons[ElternIndex].Stjahr) <> '') then
+          try
+            Sterbejahr := StrToInt(Trim(APersons[ElternIndex].Stjahr));
+            ARegeln.Elternsterbejahr(Kind.Nummer, Sterbejahr, AVater,
+              Kind.Gebjahr, AAnzahl, AZeile);
+          except
+          end;
+      end;
+    end;
+  end
+  else
+  begin
+    if ElternIndex >= 0 then
+      ARegeln.Elterngeburt(Kind.Nummer, Kindjahr, AVater,
+        APersons[ElternIndex].Gebjahr, AAnzahl, AZeile);
+    if (ElternIndex >= 0) and
+       (Trim(APersons[ElternIndex].Stjahr) <> '') then
+      try
+        Sterbejahr := StrToInt(Trim(APersons[ElternIndex].Stjahr));
+        ARegeln.Elternsterbejahr(Kind.Nummer, Sterbejahr, AVater,
+          Kind.Gebjahr, AAnzahl, AZeile);
+      except
+      end;
+  end;
+end;
+
+function TDataModule2.PruefeConfiguredPlausibilitaet(
+  AFortschritt: TPlausibilitaetsFortschritt;
+  AZeile: TPlausibilitaetszeileEmpfaenger;
+  const ARegeln: TPlausibilitaetsRegeln): Integer;
+var
+  PersonQuery, MarriageQuery: TSQLQuery;
+  Persons: TPlausibilitaetsPersonRows;
+  Marriages: TPlausibilitaetsEheRows;
+  Person: TPlausibilitaetsPersonRow;
+  Marriage: TPlausibilitaetsEheRow;
+  I, J, Processed, Total, Anzahl, Aktuell: Integer;
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDatabaseError.Create('Die Personentabelle ist nicht verfügbar.');
+  Persons := nil;
+  Marriages := nil;
+  PersonQuery := TSQLQuery.Create(nil);
+  MarriageQuery := TSQLQuery.Create(nil);
+  try
+    PersonQuery.SQLConnection := FParadoxConnection;
+    PersonQuery.SQLTransaction := FParadoxTransaction;
+    PersonQuery.ReadOnly := True;
+    PersonQuery.SQL.Text := 'SELECT * FROM ' + Table17.TableName;
+    PersonQuery.Open;
+    if (PersonQuery.FindField('Nummer') = nil) or
+       (PersonQuery.FindField('Vater') = nil) or
+       (PersonQuery.FindField('Mutter') = nil) then
+      raise EDatabaseError.Create(
+        'Die Personentabelle enthält nicht die erwarteten Felder.');
+    while not PersonQuery.EOF do
+    begin
+      Person := Default(TPlausibilitaetsPersonRow);
+      Person.Nummer := PlausFieldInt(PersonQuery, 'Nummer');
+      Person.Vater := PlausFieldInt(PersonQuery, 'Vater');
+      Person.Mutter := PlausFieldInt(PersonQuery, 'Mutter');
+      Person.Name := PlausFieldText(PersonQuery, 'Name');
+      Person.Vornamen := PlausFieldText(PersonQuery, 'Vornamen');
+      Person.Gebtag := PlausFieldText(PersonQuery, 'Gebtag');
+      Person.Gebmonat := PlausFieldText(PersonQuery, 'Gebmonat');
+      Person.Gebjahr := PlausFieldText(PersonQuery, 'Gebjahr');
+      Person.Gebort := PlausFieldText(PersonQuery, 'Gebort');
+      Person.Tauftag := PlausFieldText(PersonQuery, 'Tauftag');
+      Person.Taufmonat := PlausFieldText(PersonQuery, 'Taufmonat');
+      Person.Taufjahr := PlausFieldText(PersonQuery, 'Taufjahr');
+      Person.Taufort := PlausFieldText(PersonQuery, 'Taufort');
+      Person.Sttag := PlausFieldText(PersonQuery, 'Sttag');
+      Person.Stmonat := PlausFieldText(PersonQuery, 'Stmonat');
+      Person.Stjahr := PlausFieldText(PersonQuery, 'Stjahr');
+      Person.Stort := PlausFieldText(PersonQuery, 'Stort');
+      Person.Begtag := PlausFieldText(PersonQuery, 'Begtag');
+      Person.Begmonat := PlausFieldText(PersonQuery, 'Begmonat');
+      Person.Begjahr := PlausFieldText(PersonQuery, 'Begjahr');
+      Person.Begort := PlausFieldText(PersonQuery, 'Begort');
+      Person.Geschlecht := PlausFieldText(PersonQuery, 'Geschlecht');
+      Person.Rufname := PlausFieldText(PersonQuery, 'Rufname');
+      Person.Lebt := PlausFieldText(PersonQuery, 'Lebt');
+      SetLength(Persons, Length(Persons) + 1);
+      Persons[High(Persons)] := Person;
+      PersonQuery.Next;
+    end;
+    PersonQuery.Close;
+    if (Table5 <> nil) and (Table5.TableName <> '') then
+    begin
+      MarriageQuery.SQLConnection := FParadoxConnection;
+      MarriageQuery.SQLTransaction := FParadoxTransaction;
+      MarriageQuery.ReadOnly := True;
+      MarriageQuery.SQL.Text := 'SELECT * FROM ' + Table5.TableName;
+      MarriageQuery.Open;
+      if (MarriageQuery.FindField('Nummer') = nil) or
+         (MarriageQuery.FindField('Epnum') = nil) then
+        raise EDatabaseError.Create(
+          'Die Beziehungstabelle enthält nicht die erwarteten Felder.');
+      while not MarriageQuery.EOF do
+      begin
+        Marriage := Default(TPlausibilitaetsEheRow);
+        Marriage.Nummer := PlausFieldInt(MarriageQuery, 'Nummer');
+        Marriage.Epnum := PlausFieldInt(MarriageQuery, 'Epnum');
+        Marriage.Hort := PlausFieldText(MarriageQuery, 'Hort');
+        Marriage.Saort := PlausFieldText(MarriageQuery, 'Saort');
+        Marriage.Schort := PlausFieldText(MarriageQuery, 'Schort');
+        Marriage.Hjahr := PlausFieldText(MarriageQuery, 'Hjahr');
+        Marriage.Sajahr := PlausFieldText(MarriageQuery, 'Sajahr');
+        Marriage.Schjahr := PlausFieldText(MarriageQuery, 'Schjahr');
+        SetLength(Marriages, Length(Marriages) + 1);
+        Marriages[High(Marriages)] := Marriage;
+        MarriageQuery.Next;
+      end;
+      MarriageQuery.Close;
+    end;
+  finally
+    MarriageQuery.Free;
+    PersonQuery.Free;
+  end;
+
+  Anzahl := 0;
+  Total := Length(Persons);
+  Processed := 0;
+  for I := 0 to High(Persons) do
+  begin
+    Aktuell := Persons[I].Nummer;
+    try
+      Inc(Processed);
+      if Assigned(AFortschritt) then AFortschritt(Processed, Total);
+      ARegeln.Grunddaten(Aktuell, PlausibilitaetsGrunddaten(Persons[I]),
+        Anzahl, AZeile);
+      ARegeln.Elternteil(Aktuell, True,
+        PlausibilitaetsElternteil(Persons, I, True), Anzahl, AZeile);
+      ARegeln.Elternteil(Aktuell, False,
+        PlausibilitaetsElternteil(Persons, I, False), Anzahl, AZeile);
+      PruefeConfiguredPlausibilitaetsPartner(Persons, Marriages, I, Anzahl,
+        AZeile, ARegeln);
+      ARegeln.Lebensdaten(Aktuell, PlausibilitaetsLebensdaten(Persons[I]),
+        Anzahl, AZeile);
+      PruefeConfiguredElternLebenszeit(Persons, I, True, Anzahl, AZeile,
+        ARegeln);
+      PruefeConfiguredElternLebenszeit(Persons, I, False, Anzahl, AZeile,
+        ARegeln);
+      for J := 0 to High(Marriages) do
+        if Marriages[J].Nummer = Aktuell then
+          ARegeln.Ehe(Aktuell, PlausibilitaetsEhe(Persons[I], Marriages[J]),
+            Anzahl, AZeile);
+    except
+      on E: Exception do
+        if Assigned(AZeile) then
+          Anzahl := AZeile(Aktuell, DMPlausibilitaetDatumsfehler);
+    end;
+  end;
+  Result := Anzahl;
 end;
 
 procedure TDataModule2.ReloadConfiguredPersonSelection(ASource: TDataSource);

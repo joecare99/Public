@@ -45,7 +45,8 @@ implementation
 uses
   BufDataset, Forms, AHNDatenmodul, Grids, LCLType, SQLite3Conn, SQLDB, StdCtrls,
   SysUtils, AHW52PictureGalleryContracts, AHNTextHint,
-  GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag, frmAhnenWinMain,
+  GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
+  AHNPlausibilitaetsVertrag, frmAhnenWinMain,
   AHW52HauptfensterViewModel, AHW52BufDataset;
 type
   ERefreshTestFailure = class(Exception);
@@ -72,6 +73,10 @@ type
       AArt: TFamilienVerknuepfung);
     procedure EntferneBiologischeEltern(ANummer: LongInt);
     procedure LoeschePerson(ANummer: LongInt);
+    function PruefeKonfiguriertePlausibilitaet(
+      AFortschritt: TPlausibilitaetsFortschritt;
+      AZeile: TPlausibilitaetszeileEmpfaenger;
+      const ARegeln: TPlausibilitaetsRegeln): Integer;
     procedure RenameVorname(const OldValue, NewValue: string);
     procedure MergeVorname(const OldValue, NewValue: string);
     procedure RenameNachname(const OldValue, NewValue: string);
@@ -197,6 +202,16 @@ begin
   if ANummer = ANummer then ;
   raise EDataModuleWriteUnavailable.Create(
     'The synthetic module does not provide person deletion.');
+end;
+
+function TFakeGenealogyDataModule.PruefeKonfiguriertePlausibilitaet(
+  AFortschritt: TPlausibilitaetsFortschritt;
+  AZeile: TPlausibilitaetszeileEmpfaenger;
+  const ARegeln: TPlausibilitaetsRegeln): Integer;
+begin
+  if (AFortschritt = nil) and (AZeile = nil) and
+     not Assigned(ARegeln.Grunddaten) then ;
+  Result := 0;
 end;
 
 procedure TFakeGenealogyDataModule.RenameVorname(const OldValue, NewValue: string);

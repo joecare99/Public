@@ -7,7 +7,7 @@ interface
 
 uses
   SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
-  AHNWinModel, AHW52PictureGalleryContracts;
+  AHNPlausibilitaetsVertrag, AHNWinModel, AHW52PictureGalleryContracts;
 
 type
   TAHW52GrafikArt = (gaVorfahrenHorizontal, gaVorfahrenVertikal,
@@ -46,6 +46,9 @@ type
     procedure EntferneBiologischeEltern(ANummer: LongInt);
     procedure LoeschePerson(ANummer: LongInt);
     procedure AktualisiereListen;
+    function PruefePlausibilitaet(
+      AFortschritt: TPlausibilitaetsFortschritt;
+      AZeile: TPlausibilitaetszeileEmpfaenger): Integer;
     function PruefeBilder: TAHW52BilderPruefung;
     function FuegeBildHinzu(
       const AQuelle: string): TAHW52PictureWriteResult;
@@ -184,6 +187,17 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'Es ist kein Mandant geöffnet.');
   FData.RefreshConfiguredDerivedLists;
+end;
+
+function TAHW52HauptfensterModel.PruefePlausibilitaet(
+  AFortschritt: TPlausibilitaetsFortschritt;
+  AZeile: TPlausibilitaetszeileEmpfaenger): Integer;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.PruefeKonfiguriertePlausibilitaet(AFortschritt, AZeile,
+    StandardPlausibilitaetsRegeln);
 end;
 
 function TAHW52HauptfensterModel.PruefeBilder: TAHW52BilderPruefung;

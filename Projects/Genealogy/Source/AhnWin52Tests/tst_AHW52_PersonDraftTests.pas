@@ -10,6 +10,12 @@ uses
 
 type
   TTestAHW52PersonDraft = class(TTestCase)
+  private
+    FPlausMeldungen: string;
+    FPlausZeilen, FPlausFortschritte: Integer;
+    FPlausLetzteBearbeitet, FPlausLetzteGesamt: Integer;
+    procedure PlausFortschritt(ABearbeitet, AGesamt: Integer);
+    function PlausZeile(ANummer: Integer; const AText: string): Integer;
   published
     procedure TestDraftDefaultsAndMemoryPostCancel;
     procedure TestDraftRejectsEmptyNameAndKeepsDraft;
@@ -23,6 +29,10 @@ type
     procedure TestWriterRollsBackPersonWhenMarriageInsertFails;
     procedure TestAdapterRefusesDraftWithoutWritableTenant;
     procedure TestAdapterDraftParallelCursorCancelAndCommit;
+    procedure TestAdapterDeletePersonWithRelationsSplit;
+    procedure TestDeletePersonCompensatesMarriageRowsOnPublishFailure;
+    procedure TestAdapterPlausibilityCheckReadsConfiguredTenant;
+    procedure TestMainWindowPlausibilityMenuAndFrameRows;
     procedure TestMainWindowDraftEditsFieldsAndConfirms;
     procedure TestMainWindowFamilyDraftsAndRelations;
   end;
@@ -32,9 +42,13 @@ implementation
 uses
   Classes, SysUtils, DB, BufDataset, SQLDB, SQLite3Conn, Forms,
   GenealogyDataModuleAccess, AHNPersonenDaten, AHW52PersonDraft,
-  AHW52PersonDraftWriter, AHNDatenmodul, AHNDetails, AHNBearbeiten, DBCtrls, Menus,
+  AHW52PersonDraftWriter, AHW52FamilyRelationWriter,
+  AHNFamilienVerknuepfungVertrag,
+  AHW52HauptfensterViewModel, AHNDatenmodul, AHNDetails,
+  AHNBearbeiten, DBCtrls, Menus,
   ComCtrls, StdCtrls, AHNHauptfenster, AHNAuswahl,
-  DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
+  DBParadoxRecordEncoder, DBParadoxTableFileBuilder, DBParadoxConnection,
+  DBParadoxFamilyPublisher,
   tst_AHW52_MarriagePairDataModuleAdapterTests, AHW52BufDataset;
 type
   TCommitProbe = class
@@ -1009,6 +1023,269 @@ begin
   end;
 end;
 
+procedure TTestAHW52PersonDraft.TestAdapterDeletePersonWithRelationsSplit;
+var
+  Root, Tenant, PersonFile, MarriageFile: string;
+  Module: TDataModule2;
+  Adapter: IGenealogyDataModule;
+  Selection: TDataSource;
+  Writer: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Rejected: Boolean;
+  RowCount: Integer;
+  Pair: string;
+  Pairs: TStringList;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52DeleteTenant-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic delete tenant.');
+  Module := nil;
+  Adapter := nil;
+  Writer := nil;
+  Transaction := nil;
+  Query := nil;
+  Pairs := nil;
+  try
+    WriteSyntheticFullDraftPersonTable(PersonFile, True);
+    CreateSyntheticMarriageFamily(Tenant, '10', '20');
+    Module := TDataModule2.PrepareConfiguredTenantWithSelection(nil, Tenant);
+    Selection := Module.OpenConfiguredPersonSelection;
+    Adapter := CreateGenealogyDataModuleAdapter(Module);
+    Adapter.VerbindeFamilienperson(20, 30, fvPartner);
+    Selection.DataSet.First;
+    RowCount := 0;
+    while not Selection.DataSet.EOF do
+    begin
+      Inc(RowCount);
+      Selection.DataSet.Next;
+    end;
+    AssertEquals(3, RowCount);
+
+    Adapter.LoeschePerson(10);
+
+    Selection.DataSet.First;
+    RowCount := 0;
+    while not Selection.DataSet.EOF do
+    begin
+      Inc(RowCount);
+      Selection.DataSet.Next;
+    end;
+    AssertEquals(2, RowCount);
+    AssertFalse('The deleted person must be gone from the selection.',
+      Selection.DataSet.Locate('Nummer', 10, []));
+    AssertTrue('The child must remain.',
+      Selection.DataSet.Locate('Nummer', 30, []));
+    AssertEquals('The deleted father reference must be cleared.', 0,
+      Selection.DataSet.FieldByName('Vater').AsInteger);
+    AssertEquals('The mother reference must remain.', 20,
+      Selection.DataSet.FieldByName('Mutter').AsInteger);
+
+    Writer := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Writer.DatabaseName := Tenant;
+    Writer.Transaction := Transaction;
+    Transaction.Database := Writer;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Writer;
+    Query.SQLTransaction := Transaction;
+    Writer.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'SELECT * FROM MRG';
+    Query.Open;
+    Pairs := TStringList.Create;
+    Pairs.Sorted := True;
+    RowCount := 0;
+    while not Query.EOF do
+    begin
+      Inc(RowCount);
+      Pair := IntToStr(Query.FieldByName('Nummer').AsInteger) + ':' +
+        IntToStr(Query.FieldByName('Epnum').AsInteger);
+      Pairs.Add(Pair);
+      Query.Next;
+    end;
+    Query.Close;
+    AssertEquals('Only the deleted person''s partnership row may be removed.',
+      2, RowCount);
+    AssertEquals('20:30', Pairs[0]);
+    AssertEquals('30:20', Pairs[1]);
+    Query.SQL.Text := 'SELECT * FROM AWD WHERE Nummer = :nummer';
+    Query.ParamByName('nummer').AsInteger := 10;
+    Query.Open;
+    AssertTrue('The deleted person must be gone from the table.', Query.EOF);
+    Query.Close;
+    Transaction.Rollback;
+
+    Rejected := False;
+    try
+      Adapter.LoeschePerson(10);
+    except
+      on E: EFamilyRelationConflict do Rejected := True;
+    end;
+    AssertTrue('Deleting a missing person must conflict.', Rejected);
+  finally
+    Pairs.Free;
+    Query.Free;
+    Transaction.Free;
+    Writer.Free;
+    Adapter := nil;
+    if Module <> nil then Module.Free;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+type
+  TFailingPublishConnection = class(TDBParadoxConnection)
+  public
+    FailArmed: Boolean;
+    FailTableFileName: string;
+  protected
+    procedure PublishFamily(const ATableFileName: string;
+      const ABuilder: IDBParadoxFamilyStageBuilder;
+      const AValidator: IDBParadoxFamilyValidator;
+      const AExpectedMembers: TDBParadoxExpectedFamilyMembers); override;
+  end;
+
+procedure TFailingPublishConnection.PublishFamily(const ATableFileName: string;
+  const ABuilder: IDBParadoxFamilyStageBuilder;
+  const AValidator: IDBParadoxFamilyValidator;
+  const AExpectedMembers: TDBParadoxExpectedFamilyMembers);
+begin
+  if FailArmed and SameText(ExtractFileName(ATableFileName),
+    FailTableFileName) then
+  begin
+    FailArmed := False;
+    raise EDBParadoxPublicationError.Create(
+      'Injected publication failure for compensation test.');
+  end;
+  inherited PublishFamily(ATableFileName, ABuilder, AValidator,
+    AExpectedMembers);
+end;
+
+procedure TTestAHW52PersonDraft.
+  TestDeletePersonCompensatesMarriageRowsOnPublishFailure;
+var
+  Root, Tenant, PersonFile, MarriageFile: string;
+  Module: TDataModule2;
+  Adapter: IGenealogyDataModule;
+  Connection: TFailingPublishConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Rejected: Boolean;
+  RowCount: Integer;
+  Pairs: TStringList;
+  Pair: string;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52DeleteCompensate-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic delete tenant.');
+  Module := nil;
+  Adapter := nil;
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  Pairs := nil;
+  try
+    WriteSyntheticFullDraftPersonTable(PersonFile, True);
+    CreateSyntheticMarriageFamily(Tenant, '10', '20');
+    Module := TDataModule2.PrepareConfiguredTenantWithSelection(nil, Tenant);
+    Adapter := CreateGenealogyDataModuleAdapter(Module);
+    Adapter.VerbindeFamilienperson(20, 30, fvPartner);
+    Adapter := nil;
+    Module.Free;
+    Module := nil;
+
+    Connection := TFailingPublishConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.DatabaseName := Tenant;
+    Connection.StrictAlphaCodePageWrites := True;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Connection.Connected := True;
+    Connection.FailTableFileName := 'AWD.DB';
+    Connection.FailArmed := True;
+
+    Rejected := False;
+    try
+      DeletePersonWithRelations(Connection, 'AWD', 'MRG', 10);
+    except
+      on E: EDBParadoxPublicationError do
+        Rejected := Pos('Injected publication failure', E.Message) > 0;
+    end;
+    AssertTrue('The injected publication failure must propagate.', Rejected);
+
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'SELECT * FROM AWD';
+    Query.Open;
+    RowCount := 0;
+    while not Query.EOF do
+    begin
+      Inc(RowCount);
+      if Query.FieldByName('Nummer').AsInteger = 30 then
+        AssertEquals('The child''s father must remain unchanged.', 10,
+          Query.FieldByName('Vater').AsInteger);
+      Query.Next;
+    end;
+    Query.Close;
+    AssertEquals('All persons must remain after compensation.', 3, RowCount);
+
+    Query.SQL.Text := 'SELECT * FROM MRG';
+    Query.Open;
+    Pairs := TStringList.Create;
+    Pairs.Sorted := True;
+    while not Query.EOF do
+    begin
+      Pair := IntToStr(Query.FieldByName('Nummer').AsInteger) + ':' +
+        IntToStr(Query.FieldByName('Epnum').AsInteger);
+      Pairs.Add(Pair);
+      Query.Next;
+    end;
+    Query.Close;
+    Transaction.Rollback;
+    AssertEquals('All partnership rows must be restored.', 3, Pairs.Count);
+    AssertEquals('10:20', Pairs[0]);
+    AssertEquals('20:30', Pairs[1]);
+    AssertEquals('30:20', Pairs[2]);
+  finally
+    Pairs.Free;
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    Adapter := nil;
+    if Module <> nil then Module.Free;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
 procedure TTestAHW52PersonDraft.TestAdapterRefusesDraftWithoutWritableTenant;
 var
   DataModule: TDataModule2;
@@ -1330,6 +1607,216 @@ begin
     DeleteFile(PersonFile + '.dbparadox.lock');
     DeleteFile(MarriageFile + '.dbparadox.lock');
     DeleteFile(PlaceFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.PlausFortschritt(ABearbeitet,
+  AGesamt: Integer);
+begin
+  Inc(FPlausFortschritte);
+  FPlausLetzteBearbeitet := ABearbeitet;
+  FPlausLetzteGesamt := AGesamt;
+end;
+
+function TTestAHW52PersonDraft.PlausZeile(ANummer: Integer;
+  const AText: string): Integer;
+begin
+  Inc(FPlausZeilen);
+  FPlausMeldungen := FPlausMeldungen + IntToStr(ANummer) + ':' + AText + ';';
+  Result := FPlausZeilen;
+end;
+
+procedure TTestAHW52PersonDraft.TestAdapterPlausibilityCheckReadsConfiguredTenant;
+var
+  Root, Tenant, PersonFile, MarriageFile: string;
+  Module: TDataModule2;
+  Adapter: IGenealogyDataModule;
+  ViewModel: TAHW52HauptfensterViewModel;
+  Writer: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Anzahl: Integer;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52PlausTenant-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic plausibility tenant.');
+  Module := nil;
+  Adapter := nil;
+  ViewModel := nil;
+  Writer := nil;
+  Transaction := nil;
+  Query := nil;
+  try
+    WriteSyntheticFullDraftPersonTable(PersonFile, True);
+    CreateSyntheticMarriageFamily(Tenant, '10', '20');
+    Writer := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Writer.DatabaseName := Tenant;
+    Writer.StrictAlphaCodePageWrites := True;
+    Writer.Transaction := Transaction;
+    Transaction.Database := Writer;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Writer;
+    Query.SQLTransaction := Transaction;
+    Writer.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE AWD SET Name = :name, ' +
+      'Geschlecht = :geschlecht, Gebjahr = :gebjahr, Stjahr = :stjahr, ' +
+      'Lebt = :lebt, Rufname = :rufname WHERE Nummer = :nummer';
+    Query.ParamByName('name').AsUnicodeString := 'Nach/Test';
+    Query.ParamByName('geschlecht').AsUnicodeString := 'd';
+    Query.ParamByName('gebjahr').AsUnicodeString := '1900';
+    Query.ParamByName('stjahr').AsUnicodeString := '1899';
+    Query.ParamByName('lebt').AsUnicodeString := 'J';
+    Query.ParamByName('rufname').AsUnicodeString := 'Fritz';
+    Query.ParamByName('nummer').AsInteger := 10;
+    Query.ExecSQL;
+    Query.SQL.Text := 'UPDATE AWD SET Gebjahr = :gebjahr, ' +
+      'Vornamen = :vornamen WHERE Nummer = :nummer';
+    Query.ParamByName('gebjahr').AsUnicodeString := '1890';
+    Query.ParamByName('vornamen').AsUnicodeString := 'Le/na';
+    Query.ParamByName('nummer').AsInteger := 30;
+    Query.ExecSQL;
+    Query.SQL.Text := 'UPDATE AWD SET Gebjahr = :gebjahr, ' +
+      'Stjahr = :stjahr WHERE Nummer = :nummer';
+    Query.ParamByName('gebjahr').AsUnicodeString := '1900';
+    Query.ParamByName('stjahr').AsUnicodeString := '19xx';
+    Query.ParamByName('nummer').AsInteger := 20;
+    Query.ExecSQL;
+    Transaction.Commit;
+    Writer.Connected := False;
+    Query.Free;
+    Query := nil;
+    Transaction.Free;
+    Transaction := nil;
+    Writer.Free;
+    Writer := nil;
+
+    Module := TDataModule2.PrepareConfiguredTenantWithSelection(nil, Tenant);
+    Adapter := CreateGenealogyDataModuleAdapter(Module);
+    ViewModel := TAHW52HauptfensterViewModel.Create;
+    ViewModel.SetDataModule(Adapter);
+    FPlausMeldungen := '';
+    FPlausZeilen := 0;
+    FPlausFortschritte := 0;
+    FPlausLetzteBearbeitet := 0;
+    FPlausLetzteGesamt := 0;
+    Anzahl := ViewModel.PruefePlausibilitaet(@PlausFortschritt, @PlausZeile);
+    AssertEquals(3, FPlausFortschritte);
+    AssertEquals(3, FPlausLetzteBearbeitet);
+    AssertEquals(3, FPlausLetzteGesamt);
+    AssertEquals(FPlausZeilen, Anzahl);
+    AssertTrue('Name separator must be reported.',
+      Pos('10:/ in Name;', FPlausMeldungen) > 0);
+    AssertTrue('Invalid gender must be reported.',
+      Pos('10:Geschlecht fehlend oder falsch;', FPlausMeldungen) > 0);
+    AssertTrue('Rufname mismatch must be reported.',
+      Pos('10:Rufname nicht in Vornamen enthalten;', FPlausMeldungen) > 0);
+    AssertTrue('Living person with death data must be reported.',
+      Pos('10:lebt ? ; Sterbe-/Begr.-Daten überprüfen;',
+        FPlausMeldungen) > 0);
+    AssertTrue('Birth/death order must be reported.',
+      Pos('10:Geburts-/Sterbedaten überprüfen;', FPlausMeldungen) > 0);
+    AssertTrue('Child born before father must be reported.',
+      Pos('30:Kind vor Vater geboren;', FPlausMeldungen) > 0);
+    AssertTrue('Invalid date must be reported for the current person.',
+      Pos('20:Schreibfehler in Datum o.ä.;', FPlausMeldungen) > 0);
+    AssertTrue('Checking must continue after a date error.',
+      Pos('30:/ in Vorname;', FPlausMeldungen) > 0);
+  finally
+    ViewModel.Free;
+    Adapter := nil;
+    if Module <> nil then Module.Free;
+    Query.Free;
+    Transaction.Free;
+    Writer.Free;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PersonDraft.TestMainWindowPlausibilityMenuAndFrameRows;
+var
+  Root, Tenant, PersonFile, MarriageFile: string;
+  Main: TAHNHauptfenster;
+  EditFrame: TBearbeitenFrame;
+  Prfen1: TMenuItem;
+  Data: TDataSet;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52PlausMain-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PersonFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  if not ForceDirectories(Tenant) then
+    raise Exception.Create('Could not create synthetic plausibility tenant.');
+  Main := nil;
+  try
+    WriteSyntheticFullDraftPersonTable(PersonFile, True);
+    CreateSyntheticMarriageFamily(Tenant, '10', '20');
+    Main := TAHNHauptfenster.Create(nil);
+    Prfen1 := Main.FindComponent('Prfen1') as TMenuItem;
+    AssertNotNull(Prfen1);
+    AssertTrue(Assigned(Prfen1.OnClick));
+    AssertFalse('Plausibility check is disabled without tenant.',
+      Prfen1.Enabled);
+    Main.SwitchTenant(Tenant);
+    EditFrame := Main.FindComponent('BearbeitenFrame') as TBearbeitenFrame;
+    AssertNotNull(EditFrame);
+    AssertTrue('Plausibility check is enabled with tenant and person.',
+      Prfen1.Enabled);
+    Data := EditFrame.dbeVornamen.DataSource.DataSet;
+    AssertEquals(10, Data.FieldByName('Nummer').AsInteger);
+    EditFrame.VerwerfeListenSprungdaten;
+    EditFrame.grdListe.RowCount := 1;
+    EditFrame.grdListe.Cells[0, 0] := 'Plausibilität';
+    EditFrame.grdListe.Cells[1, 0] := ' ';
+    AssertEquals(1,
+      EditFrame.FuegeBeziehungszeileHinzu(20, 'Schmidt', 'Paul'));
+    AssertEquals(2, EditFrame.FuegePlausibilitaetszeileHinzu(30, 'Fehler'));
+    AssertEquals(3, EditFrame.grdListe.RowCount);
+    AssertEquals('Schmidt Paul', EditFrame.grdListe.Cells[0, 1]);
+    AssertEquals('20', EditFrame.grdListe.Cells[1, 1]);
+    AssertEquals('30', EditFrame.grdListe.Cells[0, 2]);
+    AssertEquals('Fehler', EditFrame.grdListe.Cells[1, 2]);
+    EditFrame.grdListe.Row := 2;
+    EditFrame.OeffneMarkierteEinzelperson;
+    AssertEquals('Plausibility row must select its person.', 30,
+      Data.FieldByName('Nummer').AsInteger);
+    EditFrame.VerwerfeListenSprungdaten;
+    EditFrame.grdListe.RowCount := 1;
+    EditFrame.FuegePlausibilitaetszeileHinzu(0, 'Ohne Person');
+    EditFrame.grdListe.Row := 1;
+    EditFrame.OeffneMarkierteEinzelperson;
+    AssertEquals('Zero person rows must not move the selection.', 30,
+      Data.FieldByName('Nummer').AsInteger);
+  finally
+    if Main <> nil then
+    begin
+      Main.CloseTenant;
+      Main.Free;
+    end;
+    DeleteFile(PersonFile);
+    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
+    DeleteFile(MarriageFile);
+    DeleteFile(ChangeFileExt(MarriageFile, '.PX'));
+    DeleteFile(PersonFile + '.dbparadox.lock');
+    DeleteFile(MarriageFile + '.dbparadox.lock');
     RemoveDir(Tenant);
     RemoveDir(Root);
   end;

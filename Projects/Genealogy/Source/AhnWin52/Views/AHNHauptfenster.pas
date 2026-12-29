@@ -48,7 +48,7 @@ type
     FTenantLabel: TLabel;
     FSwitchItem, FCloseItem, FNameListItem, FSourceListItem,
       FProfessionItem, FHouseNameItem, FVetternItem, FBasenItem: TMenuItem;
-    Listenaktualisieren1, Hilfe1, Fenstertitelndern1: TMenuItem;
+    Listenaktualisieren1, Hilfe1, Fenstertitelndern1, Prfen1: TMenuItem;
     Einfgen1, Entfernen1: TMenuItem;
     Bmpjpg1, AlleBilderentfernen1, Bernehmen1: TMenuItem;
     Datensatz1, neu1, mniNeuAllgemein, mniNeuVater, mniNeuMutter,
@@ -87,6 +87,10 @@ type
     procedure LoeschenClick(Sender: TObject);
     procedure DatensatzNrClick(Sender: TObject);
     procedure ListenAktualisierenClick(Sender: TObject);
+    procedure Prfen1Click(Sender: TObject);
+    procedure ZeigePlausibilitaetsfortschritt(ABearbeitet, AGesamt: Integer);
+    function ZeigePlausibilitaetszeile(ANummer: Integer;
+      const AText: string): Integer;
     procedure Einfgen1Click(Sender: TObject);
     procedure Entfernen1Click(Sender: TObject);
     procedure Bmpjpg1Click(Sender: TObject);
@@ -398,7 +402,8 @@ begin
     @Bernehmen1Click, False);
 
   CheckMenu := TopMenu('Datenprfung1', 'Datenprüfung');
-  AddItem(CheckMenu, 'Prfen1', 'Plausibilitäts-Prüfung', nil, False);
+  Prfen1 := AddItem(CheckMenu, 'Prfen1', 'Plausibilitäts-Prüfung',
+    @Prfen1Click, False);
   AddSeparator(CheckMenu, 'N29');
   AddItem(CheckMenu, 'Einzelpersonen1', 'Einzelpersonen ', nil, False);
   AddItem(CheckMenu, 'DoppelteEintrge1', 'Mehrfach-Einträge', nil, False);
@@ -665,6 +670,8 @@ begin
   FillActionMenu(mniGeheZu, False);
   schen1.Enabled := Anzeige.MandantOffen and Anzeige.PersonAktiv and
     Anzeige.Schreibbar;
+  if Prfen1 <> nil then
+    Prfen1.Enabled := Anzeige.MandantOffen and Anzeige.PersonAktiv;
   Bilder := FViewModel.PruefeBilder;
   if Einfgen1 <> nil then
     Einfgen1.Enabled := Bilder.MandantOffen and Bilder.Schreibbar and
@@ -1068,6 +1075,77 @@ begin
   except
     on E: Exception do
     begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.ZeigePlausibilitaetsfortschritt(ABearbeitet,
+  AGesamt: Integer);
+var
+  Prozent: Integer;
+begin
+  if (FBearbeitenFrame = nil) or (FBearbeitenFrame.lblWert18 = nil) then Exit;
+  if AGesamt <= 0 then
+    Prozent := 0
+  else
+    Prozent := Round(ABearbeitet / AGesamt * 100);
+  FBearbeitenFrame.lblWert18.Caption := IntToStr(Prozent) + ' %';
+  FBearbeitenFrame.lblWert18.Refresh;
+end;
+
+function TAHNHauptfenster.ZeigePlausibilitaetszeile(ANummer: Integer;
+  const AText: string): Integer;
+begin
+  if FBearbeitenFrame = nil then Exit(0);
+  Result := FBearbeitenFrame.FuegePlausibilitaetszeileHinzu(ANummer, AText);
+end;
+
+procedure TAHNHauptfenster.Prfen1Click(Sender: TObject);
+var
+  CurrentNumber: LongInt;
+  Anzahl: Integer;
+begin
+  if (FViewModel = nil) or (FBearbeitenFrame = nil) then Exit;
+  if (not FMenuAnzeige.MandantOffen) or (not FMenuAnzeige.PersonAktiv) or
+     (FMenuAnzeige.PersonNummer <= 0) then
+  begin
+    MessageDlg('Keine Daten verfügbar.', mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  CurrentNumber := FMenuAnzeige.PersonNummer;
+  ActivateTab(FTabs[1]);
+  FBearbeitenFrame.VerwerfeListenSprungdaten;
+  FBearbeitenFrame.grdListe.RowCount := 1;
+  FBearbeitenFrame.grdListe.Cells[0, 0] := 'Plausibilität';
+  FBearbeitenFrame.grdListe.Cells[1, 0] := ' ';
+  FBearbeitenFrame.ZeigeFortschritt;
+  FBearbeitenFrame.lblWert19.Caption := 'Datenprüfung            ';
+  FBearbeitenFrame.lblWert19.Refresh;
+  Anzahl := 0;
+  Screen.Cursor := crHourGlass;
+  try
+    try
+      Anzahl := FViewModel.PruefePlausibilitaet(
+        @ZeigePlausibilitaetsfortschritt, @ZeigePlausibilitaetszeile);
+    finally
+      Screen.Cursor := crDefault;
+      FBearbeitenFrame.lblWert18.Visible := False;
+      FBearbeitenFrame.lblWert19.Visible := False;
+    end;
+    MessageDlg(IntToStr(Anzahl) + ' Fehler gefunden.', mtInformation,
+      [mbOK], 0);
+    if Anzahl > 0 then
+      FBearbeitenFrame.grdListe.Visible := True;
+    if CurrentNumber > 0 then
+      FViewModel.GeheZu(0, CurrentNumber);
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      FBearbeitenFrame.lblWert18.Visible := False;
+      FBearbeitenFrame.lblWert19.Visible := False;
       MessageDlg(E.Message, mtError, [mbOK], 0);
       RefreshMenu;
     end;

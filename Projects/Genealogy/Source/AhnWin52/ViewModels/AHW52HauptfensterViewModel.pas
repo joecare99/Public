@@ -7,6 +7,7 @@ interface
 
 uses
   SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
+  AHNPlausibilitaetsVertrag,
   AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterModel,
   AHW52PictureGalleryContracts;
 
@@ -40,6 +41,9 @@ type
     procedure EntferneBiologischeEltern(ANummer: LongInt);
     procedure LoescheAktuellePerson;
     procedure AktualisiereListen;
+    function PruefePlausibilitaet(
+      AFortschritt: TPlausibilitaetsFortschritt;
+      AZeile: TPlausibilitaetszeileEmpfaenger): Integer;
     function PruefeBilder: TAHW52BilderPruefung;
     function FuegeBildHinzu(
       const AQuelle: string): TAHW52PictureWriteResult;
@@ -211,6 +215,13 @@ end;
 procedure TAHW52HauptfensterViewModel.AktualisiereListen;
 begin
   FModel.AktualisiereListen;
+end;
+
+function TAHW52HauptfensterViewModel.PruefePlausibilitaet(
+  AFortschritt: TPlausibilitaetsFortschritt;
+  AZeile: TPlausibilitaetszeileEmpfaenger): Integer;
+begin
+  Result := FModel.PruefePlausibilitaet(AFortschritt, AZeile);
 end;
 
 function TAHW52HauptfensterViewModel.PruefeBilder: TAHW52BilderPruefung;

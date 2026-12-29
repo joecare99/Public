@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, DB, SysUtils, AHW52PictureGalleryContracts,
-  AHNFamilienVerknuepfungVertrag;
+  AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag;
 
 type
   EDataModuleInterfaceUnavailable = class(Exception);
@@ -145,6 +145,14 @@ type
       AArt: TFamilienVerknuepfung);
     procedure EntferneBiologischeEltern(ANummer: LongInt);
     procedure LoeschePerson(ANummer: LongInt);
+    { Datenpruefung: prueft alle Personen des geoeffneten Mandanten mit den
+      uebergebenen Regeln. AFortschritt erhaelt (Bearbeitet, Gesamt),
+      AZeile je Befund (Personennummer, Meldung) und liefert den 1-basierten
+      Zeilenindex; der Rueckgabewert ist die Anzahl der Befunde. }
+    function PruefeKonfiguriertePlausibilitaet(
+      AFortschritt: TPlausibilitaetsFortschritt;
+      AZeile: TPlausibilitaetszeileEmpfaenger;
+      const ARegeln: TPlausibilitaetsRegeln): Integer;
     { Current person cursor. Classes ask for the person table/fields, never
       for an internal component number. }
     function GetPersonenTable: TDataSet;

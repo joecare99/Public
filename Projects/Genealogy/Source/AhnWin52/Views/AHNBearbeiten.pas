@@ -8,7 +8,7 @@ uses
   Classes, SysUtils, Types, Graphics, LCLType, Forms, Controls, ComCtrls,
   Menus, ExtCtrls, StdCtrls, Buttons, Grids, DbCtrls, DBGrids, DB, AHNDatenmodul,
   GenealogyDataModuleAccess, AHNTextHint, AHNCodeCombo, AHNAnzeigeVM,
-  AHW52PictureGalleryContracts, AHW52PersonEditViewModel;
+  AHW52PictureGalleryContracts, AHW52PersonEditViewModel, AHNErgebnislisteVM;
 
 type
   TChildrenDataLink = class(TDataLink)
@@ -142,6 +142,7 @@ type
     FListCloseButton: TSpeedButton;
     FListNumbers: array of LongInt;
     FListClickRow: Integer;
+    FErgebnisliste: TErgebnislisteViewModel;
     FVisualsReady: Boolean;
     FParentTotalWidth, FParentHalfWidth: Integer;
     FEditImages: TAHW52EditPictureImages;
@@ -182,6 +183,7 @@ type
     function GetMotherSearchText: string;
     procedure FocusControl(Target: TWinControl);
     procedure RequirePlaceSearchGrid;
+    procedure ZeigeErgebniszeile(const AZeile: TErgebnisRasterzeile);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
@@ -192,6 +194,12 @@ type
     procedure BindReadOnlyChildren(ASource: TDataSource;
       AModule: TDataModule2);
     procedure ShowRelativesList(AMale: Boolean);
+    procedure VerwerfeListenSprungdaten;
+    function FuegeBeziehungszeileHinzu(ANummer: Integer;
+      const AName, AVornamen: string): Integer;
+    function FuegePlausibilitaetszeileHinzu(ANummer: Integer;
+      const AMeldung: string): Integer;
+    procedure OeffneMarkierteEinzelperson;
     procedure FocusPrimaryField;
     procedure ShowSearchGrid;
     procedure ResetPlaceSearchGrid;
@@ -199,6 +207,7 @@ type
     procedure AppendPlaceSearchGridRow(const TextCol0, TextCol1, TextCol2,
       TextCol3: string; var RowIndex: Integer);
     procedure ShowProgress;
+    procedure ZeigeFortschritt;
     procedure AppendSearchGridRow(const TextCol0, TextCol1: string;
       var RowIndex: Integer);
     procedure SetContextMenus(APartner, AChild, AFather,
@@ -389,11 +398,13 @@ constructor TBearbeitenFrame.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FViewModel := TAHW52PersonEditViewModel.Create;
+  FErgebnisliste := TErgebnislisteViewModel.Create;
 end;
 
 destructor TBearbeitenFrame.Destroy;
 begin
   if FChildrenModule <> nil then FChildrenModule.RemoveFreeNotification(Self);
+  FreeAndNil(FErgebnisliste);
   FreeAndNil(FChildrenLink);
   FreeAndNil(FViewModel);
   inherited Destroy;
@@ -1310,12 +1321,54 @@ begin
   end;
 end;
 
+procedure TBearbeitenFrame.VerwerfeListenSprungdaten;
+begin
+  FListNumbers := nil;
+  FListClickRow := -1;
+  if FErgebnisliste <> nil then FErgebnisliste.Leeren;
+end;
+
+procedure TBearbeitenFrame.ZeigeErgebniszeile(
+  const AZeile: TErgebnisRasterzeile);
+begin
+  grdListe.RowCount := grdListe.RowCount + 1;
+  grdListe.Cells[0, AZeile.Index] := AZeile.Spalte0;
+  grdListe.Cells[1, AZeile.Index] := AZeile.Spalte1;
+  if Length(FListNumbers) <= AZeile.Index then
+    SetLength(FListNumbers, AZeile.Index + 1);
+  FListNumbers[AZeile.Index] := AZeile.Nummer;
+end;
+
+function TBearbeitenFrame.FuegeBeziehungszeileHinzu(ANummer: Integer;
+  const AName, AVornamen: string): Integer;
+var
+  Zeile: TErgebnisRasterzeile;
+begin
+  Zeile := FErgebnisliste.FuegeBeziehungHinzu(ANummer, AName, AVornamen);
+  ZeigeErgebniszeile(Zeile);
+  Result := Zeile.Index;
+end;
+
+function TBearbeitenFrame.FuegePlausibilitaetszeileHinzu(ANummer: Integer;
+  const AMeldung: string): Integer;
+var
+  Zeile: TErgebnisRasterzeile;
+begin
+  Zeile := FErgebnisliste.FuegePlausibilitaetHinzu(ANummer, AMeldung);
+  ZeigeErgebniszeile(Zeile);
+  Result := Zeile.Index;
+end;
+
+procedure TBearbeitenFrame.OeffneMarkierteEinzelperson;
+begin
+  if grdListe <> nil then SelectRelativeRow(grdListe.Row);
+end;
+
 procedure TBearbeitenFrame.ClearRelativesList;
 var
   Col, Row: Integer;
 begin
-  FListNumbers := nil;
-  FListClickRow := -1;
+  VerwerfeListenSprungdaten;
   if grdListe = nil then Exit;
   for Col := 0 to grdListe.ColCount - 1 do
     for Row := 0 to grdListe.RowCount - 1 do
@@ -1624,6 +1677,15 @@ end;
 procedure TBearbeitenFrame.ShowProgress;
 begin
   if ReadOnlyChildrenMode then Exit;
+  lblWert18.Show;
+  lblWert18.Caption := '0 %';
+  lblWert18.Refresh;
+  lblWert19.Show;
+  lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.ZeigeFortschritt;
+begin
   lblWert18.Show;
   lblWert18.Caption := '0 %';
   lblWert18.Refresh;

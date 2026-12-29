@@ -30,7 +30,7 @@ procedure ClearBiologicalParents(AConnection: TSQLConnection;
 implementation
 
 uses
-  Classes, SysUtils, DB;
+  Classes, SysUtils, DB, DBParadoxConnection;
 
 function CheckedTableName(const AName, ADescription: string): string;
 var
@@ -236,23 +236,386 @@ begin
   end;
 end;
 
+type
+  TClearParentRow = record
+    Number: Integer;
+    ClearFather, ClearMother: Boolean;
+  end;
+  TClearParentRows = array of TClearParentRow;
+  TDeleteNumbers = array of Integer;
+
+  TFamilyFieldValue = record
+    Name: string;
+    TextValue: string;
+    IntValue: Integer;
+    IsInteger: Boolean;
+  end;
+  TFamilyRowBackup = array of TFamilyFieldValue;
+  TMarriageRowBackups = array of TFamilyRowBackup;
+
+procedure RollbackQuietly(ATransaction: TSQLTransaction);
+begin
+  try
+    if (ATransaction <> nil) and ATransaction.Active then
+      ATransaction.Rollback;
+  except
+    on E: Exception do ;
+  end;
+end;
+
+procedure PlanDeletePerson(AConnection: TSQLConnection;
+  const APersonTableName, AMarriageTableName: string; APersonNumber: LongInt;
+  out AClearRows: TClearParentRows; out ADeleteNumbers: TDeleteNumbers;
+  out AMarriageBackups: TMarriageRowBackups);
+var
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  FieldNames: array of string;
+  FieldIsInteger: array of Boolean;
+  Backup: TFamilyRowBackup;
+  Row: TClearParentRow;
+  PersonFound: Boolean;
+  OriginalFailure: string;
+  I: Integer;
+begin
+  AClearRows := nil;
+  ADeleteNumbers := nil;
+  AMarriageBackups := nil;
+  FieldNames := nil;
+  FieldIsInteger := nil;
+  Backup := nil;
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Transaction.Options := [stoExplicitStart];
+    Transaction.SQLConnection := AConnection;
+    Query.SQLConnection := AConnection;
+    Query.SQLTransaction := Transaction;
+    Query.ReadOnly := True;
+    try
+      Transaction.StartTransaction;
+
+      Query.SQL.Text := 'SELECT * FROM ' + APersonTableName;
+      Query.Open;
+      if (Query.FindField('Nummer') = nil) or
+         (Query.FindField('Vater') = nil) or
+         (Query.FindField('Mutter') = nil) then
+        raise EFamilyRelationWrite.Create(
+          'Die Personentabelle enthält nicht die erwarteten Felder.');
+      PersonFound := False;
+      SetLength(AClearRows, 0);
+      while not Query.EOF do
+      begin
+        if Query.FieldByName('Nummer').AsInteger = APersonNumber then
+          PersonFound := True
+        else if (Query.FieldByName('Vater').AsInteger = APersonNumber) or
+                (Query.FieldByName('Mutter').AsInteger = APersonNumber) then
+        begin
+          Row.Number := Query.FieldByName('Nummer').AsInteger;
+          Row.ClearFather :=
+            Query.FieldByName('Vater').AsInteger = APersonNumber;
+          Row.ClearMother :=
+            Query.FieldByName('Mutter').AsInteger = APersonNumber;
+          SetLength(AClearRows, Length(AClearRows) + 1);
+          AClearRows[High(AClearRows)] := Row;
+        end;
+        Query.Next;
+      end;
+      Query.Close;
+      if not PersonFound then
+        raise EFamilyRelationConflict.Create(
+          'Die Person wurde nicht gefunden.');
+
+      if AMarriageTableName <> '' then
+      begin
+        Query.SQL.Text := 'SELECT * FROM ' + AMarriageTableName;
+        Query.Open;
+        try
+          if (Query.FindField('Numr') = nil) or
+             (Query.FindField('Nummer') = nil) or
+             (Query.FindField('Epnum') = nil) then
+            raise EFamilyRelationWrite.Create(
+              'Die Beziehungstabelle enthält nicht die erwarteten Felder.');
+          SetLength(FieldNames, 0);
+          SetLength(FieldIsInteger, 0);
+          for I := 0 to Query.FieldCount - 1 do
+          begin
+            if SameText(Query.Fields[I].FieldName, 'Numr') then Continue;
+            SetLength(FieldNames, Length(FieldNames) + 1);
+            FieldNames[High(FieldNames)] := Query.Fields[I].FieldName;
+            SetLength(FieldIsInteger, Length(FieldIsInteger) + 1);
+            FieldIsInteger[High(FieldIsInteger)] :=
+              Query.Fields[I].DataType in
+                [ftSmallint, ftInteger, ftWord, ftLargeint, ftAutoInc];
+          end;
+          while not Query.EOF do
+          begin
+            if (Query.FieldByName('Nummer').AsInteger = APersonNumber) or
+               (Query.FieldByName('Epnum').AsInteger = APersonNumber) then
+            begin
+              SetLength(ADeleteNumbers, Length(ADeleteNumbers) + 1);
+              ADeleteNumbers[High(ADeleteNumbers)] :=
+                Query.FieldByName('Numr').AsInteger;
+              SetLength(Backup, Length(FieldNames));
+              for I := 0 to High(FieldNames) do
+              begin
+                Backup[I].Name := FieldNames[I];
+                Backup[I].IsInteger := FieldIsInteger[I];
+                if FieldIsInteger[I] then
+                  Backup[I].IntValue :=
+                    Query.FieldByName(FieldNames[I]).AsInteger
+                else if Query.FieldByName(FieldNames[I]).IsNull then
+                  Backup[I].TextValue := ''
+                else
+                  Backup[I].TextValue :=
+                    Query.FieldByName(FieldNames[I]).AsUTF8String;
+              end;
+              SetLength(AMarriageBackups, Length(AMarriageBackups) + 1);
+              AMarriageBackups[High(AMarriageBackups)] := Backup;
+            end;
+            Query.Next;
+          end;
+        finally
+          Query.Close;
+        end;
+      end;
+
+      Transaction.Rollback;
+    except
+      on E: Exception do
+      begin
+        OriginalFailure := E.ClassName + ': ' + E.Message;
+        RollbackOrRaise(Query, Transaction, OriginalFailure);
+        raise;
+      end;
+    end;
+  finally
+    Query.Free;
+    Transaction.Free;
+  end;
+end;
+
+procedure ClearChildParents(AQuery: TSQLQuery;
+  const APersonTableName: string; const AClearRows: TClearParentRows);
+var
+  I: Integer;
+begin
+  for I := 0 to High(AClearRows) do
+  begin
+    if AClearRows[I].ClearFather and AClearRows[I].ClearMother then
+    begin
+      AQuery.SQL.Text := 'UPDATE ' + APersonTableName +
+        ' SET Vater = :vater, Mutter = :mutter WHERE Nummer = :nummer';
+      AQuery.ParamByName('vater').AsInteger := 0;
+      AQuery.ParamByName('mutter').AsInteger := 0;
+    end
+    else if AClearRows[I].ClearFather then
+    begin
+      AQuery.SQL.Text := 'UPDATE ' + APersonTableName +
+        ' SET Vater = :vater WHERE Nummer = :nummer';
+      AQuery.ParamByName('vater').AsInteger := 0;
+    end
+    else if AClearRows[I].ClearMother then
+    begin
+      AQuery.SQL.Text := 'UPDATE ' + APersonTableName +
+        ' SET Mutter = :mutter WHERE Nummer = :nummer';
+      AQuery.ParamByName('mutter').AsInteger := 0;
+    end
+    else
+      Continue;
+    AQuery.ParamByName('nummer').AsInteger := AClearRows[I].Number;
+    AQuery.ExecSQL;
+    if AQuery.RowsAffected <> 1 then
+      raise EFamilyRelationConflict.Create(
+        'Die Elternbeziehung konnte nicht eindeutig entfernt werden.');
+  end;
+end;
+
+procedure DeleteMarriageRows(AQuery: TSQLQuery;
+  const AMarriageTableName: string; const ADeleteNumbers: TDeleteNumbers);
+var
+  I: Integer;
+begin
+  for I := 0 to High(ADeleteNumbers) do
+  begin
+    AQuery.SQL.Text := 'DELETE FROM ' + AMarriageTableName +
+      ' WHERE Numr = :nummer';
+    AQuery.ParamByName('nummer').AsInteger := ADeleteNumbers[I];
+    AQuery.ExecSQL;
+    if AQuery.RowsAffected <> 1 then
+      raise EFamilyRelationConflict.Create(
+        'Die Verbindung konnte nicht eindeutig entfernt werden.');
+  end;
+end;
+
+procedure DeletePersonRow(AQuery: TSQLQuery; const APersonTableName: string;
+  APersonNumber: LongInt);
+begin
+  AQuery.SQL.Text := 'DELETE FROM ' + APersonTableName +
+    ' WHERE Nummer = :nummer';
+  AQuery.ParamByName('nummer').AsInteger := APersonNumber;
+  AQuery.ExecSQL;
+  if AQuery.RowsAffected <> 1 then
+    raise EFamilyRelationConflict.Create(
+      'Die Person konnte nicht eindeutig gelöscht werden.');
+end;
+
+procedure RestoreMarriageRows(AConnection: TSQLConnection;
+  const AMarriageTableName: string;
+  const AMarriageBackups: TMarriageRowBackups);
+var
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Columns, Parameters: string;
+  I, J: Integer;
+begin
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Transaction.Options := [stoExplicitStart];
+    Transaction.SQLConnection := AConnection;
+    Query.SQLConnection := AConnection;
+    Query.SQLTransaction := Transaction;
+    Query.ReadOnly := False;
+    try
+      Transaction.StartTransaction;
+      for I := 0 to High(AMarriageBackups) do
+      begin
+        if Length(AMarriageBackups[I]) = 0 then
+          raise EFamilyRelationWrite.Create(
+            'Die Sicherung der Beziehung ist unvollständig.');
+        Columns := '';
+        Parameters := '';
+        for J := 0 to High(AMarriageBackups[I]) do
+        begin
+          if Columns <> '' then Columns := Columns + ', ';
+          Columns := Columns + AMarriageBackups[I][J].Name;
+          if Parameters <> '' then Parameters := Parameters + ', ';
+          Parameters := Parameters + ':' + AMarriageBackups[I][J].Name;
+        end;
+        Query.SQL.Text := 'INSERT INTO ' + AMarriageTableName + ' (' +
+          Columns + ') VALUES (' + Parameters + ')';
+        for J := 0 to High(AMarriageBackups[I]) do
+          if AMarriageBackups[I][J].IsInteger then
+            Query.ParamByName(AMarriageBackups[I][J].Name).AsInteger :=
+              AMarriageBackups[I][J].IntValue
+          else
+            Query.ParamByName(AMarriageBackups[I][J].Name).AsUnicodeString :=
+              UTF8Decode(AMarriageBackups[I][J].TextValue);
+        Query.ExecSQL;
+        if Query.RowsAffected <> 1 then
+          raise EFamilyRelationWrite.Create(
+            'Die gelöschte Verbindung konnte nicht wiederhergestellt werden.');
+      end;
+      Transaction.Commit;
+    except
+      RollbackQuietly(Transaction);
+      raise;
+    end;
+  finally
+    Query.Free;
+    Transaction.Free;
+  end;
+end;
+
+procedure DeletePersonWithRelationsSplit(AConnection: TSQLConnection;
+  const APersonTableName, AMarriageTableName: string; APersonNumber: LongInt;
+  const AClearRows: TClearParentRows; const ADeleteNumbers: TDeleteNumbers;
+  const AMarriageBackups: TMarriageRowBackups);
+var
+  Transaction: TSQLTransaction;
+  UpdateQuery: TSQLQuery;
+  OriginalFailure: string;
+begin
+  { DBParadox veröffentlicht pro Transaktion genau eine Tabelle. Deshalb
+    werden die Beziehungszeilen und die Personenänderungen in getrennten
+    Transaktionen geschrieben. Schlägt der Personenschritt fehl, werden die
+    bereits gelöschten Beziehungszeilen kompensiert; DBParadox vergibt dabei
+    für den Autoincrement-Schlüssel Numr neue Werte, die Beziehungsinhalte
+    (Nummer/Epnum und Details) bleiben erhalten. }
+  if (AMarriageTableName <> '') and (Length(ADeleteNumbers) > 0) then
+  begin
+    Transaction := TSQLTransaction.Create(nil);
+    UpdateQuery := TSQLQuery.Create(nil);
+    try
+      Transaction.Options := [stoExplicitStart];
+      Transaction.SQLConnection := AConnection;
+      UpdateQuery.SQLConnection := AConnection;
+      UpdateQuery.SQLTransaction := Transaction;
+      UpdateQuery.ReadOnly := False;
+      try
+        Transaction.StartTransaction;
+        DeleteMarriageRows(UpdateQuery, AMarriageTableName, ADeleteNumbers);
+        Transaction.Commit;
+      except
+        on E: Exception do
+        begin
+          OriginalFailure := E.ClassName + ': ' + E.Message;
+          RollbackOrRaise(UpdateQuery, Transaction, OriginalFailure);
+          raise;
+        end;
+      end;
+    finally
+      UpdateQuery.Free;
+      Transaction.Free;
+    end;
+  end;
+
+  Transaction := TSQLTransaction.Create(nil);
+  UpdateQuery := TSQLQuery.Create(nil);
+  try
+    try
+      Transaction.Options := [stoExplicitStart];
+      Transaction.SQLConnection := AConnection;
+      UpdateQuery.SQLConnection := AConnection;
+      UpdateQuery.SQLTransaction := Transaction;
+      UpdateQuery.ReadOnly := False;
+      try
+        Transaction.StartTransaction;
+        ClearChildParents(UpdateQuery, APersonTableName, AClearRows);
+        DeletePersonRow(UpdateQuery, APersonTableName, APersonNumber);
+        Transaction.Commit;
+      except
+        RollbackQuietly(Transaction);
+        raise;
+      end;
+    except
+      on E: Exception do
+      begin
+        if (AMarriageTableName <> '') and (Length(ADeleteNumbers) > 0) then
+        begin
+          try
+            RestoreMarriageRows(AConnection, AMarriageTableName,
+              AMarriageBackups);
+          except
+            on R: Exception do
+              raise EFamilyRelationWrite.CreateFmt(
+                'Die Person konnte nicht gelöscht werden (%s); ' +
+                'Rücksetzen der Beziehungen ebenfalls fehlgeschlagen (%s).',
+                [E.ClassName + ': ' + E.Message,
+                 R.ClassName + ': ' + R.Message]);
+          end;
+        end;
+        raise;
+      end;
+    end;
+  finally
+    UpdateQuery.Free;
+    Transaction.Free;
+  end;
+end;
+
 procedure DeletePersonWithRelations(AConnection: TSQLConnection;
   const APersonTableName, AMarriageTableName: string;
   APersonNumber: LongInt);
 var
   Transaction: TSQLTransaction;
-  Query, UpdateQuery: TSQLQuery;
+  UpdateQuery: TSQLQuery;
   PersonTable, MarriageTable, OriginalFailure: string;
-  DeleteNumbers: array of Integer;
-  ClearRows: array of record
-    Number: Integer;
-    ClearFather, ClearMother: Boolean;
-  end;
-  PersonFound: Boolean;
-  I: Integer;
+  DeleteNumbers: TDeleteNumbers;
+  ClearRows: TClearParentRows;
+  MarriageBackups: TMarriageRowBackups;
 begin
-  DeleteNumbers := nil;
-  ClearRows := nil;
   if AConnection = nil then
     raise EFamilyRelationWrite.Create('Die Datenbankverbindung fehlt.');
   if APersonNumber <= 0 then
@@ -265,127 +628,42 @@ begin
   else
     MarriageTable := '';
 
+  PlanDeletePerson(AConnection, PersonTable, MarriageTable, APersonNumber,
+    ClearRows, DeleteNumbers, MarriageBackups);
+
+  if AConnection is TDBParadoxConnection then
+  begin
+    DeletePersonWithRelationsSplit(AConnection, PersonTable, MarriageTable,
+      APersonNumber, ClearRows, DeleteNumbers, MarriageBackups);
+    Exit;
+  end;
+
+  { Verbindungen, die mehrere Tabellen in einer Transaktion schreiben können,
+    behalten den atomaren Einzeltransaktionspfad. }
   Transaction := TSQLTransaction.Create(nil);
-  Query := TSQLQuery.Create(nil);
   UpdateQuery := TSQLQuery.Create(nil);
   try
     Transaction.Options := [stoExplicitStart];
     Transaction.SQLConnection := AConnection;
-    Query.SQLConnection := AConnection;
-    Query.SQLTransaction := Transaction;
-    Query.ReadOnly := True;
     UpdateQuery.SQLConnection := AConnection;
     UpdateQuery.SQLTransaction := Transaction;
+    UpdateQuery.ReadOnly := False;
     try
       Transaction.StartTransaction;
-
-      Query.SQL.Text := 'SELECT * FROM ' + PersonTable;
-      Query.Open;
-      if (Query.FindField('Nummer') = nil) or
-         (Query.FindField('Vater') = nil) or
-         (Query.FindField('Mutter') = nil) then
-        raise EFamilyRelationWrite.Create(
-          'Die Personentabelle enthält nicht die erwarteten Felder.');
-      PersonFound := False;
-      SetLength(ClearRows, 0);
-      while not Query.EOF do
-      begin
-        if Query.FieldByName('Nummer').AsInteger = APersonNumber then
-          PersonFound := True
-        else
-        begin
-          if (Query.FieldByName('Vater').AsInteger = APersonNumber) or
-             (Query.FieldByName('Mutter').AsInteger = APersonNumber) then
-          begin
-            SetLength(ClearRows, Length(ClearRows) + 1);
-            ClearRows[High(ClearRows)].Number :=
-              Query.FieldByName('Nummer').AsInteger;
-            ClearRows[High(ClearRows)].ClearFather :=
-              Query.FieldByName('Vater').AsInteger = APersonNumber;
-            ClearRows[High(ClearRows)].ClearMother :=
-              Query.FieldByName('Mutter').AsInteger = APersonNumber;
-          end;
-        end;
-        Query.Next;
-      end;
-      Query.Close;
-      if not PersonFound then
-        raise EFamilyRelationConflict.Create(
-          'Die Person wurde nicht gefunden.');
-
-      SetLength(DeleteNumbers, 0);
-      if MarriageTable <> '' then
-      begin
-        Query.SQL.Text := 'SELECT * FROM ' + MarriageTable;
-        Query.Open;
-        if (Query.FindField('Numr') = nil) or
-           (Query.FindField('Nummer') = nil) or
-           (Query.FindField('Epnum') = nil) then
-          raise EFamilyRelationWrite.Create(
-            'Die Beziehungstabelle enthält nicht die erwarteten Felder.');
-        while not Query.EOF do
-        begin
-          if (Query.FieldByName('Nummer').AsInteger = APersonNumber) or
-             (Query.FieldByName('Epnum').AsInteger = APersonNumber) then
-          begin
-            SetLength(DeleteNumbers, Length(DeleteNumbers) + 1);
-            DeleteNumbers[High(DeleteNumbers)] :=
-              Query.FieldByName('Numr').AsInteger;
-          end;
-          Query.Next;
-        end;
-        Query.Close;
-      end;
-
-      for I := 0 to High(ClearRows) do
-      begin
-        if ClearRows[I].ClearFather and ClearRows[I].ClearMother then
-          UpdateQuery.SQL.Text := 'UPDATE ' + PersonTable +
-            ' SET Vater = 0, Mutter = 0 WHERE Nummer = :nummer'
-        else if ClearRows[I].ClearFather then
-          UpdateQuery.SQL.Text := 'UPDATE ' + PersonTable +
-            ' SET Vater = 0 WHERE Nummer = :nummer'
-        else
-          UpdateQuery.SQL.Text := 'UPDATE ' + PersonTable +
-            ' SET Mutter = 0 WHERE Nummer = :nummer';
-        UpdateQuery.ParamByName('nummer').AsInteger := ClearRows[I].Number;
-        UpdateQuery.ExecSQL;
-        if UpdateQuery.RowsAffected <> 1 then
-          raise EFamilyRelationConflict.Create(
-            'Die Elternbeziehung konnte nicht eindeutig entfernt werden.');
-      end;
-
-      for I := 0 to High(DeleteNumbers) do
-      begin
-        UpdateQuery.SQL.Text := 'DELETE FROM ' + MarriageTable +
-          ' WHERE Numr = :nummer';
-        UpdateQuery.ParamByName('nummer').AsInteger := DeleteNumbers[I];
-        UpdateQuery.ExecSQL;
-        if UpdateQuery.RowsAffected <> 1 then
-          raise EFamilyRelationConflict.Create(
-            'Die Verbindung konnte nicht eindeutig entfernt werden.');
-      end;
-
-      UpdateQuery.SQL.Text := 'DELETE FROM ' + PersonTable +
-        ' WHERE Nummer = :nummer';
-      UpdateQuery.ParamByName('nummer').AsInteger := APersonNumber;
-      UpdateQuery.ExecSQL;
-      if UpdateQuery.RowsAffected <> 1 then
-        raise EFamilyRelationConflict.Create(
-          'Die Person konnte nicht eindeutig gelöscht werden.');
-
+      ClearChildParents(UpdateQuery, PersonTable, ClearRows);
+      DeleteMarriageRows(UpdateQuery, MarriageTable, DeleteNumbers);
+      DeletePersonRow(UpdateQuery, PersonTable, APersonNumber);
       Transaction.Commit;
     except
       on E: Exception do
       begin
         OriginalFailure := E.ClassName + ': ' + E.Message;
-        RollbackOrRaise(Query, Transaction, OriginalFailure);
+        RollbackOrRaise(UpdateQuery, Transaction, OriginalFailure);
         raise;
       end;
     end;
   finally
     UpdateQuery.Free;
-    Query.Free;
     Transaction.Free;
   end;
 end;
@@ -778,7 +1056,9 @@ begin
     try
       Transaction.StartTransaction;
       Query.SQL.Text := 'UPDATE ' + PersonTable +
-        ' SET Vater = 0, Mutter = 0 WHERE Nummer = :nummer';
+        ' SET Vater = :vater, Mutter = :mutter WHERE Nummer = :nummer';
+      Query.ParamByName('vater').AsInteger := 0;
+      Query.ParamByName('mutter').AsInteger := 0;
       Query.ParamByName('nummer').AsInteger := AChild;
       Query.ExecSQL;
       if Query.RowsAffected <> 1 then
