@@ -70,6 +70,7 @@ begin
   if FileName = '' then
     raise EArgumentException.Create('FileName must not be empty.');
 
+  CaptionRecord := '';
   FillChar(CaptionRecord, SizeOf(CaptionRecord), 0);
   CaptionRecord := Caption;
   OutputStream := TFileStream.Create(FileName, fmCreate);

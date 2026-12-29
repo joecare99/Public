@@ -9,12 +9,11 @@ files; update this index when state changes.
 P2 core writes/interoperability, P3 expansion.
 
 Current blockers and the proposed sequence for resolving them are in the
-[roadmap](Roadmap.md#blocker-resolution-sequence).
-The user's first-release scope includes editing, verified backup/restore and
-GEDCOM 5.5.1 import/export as well as read-only navigation; a read-only build
-alone is an intermediate milestone. Reports are included incrementally only
-when individually verified. All operation-specific safety gates remain in
-force.
+[roadmap](Roadmap.md#blocker-resolution-sequence). The first final release
+targets the full 5.1a feature set and native round trips, including empty
+tenant creation, editing, verified backup/restore, GEDCOM and reporting.
+Incomplete builds are intermediate milestones; operation-specific safety
+gates remain in force.
 
 ## E01 — Baseline, evidence and delivery foundation
 
@@ -25,6 +24,7 @@ blocked or unknown.
 
 - [AW52-0001 — Create DevOps plan and ticket foundation](Tickets/AW52-0001.md)
 - [AW52-0002 — Baseline and traceability inventory](Tickets/AW52-0002.md)
+- [AW52-0045 — Port Delphi behavioral tests to FPCUnit](Tickets/AW52-0045.md)
 - Evidence: [baseline and traceability matrix](Evidence-Matrix.md).
 
 ### F01.02 — Reproducible quality gates
@@ -33,10 +33,14 @@ keep synthetic, provider integration, reference-comparison and UI tests
 distinct.
 
 - [AW52-0003 — Reproducible Windows/Linux gates](Tickets/AW52-0003.md)
-  - Current state: latest full suites passed (767 tests/14 ignored Windows;
-    772 tests/26 ignored Linux).
-    Portable PDF output is verified in AW52-0025; fixture-dependent provider
-    behaviors and other release gates remain open. See the [evidence matrix](Evidence-Matrix.md).
+  - Current state: latest fresh Windows full suite passed (876 tests/17
+    ignored); the Linux full suite ran 882 (30 ignored) with one reproducible
+    MainFormResize work-area failure on the current WSL display. The focused
+    transferred weekday suite passes on both platforms. See the evidence matrix.
+    Existing portable PDF paths are verified in AW52-0025, but do not
+    establish report parity for the selected fpPDF target. Fixture-dependent
+    provider behaviors and other release gates remain open. See the
+    [evidence matrix](Evidence-Matrix.md).
 - [AW52-0027 — Characterize source-title matching](Tickets/AW52-0027.md)
   - In review: synthetic exact-title and duplicate tests pass on Windows and
     Linux; the Linux C-locale guard checks the active locale. Legacy
@@ -82,6 +86,9 @@ Provide explicit tenant selection, safe switching and visible tenant identity.
 - [AW52-0021 — Verify isolated preview tenant switches](Tickets/AW52-0021.md)
   - In review: Windows/Linux synthetic A→B→A, cancellation, late failure,
     search/history isolation and unchanged tenant files are covered.
+- [AW52-0046 — Create a compatible empty tenant](Tickets/AW52-0046.md)
+  - Blocked: the complete empty 5.1a schema and provider creation/index
+    compatibility have not been established.
 
 ### F02.02 — Storage boundary
 Separate tenant session and provider behavior enough for verified workflows;
@@ -113,6 +120,13 @@ Provide supported person search, details and related-person navigation with
 legacy data constraints visible.
 
 - [AW52-0008 — Person search and family navigation](Tickets/AW52-0008.md)
+- [AW52-0044 — Provide DataModule-owned place suggestion snapshots](Tickets/AW52-0044.md)
+  - Blocked: the target ownership and snapshot behavior are documented in
+    [Architecture](Architecture.md#tenant-owned-background-work-and-place-suggestions).
+    A UI-thread timer is the chosen scheduler; cursor ownership, bounded
+    work and lifecycle handling remain to be implemented and tested. No tenant
+    writes are in scope.
+
 
 ### F03.02 — Editing and relationships
 Implement bounded CRUD only after provider/recovery gates and explicit
@@ -122,9 +136,10 @@ relationship semantics pass.
 
 ### F03.03 — Additional reference features
 Convert verified Delphi workflows into prioritized feature tickets; do not
-equate a compiled form with delivered behavior. Reporting must use LazReport
-and/or fpReport, not QuickReport; migrate and verify each workflow before
-enabling it in the product. Legacy shims remain reference/test material.
+equate a compiled form with delivered behavior. Port the QuickReport-free
+Delphi reporting design using fpPDF for PDF; LazReport is not a target
+dependency. Migrate and verify each workflow before enabling it in the
+product. Existing shims and experimental paths remain reference material.
 
 - [AW52-0040 — Route tenant lifecycle and tab data through the data module](Tickets/AW52-0040.md)
   - P0, In Progress: the configured main window's Auswahl grid now displays
@@ -154,10 +169,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     it scans on the UI thread and is not a cross-query snapshot. The
     configured Geschwister tab lists uniquely identified shared-parent
     siblings and allows selection by double-click or Enter through the
-    existing unique-number lookup. `Ehen u.a.` now shows a bounded read-only
-    data-module partnership list; legacy input controls are hidden and
-    disabled. Eligible partner rows now navigate through the same
-    unique-number lookup by double-click or Enter. The Bearbeiten children
+    existing unique-number lookup. `Ehen u.a.` retains its legacy controls
+    and selects a relationship record on a single click without navigating
+    the person. Relationship editing and full Delphi parity remain open;
+    see AW52-0035. The Bearbeiten children
     grid now shows bounded, read-only parent-reference matches from the data
     module, with its old popup disabled; double-click and Enter navigate via
     the unique-number lookup. A separate read-only context shows the selected
@@ -172,15 +187,15 @@ enabling it in the product. Legacy shims remain reference/test material.
     and private GTK2 96/144-DPI text screenshots are recorded in AW52-0040.
     The configured address host follows the same selection and shows
     supported address fields, including `Ort`, without legacy inputs.
-    The configured Bilder tab now explicitly indicates that loading is
-    unavailable and clears/hides all legacy slots. Test-only anchored
-    handles and JPEG dimension checks have been characterized on Windows
-    and Linux. Synthetic tests now also characterize hardlinks outside the
-    test tenant, symlinked root parents and Linux mode-bit denial; no general
-    containment or session-lifetime guarantee follows. Isolated synthetic
-    JPEG probes show that the decoder accepts truncated streams, sometimes
-    with different pixels from the intact decoded image, even after an
-    artificial end marker makes a tail check pass. A test-only delayed-result
+    The configured Bilder tab now loads the selected person's legacy a-y
+    JPEG slots through an injected, tenant-bound gallery repository; the
+    View and ViewModel receive neither storage paths nor filesystem access.
+    The file adapter uses anchored handles, per-image/aggregate byte limits
+    and JPEG dimension bounds. The storage-neutral repository contract can
+    also be implemented by a future media-table provider. Image swapping
+    remains disabled. Synthetic tests characterize symlinks and other path
+    cases, but do not prove a general tenant-lifecycle or hostile-JPEG
+    guarantee; the JPEG decoder accepts some truncated streams. A test-only delayed-result
     observer shows source identity alone accepts stale A results after A-to-B
     and A-to-B-to-A; observed data-link generation rejects them except while
     `DisableControls` suppresses its notifications. Restoring a nil-bound
@@ -331,7 +346,7 @@ enabling it in the product. Legacy shims remain reference/test material.
   - Review: reuse the frame for the existing bounded parent-link snapshot,
     without claiming Delphi step-sibling parity or enabling writes.
 - [AW52-0034 — Safe read-only details frame](Tickets/AW52-0034.md) — P1, Blocked.
-- [AW52-0035 — Safe read-only relationship frame](Tickets/AW52-0035.md) — P1, Blocked.
+- [AW52-0035 — Delphi-compatible relationship frame](Tickets/AW52-0035.md) — P1, In progress.
 - [AW52-0036 — Read-only person text tab](Tickets/AW52-0036.md) — P2, Blocked.
 - [AW52-0037 — Read-only address tab](Tickets/AW52-0037.md) — P2, Blocked.
 - [AW52-0038 — Read-only image tab](Tickets/AW52-0038.md) — P2, Blocked.
@@ -393,11 +408,19 @@ writes on disposable fixtures.
     remain unsupported.
     Editing and recovery remain blocked.
 - [AW52-0041 — Map the marriage-edit write capability](Tickets/AW52-0041.md)
-  - In Progress: the consumer API now exposes one DataModule-owned
-    `WriteMarriagePair` action rather than transaction primitives. It safely
-    refuses ambient transactions, but the normal open-dataset lifecycle
-    activates the shared transaction; design that lifecycle before testing
-    actual `MRG.DB` writes. No UI or product write enablement.
+  - Review: `WriteMarriagePair` now uses an independent explicit
+    DataModule-owned transaction and query for DBParadox, preserving an open
+    `Table5` cursor and its separate transaction in a synthetic commit test.
+    Actual copied `Muster.MRG` metadata shows five `intl` secondary indexes;
+    a separate disposable clone's write is refused at XG0 with
+    `EDBParadoxUnsupportedSecondaryIndexFeature`. All 12 clone table/index
+    hashes remained unchanged after rollback; the empty lock artifact was
+    removed with the clone. The authorized copy still matches its 12-member
+    manifest. Windows passes 14 adapter tests; Linux GTK2 projects build, but
+    runtime is blocked by the unavailable display (the `nogui` runner fails
+    setup and is not counted). Actual commit/reopen and post-DML rollback
+    remain unverified. The configured connection remains read-only; no UI
+    enables writes.
 - [AW52-0042 — Define DataModule-owned global-list rename and merge](Tickets/AW52-0042.md)
   - Blocked: `IGenealogyDataModule` declares rename/merge operations for
     given names, surnames, places, sources and occupations. Empty inputs and
@@ -492,10 +515,28 @@ writes on disposable fixtures.
     is rejected by the locked expected-member check; retry conflicts until
     rollback, preserving the second commit. A competing staged commit while
     the first publisher holds the lock is refused, and after the first
-    publication its retry conflicts until rollback. Next: inject a handled
-    first-publication failure before replacement and test both transactions.
+    publication its retry conflicts until rollback. An injected failure before
+    stage build releases the lock and retains both transactions; a second
+    commit makes the first retry conflict, whereas a second rollback permits
+    first retry. A handled failure after writing the first staged `.DB` also
+    cleans the stage, releases the lock and preserves those retry boundaries.
+    The same holds after all four members are written, before `EndBuild` and
+    validation. After successful delegate validation, a handled test exception
+    has the same cleanup and retry boundaries. A fault after the locked
+    snapshot recheck also releases the lock and retains those boundaries.
+    After journal preparation, a handled fault removes the synthetic journal
+    and stage with the same retry boundaries. After the first live replacement,
+    a handled fault compensates to the original bytes with the same retry
+    boundaries. Next: characterize failure after the final live replacement.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
+- [AW52-0043 — Verify `intl` secondary-index write compatibility](Tickets/AW52-0043.md)
+  - Blocked: actual MRG writes fail closed on `intl`. The record encoder uses
+    CP1252 for alpha writes despite `intl` read decoding as CP437; the XG/YG
+    builder and validator sort composite keys bytewise, and the experimental
+    comparator is not integrated or validated for mixed-field MRG keys.
+    Establish the field encoding and composite comparison contract before any
+    writer integration; no application write gate is opened.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

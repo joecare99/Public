@@ -5,7 +5,7 @@ unit tst_AHW52_QuickReportCompatTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52QuickReportCompat = class(TTestCase)

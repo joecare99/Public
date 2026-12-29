@@ -28,8 +28,29 @@ function ManifestGleich(AManifest1, AManifest2: TStringList;
   out AUnterschied: string): Boolean;
 function DateiKopieren(const AQuelle, AZiel: string): Boolean;
 function FixtureKopieren(const AQuelle, AZiel: string): Boolean;
+function NeuerGoldenOrdner(const APraefix: string): string;
 
 implementation
+
+uses Windows;
+
+function NeuerGoldenOrdner(const APraefix: string): string;
+var
+  I: Integer;
+begin
+  for I := 0 to 9999 do
+  begin
+    Result := APraefix + IntToStr(I);
+    if CreateDirectory(PChar(Result), nil) then
+    begin
+      Result := IncludeTrailingPathDelimiter(Result);
+      Exit;
+    end;
+    if GetLastError <> ERROR_ALREADY_EXISTS then
+      RaiseLastOSError;
+  end;
+  raise Exception.Create('Kein freier Golden-Testordner verfuegbar');
+end;
 
 function Pruefsumme(const ADatei: string): string;
 var
@@ -110,10 +131,10 @@ begin
         Continue;
       name := suche.Name;
       pfad := ADir + name;
-      Result.Add(name + '|' + IntToStr(suche.Size) + '|' + Pruefsumme(pfad));
+      Result.Add(AnsiLowerCase(name) + '|' + IntToStr(suche.Size) + '|' + Pruefsumme(pfad));
     until FindNext(suche) <> 0;
   finally
-    FindClose(suche);
+    SysUtils.FindClose(suche);
   end;
 end;
 
@@ -185,7 +206,7 @@ begin
         Exit;
     until FindNext(suche) <> 0;
   finally
-    FindClose(suche);
+    SysUtils.FindClose(suche);
   end;
   Result := True;
 end;

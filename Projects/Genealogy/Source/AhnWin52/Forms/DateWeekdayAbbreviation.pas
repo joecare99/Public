@@ -7,6 +7,7 @@ unit DateWeekdayAbbreviation;
 interface
 
 function ResolveDateWeekdayAbbreviation(const DateText: string): string;
+function DateValidationMessage(const DayText, MonthText, YearText: string): string;
 
 implementation
 
@@ -33,6 +34,19 @@ begin
     6: Result := 'Fr';
     7: Result := 'Sa';
   end;
+end;
+
+function DateValidationMessage(const DayText, MonthText, YearText: string): string;
+var
+  DateText: string;
+  Value: TDateTime;
+begin
+  Result := '';
+  if (Trim(DayText) = '') and (Trim(MonthText) = '') and
+    (Trim(YearText) = '') then Exit;
+  DateText := DayText + '.' + MonthText + '.' + YearText;
+  if not TryStrToDate(DateText, Value) then
+    Result := 'Datum : ' + DateText + '   Okay ?';
 end;
 
 end.

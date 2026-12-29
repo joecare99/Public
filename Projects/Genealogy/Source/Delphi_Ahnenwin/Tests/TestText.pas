@@ -3,8 +3,8 @@ unit TestText;
 interface
 
 uses
-  TestFramework, Classes, Forms, StdCtrls, DBCtrls, AHNText, AHNTextVM,
-  AHNTextAktionen;
+  TestFramework, Classes, Forms, StdCtrls, DBCtrls, DB, DBClient, AHNText, AHNTextVM,
+  AHNTextAktionen, AHNVirtuelleFelder;
 
 type
   TTextTests = class(TTestCase)
@@ -19,6 +19,7 @@ type
     procedure TestTitelTrimUndRohwert;
     procedure TestZeigeTitel;
     procedure TestKommentarExit;
+    procedure TestKommentarEditorVerstecktUndErhaeltVirtuelleZeilen;
   end;
 
 implementation
@@ -110,6 +111,42 @@ begin
   FFrame.SetzeTextAktionen(nil);
   FFrame.dbmKommentar.OnExit(FFrame.dbmKommentar);
   CheckEquals(1, probe.Anzahl, 'Nach Trennung kein weiterer Aufruf');
+end;
+
+procedure TTextTests.TestKommentarEditorVerstecktUndErhaeltVirtuelleZeilen;
+var
+  Daten: TClientDataSet;
+  Host: TForm;
+  Gespeichert, Virtuell, Sichtbar: string;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Host := TForm.Create(nil);
+  try
+    FFrame.Parent := Host;
+    Host.Handle;
+    Daten.FieldDefs.Add('Kommentar', ftMemo, 0);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Kommentar').AsString :=
+      '!GEDCOM UID: abc'#13#10'!GEDCOM TITL: Sir'#13#10'Alter Text';
+    Daten.Post;
+    FFrame.BindeDaten(Daten);
+    CheckEquals('Alter Text', FFrame.dbmKommentar.Lines.Text);
+
+    Daten.Edit;
+    FFrame.dbmKommentar.Lines.Text := 'Neuer Text';
+    Daten.Post;
+    Gespeichert := Daten.FieldByName('Kommentar').AsString;
+    TrenneKommentar(Gespeichert, Virtuell, Sichtbar);
+    Check(Pos('!GEDCOM UID: abc', Virtuell) > 0);
+    Check(Pos('!GEDCOM TITL: Sir', Virtuell) > 0);
+    CheckEquals('Neuer Text', Sichtbar);
+  finally
+    FFrame.BindeDaten(nil);
+    FFrame.Parent := nil;
+    Host.Free;
+    Daten.Free;
+  end;
 end;
 
 initialization

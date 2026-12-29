@@ -33,11 +33,12 @@ object AuswahlFrame: TAuswahlFrame
       Height = 13
       Caption = 'Datensatz-Nr.'
     end
-    object edtNameOderNummer: TEdit
+    object edtNameOderNummer: TTextHintEdit
       Left = 136
       Top = 9
       Width = 200
       Height = 21
+      TextHint = 'Name oder Nummer eingeben'
       TabOrder = 0
       OnExit = edtNameOderNummerExit
       OnKeyDown = edtNameOderNummerKeyDown
@@ -50,11 +51,12 @@ object AuswahlFrame: TAuswahlFrame
       Height = 13
       Caption = 'Vornamen'
     end
-    object edtVornamen: TEdit
+    object edtVornamen: TTextHintEdit
       Left = 396
       Top = 9
       Width = 190
       Height = 21
+      TextHint = 'Vorname (optional)'
       TabOrder = 1
       OnExit = edtVornamenExit
       OnKeyDown = edtVornamenKeyDown

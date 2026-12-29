@@ -31,7 +31,7 @@ type
     function BildIstRotDominant(ABild: TImage): Boolean;
     function DateiIstRotDominant(const ADatei: string): Boolean;
     function DateiIstBlauDominant(const ADatei: string): Boolean;
-    function DateiBytes(const ADatei: string): string;
+    function DateiBytes(const ADatei: string): AnsiString;
     procedure ErzeugeJpeg(const ABuchstabe: string; AFarbe: TColor);
     procedure LoescheTestBilder;
     procedure HostKlick(AAntwort: TDialogAntwort; out AProtokoll: string);
@@ -169,7 +169,7 @@ begin
   end;
 end;
 
-function TBilderGalerieHostTests.DateiBytes(const ADatei: string): string;
+function TBilderGalerieHostTests.DateiBytes(const ADatei: string): AnsiString;
 var
   stream: TFileStream;
 begin
@@ -296,7 +296,8 @@ end;
 
 procedure TBilderGalerieHostTests.TestJaTauschtDateienUndSetztImage1;
 var
-  protokoll, vorherA, vorherB: string;
+  protokoll: string;
+  vorherA, vorherB: AnsiString;
 begin
   ErzeugeJpeg('a', clRed);
   ErzeugeJpeg('b', clBlue);
@@ -321,7 +322,8 @@ end;
 
 procedure TBilderGalerieHostTests.TestNeinLaesstDateienUndImage1Unveraendert;
 var
-  protokoll, vorherA, vorherB, signatur: string;
+  protokoll, signatur: string;
+  vorherA, vorherB: AnsiString;
 begin
   ErzeugeJpeg('a', clRed);
   ErzeugeJpeg('b', clBlue);
@@ -332,9 +334,9 @@ begin
   HostKlick(daNein, protokoll);
 
   Check(Pos('|Nein', protokoll) > 0, 'Host hat Nein erhalten');
-  CheckEquals(vorherA, DateiBytes(BildDatei('a')),
+  Check(vorherA = DateiBytes(BildDatei('a')),
     'erste Datei bleibt bytegleich');
-  CheckEquals(vorherB, DateiBytes(BildDatei('b')),
+  Check(vorherB = DateiBytes(BildDatei('b')),
     'zweite Datei bleibt bytegleich');
   CheckEquals(signatur, BildSignatur(Form1.BearbeitenFrame.imgPersonenbild),
     'Image1 bleibt unveraendert');
@@ -344,7 +346,8 @@ end;
 
 procedure TBilderGalerieHostTests.TestAbbrechenLaesstDateienUndImage1Unveraendert;
 var
-  protokoll, vorherA, vorherB, signatur: string;
+  protokoll, signatur: string;
+  vorherA, vorherB: AnsiString;
 begin
   ErzeugeJpeg('a', clRed);
   ErzeugeJpeg('b', clBlue);
@@ -355,9 +358,9 @@ begin
   HostKlick(daAbbrechen, protokoll);
 
   Check(Pos('|Abbrechen', protokoll) > 0, 'Host hat Abbrechen erhalten');
-  CheckEquals(vorherA, DateiBytes(BildDatei('a')),
+  Check(vorherA = DateiBytes(BildDatei('a')),
     'erste Datei bleibt bytegleich');
-  CheckEquals(vorherB, DateiBytes(BildDatei('b')),
+  Check(vorherB = DateiBytes(BildDatei('b')),
     'zweite Datei bleibt bytegleich');
   CheckEquals(signatur, BildSignatur(Form1.BearbeitenFrame.imgPersonenbild),
     'Image1 bleibt unveraendert');

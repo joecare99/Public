@@ -32,8 +32,15 @@ type
     procedure ProcessTerminationRecoversEveryPublishBoundary;
     procedure RecoveryProcessTerminationIsRepeatable;
     procedure PrimaryAdapterBuildsAndValidatesPublishedFamily;
+    procedure PrimaryAdapterPublishesExplicitCodePage;
+    procedure SQLDBPublishesExplicitCP850Alpha;
+    procedure SQLDBPublishesExplicitCP437AndCP1252Alpha;
+    procedure SQLDBDatasetFieldsFollowConnectionAccess;
+    procedure SQLDBStrictCodePageRejectsAmbiguousSort;
     procedure PrimaryAdapterRejectsMismatchedMemoMembership;
     procedure SecondaryAdapterBuildsAndValidatesTwoXgFamily;
+    procedure SecondaryAdapterPublishesExplicitCodePage;
+    procedure SQLDBUsesRegisteredSecondaryComparator;
     procedure SecondaryAdapterRejectsCaseInsensitiveAlphaPrimaryKey;
     procedure SecondaryAdapterCharacterizesMixedNumericAlphaKeys;
     procedure SecondaryAdapterRejectsTruncatedKeyDescriptors;
@@ -61,13 +68,16 @@ uses
   DBParadoxTableFileBuilder, DBParadoxFileReader,
   DBParadoxSecondaryFamilyAdapter, DBParadoxSecondaryIndexBuilder,
   DBParadoxSecondaryIndexValidator,
-  DBParadoxFamilySnapshot, DBParadoxDMLExecutor;
+  DBParadoxFamilySnapshot, DBParadoxDMLExecutor, DBParadoxComparator,
+  DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental;
 
 const
   EightFileMembers: array[0..7] of string = (
     '.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02');
 
 type
+  ETestLockedStageFailure = class(Exception);
+
   TTestBoundaryConnection = class(TDBParadoxConnection)
   protected
     procedure PublishFamily(const ATableFileName: string;
@@ -90,15 +100,41 @@ type
   TTestLockedStageBuilder = class(TInterfacedObject, IDBParadoxFamilyStageBuilder)
   private
     FDelegate: IDBParadoxFamilyStageBuilder;
-    FOnLocked: TNotifyEvent;
+    FOnLocked, FOnStagedMember: TNotifyEvent;
+    FStagedFile: string;
   public
     constructor Create(const ADelegate: IDBParadoxFamilyStageBuilder;
-      AOnLocked: TNotifyEvent);
+      AOnLocked, AOnStagedMember: TNotifyEvent);
     procedure BeginBuild(const AStageDirectory, ATableBaseName: string;
       const AMembers: TDBParadoxFamilyMembers);
     procedure BuildMember(const AStageDirectory, ATableBaseName, AMember: string);
     procedure EndBuild;
     procedure AbortBuild;
+    property StagedFile: string read FStagedFile;
+  end;
+
+  TTestPostValidationWrapper = class(TInterfacedObject, IDBParadoxFamilyValidator)
+  private
+    FDelegate: IDBParadoxFamilyValidator;
+    FOnValidated: TNotifyEvent;
+  public
+    StageDirectory, TableBaseName: string;
+    MemberCount: Integer;
+    constructor Create(const ADelegate: IDBParadoxFamilyValidator;
+      AOnValidated: TNotifyEvent);
+    procedure Validate(const AStageDirectory, ATableBaseName: string;
+      const AMembers: TDBParadoxFamilyMembers);
+  end;
+
+  TTestSnapshotFaultInjector = class(TInterfacedObject,
+    IDBParadoxPublicationFaultInjector)
+  private
+    FOnSnapshotRechecked, FOnJournalPrepared, FOnFirstReplacement: TNotifyEvent;
+  public
+    constructor Create(AOnSnapshotRechecked, AOnJournalPrepared,
+      AOnFirstReplacement: TNotifyEvent);
+    procedure Checkpoint(AEvent: TDBParadoxPublicationEvent;
+      AMemberIndex: Integer);
   end;
 
   TTestLockedConnection = class(TDBParadoxConnection)
@@ -108,17 +144,29 @@ type
       const AValidator: IDBParadoxFamilyValidator;
       const AExpectedMembers: TDBParadoxExpectedFamilyMembers); override;
   public
-    OnLocked: TNotifyEvent;
+    OnLocked, OnStagedMember, OnStageValidated, OnSnapshotRechecked,
+      OnJournalPrepared, OnFirstReplacement: TNotifyEvent;
   end;
 
   TTestCompetingCommit = class
   public
     Directory: string;
     Transaction: TSQLTransaction;
-    Called, Succeeded, ActiveAfter: Boolean;
-    LockError: string;
-    BeforeAttempt, AfterAttempt: array[0..3] of TBytes;
+    Called, Succeeded, ActiveAfter, FailAfterAttempt: Boolean;
+    StageSeen, ValidationSeen, SnapshotSeen, SnapshotLockRefused, JournalSeen,
+      JournalLockRefused, ReplacementSeen, ReplacementLockRefused,
+      FailAfterValidate, FailAtSnapshot, FailAtJournal: Boolean;
+    StagedFile, LockError: string;
+    StageCount, FailAtStageMember: Integer;
+    StagedSizes: array[0..3] of Integer;
+    BeforeAttempt, AfterAttempt, StagedImages: array[0..3] of TBytes;
     procedure Attempt(Sender: TObject);
+    procedure FailAfterStagedMember(Sender: TObject);
+    procedure ObserveValidation(Sender: TObject);
+    function FamilyLockRefused: Boolean;
+    procedure ObserveSnapshot(Sender: TObject);
+    procedure ObserveJournal(Sender: TObject);
+    procedure FailAfterFirstReplacement(Sender: TObject);
   end;
 
   TTestStageBuilder = class(TInterfacedObject, IDBParadoxFamilyStageBuilder)
@@ -569,11 +617,13 @@ begin
 end;
 
 constructor TTestLockedStageBuilder.Create(
-  const ADelegate: IDBParadoxFamilyStageBuilder; AOnLocked: TNotifyEvent);
+  const ADelegate: IDBParadoxFamilyStageBuilder;
+  AOnLocked, AOnStagedMember: TNotifyEvent);
 begin
   inherited Create;
   FDelegate := ADelegate;
   FOnLocked := AOnLocked;
+  FOnStagedMember := AOnStagedMember;
 end;
 
 procedure TTestLockedStageBuilder.BeginBuild(const AStageDirectory,
@@ -587,6 +637,9 @@ procedure TTestLockedStageBuilder.BuildMember(const AStageDirectory,
   ATableBaseName, AMember: string);
 begin
   FDelegate.BuildMember(AStageDirectory, ATableBaseName, AMember);
+  FStagedFile := IncludeTrailingPathDelimiter(AStageDirectory) +
+    ATableBaseName + AMember;
+  if Assigned(FOnStagedMember) then FOnStagedMember(Self);
 end;
 
 procedure TTestLockedStageBuilder.EndBuild;
@@ -599,15 +652,68 @@ begin
   FDelegate.AbortBuild;
 end;
 
+constructor TTestPostValidationWrapper.Create(
+  const ADelegate: IDBParadoxFamilyValidator; AOnValidated: TNotifyEvent);
+begin
+  inherited Create;
+  FDelegate := ADelegate;
+  FOnValidated := AOnValidated;
+end;
+
+procedure TTestPostValidationWrapper.Validate(const AStageDirectory,
+  ATableBaseName: string; const AMembers: TDBParadoxFamilyMembers);
+begin
+  FDelegate.Validate(AStageDirectory, ATableBaseName, AMembers);
+  StageDirectory := AStageDirectory;
+  TableBaseName := ATableBaseName;
+  MemberCount := Length(AMembers);
+  if Assigned(FOnValidated) then FOnValidated(Self);
+end;
+
+constructor TTestSnapshotFaultInjector.Create(AOnSnapshotRechecked,
+  AOnJournalPrepared, AOnFirstReplacement: TNotifyEvent);
+begin
+  inherited Create;
+  FOnSnapshotRechecked := AOnSnapshotRechecked;
+  FOnJournalPrepared := AOnJournalPrepared;
+  FOnFirstReplacement := AOnFirstReplacement;
+end;
+
+procedure TTestSnapshotFaultInjector.Checkpoint(AEvent: TDBParadoxPublicationEvent;
+  AMemberIndex: Integer);
+begin
+  if (AEvent = dpeSnapshotRechecked) and Assigned(FOnSnapshotRechecked) then
+    FOnSnapshotRechecked(Self);
+  if (AEvent = dpeJournalPrepared) and Assigned(FOnJournalPrepared) then
+    FOnJournalPrepared(Self);
+  if (AEvent = dpeAfterReplacement) and (AMemberIndex = 0) and
+    Assigned(FOnFirstReplacement) then
+    FOnFirstReplacement(Self);
+end;
+
 procedure TTestLockedConnection.PublishFamily(const ATableFileName: string;
   const ABuilder: IDBParadoxFamilyStageBuilder;
   const AValidator: IDBParadoxFamilyValidator;
   const AExpectedMembers: TDBParadoxExpectedFamilyMembers);
 var
   Wrapped: IDBParadoxFamilyStageBuilder;
+  Validator: IDBParadoxFamilyValidator;
+  Injector: IDBParadoxPublicationFaultInjector;
 begin
-  Wrapped := TTestLockedStageBuilder.Create(ABuilder, OnLocked);
-  inherited PublishFamily(ATableFileName, Wrapped, AValidator, AExpectedMembers);
+  Wrapped := TTestLockedStageBuilder.Create(ABuilder, OnLocked, OnStagedMember);
+  Validator := AValidator;
+  if Assigned(OnStageValidated) then
+    Validator := TTestPostValidationWrapper.Create(AValidator, OnStageValidated);
+  if Assigned(OnSnapshotRechecked) or Assigned(OnJournalPrepared) or
+    Assigned(OnFirstReplacement) then
+  begin
+    Injector := TTestSnapshotFaultInjector.Create(OnSnapshotRechecked,
+      OnJournalPrepared, OnFirstReplacement);
+    TDBParadoxFamilyPublisher.Publish(ATableFileName, Wrapped, Validator,
+      AExpectedMembers, Injector);
+  end
+  else
+    inherited PublishFamily(ATableFileName, Wrapped, Validator, AExpectedMembers);
 end;
 
 procedure TTestCompetingCommit.Attempt(Sender: TObject);
@@ -631,6 +737,203 @@ begin
   for I := 0 to 3 do
     AfterAttempt[I] := LoadTestFileBytes(
       IncludeTrailingPathDelimiter(Directory) + 'FirstSupported' + Ext[I]);
+  if FailAfterAttempt then
+    raise ETestLockedStageFailure.Create('Injected failure before stage build.');
+end;
+
+procedure TTestCompetingCommit.FailAfterStagedMember(Sender: TObject);
+const
+  Ext: array[0..3] of string = ('.DB', '.PX', '.XG0', '.YG0');
+var
+  Data: TBytes;
+  I: Integer;
+begin
+  if StageSeen or not (Sender is TTestLockedStageBuilder) then
+    raise Exception.Create('Invalid staged-member callback.');
+  Inc(StageCount);
+  if StageCount < FailAtStageMember then Exit;
+  StagedFile := TTestLockedStageBuilder(Sender).StagedFile;
+  for I := 0 to StageCount - 1 do
+  begin
+    Data := LoadTestFileBytes(IncludeTrailingPathDelimiter(
+      ExtractFileDir(StagedFile)) + 'FirstSupported' + Ext[I]);
+    StagedSizes[I] := Length(Data);
+  end;
+  StageSeen := True;
+  raise ETestLockedStageFailure.CreateFmt(
+    'Injected failure after staged member %d.', [StageCount]);
+end;
+
+procedure TTestCompetingCommit.ObserveValidation(Sender: TObject);
+const
+  Ext: array[0..3] of string = ('.DB', '.PX', '.XG0', '.YG0');
+var
+  Validator: TTestPostValidationWrapper;
+  Data: TBytes;
+  I: Integer;
+begin
+  if ValidationSeen or not (Sender is TTestPostValidationWrapper) then
+    raise Exception.Create('Invalid post-validation callback.');
+  Validator := TTestPostValidationWrapper(Sender);
+  if (Validator.MemberCount <> 4) or
+    not SameText(Validator.TableBaseName, 'FirstSupported') then
+    raise Exception.Create('Unexpected validated synthetic family.');
+  StageCount := Validator.MemberCount;
+  StagedFile := IncludeTrailingPathDelimiter(Validator.StageDirectory) +
+    Validator.TableBaseName + Ext[3];
+  for I := 0 to 3 do
+  begin
+    Data := LoadTestFileBytes(IncludeTrailingPathDelimiter(
+      Validator.StageDirectory) + Validator.TableBaseName + Ext[I]);
+    StagedImages[I] := Data;
+    StagedSizes[I] := Length(Data);
+  end;
+  ValidationSeen := True;
+  if FailAfterValidate then
+    raise ETestLockedStageFailure.Create('Injected failure after stage validation.');
+end;
+
+function TTestCompetingCommit.FamilyLockRefused: Boolean;
+var
+  Lock: TDBParadoxFamilyLock;
+begin
+  Result := False;
+  Lock := nil;
+  try
+    try
+      Lock := TDBParadoxFamilyLock.Create(
+        IncludeTrailingPathDelimiter(Directory) + 'FirstSupported.DB');
+    except
+      on E: EDBParadoxFamilyLockError do Result := True;
+    end;
+  finally
+    Lock.Free;
+  end;
+end;
+
+procedure TTestCompetingCommit.ObserveSnapshot(Sender: TObject);
+const
+  Ext: array[0..3] of string = ('.DB', '.PX', '.XG0', '.YG0');
+var
+  Data: TBytes;
+  I: Integer;
+begin
+  if SnapshotSeen or not ValidationSeen or
+    not (Sender is TTestSnapshotFaultInjector) then
+    raise Exception.Create('Invalid snapshot-recheck callback.');
+  for I := 0 to 3 do
+  begin
+    Data := LoadTestFileBytes(IncludeTrailingPathDelimiter(
+      ExtractFileDir(StagedFile)) + 'FirstSupported' + Ext[I]);
+    if (Length(Data) = 0) or (Length(Data) <> StagedSizes[I]) then
+      raise Exception.Create('Validated synthetic stage missing or size changed.');
+  end;
+  SnapshotLockRefused := FamilyLockRefused;
+  if not SnapshotLockRefused then
+    raise Exception.Create('Publisher family lock was not held.');
+  SnapshotSeen := True;
+  if FailAtSnapshot then
+    raise ETestLockedStageFailure.Create('Injected failure after snapshot recheck.');
+end;
+
+procedure TTestCompetingCommit.ObserveJournal(Sender: TObject);
+const
+  Ext: array[0..3] of string = ('.DB', '.PX', '.XG0', '.YG0');
+var
+  JournalPath: string;
+  Lines: TStringList;
+  Data: TBytes;
+  I: Integer;
+begin
+  if JournalSeen or not SnapshotSeen or
+    not (Sender is TTestSnapshotFaultInjector) then
+    raise Exception.Create('Invalid prepared-journal callback.');
+  JournalPath := IncludeTrailingPathDelimiter(Directory) +
+    'FirstSupported.DB.dbparadox-journal';
+  Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(IncludeTrailingPathDelimiter(JournalPath) + 'state');
+    if (Lines.Count <> 2) or (Lines[0] <> 'STATE=PREPARED') or
+      (Pos('CHECKSUM=', Lines[1]) <> 1) then
+      raise Exception.Create('Unexpected synthetic journal state.');
+    Lines.LoadFromFile(IncludeTrailingPathDelimiter(JournalPath) + 'manifest');
+    if (Lines.Count <> 8) or (Lines[0] <> 'DBPARADOX-WAL=1') or
+      (Lines[1] <> 'STAGE=' + ExtractFileName(ExtractFileDir(StagedFile))) or
+      (Lines[2] <> 'COUNT=4') or (Pos('CHECKSUM=', Lines[7]) <> 1) then
+      raise Exception.Create('Unexpected synthetic journal manifest.');
+    for I := 0 to 3 do
+      if Pos('MEMBER=' + Ext[I] + #9, Lines[I + 3]) <> 1 then
+        raise Exception.Create('Unexpected synthetic journal member.');
+  finally
+    Lines.Free;
+  end;
+  for I := 0 to 3 do
+  begin
+    Data := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+      'FirstSupported' + Ext[I]);
+    if (Length(Data) <> Length(BeforeAttempt[I])) or
+      ((Length(Data) > 0) and
+       not CompareMem(@Data[0], @BeforeAttempt[I][0], Length(Data))) then
+      raise Exception.Create('Live synthetic family changed before replacement.');
+  end;
+  JournalLockRefused := FamilyLockRefused;
+  if not JournalLockRefused then
+    raise Exception.Create('Publisher family lock was not held.');
+  JournalSeen := True;
+  if FailAtJournal then
+    raise ETestLockedStageFailure.Create('Injected failure after journal preparation.');
+end;
+
+procedure TTestCompetingCommit.FailAfterFirstReplacement(Sender: TObject);
+const
+  Ext: array[0..3] of string = ('.DB', '.PX', '.XG0', '.YG0');
+var
+  Data: TBytes;
+  Lines: TStringList;
+  I: Integer;
+begin
+  if ReplacementSeen or not JournalSeen or
+    not (Sender is TTestSnapshotFaultInjector) then
+    raise Exception.Create('Invalid first-replacement callback.');
+  Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(IncludeTrailingPathDelimiter(Directory) +
+      'FirstSupported.DB.dbparadox-journal' + PathDelim + 'state');
+    if (Lines.Count <> 2) or (Lines[0] <> 'STATE=PREPARED') then
+      raise Exception.Create('Prepared journal not retained during replacement.');
+  finally
+    Lines.Free;
+  end;
+  Data := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+    'FirstSupported.DB');
+  if (Length(Data) = 0) or (Length(Data) <> Length(StagedImages[0])) or
+    not CompareMem(@Data[0], @StagedImages[0][0], Length(Data)) then
+    raise Exception.Create('First live member differs from validated stage.');
+  if (Length(Data) = Length(BeforeAttempt[0])) and
+    CompareMem(@Data[0], @BeforeAttempt[0][0], Length(Data)) then
+    raise Exception.Create('First live member did not change.');
+  if FileExists(IncludeTrailingPathDelimiter(ExtractFileDir(StagedFile)) +
+    'FirstSupported.DB') then
+    raise Exception.Create('First staged member was not moved.');
+  for I := 1 to 3 do
+  begin
+    Data := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+      'FirstSupported' + Ext[I]);
+    if (Length(Data) <> Length(BeforeAttempt[I])) or
+      ((Length(Data) > 0) and
+       not CompareMem(@Data[0], @BeforeAttempt[I][0], Length(Data))) then
+      raise Exception.Create('Later live member changed before replacement.');
+    Data := LoadTestFileBytes(IncludeTrailingPathDelimiter(ExtractFileDir(
+      StagedFile)) + 'FirstSupported' + Ext[I]);
+    if (Length(Data) = 0) or (Length(Data) <> Length(StagedImages[I])) or
+      not CompareMem(@Data[0], @StagedImages[I][0], Length(Data)) then
+      raise Exception.Create('Later staged member changed before replacement.');
+  end;
+  ReplacementLockRefused := FamilyLockRefused;
+  if not ReplacementLockRefused then
+    raise Exception.Create('Publisher family lock was not held.');
+  ReplacementSeen := True;
+  raise ETestLockedStageFailure.Create('Injected failure after first replacement.');
 end;
 
 constructor TCorruptStageValidator.Create(
@@ -3480,6 +3783,549 @@ var
                 end;
               end;
 
+              procedure ExerciseCommitWhilePublisherLocked;
+              var
+                First: TTestLockedConnection;
+                Second: TDBParadoxConnection;
+                FirstTransaction, SecondTransaction: TSQLTransaction;
+                FirstQuery, SecondQuery: TSQLQuery;
+                Attempt: TTestCompetingCommit;
+                FirstBefore, FirstPublished, NextBefore: array[0..3] of TBytes;
+                Item: Integer;
+                Bytes: TBytes;
+                ErrorMessage, Middle, FirstValue: string;
+
+                procedure CheckSameBytes(const Expected, ActualBytes: TBytes);
+                begin
+                  CheckEquals(Length(Expected), Length(ActualBytes));
+                  if Length(Expected) > 0 then
+                    CheckTrue(CompareMem(@Expected[0], @ActualBytes[0], Length(Expected)));
+                end;
+
+                procedure CheckPublishedImages;
+                var
+                  I: Integer;
+                begin
+                  CheckAllNames(True);
+                  for I := 0 to 3 do
+                  begin
+                    Bytes := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                      Names[0] + Ext[I]);
+                    CheckSameBytes(FirstPublished[I], Bytes);
+                    Bytes := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                      Names[1] + Ext[I]);
+                    CheckSameBytes(NextBefore[I], Bytes);
+                    Bytes := LoadTestFileBytes(MemberNames[I]);
+                    CheckSameBytes(Saved[I], Bytes);
+                    Bytes := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                      'Other' + Ext[I]);
+                    CheckSameBytes(OtherSaved[I], Bytes);
+                  end;
+                end;
+
+                procedure ExerciseFailedPublicationBeforeReplacement;
+                const
+                  FirstValues: array[0..27] of string =
+                    ('l', 'n', 'p', 'r', 't', 'v', 'x', 'z', 'c', 'e', 'g', 'i',
+                     'k', 'm', 'o', 'q', 'a', 'b', 'c', 'd', 'f', 'g', 'h', 'i',
+                     'l', 'm', 'n', 'o');
+                  SecondValues: array[0..27] of string =
+                    ('m', 'o', 'q', 's', 'u', 'w', 'y', 'a', 'd', 'f', 'h', 'j',
+                     'l', 'n', 'p', 'r', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i',
+                     'p', 'q', 'r', 's');
+                var
+                  First: TTestLockedConnection;
+                  Second: TDBParadoxConnection;
+                  FirstTransaction, SecondTransaction: TSQLTransaction;
+                  FirstQuery, SecondQuery: TSQLQuery;
+                  Attempt: TTestCompetingCommit;
+                  Lock: TDBParadoxFamilyLock;
+                  BeforeFirst, AfterSecond, FinalFirst, NextBefore:
+                    array[0..3] of TBytes;
+                  FailurePoint, SecondChoice, FirstChoice, CaseIndex, I: Integer;
+                  Bytes: TBytes;
+                  ExpectedFirst, ExpectedThird, Middle, NextFirst, NextMiddle,
+                    ErrorMessage, ErrorClass: string;
+
+                  procedure CheckBytes(const Expected, ActualBytes: TBytes);
+                  begin
+                    CheckEquals(Length(Expected), Length(ActualBytes));
+                    if Length(Expected) > 0 then
+                      CheckTrue(CompareMem(@Expected[0], @ActualBytes[0], Length(Expected)));
+                  end;
+
+                  procedure CheckImages(const Expected: array of TBytes);
+                  var
+                    Member: Integer;
+                  begin
+                    CheckAllNames(True);
+                    for Member := 0 to 3 do
+                    begin
+                      Bytes := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                        Names[0] + Ext[Member]);
+                      CheckBytes(Expected[Member], Bytes);
+                      Bytes := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                        Names[1] + Ext[Member]);
+                      CheckBytes(NextBefore[Member], Bytes);
+                      Bytes := LoadTestFileBytes(MemberNames[Member]);
+                      CheckBytes(Saved[Member], Bytes);
+                      Bytes := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                        'Other' + Ext[Member]);
+                      CheckBytes(OtherSaved[Member], Bytes);
+                    end;
+                    for Member := 0 to 1 do
+                      CheckEquals(0, Length(LoadTestFileBytes(
+                        IncludeTrailingPathDelimiter(Directory) + Names[Member] +
+                        '.DB.dbparadox.lock')));
+                    CheckEquals(0, Length(LoadTestFileBytes(MemberNames[0] + '.dbparadox.lock')));
+                    CheckEquals(0, Length(LoadTestFileBytes(OtherName + '.dbparadox.lock')));
+                  end;
+
+                begin
+                  ExpectedFirst := 'j';
+                  ExpectedThird := 'h';
+                  Middle := 'y';
+                  if FirstCommit = 1 then Middle := 'a';
+                  NextFirst := 'x';
+                  NextMiddle := 'y';
+                  if NextCommit = 1 then
+                  begin
+                    NextFirst := 'e';
+                    NextMiddle := 'b';
+                  end;
+                  for I := 0 to 3 do
+                    NextBefore[I] := LoadTestFileBytes(
+                      IncludeTrailingPathDelimiter(Directory) + Names[1] + Ext[I]);
+                  for FailurePoint := 0 to 6 do
+                    for SecondChoice := 0 to 1 do
+                      for FirstChoice := 0 to 1 do
+                    begin
+                      CaseIndex := FailurePoint * 4 + SecondChoice * 2 + FirstChoice;
+                      First := nil;
+                      Second := nil;
+                      FirstTransaction := nil;
+                      SecondTransaction := nil;
+                      FirstQuery := nil;
+                      SecondQuery := nil;
+                      Attempt := nil;
+                      Lock := nil;
+                      try
+                        for I := 0 to 3 do
+                          BeforeFirst[I] := LoadTestFileBytes(
+                            IncludeTrailingPathDelimiter(Directory) + Names[0] + Ext[I]);
+                        First := TTestLockedConnection.Create(nil);
+                        Second := TDBParadoxConnection.Create(nil);
+                        FirstTransaction := TSQLTransaction.Create(nil);
+                        SecondTransaction := TSQLTransaction.Create(nil);
+                        FirstQuery := TSQLQuery.Create(nil);
+                        SecondQuery := TSQLQuery.Create(nil);
+                        Attempt := TTestCompetingCommit.Create;
+                        First.DatabaseName := Directory;
+                        Second.DatabaseName := Directory;
+                        First.Transaction := FirstTransaction;
+                        Second.Transaction := SecondTransaction;
+                        FirstTransaction.Database := First;
+                        SecondTransaction.Database := Second;
+                        FirstTransaction.Options := [stoExplicitStart];
+                        SecondTransaction.Options := [stoExplicitStart];
+                        FirstQuery.SQLConnection := First;
+                        FirstQuery.SQLTransaction := FirstTransaction;
+                        SecondQuery.SQLConnection := Second;
+                        SecondQuery.SQLTransaction := SecondTransaction;
+                        FirstTransaction.StartTransaction;
+                        SecondTransaction.StartTransaction;
+                        FirstQuery.SQL.Text :=
+                          'UPDATE FirstSupported SET Suffix = :s WHERE ID = :id';
+                        FirstQuery.ParamByName('s').AsString := FirstValues[CaseIndex];
+                        FirstQuery.ParamByName('id').AsInteger := 1;
+                        FirstQuery.ExecSQL;
+                        CheckEquals(1, FirstQuery.RowsAffected);
+                        SecondQuery.SQL.Text :=
+                          'UPDATE FirstSupported SET Suffix = :s WHERE ID = :id';
+                        SecondQuery.ParamByName('s').AsString := SecondValues[CaseIndex];
+                        SecondQuery.ParamByName('id').AsInteger := 3;
+                        SecondQuery.ExecSQL;
+                        CheckEquals(1, SecondQuery.RowsAffected);
+                        Attempt.Directory := Directory;
+                        Attempt.Transaction := SecondTransaction;
+                        Attempt.FailAfterAttempt := FailurePoint = 0;
+                        First.OnLocked := @Attempt.Attempt;
+                        if FailurePoint in [1, 2] then
+                        begin
+                          if FailurePoint = 1 then
+                            Attempt.FailAtStageMember := 1
+                          else
+                            Attempt.FailAtStageMember := 4;
+                          First.OnStagedMember := @Attempt.FailAfterStagedMember;
+                        end
+                        else if FailurePoint in [3, 4, 5, 6] then
+                        begin
+                          Attempt.FailAfterValidate := FailurePoint = 3;
+                          First.OnStageValidated := @Attempt.ObserveValidation;
+                          if FailurePoint in [4, 5, 6] then
+                          begin
+                            Attempt.FailAtSnapshot := FailurePoint = 4;
+                            First.OnSnapshotRechecked := @Attempt.ObserveSnapshot;
+                          end;
+                          if FailurePoint in [5, 6] then
+                          begin
+                            Attempt.FailAtJournal := FailurePoint = 5;
+                            First.OnJournalPrepared := @Attempt.ObserveJournal;
+                          end;
+                          if FailurePoint = 6 then
+                            First.OnFirstReplacement := @Attempt.FailAfterFirstReplacement;
+                        end;
+                        ErrorMessage := '';
+                        ErrorClass := '';
+                        try
+                          FirstTransaction.Commit;
+                        except
+                          on E: ETestLockedStageFailure do
+                          begin
+                            ErrorMessage := E.Message;
+                            ErrorClass := E.ClassName;
+                          end;
+                          on E: EDBParadoxPublicationError do
+                          begin
+                            ErrorMessage := E.Message;
+                            ErrorClass := E.ClassName;
+                          end;
+                        end;
+                        First.OnLocked := nil;
+                        First.OnStagedMember := nil;
+                        First.OnStageValidated := nil;
+                        First.OnSnapshotRechecked := nil;
+                        First.OnJournalPrepared := nil;
+                        First.OnFirstReplacement := nil;
+                        if FailurePoint < 4 then
+                          CheckFalse(Attempt.SnapshotSeen);
+                        if FailurePoint < 5 then
+                          CheckFalse(Attempt.JournalSeen);
+                        if FailurePoint <> 6 then
+                          CheckFalse(Attempt.ReplacementSeen);
+                        if FailurePoint = 0 then
+                        begin
+                          CheckEquals('Injected failure before stage build.', ErrorMessage);
+                          CheckFalse(Attempt.StageSeen);
+                          CheckFalse(Attempt.ValidationSeen);
+                        end
+                        else
+                        begin
+                          if FailurePoint in [3, 4, 5, 6] then
+                          begin
+                            if FailurePoint = 3 then
+                              CheckEquals('Injected failure after stage validation.', ErrorMessage)
+                            else
+                            begin
+                              if FailurePoint = 4 then
+                                CheckEquals('Injected failure after snapshot recheck.', ErrorMessage)
+                              else
+                              begin
+                                if FailurePoint = 5 then
+                                  CheckEquals('Injected failure after journal preparation.', ErrorMessage)
+                                else
+                                begin
+                                  CheckEquals('EDBParadoxPublicationError', ErrorClass);
+                                  CheckEquals('Publication failed (ETestLockedStageFailure: ' +
+                                    'Injected failure after first replacement.); ' +
+                                    'all replaced members were restored.', ErrorMessage);
+                                  CheckTrue(Attempt.ReplacementSeen);
+                                  CheckTrue(Attempt.ReplacementLockRefused);
+                                end;
+                                CheckTrue(Attempt.JournalSeen);
+                                CheckTrue(Attempt.JournalLockRefused);
+                                CheckFalse(DirectoryExists(
+                                  IncludeTrailingPathDelimiter(Directory) +
+                                  'FirstSupported.DB.dbparadox-journal'));
+                              end;
+                              CheckTrue(Attempt.SnapshotSeen);
+                              CheckTrue(Attempt.SnapshotLockRefused);
+                            end;
+                            CheckTrue(Attempt.ValidationSeen);
+                            CheckFalse(Attempt.StageSeen);
+                            CheckEquals(4, Attempt.StageCount);
+                          end
+                          else
+                          begin
+                            CheckEquals(Format('Injected failure after staged member %d.',
+                              [Attempt.FailAtStageMember]), ErrorMessage);
+                            CheckTrue(Attempt.StageSeen);
+                            CheckFalse(Attempt.ValidationSeen);
+                            CheckEquals(Attempt.FailAtStageMember, Attempt.StageCount);
+                          end;
+                          for I := 0 to Attempt.StageCount - 1 do
+                            CheckTrue(Attempt.StagedSizes[I] > 0);
+                          CheckTrue(SameText('FirstSupported' +
+                            Ext[Attempt.StageCount - 1], ExtractFileName(Attempt.StagedFile)));
+                          CheckTrue(SameText(
+                            ExcludeTrailingPathDelimiter(ExpandFileName(Directory)),
+                            ExcludeTrailingPathDelimiter(ExpandFileName(
+                              ExtractFileDir(ExtractFileDir(Attempt.StagedFile))))));
+                          CheckFalse(FileExists(Attempt.StagedFile));
+                          CheckFalse(DirectoryExists(ExtractFileDir(Attempt.StagedFile)));
+                        end;
+                        CheckTrue(Attempt.Called);
+                        CheckFalse(Attempt.Succeeded);
+                        CheckTrue(Pos('DBParadox family lock', Attempt.LockError) > 0,
+                          Attempt.LockError);
+                        CheckTrue(Attempt.ActiveAfter);
+                        CheckTrue(FirstTransaction.Active);
+                        CheckTrue(SecondTransaction.Active);
+                        for I := 0 to 3 do
+                        begin
+                          CheckBytes(BeforeFirst[I], Attempt.BeforeAttempt[I]);
+                          CheckBytes(BeforeFirst[I], Attempt.AfterAttempt[I]);
+                        end;
+                        CheckImages(BeforeFirst);
+                        Lock := TDBParadoxFamilyLock.Create(
+                          IncludeTrailingPathDelimiter(Directory) + Names[0] + '.DB');
+                        FreeAndNil(Lock);
+                        FirstQuery.SQL.Text :=
+                          'SELECT Suffix FROM FirstSupported WHERE ID = :id';
+                        FirstQuery.ParamByName('id').AsInteger := 1;
+                        FirstQuery.Open;
+                        CheckFalse(FirstQuery.EOF);
+                        CheckEquals(FirstValues[CaseIndex],
+                          FirstQuery.FieldByName('Suffix').AsString);
+                        FirstQuery.Close;
+                        SecondQuery.SQL.Text :=
+                          'SELECT Suffix FROM FirstSupported WHERE ID = :id';
+                        SecondQuery.ParamByName('id').AsInteger := 3;
+                        SecondQuery.Open;
+                        CheckFalse(SecondQuery.EOF);
+                        CheckEquals(SecondValues[CaseIndex],
+                          SecondQuery.FieldByName('Suffix').AsString);
+                        SecondQuery.Close;
+                        CheckImages(BeforeFirst);
+                        if SecondChoice = 0 then
+                          SecondTransaction.Rollback
+                        else
+                        begin
+                          SecondTransaction.Commit;
+                          ExpectedThird := SecondValues[CaseIndex];
+                        end;
+                        CheckFalse(SecondTransaction.Active);
+                        for I := 0 to 3 do
+                        begin
+                          AfterSecond[I] := LoadTestFileBytes(
+                            IncludeTrailingPathDelimiter(Directory) + Names[0] + Ext[I]);
+                          if SecondChoice = 0 then CheckBytes(BeforeFirst[I], AfterSecond[I]);
+                        end;
+                        CheckImages(AfterSecond);
+                        if FirstChoice = 0 then
+                          FirstTransaction.Rollback
+                        else if SecondChoice = 0 then
+                        begin
+                          FirstTransaction.Commit;
+                          ExpectedFirst := FirstValues[CaseIndex];
+                        end
+                        else
+                        begin
+                          ErrorMessage := '';
+                          try
+                            FirstTransaction.Commit;
+                          except
+                            on E: EDBParadoxProviderError do ErrorMessage := E.Message;
+                          end;
+                          CheckTrue(Pos('table family changed after the DBParadox transaction snapshot',
+                            ErrorMessage) > 0, ErrorMessage);
+                          CheckTrue(FirstTransaction.Active);
+                          CheckImages(AfterSecond);
+                          FirstTransaction.Rollback;
+                        end;
+                        CheckFalse(FirstTransaction.Active);
+                        for I := 0 to 3 do
+                        begin
+                          FinalFirst[I] := LoadTestFileBytes(
+                            IncludeTrailingPathDelimiter(Directory) + Names[0] + Ext[I]);
+                          if (FirstChoice = 0) or (SecondChoice = 1) then
+                            CheckBytes(AfterSecond[I], FinalFirst[I]);
+                        end;
+                        CheckImages(FinalFirst);
+                        First.Connected := False;
+                        Second.Connected := False;
+                        Second.Connected := True;
+                        SecondTransaction.StartTransaction;
+                        SecondQuery.SQL.Text :=
+                          'SELECT Suffix FROM FirstSupported WHERE ID = :id';
+                        SecondQuery.ParamByName('id').AsInteger := 1;
+                        SecondQuery.Open;
+                        CheckFalse(SecondQuery.EOF);
+                        CheckEquals(ExpectedFirst, SecondQuery.FieldByName('Suffix').AsString);
+                        SecondQuery.Close;
+                        SecondQuery.ParamByName('id').AsInteger := 3;
+                        SecondQuery.Open;
+                        CheckFalse(SecondQuery.EOF);
+                        CheckEquals(ExpectedThird, SecondQuery.FieldByName('Suffix').AsString);
+                        SecondQuery.Close;
+                        SecondTransaction.Rollback;
+                        Second.Connected := False;
+                        CheckFamily(0, ExpectedFirst + Middle + ExpectedThird);
+                        CheckFamily(1, NextFirst + NextMiddle + 'x');
+                        CheckImages(FinalFirst);
+                      finally
+                        Lock.Free;
+                        if Assigned(First) then
+                        begin
+                          First.OnLocked := nil;
+                          First.OnStagedMember := nil;
+                          First.OnStageValidated := nil;
+                          First.OnSnapshotRechecked := nil;
+                          First.OnJournalPrepared := nil;
+                          First.OnFirstReplacement := nil;
+                        end;
+                        FirstQuery.Free;
+                        SecondQuery.Free;
+                        if Assigned(FirstTransaction) and FirstTransaction.Active then
+                          FirstTransaction.Rollback;
+                        if Assigned(SecondTransaction) and SecondTransaction.Active then
+                          SecondTransaction.Rollback;
+                        FirstTransaction.Free;
+                        SecondTransaction.Free;
+                        First.Free;
+                        Second.Free;
+                        Attempt.Free;
+                      end;
+                    end;
+                end;
+
+              begin
+                First := nil;
+                Second := nil;
+                FirstTransaction := nil;
+                SecondTransaction := nil;
+                FirstQuery := nil;
+                SecondQuery := nil;
+                Attempt := nil;
+                try
+                  for Item := 0 to 3 do
+                  begin
+                    FirstBefore[Item] := LoadTestFileBytes(
+                      IncludeTrailingPathDelimiter(Directory) + Names[0] + Ext[Item]);
+                    NextBefore[Item] := LoadTestFileBytes(
+                      IncludeTrailingPathDelimiter(Directory) + Names[1] + Ext[Item]);
+                  end;
+                  First := TTestLockedConnection.Create(nil);
+                  Second := TDBParadoxConnection.Create(nil);
+                  FirstTransaction := TSQLTransaction.Create(nil);
+                  SecondTransaction := TSQLTransaction.Create(nil);
+                  FirstQuery := TSQLQuery.Create(nil);
+                  SecondQuery := TSQLQuery.Create(nil);
+                  Attempt := TTestCompetingCommit.Create;
+                  First.DatabaseName := Directory;
+                  Second.DatabaseName := Directory;
+                  First.Transaction := FirstTransaction;
+                  Second.Transaction := SecondTransaction;
+                  FirstTransaction.Database := First;
+                  SecondTransaction.Database := Second;
+                  FirstTransaction.Options := [stoExplicitStart];
+                  SecondTransaction.Options := [stoExplicitStart];
+                  FirstQuery.SQLConnection := First;
+                  FirstQuery.SQLTransaction := FirstTransaction;
+                  SecondQuery.SQLConnection := Second;
+                  SecondQuery.SQLTransaction := SecondTransaction;
+                  FirstTransaction.StartTransaction;
+                  SecondTransaction.StartTransaction;
+                  FirstQuery.SQL.Text :=
+                    'UPDATE FirstSupported SET Suffix = :s WHERE ID = :id';
+                  FirstQuery.ParamByName('s').AsString := 'j';
+                  FirstQuery.ParamByName('id').AsInteger := 1;
+                  FirstQuery.ExecSQL;
+                  CheckEquals(1, FirstQuery.RowsAffected);
+                  SecondQuery.SQL.Text :=
+                    'UPDATE FirstSupported SET Suffix = :s WHERE ID = :id';
+                  SecondQuery.ParamByName('s').AsString := 'k';
+                  SecondQuery.ParamByName('id').AsInteger := 3;
+                  SecondQuery.ExecSQL;
+                  CheckEquals(1, SecondQuery.RowsAffected);
+                  CheckTrue(FirstTransaction.Active);
+                  CheckTrue(SecondTransaction.Active);
+                  Attempt.Directory := Directory;
+                  Attempt.Transaction := SecondTransaction;
+                  First.OnLocked := @Attempt.Attempt;
+                  FirstTransaction.Commit;
+                  First.OnLocked := nil;
+                  CheckFalse(FirstTransaction.Active);
+                  CheckTrue(Attempt.Called);
+                  CheckFalse(Attempt.Succeeded);
+                  CheckTrue(Pos('DBParadox family lock', Attempt.LockError) > 0,
+                    Attempt.LockError);
+                  CheckTrue(Attempt.ActiveAfter);
+                  CheckTrue(SecondTransaction.Active);
+                  for Item := 0 to 3 do
+                  begin
+                    CheckSameBytes(FirstBefore[Item], Attempt.BeforeAttempt[Item]);
+                    CheckSameBytes(FirstBefore[Item], Attempt.AfterAttempt[Item]);
+                    FirstPublished[Item] := LoadTestFileBytes(
+                      IncludeTrailingPathDelimiter(Directory) + Names[0] + Ext[Item]);
+                  end;
+                  CheckPublishedImages;
+                  ErrorMessage := '';
+                  try
+                    SecondTransaction.Commit;
+                  except
+                    on E: EDBParadoxProviderError do ErrorMessage := E.Message;
+                  end;
+                  CheckTrue(Pos('table family changed after the DBParadox transaction snapshot',
+                    ErrorMessage) > 0, ErrorMessage);
+                  CheckTrue(SecondTransaction.Active);
+                  CheckPublishedImages;
+                  SecondTransaction.Rollback;
+                  CheckFalse(SecondTransaction.Active);
+                  CheckPublishedImages;
+                  Second.Connected := False;
+                  Second.Connected := True;
+                  SecondTransaction.StartTransaction;
+                  SecondQuery.SQL.Text :=
+                    'SELECT Suffix FROM FirstSupported WHERE ID = :id';
+                  SecondQuery.ParamByName('id').AsInteger := 1;
+                  SecondQuery.Open;
+                  CheckFalse(SecondQuery.EOF);
+                  CheckEquals('j', SecondQuery.FieldByName('Suffix').AsString);
+                  SecondQuery.Close;
+                  SecondQuery.ParamByName('id').AsInteger := 3;
+                  SecondQuery.Open;
+                  CheckFalse(SecondQuery.EOF);
+                  CheckEquals('h', SecondQuery.FieldByName('Suffix').AsString);
+                  SecondQuery.Close;
+                  SecondTransaction.Rollback;
+                  Second.Connected := False;
+                  First.Connected := False;
+                  Middle := 'y';
+                  if FirstCommit = 1 then Middle := 'a';
+                  CheckFamily(0, 'j' + Middle + 'h');
+                  Middle := 'y';
+                  FirstValue := 'x';
+                  if NextCommit = 1 then
+                  begin
+                    Middle := 'b';
+                    FirstValue := 'e';
+                  end;
+                  CheckFamily(1, FirstValue + Middle + 'x');
+                  CheckPublishedImages;
+                  for Item := 0 to 1 do
+                    CheckEquals(0, Length(LoadTestFileBytes(
+                      IncludeTrailingPathDelimiter(Directory) + Names[Item] +
+                      '.DB.dbparadox.lock')));
+                  CheckEquals(0, Length(LoadTestFileBytes(MemberNames[0] + '.dbparadox.lock')));
+                  CheckEquals(0, Length(LoadTestFileBytes(OtherName + '.dbparadox.lock')));
+                  ExerciseFailedPublicationBeforeReplacement;
+                finally
+                  if Assigned(First) then First.OnLocked := nil;
+                  FirstQuery.Free;
+                  SecondQuery.Free;
+                  if Assigned(FirstTransaction) and FirstTransaction.Active then
+                    FirstTransaction.Rollback;
+                  if Assigned(SecondTransaction) and SecondTransaction.Active then
+                    SecondTransaction.Rollback;
+                  FirstTransaction.Free;
+                  SecondTransaction.Free;
+                  First.Free;
+                  Second.Free;
+                  Attempt.Free;
+                end;
+              end;
+
             begin
               Boundary := nil;
               BoundaryTransaction := nil;
@@ -3589,6 +4435,7 @@ var
                     '.DB.dbparadox.lock')));
                 CheckEquals(0, Length(LoadTestFileBytes(MemberNames[0] + '.dbparadox.lock')));
                 CheckEquals(0, Length(LoadTestFileBytes(OtherName + '.dbparadox.lock')));
+                ExerciseCommitWhilePublisherLocked;
               finally
                 if Assigned(Boundary) then Boundary.BeforePublish := nil;
                 BoundaryQuery.Free;
@@ -5359,6 +6206,721 @@ begin
       Connection.Free;
     end;
   finally
+    Validator := nil;
+    Builder := nil;
+    RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.SQLDBStrictCodePageRejectsAmbiguousSort;
+var
+  Directory, TableFileName: string;
+  DatabaseTemplate, IndexTemplate, Current: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Built: TDBParadoxBuiltFiles;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Offset: SizeInt;
+  Rejected: Boolean;
+begin
+  Directory := NewScratchDirectory;
+  TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+  DatabaseTemplate := MakePrimaryDatabaseTemplate;
+  IndexTemplate := MakePrimaryIndexTemplate;
+  Offset := $78 + 2 * 6 + 4 + 261 + Length('ID') + 1 +
+    Length('Label') + 1 + 2 * SizeOf(Word);
+  WriteAscii(DatabaseTemplate, Offset, 'ascii');
+  Fields := MakePrimaryFields;
+  Built := BuildDBParadoxTableFiles(DatabaseTemplate, IndexTemplate, Fields,
+    0, [['1', 'Old']]);
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  try
+    WriteBytesFile(TableFileName, Built.DatabaseFile);
+    WriteBytesFile(ChangeFileExt(TableFileName, '.PX'), Built.PrimaryIndexFile);
+    Connection := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.StrictAlphaCodePageWrites := True;
+    Connection.DatabaseName := Directory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Connection.Connected := True;
+    Rejected := False;
+    try
+      Connection.StrictAlphaCodePageWrites := False;
+    except
+      on E: EDBParadoxProviderError do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'The write mode must not change while connected.');
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE Synthetic SET Label = :s WHERE ID = :id';
+    Query.ParamByName('s').AsString := 'New';
+    Query.ParamByName('id').AsInteger := 1;
+    Rejected := False;
+    try
+      Query.ExecSQL;
+    except
+      on E: EDBParadoxUnsupportedFeature do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'The ambiguous ascii label must fail closed.');
+    Transaction.Rollback;
+    Connection.Connected := False;
+    Current := LoadTestFileBytes(TableFileName);
+    CheckEquals(Length(Built.DatabaseFile), Length(Current));
+    CheckTrue(CompareMem(@Built.DatabaseFile[0], @Current[0], Length(Current)));
+    Current := LoadTestFileBytes(ChangeFileExt(TableFileName, '.PX'));
+    CheckEquals(Length(Built.PrimaryIndexFile), Length(Current));
+    CheckTrue(CompareMem(@Built.PrimaryIndexFile[0], @Current[0], Length(Current)));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.SQLDBDatasetFieldsFollowConnectionAccess;
+var
+  Directory, TableFileName: string;
+  DatabaseTemplate, IndexTemplate: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Built: TDBParadoxBuiltFiles;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Offset: SizeInt;
+  WriteRejected: Boolean;
+begin
+  Directory := NewScratchDirectory;
+  TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+  DatabaseTemplate := MakePrimaryDatabaseTemplate;
+  IndexTemplate := MakePrimaryIndexTemplate;
+  Offset := $78 + 2 * 6 + 4 + 261 + Length('ID') + 1 +
+    Length('Label') + 1 + 2 * SizeOf(Word);
+  WriteAscii(DatabaseTemplate, Offset, 'intl850');
+  Fields := MakePrimaryFields;
+  Built := BuildDBParadoxTableFiles(DatabaseTemplate, IndexTemplate, Fields,
+    0, [['1', 'Old']]);
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  try
+    WriteBytesFile(TableFileName, Built.DatabaseFile);
+    WriteBytesFile(ChangeFileExt(TableFileName, '.PX'), Built.PrimaryIndexFile);
+    Connection := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.StrictAlphaCodePageWrites := True;
+    Connection.DatabaseName := Directory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Query.SQL.Text := 'SELECT ID, Label FROM Synthetic WHERE ID = :id';
+    Query.UpdateSQL.Text :=
+      'UPDATE Synthetic SET Label = :Label WHERE ID = :OLD_ID';
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.ParamByName('id').AsInteger := 1;
+    Query.Open;
+    CheckTrue(Query.CanModify);
+    CheckFalse(Query.FieldByName('Label').ReadOnly);
+    Query.Edit;
+    Query.FieldByName('Label').AsUnicodeString := WideChar($00E4);
+    Query.Cancel;
+    CheckEquals('Old', Query.FieldByName('Label').AsString);
+    Query.Edit;
+    Query.FieldByName('Label').AsUnicodeString := WideChar($00E4);
+    Query.Post;
+    Query.ApplyUpdates;
+    Query.Close;
+    Transaction.Commit;
+    Connection.Connected := False;
+
+    Connection.ReadOnlyAccess := True;
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.ReadOnly := False;
+    Query.ParamByName('id').AsInteger := 1;
+    Query.Open;
+    CheckTrue(Query.FieldByName('Label').ReadOnly);
+    CheckTrue(UTF8Decode(Query.FieldByName('Label').AsUTF8String) =
+      WideChar($00E4));
+    WriteRejected := False;
+    try
+      Query.Edit;
+      Query.FieldByName('Label').AsString := 'Forbidden';
+    except
+      on E: EDatabaseError do WriteRejected := True;
+    end;
+    CheckTrue(WriteRejected);
+    if Query.State in [dsEdit, dsInsert] then Query.Cancel;
+    Query.Close;
+    Query.ReadOnly := True;
+    Query.ParamByName('id').AsInteger := 1;
+    Query.Open;
+    CheckFalse(Query.CanModify);
+    CheckTrue(UTF8Decode(Query.FieldByName('Label').AsUTF8String) =
+      WideChar($00E4));
+    Query.Close;
+    Transaction.Rollback;
+    Connection.Connected := False;
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.SQLDBPublishesExplicitCP437AndCP1252Alpha;
+
+  procedure CheckCodePage(const SortOrder: string; ExpectedChar: WideChar;
+    ExpectedByte: Byte);
+  var
+    Directory, TableFileName: string;
+    DatabaseTemplate, IndexTemplate, BeforeDatabase, BeforeIndex, Current: TBytes;
+    Fields: TDBParadoxRecordFields;
+    Built: TDBParadoxBuiltFiles;
+    ActualFields: TDBParadoxFileFields;
+    ActualRows: TDBParadoxFileRows;
+    Connection: TDBParadoxConnection;
+    Transaction: TSQLTransaction;
+    Query: TSQLQuery;
+    Offset: SizeInt;
+    RecordSize: Integer;
+    Rejected: Boolean;
+  begin
+    Directory := NewScratchDirectory;
+    TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+    DatabaseTemplate := MakePrimaryDatabaseTemplate;
+    IndexTemplate := MakePrimaryIndexTemplate;
+    Offset := $78 + 2 * 6 + 4 + 261 + Length('ID') + 1 +
+      Length('Label') + 1 + 2 * SizeOf(Word);
+    WriteAscii(DatabaseTemplate, Offset, SortOrder);
+    Fields := MakePrimaryFields;
+    Built := BuildDBParadoxTableFiles(DatabaseTemplate, IndexTemplate,
+      Fields, 0, [['1', 'Old']]);
+    Connection := nil;
+    Transaction := nil;
+    Query := nil;
+    try
+      WriteBytesFile(TableFileName, Built.DatabaseFile);
+      WriteBytesFile(ChangeFileExt(TableFileName, '.PX'), Built.PrimaryIndexFile);
+      Connection := TDBParadoxConnection.Create(nil);
+      Transaction := TSQLTransaction.Create(nil);
+      Query := TSQLQuery.Create(nil);
+      Connection.StrictAlphaCodePageWrites := True;
+      Connection.DatabaseName := Directory;
+      Connection.Transaction := Transaction;
+      Transaction.Database := Connection;
+      Transaction.Options := [stoExplicitStart];
+      Query.SQLConnection := Connection;
+      Query.SQLTransaction := Transaction;
+      Connection.Connected := True;
+      Transaction.StartTransaction;
+      Query.SQL.Text := 'UPDATE Synthetic SET Label = :s WHERE ID = :id';
+      Query.ParamByName('s').AsUnicodeString := ExpectedChar;
+      Query.ParamByName('id').AsInteger := 1;
+      Query.ExecSQL;
+      CheckEquals(1, Query.RowsAffected);
+      Transaction.Commit;
+      Connection.Connected := False;
+
+      ReadDBParadoxTable(TableFileName, ActualFields, ActualRows, RecordSize);
+      CheckEquals(1, Length(ActualRows));
+      CheckEquals(ExpectedByte, ActualRows[0].Data[ActualFields[1].Offset]);
+      CheckEquals(0, ActualRows[0].Data[ActualFields[1].Offset + 1]);
+      BeforeDatabase := LoadTestFileBytes(TableFileName);
+      BeforeIndex := LoadTestFileBytes(ChangeFileExt(TableFileName, '.PX'));
+      Connection.Connected := True;
+      Transaction.StartTransaction;
+      Query.SQL.Text := 'SELECT Label FROM Synthetic WHERE ID = :id';
+      Query.ParamByName('id').AsInteger := 1;
+      Query.Open;
+      CheckFalse(Query.EOF);
+      CheckTrue(Query.FieldByName('Label').AsUTF8String = UTF8Encode(ExpectedChar),
+        SortOrder + ' UTF-8 bytes must survive reconnect.');
+      CheckTrue(UTF8Decode(Query.FieldByName('Label').AsUTF8String) = ExpectedChar,
+        SortOrder + ' must read back the committed character.');
+      Query.Close;
+      Query.SQL.Text := 'UPDATE Synthetic SET Label = :s WHERE ID = :id';
+      Query.ParamByName('s').AsUnicodeString := 'Pending';
+      Query.ParamByName('id').AsInteger := 1;
+      Query.ExecSQL;
+      Query.ParamByName('s').AsUnicodeString := WideChar($4E2D);
+      Rejected := False;
+      try
+        Query.ExecSQL;
+      except
+        on E: EDBParadoxDMLValidationError do Rejected := True;
+      end;
+      CheckTrue(Rejected, SortOrder + ' must reject unrepresentable text.');
+      Transaction.Rollback;
+      Connection.Connected := False;
+      Current := LoadTestFileBytes(TableFileName);
+      CheckEquals(Length(BeforeDatabase), Length(Current));
+      CheckTrue(CompareMem(@BeforeDatabase[0], @Current[0], Length(Current)),
+        SortOrder + ' rollback must preserve the DB.');
+      Current := LoadTestFileBytes(ChangeFileExt(TableFileName, '.PX'));
+      CheckEquals(Length(BeforeIndex), Length(Current));
+      CheckTrue(CompareMem(@BeforeIndex[0], @Current[0], Length(Current)),
+        SortOrder + ' rollback must preserve the PX.');
+    finally
+      Query.Free;
+      Transaction.Free;
+      Connection.Free;
+      RemoveDirectoryTree(Directory);
+    end;
+  end;
+
+begin
+  CheckCodePage('intl', WideChar($00A2), $9B);
+  CheckCodePage('intl', WideChar($20A7), $9E);
+  CheckCodePage('ANSIINTL', WideChar($00A2), $A2);
+end;
+
+procedure TTestDBParadoxFamilyPublisher.SQLDBPublishesExplicitCP850Alpha;
+var
+  Directory, TableFileName: string;
+  DatabaseTemplate, IndexTemplate, BeforeDatabase, BeforeIndex, Current: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Built: TDBParadoxBuiltFiles;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Offset: SizeInt;
+  Name: UnicodeString;
+  Rejected: Boolean;
+begin
+  Directory := NewScratchDirectory;
+  TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+  DatabaseTemplate := MakePrimaryDatabaseTemplate;
+  IndexTemplate := MakePrimaryIndexTemplate;
+  Offset := $78 + 2 * 6 + 4 + 261 + Length('ID') + 1 +
+    Length('Label') + 1 + 2 * SizeOf(Word);
+  WriteAscii(DatabaseTemplate, Offset, 'intl850');
+  Fields := MakePrimaryFields;
+  Name := UnicodeString('M') + WideChar($00FC) + 'ller';
+  Rows := [['1', Name], ['2', 'Old']];
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  try
+    Built := BuildDBParadoxTableFiles(DatabaseTemplate, IndexTemplate,
+      Fields, 0, Rows, nil, 850);
+    WriteBytesFile(TableFileName, Built.DatabaseFile);
+    WriteBytesFile(ChangeFileExt(TableFileName, '.PX'), Built.PrimaryIndexFile);
+    Connection := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.StrictAlphaCodePageWrites := True;
+    Connection.DatabaseName := Directory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE Synthetic SET Label = :s WHERE ID = :id';
+    Query.ParamByName('s').AsUnicodeString := WideChar($00E4);
+    Query.ParamByName('id').AsInteger := 2;
+    Query.ExecSQL;
+    CheckEquals(1, Query.RowsAffected);
+    Query.SQL.Text := 'SELECT ID, Label FROM Synthetic WHERE ID = :id';
+    Query.ParamByName('id').AsInteger := 2;
+    Query.Open;
+    CheckFalse(Query.EOF);
+    CheckTrue(Query.FieldByName('Label').AsUnicodeString = WideChar($00E4));
+    Query.Close;
+    Query.SQL.Text := 'INSERT INTO Synthetic (ID, Label) VALUES (:id, :s)';
+    Query.ParamByName('id').AsInteger := 3;
+    Query.ParamByName('s').AsUnicodeString := WideChar($00F6);
+    Query.ExecSQL;
+    CheckEquals(1, Query.RowsAffected);
+    Transaction.Commit;
+    Connection.Connected := False;
+    BeforeDatabase := LoadTestFileBytes(TableFileName);
+    BeforeIndex := LoadTestFileBytes(ChangeFileExt(TableFileName, '.PX'));
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'SELECT ID, Label FROM Synthetic WHERE ID = :id';
+    Query.ParamByName('id').AsInteger := 1;
+    Query.Open;
+    CheckTrue(Query.FieldByName('Label').AsUnicodeString = Name);
+    Query.Close;
+    Query.ParamByName('id').AsInteger := 2;
+    Query.Open;
+    CheckTrue(Query.FieldByName('Label').AsUnicodeString = WideChar($00E4));
+    Query.Close;
+    Query.ParamByName('id').AsInteger := 3;
+    Query.Open;
+    CheckTrue(Query.FieldByName('Label').AsUnicodeString = WideChar($00F6));
+    Query.Close;
+    Query.SQL.Text := 'UPDATE Synthetic SET Label = :s WHERE ID = :id';
+    Query.ParamByName('s').AsUnicodeString := 'Pending';
+    Query.ParamByName('id').AsInteger := 1;
+    Query.ExecSQL;
+    CheckEquals(1, Query.RowsAffected);
+    Query.ParamByName('s').AsUnicodeString := WideChar($20AC);
+    Query.ParamByName('id').AsInteger := 2;
+    Rejected := False;
+    try
+      Query.ExecSQL;
+    except
+      on E: EDBParadoxDMLValidationError do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'The Euro sign is not representable in CP850.');
+    Transaction.Rollback;
+    Connection.Connected := False;
+    Current := LoadTestFileBytes(TableFileName);
+    CheckEquals(Length(BeforeDatabase), Length(Current));
+    CheckTrue(CompareMem(@BeforeDatabase[0], @Current[0], Length(Current)));
+    Current := LoadTestFileBytes(ChangeFileExt(TableFileName, '.PX'));
+    CheckEquals(Length(BeforeIndex), Length(Current));
+    CheckTrue(CompareMem(@BeforeIndex[0], @Current[0], Length(Current)));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.SQLDBUsesRegisteredSecondaryComparator;
+var
+  Directory, TableFileName, Member: string;
+  DatabaseTemplate, IndexTemplate, Current, IndexData: TBytes;
+  BeforeFiles: array[0..3] of TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Indexes: TDBParadoxSecondaryFamilyIndexes;
+  Members: TDBParadoxFamilyMembers;
+  Builder: IDBParadoxFamilyStageBuilder;
+  Factory: TDBParadoxComparatorFactory;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Offset, I: SizeInt;
+  Refused: Boolean;
+begin
+  Directory := NewScratchDirectory;
+  TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+  DatabaseTemplate := MakeSecondaryDatabaseTemplate;
+  Offset := $78 + 3 * 6 + 4 + 261 + Length('ID') + 1 +
+    Length('GroupKey') + 1 + Length('Suffix') + 1 + 3 * SizeOf(Word);
+  WriteAscii(DatabaseTemplate, Offset, 'intl850');
+  IndexTemplate := MakeSecondaryPrimaryIndexTemplate;
+  SetLength(Fields, 3);
+  Fields[0].Name := 'ID'; Fields[0].TypeCode := $04; Fields[0].Length := 4;
+  Fields[1].Name := 'GroupKey'; Fields[1].TypeCode := $01; Fields[1].Length := 20;
+  Fields[2].Name := 'Suffix'; Fields[2].TypeCode := $01; Fields[2].Length := 8;
+  SetLength(Indexes, 1);
+  Indexes[0].DataExtension := '.XG0';
+  Indexes[0].IndexExtension := '.YG0';
+  Indexes[0].DataTemplate := MakeXgTemplate(True, 'GrpI');
+  Indexes[0].IndexTemplate := MakeYgTemplate;
+  Indexes[0].KeyFieldIndexes := [1, 2, 0];
+  Offset := $78 + 4 * 6 + 4 + 261 + Length('GroupKey') + 1 +
+    Length('Suffix') + 1 + Length('ID') + 1 + Length('Blk Num') + 1 +
+    4 * SizeOf(Word);
+  FillChar(Indexes[0].DataTemplate[Offset], 32, 0);
+  WriteAscii(Indexes[0].DataTemplate, Offset, 'intl850');
+  WriteAscii(Indexes[0].DataTemplate, Offset, 'GrpI');
+  Members := ['.DB', '.PX', '.XG0', '.YG0'];
+  Rows := [['1', 'Koblenz', 'A'],
+    ['2', UnicodeString('K') + WideChar($00F6) + 'ln', 'A'],
+    ['3', 'Koln', 'A']];
+  Factory := TDBParadoxComparatorFactory.Create;
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  try
+    Factory.RegisterComparatorForSortOrder('intl850',
+      TDBParadoxIntl850ExperimentalComparator.Create);
+    Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(DatabaseTemplate,
+      IndexTemplate, Fields, 0, Rows, Indexes, nil, 850, Factory);
+    Builder.BeginBuild(Directory, 'Synthetic', Members);
+    for Member in Members do Builder.BuildMember(Directory, 'Synthetic', Member);
+    Builder.EndBuild;
+    Builder := nil;
+    for I := 0 to High(Members) do
+      BeforeFiles[I] := LoadTestFileBytes(ChangeFileExt(TableFileName, Members[I]));
+    Connection := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.StrictAlphaCodePageWrites := True;
+    Connection.DatabaseName := Directory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :s WHERE ID = :id';
+    Query.ParamByName('s').AsUnicodeString :=
+      UnicodeString('K') + WideChar($00F6) + 'ln';
+    Query.ParamByName('id').AsInteger := 1;
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Refused := False;
+    try
+      Query.ExecSQL;
+    except
+      on E: EDBParadoxSecondaryFamilyValidationError do Refused := True;
+    end;
+    CheckTrue(Refused, 'Unregistered index collations must be refused.');
+    Transaction.Rollback;
+    Connection.Connected := False;
+    for I := 0 to High(Members) do
+    begin
+      Current := LoadTestFileBytes(ChangeFileExt(TableFileName, Members[I]));
+      CheckEquals(Length(BeforeFiles[I]), Length(Current));
+      CheckTrue(CompareMem(@BeforeFiles[I][0], @Current[0], Length(Current)));
+    end;
+    Connection.SetSecondaryComparatorFactory(Factory);
+    FreeAndNil(Factory);
+    Connection.Connected := True;
+    Refused := False;
+    try
+      Connection.SetSecondaryComparatorFactory(nil);
+    except
+      on E: EDBParadoxProviderError do Refused := True;
+    end;
+    CheckTrue(Refused, 'Connected comparator registrations must not change.');
+    Transaction.StartTransaction;
+    Query.ExecSQL;
+    Transaction.Rollback;
+    for I := 0 to High(Members) do
+    begin
+      Current := LoadTestFileBytes(ChangeFileExt(TableFileName, Members[I]));
+      CheckEquals(Length(BeforeFiles[I]), Length(Current));
+      CheckTrue(CompareMem(@BeforeFiles[I][0], @Current[0], Length(Current)));
+    end;
+    Transaction.StartTransaction;
+    Query.ExecSQL;
+    CheckEquals(1, Query.RowsAffected);
+    Transaction.Commit;
+    Connection.Connected := False;
+    IndexData := LoadTestFileBytes(ChangeFileExt(TableFileName, '.XG0'));
+    CheckEquals(Ord('K'), IndexData[$800 + 6]);
+    CheckEquals($94, IndexData[$800 + 7]);
+    CheckEquals(1, IndexData[$800 + 6 + 31]);
+    CheckEquals($94, IndexData[$800 + 6 + 34 + 1]);
+    CheckEquals(2, IndexData[$800 + 6 + 34 + 31]);
+    CheckEquals(Ord('o'), IndexData[$800 + 6 + 68 + 1]);
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'SELECT ID, GroupKey FROM Synthetic WHERE ID = :id';
+    Query.ParamByName('id').AsInteger := 1;
+    Query.Open;
+    CheckTrue(UTF8Decode(Query.FieldByName('GroupKey').AsUTF8String) =
+      UnicodeString('K') + WideChar($00F6) + 'ln');
+    Query.Close;
+    Transaction.Rollback;
+    Connection.Connected := False;
+    Factory := TDBParadoxComparatorFactory.Create;
+    Factory.RegisterComparatorForSortOrder('intl850',
+      TDBParadoxIntlExperimentalComparator.Create);
+    Connection.SetSecondaryComparatorFactory(Factory);
+    FreeAndNil(Factory);
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :s WHERE ID = :id';
+    Query.ParamByName('s').AsUnicodeString :=
+      UnicodeString('K') + WideChar($00F6) + 'ln';
+    Query.ParamByName('id').AsInteger := 1;
+    Query.ExecSQL;
+    Transaction.Commit;
+    Connection.Connected := False;
+    IndexData := LoadTestFileBytes(ChangeFileExt(TableFileName, '.XG0'));
+    CheckEquals($94, IndexData[$800 + 6 + 1],
+      'The original key bytes must be preserved.');
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    Builder := nil;
+    Factory.Free;
+    RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.SecondaryAdapterPublishesExplicitCodePage;
+var
+  Directory, TableFileName, Member: string;
+  DatabaseTemplate, IndexTemplate, IndexData, IndexTree: TBytes;
+  Fields: TDBParadoxRecordFields;
+  InitialRows, Rows: TDBParadoxTableRows;
+  Indexes: TDBParadoxSecondaryFamilyIndexes;
+  Members: TDBParadoxFamilyMembers;
+  Builder: IDBParadoxFamilyStageBuilder;
+  Validator: IDBParadoxFamilyValidator;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Offset: SizeInt;
+begin
+  Directory := NewScratchDirectory;
+  TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+  DatabaseTemplate := MakeSecondaryDatabaseTemplate;
+  Offset := $78 + 3 * 6 + 4 + 261 + Length('ID') + 1 +
+    Length('GroupKey') + 1 + Length('Suffix') + 1 + 3 * SizeOf(Word);
+  WriteAscii(DatabaseTemplate, Offset, 'intl850');
+  IndexTemplate := MakeSecondaryPrimaryIndexTemplate;
+  SetLength(Fields, 3);
+  Fields[0].Name := 'ID'; Fields[0].TypeCode := $04; Fields[0].Length := 4;
+  Fields[1].Name := 'GroupKey'; Fields[1].TypeCode := $01; Fields[1].Length := 20;
+  Fields[2].Name := 'Suffix'; Fields[2].TypeCode := $01; Fields[2].Length := 8;
+  SetLength(Indexes, 1);
+  Indexes[0].DataExtension := '.XG0';
+  Indexes[0].IndexExtension := '.YG0';
+  Indexes[0].DataTemplate := MakeXgTemplate(False, 'GrpC');
+  Indexes[0].IndexTemplate := MakeYgTemplate;
+  Indexes[0].KeyFieldIndexes := [1, 2, 0];
+  Members := ['.DB', '.PX', '.XG0', '.YG0'];
+  InitialRows := [['1', 'Old', 'A']];
+  Rows := [['1', UnicodeString('M') + WideChar($00FC) + 'ller', 'A']];
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  try
+    Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(DatabaseTemplate,
+      IndexTemplate, Fields, 0, InitialRows, Indexes);
+    Builder.BeginBuild(Directory, 'Synthetic', Members);
+    for Member in Members do Builder.BuildMember(Directory, 'Synthetic', Member);
+    Builder.EndBuild;
+    Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(DatabaseTemplate,
+      IndexTemplate, Fields, 0, Rows, Indexes, nil, 850);
+    Validator := TDBParadoxSecondaryFamilyValidator.Create(DatabaseTemplate,
+      IndexTemplate, Fields, 0, Rows, Indexes, nil, 850);
+    TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator);
+    IndexData := LoadTestFileBytes(ChangeFileExt(TableFileName, '.XG0'));
+    IndexTree := LoadTestFileBytes(ChangeFileExt(TableFileName, '.YG0'));
+    CheckEquals(Ord('M'), IndexData[$800 + 6]);
+    CheckEquals($81, IndexData[$800 + 7]);
+    CheckEquals(Ord('M'), IndexTree[$800 + 6]);
+    CheckEquals($81, IndexTree[$800 + 7]);
+    Connection := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.StrictAlphaCodePageWrites := True;
+    Connection.DatabaseName := Directory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :s WHERE ID = :id';
+    Query.ParamByName('s').AsUnicodeString := WideChar($00E4);
+    Query.ParamByName('id').AsInteger := 1;
+    Query.ExecSQL;
+    CheckEquals(1, Query.RowsAffected);
+    Transaction.Commit;
+    Connection.Connected := False;
+    IndexData := LoadTestFileBytes(ChangeFileExt(TableFileName, '.XG0'));
+    IndexTree := LoadTestFileBytes(ChangeFileExt(TableFileName, '.YG0'));
+    CheckEquals($84, IndexData[$800 + 6]);
+    CheckEquals($84, IndexTree[$800 + 6]);
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'SELECT ID, GroupKey FROM Synthetic WHERE ID = :id';
+    Query.ParamByName('id').AsInteger := 1;
+    Query.Open;
+    CheckFalse(Query.EOF);
+    CheckTrue(Query.FieldByName('GroupKey').AsUnicodeString = WideChar($00E4));
+    Query.Close;
+    Transaction.Rollback;
+    Connection.Connected := False;
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    Validator := nil;
+    Builder := nil;
+    RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.
+  PrimaryAdapterPublishesExplicitCodePage;
+var
+  Directory, TableFileName: string;
+  DatabaseTemplate, IndexTemplate, BeforeDatabase, BeforeIndex, Current: TBytes;
+  Fields: TDBParadoxRecordFields;
+  InitialRows, Rows: TDBParadoxTableRows;
+  InitialFiles: TDBParadoxBuiltFiles;
+  Builder: IDBParadoxFamilyStageBuilder;
+  Validator, WrongValidator: IDBParadoxFamilyValidator;
+  ActualFields: TDBParadoxFileFields;
+  ActualRows: TDBParadoxFileRows;
+  RecordSize: Integer;
+  Rejected: Boolean;
+begin
+  Directory := NewScratchDirectory;
+  TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+  DatabaseTemplate := MakePrimaryDatabaseTemplate;
+  IndexTemplate := MakePrimaryIndexTemplate;
+  Fields := MakePrimaryFields;
+  InitialRows := [['1', 'Old']];
+  Rows := [['1', UnicodeString('M') + WideChar($00FC) + 'ller']];
+  try
+    InitialFiles := BuildDBParadoxTableFiles(DatabaseTemplate, IndexTemplate,
+      Fields, 0, InitialRows);
+    WriteBytesFile(TableFileName, InitialFiles.DatabaseFile);
+    WriteBytesFile(ChangeFileExt(TableFileName, '.PX'),
+      InitialFiles.PrimaryIndexFile);
+    Builder := TDBParadoxPrimaryFamilyStageBuilder.Create(DatabaseTemplate,
+      IndexTemplate, Fields, 0, Rows, nil, 850);
+    Validator := TDBParadoxPrimaryFamilyValidator.Create(Fields, 0, Rows,
+      nil, 850);
+    TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator);
+    ReadDBParadoxTable(TableFileName, ActualFields, ActualRows, RecordSize);
+    CheckEquals(1, Length(ActualRows));
+    CheckEquals(Ord('M'), ActualRows[0].Data[4]);
+    CheckEquals($81, ActualRows[0].Data[5]);
+    WrongValidator := TDBParadoxPrimaryFamilyValidator.Create(Fields, 0,
+      Rows, nil, 1252);
+    Rejected := False;
+    try
+      WrongValidator.Validate(Directory, 'Synthetic', ['.DB', '.PX']);
+    except
+      on E: EDBParadoxPrimaryFamilyValidationError do Rejected := True;
+    end;
+    CheckTrue(Rejected,
+      'A different code page must not validate the published row.');
+    BeforeDatabase := LoadTestFileBytes(TableFileName);
+    BeforeIndex := LoadTestFileBytes(ChangeFileExt(TableFileName, '.PX'));
+    Rows[0][1] := WideChar($20AC);
+    Builder := TDBParadoxPrimaryFamilyStageBuilder.Create(DatabaseTemplate,
+      IndexTemplate, Fields, 0, Rows, nil, 850);
+    Validator := TDBParadoxPrimaryFamilyValidator.Create(Fields, 0, Rows,
+      nil, 850);
+    Rejected := False;
+    try
+      TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator);
+    except
+      on E: EDBParadoxRecordEncodingError do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'An unrepresentable value must fail before publication.');
+    Current := LoadTestFileBytes(TableFileName);
+    CheckEquals(Length(BeforeDatabase), Length(Current));
+    CheckEquals(0, CompareByte(BeforeDatabase[0], Current[0], Length(Current)));
+    Current := LoadTestFileBytes(ChangeFileExt(TableFileName, '.PX'));
+    CheckEquals(Length(BeforeIndex), Length(Current));
+    CheckEquals(0, CompareByte(BeforeIndex[0], Current[0], Length(Current)));
+  finally
+    WrongValidator := nil;
     Validator := nil;
     Builder := nil;
     RemoveDirectoryTree(Directory);

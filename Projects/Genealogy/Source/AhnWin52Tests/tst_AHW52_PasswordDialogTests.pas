@@ -58,6 +58,7 @@ type
 
 procedure TDialogAction.Execute(Data: PtrInt);
 begin
+  if Data = 0 then ;
   if Confirm then
     Dialog.OKButton.Click
   else

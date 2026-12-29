@@ -5,7 +5,7 @@ unit tst_AHW52_ParentUnlinkTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52ParentUnlink = class(TTestCase)

@@ -16,7 +16,8 @@ type
     FTableName: string;
     FFields: TDBParadoxRecordFields;
     FPrimaryKeyFieldIndex: SizeInt;
-    FLastAutoIncrementValue: Int64;
+    FAlphaCodePage: Word;
+    FLastAutoIncrementValue: Cardinal;
     FOriginalRows: TDBParadoxTableRows;
     FRows: TDBParadoxTableRows;
     FState: TDBParadoxStagedTableState;
@@ -32,7 +33,7 @@ type
     constructor Create(const ATableName: string;
       const AFields: TDBParadoxRecordFields;
       APrimaryKeyFieldIndex: SizeInt; const ARows: TDBParadoxTableRows;
-      AInitialAutoIncrementValue: Cardinal = 0);
+      AInitialAutoIncrementValue: Cardinal = 0; AAlphaCodePage: Word = 0);
     function Insert(const AValues: TDBParadoxRecordValues): Integer;
     function UpdateByPrimaryKey(const AKey: TBytes;
       const AValues: TDBParadoxRecordValues): Integer;
@@ -85,7 +86,8 @@ end;
 
 constructor TDBParadoxStagedTable.Create(const ATableName: string;
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-  const ARows: TDBParadoxTableRows; AInitialAutoIncrementValue: Cardinal);
+  const ARows: TDBParadoxTableRows; AInitialAutoIncrementValue: Cardinal;
+  AAlphaCodePage: Word);
 var
   FieldIndex, RowIndex, AutoIncrementFieldIndex: SizeInt;
   ExistingAutoIncrementValue: Int64;
@@ -102,6 +104,10 @@ begin
   FTableName := ExpandFileName(ATableName);
   FFields := CopyFields(AFields);
   FPrimaryKeyFieldIndex := APrimaryKeyFieldIndex;
+  FAlphaCodePage := AAlphaCodePage;
+  if (FAlphaCodePage <> 0) and (FAlphaCodePage <> 437) and
+    (FAlphaCodePage <> 850) and (FAlphaCodePage <> 1252) then
+    raise EDBParadoxStagedTableError.Create('Unsupported alpha code page.');
   for FieldIndex := 0 to High(FFields) do
     if not (FFields[FieldIndex].TypeCode in
       [ParadoxAlpha, ParadoxLong, ParadoxShort, ParadoxDate, ParadoxNumber,
@@ -115,6 +121,10 @@ begin
     [ParadoxAlpha, ParadoxLong, ParadoxAutoIncrement]) then
     raise EDBParadoxStagedTableError.Create(
       'The primary key must be Alpha, Long or autoincrement.');
+  if (FAlphaCodePage <> 0) and
+    (FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAlpha) then
+    raise EDBParadoxStagedTableError.Create(
+      'Explicit alpha code pages require a verified primary-key collation.');
 
   AutoIncrementFieldIndex := -1;
   for FieldIndex := 0 to High(FFields) do
@@ -194,7 +204,8 @@ begin
           [FFields[FieldIndex].Name]);
       for CharIndex := 1 to Length(AValues[FieldIndex]) do
         if (Ord(AValues[FieldIndex][CharIndex]) = 0) or
-          (Ord(AValues[FieldIndex][CharIndex]) > $FF) then
+          ((FAlphaCodePage = 0) and
+           (Ord(AValues[FieldIndex][CharIndex]) > $FF)) then
           raise EDBParadoxStagedTableError.CreateFmt(
             'Field "%s" contains a character outside the supported byte range.',
             [FFields[FieldIndex].Name]);
@@ -206,7 +217,7 @@ begin
       raise EDBParadoxStagedTableError.CreateFmt(
         'BCD field "%s" cannot be staged losslessly yet.', [FFields[FieldIndex].Name]);
   try
-    EncodeDBParadoxRecord(FFields, ScalarValues);
+    EncodeDBParadoxRecord(FFields, ScalarValues, nil, FAlphaCodePage);
   except
     on E: EDBParadoxRecordEncodingError do
       raise EDBParadoxStagedTableError.CreateFmt(
@@ -269,7 +280,7 @@ begin
     Exit;
   end;
   Result := EncodeDBParadoxRecord([FFields[FPrimaryKeyFieldIndex]],
-    [AValues[FPrimaryKeyFieldIndex]]);
+    [AValues[FPrimaryKeyFieldIndex]], nil, FAlphaCodePage);
 end;
 
 function TDBParadoxStagedTable.FindRowByKey(const AKey: TBytes): SizeInt;

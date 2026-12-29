@@ -3,7 +3,7 @@ program AHNGoldenTests;
 {-------------------------------------------------------------------------------
   W2 Golden-Integrationstest (DUnit-Konsolenprogramm, aufgerufen von tests.cmd).
 
-  Der Aufbau l?uft auf einer frischen Temp-Kopie der versionierten Fixture
+  Der Aufbau l?uft auf einer frischen Temp-Kopie der lokalen Fixture
   Tests\Fixtures\M12: echte Startsequenz, echter BDE-Leser, echter
   .hej-Schreiber in TForm1.datsich. Der Dialog wird ?ber die W1-Grenze durch
   "Ja" und ein Ziel au?erhalb des Datenordners ersetzt. Danach werden die
@@ -28,67 +28,76 @@ uses
   TestAuswahlHost in 'TestAuswahlHost.pas',
   TestEheHost in 'TestEheHost.pas',
   TestPersonenTabsHost in 'TestPersonenTabsHost.pas',
-  AHNStart in '..\Units\AHNStart.pas',
-  AHNGlobals in '..\Units\AHNGlobals.pas',
-  AHNDialogDienst in '..\Units\AHNDialogDienst.pas',
-  AHNSicherung in '..\Units\AHNSicherung.pas',
-  AHNDatenmodul in '..\Units\AHNDatenmodul.pas',
-  AHNHauptfenster in '..\Units\AHNHauptfenster.pas',
-  AHNBearbeiten in '..\Units\AHNBearbeiten.pas',
-  AHNDetails in '..\Units\AHNDetails.pas',
+  TestGrafikHost in 'TestGrafikHost.pas',
+  TestGedcomImport in 'TestGedcomImport.pas',
+  AHNStart in '..\Infrastruktur\AHNStart.pas',
+  AHNGlobals in '..\Infrastruktur\AHNGlobals.pas',
+  AHNDialogDienst in '..\Infrastruktur\AHNDialogDienst.pas',
+  AHNSicherung in '..\Dienste\AHNSicherung.pas',
+  AHNDatenmodul in '..\Daten\AHNDatenmodul.pas',
+  AHNHauptfenster in '..\Views\AHNHauptfenster.pas',
+  AHNBearbeiten in '..\Views\AHNBearbeiten.pas',
+  AHNDetails in '..\Views\AHNDetails.pas',
   AHNPersonenEntwurfVM in '..\ViewModels\AHNPersonenEntwurfVM.pas',
-  AHNBilderGalerie in '..\Units\AHNBilderGalerie.pas',
-  AHNGeschwister in '..\Units\AHNGeschwister.pas',
-  AHNText in '..\Units\AHNText.pas',
-  AHNSuche in '..\Units\AHNSuche.pas',
-  AHNAuswahl in '..\Units\AHNAuswahl.pas',
-  AHNEreignisListe in '..\Units\AHNEreignisListe.pas',
-  AHNAuswahlAktionen in '..\Units\AHNAuswahlAktionen.pas',
+  AHNBilderGalerie in '..\Views\AHNBilderGalerie.pas',
+  AHNGeschwister in '..\Views\AHNGeschwister.pas',
+  AHNText in '..\Views\AHNText.pas',
+  AHNSuche in '..\Views\AHNSuche.pas',
+  AHNAuswahl in '..\Views\AHNAuswahl.pas',
+  AHNEreignisListe in '..\Views\AHNEreignisListe.pas',
+  AHNAuswahlAktionen in '..\Views\AHNAuswahlAktionen.pas',
   AHNAuswahlVM in '..\ViewModels\AHNAuswahlVM.pas',
-  AHNSucheAktionen in '..\Units\AHNSucheAktionen.pas',
-  AHNEhe in '..\Units\AHNEhe.pas',
-  AHNEheVM in '..\Units\AHNEheVM.pas',
-  AHNEheSignale in '..\Units\AHNEheSignale.pas',
-  AHNEheVerdrahtung in '..\Units\AHNEheVerdrahtung.pas',
-  AHNAdresse in '..\Units\AHNAdresse.pas',
-  AHNImportExport in '..\Units\AHNImportExport.pas',
-  AHNKindEinfuegen in '..\Units\AHNKindEinfuegen.pas',
-  AHNBericht5 in '..\Units\AHNBericht5.pas',
-  AHNGregorianischerKalender in '..\Units\AHNGregorianischerKalender.pas',
-  AHNRevolutionskalender in '..\Units\AHNRevolutionskalender.pas',
-  AHNSplash in '..\Units\AHNSplash.pas',
-  AHNUeber in '..\Units\AHNUeber.pas',
-  AHNBrowserOstern in '..\Units\AHNBrowserOstern.pas',
-  AHNFamiliengrafik in '..\Units\AHNFamiliengrafik.pas',
-  AHNGrafikoptionen in '..\Units\AHNGrafikoptionen.pas',
-  AHNVerwandtschaftsgrafik in '..\Units\AHNVerwandtschaftsgrafik.pas',
-  AHNOrtsliste in '..\Units\AHNOrtsliste.pas',
-  AHNZentralerBericht in '..\Units\AHNZentralerBericht.pas',
-  AHNDruckvorschau in '..\Units\AHNDruckvorschau.pas',
-  AHNFamilienblattParameter in '..\Units\AHNFamilienblattParameter.pas',
-  AHNGlobaleSuche in '..\Units\AHNGlobaleSuche.pas',
-  AHNListenParameter in '..\Units\AHNListenParameter.pas',
-  AHNFokoErstellen in '..\Units\AHNFokoErstellen.pas',
-  AHNFokoBearbeiten in '..\Units\AHNFokoBearbeiten.pas',
-  AHNTinyTafelParameter in '..\Units\AHNTinyTafelParameter.pas',
-  AHNFokoBericht in '..\Units\AHNFokoBericht.pas',
-  AHNOFBParameter in '..\Units\AHNOFBParameter.pas',
-  AHNBericht25 in '..\Units\AHNBericht25.pas',
-  AHNGedcomSchreiben in '..\Units\AHNGedcomSchreiben.pas',
-  AHNGedcomParameter in '..\Units\AHNGedcomParameter.pas',
-  AHNNamensliste in '..\Units\AHNNamensliste.pas',
-  AHNQuellenliste in '..\Units\AHNQuellenliste.pas',
-  AHNQuelleBearbeiten in '..\Units\AHNQuelleBearbeiten.pas',
-  AHNFokoFeldauswahl in '..\Units\AHNFokoFeldauswahl.pas',
-  AHNFamilienblattBilder in '..\Units\AHNFamilienblattBilder.pas',
-  AHNOrtBearbeiten in '..\Units\AHNOrtBearbeiten.pas',
-  AHNNamenUmbenennen in '..\Units\AHNNamenUmbenennen.pas',
-  AHNFokoVergleichParameter in '..\Units\AHNFokoVergleichParameter.pas',
-  AHNBerufsliste in '..\Units\AHNBerufsliste.pas',
-  AHNBerufUmbenennen in '..\Units\AHNBerufUmbenennen.pas',
-  AHNFokoAbkuerzungen in '..\Units\AHNFokoAbkuerzungen.pas',
-  AHNHofnamenliste in '..\Units\AHNHofnamenliste.pas',
-  AHNHofnamenUmbenennen in '..\Units\AHNHofnamenUmbenennen.pas';
+  AHNSucheAktionen in '..\Views\AHNSucheAktionen.pas',
+  AHNEhe in '..\Views\AHNEhe.pas',
+  AHNEheVM in '..\ViewModels\AHNEheVM.pas',
+  AHNEheSignale in '..\Views\AHNEheSignale.pas',
+  AHNEheVerdrahtung in '..\Dienste\AHNEheVerdrahtung.pas',
+  AHNAdresse in '..\Views\AHNAdresse.pas',
+  AHNImportExport in '..\Views\AHNImportExport.pas',
+  AHNKindEinfuegen in '..\Views\AHNKindEinfuegen.pas',
+  AHNGregorianischerKalender in '..\Views\AHNGregorianischerKalender.pas',
+  AHNRevolutionskalender in '..\Views\AHNRevolutionskalender.pas',
+  AHNSplash in '..\Views\AHNSplash.pas',
+  AHNUeber in '..\Views\AHNUeber.pas',
+  AHNBrowserOstern in '..\Views\AHNBrowserOstern.pas',
+  AHNFamiliengrafik in '..\Views\AHNFamiliengrafik.pas',
+  AHNGrafikoptionen in '..\Views\AHNGrafikoptionen.pas',
+  AHNVerwandtschaftsgrafik in '..\Views\AHNVerwandtschaftsgrafik.pas',
+  AHNOrtsliste in '..\Views\AHNOrtsliste.pas',
+  AHNDruckvorschau in '..\Views\AHNDruckvorschau.pas',
+  AHNFamilienblattParameter in '..\Views\AHNFamilienblattParameter.pas',
+  AHNGlobaleSuche in '..\Views\AHNGlobaleSuche.pas',
+  AHNListenParameter in '..\Views\AHNListenParameter.pas',
+  AHNFokoErstellen in '..\Views\AHNFokoErstellen.pas',
+  AHNFokoBearbeiten in '..\Views\AHNFokoBearbeiten.pas',
+  AHNTinyTafelParameter in '..\Views\AHNTinyTafelParameter.pas',
+  AHNOFBParameter in '..\Views\AHNOFBParameter.pas',
+  AHNGedcomSchreiben in '..\Views\AHNGedcomSchreiben.pas',
+  AHNGedcomParameter in '..\Views\AHNGedcomParameter.pas',
+  AHNNamensliste in '..\Views\AHNNamensliste.pas',
+  AHNQuellenliste in '..\Views\AHNQuellenliste.pas',
+  AHNQuelleBearbeiten in '..\Views\AHNQuelleBearbeiten.pas',
+  AHNFokoFeldauswahl in '..\Views\AHNFokoFeldauswahl.pas',
+  AHNFamilienblattBilder in '..\Views\AHNFamilienblattBilder.pas',
+  AHNOrtBearbeiten in '..\Views\AHNOrtBearbeiten.pas',
+  AHNNamenUmbenennen in '..\Views\AHNNamenUmbenennen.pas',
+  AHNFokoVergleichParameter in '..\Views\AHNFokoVergleichParameter.pas',
+  AHNBerufsliste in '..\Views\AHNBerufsliste.pas',
+  AHNBerufUmbenennen in '..\Views\AHNBerufUmbenennen.pas',
+  AHNFokoAbkuerzungen in '..\Views\AHNFokoAbkuerzungen.pas',
+  AHNHofnamenliste in '..\Views\AHNHofnamenliste.pas',
+  AHNHofnamenUmbenennen in '..\Views\AHNHofnamenUmbenennen.pas';
+
+type
+  TGoldenFailureProbe = class(TTestCase)
+  published
+    procedure KontrollierterFehler;
+  end;
+
+procedure TGoldenFailureProbe.KontrollierterFehler;
+begin
+  Fail('Kontrollierter Fehler zum Testen des Runner-Fehlerpfads.');
+end;
 
 function FindeFixture: string;
 var
@@ -144,21 +153,17 @@ begin
   Application.CreateForm(TForm1, Form1);
   Application.CreateForm(TForm3, Form3);
   Application.CreateForm(TForm4, Form4);
-  Application.CreateForm(TForm5, Form5);
   Application.CreateForm(TForm9, Form9);
   Application.CreateForm(TForm10, Form10);
   Application.CreateForm(TForm11, Form11);
   Application.CreateForm(TForm12, Form12);
   Application.CreateForm(TForm13, Form13);
-  Application.CreateForm(TForm15, Form15);
-  Application.CreateForm(TForm16, Form16);
+  Application.CreateForm(TDruckvorschauForm, DruckvorschauForm);
   Application.CreateForm(TForm17, Form17);
   Application.CreateForm(TForm20, Form20);
   Application.CreateForm(TForm21, Form21);
   Application.CreateForm(TOKBottomDlg, Form22);
-  Application.CreateForm(TForm23, Form23);
   Application.CreateForm(TForm24, Form24);
-  Application.CreateForm(TForm25, Form25);
   Application.CreateForm(TForm26, Form26);
   Application.CreateForm(TOKBottomDlg1, Form27);
   Application.CreateForm(TForm31, Form31);
@@ -183,7 +188,8 @@ var
   iniVorhanden: Boolean;
   iniDatei: TIniFile;
   groessenStream: TFileStream;
-  erste: Integer;
+  erste, fehlerAnzahl: Integer;
+  testergebnis: TTestResult;
 
 begin
   iniOriginal := TMemoryStream.Create;
@@ -197,9 +203,9 @@ begin
       SetupFehler := 'Golden-Datei Test.hej fehlt'
     else
     try
-      tempBasis := IncludeTrailingPathDelimiter(
+      tempBasis := NeuerGoldenOrdner(IncludeTrailingPathDelimiter(
         GetEnvironmentVariable('TEMP')) + 'AHNGolden_' +
-        IntToStr(GetCurrentProcessId) + '\';
+        IntToStr(GetCurrentProcessId) + '_');
       TempDatenPfad := tempBasis + 'daten\';
       cwdPfad := tempBasis + 'cwd\';
       ZielDatei := tempBasis + 'golden.hej';
@@ -252,18 +258,46 @@ begin
   end;
 
   WriteLn('AHNENWIN 5.1 - W2 Golden-Integrationstest');
-  RunRegisteredTests(rxbHaltOnFailures);
-  { Die Produktions-App lebt bis zum Prozessende; der Golden-Konsolenrunner
-    raeumt den neu angelegten Frame-/ClientDataSet-Baum explizit vor der
-    RTL-Finalisierung auf. }
-  if Form1 <> nil then
-  begin
-    Form1.Free;
-    Form1 := nil;
+  if GetEnvironmentVariable('AHN_GOLDEN_FAILURE_PROBE') = '1' then
+    RegisterTest(TGoldenFailureProbe.Suite);
+  testergebnis := nil;
+  try
+    if GetEnvironmentVariable('AHN_QUELLEN_NUR_TEST') = '1' then
+    begin
+      testergebnis := RunTest(TQuellenverwaltungTests.Suite, rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+    end
+    else if GetEnvironmentVariable('AHN_GEDCOM_NUR_MUSTER') = '1' then
+    begin
+      testergebnis := RunTest(TGedcomMusterTests.Suite, rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+    end
+    else if GetEnvironmentVariable('AHN_GEDCOM_NUR_KLEIN') = '1' then
+    begin
+      testergebnis := RunTest(TGedcomImportTests.Suite, rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+    end
+    else
+    begin
+      testergebnis := RunRegisteredTests(rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+      FreeAndNil(testergebnis);
+      { Der Import veraendert die Wegwerfkopie und laeuft deshalb zuletzt. }
+      testergebnis := RunTest(TGedcomImportTests.Suite, rxbContinue);
+      Inc(fehlerAnzahl, testergebnis.ErrorCount + testergebnis.FailureCount);
+    end;
+  finally
+    testergebnis.Free;
+    if Form1 <> nil then
+    begin
+      Form1.Free;
+      Form1 := nil;
+    end;
+    if DataModule2 <> nil then
+    begin
+      DataModule2.Free;
+      DataModule2 := nil;
+    end;
   end;
-  if DataModule2 <> nil then
-  begin
-    DataModule2.Free;
-    DataModule2 := nil;
-  end;
+  ExitCode := fehlerAnzahl;
 end.

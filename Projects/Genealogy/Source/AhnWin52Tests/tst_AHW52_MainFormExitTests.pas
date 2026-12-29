@@ -5,7 +5,7 @@ unit tst_AHW52_MainFormExitTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52MainFormExit = class(TTestCase)

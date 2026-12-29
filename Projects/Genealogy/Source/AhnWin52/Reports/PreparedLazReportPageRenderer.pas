@@ -37,6 +37,7 @@ begin
   pageInfo := AReport.EMFPages[AIndex];
   if pageInfo^.Page = nil then
     AReport.EMFPages.ObjectsToPage(AIndex);
+  viewStates := nil;
   SetLength(viewStates, pageInfo^.Page.Objects.Count);
   for viewIndex := 0 to pageInfo^.Page.Objects.Count - 1 do
   begin

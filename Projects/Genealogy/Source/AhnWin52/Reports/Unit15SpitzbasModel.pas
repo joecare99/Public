@@ -72,7 +72,7 @@ function BuildUnit15SpitzbasModel(
 implementation
 
 uses
-  SysUtils, DB, Unit3SourceTextNormalizer;
+  SysUtils, DB, Unit3SourceTextNormalizer, AHNLebensdatenUIStrings;
 
 function NormalizeSpitzbasMode(const AMode: string): string;
 begin
@@ -90,10 +90,10 @@ end;
 function HasBirthOrBaptism(const APerson: TUnit15SpitzbasPerson): string;
 begin
   if (APerson.BirthYear <> '') or (APerson.BirthPlace <> '') then
-    Result := ' * ' + APerson.BirthDay + '.' + APerson.BirthMonth + '.' +
+    Result := LebensdatenGeburt + APerson.BirthDay + '.' + APerson.BirthMonth + '.' +
       NormalizeUnit3SourceText(APerson.BirthYear) + ' ' + APerson.BirthPlace
   else if (APerson.BaptismYear <> '') or (APerson.BaptismPlace <> '') then
-    Result := ' ~ ' + APerson.BaptismDay + '.' + APerson.BaptismMonth + '.' +
+    Result := LebensdatenTaufe + APerson.BaptismDay + '.' + APerson.BaptismMonth + '.' +
       NormalizeUnit3SourceText(APerson.BaptismYear) + ' ' +
       APerson.BaptismPlace
   else
@@ -104,10 +104,10 @@ function DeathOrBurialAnnotation(
   const APerson: TUnit15SpitzbasPerson): string;
 begin
   if (APerson.DeathYear <> '') or (APerson.DeathPlace <> '') then
-    Result := ' + ' + APerson.DeathDay + '.' + APerson.DeathMonth + '.' +
+    Result := LebensdatenTod + APerson.DeathDay + '.' + APerson.DeathMonth + '.' +
       NormalizeUnit3SourceText(APerson.DeathYear) + ' ' + APerson.DeathPlace
   else if (APerson.BurialYear <> '') or (APerson.BurialPlace <> '') then
-    Result := ' # ' + APerson.BurialDay + '.' + APerson.BurialMonth + '.' +
+    Result := LebensdatenBestattung + APerson.BurialDay + '.' + APerson.BurialMonth + '.' +
       NormalizeUnit3SourceText(APerson.BurialYear) + ' ' + APerson.BurialPlace
   else
     Result := '';
@@ -121,9 +121,9 @@ begin
   spouseSuffix := '';
   if AItem.SpitzMarriageLookupFound then
     if ContainsText(AItem.SpitzMarriageVerbind, 'Ehes') then
-      spouseSuffix := ', oo'
+      spouseSuffix := SpitzbasisEhe
     else
-      spouseSuffix := ', o-o';
+      spouseSuffix := SpitzbasisAndereVerbindung;
 
   Result := AItem.CurrentTable9Row.Name + ' ' +
     AItem.CurrentTable9Row.GivenNames + spouseSuffix;
@@ -153,7 +153,7 @@ begin
   Result := AItem.CurrentTable9Row.Name + ' ' +
     AItem.CurrentTable9Row.GivenNames;
   if HasDescendantLookupHit(AItem) then
-    Result := Result + '(Nachfahren)';
+    Result := Result + SpitzbasisNachfahren;
   Result := Result + HasBirthOrBaptism(AItem.CurrentTable9Row) +
     DeathOrBurialAnnotation(AItem.CurrentTable9Row);
 end;

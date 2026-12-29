@@ -14,8 +14,7 @@ function CreateUnit15Table22Rows(ASource: TDataSet): TBufDataset;
 implementation
 
 uses
-  SysUtils;
-
+  SysUtils, AHW52BufDataset;
 const
   RequiredReportFieldCount = 15;
 
@@ -61,7 +60,7 @@ begin
   zusField := ASource.FindField('Zus');
   noField := ASource.FindField('No');
 
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   try
     Result.Name := 'Unit15Table22Rows';
     Result.FieldDefs.Add('QRDBText1', ftMemo);

@@ -1,0 +1,71 @@
+object Form13: TForm13
+  Left = 143
+  Top = 90
+  BorderIcons = [biSystemMenu, biMaximize]
+  BorderStyle = bsSingle
+  Caption = 'Verwandtschaftsgrafik'
+  ClientHeight = 600
+  ClientWidth = 800
+  Color = clBtnFace
+  Position = poScreenCenter
+  DesignTimePPI = 96
+  object pntGrafik: TPaintBox
+    Left = 0
+    Top = 25
+    Width = 783
+    Height = 558
+    Align = alClient
+    Color = clBtnFace
+    ParentColor = False
+    OnPaint = pntGrafikPaint
+  end
+  object panSteuerung: TPanel
+    Left = 0
+    Top = 0
+    Width = 800
+    Height = 25
+    Align = alTop
+    Alignment = taLeftJustify
+    TabOrder = 0
+    object lblStatus: TLabel
+      Left = 8
+      Top = 5
+      Width = 760
+      Height = 14
+      AutoSize = False
+      Caption = 'Grafik wird vorbereitet...'
+    end
+  end
+  object scrHorizontal: TScrollBar
+    Left = 783
+    Top = 25
+    Width = 17
+    Height = 558
+    Align = alRight
+    Kind = sbVertical
+    PageSize = 0
+    TabOrder = 2
+    TabStop = False
+    OnChange = scrHorizontalChange
+  end
+  object memNotizen: TMemo
+    Left = 344
+    Top = 96
+    Width = 417
+    Height = 393
+    ScrollBars = ssVertical
+    TabOrder = 3
+    Visible = False
+  end
+  object scrVertikal: TScrollBar
+    Left = 0
+    Top = 583
+    Width = 800
+    Height = 17
+    Align = alBottom
+    PageSize = 0
+    TabOrder = 1
+    TabStop = False
+    OnChange = scrVertikalChange
+  end
+end

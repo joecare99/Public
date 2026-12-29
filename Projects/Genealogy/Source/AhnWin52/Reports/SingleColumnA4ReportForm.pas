@@ -3,8 +3,8 @@ unit SingleColumnA4ReportForm;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics,
-  Controls, Forms, Dialogs, StdCtrls
+  SysUtils, Classes, Graphics,
+  Controls, Forms, Dialogs
   {$IFDEF FPC}, DB, Unit5ListReport{$ELSE}, QuickRpt, QRCtrls{$ENDIF};
 type
   TSingleColumnA4ReportForm=class(TForm)
@@ -65,6 +65,7 @@ implementation
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}
+{$WARN 5024 OFF}
 
 procedure TSingleColumnA4ReportForm._PROC_00539EBC(Sender : TObject);
 begin

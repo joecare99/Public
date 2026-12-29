@@ -105,7 +105,7 @@ object Form1: TForm1
       Font.Name = 'Arial'
       Font.Style = [fsBold]
       ParentFont = False
-      inline PersonSelectionFrame: TAHW52PersonSelectionFrame
+      inline AuswahlFrame: TAuswahlFrame
         Height = 1255
         Width = 1877
         Align = alClient
@@ -125,7 +125,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 1
       ParentFont = False
-      inline PersonEditFrame: TAHW52PersonEditFrame
+      inline BearbeitenFrame: TBearbeitenFrame
         Height = 1230
         Width = 1877
         Align = alClient
@@ -145,7 +145,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 2
       ParentFont = False
-      inline PersonDetailsFrame: TAHW52PersonDetailsFrame
+      inline DetailsFrame: TDetailsFrame
         Height = 1259
         Width = 1877
         Align = alClient
@@ -165,7 +165,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 3
       ParentFont = False
-      inline RelationshipsFrame: TAHW52RelationshipsFrame
+      inline EheFrame: TEheFrame
         Height = 1255
         Width = 1877
         Align = alClient
@@ -185,7 +185,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 4
       ParentFont = False
-      inline SiblingsFrame: TAHW52SiblingsFrame
+      inline GeschwisterFrame: TGeschwisterFrame
         Height = 1255
         Width = 1877
         Align = alClient
@@ -205,7 +205,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 5
       ParentFont = False
-      inline PersonTextFrame: TAHW52PersonTextFrame
+      inline PersonTextFrame: TTextFrame
         Height = 1255
         Width = 1877
         Align = alClient
@@ -227,7 +227,7 @@ object Form1: TForm1
       ParentShowHint = False
       ShowHint = True
       TabVisible = False
-      inline RelatedPersonSelectionFrame: TAHW52RelatedPersonSelectionFrame
+      inline RelatedPersonSelectionFrame: TSucheFrame
         Height = 1255
         Width = 1877
         Align = alClient
@@ -247,7 +247,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 7
       ParentFont = False
-      inline AddressFrame: TAHW52AddressFrame
+      inline AddressFrame: TAdresseFrame
         Height = 1259
         Width = 1877
         Align = alClient
@@ -267,7 +267,7 @@ object Form1: TForm1
       Font.Style = [fsBold]
       ImageIndex = 8
       ParentFont = False
-      inline PicturesFrame: TAHW52PicturesFrame
+      inline BilderGalerieFrame: TBilderGalerieFrame
         Height = 1255
         Width = 1877
         Align = alClient
@@ -519,6 +519,7 @@ object Form1: TForm1
       end
       object FamGrafik1: TMenuItem
         Caption = 'Familien-Grafik'
+        Enabled = False
         HelpContext = 405
         OnClick = FamGrafik1Click
       end
@@ -632,14 +633,21 @@ object Form1: TForm1
         Caption = '-'
       end
       object Grafikalt1: TMenuItem
-        Caption = 'Grafik I'
+        Caption = 'Grafik horiz.'
+        Enabled = False
         HelpContext = 54
         OnClick = Grafikalt1Click
       end
       object Grafik1: TMenuItem
-        Caption = 'Grafik II'
+        Caption = 'Grafik vert.'
+        Enabled = False
         HelpContext = 72
         OnClick = Grafik1Click
+      end
+      object GrafikFaecher: TMenuItem
+        Caption = 'Fächerdiagramm'
+        Enabled = False
+        OnClick = GrafikFaecherClick
       end
       object Neu2: TMenuItem
         Caption = '-'
@@ -661,12 +669,14 @@ object Form1: TForm1
         Caption = '-'
       end
       object GrafikI1: TMenuItem
-        Caption = 'Grafik I'
+        Caption = 'Grafik horiz.'
+        Enabled = False
         HelpContext = 55
         OnClick = GrafikI1Click
       end
       object Grafikneu1: TMenuItem
-        Caption = 'Grafik II'
+        Caption = 'Grafik vert.'
+        Enabled = False
         HelpContext = 73
         OnClick = Grafikneu1Click
       end

@@ -1,0 +1,108 @@
+object Form10: TForm10
+  ClientHeight = 554
+  ClientWidth = 510
+  Constraints.MinWidth = 510
+  Caption = 'Osterberechnung'
+  Position = poMainFormCenter
+  ActiveControl = edtURL
+  OnCreate = FormCreate
+  object panSteuerung: TPanel
+    Align = alTop
+    Height = 44
+    BevelOuter = bvNone
+    TabOrder = 0
+    object btnZurueck: TButton
+      Left = 12
+      Top = 10
+      Width = 30
+      Height = 25
+      Caption = '<'
+      OnClick = btnZurueckClick
+      TabOrder = 0
+    end
+    object edtURL: TEdit
+      Left = 48
+      Top = 10
+      Width = 65
+      MaxLength = 4
+      ShowHint = True
+      OnChange = edtURLChange
+      TabOrder = 1
+    end
+    object btnVor: TButton
+      Left = 119
+      Top = 10
+      Width = 30
+      Height = 25
+      Caption = '>'
+      OnClick = btnVorClick
+      TabOrder = 2
+    end
+    object sbtFertig: TSpeedButton
+      Left = 422
+      Top = 10
+      Width = 75
+      Height = 25
+      Anchors = [akTop, akRight]
+      Caption = 'fertig'
+      OnClick = sbtFertigClick
+    end
+    object sbtDrucken: TSpeedButton
+      Left = 320
+      Top = 10
+      Width = 96
+      Height = 25
+      Anchors = [akTop, akRight]
+      Caption = 'Drucken...'
+      OnClick = sbtDruckenClick
+    end
+    object sbtZurueck: TSpeedButton
+      Left = 218
+      Top = 10
+      Width = 96
+      Height = 25
+      Anchors = [akTop, akRight]
+      Caption = 'Speichern...'
+      OnClick = sbtZurueckClick
+    end
+    object sbtVor: TSpeedButton
+      Left = 155
+      Top = 10
+      Width = 60
+      Height = 25
+      Caption = 'Schrift...'
+      OnClick = sbtVorClick
+    end
+  end
+  object lblJahr: TLabel
+    Align = alTop
+    Top = 44
+    Alignment = taCenter
+    BorderSpacing.Bottom = 8
+    Font.Style = [fsBold]
+    ParentFont = False
+  end
+  object grdSonntage: TStringGrid
+    Align = alClient
+    Top = 70
+    ColCount = 2
+    DefaultColWidth = 190
+    DefaultRowHeight = 24
+    FixedCols = 0
+    RowCount = 2
+    Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRowSelect, goThumbTracking]
+    TabOrder = 1
+  end
+  object dlgSpeichern: TSaveDialog
+    DefaultExt = 'html'
+    Filter = 'HTML-Dateien (*.html)|*.html'
+    Options = [ofOverwritePrompt, ofPathMustExist, ofEnableSizing]
+    Title = 'Osterberechnung speichern'
+  end
+  object dlgSchrift: TFontDialog
+    MinFontSize = 8
+    MaxFontSize = 16
+    Options = [fdLimitSize]
+    Title = 'Schrift für Osterberechnung'
+  end
+end

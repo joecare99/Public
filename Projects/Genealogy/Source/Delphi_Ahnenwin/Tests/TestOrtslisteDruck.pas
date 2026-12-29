@@ -56,6 +56,22 @@ type
     procedure TestOrtAbbrechenStopptVorDerDatensammlung;
     procedure TestKeineTrefferWirdAlsEigenerZweigGemeldet;
     procedure TestAllePersonenMenuepfadBereitetAnsichtVor;
+    procedure TestLeereListenWerdenGemeldet;
+  end;
+
+  procedure TOrtslistenDruckTests.TestLeereListenWerdenGemeldet;
+  var
+    art: TOrtslistenArt;
+  begin
+    FPortObjekt.Quellen.Clear;
+    for art := olaOrteFuerName to olaNamenFuerAllePersonen do
+      if art <> olaNamenFuerOrt then
+      begin
+        FPortObjekt.Ablauf := '';
+        Check(FDienst.Ausfuehren(art, 'Test') = oldeKeineNamen);
+        Check(Pos('KeinePersonen;', FPortObjekt.Ablauf) > 0);
+        Check(Pos('Vorschau;', FPortObjekt.Ablauf) = 0);
+      end;
   end;
 
 procedure TOrtslistenDruckPortProbe.BereiteOrtsabfrageVor(

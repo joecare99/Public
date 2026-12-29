@@ -417,11 +417,12 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object edtName: TEdit
+  object edtName: TTextHintEdit
     Left = 339
     Top = 47
     Width = 160
     Height = 21
+    TextHint = 'Suchwert eingeben'
     TabOrder = 4
   end
   object cmbWert3: TComboBox
@@ -498,11 +499,12 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object edtVorname: TEdit
+  object edtVorname: TTextHintEdit
     Left = 339
     Top = 71
     Width = 160
     Height = 21
+    TextHint = 'Suchwert eingeben'
     TabOrder = 7
   end
   object cmbWert5: TComboBox
@@ -579,11 +581,12 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object edtWert3: TEdit
+  object edtWert3: TTextHintEdit
     Left = 339
     Top = 95
     Width = 160
     Height = 21
+    TextHint = 'Suchwert eingeben'
     TabOrder = 10
   end
   object cmbWert7: TComboBox
@@ -660,11 +663,12 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object edtWert4: TEdit
+  object edtWert4: TTextHintEdit
     Left = 339
     Top = 119
     Width = 160
     Height = 21
+    TextHint = 'Suchwert eingeben'
     TabOrder = 13
   end
   object cmbWert9: TComboBox
@@ -741,11 +745,12 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object edtWert5: TEdit
+  object edtWert5: TTextHintEdit
     Left = 339
     Top = 143
     Width = 160
     Height = 21
+    TextHint = 'Suchwert eingeben'
     TabOrder = 16
   end
   object cmbWert11: TComboBox
@@ -822,11 +827,12 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object edtWert6: TEdit
+  object edtWert6: TTextHintEdit
     Left = 339
     Top = 167
     Width = 160
     Height = 21
+    TextHint = 'Suchwert eingeben'
     TabOrder = 19
   end
   object cmbWert13: TComboBox
@@ -903,11 +909,12 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object edtWert7: TEdit
+  object edtWert7: TTextHintEdit
     Left = 339
     Top = 191
     Width = 160
     Height = 21
+    TextHint = 'Suchwert eingeben'
     TabOrder = 22
   end
   object cmbWert15: TComboBox
@@ -988,11 +995,12 @@ object Form18: TForm18
       'oder'
       'nicht')
   end
-  object edtWert8: TEdit
+  object edtWert8: TTextHintEdit
     Left = 339
     Top = 215
     Width = 160
     Height = 21
+    TextHint = 'Suchwert eingeben'
     TabOrder = 25
   end
   object cmbWert21: TComboBox
@@ -1169,11 +1177,12 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object edtWert9: TEdit
+  object edtWert9: TTextHintEdit
     Left = 339
     Top = 239
     Width = 160
     Height = 21
+    TextHint = 'Suchwert eingeben'
     TabOrder = 30
   end
   object btnAllel246schen: TButton
@@ -1197,11 +1206,12 @@ object Form18: TForm18
     TabStop = False
     OnClick = btnSpeichernClick
   end
-  object edtWert23: TEdit
+  object edtWert23: TTextHintEdit
     Left = 161
     Top = 286
     Width = 192
     Height = 19
+    TextHint = 'Ort eingeben'
     TabStop = False
     AutoSize = False
     MaxLength = 40

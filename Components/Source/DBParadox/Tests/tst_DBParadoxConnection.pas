@@ -2460,6 +2460,7 @@ begin
     Data := ReadTestBytesFile(TableFileName);
     CheckEquals(13, ReadDBParadoxAutoIncrementCounter(Data),
       'A generated then deleted key must advance the committed counter');
+    IndexData := ReadTestBytesFile(ChangeFileExt(TableFileName, '.PX'));
 
     Connection.Connected := False;
     Connection.Connected := True;

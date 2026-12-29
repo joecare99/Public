@@ -34,6 +34,7 @@ end;
 
 procedure TQuery.OpenCursor(InfoQuery: Boolean);
 begin
+  if InfoQuery then ;
   RaiseDBTablesCompatibilityUnsupported('TQuery.OpenCursor');
 end;
 
@@ -47,18 +48,13 @@ begin
   RaiseDBTablesCompatibilityUnsupported('TQuery.Prepare');
 end;
 
-{$IFDEF FPC}
-{$PUSH}
-{$WARN 5033 OFF}
-{$ENDIF}
 function TSQLTableBDECompatibilityHelper.FindKey(
   const KeyValues: array of const): Boolean;
 begin
+  if Length(KeyValues) = 0 then ;
+  Result := False;
   raise EDBTablesCompatibilityUnsupported.Create('TTable.FindKey');
 end;
-{$IFDEF FPC}
-{$POP}
-{$ENDIF}
 
 procedure TSQLTableBDECompatibilityHelper.EmptyTable;
 begin

@@ -1,0 +1,77 @@
+object AHW52NameDaysForm: TAHW52NameDaysForm
+  Left = 193
+  Height = 566
+  Top = 115
+  Width = 792
+  Caption = 'Christliche Namenstage'
+  ClientHeight = 566
+  ClientWidth = 792
+  Position = poScreenCenter
+  object pnlSteuerung: TPanel
+    Left = 0
+    Height = 40
+    Top = 0
+    Width = 792
+    Align = alTop
+    TabOrder = 0
+    object btnDrucken: TButton
+      Left = 8
+      Height = 27
+      Top = 6
+      Width = 85
+      Caption = 'Vorschau'
+      Enabled = False
+      OnClick = btnDruckenClick
+      TabOrder = 0
+    end
+    object btnSpeichern: TButton
+      Left = 100
+      Height = 27
+      Top = 6
+      Width = 100
+      Caption = 'Speichern'
+      Enabled = False
+      TabOrder = 1
+    end
+    object btnFertig: TButton
+      Left = 699
+      Height = 27
+      Top = 6
+      Width = 85
+      Anchors = [akTop, akRight]
+      Caption = 'Fertig'
+      OnClick = btnFertigClick
+      TabOrder = 2
+    end
+  end
+  object lblStatus: TLabel
+    Left = 0
+    Height = 20
+    Top = 546
+    Width = 792
+    Align = alBottom
+    AutoSize = False
+    Caption = 'Keine Namenstage verfügbar.'
+  end
+  object grdNamenstage: TStringGrid
+    Left = 0
+    Height = 506
+    Top = 40
+    Width = 792
+    Align = alClient
+    ColCount = 6
+    DefaultColWidth = 95
+    FixedCols = 0
+    FixedRows = 0
+    Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRangeSelect, goColSizing]
+    RowCount = 1
+    TabOrder = 1
+    Columns = <
+      item Width = 190 end
+      item Width = 65 end
+      item Width = 190 end
+      item Width = 65 end
+      item Width = 190 end
+      item Width = 65 end>
+  end
+end

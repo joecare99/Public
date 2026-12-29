@@ -1,0 +1,426 @@
+object AdresseFrame: TAdresseFrame
+  Left = 0
+  Height = 1259
+  Top = 0
+  Width = 1877
+  ClientHeight = 1259
+  ClientWidth = 1877
+  DesignTimePPI = 128
+  Font.CharSet = ANSI_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -16
+  Font.Name = 'Arial'
+  Font.Style = [fsBold]
+  ParentFont = False
+  TabOrder = 0
+  object lblAdresseTitel: TLabel
+    Left = 103
+    Height = 1
+    Top = 52
+    Width = 1
+    Color = clSilver
+    Font.CharSet = ANSI_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -16
+    Font.Name = 'Arial'
+    Font.Style = [fsBold]
+    ParentColor = False
+    ParentFont = False
+    Transparent = False
+  end
+  object panAdresse: TPanel
+    Left = 101
+    Height = 492
+    Top = 96
+    Width = 839
+    HelpContext = 103
+    ClientHeight = 492
+    ClientWidth = 839
+    Font.Color = clBlack
+    Font.Height = -17
+    Font.Name = 'Arial'
+    Font.Style = [fsBold]
+    ParentFont = False
+    TabOrder = 0
+    object lblAnschrift1: TLabel
+      Left = 21
+      Height = 29
+      Top = 55
+      Width = 125
+      Caption = 'Anschrift 1'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblAnschrift2: TLabel
+      Left = 21
+      Height = 29
+      Top = 109
+      Width = 125
+      Caption = 'Anschrift 2'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblPostleitzahl: TLabel
+      Left = 21
+      Height = 29
+      Top = 164
+      Width = 45
+      Caption = 'PLZ'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblOrt: TLabel
+      Left = 21
+      Height = 29
+      Top = 219
+      Width = 35
+      Caption = 'Ort'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblAdresszusatz: TLabel
+      Left = 21
+      Height = 29
+      Top = 269
+      Width = 75
+      Caption = 'Zusatz'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object shpAdressrahmen: TShape
+      Left = 11
+      Height = 1
+      Top = 320
+      Width = 532
+    end
+    object lblTelefon: TLabel
+      Left = 21
+      Height = 29
+      Top = 344
+      Width = 84
+      Caption = 'Telefon'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblEmail: TLabel
+      Left = 21
+      Height = 29
+      Top = 387
+      Width = 64
+      Caption = 'Email'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblWebAdresse: TLabel
+      Left = 21
+      Height = 29
+      Top = 429
+      Width = 152
+      Caption = 'Web-Adresse'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object shpKontaktTrennlinie: TShape
+      Left = 555
+      Height = 436
+      Top = 31
+      Width = 268
+      Brush.Color = clBtnFace
+    end
+    object shpKontaktRahmen: TShape
+      Left = 555
+      Height = 1
+      Top = 320
+      Width = 268
+    end
+    object lblBeispielEmail: TLabel
+      Left = 576
+      Height = 27
+      Top = 384
+      Width = 302
+      Caption = 'vorname.name@provider.de'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblBeispielWebAdresse: TLabel
+      Left = 576
+      Height = 27
+      Top = 427
+      Width = 283
+      Caption = 'www.meine_homepage.de'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblBeispielTelefon: TLabel
+      Left = 576
+      Height = 27
+      Top = 341
+      Width = 151
+      Caption = '08190-123456'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblBeispielAnschrift1: TLabel
+      Left = 576
+      Height = 27
+      Top = 53
+      Width = 129
+      Caption = 'Baumstr. 42'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblBeispielAnschrift2: TLabel
+      Left = 576
+      Height = 27
+      Top = 107
+      Width = 234
+      Caption = 'Himmelhof [= Ortsteil]'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblBeispielPostleitzahl: TLabel
+      Left = 576
+      Height = 27
+      Top = 160
+      Width = 90
+      Caption = 'D-12345'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblBeispielOrt: TLabel
+      Left = 576
+      Height = 27
+      Top = 213
+      Width = 116
+      Caption = 'Engelbach'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblBeispielAdresszusatz: TLabel
+      Left = 576
+      Height = 27
+      Top = 267
+      Width = 144
+      Caption = 'Niederbayern'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblBeispiele: TLabel
+      Left = 553
+      Height = 29
+      Top = 7
+      Width = 112
+      Caption = 'Beispiele:'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentColor = False
+      ParentFont = False
+    end
+    object dbeAnschrift1: TTextHintDBEdit
+      Left = 139
+      Height = 25
+      Top = 53
+      Width = 396
+      DataField = 'Adr1'
+      DataSource = dscAdresse
+      ReadOnly = True
+      TextHint = 'Straße und Hausnummer'
+      AutoSize = False
+      CharCase = ecNormal
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 0
+    end
+    object dbeAnschrift2: TTextHintDBEdit
+      Left = 139
+      Height = 27
+      Top = 107
+      Width = 396
+      DataField = 'Adr2'
+      DataSource = dscAdresse
+      ReadOnly = True
+      TextHint = 'Weitere Anschrift'
+      AutoSize = False
+      CharCase = ecNormal
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 1
+    end
+    object dbePostleitzahl: TTextHintDBEdit
+      Left = 139
+      Height = 25
+      Top = 160
+      Width = 396
+      DataField = 'PLZ'
+      DataSource = dscAdresse
+      ReadOnly = True
+      TextHint = 'Postleitzahl eingeben'
+      AutoSize = False
+      CharCase = ecNormal
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 2
+    end
+    object dbeAdresszusatz: TTextHintDBEdit
+      Left = 139
+      Height = 25
+      Top = 267
+      Width = 396
+      DataField = 'Adrzus'
+      DataSource = dscAdresse
+      ReadOnly = True
+      TextHint = 'Adresszusatz eingeben'
+      AutoSize = False
+      CharCase = ecNormal
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 4
+    end
+    object dbeTelefon: TTextHintDBEdit
+      Left = 139
+      Height = 25
+      Top = 341
+      Width = 396
+      DataField = 'Tel'
+      DataSource = dscAdresse
+      ReadOnly = True
+      TextHint = 'Telefonnummer eingeben'
+      AutoSize = False
+      CharCase = ecNormal
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 5
+    end
+    object dbeEmail: TTextHintDBEdit
+      Left = 139
+      Height = 25
+      Top = 384
+      Width = 396
+      DataField = 'Ema'
+      DataSource = dscAdresse
+      ReadOnly = True
+      TextHint = 'name@beispiel.de'
+      AutoSize = False
+      CharCase = ecNormal
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 6
+    end
+    object dbeWebAdresse: TTextHintDBEdit
+      Left = 139
+      Height = 25
+      Top = 427
+      Width = 396
+      DataField = 'Ur'
+      DataSource = dscAdresse
+      ReadOnly = True
+      TextHint = 'https://beispiel.de'
+      AutoSize = False
+      CharCase = ecNormal
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      MaxLength = 0
+      ParentFont = False
+      TabOrder = 7
+    end
+    object cmbAdressort: TTextHintDBComboBox
+      Left = 139
+      Height = 24
+      Top = 209
+      Width = 397
+      DataField = 'Ort'
+      DataSource = dscAdresse
+      ReadOnly = True
+      TextHint = 'Ort eingeben'
+      Font.Color = clBlack
+      Font.Height = -17
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ItemHeight = 30
+      OnEnter = OrtsfeldBetreten
+      OnExit = cmbAdressortExit
+      ParentFont = False
+      Style = csDropDown
+      TabOrder = 3
+    end
+    object dscAdresse: TDataSource
+    end
+  end
+end

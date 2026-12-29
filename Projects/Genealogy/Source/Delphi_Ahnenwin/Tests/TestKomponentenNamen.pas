@@ -25,7 +25,8 @@ uses
   AHNBerufsliste, AHNHofnamenliste, AHNQuellenliste,
   AHNNamenUmbenennen, AHNBerufUmbenennen, AHNHofnamenUmbenennen,
   AHNKindEinfuegen, AHNGedcomSchreiben, AHNFokoErstellen,
-  AHNFokoBearbeiten, AHNFokoAbkuerzungen, AHNImportExport;
+  AHNFokoBearbeiten, AHNFokoAbkuerzungen, AHNImportExport,
+  AHNGlobaleSuche, AHNTextHint;
 
 type
   TKomponentenNamenTests = class(TTestCase)
@@ -53,6 +54,7 @@ type
     procedure TestForm21FokoBearbeitenNamen;
     procedure TestForm38FokoAbkuerzungenNamen;
     procedure TestForm3ImportExportNamen;
+    procedure TestGlobaleSucheTextHints;
     procedure TestEventnamenFolgenElementnamen;
     procedure TestKeineKryptischenKomponentennamen;
     procedure TestFachlicheTabellennamen;
@@ -670,9 +672,10 @@ begin
     Check(KomponentVon(f, 'lblDatensatzNr') is TLabel,
       'lblDatensatzNr ist TLabel');
     Check(KomponentVon(f, 'lblVornamen') is TLabel, 'lblVornamen ist TLabel');
-    Check(KomponentVon(f, 'edtNameOderNummer') is TEdit,
-      'edtNameOderNummer ist TEdit');
-    Check(KomponentVon(f, 'edtVornamen') is TEdit, 'edtVornamen ist TEdit');
+    Check(KomponentVon(f, 'edtNameOderNummer') is TTextHintEdit,
+      'edtNameOderNummer ist TTextHintEdit');
+    Check(KomponentVon(f, 'edtVornamen') is TTextHintEdit,
+      'edtVornamen ist TTextHintEdit');
     Check(KomponentVon(f, 'bbtSchonGefunden') is TBitBtn,
       'bbtSchonGefunden ist TBitBtn');
     Check(KomponentVon(f, 'btnSuchen') is TButton, 'btnSuchen ist TButton');
@@ -687,6 +690,12 @@ begin
       'Caption Datensatz-Nr. unveraendert');
     CheckEquals('Vornamen', TLabel(KomponentVon(f, 'lblVornamen')).Caption,
       'Caption Vornamen unveraendert');
+    CheckEquals('Name oder Nummer eingeben', f.edtNameOderNummer.TextHint);
+    CheckEquals('', f.edtNameOderNummer.Text,
+      'Name-Hinweis ist kein Formularwert');
+    CheckEquals('Vorname (optional)', f.edtVornamen.TextHint);
+    CheckEquals('', f.edtVornamen.Text,
+      'Vorname-Hinweis ist kein Formularwert');
     CheckEquals('schon gefunden',
       TBitBtn(KomponentVon(f, 'bbtSchonGefunden')).Caption,
       'Caption schon gefunden unveraendert');
@@ -704,6 +713,36 @@ begin
       'bbtSchonGefunden.OnClick verdrahtet');
     Check(Assigned(TButton(KomponentVon(f, 'btnSuchen')).OnClick),
       'btnSuchen.OnClick verdrahtet');
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TKomponentenNamenTests.TestGlobaleSucheTextHints;
+const
+  Namen: array[0..9] of string =
+    ('edtName', 'edtVorname', 'edtWert3', 'edtWert4', 'edtWert5',
+     'edtWert6', 'edtWert7', 'edtWert8', 'edtWert9', 'edtWert23');
+  Hinweise: array[0..9] of string =
+    ('Suchwert eingeben', 'Suchwert eingeben', 'Suchwert eingeben',
+     'Suchwert eingeben', 'Suchwert eingeben', 'Suchwert eingeben',
+     'Suchwert eingeben', 'Suchwert eingeben', 'Suchwert eingeben',
+     'Ort eingeben');
+var
+  f: TForm18;
+  i: Integer;
+  edit: TTextHintEdit;
+begin
+  f := TForm18.Create(nil);
+  try
+    for i := Low(Namen) to High(Namen) do
+    begin
+      Check(f.FindComponent(Namen[i]) is TTextHintEdit,
+        Namen[i] + ' verwendet TTextHintEdit');
+      edit := TTextHintEdit(f.FindComponent(Namen[i]));
+      CheckEquals(Hinweise[i], edit.TextHint, Namen[i] + ' TextHint');
+      CheckEquals('', edit.Text, Namen[i] + ' TextHint bleibt kein Suchwert');
+    end;
   finally
     f.Free;
   end;
@@ -839,8 +878,8 @@ end;
 
 procedure TKomponentenNamenTests.TestFachlicheTabellennamen;
 const
-  erwartet: array[0..12] of string = (
-    'tblPersonen', 'tblEhen', 'tblOrte', 'tblNachnamen', 'tblNamenstage',
+  erwartet: array[0..11] of string = (
+    'tblPersonen', 'tblEhen', 'tblOrte', 'tblNachnamen',
     'tblAusgabeZeilen', 'tblNummernReserve', 'tblWeiterePersonen',
     'tblVorfahren', 'tblAdoptionen', 'tblPaare', 'tblGedcomQuellen',
     'tblBerufe');
@@ -886,14 +925,14 @@ begin
       else if (Copy(cls, 1, 1) = 'T') and (Pos('Field', cls) > 0) then
       begin
         Inc(felder);
-        Check(Copy(name, 1, 3) = 'tbl',
-          Format('Feld %s hat keinen tbl-Praefix', [name]));
+        Check((Copy(name, 1, 3) = 'tbl') or (Copy(name, 1, 3) = 'cds'),
+          Format('Feld %s hat keinen Dataset-Praefix', [name]));
         Check(Pos('Wert', name) = 0,
           Format('Feld %s trägt noch den Platzhalter "Wert"', [name]));
       end;
     end;
-    CheckEquals(38, tabellen, '38 fachlich benannte BDE-Tabellen');
-    CheckEquals(38, quellen, '38 zugehörige DataSources');
+    CheckEquals(37, tabellen, '37 fachlich benannte BDE-Tabellen');
+    CheckEquals(39, quellen, 'Datenquellen einschliesslich Namenstage');
     Check(felder > 0, 'Feldkomponenten wurden mitbenannt');
     for i := 0 to High(erwartet) do
       Check(namen.IndexOf(erwartet[i]) >= 0,
@@ -1045,12 +1084,12 @@ var
   code, pfad: string;
   i: Integer;
   sr: TSearchRec;
-  ordner: array[0..3] of string;
+  ordner: array[0..11] of string;
   o: Integer;
 begin
   daten := TStringList.Create;
   try
-    daten.LoadFromFile(ExtractFilePath(ParamStr(0)) + '..\Units\AHNHauptfenster.pas');
+    daten.LoadFromFile(ExtractFilePath(ParamStr(0)) + '..\Views\AHNHauptfenster.pas');
     code := CodeText(daten.Text);
     for i := Low(Aliase) to High(Aliase) do
     begin
@@ -1060,10 +1099,18 @@ begin
         'Alias-Zuweisung ' + Aliase[i] + ' steht noch im Host');
     end;
 
-    ordner[0] := 'Units';
+    ordner[0] := 'Views';
     ordner[1] := 'ViewModels';
-    ordner[2] := 'Tests';
-    ordner[3] := 'tools';
+    ordner[2] := 'Vertraege';
+    ordner[3] := 'Models';
+    ordner[4] := 'Daten';
+    ordner[5] := 'Dienste';
+    ordner[6] := 'Formatierung';
+    ordner[7] := 'Ressourcen';
+    ordner[8] := 'Infrastruktur';
+    ordner[9] := 'Helfer';
+    ordner[10] := 'Tests';
+    ordner[11] := 'tools';
     for o := Low(ordner) to High(ordner) do
     begin
       pfad := ExtractFilePath(ParamStr(0)) + '..\' + ordner[o] + '\*.pas';

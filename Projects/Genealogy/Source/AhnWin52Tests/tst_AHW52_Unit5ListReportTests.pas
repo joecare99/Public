@@ -20,13 +20,12 @@ implementation
 
 uses
   SysUtils, DB, BufDataset, Forms, LR_Class, Unit5ListReport
-  {$IFDEF MSWINDOWS}, SingleColumnA4ReportForm{$ENDIF};
-
+  {$IFDEF MSWINDOWS}, SingleColumnA4ReportForm{$ENDIF}, AHW52BufDataset;
 function CreateSyntheticRows: TBufDataset;
 var
   fieldIndex: Integer;
 begin
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   Result.Name := 'SyntheticRows';
   for fieldIndex := 1 to 15 do
     Result.FieldDefs.Add(Format('QRDBText%d', [fieldIndex]), ftString, 40);
@@ -125,7 +124,7 @@ var
   listReport: TUnit5ListReport;
   rejected: Boolean;
 begin
-  dataSet := TBufDataset.Create(nil);
+  dataSet := TAHW52BufDataset.Create(nil);
   dataSet.Name := 'SyntheticRows';
   dataSet.FieldDefs.Add('QRDBText1', ftString, 40);
   dataSet.CreateDataset;

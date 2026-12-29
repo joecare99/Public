@@ -1,0 +1,75 @@
+object AHW52DerivedListForm: TAHW52DerivedListForm
+  Left = 192
+  Height = 501
+  Top = 114
+  Width = 495
+  BorderIcons = [biSystemMenu]
+  BorderStyle = bsSingle
+  Caption = 'Listen-Verwaltung'
+  ClientHeight = 501
+  ClientWidth = 495
+  Position = poScreenCenter
+  object shpTrennlinie: TShape
+    Left = 0
+    Top = 441
+    Width = 495
+    Height = 1
+  end
+  object lstEintraege: TListBox
+    Left = 24
+    Height = 393
+    Top = 24
+    Width = 447
+    ParentShowHint = False
+    ShowHint = True
+    Sorted = True
+    TabOrder = 0
+    OnClick = lstEintraegeClick
+    OnDblClick = lstEintraegeDblClick
+    OnKeyPress = lstEintraegeKeyPress
+  end
+  object bbtFertig: TBitBtn
+    Left = 396
+    Height = 25
+    Top = 460
+    Width = 75
+    Caption = 'Fertig'
+    TabOrder = 1
+    OnClick = bbtFertigClick
+  end
+  object btnSuchen: TButton
+    Left = 24
+    Height = 25
+    Top = 460
+    Width = 75
+    Caption = 'Suchen'
+    Enabled = False
+    TabOrder = 2
+  end
+  object chkGenau: TCheckBox
+    Left = 112
+    Height = 17
+    Top = 464
+    Width = 65
+    Caption = 'genau'
+    Enabled = False
+    TabOrder = 3
+  end
+  object btnSpeichern: TButton
+    Left = 193
+    Height = 25
+    Top = 460
+    Width = 75
+    Caption = 'Speichern'
+    Enabled = False
+    TabOrder = 4
+  end
+  object lblStatus: TLabel
+    Left = 24
+    Height = 14
+    Top = 420
+    Width = 447
+    AutoSize = False
+    Caption = 'Keine Liste verfügbar.'
+  end
+end

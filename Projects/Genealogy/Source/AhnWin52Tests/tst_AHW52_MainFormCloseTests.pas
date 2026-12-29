@@ -5,7 +5,7 @@ unit tst_AHW52_MainFormCloseTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52MainFormClose = class(TTestCase)
@@ -280,6 +280,7 @@ begin
       if InputStream.Size <> 51 then
         raise Exception.CreateFmt('Expected 51 config bytes, got %d.',
           [InputStream.Size]);
+      Buffer[0] := 0;
       ReadCount := InputStream.Read(Buffer, SizeOf(Buffer));
       if ReadCount <> SizeOf(Buffer) then
         raise Exception.CreateFmt('Expected 51 read bytes, got %d.', [ReadCount]);
@@ -321,9 +322,6 @@ begin
       raise Exception.CreateFmt('Could not remove test file "%s".', [FileName]);
   end;
 end;
-
-var
-  Raised: Boolean;
 
 procedure TTestAHW52MainFormClose.TestCaseConfirmedCloseSequence;
 begin
@@ -475,6 +473,7 @@ begin
     Input := TFileStream.Create(ConfigFile, fmOpenRead or fmShareDenyNone);
     try
       AssertEquals(Int64(SizeOf(CaptionRecord)), Input.Size);
+      CaptionRecord := '';
       Input.ReadBuffer(CaptionRecord[0], SizeOf(CaptionRecord));
       AssertEquals('Synthetic caption', string(CaptionRecord));
     finally

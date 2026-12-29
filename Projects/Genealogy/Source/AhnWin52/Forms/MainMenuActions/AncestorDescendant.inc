@@ -13,8 +13,56 @@ Strings/files/dialog text: 'Keine Daten verf�gbar.'; 'Keine Vorfahren gefunden
   Unknown: raw binary addresses, unlabelled object offsets, and indirect targets are unresolved.
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
+procedure OpenConfiguredRelationshipChart(AForm: TForm1;
+  AMode: TGrafikmodus);
+var
+  OptionsForm: TForm12;
+  ChartForm: TForm13;
+  Sources: TAHW52ConfiguredGraphicSources;
+  Options: TGrafikoptionen;
+begin
+  if (AForm.FTenantModule = nil) or (AForm.FTenantSource = nil) or
+    (AForm.FTenantSource.DataSet = nil) or
+    not AForm.FTenantSource.DataSet.Active then
+    raise EInvalidOperation.Create('Kein aktiver Mandant ausgewählt.');
+
+  OptionsForm := TForm12.Create(nil);
+  try
+    OptionsForm.Konfigurieren(AMode);
+    if OptionsForm.ShowModal <> mrOK then Exit;
+    Options := OptionsForm.Ergebnis;
+  finally
+    OptionsForm.Free;
+  end;
+
+  Sources := TAHW52ConfiguredGraphicSources.Create(AForm.FTenantModule,
+    AForm.FTenantSource);
+  try
+    ChartForm := TForm13.CreateChart(AForm, Sources,
+      Options);
+    try
+      ChartForm.ShowModal;
+    finally
+      ChartForm.Free;
+    end;
+  finally
+    Sources.Free;
+  end;
+end;
+
+procedure ShowRelationshipChart(AForm: TForm1; AMode: TGrafikmodus);
+begin
+  try
+    OpenConfiguredRelationshipChart(AForm, AMode);
+  except
+    on E: Exception do
+      MessageDlg('Verwandtschaftsgrafik', E.Message, mtError, [mbOK], 0);
+  end;
+end;
+
 procedure TForm1.Grafik1Click(Sender : TObject);
 begin
+  ShowRelationshipChart(Self, gmVorfahrenVertikal);
 (*
 005FA6F8   53                     push    ebx
 005FA6F9   8BD8                   mov     ebx, eax
@@ -158,6 +206,11 @@ begin
 *)
 end;
 
+procedure TForm1.GrafikFaecherClick(Sender: TObject);
+begin
+  ShowRelationshipChart(Self, gmFaecher);
+end;
+
 { ASM listing resource map; extracted from commented binary evidence only.
 UI/forms: Label7 (TLabel); TForm1.aus1 (TMenuItem); TForm1.PageControl1 (TPageControl);
     TForm1.StringGrid2 (TStringGrid); TForm1.TabSheet2 (TTabSheet)
@@ -176,6 +229,7 @@ Strings/files/dialog text: '^[��]�'; 'Keine Daten verf�gbar.'; 'Keine Na
 }
 procedure TForm1.Grafikneu1Click(Sender : TObject);
 begin
+  ShowRelationshipChart(Self, gmNachfahrenVertikal);
 (*
 005FA830   55                     push    ebp
 005FA831   8BEC                   mov     ebp, esp
@@ -4156,6 +4210,7 @@ Strings/files/dialog text: '^[��]�'; 'Keine Daten verf�gbar.'; 'Keine Na
 }
 procedure TForm1.GrafikI1Click(Sender : TObject);
 begin
+  ShowRelationshipChart(Self, gmNachfahrenHorizontal);
 (*
 006001BC   55                     push    ebp
 006001BD   8BEC                   mov     ebp, esp
@@ -4413,6 +4468,7 @@ Strings/files/dialog text: 'Keine Daten verf�gbar.'; 'Keine Vorfahren gefunden
 }
 procedure TForm1.Grafikalt1Click(Sender : TObject);
 begin
+  ShowRelationshipChart(Self, gmVorfahrenHorizontal);
 (*
 00601720   53                     push    ebx
 00601721   8BD8                   mov     ebx, eax

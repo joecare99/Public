@@ -20,6 +20,7 @@ type
     function MakeFields: TDBParadoxRecordFields;
   published
     procedure BuildsSortedSingleBlockDatabaseAndPrimaryIndex;
+    procedure BuildsExplicitCodePageWithNumericPrimaryKey;
     procedure BuildsLinkedMultipleDataBlocks;
     procedure AllocatesMissingAutoIncrementValues;
     procedure WritesEncryptedDatabaseAndPrimaryIndexBlocks;
@@ -98,6 +99,46 @@ begin
   Result[1].Name := 'Label';
   Result[1].TypeCode := $01;
   Result[1].Length := 4;
+end;
+
+procedure TTestDBParadoxTableFileBuilder.
+  BuildsExplicitCodePageWithNumericPrimaryKey;
+var
+  DatabaseTemplate, PrimaryIndexTemplate: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Built: TDBParadoxBuiltFiles;
+begin
+  Fields := MakeFields;
+  DatabaseTemplate := EmptyDatabaseTemplate(8, 2, 1, 'ID', $04);
+  PrimaryIndexTemplate := EmptyPrimaryIndexTemplate($04, 4);
+  Rows := [['2', UnicodeString('Müll')], ['1', UnicodeString('Ä')]];
+  Built := BuildDBParadoxTableFiles(DatabaseTemplate, PrimaryIndexTemplate,
+    Fields, 0, Rows, nil, 850);
+  CheckEquals($8E, Built.DatabaseFile[$800 + 6 + 4]);
+  CheckEquals(0, Built.DatabaseFile[$800 + 6 + 5]);
+  CheckEquals(Ord('M'), Built.DatabaseFile[$800 + 14 + 4]);
+  CheckEquals($81, Built.DatabaseFile[$800 + 14 + 5]);
+
+  Rows[1][1] := WideChar($20AC);
+  try
+    BuildDBParadoxTableFiles(DatabaseTemplate, PrimaryIndexTemplate,
+      Fields, 0, Rows, nil, 850);
+    Fail('Unrepresentable characters must not be substituted.');
+  except
+    on E: EDBParadoxRecordEncodingError do ;
+  end;
+  Fields[0].TypeCode := $01;
+  DatabaseTemplate := EmptyDatabaseTemplate(8, 2, 1, 'ID', $01);
+  PrimaryIndexTemplate := EmptyPrimaryIndexTemplate($01, 4);
+  Rows[1][1] := 'OK';
+  try
+    BuildDBParadoxTableFiles(DatabaseTemplate, PrimaryIndexTemplate,
+      Fields, 0, Rows, nil, 850);
+    Fail('Unverified alpha primary-key ordering must be rejected.');
+  except
+    on E: EDBParadoxUnsupportedTableFeature do ;
+  end;
 end;
 
 procedure TTestDBParadoxTableFileBuilder.

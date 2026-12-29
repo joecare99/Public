@@ -1,5 +1,84 @@
 # Testing and Evidence Policy
 
+AW52-0042 injects a handled fault after the first synthetic live replacement,
+following refusal of a competing SQLDB commit. At the checkpoint the test
+compares the mixed live/staged images, observes the prepared journal and held
+lock; compensation restores the original family bytes and cleans journal and
+stage. Both transactions remain active; retry and rollback, both index
+modes, reopened rows and indexes, four family images, locks and full
+inventories are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+is outside the project commit. No crash-recovery or production-write guarantee
+is implied.
+
+AW52-0042 injects a handled fault at `dpeJournalPrepared` after a competing
+SQLDB commit is refused. The synthetic journal state and manifest metadata,
+unchanged live bytes and held lock are observed at the checkpoint; cleanup
+removes journal and stage. Both transactions remain active; retry and rollback,
+both index modes, reopened rows and indexes, four family images, locks and full
+inventories are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+is outside the project commit. No crash-recovery or production-write guarantee
+is implied.
+
+AW52-0042 uses the existing publisher fault-injector through a test-only
+SQLDB connection override. After a competing commit is refused, a handled
+failure at `dpeSnapshotRechecked` occurs after stage validation and the
+locked live-family recheck, before journal preparation or replacement. The
+test observes lock contention at the checkpoint, then verifies stage cleanup,
+unchanged live bytes, lock release, active transactions, retry and rollback,
+both index modes, reopened rows and indexes, four family images and complete
+inventories. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases,
+two optional BDE crash-matrix skips each. The external test is outside the
+project commit. No crash-recovery or production-write guarantee is implied.
+
+AW52-0042's test-only validator wrapper raises a handled exception after the
+real validator accepts a complete synthetic stage, following refusal of a
+competing SQLDB commit under the family lock. Cleanup removes the stage,
+leaves live family bytes unchanged and releases the lock. Both transactions
+remain active; retry and rollback, both index modes, reopened rows and
+indexes, four family images, locks and full inventories are checked.
+Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases, two optional
+BDE crash-matrix skips each. The external test is outside the project commit.
+No crash-recovery or production-write guarantee is implied.
+
+AW52-0042's test-only wrapper refuses a competing SQLDB commit under the
+family lock, then injects a handled failure after all four synthetic stage
+members have been written, before `EndBuild` and validation. All four files
+are nonempty at the failure point; cleanup removes the stage, leaves live
+family bytes unchanged and releases the lock. Both transactions stay active;
+retry and rollback, both index modes, reopened rows and indexes, four family
+images, locks and full inventories are checked. Windows/Linux FPC 3.2.2
+`-B -Cr`: 27 focused publisher cases, two optional BDE crash-matrix skips
+each. The external test is outside the project commit. No crash-recovery or
+production-write guarantee is implied.
+
+AW52-0042's test-only wrapper refuses a competing SQLDB commit while the
+publisher holds its family lock, then injects a handled failure after the
+first staged `.DB` is written. The staged file and directory are removed;
+live family bytes remain unchanged and both transactions stay active. Retry
+and rollback are checked after the second transaction commits or rolls back,
+with both index modes, reopened rows and indexes, four family images, locks
+and full inventories. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher
+cases, two optional BDE crash-matrix skips each. The external test is outside
+the project commit. No crash-recovery or production-write guarantee is implied.
+
+AW52-0042's test-only wrapper refuses a competing SQLDB commit under the family
+lock, then injects a handled failure before stage building. The lock is
+released, both transactions remain active and the family is unchanged. The
+second transaction can commit or roll back; the first can retry only while its
+snapshot remains unchanged, or roll back. Both index modes, reopened rows and
+indexes, four family images, locks and full inventories are checked.
+Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases, two optional
+BDE crash-matrix skips each. The external test is outside the project commit.
+No concurrent-process, crash-recovery or production-write guarantee is implied.
+
+Before this publisher-test extension, a staged-counter type mismatch and stale
+rollback index comparison were corrected in the external component tree. Its
+full FPC 3.2.2 `-B -Cr` suite then passed on Windows/Linux: 178 cases, five
+optional fixture skips each. Those external changes are not in the project
+commit. No application build or real tenant was tested.
+
 AW52-0042's test-only stage-builder wrapper attempts a second, already staged
 SQLDB commit while the first publisher holds the family lock. It is refused;
 the first publication succeeds, and the second retry conflicts until rollback.
@@ -447,6 +526,19 @@ on each without skips, Linux on authenticated private Xvfb. This is an
 injected synchronous callback, not evidence of an actual product callback.
 No product build, full suite, real tenant or image, asynchronous dispatch or
 configured switch was involved; no new product protection is implied.
+
+AW52-0040's test-only scan prototype opens a second read-only `TSQLQuery` on
+the configured selection's connection and transaction. Cross-cursor callbacks
+directly moved either cursor while the other continued independently; number
+and given-name hits/misses, injected scan failure, duplicate numbers and two
+modules were covered. All four synthetic table files and both full tenant
+inventories stayed unchanged. Windows selection suite: 53 tests, zero errors
+or failures, three skips (two absent optional BDE fixtures and the
+Unix-specific C-locale case). Linux GTK2 test project rebuilt, but runtime
+execution was blocked because no private Xvfb was available; it is not
+counted as a pass. No product build or change was made; no search result was
+applied as a UI selection, shared snapshot or concurrency guarantee was tested,
+and no real tenant was used.
 
 AW52-0040 now uses a shared per-module guard for configured name and number
 searches. A Windows red test reproduced a unique number falsely reported
@@ -1071,8 +1163,8 @@ backup. None of this decision enables a currently unsupported write.
 
 | Platform | Required outcome | Environment status |
 |---|---|---|
-| Windows | Fresh product build, FPCUnit, disposable Paradox integration where available, installation write-denial and tenant workflows | Lazarus 4.8 / FPC 3.2.2 x86_64-win64. Current product and test-project builds passed; full FPCUnit: 767 tests, 0 errors, 0 failures, 14 ignored. The empty-start preview and its native picker were exercised with a synthetic tenant. Complete provider and installation/tenant workflows remain separate gates. |
-| Linux | Fresh product build, FPCUnit, compatible driver integration and representative tenant workflows | WSL Ubuntu 26.04, Lazarus 4.8 / FPC 3.2.2, GTK2. The product and complete test project built with isolated outputs; full FPCUnit: 772 tests, 0 errors, 0 failures, 26 ignored. The former five PDF-export skips are now exercised by the portable fpPDF routes. The isolated Lazarus profile includes DBParadox, CmpSQLTable and HtmlViewer links. An isolated-display GUI smoke exercised the native tenant picker and search; complete provider conformance remains unverified. |
+| Windows | Fresh product build, FPCUnit, disposable Paradox integration where available, installation write-denial and tenant workflows | Lazarus 4.8 / FPC 3.2.2 x86_64-win64. The latest full suite before the tenant-session contract changes passed 928 tests, 0 errors/failures, 1 ignored (optional synthetic Paradox fixture). After the latest configured-session teardown change, product and test projects rebuilt and the full `TTestAHW52ReadOnlyPersonSearch` suite passed 66 tests, 0 errors/failures, 4 fixture/locale skips. That run includes same-form A→B→A read-only view rebinding and session-reference release on source removal. The empty-start preview and its native picker were exercised with a synthetic tenant. Complete provider and installation/tenant workflows remain separate gates. |
+| Linux | Fresh product build, FPCUnit, compatible driver integration and representative tenant workflows | WSL Ubuntu 26.04, Lazarus 4.8 / FPC 3.2.2, GTK2. The latest full suite before the tenant-session contract changes passed 934 tests, 0 errors/failures, 4 ignored (optional synthetic Paradox fixture and three private test-only Secret Service/D-Bus cases). After the latest configured-session teardown change, product and test projects rebuilt and the full `TTestAHW52ReadOnlyPersonSearch` suite passed 66 tests, 0 errors/failures, 4 fixture/locale skips. That run includes same-form A→B→A read-only view rebinding and session-reference release on source removal. The former five PDF-export skips are now exercised by the portable fpPDF routes. The isolated Lazarus profile includes DBParadox, CmpSQLTable and HtmlViewer links. Tests ran in authenticated Xvfb with private user, mount, network and PID namespaces and private `/tmp`; complete provider conformance remains unverified. |
 
 For AW52-0032, the focused read-only preview suite ran 30 cases with no
 errors or failures and three ignored cases on each platform. The Windows
@@ -1871,12 +1963,15 @@ After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
 session-local `libsqlite3.so` link to the installed `libsqlite3.so.0` runtime.
-The latest complete FPCUnit runs passed on Windows (**767 tests, 14 ignored**)
-and Linux GTK2 (**772 tests, 26 ignored**), with 0 errors/failures. Product
-and test projects rebuilt on both platforms; Linux used an isolated Lazarus
-profile and a separate unit-output directory, leaving the stale shared
-`DBParadoxFileReader.ppu` untouched. No PDF-export tests were skipped in the
-latest Linux run.
+The latest complete FPCUnit runs before the tenant-session contract changes
+passed on Windows (**928 tests, 1 ignored**) and Linux GTK2 (**934 tests, 4
+ignored**), with 0 errors/failures. After the changes, product and test
+projects rebuilt and the full `TTestAHW52ReadOnlyPersonSearch` suite passed
+66 tests on each platform, with 0 errors/failures and 4 fixture/locale skips.
+Linux used an isolated Lazarus profile and a separate unit-output directory,
+leaving the stale shared `DBParadoxFileReader.ppu` untouched. Tests used
+authenticated Xvfb inside an isolated mount namespace. No PDF-export tests
+were skipped in the complete Linux suite.
 
 The focused PDF writer, Unit15 and Unit23 suites passed **6, 27 and 17 tests**
 on each platform. Linux ignored one Unit15 and two Unit23 Windows-only form
@@ -2063,6 +2158,19 @@ relevant output, test count, skipped count and evidence path.
 
 ## Test layers
 
+### Delphi test transfer and traceability
+
+Use [AW52-0045](Tickets/AW52-0045.md) to map every test under
+`Delphi_Ahnenwin\Tests` to an equivalent FPCUnit test, a case to port, or an
+explicit Delphi-only, platform-specific or unimplemented-feature status.
+Prefer existing equivalent FPCUnit assertions over duplicate tests. Preserve
+reference expectations when porting; investigate failures rather than
+removing expectations to match current 5.2 behavior. VCL/BDE golden tests
+remain separate reference evidence unless replaced by controlled, disposable
+LCL/DBParadox tests. Record current commands, platform, ignored cases and
+display prerequisites in the [evidence matrix](Evidence-Matrix.md); a build
+or synthetic test run alone does not prove 5.1a parity.
+
 1. **Unit/contract tests:** deterministic services, path resolution,
    tenant-switch lifecycle, encoding, mapping and provider-independent behavior.
 2. **Synthetic integration tests:** generated disposable full Paradox file
@@ -2151,6 +2259,27 @@ creating lock files or recovering journals. The read-only mode coordinates
 only DBParadox family locks. Stop non-DBParadox writers before
 reading, because their concurrent modifications are not detectable through
 that protocol.
+
+## Configured read-only pictures gallery
+
+Windows and WSL/Linux product and test projects rebuilt after wiring the
+configured gallery through a tenant-bound `IAHW52PictureGalleryRepository`.
+The focused `TTestAHW52PicturesFrame` suite passed all 11 cases on both
+platforms. Windows skipped its Linux-only mode-bit permission probe; Linux
+had no skips and used the existing WSLg display. The tests load generated
+JPEGs in slots 2 and 26, check missing/corrupt-person isolation and unchanged
+source bytes, and verify that the production repository refuses a symlinked
+image file. No real tenant, real-world image, full suite or screenshot was
+used.
+
+The configured UI and ViewModel receive person identity and image payloads,
+not storage paths. The current file repository confines the legacy filename
+convention and filesystem operations to the infrastructure adapter; a
+media-table implementation can replace it through the same interface.
+Per-image and aggregate byte limits and pre-decode JPEG dimensions are
+enforced, but they do not prove JPEG integrity: synthetic probes show that
+the decoder accepts some truncated streams. Image swapping and tenant
+switching remain disabled.
 
 ## Completion gates
 

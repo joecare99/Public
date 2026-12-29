@@ -19,18 +19,18 @@ type
 implementation
 
 uses
-  AHW52PersonDetailsFrame, StdCtrls;
+  AHNDetails, StdCtrls;
 
 function CreateDetailsFrameWithRelationshipComboBox(
-  out relationshipComboBox: TComboBox): TAHW52PersonDetailsFrame;
+  out relationshipComboBox: TComboBox): TDetailsFrame;
 begin
-  Result := TAHW52PersonDetailsFrame.Create(nil);
-  relationshipComboBox := Result.ComboBox5;
+  Result := TDetailsFrame.Create(nil);
+  relationshipComboBox := Result.cmbWert5;
 end;
 
 procedure TTestAHW52RelationshipCaptionNormalization.TestNormalizesMarriageCaption;
 var
-  detailsFrame: TAHW52PersonDetailsFrame;
+  detailsFrame: TDetailsFrame;
   relationshipComboBox: TComboBox;
 begin
   detailsFrame :=
@@ -38,7 +38,7 @@ begin
   try
     relationshipComboBox.Text := 'vorherige heschl. Verbindung';
 
-    detailsFrame.ComboBox5Exit(relationshipComboBox);
+    detailsFrame.VerbindungsartVerlassen(relationshipComboBox);
 
     AssertEquals('Eheschliessung', relationshipComboBox.Text);
   finally
@@ -48,7 +48,7 @@ end;
 
 procedure TTestAHW52RelationshipCaptionNormalization.TestNormalizesOtherRelationshipCaption;
 var
-  detailsFrame: TAHW52PersonDetailsFrame;
+  detailsFrame: TDetailsFrame;
   relationshipComboBox: TComboBox;
 begin
   detailsFrame :=
@@ -56,7 +56,7 @@ begin
   try
     relationshipComboBox.Text := 'andere Bez. zur Familie';
 
-    detailsFrame.ComboBox5Exit(relationshipComboBox);
+    detailsFrame.VerbindungsartVerlassen(relationshipComboBox);
 
     AssertEquals('andere Beziehung', relationshipComboBox.Text);
   finally
@@ -66,7 +66,7 @@ end;
 
 procedure TTestAHW52RelationshipCaptionNormalization.TestLeavesUnmatchedCaptionUnchanged;
 var
-  detailsFrame: TAHW52PersonDetailsFrame;
+  detailsFrame: TDetailsFrame;
   relationshipComboBox: TComboBox;
 begin
   detailsFrame :=
@@ -74,7 +74,7 @@ begin
   try
     relationshipComboBox.Text := 'Verlobung';
 
-    detailsFrame.ComboBox5Exit(relationshipComboBox);
+    detailsFrame.VerbindungsartVerlassen(relationshipComboBox);
 
     AssertEquals('Verlobung', relationshipComboBox.Text);
   finally
@@ -84,7 +84,7 @@ end;
 
 procedure TTestAHW52RelationshipCaptionNormalization.TestMatchingIsCaseSensitive;
 var
-  detailsFrame: TAHW52PersonDetailsFrame;
+  detailsFrame: TDetailsFrame;
   relationshipComboBox: TComboBox;
 begin
   detailsFrame :=
@@ -92,7 +92,7 @@ begin
   try
     relationshipComboBox.Text := 'Heschl. Verbindung';
 
-    detailsFrame.ComboBox5Exit(relationshipComboBox);
+    detailsFrame.VerbindungsartVerlassen(relationshipComboBox);
 
     AssertEquals('Heschl. Verbindung', relationshipComboBox.Text);
   finally
