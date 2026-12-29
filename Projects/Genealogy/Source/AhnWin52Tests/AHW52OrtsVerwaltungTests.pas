@@ -359,6 +359,7 @@ function TOrtsRepoStub.ReadOrte: TAHW52OrtslisteItems;
 var
   I: Integer;
 begin
+  Result := nil;
   SetLength(Result, Items.Count);
   for I := 0 to Items.Count - 1 do Result[I] := Items[I];
 end;

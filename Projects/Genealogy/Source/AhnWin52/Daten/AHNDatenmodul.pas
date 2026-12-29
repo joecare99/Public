@@ -8,7 +8,7 @@ uses
   DBParadoxConnection, FokoDbfReportDataSet, AHW52ChangeEvents,
   AHW52DerivedListContracts, AHW52GraphicSnapshot, AHW52PictureGalleryContracts,
   AHNPersonenDaten, AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag,
-  AHNPersonenlisteVertrag;
+  AHNPersonenlisteVertrag, AHNExcelVertrag, AHNListenFortschrittVertrag;
 
 type
   EFokoDbfDataSetError = FokoDbfReportDataSet.EFokoDbfDataSetError;
@@ -972,6 +972,8 @@ type
     function SammleOrtsliste(const ANameOderOrt: string;
       AAllePersonen, AOrtsliste: Boolean): TStringList;
     procedure SchreibeOrtsliste(AOrte: TStrings);
+    procedure SchreibeExcelExport(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -1057,6 +1059,7 @@ uses LazUTF8, Generics.Collections, AHW52SurnameRenameSQL, AHW52NameDays,
   AHW52PictureGalleryRepository, AHW52MarriageWriter, AHW52SourceRegistryWriter,
   AHW52PersonDraft, AHW52PersonDraftWriter, AHW52FamilyRelationWriter,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
+  AHNExcelExport,
   DBParadoxComparator,
   DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
   DBParadoxDBWinUS0Experimental
@@ -1288,6 +1291,8 @@ type
     function SammleOrtsliste(const ANameOderOrt: string;
       AAllePersonen, AOrtsliste: Boolean): TStringList;
     procedure SchreibeOrtsliste(AOrte: TStrings);
+    procedure SchreibeExcelExport(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -2032,6 +2037,21 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'Es ist kein Mandant geöffnet.');
   DataModule.SchreibeOrtsliste(AOrte);
+end;
+
+procedure TGenealogyDataModuleAdapter.SchreibeExcelExport(
+  const ADateiname: string; AFortschritt: TListenFortschritt);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.SchreibeExcelExport(ADateiname, AFortschritt);
 end;
 
 function TGenealogyDataModuleAdapter.SuchePersonFuerFilter(
@@ -5791,6 +5811,392 @@ begin
   if FBerichtsZeilen = nil then FBerichtsZeilen := TStringList.Create;
   FBerichtsZeilen.Clear;
   if AOrte <> nil then FBerichtsZeilen.Assign(AOrte);
+end;
+
+type
+  TExcelPersonSnapshot = record
+    Nummer: Integer;
+    Werte: array[TExcelPersonenfeld] of string;
+  end;
+  TExcelMarriageSnapshot = record
+    Numr, Nummer, Epnum: Integer;
+    Werte: array[TExcelEhefeld] of string;
+  end;
+
+const
+  ExcelPersonFieldNames: array[TExcelPersonenfeld] of string = (
+    'Nummer', 'Vater', 'Mutter', 'Name', 'Vornamen', 'Rufname',
+    'Geschlecht', 'Religion', 'Beruf', 'Gebtag', 'Gebmonat', 'Gebjahr',
+    'Gebort', 'Tauftag', 'Taufmonat', 'Taufjahr', 'Taufort', 'Taufpat',
+    'Lebensort', 'Sttag', 'Stmonat', 'Stjahr', 'Stort', 'Todesurs',
+    'Begtag', 'Begmonat', 'Begjahr', 'Begort', 'Quelle', 'Quelleg',
+    'Quellet', 'Quelles', 'Quelleb', 'Lebt', 'Namex', 'IDNR', 'Kistat',
+    'Hausname', 'Adr1', 'Adr2', 'PLZ', 'Ort', 'Adrzus', 'Alter');
+  ExcelMarriageFieldNames: array[TExcelEhefeld] of string = (
+    'Verbind', '', '', '', 'Htag', 'Hmonat', 'Hjahr', 'Hort', 'Trauz',
+    'Satag', 'Samonat', 'Sajahr', 'Saort', 'Satrauz', 'Schtag',
+    'Schmonat', 'Schjahr', 'Schort');
+
+type
+  TConfiguredExcelSnapshot = class
+  private
+    FPersons: array of TExcelPersonSnapshot;
+    FAllPersons: array of TExcelPersonSnapshot;
+    FMarriages: array of TExcelMarriageSnapshot;
+    FPersonIndex, FMarriageIndex: Integer;
+    function CurrentPersonIndex: Integer;
+    function CurrentMarriageIndex: Integer;
+    function FindPersonIndex(ANumber: Integer): Integer;
+  public
+    procedure AddPerson(const APerson: TExcelPersonSnapshot;
+      AVisible: Boolean);
+    procedure AddMarriage(const AMarriage: TExcelMarriageSnapshot);
+    procedure SortMarriages;
+    procedure Reset;
+    function Datenzugriff: TExcelDatenzugriff;
+    function PersonAmEnde: Boolean;
+    function PersonHatNummer: Boolean;
+    procedure NaechstePerson;
+    function LesePersonenfeld(AFeld: TExcelPersonenfeld): string;
+    function ErsteEhe: Boolean;
+    function EheHatNummer: Boolean;
+    function NaechsteEhe: Boolean;
+    function LeseEhefeld(AFeld: TExcelEhefeld): string;
+    function PartnerVorhanden: Boolean;
+  end;
+
+function TConfiguredExcelSnapshot.CurrentPersonIndex: Integer;
+begin
+  if (FPersonIndex >= 0) and (FPersonIndex < Length(FPersons)) then
+    Result := FPersonIndex
+  else
+    Result := -1;
+end;
+
+function TConfiguredExcelSnapshot.CurrentMarriageIndex: Integer;
+begin
+  if (FMarriageIndex >= 0) and (FMarriageIndex < Length(FMarriages)) then
+    Result := FMarriageIndex
+  else
+    Result := -1;
+end;
+
+function TConfiguredExcelSnapshot.FindPersonIndex(ANumber: Integer): Integer;
+var
+  I: Integer;
+begin
+  for I := 0 to High(FAllPersons) do
+    if FAllPersons[I].Nummer = ANumber then
+      Exit(I);
+  Result := -1;
+end;
+
+procedure TConfiguredExcelSnapshot.AddPerson(
+  const APerson: TExcelPersonSnapshot; AVisible: Boolean);
+var
+  I: Integer;
+begin
+  I := Length(FAllPersons);
+  SetLength(FAllPersons, I + 1);
+  FAllPersons[I] := APerson;
+  if AVisible then
+  begin
+    I := Length(FPersons);
+    SetLength(FPersons, I + 1);
+    FPersons[I] := APerson;
+  end;
+end;
+
+procedure TConfiguredExcelSnapshot.AddMarriage(
+  const AMarriage: TExcelMarriageSnapshot);
+var
+  I: Integer;
+begin
+  I := Length(FMarriages);
+  SetLength(FMarriages, I + 1);
+  FMarriages[I] := AMarriage;
+end;
+
+procedure TConfiguredExcelSnapshot.SortMarriages;
+var
+  I, J: Integer;
+  Temp: TExcelMarriageSnapshot;
+begin
+  for I := 1 to High(FMarriages) do
+  begin
+    Temp := FMarriages[I];
+    J := I - 1;
+    while (J >= 0) and
+      ((FMarriages[J].Nummer > Temp.Nummer) or
+       ((FMarriages[J].Nummer = Temp.Nummer) and
+        (FMarriages[J].Numr > Temp.Numr))) do
+    begin
+      FMarriages[J + 1] := FMarriages[J];
+      Dec(J);
+    end;
+    FMarriages[J + 1] := Temp;
+  end;
+end;
+
+procedure TConfiguredExcelSnapshot.Reset;
+begin
+  FPersonIndex := 0;
+  FMarriageIndex := -1;
+end;
+
+function TConfiguredExcelSnapshot.Datenzugriff: TExcelDatenzugriff;
+begin
+  Result.PersonAmEnde := @PersonAmEnde;
+  Result.PersonHatNummer := @PersonHatNummer;
+  Result.NaechstePerson := @NaechstePerson;
+  Result.PersonenfeldLesen := @LesePersonenfeld;
+  Result.ErsteEhe := @ErsteEhe;
+  Result.EheHatNummer := @EheHatNummer;
+  Result.NaechsteEhe := @NaechsteEhe;
+  Result.EhefeldLesen := @LeseEhefeld;
+  Result.PartnerVorhanden := @PartnerVorhanden;
+end;
+
+function TConfiguredExcelSnapshot.PersonAmEnde: Boolean;
+begin
+  Result := FPersonIndex >= Length(FPersons);
+end;
+
+function TConfiguredExcelSnapshot.PersonHatNummer: Boolean;
+var
+  Index: Integer;
+begin
+  Index := CurrentPersonIndex;
+  Result := (Index >= 0) and (FPersons[Index].Nummer > 0);
+end;
+
+procedure TConfiguredExcelSnapshot.NaechstePerson;
+begin
+  Inc(FPersonIndex);
+  FMarriageIndex := -1;
+end;
+
+function TConfiguredExcelSnapshot.LesePersonenfeld(
+  AFeld: TExcelPersonenfeld): string;
+var
+  Index: Integer;
+begin
+  Index := CurrentPersonIndex;
+  if Index < 0 then Exit('');
+  Result := FPersons[Index].Werte[AFeld];
+end;
+
+function TConfiguredExcelSnapshot.ErsteEhe: Boolean;
+var
+  I, Index: Integer;
+begin
+  FMarriageIndex := -1;
+  Index := CurrentPersonIndex;
+  if Index < 0 then Exit(False);
+  for I := 0 to High(FMarriages) do
+    if FMarriages[I].Nummer = FPersons[Index].Nummer then
+    begin
+      FMarriageIndex := I;
+      Exit(True);
+    end;
+  Result := False;
+end;
+
+function TConfiguredExcelSnapshot.EheHatNummer: Boolean;
+var
+  Index: Integer;
+begin
+  Index := CurrentMarriageIndex;
+  Result := (Index >= 0) and (FMarriages[Index].Nummer > 0);
+end;
+
+function TConfiguredExcelSnapshot.NaechsteEhe: Boolean;
+var
+  I, PersonIdx: Integer;
+begin
+  Result := False;
+  if FMarriageIndex < 0 then Exit;
+  PersonIdx := CurrentPersonIndex;
+  if PersonIdx < 0 then Exit;
+  I := FMarriageIndex + 1;
+  if (I < Length(FMarriages)) and
+     (FMarriages[I].Nummer = FPersons[PersonIdx].Nummer) then
+  begin
+    FMarriageIndex := I;
+    Result := True;
+  end;
+end;
+
+function TConfiguredExcelSnapshot.LeseEhefeld(
+  AFeld: TExcelEhefeld): string;
+var
+  Index, PartnerIndex: Integer;
+begin
+  Index := CurrentMarriageIndex;
+  if Index < 0 then Exit('');
+  case AFeld of
+    exePartnerName:
+      begin
+        PartnerIndex := FindPersonIndex(FMarriages[Index].Epnum);
+        if PartnerIndex >= 0 then
+          Result := FAllPersons[PartnerIndex].Werte[expName]
+        else
+          Result := '';
+      end;
+    exePartnerVornamen:
+      begin
+        PartnerIndex := FindPersonIndex(FMarriages[Index].Epnum);
+        if PartnerIndex >= 0 then
+          Result := FAllPersons[PartnerIndex].Werte[expVornamen]
+        else
+          Result := '';
+      end;
+    exePartnerNummer:
+      Result := IntToStr(FMarriages[Index].Epnum);
+  else
+    Result := FMarriages[Index].Werte[AFeld];
+  end;
+end;
+
+function TConfiguredExcelSnapshot.PartnerVorhanden: Boolean;
+var
+  Index: Integer;
+begin
+  Index := CurrentMarriageIndex;
+  Result := (Index >= 0) and (FMarriages[Index].Epnum > 0);
+end;
+
+procedure FillExcelPersonSnapshot(ADataSet: TDataSet;
+  out ARow: TExcelPersonSnapshot);
+var
+  Feld: TExcelPersonenfeld;
+begin
+  ARow := Default(TExcelPersonSnapshot);
+  ARow.Nummer := PlausFieldInt(ADataSet, 'Nummer');
+  for Feld := Low(TExcelPersonenfeld) to High(TExcelPersonenfeld) do
+    case Feld of
+      expNummer: ARow.Werte[Feld] := IntToStr(ARow.Nummer);
+      expVater: ARow.Werte[Feld] :=
+        IntToStr(PlausFieldInt(ADataSet, ExcelPersonFieldNames[Feld]));
+      expMutter: ARow.Werte[Feld] :=
+        IntToStr(PlausFieldInt(ADataSet, ExcelPersonFieldNames[Feld]));
+    else
+      ARow.Werte[Feld] := PlausFieldText(ADataSet,
+        ExcelPersonFieldNames[Feld]);
+    end;
+end;
+
+procedure FillExcelMarriageSnapshot(ADataSet: TDataSet;
+  out ARow: TExcelMarriageSnapshot);
+var
+  Feld: TExcelEhefeld;
+begin
+  ARow := Default(TExcelMarriageSnapshot);
+  ARow.Numr := PlausFieldInt(ADataSet, 'Numr');
+  ARow.Nummer := PlausFieldInt(ADataSet, 'Nummer');
+  ARow.Epnum := PlausFieldInt(ADataSet, 'Epnum');
+  for Feld := Low(TExcelEhefeld) to High(TExcelEhefeld) do
+    if ExcelMarriageFieldNames[Feld] <> '' then
+      ARow.Werte[Feld] := PlausFieldText(ADataSet,
+        ExcelMarriageFieldNames[Feld]);
+end;
+
+procedure TDataModule2.SchreibeExcelExport(const ADateiname: string;
+  AFortschritt: TListenFortschritt);
+var
+  Snapshot: TConfiguredExcelSnapshot;
+  Query: TSQLQuery;
+  Data: TExcelDatenzugriff;
+  Datei: TextFile;
+  Bookmark: TBookmark;
+  Row: TExcelPersonSnapshot;
+  MarriageRow: TExcelMarriageSnapshot;
+  PersonQuery: TDataSet;
+  Directory: string;
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if Trim(ADateiname) = '' then
+    raise EDataModuleWriteRequestInvalid.Create('Der Dateiname fehlt.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDatabaseError.Create('Die Personentabelle ist nicht verfügbar.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if Directory = '' then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+
+  Snapshot := TConfiguredExcelSnapshot.Create;
+  try
+    PersonQuery := FConfiguredSelectionQuery;
+    if (PersonQuery = nil) or not PersonQuery.Active then
+      raise EDataModuleInterfaceUnavailable.Create(
+        'Die Personenauswahl ist nicht verfügbar.');
+    PersonQuery.DisableControls;
+    try
+      Bookmark := nil;
+      if not PersonQuery.IsEmpty then Bookmark := PersonQuery.GetBookmark;
+      try
+        PersonQuery.First;
+        while not PersonQuery.EOF do
+        begin
+          FillExcelPersonSnapshot(PersonQuery, Row);
+          Snapshot.AddPerson(Row, ConfiguredPersonRowMatches(PersonQuery));
+          PersonQuery.Next;
+        end;
+      finally
+        if Bookmark <> nil then
+        begin
+          if PersonQuery.BookmarkValid(Bookmark) then
+            PersonQuery.GotoBookmark(Bookmark);
+          PersonQuery.FreeBookmark(Bookmark);
+        end;
+      end;
+    finally
+      PersonQuery.EnableControls;
+    end;
+
+    if (Table5 <> nil) and (Table5.TableName <> '') then
+    begin
+      Query := TSQLQuery.Create(Self);
+      try
+        Query.SQLConnection := FParadoxConnection;
+        Query.SQLTransaction := FParadoxTransaction;
+        Query.ReadOnly := True;
+        Query.SQL.Text := 'SELECT * FROM ' + Table5.TableName;
+        Query.Open;
+        while not Query.EOF do
+        begin
+          FillExcelMarriageSnapshot(Query, MarriageRow);
+          Snapshot.AddMarriage(MarriageRow);
+          Query.Next;
+        end;
+        Query.Close;
+      finally
+        Query.Free;
+      end;
+    end;
+
+    Snapshot.SortMarriages;
+    Snapshot.Reset;
+
+    AssignFile(Datei, ADateiname);
+    Rewrite(Datei);
+    if IOResult <> 0 then
+      raise EFOpenError.CreateFmt(
+        'Die Excel-Exportdatei "%s" konnte nicht geschrieben werden.',
+        [ADateiname]);
+    try
+      SchreibeExcelKopf(Datei);
+      Data := Snapshot.Datenzugriff;
+      SchreibeExcelPersonen(Datei, Data, AFortschritt);
+    finally
+      CloseFile(Datei);
+    end;
+  finally
+    Snapshot.Free;
+  end;
 end;
 
 function TDataModule2.SuchePersonFuerFilter(AArt: TPersonenFilterArt;

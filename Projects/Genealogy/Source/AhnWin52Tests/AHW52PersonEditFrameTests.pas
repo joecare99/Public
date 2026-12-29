@@ -5,8 +5,8 @@ unit AHW52PersonEditFrameTests;
 interface
 
 uses
-  AHNBearbeiten, AHW52LegacySharedState, Classes, Controls, DB, DBGrids,
-  DBCtrls, ComCtrls, fpcunit, testregistry;
+  AHNBearbeiten, AHW52LegacySharedState, AHNListenFortschrittVertrag,
+  Classes, Controls, DB, DBGrids, DBCtrls, ComCtrls, fpcunit, testregistry;
 
 type
   TTestAHW52PersonEditFrame = class(TTestCase)
@@ -93,6 +93,8 @@ type
     function SammleOrtsliste(const ANameOderOrt: string;
       AAllePersonen, AOrtsliste: Boolean): TStringList;
     procedure SchreibeOrtsliste(AOrte: TStrings);
+    procedure SchreibeExcelExport(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -303,6 +305,13 @@ end;
 procedure TFakeGenealogyDataModule.SchreibeOrtsliste(AOrte: TStrings);
 begin
   if AOrte = AOrte then ;
+end;
+
+procedure TFakeGenealogyDataModule.SchreibeExcelExport(
+  const ADateiname: string; AFortschritt: TListenFortschritt);
+begin
+  if ADateiname = '' then Exit;
+  if Assigned(AFortschritt) then ;
 end;
 
 function TFakeGenealogyDataModule.SuchePersonFuerFilter(

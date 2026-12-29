@@ -35,7 +35,7 @@
         <PackageName Value="DBParadox"/>
       </Item7>
     </RequiredPackages>
-    <Units Count="155">
+    <Units Count="156">
       <Unit0>
         <Filename Value="..\Source\AhnWin52Tests\AhnWin52Tests.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -601,6 +601,10 @@
         <Filename Value="..\Source\AhnWin52Tests\AHW52OrtsVerwaltungTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit156>
+      <Unit157>
+        <Filename Value="..\Source\AhnWin52Tests\AHW52ExcelExportTests.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit157>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

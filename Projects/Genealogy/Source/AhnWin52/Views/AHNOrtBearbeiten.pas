@@ -83,6 +83,7 @@ implementation
 uses Dialogs;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 constructor TForm33.Create(AOwner: TComponent);
 begin

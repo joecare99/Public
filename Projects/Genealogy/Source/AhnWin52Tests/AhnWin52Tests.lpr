@@ -116,7 +116,8 @@ uses
   TestPersonenlisteDruck,
   TestOrtslisteDruck,
   TestOrtVorschlaege,
-  AHW52OrtsVerwaltungTests;
+  AHW52OrtsVerwaltungTests,
+  AHW52ExcelExportTests;
 
 var
   TestRunner: TTestRunner;

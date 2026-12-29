@@ -51,6 +51,7 @@ type
       FProfessionItem, FHouseNameItem, FOrtsDateiItem, FVetternItem,
       FBasenItem: TMenuItem;
     Listenaktualisieren1, Hilfe1, Fenstertitelndern1, Prfen1: TMenuItem;
+    ExcelExport1: TMenuItem;
     Einzelpersonen1, DoppelteEintrge1, nichtverknpfteBeziehungen1: TMenuItem;
     Filter1, ID1, Name1, Hausname1, aus1: TMenuItem;
     Datenschutzein1, Datenschutzaus1: TMenuItem;
@@ -115,6 +116,8 @@ type
     procedure PersonenlisteAusfuehren(AArt: TPersonenlistenArt;
       AOptionen: TPersonenlistenOptionen; const ADuplikatFilter: string);
     procedure ZeigePersonenlistenfortschritt(ANummer: Integer);
+    procedure ZeigeExcelFortschritt(ANummer: Integer);
+    procedure ExcelExport1Click(Sender: TObject);
     procedure ZeigePlausibilitaetsfortschritt(ABearbeitet, AGesamt: Integer);
     function ZeigePlausibilitaetszeile(ANummer: Integer;
       const AText: string): Integer;
@@ -175,6 +178,7 @@ type
     procedure SaveSelectedPersonName(ANumber: LongInt;
       const AExpectedName, AExpectedGiven, AName, AGiven: string);
     procedure DatenschutzEin(const AJahr: Integer);
+    procedure ExcelExportieren(const ADateiname: string);
     function BildHinzufuegen(
       const ADatei: string): TAHW52PictureWriteResult;
     function BildEntfernen: TAHW52PictureWriteResult;
@@ -521,7 +525,8 @@ begin
   AddItem(FileMenu, 'Druckereinstellung1', 'Druckereinstellung', nil, False);
   AddItem(FileMenu, 'Bildschirmdrucken1', 'Bildschirm drucken', nil, False);
   AddSeparator(FileMenu, 'N7');
-  AddItem(FileMenu, 'ExcelExport1', 'Excel-Export', nil, False);
+  ExcelExport1 := AddItem(FileMenu, 'ExcelExport1', 'Excel-Export',
+    @ExcelExport1Click, False);
   AddSeparator(FileMenu, 'N6');
   AddItem(FileMenu, 'EhenKiordnen1', 'Ehen/Kinder ordnen', nil, False);
   AddSeparator(FileMenu, 'N28');
@@ -980,6 +985,8 @@ begin
     allePersonen2.Enabled := Anzeige.MandantOffen;
   if Probandenname1 <> nil then
     Probandenname1.Enabled := Anzeige.MandantOffen;
+  if ExcelExport1 <> nil then
+    ExcelExport1.Enabled := Anzeige.MandantOffen;
   Bilder := FViewModel.PruefeBilder;
   if Einfgen1 <> nil then
     Einfgen1.Enabled := Bilder.MandantOffen and Bilder.Schreibbar and
@@ -1464,6 +1471,61 @@ procedure TAHNHauptfenster.ZeigePersonenlistenfortschritt(ANummer: Integer);
 begin
   if FBearbeitenFrame <> nil then
     FBearbeitenFrame.SetzeFortschrittswert(IntToStr(ANummer));
+end;
+
+procedure TAHNHauptfenster.ZeigeExcelFortschritt(ANummer: Integer);
+begin
+  if FBearbeitenFrame <> nil then
+    FBearbeitenFrame.SetzeFortschrittswert(IntToStr(ANummer));
+end;
+
+procedure TAHNHauptfenster.ExcelExportieren(const ADateiname: string);
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) or
+     (Trim(ADateiname) = '') then Exit;
+  if FBearbeitenFrame <> nil then
+  begin
+    FBearbeitenFrame.ZeigeFortschritt;
+    FBearbeitenFrame.lblWert19.Caption := 'Export schreiben';
+    FBearbeitenFrame.lblWert19.Refresh;
+  end;
+  Screen.Cursor := crHourGlass;
+  try
+    FViewModel.SchreibeExcelExport(ADateiname, @ZeigeExcelFortschritt);
+  finally
+    Screen.Cursor := crDefault;
+    if FBearbeitenFrame <> nil then
+    begin
+      FBearbeitenFrame.lblWert18.Visible := False;
+      FBearbeitenFrame.lblWert19.Visible := False;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.ExcelExport1Click(Sender: TObject);
+var
+  Dialog: TSaveDialog;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  if MessageDlg('Excel-Export ?', mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+  Dialog := TSaveDialog.Create(Self);
+  try
+    Dialog.DefaultExt := 'txt';
+    Dialog.Filter := 'Text-Dateien (*.txt)|*.txt';
+    Dialog.Options := [ofHideReadOnly];
+    if not Dialog.Execute then Exit;
+    if Trim(Dialog.FileName) = '' then Exit;
+    try
+      ExcelExportieren(Dialog.FileName);
+    except
+      on E: Exception do
+        MessageDlg(E.Message, mtError, [mbOK], 0);
+    end;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TAHNHauptfenster.PersonenlisteAusfuehren(AArt: TPersonenlistenArt;

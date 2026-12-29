@@ -45,6 +45,8 @@ implementation
 uses
   SysUtils;
 
+{$WARN 5024 OFF}
+
 constructor TOrtEingabe.Create(APersonen: TDataSet; APersonenNummer,
   APartnerNummer: TField; AVorschlaege: TOrtsvorschlagAbfrage);
 begin

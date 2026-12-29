@@ -8,8 +8,8 @@ interface
 uses
   Classes, SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
   AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
-  AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterModel,
-  AHW52PictureGalleryContracts;
+  AHNListenFortschrittVertrag, AHNWinModel, AHNFamilienMenueVM,
+  AHW52HauptfensterModel, AHW52PictureGalleryContracts;
 
 type
   TAHW52HauptfensterMenuAnzeige = record
@@ -60,6 +60,8 @@ type
     function SammleOrtsliste(const ANameOderOrt: string;
       AAllePersonen, AOrtsliste: Boolean): TStringList;
     procedure SchreibeOrtsliste(AOrte: TStrings);
+    procedure SchreibeExcelExport(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -308,6 +310,12 @@ end;
 procedure TAHW52HauptfensterViewModel.SchreibeOrtsliste(AOrte: TStrings);
 begin
   FModel.SchreibeOrtsliste(AOrte);
+end;
+
+procedure TAHW52HauptfensterViewModel.SchreibeExcelExport(
+  const ADateiname: string; AFortschritt: TListenFortschritt);
+begin
+  FModel.SchreibeExcelExport(ADateiname, AFortschritt);
 end;
 
 function TAHW52HauptfensterViewModel.SuchePersonFuerFilter(

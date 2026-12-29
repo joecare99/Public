@@ -8,7 +8,8 @@ interface
 uses
   Classes, SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
   AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
-  AHNWinModel, PrivacyModeState, AHW52PictureGalleryContracts;
+  AHNListenFortschrittVertrag, AHNWinModel, PrivacyModeState,
+  AHW52PictureGalleryContracts;
 
 type
   TAHW52GrafikArt = (gaVorfahrenHorizontal, gaVorfahrenVertikal,
@@ -66,6 +67,8 @@ type
     function SammleOrtsliste(const ANameOderOrt: string;
       AAllePersonen, AOrtsliste: Boolean): TStringList;
     procedure SchreibeOrtsliste(AOrte: TStrings);
+    procedure SchreibeExcelExport(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -312,6 +315,15 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'Es ist kein Mandant geöffnet.');
   FData.SchreibeOrtsliste(AOrte);
+end;
+
+procedure TAHW52HauptfensterModel.SchreibeExcelExport(
+  const ADateiname: string; AFortschritt: TListenFortschritt);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.SchreibeExcelExport(ADateiname, AFortschritt);
 end;
 
 function TAHW52HauptfensterModel.SuchePersonFuerFilter(

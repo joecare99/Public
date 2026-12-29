@@ -7,7 +7,7 @@ interface
 uses
   Classes, DB, SysUtils, AHW52PictureGalleryContracts,
   AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag,
-  AHNPersonenlisteVertrag, AHNPersonenDaten;
+  AHNPersonenlisteVertrag, AHNPersonenDaten, AHNListenFortschrittVertrag;
 
 type
   { Filter des Filter-Menues und des Datenschutzmodus. Die Werte entsprechen
@@ -186,6 +186,11 @@ type
     function SammleOrtsliste(const ANameOderOrt: string;
       AAllePersonen, AOrtsliste: Boolean): TStringList;
     procedure SchreibeOrtsliste(AOrte: TStrings);
+    { Excel-Export: schreibt die aktuell sichtbaren Personen und ihre
+      Ehen im Referenzformat als Tab-Textdatei. Der Mandant bleibt lesend;
+      die aktuelle Personenauswahl wird nicht veraendert. }
+    procedure SchreibeExcelExport(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
     { Filter-Menue: Suche im aktuell sichtbaren Personenbestand, Setzen
       eines Filters und Aufheben. Die Suche veraendert den Filter nicht und
       stellt die Position wieder her. }

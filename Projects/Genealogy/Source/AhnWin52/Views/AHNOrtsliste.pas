@@ -50,6 +50,7 @@ implementation
 uses AHNOrtBearbeiten;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 procedure TForm14.SetViewModel(const AViewModel: IAHW52OrtslisteViewModel);
 begin
