@@ -2,7 +2,6 @@ unit PersonSearchForm;
 
 {$IFDEF FPC}
   {$MODE DELPHI}
-  {$NESTEDCOMMENTS OFF}
 {$ENDIF}
 
 interface
@@ -263,6 +262,7 @@ var
 implementation
 
 {$R *.dfm}
+{$WARN 5024 OFF}
 
 uses
   AHNGrafikoptionen;
@@ -703,12 +703,14 @@ end;
 procedure TPersonSearchForm.Edit1KeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
+  if Shift = [] then ;
   SetCancelResultOnEscape(Self, Key);
 end;
 
 procedure TPersonSearchForm.Edit2KeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
+  if Shift = [] then ;
   SetCancelResultOnEscape(Self, Key);
 end;
 
@@ -920,6 +922,7 @@ end;
 procedure TPersonSearchForm.FormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
+  if Shift = [] then ;
   if IsEscapeKey(Key) then
     Close;
 end;

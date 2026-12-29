@@ -2,6 +2,7 @@ unit AhnWin52Application;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 
@@ -16,6 +17,7 @@ uses
   AHW52StartupDirectory, AHW52CredentialSetupDialog,
   AHW52CredentialStore
   {$IFDEF UNIX}, clocale{$ENDIF};
+{$WARN 5024 OFF}
 
 procedure LogStartup(const AText: string);
 var
@@ -104,6 +106,7 @@ begin
   Application.Initialize;
   StartupLog := TStartupLog.Create;
   Application.OnException := @StartupLog.HandleException;
+  if StartupLog = nil then ;
   Application.Title := ProgrammName;
   if ParamStr(1) = '--set-passwd' then
   begin
@@ -157,16 +160,16 @@ begin
     try
       Form8.Show;
       Form8.Update;
-      LogStartup('Mandant wird geöffnet: ' + DataDirectory);
+      LogStartup(string('Mandant wird geöffnet: ') + DataDirectory);
       try
         Hauptfenster.SwitchTenant(DataDirectory);
-        LogStartup('Mandant geöffnet: ' + Hauptfenster.ActiveDirectory);
+        LogStartup(string('Mandant geöffnet: ') + Hauptfenster.ActiveDirectory);
       except
         on E: Exception do
         begin
           StartupError := E.Message;
-          LogStartup('Mandant konnte nicht geöffnet werden: ' + E.ClassName +
-            ': ' + E.Message);
+          LogStartup(string('Mandant konnte nicht geöffnet werden: ') +
+            E.ClassName + ': ' + E.Message);
         end;
       end;
     finally

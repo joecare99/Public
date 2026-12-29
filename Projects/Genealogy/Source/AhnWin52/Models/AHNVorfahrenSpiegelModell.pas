@@ -81,12 +81,14 @@ begin
             if (Trim(Verbindung.SaJahr) <> '') or (Trim(Verbindung.SaOrt) <> '') then
             begin
               Datum := Verbindung.SaTag + '.' + Verbindung.SaMonat + '.' + Verbindung.SaJahr;
+              Formatiert := '';
               FormatiereGrafikDatum(Datum, Formatiert);
               Partner := 'ooS ' + Formatiert + ' ' + Verbindung.SaOrt;
             end
             else
             begin
               Datum := Verbindung.HTag + '.' + Verbindung.HMonat + '.' + Verbindung.HJahr;
+              Formatiert := '';
               FormatiereGrafikDatum(Datum, Formatiert);
               Partner := 'oo ' + Formatiert + ' ' + Verbindung.HOrt;
             end;

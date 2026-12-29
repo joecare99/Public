@@ -188,6 +188,10 @@ var
   end;
 
 begin
+  anzahlPartner := nil;
+  rangPartner := nil;
+  vorgaenger := nil;
+  letzterPartner := nil;
   SetLength(anzahlPartner, AAnzahl);
   SetLength(rangPartner, AAnzahl);
   SetLength(vorgaenger, AAnzahl);

@@ -37,6 +37,7 @@ implementation
 uses SysUtils, Dialogs;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 procedure TAHW52DerivedListForm.SetViewModel(
   const AViewModel: IAHW52DerivedListViewModel);

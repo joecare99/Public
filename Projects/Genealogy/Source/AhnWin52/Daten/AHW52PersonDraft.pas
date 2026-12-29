@@ -55,6 +55,10 @@ type
 
 implementation
 
+uses
+  AHW52BufDataset;
+
+
 function EntwurfGeschlechtFuer(ABeziehung: TNeuePersonBeziehung): string;
 begin
   case ABeziehung of
@@ -108,7 +112,7 @@ begin
   FBezugspersonNummer := ABezugspersonNummer;
   FBeziehung := ABeziehung;
   FOnCommit := AOnCommit;
-  FDataset := TBufDataset.Create(nil);
+  FDataset := TAHW52BufDataset.Create(nil);
   try
     BuildSchema(ASchema);
     FDataset.CreateDataset;

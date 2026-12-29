@@ -1,11 +1,12 @@
 unit tst_AHW52_AboutFormTests;
 
 {$mode objfpc}{$H+}
+{$WARN 5024 OFF}
 
 interface
 
 uses
-  fpcunit, testutils, testregistry, Forms;
+  fpcunit, testregistry, Forms;
 
 type
   TTestAHW52AboutForm = class(TTestCase)

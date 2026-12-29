@@ -16,7 +16,7 @@ type
 
 implementation
 
-uses SysUtils, Math, AHNFaecherQuelle, AHNFaecherModell;
+uses SysUtils, AHNFaecherQuelle, AHNFaecherModell;
 
 type
   TTestFaecherQuelle = class(TFaecherQuelle)

@@ -2,6 +2,7 @@ unit AHNHauptfenster;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 
@@ -49,6 +50,7 @@ type
       FProfessionItem, FHouseNameItem, FVetternItem, FBasenItem: TMenuItem;
     Listenaktualisieren1, Hilfe1, Fenstertitelndern1: TMenuItem;
     Einfgen1, Entfernen1: TMenuItem;
+    Bmpjpg1, AlleBilderentfernen1, Bernehmen1: TMenuItem;
     Datensatz1, neu1, mniNeuAllgemein, mniNeuVater, mniNeuMutter,
       mniNeuKind, mniNeuPartner, mniNeuGeschwister: TMenuItem;
     mniVerbinden, mniVerbindenVater, mniVerbindenMutter,
@@ -87,11 +89,15 @@ type
     procedure ListenAktualisierenClick(Sender: TObject);
     procedure Einfgen1Click(Sender: TObject);
     procedure Entfernen1Click(Sender: TObject);
+    procedure Bmpjpg1Click(Sender: TObject);
+    procedure AlleBilderentfernen1Click(Sender: TObject);
+    procedure Bernehmen1Click(Sender: TObject);
     procedure HilfeClick(Sender: TObject);
     procedure FensterTitelAendernClick(Sender: TObject);
     procedure ProgrammInfoClick(Sender: TObject);
     procedure PersonenEntwurfBeendet(Sender: TObject);
     procedure SelectionChanged(Sender: TObject);
+    procedure AuswahlPersonOeffnen(ANumber: LongInt);
     function AddMenu(AParent: TMenuItem; const AName, ACaption: string):
       TMenuItem;
     function AddItem(AParent: TMenuItem; const AName, ACaption: string;
@@ -134,6 +140,12 @@ type
     function BildHinzufuegen(
       const ADatei: string): TAHW52PictureWriteResult;
     function BildEntfernen: TAHW52PictureWriteResult;
+    function BildKonvertieren(
+      const ADatei: string): TAHW52PictureWriteResult;
+    function AlleBilderEntfernen(
+      const AArchivOrdner: string): TAHW52PictureBatchResult;
+    function BilderUebernehmen(
+      const AQuellOrdner: string): TAHW52PictureBatchResult;
     function ActiveDirectory: string;
   end;
 
@@ -155,6 +167,7 @@ uses
   AHW52NameDaysForm, AHW52NameDaySource, AHNBrowserOstern, AHNUeber,
   AHNGrafikoptionen, AHNVerwandtschaftsgrafik,
   AHW52ConfiguredGraphicSources, AHW52HauptfensterModel;
+{$WARN 5024 OFF}
 
 function TAHNHauptfenster.AddTab(const ACaption, AName: string): TTabSheet;
 begin
@@ -205,7 +218,7 @@ procedure TAHNHauptfenster.BuildMenu(MainMenuControl: TMainMenu);
 var
   FileMenu, ExchangeMenu, DatensatzMenu, SearchMenu, ListenMenu,
     AncestorsMenu, DescendantsMenu, CalendarMenu, PicturesMenu,
-    CheckMenu, InfoMenu, BackupMenu, SubMenu, Item: TMenuItem;
+    CheckMenu, InfoMenu, BackupMenu, SubMenu: TMenuItem;
 
   function TopMenu(const AName, ACaption: string): TMenuItem;
   begin
@@ -376,11 +389,13 @@ begin
   Entfernen1 := AddItem(PicturesMenu, 'entfernen1', 'entfernen',
     @Entfernen1Click, False);
   AddSeparator(PicturesMenu, 'N17');
-  AddItem(PicturesMenu, 'bmpjpg1', 'bmp -> jpg', nil, False);
+  Bmpjpg1 := AddItem(PicturesMenu, 'bmpjpg1', 'bmp -> jpg',
+    @Bmpjpg1Click, False);
   AddSeparator(PicturesMenu, 'N16');
-  AddItem(PicturesMenu, 'alleBilderentfernen1', 'alle Bilder entfernen', nil,
-    False);
-  AddItem(PicturesMenu, 'bernehmen1', 'übernehmen', nil, False);
+  AlleBilderentfernen1 := AddItem(PicturesMenu, 'alleBilderentfernen1',
+    'alle Bilder entfernen', @AlleBilderentfernen1Click, False);
+  Bernehmen1 := AddItem(PicturesMenu, 'bernehmen1', 'übernehmen',
+    @Bernehmen1Click, False);
 
   CheckMenu := TopMenu('Datenprfung1', 'Datenprüfung');
   AddItem(CheckMenu, 'Prfen1', 'Plausibilitäts-Prüfung', nil, False);
@@ -400,7 +415,7 @@ begin
   InfoMenu := TopMenu('Info1', 'Info');
   Hilfe1 := AddItem(InfoMenu, 'Hilfe1', 'Hilfe', @HilfeClick);
   AddSeparator(InfoMenu, 'N10');
-  Item := AddItem(InfoMenu, 'mnuProgrammInfo', 'Über AHNENWIN',
+  AddItem(InfoMenu, 'mnuProgrammInfo', 'Über AHNENWIN',
     @ProgrammInfoClick);
   AddSeparator(InfoMenu, 'N31');
   Fenstertitelndern1 := AddItem(InfoMenu, 'Fenstertitelndern1',
@@ -657,6 +672,13 @@ begin
   if Entfernen1 <> nil then
     Entfernen1.Enabled := Bilder.MandantOffen and Bilder.Schreibbar and
       Anzeige.PersonAktiv and Bilder.BildVorhanden;
+  if Bmpjpg1 <> nil then
+    Bmpjpg1.Enabled := Bilder.MandantOffen and Bilder.Schreibbar;
+  if AlleBilderentfernen1 <> nil then
+    AlleBilderentfernen1.Enabled := Bilder.MandantOffen and
+      Bilder.Schreibbar;
+  if Bernehmen1 <> nil then
+    Bernehmen1.Enabled := Bilder.MandantOffen and Bilder.Schreibbar;
 end;
 
 procedure TAHNHauptfenster.DatensatzMenuClick(Sender: TObject);
@@ -678,6 +700,21 @@ end;
 procedure TAHNHauptfenster.PersonenEntwurfBeendet(Sender: TObject);
 begin
   RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.AuswahlPersonOeffnen(ANumber: LongInt);
+begin
+  try
+    FViewModel.GeheZu(0, ANumber);
+    ActivateTab(FTabs[1]);
+    RefreshMenu;
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
 end;
 
 procedure TAHNHauptfenster.NeueFamilienpersonClick(Sender: TObject);
@@ -1142,6 +1179,177 @@ begin
     MessageDlg(Result.Message, mtError, [mbOK], 0);
 end;
 
+function TAHNHauptfenster.BildKonvertieren(
+  const ADatei: string): TAHW52PictureWriteResult;
+begin
+  Result := Default(TAHW52PictureWriteResult);
+  if (FViewModel = nil) or (FActiveModule = nil) then
+  begin
+    Result.Message := 'Es ist kein Mandant geöffnet.';
+    Exit;
+  end;
+  try
+    Result := FViewModel.KonvertiereBild(ADatei);
+    if Result.Success then
+    begin
+      if FBearbeitenFrame <> nil then FBearbeitenFrame.RefreshPersonPicture;
+      if FBilderGalerieFrame <> nil then
+        FBilderGalerieFrame.RefreshPersonPictures;
+    end;
+  finally
+    RefreshMenu;
+  end;
+end;
+
+function TAHNHauptfenster.AlleBilderEntfernen(
+  const AArchivOrdner: string): TAHW52PictureBatchResult;
+begin
+  Result := Default(TAHW52PictureBatchResult);
+  if (FViewModel = nil) or (FActiveModule = nil) then
+  begin
+    Result.Message := 'Es ist kein Mandant geöffnet.';
+    Exit;
+  end;
+  try
+    Result := FViewModel.EntferneAlleBilder(AArchivOrdner);
+    if Result.ProcessedCount > 0 then
+    begin
+      if FBearbeitenFrame <> nil then FBearbeitenFrame.RefreshPersonPicture;
+      if FBilderGalerieFrame <> nil then
+        FBilderGalerieFrame.RefreshPersonPictures;
+    end;
+  finally
+    RefreshMenu;
+  end;
+end;
+
+function TAHNHauptfenster.BilderUebernehmen(
+  const AQuellOrdner: string): TAHW52PictureBatchResult;
+begin
+  Result := Default(TAHW52PictureBatchResult);
+  if (FViewModel = nil) or (FActiveModule = nil) then
+  begin
+    Result.Message := 'Es ist kein Mandant geöffnet.';
+    Exit;
+  end;
+  try
+    Result := FViewModel.UebernehmeBilder(AQuellOrdner);
+    if Result.ProcessedCount > 0 then
+    begin
+      if FBearbeitenFrame <> nil then FBearbeitenFrame.RefreshPersonPicture;
+      if FBilderGalerieFrame <> nil then
+        FBilderGalerieFrame.RefreshPersonPictures;
+    end;
+  finally
+    RefreshMenu;
+  end;
+end;
+
+procedure TAHNHauptfenster.Bmpjpg1Click(Sender: TObject);
+var
+  Dialog: TOpenDialog;
+  Ergebnis: TAHW52PictureWriteResult;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  Dialog := TOpenDialog.Create(Self);
+  try
+    Dialog.Title := 'BMP in JPEG umwandeln';
+    Dialog.Filter := 'Bitmap (*.bmp)|*.bmp';
+    Dialog.Options := [ofFileMustExist, ofEnableSizing];
+    if not Dialog.Execute then Exit;
+    try
+      Ergebnis := BildKonvertieren(Dialog.FileName);
+    except
+      on E: Exception do
+      begin
+        MessageDlg(E.Message, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
+    if not Ergebnis.Success then
+      MessageDlg(Ergebnis.Message, mtError, [mbOK], 0);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TAHNHauptfenster.AlleBilderentfernen1Click(Sender: TObject);
+var
+  Pruefung: TAHW52BilderPruefung;
+  Ordnername: string;
+  Ergebnis: TAHW52PictureBatchResult;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  Pruefung := FViewModel.PruefeBilder;
+  if not Pruefung.OrdnerBildVorhanden then
+  begin
+    MessageDlg('Keine Bilder vorhanden.', mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  Ordnername := 'Neuer Ordner für bisherige Bilder';
+  if not InputQuery('', 'Ordner-Name', Ordnername) then Exit;
+  Ordnername := Trim(Ordnername);
+  if Ordnername = '' then Exit;
+  if MessageDlg('Alle Bilder wirklich in den Ordner "' + Ordnername +
+    '" verschieben?', mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+  try
+    Ergebnis := AlleBilderEntfernen(Ordnername);
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      Exit;
+    end;
+  end;
+  if Ergebnis.Message <> '' then
+  begin
+    if Ergebnis.Success then
+      MessageDlg(Ergebnis.Message, mtInformation, [mbOK], 0)
+    else
+      MessageDlg(Ergebnis.Message, mtError, [mbOK], 0);
+  end;
+end;
+
+procedure TAHNHauptfenster.Bernehmen1Click(Sender: TObject);
+var
+  Dialog: TOpenDialog;
+  Quellordner: string;
+  Ergebnis: TAHW52PictureBatchResult;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  Dialog := TOpenDialog.Create(Self);
+  try
+    Dialog.Title := 'Bilder übernehmen';
+    Dialog.Filter := 'Bilder übernehmen|*.bmp;*.jpg';
+    Dialog.Options := [ofFileMustExist, ofEnableSizing];
+    if not Dialog.Execute then Exit;
+    Quellordner := ExtractFileDir(Dialog.FileName);
+    if MessageDlg(string('Bilder aus "') + Quellordner + string('" übernehmen?'),
+      mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+    try
+      Ergebnis := BilderUebernehmen(Quellordner);
+    except
+      on E: Exception do
+      begin
+        MessageDlg(E.Message, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
+    if Ergebnis.Message <> '' then
+    begin
+      if Ergebnis.Success then
+        MessageDlg(Ergebnis.Message, mtInformation, [mbOK], 0)
+      else
+        MessageDlg(Ergebnis.Message, mtError, [mbOK], 0);
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
 procedure TAHNHauptfenster.HilfeClick(Sender: TObject);
 begin
   MessageDlg('Bitte die beiliegende Datei "Handbuch.pdf" benutzen',
@@ -1378,9 +1586,11 @@ procedure TAHNHauptfenster.BindFrames(ASource: TDataSource;
   AModule: TDataModule2);
 var
   Data: IGenealogyDataModule;
+  ListSource: TDataSource;
 begin
   Data := CreateGenealogyDataModuleAdapter(AModule);
-  FAuswahlFrame.BindReadOnlySelection(ASource);
+  ListSource := AModule.OpenConfiguredPersonList;
+  FAuswahlFrame.BindIndependentSelection(ListSource, @AuswahlPersonOeffnen);
   FDetailsFrame.BindReadOnlySelection(ASource);
   FBearbeitenFrame.BindReadOnlyChildren(ASource, AModule);
   FBearbeitenFrame.SetContextMenus(mnuVerbindungeinf252gen,
@@ -1663,7 +1873,7 @@ begin
     SaveSelectedPersonName(Number, OriginalName, OriginalGiven, NewName, NewGiven);
   except
     on E: Exception do
-      MessageDlg('Namensänderung: ' + E.Message, mtError, [mbOK], 0);
+      MessageDlg(string('Namensänderung: ') + E.Message, mtError, [mbOK], 0);
   end;
 end;
 
@@ -1679,8 +1889,8 @@ begin
       SwitchTenant(Dialog.FileName);
     except
       on E: Exception do
-        MessageDlg('Der Mandant konnte nicht geöffnet werden: ' + E.Message,
-          mtError, [mbOK], 0);
+        MessageDlg(string('Der Mandant konnte nicht geöffnet werden: ') +
+          E.Message, mtError, [mbOK], 0);
     end;
   finally
     Dialog.Free;

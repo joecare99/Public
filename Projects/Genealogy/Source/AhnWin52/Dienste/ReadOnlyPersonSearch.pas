@@ -313,9 +313,9 @@ var
   Field: TField;
   I, PersonIndex, J, K: SizeInt;
   Owner, Partner: LongInt;
-  LocaleName: string;
   {$IFDEF LINUX}
   ActiveLocale: PChar;
+  LocaleName: string;
   {$ENDIF}
 
   function FindDataField(DataSet: TDataSet; const Name: string;
@@ -590,7 +590,7 @@ begin
   RequireTextFields(SourceData, ['Titel', 'Abk', 'Ereig', 'Von', 'Bis',
     'Standort', 'Rep', 'Bestand', 'Med']);
   FindDataField(SourceData, 'N', True);
-  SetLength(Sources, 0);
+  Sources := nil;
   SourceData.First;
   while not SourceData.EOF do
   begin

@@ -1,4 +1,4 @@
-unit DBLogDlg;
+unit AHW52DBLogDlg;
 
 interface
 
@@ -39,6 +39,7 @@ var
 implementation
 
 {$R *.dfm}
+{$WARN 5024 OFF}
 
 procedure TLoginDialog.FormShow(Sender : TObject);
 var
@@ -572,7 +573,7 @@ begin
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.
-Strings/files/dialog text: ']Ã‹Àƒ-4Ýa'; 'éj5õÿëø]Ã‹Àƒ-4Ýa'
+Strings/files/dialog text: ']Ã‹ï¿½ï¿½-4ï¿½a'; 'ï¿½j5ï¿½ï¿½ï¿½ï¿½]Ã‹ï¿½ï¿½-4ï¿½a'
   Unknown: raw binary addresses, unlabelled object offsets, and indirect targets are unresolved.
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
@@ -584,7 +585,7 @@ begin
 004B0F3B   33C0                   xor     eax, eax
 004B0F3D   55                     push    ebp
 
-* Possible String Reference to: 'éj5õÿëø]Ã‹Àƒ-4Ýa'
+* Possible String Reference to: 'ï¿½j5ï¿½ï¿½ï¿½ï¿½]Ã‹ï¿½ï¿½-4ï¿½a'
 |
 004B0F3E   685D0F4B00             push    $004B0F5D
 
@@ -602,7 +603,7 @@ begin
 ****** FINALLY
 |
 
-* Possible String Reference to: ']Ã‹Àƒ-4Ýa'
+* Possible String Reference to: ']Ã‹ï¿½ï¿½-4ï¿½a'
 |
 004B0F57   68640F4B00             push    $004B0F64
 004B0F5C   C3                     ret

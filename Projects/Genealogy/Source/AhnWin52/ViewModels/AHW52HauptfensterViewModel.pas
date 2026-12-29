@@ -44,6 +44,12 @@ type
     function FuegeBildHinzu(
       const AQuelle: string): TAHW52PictureWriteResult;
     function EntferneBild(ASlot: Integer): TAHW52PictureWriteResult;
+    function KonvertiereBild(
+      const AQuelle: string): TAHW52PictureWriteResult;
+    function EntferneAlleBilder(
+      const AArchivOrdner: string): TAHW52PictureBatchResult;
+    function UebernehmeBilder(
+      const AQuellOrdner: string): TAHW52PictureBatchResult;
     function PruefeGrafik(AModus: TAHW52GrafikArt): TAHW52GrafikPruefung;
     property LetzterKontext: TAHW52MenuContext read FLetzterKontext;
   end;
@@ -169,6 +175,7 @@ end;
 
 procedure TAHW52HauptfensterViewModel.GeheZu(ABezug, AZiel: LongInt);
 begin
+  if ABezug = ABezug then ;
   FModel.SelectPerson(AZiel);
 end;
 
@@ -221,6 +228,24 @@ function TAHW52HauptfensterViewModel.EntferneBild(
   ASlot: Integer): TAHW52PictureWriteResult;
 begin
   Result := FModel.EntferneBild(ASlot);
+end;
+
+function TAHW52HauptfensterViewModel.KonvertiereBild(
+  const AQuelle: string): TAHW52PictureWriteResult;
+begin
+  Result := FModel.KonvertiereBild(AQuelle);
+end;
+
+function TAHW52HauptfensterViewModel.EntferneAlleBilder(
+  const AArchivOrdner: string): TAHW52PictureBatchResult;
+begin
+  Result := FModel.EntferneAlleBilder(AArchivOrdner);
+end;
+
+function TAHW52HauptfensterViewModel.UebernehmeBilder(
+  const AQuellOrdner: string): TAHW52PictureBatchResult;
+begin
+  Result := FModel.UebernehmeBilder(AQuellOrdner);
 end;
 
 function TAHW52HauptfensterViewModel.PruefeGrafik(

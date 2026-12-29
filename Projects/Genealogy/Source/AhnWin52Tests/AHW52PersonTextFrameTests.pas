@@ -23,8 +23,7 @@ implementation
 
 uses
   Classes, SysUtils, DB, Forms, StdCtrls, BufDataset, frmAhnenWinMain, AHNTextVM,
-  AHNVirtuelleFelder;
-
+  AHNVirtuelleFelder, AHW52BufDataset;
 type
   TTextAktionenProbe = class(TInterfacedObject, ITextAktionen)
   public
@@ -183,7 +182,7 @@ var
 begin
   Application.Initialize;
   Frame := TTextFrame.Create(nil);
-  Data := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
   try
     Frame.BindeDaten(Data);
     AssertTrue(Frame.dscKommentar.DataSet = Data);
@@ -217,8 +216,8 @@ var
 begin
   Application.Initialize;
   Host := TForm.Create(nil);
-  Data := TBufDataset.Create(nil);
-  Reopened := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
+  Reopened := TAHW52BufDataset.Create(nil);
   Stream := TMemoryStream.Create;
   try
     Frame := TTextFrame.Create(Host);

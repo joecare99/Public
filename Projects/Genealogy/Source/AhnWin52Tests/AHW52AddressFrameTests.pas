@@ -2,6 +2,7 @@ unit AHW52AddressFrameTests;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 
@@ -26,8 +27,7 @@ type
 implementation
 
 uses
-  Classes, Controls, DB, Forms, BufDataset, frmAhnenWinMain, AHNAdresseVM;
-
+  Classes, Controls, DB, Forms, BufDataset, frmAhnenWinMain, AHNAdresseVM, AHW52BufDataset;
 type
   TAdresseAktionenProbe = class(TInterfacedObject, IAdresseAktionen)
   public
@@ -191,7 +191,7 @@ var
 begin
   Application.Initialize;
   Frame := TAdresseFrame.Create(nil);
-  Data := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
   try
     Frame.BindeDaten(Data);
     AssertTrue(Frame.dscAdresse.DataSet = Data);
@@ -260,8 +260,8 @@ var
 begin
   Application.Initialize;
   Host := TForm.Create(nil);
-  Data := TBufDataset.Create(nil);
-  Reopened := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
+  Reopened := TAHW52BufDataset.Create(nil);
   Stream := TMemoryStream.Create;
   try
     Frame := TAdresseFrame.Create(Host);

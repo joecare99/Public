@@ -30,6 +30,7 @@ implementation
 uses SysUtils;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 destructor TForm21.Destroy;
 begin

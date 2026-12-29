@@ -809,6 +809,7 @@ begin
     (ARaster[letzteZeile + 1][2] > 0) do
     Inc(letzteZeile);
   if letzteZeile = 0 then Exit;
+  daten := nil;
   SetLength(daten, letzteZeile + 1);
   daten[1].Aktiv := True;
   for zeile := 1 to letzteZeile do
@@ -896,6 +897,7 @@ var
 begin
   anzahl := Min(AAnzahl - 1, High(ARaster));
   if anzahl < 1 then Exit;
+  daten := nil;
   SetLength(daten, anzahl + 1);
   for i := 1 to anzahl do
   begin

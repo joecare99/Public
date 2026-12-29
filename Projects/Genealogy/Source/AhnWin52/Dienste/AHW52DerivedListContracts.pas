@@ -1,6 +1,7 @@
 unit AHW52DerivedListContracts;
 
 {$mode objfpc}{$H+}
+{$WARN 5024 OFF}
 
 interface
 

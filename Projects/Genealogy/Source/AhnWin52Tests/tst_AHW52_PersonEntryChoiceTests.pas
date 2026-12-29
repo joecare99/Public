@@ -1,11 +1,12 @@
 unit tst_AHW52_PersonEntryChoiceTests;
 
 {$mode objfpc}{$H+}
+{$WARN 5024 OFF}
 
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52PersonEntryChoice = class(TTestCase)

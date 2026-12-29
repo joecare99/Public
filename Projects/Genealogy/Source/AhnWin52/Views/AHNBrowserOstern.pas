@@ -43,6 +43,7 @@ uses DateUtils, Math, AHNBrowserOsternVM, AHNOsterberechnungSeiten, AHNOsterbere
   AHNDruckvorschau, FpPdfReportWriter, AHW52ReportPrinter;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 procedure TForm10.FormCreate(Sender: TObject);
 begin
@@ -114,7 +115,7 @@ begin
       Vorschau.Free;
     end;
   except
-    on E: Exception do ShowMessage('Vorschau konnte nicht geöffnet werden: ' + E.Message);
+    on E: Exception do ShowMessage(string('Vorschau konnte nicht geöffnet werden: ') + E.Message);
   end;
 end;
 

@@ -64,6 +64,7 @@ var
   Daten: TConfiguredPartnerships;
   Zeilen: TAnzeigeVerbindungszeilen;
 begin
+  Daten := nil;
   SetLength(Daten, 3);
   Daten[0].PartnerNumber := 42;
   Daten[0].PartnerStatus := cprFound;
@@ -129,9 +130,11 @@ var
   Partner: TConfiguredPartnerships;
   Zeilen: TAnzeigeKinderzeilen;
 begin
+  Partner := nil;
   SetLength(Partner, 2);
   Partner[0].PartnerNumber := 20;
   Partner[1].PartnerNumber := 17;
+  Kinder := nil;
   SetLength(Kinder, 2);
   Kinder[0].Number := 6;
   Kinder[0].Surname := 'Muster';

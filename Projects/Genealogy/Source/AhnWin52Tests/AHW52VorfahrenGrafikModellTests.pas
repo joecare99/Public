@@ -143,7 +143,9 @@ begin
   New(RasterB);
   FillChar(RasterA^, SizeOf(RasterA^), 0);
   FillChar(RasterB^, SizeOf(RasterB^), 0);
+  Koordinaten := nil;
   SetLength(Koordinaten, 102 * 10000);
+  Personen := nil;
   Quelle := TTestQuelle.Create;
   Quelle.Aufrufe := TStringList.Create;
   try

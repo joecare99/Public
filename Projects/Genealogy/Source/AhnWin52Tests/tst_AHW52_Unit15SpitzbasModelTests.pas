@@ -26,8 +26,7 @@ type
 implementation
 
 uses
-  SysUtils, DB, BufDataset, Unit15SpitzbasModel, Unit15SpitzbasRows;
-
+  SysUtils, DB, BufDataset, Unit15SpitzbasModel, Unit15SpitzbasRows, AHW52BufDataset;
 function CreateTraversalItem: TUnit15SpitzbasTraversalItem;
 begin
   Result := Default(TUnit15SpitzbasTraversalItem);
@@ -400,7 +399,7 @@ begin
   input := CreateModelInput('Spitz', 'Sppo', item);
   rows := BuildUnit15SpitzbasModel(input);
 
-  source := TBufDataset.Create(nil);
+  source := TAHW52BufDataset.Create(nil);
   projected := nil;
   try
     source.FieldDefs.Add('Kn', ftString, 20);

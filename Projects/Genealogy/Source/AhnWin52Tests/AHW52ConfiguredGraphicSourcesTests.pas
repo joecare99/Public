@@ -19,8 +19,8 @@ type
 implementation
 
 uses SysUtils, Classes, AHW52GraphicSnapshot, AHW52ConfiguredGraphicSources,
-  AHNGrafikTextQuelle, AHNGrafikPersonenQuelle, AHNNachfahrenGrafikQuelle,
-  AHNVorfahrenGrafikQuelle, AHNFaecherQuelle, AHNVerwandtschaftsFormat,
+  AHNGrafikPersonenQuelle, AHNNachfahrenGrafikQuelle,
+  AHNFaecherQuelle,
   AHW52PicturesViewModel, AHW52PictureGalleryContracts,
   Graphics, FPImage, FPWriteJPEG, AHNVerwandtschaftsLayout,
   AHNVerwandtschaftsPersonZeichner;
@@ -106,6 +106,7 @@ begin
     Stream.Position := 0;
     Stream.ReadBuffer(Bild.Data[0], Length(Bild.Data));
     FillChar(Raster^, SizeOf(Raster^), 0);
+    Texts := nil;
     SetLength(Texts, 1);
     Mass := Default(TGrafikPersonMasse);
     Mass.MitBild := True;

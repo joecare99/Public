@@ -1,6 +1,7 @@
 unit tst_AHW52_SplashFormTests;
 
 {$mode objfpc}{$H+}
+{$WARN 5024 OFF}
 
 interface
 

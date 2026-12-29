@@ -62,6 +62,7 @@ type
 implementation
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 uses SysUtils, Types, AHNProgrammUIStrings;
 

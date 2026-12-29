@@ -114,6 +114,7 @@ begin
   AQuelle.Standardindex;
   AQuelle.Positioniere(AOptionen.Proband);
   Person := AQuelle.AktuellePerson;
+  Kette := '';
   FormatiereGrafikNummer(Person.Nummer, Kette);
   FolgeKette := '';
   Generation := 1;

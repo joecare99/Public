@@ -50,6 +50,7 @@ var
   NameLength: SizeInt;
   Start: Integer;
 begin
+  Prefix[0] := 0;
   Stream.ReadBuffer(Prefix, SizeOf(Prefix));
   HeaderSize := Prefix[2] or (Integer(Prefix[3]) shl 8);
   FieldCount := Prefix[$21] or (Integer(Prefix[$22]) shl 8);
@@ -470,7 +471,10 @@ type
   end;
   TSourceRecords = array of TSourceRecord;
 var
-  Path, SortOrder, LocaleName, RawLocale: string;
+  Path, SortOrder: string;
+  {$IFDEF UNIX}
+  LocaleName, RawLocale: string;
+  {$ENDIF}
   {$IFDEF LINUX}
   ActiveLocale: PChar;
   {$ENDIF}
@@ -481,7 +485,7 @@ var
     MediaField: Integer;
   Row: TDBParadoxFileRow;
   Sources: TSourceRecords;
-  I, J, K, N: SizeInt;
+  I, J, K: SizeInt;
   RecordValue: TSourceRecord;
   Partnership: ^TSearchPartnership;
 
@@ -527,9 +531,13 @@ var
 
   function CompareLocaleText(const Left, Right: string): Integer;
   var
+    {$IFDEF UNIX}
     A, B: RawByteString;
+    {$ENDIF}
+    {$IFDEF MSWINDOWS}
     WideA, WideB: UnicodeString;
     NativeResult: Integer;
+    {$ENDIF}
   begin
     {$IFDEF UNIX}
     A := UTF8ToCP1252(Left);
@@ -648,9 +656,11 @@ begin
     ShelfField := Field('Bestand', $01, 40);
     MediaField := Field('Med', $01, 20);
   end;
+  {$IFDEF UNIX}
   RawLocale := GetEnvironmentVariable('LC_COLLATE');
   if RawLocale = '' then RawLocale := GetEnvironmentVariable('LANG');
   LocaleName := RawLocale;
+  {$ENDIF}
   if Length(Rows) = 0 then
   begin
     if (Length(People) > 0) and (Length(People[0].Partnerships) > 0) then
@@ -677,6 +687,7 @@ begin
       'ANSIINTL-Quellenmetadaten benötigen eine aktive OS-Sortierlocale.');
   {$ENDIF}
 
+  Sources := nil;
   SetLength(Sources, Length(Rows));
   for I := 0 to High(Rows) do
   begin

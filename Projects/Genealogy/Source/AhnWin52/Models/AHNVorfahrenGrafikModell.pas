@@ -62,6 +62,7 @@ begin
   AQuelle.Oeffne;
   AErgebnis.Generation := 1;
   AErgebnis.Anzahl := 0;
+  Kette := '';
   FormatiereGrafikNummer(AOptionen.Proband, Kette);
   Gesehen := '';
   Summe := 0;
@@ -78,12 +79,15 @@ begin
       AQuelle.Positioniere(Nummer);
       Person := AQuelle.AktuellePerson;
       Nummer := Person.Nummer;
+      NummerText := '';
       FormatiereGrafikNummer(Nummer, NummerText);
       if Pos(NummerText + '*', Gesehen) = 0 then
         Gesehen := Gesehen + NummerText + '*';
       Inc(AErgebnis.Anzahl);
       Vater := Person.Vater;
       Mutter := Person.Mutter;
+      VaterText := '';
+      MutterText := '';
       FormatiereGrafikNummer(Vater, VaterText);
       FormatiereGrafikNummer(Mutter, MutterText);
       Kette := Kette + VaterText + MutterText;

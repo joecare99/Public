@@ -14,8 +14,7 @@ function CreateUnit15SingleColumnRows(ASource: TDataSet): TBufDataset;
 implementation
 
 uses
-  SysUtils;
-
+  SysUtils, AHW52BufDataset;
 const
   RequiredReportFieldCount = 15;
 
@@ -50,7 +49,7 @@ begin
   ValidateSingleColumnSource(ASource);
   zeileField := ASource.FindField('Zeile');
 
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   try
     Result.Name := 'Unit15SingleColumnRows';
     Result.FieldDefs.Add('QRDBText1', ftMemo);

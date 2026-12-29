@@ -2,6 +2,7 @@ unit ReadOnlyPersonSearchForm;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 
@@ -117,7 +118,7 @@ var
     MessageLabel.BorderSpacing.Around := 12;
     MessageLabel.WordWrap := True;
     MessageLabel.Caption := ACaption +
-      ' ist in der Nur-Lese-Vorschau noch nicht verfügbar.';
+      string(' ist in der Nur-Lese-Vorschau noch nicht verfügbar.');
   end;
 
   function AddReadOnlyMemo(ATab: TTabSheet; const AName: string): TMemo;
@@ -488,7 +489,8 @@ begin
       OpenTenantDirectory(Directory);
   except
     on E: Exception do
-      ShowTenantError('Der Mandant konnte nicht geöffnet werden: ' + E.Message);
+      ShowTenantError(string('Der Mandant konnte nicht geöffnet werden: ') +
+        E.Message);
   end;
 end;
 
@@ -644,6 +646,7 @@ var
   Index: Integer;
   Person: TSearchPerson;
 begin
+  if User then ;
   if FUpdatingCandidates then Exit;
   Index := FCandidates.ItemIndex;
   if (Index >= 0) and (Index < Length(FCandidateNumbers)) and
@@ -686,6 +689,7 @@ end;
 
 procedure TReadOnlyPersonSearchForm.RelatedSelectionChanged(Sender: TObject; User: Boolean);
 begin
+  if User then ;
   FOpenRelated.Enabled := (FRelated.ItemIndex >= 0) and
     (FRelated.ItemIndex < Length(FRelatedNumbers));
 end;
@@ -693,7 +697,7 @@ end;
 procedure TReadOnlyPersonSearchForm.RelatedKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_RETURN then
+  if (Key = VK_RETURN) and (Shift = []) then
   begin
     Key := 0;
     OpenRelated(Sender);
@@ -837,7 +841,7 @@ var
     begin
       AddValue('    Kürzel', Link.MarriageSourceAbbreviation);
       AddValue('    Quellereignis', Link.MarriageSourceEvent);
-      AddValue('    Zeitraum', Trim(Link.MarriageSourceFrom + ' – ' +
+      AddValue('    Zeitraum', Trim(Link.MarriageSourceFrom + string(' – ') +
         Link.MarriageSourceTo));
       AddValue('    Standort', Link.MarriageSourceLocation);
       AddValue('    Repository', Link.MarriageSourceRepository);
@@ -859,7 +863,7 @@ var
     begin
       AddValue('    Kürzel', Link.CivilSourceAbbreviation);
       AddValue('    Quellereignis', Link.CivilSourceEvent);
-      AddValue('    Zeitraum', Trim(Link.CivilSourceFrom + ' – ' +
+      AddValue('    Zeitraum', Trim(Link.CivilSourceFrom + string(' – ') +
         Link.CivilSourceTo));
       AddValue('    Standort', Link.CivilSourceLocation);
       AddValue('    Repository', Link.CivilSourceRepository);
@@ -880,7 +884,7 @@ var
     begin
       AddValue('    Kürzel', Link.SeparationSourceAbbreviation);
       AddValue('    Quellereignis', Link.SeparationSourceEvent);
-      AddValue('    Zeitraum', Trim(Link.SeparationSourceFrom + ' – ' +
+      AddValue('    Zeitraum', Trim(Link.SeparationSourceFrom + string(' – ') +
         Link.SeparationSourceTo));
       AddValue('    Standort', Link.SeparationSourceLocation);
       AddValue('    Repository', Link.SeparationSourceRepository);

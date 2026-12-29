@@ -31,6 +31,7 @@ uses SysUtils, Dialogs, AHW52NameDayPages, AHNDruckvorschau,
   FpPdfReportWriter, AHW52ReportPrinter;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 procedure TAHW52NameDaysForm.SetSource(const ASource: IAHW52NameDaySource);
 begin
@@ -98,7 +99,7 @@ begin
       Preview.Free;
     end;
   except
-    on E: Exception do ShowMessage('Vorschau konnte nicht geöffnet werden: ' + E.Message);
+    on E: Exception do ShowMessage(string('Vorschau konnte nicht geöffnet werden: ') + E.Message);
   end;
 end;
 

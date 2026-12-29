@@ -58,6 +58,7 @@ var
   Stream: TFileStream;
   Offset: Integer;
 begin
+  Data := nil;
   SetLength(Data, HeaderSize + BlockSize);
   Data[0] := FieldWidth;
   Data[3] := HeaderSize shr 8;

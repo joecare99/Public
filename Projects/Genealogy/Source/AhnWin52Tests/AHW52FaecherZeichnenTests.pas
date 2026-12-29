@@ -16,7 +16,7 @@ type
 implementation
 
 uses
-  SysUtils, Graphics, AHNFaecherQuelle, AHNFaecherModell,
+  SysUtils, Graphics, IntfGraphics, AHNFaecherQuelle, AHNFaecherModell,
   AHNFaecherZeichnen;
 
 type
@@ -30,16 +30,20 @@ type
 function HatSichtbarePixel(ABitmap: TBitmap): Boolean;
 var
   X, Y: Integer;
-  Pixel: PByte;
+  Image: TLazIntfImage;
 begin
   Result := False;
-  for Y := 0 to ABitmap.Height - 1 do
-    for X := 0 to ABitmap.Width - 1 do
-    begin
-      Pixel := PByte(PtrUInt(ABitmap.ScanLine[Y]) + X * 3);
-      if (Pixel[0] <> 255) or (Pixel[1] <> 255) or (Pixel[2] <> 255) then
-        Exit(True);
-    end;
+  Image := ABitmap.CreateIntfImage;
+  try
+    for Y := 0 to Image.Height - 1 do
+      for X := 0 to Image.Width - 1 do
+        if (Image.Colors[X, Y].Red <> $FFFF) or
+           (Image.Colors[X, Y].Green <> $FFFF) or
+           (Image.Colors[X, Y].Blue <> $FFFF) then
+          Exit(True);
+  finally
+    Image.Free;
+  end;
 end;
 
 procedure TTestFaecherQuelle.Oeffne;
@@ -69,9 +73,8 @@ var
   Quelle: TTestFaecherQuelle;
   Personen: TFaecherPersonen;
   Erstes, Zweites: TBitmap;
+  BildErstes, BildZweites: TLazIntfImage;
   X, Y, Unterschiede: Integer;
-  ZeileErstes, ZeileZweites: Pointer;
-  PixelErstes, PixelZweites: PByte;
 begin
   Quelle := TTestFaecherQuelle.Create;
   Erstes := TBitmap.Create;
@@ -87,39 +90,37 @@ begin
     Personen[4].Geburtsjahr := '1800';
     Personen[4].Sterbejahr := '1890';
     ZeichneFaecher(Zweites.Canvas, Zweites.Width, Zweites.Height, Personen, 3, 'Arial');
-    Unterschiede := 0;
-    for Y := 0 to Erstes.Height - 1 do
-    begin
-      ZeileErstes := Erstes.ScanLine[Y];
-      ZeileZweites := Zweites.ScanLine[Y];
-      for X := 0 to Erstes.Width - 1 do
-      begin
-        PixelErstes := PByte(PtrUInt(ZeileErstes) + X * 3);
-        PixelZweites := PByte(PtrUInt(ZeileZweites) + X * 3);
-        if (PixelErstes[0] <> PixelZweites[0]) or
-          (PixelErstes[1] <> PixelZweites[1]) or
-          (PixelErstes[2] <> PixelZweites[2]) then
-          Inc(Unterschiede);
-      end;
+    BildErstes := Erstes.CreateIntfImage;
+    BildZweites := Zweites.CreateIntfImage;
+    try
+      Unterschiede := 0;
+      for Y := 0 to BildErstes.Height - 1 do
+        for X := 0 to BildErstes.Width - 1 do
+          if (BildErstes.Colors[X, Y].Red <> BildZweites.Colors[X, Y].Red) or
+             (BildErstes.Colors[X, Y].Green <> BildZweites.Colors[X, Y].Green) or
+             (BildErstes.Colors[X, Y].Blue <> BildZweites.Colors[X, Y].Blue) then
+            Inc(Unterschiede);
+    finally
+      BildZweites.Free;
+      BildErstes.Free;
     end;
     AssertEquals('Aeusserster Ring zeigt keine Jahreszahlen', 0, Unterschiede);
 
     Personen[2].Name := 'Anderer Name';
     ZeichneFaecher(Zweites.Canvas, Zweites.Width, Zweites.Height, Personen, 3, 'Arial');
-    Unterschiede := 0;
-    for Y := 0 to Erstes.Height - 1 do
-    begin
-      ZeileErstes := Erstes.ScanLine[Y];
-      ZeileZweites := Zweites.ScanLine[Y];
-      for X := 0 to Erstes.Width - 1 do
-      begin
-        PixelErstes := PByte(PtrUInt(ZeileErstes) + X * 3);
-        PixelZweites := PByte(PtrUInt(ZeileZweites) + X * 3);
-        if (PixelErstes[0] <> PixelZweites[0]) or
-          (PixelErstes[1] <> PixelZweites[1]) or
-          (PixelErstes[2] <> PixelZweites[2]) then
-          Inc(Unterschiede);
-      end;
+    BildErstes := Erstes.CreateIntfImage;
+    BildZweites := Zweites.CreateIntfImage;
+    try
+      Unterschiede := 0;
+      for Y := 0 to BildErstes.Height - 1 do
+        for X := 0 to BildErstes.Width - 1 do
+          if (BildErstes.Colors[X, Y].Red <> BildZweites.Colors[X, Y].Red) or
+             (BildErstes.Colors[X, Y].Green <> BildZweites.Colors[X, Y].Green) or
+             (BildErstes.Colors[X, Y].Blue <> BildZweites.Colors[X, Y].Blue) then
+            Inc(Unterschiede);
+    finally
+      BildZweites.Free;
+      BildErstes.Free;
     end;
     AssertTrue('Aenderung eines Personennamens muss sichtbar sein', Unterschiede > 0);
     AssertTrue('Das Diagramm muss sichtbare Grafik enthalten',

@@ -1,4 +1,4 @@
-﻿unit AHW52PersonDetailsFrameTests;
+unit AHW52PersonDetailsFrameTests;
 
 {$mode objfpc}{$H+}
 
@@ -28,8 +28,7 @@ implementation
 uses
   Classes, DB, DBCtrls, Forms, BufDataset, AHNDatenmodul,
   GenealogyDataModuleAccess, MemDS, AHNTextHint,
-  frmAhnenWinMain, AHW52PersonDraft, AHNPersonenDaten;
-
+  frmAhnenWinMain, AHW52PersonDraft, AHNPersonenDaten, AHW52BufDataset;
 type
   TTestDBComboBox = class(TDBComboBox)
   public
@@ -47,6 +46,7 @@ type
 function TDetailsDraftCommitProbe.Commit(const AEntwurf: IPersonenEntwurf;
   const ADaten: TPersonenEntwurfDaten): LongInt;
 begin
+  if AEntwurf = nil then ;
   Inc(Calls);
   LastData := ADaten;
   Result := 50;
@@ -70,7 +70,7 @@ const
 var
   I: Integer;
 begin
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   Result.FieldDefs.Add('Nummer', ftInteger);
   Result.FieldDefs.Add('Vater', ftInteger);
   Result.FieldDefs.Add('Mutter', ftInteger);
@@ -85,7 +85,7 @@ end;
 
 function CreateReadOnlyPersonData: TBufDataset;
 begin
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   Result.FieldDefs.Add('Nummer', ftInteger);
   Result.FieldDefs.Add('Name', ftString, 45);
   Result.FieldDefs.Add('Vornamen', ftString, 45);
@@ -123,8 +123,8 @@ var
 begin
   Application.Initialize;
   Host := TForm.Create(nil);
-  Data := TBufDataset.Create(nil);
-  Reopened := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
+  Reopened := TAHW52BufDataset.Create(nil);
   Stream := TMemoryStream.Create;
   try
     Frame := TDetailsFrame.Create(Host);
@@ -412,8 +412,8 @@ var
 begin
   Application.Initialize;
   Host := TForm.Create(nil);
-  SelectionData := TBufDataset.Create(nil);
-  DraftSchema := TBufDataset.Create(nil);
+  SelectionData := TAHW52BufDataset.Create(nil);
+  DraftSchema := TAHW52BufDataset.Create(nil);
   SelectionSource := TDataSource.Create(nil);
   Probe := TDetailsDraftCommitProbe.Create;
   Draft := nil;

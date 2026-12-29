@@ -44,6 +44,7 @@ type
 
 procedure TPersonenQuelle.Positioniere(ANummer: Integer);
 begin
+  if ANummer = 0 then ;
 end;
 
 function TPersonenQuelle.Name: AnsiString;
@@ -69,6 +70,8 @@ procedure TTestQuelle.ErstelleTexte(APartner: Integer;
   const AModus: AnsiString; AReligion, ABeruf, AHausname: Boolean;
   AZeilen: TStrings);
 begin
+  if (APartner = 0) and (AModus = '') and (not AReligion) and
+     (not ABeruf) and (not AHausname) then ;
   AZeilen.Clear;
   AZeilen.Add('Person' + IntToStr(FNummer) + '#');
   AZeilen.Add('geboren 1900');
@@ -110,6 +113,9 @@ begin
     Optionen.Folgezeilen := 19;
     Anzahl := 0;
     Maximum := 0;
+    Texte := nil;
+    Slots[0] := '';
+    FillChar(Slots, SizeOf(Slots), 0);
     BereiteVorfahrenTexteVor(Raster^, Texte, Quelle, Bild.Canvas, Optionen,
       Slots, Anzahl, Maximum);
     AssertEquals(10000, Length(Texte));
@@ -150,6 +156,9 @@ begin
     Anzahl := 0;
     Maximum := 0;
     Abgewiesen := False;
+    Texte := nil;
+    Slots[0] := '';
+    FillChar(Slots, SizeOf(Slots), 0);
     try
       BereiteVorfahrenTexteVor(Raster^, Texte, nil, nil, Optionen,
         Slots, Anzahl, Maximum);
@@ -166,6 +175,7 @@ procedure TGrafikTextRasterTests.UTF8Formatierung;
 var
   Text, ID: AnsiString;
 begin
+  Text := '';
   GrafikGrossbuchstaben('Müller à', Text);
   AssertEquals('MÜLLER À', string(Text));
   AssertEquals('à Müller x',
@@ -238,6 +248,7 @@ var
 begin
   New(Raster);
   FillChar(Raster^, SizeOf(TChartRows), 0);
+  Personen := nil;
   SetLength(Personen, 10000);
   try
     Raster^[1][2] := 1;

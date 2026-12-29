@@ -45,6 +45,7 @@ type
 
 procedure TVorfahrenQuelle.Oeffne(ANummer: Integer);
 begin
+  if ANummer = 0 then ;
 end;
 
 function TVorfahrenQuelle.LesePerson(ANummer: Integer): TSpiegelPerson;
@@ -78,6 +79,7 @@ end;
 
 procedure TNachfahrenQuelle.Oeffne(ANummer: Integer);
 begin
+  if ANummer = 0 then ;
 end;
 
 function TNachfahrenQuelle.LesePerson(ANummer: Integer): TGrafikPersonStammdaten;
@@ -90,6 +92,7 @@ end;
 function TNachfahrenQuelle.LeseVerbindungen(
   ANummer: Integer): TNachfSpiegelVerbindungen;
 begin
+  if ANummer = 0 then ;
   Result := nil;
   if MitVerbindung then
   begin
@@ -103,6 +106,7 @@ end;
 function TNachfahrenQuelle.LeseKinder(ANummer: Integer;
   const AGeschlecht: AnsiString): TGrafikKinder;
 begin
+  if (ANummer = 0) and (AGeschlecht = '') then ;
   Result := nil;
 end;
 

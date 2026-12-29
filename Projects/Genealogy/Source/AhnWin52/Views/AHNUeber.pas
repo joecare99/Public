@@ -91,6 +91,7 @@ uses
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}
+{$WARN 5024 OFF}
 
 resourcestring
   rsIssueDateCaption = '(Ausgabe vom %s)';
@@ -132,6 +133,7 @@ procedure TForm9.FormMouseDown(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 
 begin
+  if (Button = Button) and (Shift = []) and (X = 0) and (Y = 0) then ;
   Close;
 end;
 
@@ -143,6 +145,7 @@ end;
 procedure TForm9.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState
   );
 begin
+  if Shift = [] then ;
   if Key = $1B then
     Close;
 end;

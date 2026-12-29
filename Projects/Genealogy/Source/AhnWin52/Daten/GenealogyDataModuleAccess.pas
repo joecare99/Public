@@ -119,6 +119,13 @@ type
       const ASourceFileName: string): TAHW52PictureWriteResult;
     function RemoveConfiguredPersonPicture(APersonNumber: LongInt;
       ASlot: Integer): TAHW52PictureWriteResult;
+    function HasConfiguredPictures: Boolean;
+    function ConvertConfiguredBmpToJpeg(
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemoveAllConfiguredPictures(
+      const AArchiveFolderName: string): TAHW52PictureBatchResult;
+    function ImportConfiguredPictures(
+      const ASourceDirectory: string): TAHW52PictureBatchResult;
     { Legt zur aktuellen Person einen unverknuepften Personenentwurf an und
       liefert den besitzgebundenen Entwurfsvertrag. Schreibgeschuetzte
       Mandanten, eine fehlende/abweichende Personenauswahl und parallele

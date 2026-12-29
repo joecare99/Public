@@ -5,7 +5,7 @@ unit tst_AHW52_SQLDBLocateTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52SQLDBLocate = class(TTestCase)
@@ -24,10 +24,9 @@ type
 implementation
 
 uses
-  BufDataset, cmp_SQLTable, DB, SQLDB, SQLite3Conn, SysUtils;
-
+  BufDataset, cmp_SQLTable, DB, SQLDB, SQLite3Conn, SysUtils, AHW52BufDataset;
 type
-  TTestableBufDataset = class(TBufDataset)
+  TTestableBufDataset = class(TAHW52BufDataset)
   protected
     procedure LoadBlobIntoBuffer(FieldDef: TFieldDef;
       ABlobBuf: PBufBlobField); override;

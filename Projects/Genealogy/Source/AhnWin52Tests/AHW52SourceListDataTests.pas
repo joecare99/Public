@@ -2,6 +2,7 @@ unit AHW52SourceListDataTests;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 
@@ -27,8 +28,7 @@ uses
   AHW52ConfiguredSourceListRepository, AHW52SourceListViewModel,
   AHNQuellenliste, AHW52NameListContracts,
   AHW52ConfiguredNameListRepository, AHW52NameListViewModel, AHNNamensliste,
-  frmAhnenWinMain, AHNOFBParameter;
-
+  frmAhnenWinMain, AHNOFBParameter, AHW52BufDataset;
 type
   TInactiveSession = class(TInterfacedObject, IConfiguredTenantSession)
     function ActiveModule: TDataModule2;
@@ -66,7 +66,7 @@ var
   Data: TBufDataset;
   Values: TStringList;
 begin
-  Data := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
   Values := TStringList.Create;
   try
     Data.FieldDefs.Add('Titel', ftWideString, 80);
@@ -99,7 +99,7 @@ var
   Data: TBufDataset;
   Values: TStringList;
 begin
-  Data := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
   Values := TStringList.Create;
   try
     Values.Add('unverändert');

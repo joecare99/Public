@@ -32,6 +32,7 @@ implementation
 uses SysUtils;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 procedure TForm20.SetAssociationSource(
   const ASource: IAHW52FokoAssociationSource);

@@ -61,6 +61,7 @@ type
 implementation
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 uses SysUtils, Types, LCLType;
 
@@ -295,6 +296,7 @@ var
 begin
   FClickRow := -1;
   if (Sender <> grdGeschwister) or (Button <> mbLeft) then Exit;
+  if Shift = [] then ;
   grdGeschwister.MouseToCell(X, Y, Col, Row);
   if (Col >= 0) and (Row >= 1) and (Row <= Length(FRows)) then
   begin

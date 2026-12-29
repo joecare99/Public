@@ -119,10 +119,12 @@ end;
 
 procedure TStubDerivedListViewModel.SubscribeChanged(AHandler: TNotifyEvent);
 begin
+  if Assigned(AHandler) then ;
 end;
 
 procedure TStubDerivedListViewModel.UnsubscribeChanged(AHandler: TNotifyEvent);
 begin
+  if Assigned(AHandler) then ;
 end;
 
 procedure PrepareForm(AForm: TTestDerivedListForm;

@@ -350,7 +350,7 @@ Framework/API calls: ComCtrls.TPageControl.SetActivePage(TPageControl;TTabSheet)
     Forms.TScreen.SetCursor(TScreen;TCursor);; Menus.TMenuItem.SetEnabled(TMenuItem;Boolean);;
     method TMenuItem.Click(); method TOpenDialog.Execute(); TScreen instance
 Strings/files/dialog text: '_^[��]�'; 'Bestehende Daten �berschreiben ?'; 'Gedcom-Datei einlesen';
-    'Gedcom-Dateien (*.ged)|*.ged'; 'Listen aktual.'; 'ort_'; 'tit'; '�E������<�a'; '�h(������<�a';
+    'Gedcom-Dateien ( *.ged)|*.ged'; 'Listen aktual.'; 'ort_'; 'tit'; '�E������<�a'; '�h(������<�a';
     '��)����_^[��]�'
   Unknown: raw binary addresses, unlabelled object offsets, and indirect targets are unresolved.
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
@@ -585,7 +585,7 @@ begin
 005FC336   8B8014040000           mov     eax, [eax+$0414]
 005FC33C   83C060                 add     eax, +$60
 
-* Possible String Reference to: 'Gedcom-Dateien (*.ged)|*.ged'
+* Possible String Reference to: 'Gedcom-Dateien ( *.ged)|*.ged'
 |
 005FC33F   BA04C75F00             mov     edx, $005FC704
 
@@ -1287,7 +1287,7 @@ begin
 005FC6F8   5D                     pop     ebp
 005FC6F9   C3                     ret
 
-*)*)
+*)
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.

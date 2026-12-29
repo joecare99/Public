@@ -43,6 +43,7 @@ type
 
 function TTestQuelle.PruefeStart(ANummer, AJahresfilter: Integer): Boolean;
 begin
+  if AJahresfilter = 0 then ;
   Result := ANummer = 1;
 end;
 
@@ -98,6 +99,8 @@ end;
 function TTestQuelle.KinderZuPartner(ANummer: Integer;
   const APartnerGeschlecht: AnsiString): TGrafikKinder;
 begin
+  if (ANummer = 0) and (APartnerGeschlecht = '') then ;
+  Result := nil;
   SetLength(Result, 2);
   if Aktuell = 2 then
   begin
@@ -119,12 +122,12 @@ function TTestQuelle.DirekteKinder(ANummer: Integer): TGrafikKindListe;
 var
   I: Integer;
 begin
+  Result := nil;
   if ANummer = 1 then
   begin
     SetLength(Result, 4);
     for I := 0 to 3 do Result[I] := I + 4;
-  end
-  else SetLength(Result, 0);
+  end;
 end;
 
 function TTestBild.Laden: TBytes;
@@ -162,6 +165,9 @@ begin
     Optionen.Generationen := 2;
     Optionen.Modus := 'Nachgr1';
     Optionen.MitBild := True;
+    Personen := nil;
+    Slots[0] := '';
+    FillChar(Slots, SizeOf(Slots), 0);
     ErmittleNachfahrenGrafik(RasterA^, Personen, Slots, Quelle, Optionen, Ergebnis);
     AssertEquals(8, Ergebnis.NaechsteZeile);
     AssertEquals(5, Ergebnis.MaxSpalte);

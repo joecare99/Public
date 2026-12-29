@@ -19,7 +19,8 @@ type
   end;
 
   TAHW52BilderPruefung = record
-    MandantOffen, Schreibbar, PersonAktiv, BildVorhanden: Boolean;
+    MandantOffen, Schreibbar, PersonAktiv, BildVorhanden,
+    OrdnerBildVorhanden: Boolean;
   end;
 
   { Modell des Hauptfensters: liest den Menuekontext ueber das
@@ -49,6 +50,12 @@ type
     function FuegeBildHinzu(
       const AQuelle: string): TAHW52PictureWriteResult;
     function EntferneBild(ASlot: Integer): TAHW52PictureWriteResult;
+    function KonvertiereBild(
+      const AQuelle: string): TAHW52PictureWriteResult;
+    function EntferneAlleBilder(
+      const AArchivOrdner: string): TAHW52PictureBatchResult;
+    function UebernehmeBilder(
+      const AQuellOrdner: string): TAHW52PictureBatchResult;
     class function PruefeGrafikKontext(const AContext: TAHW52MenuContext;
       AModus: TAHW52GrafikArt): TAHW52GrafikPruefung; static;
     function PruefeGrafik(AModus: TAHW52GrafikArt): TAHW52GrafikPruefung;
@@ -190,8 +197,13 @@ begin
   Result.MandantOffen := Context.MandantOffen;
   Result.Schreibbar := Context.Schreibbar;
   Result.PersonAktiv := Context.PersonAktiv;
-  if (FData = nil) or not Context.MandantOffen or
-     not Context.PersonAktiv or (Context.PersonNummer <= 0) then Exit;
+  if (FData = nil) or not Context.MandantOffen then Exit;
+  try
+    Result.OrdnerBildVorhanden := FData.HasConfiguredPictures;
+  except
+    Result.OrdnerBildVorhanden := False;
+  end;
+  if not Context.PersonAktiv or (Context.PersonNummer <= 0) then Exit;
   try
     Images := FData.ReadConfiguredPersonEditPictures(Context.PersonNummer);
   except
@@ -234,6 +246,33 @@ begin
     raise EDataModuleWriteRequestInvalid.Create(
       'Für ein Bild muss eine Person ausgewählt sein.');
   Result := FData.RemoveConfiguredPersonPicture(Context.PersonNummer, ASlot);
+end;
+
+function TAHW52HauptfensterModel.KonvertiereBild(
+  const AQuelle: string): TAHW52PictureWriteResult;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.ConvertConfiguredBmpToJpeg(AQuelle);
+end;
+
+function TAHW52HauptfensterModel.EntferneAlleBilder(
+  const AArchivOrdner: string): TAHW52PictureBatchResult;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.RemoveAllConfiguredPictures(AArchivOrdner);
+end;
+
+function TAHW52HauptfensterModel.UebernehmeBilder(
+  const AQuellOrdner: string): TAHW52PictureBatchResult;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.ImportConfiguredPictures(AQuellOrdner);
 end;
 
 class function TAHW52HauptfensterModel.PruefeGrafikKontext(

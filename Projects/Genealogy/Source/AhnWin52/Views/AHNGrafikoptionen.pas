@@ -61,6 +61,7 @@ uses
   SysUtils, Dialogs, AHNFaecherModell;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 procedure TForm12.Konfigurieren(AModus: TGrafikmodus);
 begin

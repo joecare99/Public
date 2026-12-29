@@ -32,6 +32,7 @@ var
   I, Nummer: Integer;
   Person: TFaecherPerson;
 begin
+  Result := nil;
   if (AQuelle = nil) or (AProband <= 0) or (AGenerationen < 1) or
     (AGenerationen > FaecherMaxGenerationen) then
     raise Exception.Create('Ungueltige Faecherdiagramm-Parameter.');

@@ -5,8 +5,8 @@ unit AHNTextHint;
 interface
 
 uses
-  Classes, Controls, LMessages, StdCtrls, DBCtrls, Graphics, LCLType
-  {$IFDEF WINDOWS}, Windows, LazUTF8{$ENDIF};
+  Classes, Controls, StdCtrls, DBCtrls, Graphics, LCLType
+  {$IFDEF WINDOWS}, LMessages, Windows, LazUTF8{$ENDIF};
 
 type
   { LCL publishes TextHint on TDBEdit/TEdit; the database combo box needs the
@@ -69,6 +69,7 @@ begin
     SaveIndex := SaveDC(DC);
     if SaveIndex = 0 then Exit;
     try
+      R := Default(TRect);
       GetClientRect(AHandle, R);
       Inc(R.Left, AAbstand);
       Dec(R.Right, 2);

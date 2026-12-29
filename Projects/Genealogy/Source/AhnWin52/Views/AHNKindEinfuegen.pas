@@ -46,6 +46,7 @@ implementation
 {$ELSE}
 {$R *.dfm}
 {$ENDIF}
+{$WARN 5024 OFF}
 
 procedure TForm4.radNeuClick(Sender: TObject);
 begin

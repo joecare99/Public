@@ -390,6 +390,9 @@ var
   zeile, anzahl, generation, verarbeiteteZeile, generationZaehler, letzteZeile: Integer;
   textHilf1, textHilf2, textHilf3, paar1, paar2: AnsiString;
 begin
+  textHilf1 := '';
+  textHilf2 := '';
+  textHilf3 := '';
   verarbeiteteZeile := 0;
   { 0056D129-222: mark pass for Vater d7 (zeile index) / Mutter d8,
     stopping at rows 1 .. 011AE344-1; person flags mark processed
@@ -520,7 +523,7 @@ end;
 procedure OrdneHistorischeNachfahrenHorizontal(var ARaster: TChartRows; var APersonen: TChartPersons;
   AGenerationen, AAnzahl: Integer; out AMaxX, AMaxY: Integer);
 var
-  zeile, kindIndex, anzahl, generation, verarbeiteteZeile: Integer;
+  zeile, anzahl, generation, verarbeiteteZeile: Integer;
 begin
   { 0056C46D-C52B: pass 1 - replace d7 Vater person numbers by the
     zeile index carrying the same Nummer (d3); person flags remember

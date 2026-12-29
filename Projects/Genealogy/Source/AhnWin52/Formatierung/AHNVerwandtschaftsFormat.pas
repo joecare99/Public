@@ -78,6 +78,7 @@ var
 begin
   Result := StringReplace(AText, #1, '', [rfReplaceAll]);
   Result := StringReplace(Result, #2, '', [rfReplaceAll]);
+  NoBreakSpace := '';
   SetLength(NoBreakSpace, 2);
   NoBreakSpace[1] := AnsiChar($C2);
   NoBreakSpace[2] := AnsiChar($A0);

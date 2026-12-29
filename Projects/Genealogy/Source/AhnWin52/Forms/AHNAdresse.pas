@@ -2,6 +2,7 @@ unit AHNAdresse;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 
@@ -80,9 +81,11 @@ type
 implementation
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 uses
   ReadOnlyPersonAddress, AHNAdresseVM;
+{$WARN 5024 OFF}
 
 procedure TAddressDataLink.ActiveChanged;
 begin

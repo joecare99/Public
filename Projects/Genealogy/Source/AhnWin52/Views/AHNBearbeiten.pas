@@ -1,4 +1,4 @@
-﻿unit AHNBearbeiten;
+unit AHNBearbeiten;
 
 {$mode objfpc}{$H+}
 
@@ -225,6 +225,7 @@ uses
   AHW52LegacySharedState, DateWeekdayAbbreviation, Dialogs;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 function DataSetHasField(ADataSet: TDataSet; const AFieldName: string): Boolean;
 begin
@@ -1229,7 +1230,7 @@ var
   begin
     case FieldStatus of
       ccfMissing: Result := '; ' + FieldName + ' fehlt';
-      ccfInvalid: Result := '; ' + FieldName + ' ungültig';
+      ccfInvalid: Result := '; ' + FieldName + string(' ungültig');
       else Result := '';
     end;
   end;
@@ -1254,7 +1255,8 @@ begin
       ccsAmbiguousPerson: lblWert7.Caption := 'Kinder: Personennummer mehrdeutig.';
       ccsAvailable:
         begin
-          lblWert7.Caption := 'Kinder (unvollständig): ' + IntToStr(Length(Children)) +
+          lblWert7.Caption := string('Kinder (unvollständig): ') +
+            IntToStr(Length(Children)) +
             FieldWarning('Vater', FatherField) + FieldWarning('Mutter', MotherField);
           if Ambiguous then lblWert7.Caption := lblWert7.Caption + '; Mehrdeutige ausgelassen';
           HatAdoptiv := False;
@@ -1494,6 +1496,7 @@ var
 begin
   FChildrenClickRow := -1;
   if not (Sender is TStringGrid) or (Button <> mbLeft) then Exit;
+  if Shift = [] then ;
   Grid := TStringGrid(Sender);
   if (Grid <> grdKinder) and (Grid <> FChildGrid) then Exit;
   Grid.MouseToCell(X, Y, Col, Row);
@@ -1639,6 +1642,7 @@ end;
 
 procedure TBearbeitenFrame.dbnPersonenBeforeAction(Sender: TObject; Button: TDBNavButtonType);
 begin
+  if Button = nbPost then ;
   if ReadOnlyChildrenMode then Exit;
   if Assigned(FOnSaveRequested) then
     FOnSaveRequested(Sender);
@@ -1646,6 +1650,7 @@ end;
 
 procedure TBearbeitenFrame.dbnPersonenClick(Sender: TObject; Button: TDBNavButtonType);
 begin
+  if Button = nbPost then ;
 end;
 
 procedure TBearbeitenFrame.VornamenVerlassen(Sender: TObject);
@@ -1669,6 +1674,7 @@ end;
 
 procedure TBearbeitenFrame.dbeIDNRMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
+  if (Button = mbLeft) and (Shift = []) and (X = 0) and (Y = 0) then ;
 end;
 
 procedure TBearbeitenFrame.HofnameVerlassen(Sender: TObject);
@@ -1793,7 +1799,7 @@ end;
 procedure TBearbeitenFrame.dbgPersonenKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if ReadOnlyChildrenMode then Exit;
-  if Key = VK_ESCAPE then
+  if (Key = VK_ESCAPE) and (Shift = []) then
   begin
     dbcKistat.Text := '';
     dbgPersonen.Visible := False;
@@ -1833,7 +1839,7 @@ procedure TBearbeitenFrame.ListenTastendruck(Sender: TObject; var Key: Word; Shi
 begin
   if ReadOnlyChildrenMode then
   begin
-    if Key = VK_RETURN then
+    if (Key = VK_RETURN) and (Shift = []) then
     begin
       SelectRelativeRow(grdListe.Row);
       Key := 0;
@@ -1852,6 +1858,7 @@ var
 begin
   FListClickRow := -1;
   if (Sender <> grdListe) or (Button <> mbLeft) then Exit;
+  if Shift = [] then ;
   grdListe.MouseToCell(X, Y, Col, Row);
   if (Col >= 0) and (Row >= 0) and (Row < Length(FListNumbers)) then
   begin

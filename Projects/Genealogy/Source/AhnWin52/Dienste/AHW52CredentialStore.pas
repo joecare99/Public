@@ -155,6 +155,8 @@ var
   ErrorCode: DWORD;
 begin
   ValidatePassword(Password);
+  WidePassword := nil;
+  Credential := Default(TCredentialW);
   WideCount := UTF8ToUnicode(nil, 0, PChar(@Password[0]), Length(Password));
   if (WideCount <= 1) or
     ((WideCount - 1) * SizeOf(WideChar) > MaximumCredentialBlobSize) then

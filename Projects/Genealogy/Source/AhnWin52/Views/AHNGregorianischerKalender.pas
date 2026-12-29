@@ -96,10 +96,10 @@ var
 implementation
 
 uses
-  GregorianCalendarPrintCompatibilityError,
-  GregorianCalendarPrintWorkflow;
+  GregorianCalendarPrintCompatibilityError;
 
 {$IFDEF FPC} {$R *.lfm} {$ELSE} {$R *.DFM} {$ENDIF}
+{$WARN 5024 OFF}
 
 function TForm6.RequireViewModel: IGregorianCalendarViewModel;
 begin
@@ -249,6 +249,7 @@ end;
 procedure TForm6.FormKeyDown(Sender: TObject;var Key: Word; Shift: TShiftState);
 begin
 
+   if Shift = [] then ;
    if Key = VK_ESCAPE then
      Close;
 end;
@@ -256,6 +257,7 @@ end;
 procedure TForm6.edtNameKeyDown(Sender : TObject;var Key: Word; Shift: TShiftState);
 begin
 
+  if Shift = [] then ;
   if Key = VK_ESCAPE then
      Close;
 end;

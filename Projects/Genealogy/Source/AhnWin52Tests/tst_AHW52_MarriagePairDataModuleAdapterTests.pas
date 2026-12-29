@@ -80,6 +80,7 @@ begin
   RecordSize := 0;
   for I := 0 to MarriageFieldCount - 1 do
     Inc(RecordSize, MarriageFieldWidths[I]);
+  Result := nil;
   SetLength(Result, $800);
   FillChar(Result[0], Length(Result), 0);
   Result[0] := Byte(RecordSize);
@@ -108,6 +109,7 @@ end;
 
 function EmptyMarriagePrimaryIndexTemplate: TBytes;
 begin
+  Result := nil;
   SetLength(Result, $800);
   FillChar(Result[0], Length(Result), 0);
   Result[0] := 10;
@@ -123,6 +125,7 @@ function SyntheticMarriageFields: TDBParadoxRecordFields;
 var
   I: Integer;
 begin
+  Result := nil;
   SetLength(Result, MarriageFieldCount);
   for I := 0 to MarriageFieldCount - 1 do
   begin
@@ -156,11 +159,13 @@ var
   I: Integer;
 begin
   Fields := SyntheticMarriageFields;
+  Values := nil;
   SetLength(Values, MarriageFieldCount);
   for I := 0 to MarriageFieldCount - 1 do
     Values[I] := '';
-  Values[1] := APersonNumber;
-  Values[2] := APartnerNumber;
+  Values[1] := UTF8Decode(APersonNumber);
+  Values[2] := UTF8Decode(APartnerNumber);
+  Rows := nil;
   SetLength(Rows, 1);
   Rows[0] := Values;
   Built := BuildDBParadoxTableFiles(EmptyMarriageDatabaseTemplate,
@@ -766,6 +771,8 @@ var
   HasOriginal, HasForward, HasReverse: Boolean;
 begin
   try
+    SeenAutoNumbers[0] := 0;
+    FillChar(SeenAutoNumbers, SizeOf(SeenAutoNumbers), 0);
     PrepareSyntheticParadoxDataModule;
     Details := CreateTestDetails;
     FParadoxTransaction.StartTransaction;

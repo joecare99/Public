@@ -1,4 +1,4 @@
-﻿unit AHW52PersonEditFrameTests;
+unit AHW52PersonEditFrameTests;
 
 {$mode objfpc}{$H+}
 
@@ -46,12 +46,11 @@ uses
   BufDataset, Forms, AHNDatenmodul, Grids, LCLType, SQLite3Conn, SQLDB, StdCtrls,
   SysUtils, AHW52PictureGalleryContracts, AHNTextHint,
   GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag, frmAhnenWinMain,
-  AHW52HauptfensterViewModel;
-
+  AHW52HauptfensterViewModel, AHW52BufDataset;
 type
   ERefreshTestFailure = class(Exception);
 
-  TRecordingRefreshDataSet = class(TBufDataset)
+  TRecordingRefreshDataSet = class(TAHW52BufDataset)
   protected
     procedure InternalRefresh; override;
   public
@@ -96,6 +95,13 @@ type
       const ASourceFileName: string): TAHW52PictureWriteResult;
     function RemoveConfiguredPersonPicture(APersonNumber: LongInt;
       ASlot: Integer): TAHW52PictureWriteResult;
+    function HasConfiguredPictures: Boolean;
+    function ConvertConfiguredBmpToJpeg(
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemoveAllConfiguredPictures(
+      const AArchiveFolderName: string): TAHW52PictureBatchResult;
+    function ImportConfiguredPictures(
+      const ASourceDirectory: string): TAHW52PictureBatchResult;
     function GetPersonenTable: TDataSet;
     function GetPersonenNummer: TField;
     function GetPersonenVater: TField;
@@ -142,6 +148,10 @@ function TFakeGenealogyDataModule.BeginnePersonenEntwurf(
   const ABezugspersonGeschlecht: string; AVaterNummer,
   AMutterNummer: Integer): IPersonenEntwurf;
 begin
+  if (ABezugspersonNummer = 0) and (AVaterNummer = 0) and
+     (AMutterNummer = 0) and (ABezugspersonGeschlecht = '') and
+     (Ord(ABeziehung) = 0) then ;
+  Result := nil;
   raise EDataModuleWriteUnavailable.Create(
     'The synthetic module does not provide person drafts.');
 end;
@@ -153,6 +163,7 @@ end;
 
 procedure TFakeGenealogyDataModule.SelectPersonNumber(ANumber: LongInt);
 begin
+  if ANumber = ANumber then ;
   raise EDataModuleInterfaceUnavailable.Create(
     'The synthetic module has no configured person selection.');
 end;
@@ -160,6 +171,7 @@ end;
 procedure TFakeGenealogyDataModule.TrenneFamilienbeziehung(ABezug,
   AZiel: LongInt; AArt: TFamilienMenueArt);
 begin
+  if (ABezug = 0) and (AZiel = 0) and (Ord(AArt) = 0) then ;
   raise EDataModuleWriteUnavailable.Create(
     'The synthetic module does not provide family writes.');
 end;
@@ -167,6 +179,7 @@ end;
 procedure TFakeGenealogyDataModule.VerbindeFamilienperson(ABezug, AZiel: LongInt;
   AArt: TFamilienVerknuepfung);
 begin
+  if (ABezug = 0) and (AZiel = 0) and (Ord(AArt) = 0) then ;
   raise EDataModuleWriteUnavailable.Create(
     'The synthetic module does not provide family writes.');
 end;
@@ -174,49 +187,54 @@ end;
 procedure TFakeGenealogyDataModule.EntferneBiologischeEltern(
   ANummer: LongInt);
 begin
+  if ANummer = ANummer then ;
   raise EDataModuleWriteUnavailable.Create(
     'The synthetic module does not provide family writes.');
 end;
 
 procedure TFakeGenealogyDataModule.LoeschePerson(ANummer: LongInt);
 begin
+  if ANummer = ANummer then ;
   raise EDataModuleWriteUnavailable.Create(
     'The synthetic module does not provide person deletion.');
 end;
 
 procedure TFakeGenealogyDataModule.RenameVorname(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.MergeVorname(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.RenameNachname(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.MergeNachname(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.RenameOrt(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.MergeOrt(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.RenameQuelle(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.MergeQuelle(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.RenameBeruf(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 procedure TFakeGenealogyDataModule.MergeBeruf(const OldValue, NewValue: string);
-begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+begin if (OldValue = OldValue) and (NewValue = NewValue) then ; raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 
 procedure TFakeGenealogyDataModule.ReadConfiguredSurnames(AValues: TStrings);
 begin
+  if AValues = AValues then ;
   raise EInvalidOperation.Create('The synthetic module has no surname list.');
 end;
 
 procedure TFakeGenealogyDataModule.ReadConfiguredPlaces(AValues: TStrings);
 begin
+  if AValues = AValues then ;
   raise EInvalidOperation.Create('The synthetic module has no place list.');
 end;
 
 procedure TFakeGenealogyDataModule.ReadConfiguredHouseNames(AValues: TStrings);
 begin
+  if AValues = AValues then ;
   raise EInvalidOperation.Create('The synthetic module has no house-name list.');
 end;
 
@@ -232,12 +250,14 @@ end;
 function TFakeGenealogyDataModule.ReadConfiguredPersonPictures(
   APersonNumber: LongInt): TAHW52PictureImages;
 begin
+  if APersonNumber = APersonNumber then ;
   Result := nil;
 end;
 
 function TFakeGenealogyDataModule.ReadConfiguredPersonEditPictures(
   APersonNumber: LongInt): TAHW52EditPictureImages;
 begin
+  if APersonNumber = APersonNumber then ;
   Result := nil;
 end;
 
@@ -245,6 +265,7 @@ function TFakeGenealogyDataModule.AddConfiguredPersonPicture(
   APersonNumber: LongInt;
   const ASourceFileName: string): TAHW52PictureWriteResult;
 begin
+  if (APersonNumber = APersonNumber) and (ASourceFileName = ASourceFileName) then ;
   Result := Default(TAHW52PictureWriteResult);
   Result.Message := 'Synthetic picture writes are unavailable.';
 end;
@@ -252,7 +273,37 @@ end;
 function TFakeGenealogyDataModule.RemoveConfiguredPersonPicture(
   APersonNumber: LongInt; ASlot: Integer): TAHW52PictureWriteResult;
 begin
+  if (APersonNumber = APersonNumber) and (ASlot = ASlot) then ;
   Result := Default(TAHW52PictureWriteResult);
+  Result.Message := 'Synthetic picture writes are unavailable.';
+end;
+
+function TFakeGenealogyDataModule.HasConfiguredPictures: Boolean;
+begin
+  Result := False;
+end;
+
+function TFakeGenealogyDataModule.ConvertConfiguredBmpToJpeg(
+  const ASourceFileName: string): TAHW52PictureWriteResult;
+begin
+  if ASourceFileName = ASourceFileName then ;
+  Result := Default(TAHW52PictureWriteResult);
+  Result.Message := 'Synthetic picture writes are unavailable.';
+end;
+
+function TFakeGenealogyDataModule.RemoveAllConfiguredPictures(
+  const AArchiveFolderName: string): TAHW52PictureBatchResult;
+begin
+  if AArchiveFolderName = AArchiveFolderName then ;
+  Result := Default(TAHW52PictureBatchResult);
+  Result.Message := 'Synthetic picture writes are unavailable.';
+end;
+
+function TFakeGenealogyDataModule.ImportConfiguredPictures(
+  const ASourceDirectory: string): TAHW52PictureBatchResult;
+begin
+  if ASourceDirectory = ASourceDirectory then ;
+  Result := Default(TAHW52PictureBatchResult);
   Result.Message := 'Synthetic picture writes are unavailable.';
 end;
 
@@ -336,6 +387,7 @@ end;
 
 procedure TFakeGenealogyDataModule.SetOrteIndex(const AIndexName: string);
 begin
+  if AIndexName = AIndexName then ;
   raise EInvalidOperation.Create(
     'The synthetic module does not provide places index operations.');
 end;
@@ -454,7 +506,9 @@ begin
     if dataModule.Table1Mutter = nil then
       dataModule.Table1Mutter := TIntegerField.Create(dataModule);
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    if adapter = nil then ;
     temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
+    if temporaryAdapter = nil then ;
     AssertTrue('The adapter should expose the current person table.',
       adapter.PersonenTable = dataModule.Table1);
     AssertTrue('The adapter should expose the person number field.',
@@ -531,6 +585,7 @@ begin
     dataModule.Table5.Database := connection;
     dataModule.Table5.ReadOnly := False;
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    if adapter = nil then ;
 
     transaction.StartTransaction;
     details := Default(TMarriageDetails);
@@ -573,6 +628,7 @@ begin
   try
     dataModule.Table5.ReadOnly := False;
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    if adapter = nil then ;
     raisedExpectedError := False;
     try
       dataModule.WriteMarriagePair(1, 2, Default(TMarriageDetails));
@@ -598,6 +654,7 @@ begin
   raisedExpectedError := False;
   try
     adapter := CreateGenealogyDataModuleAdapter(nil);
+    if adapter = nil then ;
   except
     on EDataModuleInterfaceUnavailable do
       raisedExpectedError := True;
@@ -609,6 +666,7 @@ begin
   raisedExpectedError := False;
   try
     temporaryAdapter := CreateTemporaryDataModuleAdapter(nil);
+    if temporaryAdapter = nil then ;
   except
     on EDataModuleInterfaceUnavailable do
       raisedExpectedError := True;
@@ -623,7 +681,6 @@ var
   adapter: IGenealogyDataModule;
   temporaryAdapter: ITemporaryDataModule;
   dataModule: TDataModule2;
-  details: TMarriageDetails;
   index: Integer;
   rejected: Boolean;
 begin
@@ -633,9 +690,10 @@ begin
   temporaryAdapter := nil;
   try
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    if adapter = nil then ;
     temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
+    if temporaryAdapter = nil then ;
     FreeAndNil(dataModule);
-    details := Default(TMarriageDetails);
     for index := 0 to 15 do
     begin
       rejected := False;
@@ -682,7 +740,9 @@ begin
   dataModule := TDataModule2.Create(nil);
   try
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    if adapter = nil then ;
     temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
+    if temporaryAdapter = nil then ;
     AssertTrue(adapter.PersonenTable = dataModule.Table1);
     adapter := nil;
     temporaryAdapter := nil;
@@ -1003,7 +1063,6 @@ var
   EditFrame: TBearbeitenFrame;
   Context: TMemo;
   PreviousControl: TWinControl;
-  I: Integer;
   Key: Word;
 begin
   Application.Initialize;

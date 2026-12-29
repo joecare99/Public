@@ -37,6 +37,7 @@ implementation
 {$ELSE}
 {$R *.dfm}
 {$ENDIF}
+{$WARN 5024 OFF}
 
 uses AHNProgrammUIStrings;
 

@@ -40,7 +40,7 @@ begin
     raise EFamilyRelationWrite.Create(ADescription + ' fehlt.');
   for I := 1 to Length(AName) do
     if not (AName[I] in ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) then
-      raise EFamilyRelationWrite.Create(ADescription + ' ist ungültig.');
+      raise EFamilyRelationWrite.Create(ADescription + string(' ist ungültig.'));
   Result := AName;
 end;
 
@@ -74,9 +74,10 @@ var
     Number: Integer;
     ClearFather, ClearMother: Boolean;
   end;
-  Count, I: Integer;
-  Field: TField;
+  I: Integer;
 begin
+  DeleteNumbers := nil;
+  ClearRows := nil;
   if AConnection = nil then
     raise EFamilyRelationWrite.Create('Die Datenbankverbindung fehlt.');
   if (ABezug <= 0) or (AZiel <= 0) or (ABezug = AZiel) then
@@ -250,6 +251,8 @@ var
   PersonFound: Boolean;
   I: Integer;
 begin
+  DeleteNumbers := nil;
+  ClearRows := nil;
   if AConnection = nil then
     raise EFamilyRelationWrite.Create('Die Datenbankverbindung fehlt.');
   if APersonNumber <= 0 then
@@ -419,7 +422,7 @@ var
   function FuehrtZuKreis(AParent, AChild: LongInt): Boolean;
   var
     Offen, Besucht: array of LongInt;
-    Count, K, Current, Index: Integer;
+    Count, Current, Index: Integer;
 
     procedure Push(ANumber: LongInt);
     begin
@@ -439,6 +442,8 @@ var
 
   begin
     Result := False;
+    Offen := nil;
+    Besucht := nil;
     SetLength(Offen, 0);
     SetLength(Besucht, 0);
     Push(AParent);
@@ -463,6 +468,7 @@ var
   function ParentFieldForChild(const AParentGender: string;
     AChildFather, AChildMother: LongInt): string;
   begin
+    if AChildFather = AChildFather then ;
     if AParentGender = 'M' then
       Result := 'Vater'
     else if AParentGender = 'W' then
@@ -488,6 +494,7 @@ begin
   else
     MarriageTable := '';
 
+  Rows := nil;
   Transaction := TSQLTransaction.Create(nil);
   Query := TSQLQuery.Create(nil);
   UpdateQuery := TSQLQuery.Create(nil);

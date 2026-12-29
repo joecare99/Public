@@ -33,6 +33,7 @@ type
 
 procedure TDestroyingWriter.WriteLine(const LineText: string);
 begin
+  if LineText = '' then ;
   Inc(LinesWritten);
   FreeAndNil(DataSetOwner);
 end;

@@ -43,6 +43,7 @@ var
 implementation
 
 {$IFDEF FPC} {$R *.lfm}       {$ELSE} {$R *.DFM}       {$ENDIF}
+{$WARN 5024 OFF}
 
 uses
   FrenchRepublicanComplementaryDays;
@@ -159,6 +160,7 @@ end;
 
 procedure TForm7.FormKeyDown(Sender : TObject;var key:Word;Shift:TShiftState);
 begin
+  if Shift = [] then ;
   if key = VK_ESCAPE then
     Close;
 end;

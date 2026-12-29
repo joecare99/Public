@@ -20,8 +20,7 @@ implementation
 
 uses
   Classes, SysUtils, DB, BufDataset, Forms, Buttons,
-  AHNFokoBearbeiten, AHW52FokoEditorRepository;
-
+  AHNFokoBearbeiten, AHW52FokoEditorRepository, AHW52BufDataset;
 type
   TTestRepository = class(TInterfacedObject, IAHW52FokoEditorRepository)
   private
@@ -58,7 +57,7 @@ const
 var
   Index: Integer;
 begin
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   for Index := Low(FieldNames) to High(FieldNames) do
     Result.FieldDefs.Add(FieldNames[Index], ftString, 32);
   Result.CreateDataset;

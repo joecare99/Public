@@ -18,10 +18,9 @@ type
 implementation
 
 uses
-  BufDataset, Classes, Controls, DB, Forms, StdCtrls, SysUtils, AHNOFBParameter;
-
+  BufDataset, Classes, Controls, DB, Forms, StdCtrls, SysUtils, AHNOFBParameter, AHW52BufDataset;
 type
-  TSyntheticValuesDataSet = class(TBufDataset)
+  TSyntheticValuesDataSet = class(TAHW52BufDataset)
   protected
     procedure LoadBlobIntoBuffer(FieldDef: TFieldDef;
       ABlobBuf: PBufBlobField); override;

@@ -33,6 +33,7 @@ uses
   SysUtils;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 procedure TForm29.SetViewModel(
   const AViewModel: IAHW52SourceListViewModel);

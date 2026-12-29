@@ -44,6 +44,7 @@ begin
     raise EArgumentException.Create('Zwanzig Grafiktextslots sind erforderlich.');
   SetLength(ATexte, Length(ARaster));
   AQuelle.Standardindex;
+  Nummer := '';
   MarkierteListe := '';
   AVerarbeiteteListe := '';
   Generation := 1;

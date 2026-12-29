@@ -2,6 +2,7 @@ unit AHW52ConfiguredNameListRepository;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 

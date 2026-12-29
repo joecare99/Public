@@ -2,6 +2,7 @@ unit AHW52NameListTests;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 
@@ -42,8 +43,7 @@ uses Classes, SysUtils, Forms, DB, BufDataset, AHNDatenmodul,
   AHW52ConfiguredNameListRepository, AHW52NameListViewModel, AHNNamensliste,
   AHW52ChangeEvents, AHW52DerivedListContracts,
   AHW52ConfiguredDerivedListRepository, AHW52DerivedListForm,
-  SQLite3Conn, SQLDB, cmp_SQLTable, GenealogyDataModuleAccess;
-
+  SQLite3Conn, SQLDB, cmp_SQLTable, GenealogyDataModuleAccess, AHW52BufDataset;
 type
   TNamesStub = class(TInterfacedObject, IAHW52NameListRepository)
     Values: TAHW52Names;
@@ -261,6 +261,7 @@ begin Inc(Count); end;
 
 procedure TFailingDelete.BeforeDelete(DataSet: TDataSet);
 begin
+  if DataSet = DataSet then ;
   raise EDatabaseError.Create('Listenfehler');
 end;
 
@@ -406,7 +407,7 @@ var
   Data: TBufDataset;
   Values: TStringList;
 begin
-  Data := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
   Values := TStringList.Create;
   try
     Data.FieldDefs.Add('Name', ftWideString, 50);
@@ -446,7 +447,7 @@ var
   Data: TBufDataset;
   Values: TStringList;
 begin
-  Data := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
   Values := TStringList.Create;
   try
     Data.FieldDefs.Add('Andere', ftWideString, 50);

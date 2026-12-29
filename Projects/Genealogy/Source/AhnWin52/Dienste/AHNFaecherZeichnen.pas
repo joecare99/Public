@@ -71,6 +71,7 @@ begin
     Dec(Schriftgroesse);
   until Schriftgroesse <= 1;
   ACanvas.Font.Height := -Schriftgroesse;
+  LogFont := Default(TLogFont);
   FillChar(LogFont, SizeOf(LogFont), 0);
   GetObject(ACanvas.Font.Handle, SizeOf(LogFont), @LogFont);
   while AWinkel > 90 do AWinkel := AWinkel - 180;
@@ -198,6 +199,7 @@ var
   Person: TFaecherPerson;
   Name, Jahre: AnsiString;
 begin
+  Punkte := nil;
   if (ABreite < 2) or (AHoehe < 2) or (AGenerationen < 1) or
     (AGenerationen > FaecherMaxGenerationen) or
     (Length(APersonen) <> (1 shl AGenerationen)) then Exit;

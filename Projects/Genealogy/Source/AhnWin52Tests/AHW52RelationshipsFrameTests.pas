@@ -1,4 +1,4 @@
-﻿unit AHW52RelationshipsFrameTests;
+unit AHW52RelationshipsFrameTests;
 
 {$mode objfpc}{$H+}
 
@@ -17,8 +17,7 @@ type
 implementation
 
 uses
-  Classes, DB, BufDataset, DBCtrls, StdCtrls, Forms, frmAhnenWinMain;
-
+  Classes, DB, BufDataset, DBCtrls, StdCtrls, Forms, frmAhnenWinMain, AHW52BufDataset;
 type
   TDayComboProbe = class(TDBComboBox)
   public
@@ -51,7 +50,7 @@ var
 begin
   Application.Initialize;
   Main := TForm1.Create(nil);
-  Data := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
   Source := TDataSource.Create(nil);
   try
     for I := 0 to 2 do

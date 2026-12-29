@@ -48,6 +48,8 @@ begin
     Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
     try
       if Stream.Size < SizeOf(RecordBytes) then Exit;
+      RecordBytes[0] := 0;
+      FillChar(RecordBytes, SizeOf(RecordBytes), 0);
       Stream.ReadBuffer(RecordBytes, SizeOf(RecordBytes));
     finally
       Stream.Free;
@@ -57,6 +59,7 @@ begin
   end;
   LengthByte := RecordBytes[0];
   if LengthByte > AHW52TenantCaptionMaxLength then Exit;
+  Raw := '';
   SetLength(Raw, LengthByte);
   if LengthByte > 0 then
     Move(RecordBytes[1], Raw[1], LengthByte);

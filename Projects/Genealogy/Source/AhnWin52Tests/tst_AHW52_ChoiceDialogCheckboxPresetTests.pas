@@ -1,6 +1,7 @@
 unit tst_AHW52_ChoiceDialogCheckboxPresetTests;
 
 {$mode objfpc}{$H+}
+{$WARN 5024 OFF}
 
 interface
 

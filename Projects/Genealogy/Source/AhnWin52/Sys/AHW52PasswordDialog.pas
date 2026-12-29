@@ -41,6 +41,7 @@ var
 implementation
 
 {$R DBPWDlg.dfm}
+{$WARN 5024 OFF}
 
 procedure TPasswordDialog.EditChange(Sender : TObject);
 var

@@ -19,8 +19,7 @@ type
 implementation
 
 uses
-  Forms, BufDataset, AHNSucheVM, frmAhnenWinMain;
-
+  Forms, BufDataset, AHNSucheVM, frmAhnenWinMain, AHW52BufDataset;
 type
   TSucheAktionenProbe = class(TInterfacedObject, ISucheAktionen)
   public
@@ -137,7 +136,7 @@ begin
     TSucheViewModel.TitelAus(staMutter, 'CARE', 'Joe', '', '', False));
   Application.Initialize;
   Frame := TSucheFrame.Create(nil);
-  Data := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
   try
     Frame.BindeDaten(Data);
     AssertTrue(Frame.dscSuche.DataSet = Data);

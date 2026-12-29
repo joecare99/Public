@@ -39,6 +39,7 @@ uses
   AHNSucheVM;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 procedure TSucheFrame.BindeDaten(ADataSet: TDataSet);
 begin
@@ -75,6 +76,7 @@ end;
 procedure TSucheFrame.grdSuchtrefferKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
+  if Shift = [] then ;
   if FAktionen = nil then Exit;
   case Key of
     13: begin Key := 0; FAktionen.SuchtrefferAuswaehlen; end;
@@ -90,6 +92,7 @@ end;
 procedure TSucheFrame.TabSheet7MouseDown(
   Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
+  if (Shift = []) and (X = 0) and (Y = 0) then ;
   if Button <> mbRight then
     Exit;
   if FDialogStarter = nil then

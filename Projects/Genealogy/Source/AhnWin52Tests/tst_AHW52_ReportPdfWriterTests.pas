@@ -121,6 +121,7 @@ var
 begin
   fileStream := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
   try
+    Result := '';
     SetLength(Result, fileStream.Size);
     if Length(Result) > 0 then
       fileStream.ReadBuffer(Result[1], Length(Result));
@@ -183,6 +184,7 @@ begin
     compressed.Position := 0;
     inflater := TDecompressionStream.Create(compressed);
     try
+      buffer[0] := 0;
       repeat
         count := inflater.Read(buffer, SizeOf(buffer));
         if count > 0 then
@@ -279,6 +281,7 @@ begin
   end;
 
   rejected := False;
+  metadata := Default(TReportPdfMetadata);
   try
     try
       ExportReportToPdf(metadata, pages, writer, outputFileName);
@@ -308,6 +311,7 @@ begin
   writer := TFpPdfReportWriter.Create;
   outputFileName := NewTemporaryPdfName;
   rejected := False;
+  metadata := Default(TReportPdfMetadata);
   try
     try
       ExportReportToPdf(metadata, pages, writer, outputFileName);
@@ -354,6 +358,7 @@ begin
   end;
 
   rejected := False;
+  metadata := Default(TReportPdfMetadata);
   try
     try
       ExportReportToPdf(metadata, pages, writer, outputPath);

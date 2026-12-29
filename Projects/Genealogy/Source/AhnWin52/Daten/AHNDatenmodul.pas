@@ -4,7 +4,7 @@ interface
 
 uses
    SysUtils, Classes, Graphics, GenealogyDataModuleAccess,
-  Controls, Forms, Dialogs, StdCtrls, DB, BufDataset, sqldb, IBConnection, cmp_SQLTable,
+  Controls, Forms, Dialogs, DB, BufDataset, sqldb, IBConnection, cmp_SQLTable,
   DBParadoxConnection, FokoDbfReportDataSet, AHW52ChangeEvents,
   AHW52DerivedListContracts, AHW52GraphicSnapshot, AHW52PictureGalleryContracts,
   AHNPersonenDaten, AHNFamilienVerknuepfungVertrag;
@@ -72,6 +72,17 @@ type
     IsPerson: Boolean;
   end;
   TConfiguredRelativeRows = array of TConfiguredRelativeRow;
+  TConfiguredPersonListRow = record
+    Nummer: LongInt;
+    Name, Vornamen: string;
+    Gebjahr, Gebmonat, Gebtag: string;
+    Gebort: string;
+    Taufjahr, Taufmonat, Tauftag: string;
+    Taufort: string;
+    Stjahr: string;
+    IDNR: string;
+  end;
+  TConfiguredPersonListRows = array of TConfiguredPersonListRow;
 
   { Legacy class name: TDataModule2 }
 
@@ -775,6 +786,10 @@ type
     FConfiguredSelectionQuery: TSQLQuery;
     FConfiguredSelectionSource: TDataSource;
     FConfiguredSelectionSearchActive: Boolean;
+    FConfiguredListDataset: TBufDataset;
+    FConfiguredListSource: TDataSource;
+    FConfiguredListSortField: string;
+    FConfiguredListSortDescending: Boolean;
     FConfiguredTenantWritable: Boolean;
     FPersonenEntwurfVaterNachnameUebernehmen: Boolean;
     FDataAccessGeneration: QWord;
@@ -839,6 +854,15 @@ type
     procedure InitializeReadOnlyPersonSelection(const ADataDirectory: string);
     function OpenConfiguredPersonSelection: TDataSource;
     function IsConfiguredPersonSelection(ASource: TDataSource): Boolean;
+    function OpenConfiguredPersonList: TDataSource;
+    function IsConfiguredPersonList(ASource: TDataSource): Boolean;
+    procedure RefreshConfiguredPersonList(ASource: TDataSource);
+    procedure SortConfiguredPersonList(ASource: TDataSource;
+      const AFieldName: string; ADescending: Boolean);
+    procedure ReloadConfiguredPersonList;
+    procedure ValidateConfiguredPersonBrowseQuery(AQuery: TDataSet);
+    function ResolveConfiguredPersonBrowseQuery(ASource: TDataSource;
+      out AQuery: TDataSet): Boolean;
     function IsConfiguredTenantWritable: Boolean;
     function ReadOnlyPersonSelectionDirectory: string;
     function ReadConfiguredPersonPictures(
@@ -849,6 +873,13 @@ type
       const ASourceFileName: string): TAHW52PictureWriteResult;
     function RemoveConfiguredPersonPicture(APersonNumber: LongInt;
       ASlot: Integer): TAHW52PictureWriteResult;
+    function HasConfiguredPictures: Boolean;
+    function ConvertConfiguredBmpToJpeg(
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemoveAllConfiguredPictures(
+      const AArchiveFolderName: string): TAHW52PictureBatchResult;
+    function ImportConfiguredPictures(
+      const ASourceDirectory: string): TAHW52PictureBatchResult;
     function CanWriteConfiguredPerson: Boolean;
     function CanWriteConfiguredPartnership: Boolean;
     procedure SaveConfiguredPartnership(ASource: TDataSource;
@@ -942,8 +973,7 @@ uses LazUTF8, Generics.Collections, AHW52SurnameRenameSQL, AHW52NameDays,
   DBParadoxComparator,
   DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
   DBParadoxDBWinUS0Experimental
-  {$IFDEF MSWINDOWS}, Windows{$ELSE}, BaseUnix{$ENDIF};
-
+  {$IFDEF MSWINDOWS}, Windows{$ELSE}, BaseUnix{$ENDIF}, AHW52BufDataset;
 function PathSupportsWrite(const APath: string;
   ADirectory: Boolean = False): Boolean; forward;
 
@@ -1071,6 +1101,7 @@ type
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}
+{$WARN 5024 OFF}
 
 type
   TEntwurfSelectionLink = class(TDataLink)
@@ -1147,6 +1178,13 @@ type
       const ASourceFileName: string): TAHW52PictureWriteResult;
     function RemoveConfiguredPersonPicture(APersonNumber: LongInt;
       ASlot: Integer): TAHW52PictureWriteResult;
+    function HasConfiguredPictures: Boolean;
+    function ConvertConfiguredBmpToJpeg(
+      const ASourceFileName: string): TAHW52PictureWriteResult;
+    function RemoveAllConfiguredPictures(
+      const AArchiveFolderName: string): TAHW52PictureBatchResult;
+    function ImportConfiguredPictures(
+      const ASourceDirectory: string): TAHW52PictureBatchResult;
     function GetPersonenTable: TDataSet;
     function GetPersonenNummer: TField;
     function GetPersonenVater: TField;
@@ -1736,6 +1774,30 @@ function TGenealogyDataModuleAdapter.RemoveConfiguredPersonPicture(
 begin
   Result := RequireDataModule.RemoveConfiguredPersonPicture(APersonNumber,
     ASlot);
+end;
+
+function TGenealogyDataModuleAdapter.HasConfiguredPictures: Boolean;
+begin
+  Result := RequireDataModule.HasConfiguredPictures;
+end;
+
+function TGenealogyDataModuleAdapter.ConvertConfiguredBmpToJpeg(
+  const ASourceFileName: string): TAHW52PictureWriteResult;
+begin
+  Result := RequireDataModule.ConvertConfiguredBmpToJpeg(ASourceFileName);
+end;
+
+function TGenealogyDataModuleAdapter.RemoveAllConfiguredPictures(
+  const AArchiveFolderName: string): TAHW52PictureBatchResult;
+begin
+  Result := RequireDataModule.RemoveAllConfiguredPictures(
+    AArchiveFolderName);
+end;
+
+function TGenealogyDataModuleAdapter.ImportConfiguredPictures(
+  const ASourceDirectory: string): TAHW52PictureBatchResult;
+begin
+  Result := RequireDataModule.ImportConfiguredPictures(ASourceDirectory);
 end;
 
 function CreateConfiguredPictureDataModuleAdapter(
@@ -2806,6 +2868,7 @@ begin
     raise EFOpenError.CreateFmt(
       'Configured AhnWin52 data directory "%s" does not exist.',
       [DataDirectory]);
+  ResolvedNames := nil;
   SetLength(ResolvedNames, ComponentCount);
   for Index := 0 to High(ResolvedNames) do
     if Components[Index] is TSQLTable then
@@ -2905,16 +2968,49 @@ begin
   end;
 end;
 
-function TDataModule2.OpenConfiguredPersonSelection: TDataSource;
+procedure TDataModule2.ValidateConfiguredPersonBrowseQuery(AQuery: TDataSet);
 var
-  Query: TSQLQuery;
-  Source: TDataSource;
   Field: TField;
   FieldName, Value: string;
   Index: Integer;
 const
   DisplayTextFields: array[0..6] of string =
     ('Name', 'Vornamen', 'Gebjahr', 'Gebort', 'Taufjahr', 'Taufort', 'Stjahr');
+begin
+  if AQuery = nil then
+    raise EDatabaseError.Create('Die Personenabfrage ist nicht verfuegbar.');
+  Field := AQuery.FieldByName('Nummer');
+  if not (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
+    ftLargeint]) then
+    raise EDatabaseError.Create('Ungueltiger Typ des Feldes Nummer.');
+  AQuery.FieldByName('Name');
+  AQuery.FieldByName('Vornamen');
+  AQuery.First;
+  while not AQuery.EOF do
+  begin
+    for FieldName in DisplayTextFields do
+    begin
+      Field := AQuery.FindField(FieldName);
+      if (Field is TStringField) and not Field.IsNull and
+         (TStringField(Field).CodePage <> CP_UTF8) then
+      begin
+        Value := Field.AsString;
+        for Index := 1 to Length(Value) do
+          if Ord(Value[Index]) > 127 then
+            raise EDatabaseError.CreateFmt(
+              'Nicht-ASCII-Daten im Feld %s werden nicht unterstuetzt.',
+              [FieldName]);
+      end;
+    end;
+    AQuery.Next;
+  end;
+  AQuery.First;
+end;
+
+function TDataModule2.OpenConfiguredPersonSelection: TDataSource;
+var
+  Query: TSQLQuery;
+  Source: TDataSource;
 begin
   if not Assigned(FParadoxConnection) or
      not FParadoxConnection.ReadOnlyAccess then
@@ -2929,32 +3025,7 @@ begin
     Query.ReadOnly := True;
     Query.SQL.Text := 'SELECT * FROM ' + Table17.TableName;
     Query.Open;
-    Field := Query.FieldByName('Nummer');
-    if not (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
-      ftLargeint]) then
-      raise EDatabaseError.Create('Ungueltiger Typ des Feldes Nummer.');
-    Query.FieldByName('Name');
-    Query.FieldByName('Vornamen');
-    Query.First;
-    while not Query.EOF do
-    begin
-      for FieldName in DisplayTextFields do
-      begin
-        Field := Query.FindField(FieldName);
-        if (Field is TStringField) and not Field.IsNull and
-           (TStringField(Field).CodePage <> CP_UTF8) then
-        begin
-          Value := Field.AsString;
-          for Index := 1 to Length(Value) do
-            if Ord(Value[Index]) > 127 then
-              raise EDatabaseError.CreateFmt(
-                'Nicht-ASCII-Daten im Feld %s werden nicht unterstuetzt.',
-                [FieldName]);
-        end;
-      end;
-      Query.Next;
-    end;
-    Query.First;
+    ValidateConfiguredPersonBrowseQuery(Query);
     Source := TDataSource.Create(Self);
     Source.AutoEdit := False;
     Source.DataSet := Query;
@@ -2982,6 +3053,352 @@ begin
     (FParadoxTransaction.Database = FParadoxConnection) and
     FParadoxTransaction.Active and not ASource.AutoEdit and
     not FConfiguredSelectionQuery.CanModify;
+end;
+
+function ConfiguredListTextCompare(const ALeft, ARight: string): Integer;
+begin
+  Result := CompareStr(UTF8LowerCase(ALeft), UTF8LowerCase(ARight));
+end;
+
+function ConfiguredListRowText(const ARow: TConfiguredPersonListRow;
+  const AFieldName: string): string;
+begin
+  if SameText(AFieldName, 'Name') then Result := ARow.Name
+  else if SameText(AFieldName, 'Vornamen') then Result := ARow.Vornamen
+  else if SameText(AFieldName, 'Gebjahr') then Result := ARow.Gebjahr
+  else if SameText(AFieldName, 'Gebmonat') then Result := ARow.Gebmonat
+  else if SameText(AFieldName, 'Gebtag') then Result := ARow.Gebtag
+  else if SameText(AFieldName, 'Gebort') then Result := ARow.Gebort
+  else if SameText(AFieldName, 'Taufjahr') then Result := ARow.Taufjahr
+  else if SameText(AFieldName, 'Taufmonat') then Result := ARow.Taufmonat
+  else if SameText(AFieldName, 'Tauftag') then Result := ARow.Tauftag
+  else if SameText(AFieldName, 'Taufort') then Result := ARow.Taufort
+  else if SameText(AFieldName, 'Stjahr') then Result := ARow.Stjahr
+  else if SameText(AFieldName, 'IDNR') then Result := ARow.IDNR
+  else Result := '';
+end;
+
+function CompareConfiguredListRows(const ALeft,
+  ARight: TConfiguredPersonListRow; const ASortField: string;
+  ASortDescending: Boolean): Integer;
+begin
+  if SameText(ASortField, 'Nummer') then
+  begin
+    if ALeft.Nummer < ARight.Nummer then Result := -1
+    else if ALeft.Nummer > ARight.Nummer then Result := 1
+    else Result := 0;
+  end
+  else
+    Result := ConfiguredListTextCompare(
+      ConfiguredListRowText(ALeft, ASortField),
+      ConfiguredListRowText(ARight, ASortField));
+  if ASortDescending then Result := -Result;
+  if Result <> 0 then Exit;
+
+  Result := ConfiguredListTextCompare(ALeft.Name, ARight.Name);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.Vornamen, ARight.Vornamen);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.Gebjahr, ARight.Gebjahr);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.Gebmonat, ARight.Gebmonat);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.Gebtag, ARight.Gebtag);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.Taufjahr, ARight.Taufjahr);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.Taufmonat, ARight.Taufmonat);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.Tauftag, ARight.Tauftag);
+  if Result <> 0 then Exit;
+  if ALeft.Nummer < ARight.Nummer then Result := -1
+  else if ALeft.Nummer > ARight.Nummer then Result := 1
+  else Result := 0;
+end;
+
+procedure SortConfiguredListRows(var ARows: TConfiguredPersonListRows;
+  const ASortField: string; ASortDescending: Boolean);
+  procedure QuickSort(ALeft, ARight: Integer);
+  var
+    I, J: Integer;
+    Pivot, Temp: TConfiguredPersonListRow;
+  begin
+    I := ALeft;
+    J := ARight;
+    Pivot := ARows[(ALeft + ARight) div 2];
+    repeat
+      while CompareConfiguredListRows(ARows[I], Pivot, ASortField,
+        ASortDescending) < 0 do Inc(I);
+      while CompareConfiguredListRows(ARows[J], Pivot, ASortField,
+        ASortDescending) > 0 do Dec(J);
+      if I <= J then
+      begin
+        Temp := ARows[I];
+        ARows[I] := ARows[J];
+        ARows[J] := Temp;
+        Inc(I);
+        Dec(J);
+      end;
+    until I > J;
+    if ALeft < J then QuickSort(ALeft, J);
+    if I < ARight then QuickSort(I, ARight);
+  end;
+begin
+  if Length(ARows) > 1 then QuickSort(0, High(ARows));
+end;
+
+function ConfiguredListFieldText(AQuery: TDataSet;
+  const AFieldName: string): string;
+var
+  Field: TField;
+begin
+  Field := AQuery.FindField(AFieldName);
+  if (Field = nil) or Field.IsNull then Exit('');
+  Result := Field.AsString;
+end;
+
+function TDataModule2.OpenConfiguredPersonList: TDataSource;
+begin
+  if not Assigned(FParadoxConnection) or
+     not FParadoxConnection.ReadOnlyAccess then
+    raise EFOpenError.Create('Lesender Mandantenzugriff ist nicht verfuegbar.');
+  if Assigned(FConfiguredListSource) then
+    Exit(FConfiguredListSource);
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EFOpenError.Create('Die Personentabelle ist nicht verfuegbar.');
+  FConfiguredListSortField := 'Name';
+  FConfiguredListSortDescending := False;
+  FConfiguredListDataset := TAHW52BufDataset.Create(Self);
+  try
+    with FConfiguredListDataset.FieldDefs do
+    begin
+      Add('Nummer', ftInteger);
+      Add('Name', ftString, 512);
+      Add('Vornamen', ftString, 512);
+      Add('Gebjahr', ftString, 32);
+      Add('Gebmonat', ftString, 16);
+      Add('Gebtag', ftString, 16);
+      Add('Gebort', ftString, 512);
+      Add('Taufjahr', ftString, 32);
+      Add('Taufmonat', ftString, 16);
+      Add('Tauftag', ftString, 16);
+      Add('Taufort', ftString, 512);
+      Add('Stjahr', ftString, 32);
+      Add('IDNR', ftString, 128);
+    end;
+    FConfiguredListDataset.CreateDataset;
+    FConfiguredListDataset.Open;
+    FConfiguredListSource := TDataSource.Create(Self);
+    FConfiguredListSource.AutoEdit := False;
+    FConfiguredListSource.DataSet := FConfiguredListDataset;
+    ReloadConfiguredPersonList;
+    Result := FConfiguredListSource;
+  except
+    FreeAndNil(FConfiguredListSource);
+    FreeAndNil(FConfiguredListDataset);
+    raise;
+  end;
+end;
+
+function TDataModule2.IsConfiguredPersonList(ASource: TDataSource): Boolean;
+begin
+  Result := (ASource <> nil) and (ASource = FConfiguredListSource) and
+    (FConfiguredListDataset <> nil) and
+    (ASource.DataSet = FConfiguredListDataset) and
+    FConfiguredListDataset.Active and FConfiguredListDataset.ReadOnly and
+    Assigned(FParadoxConnection) and FParadoxConnection.Connected and
+    FParadoxConnection.ReadOnlyAccess and Assigned(FParadoxTransaction) and
+    (FParadoxTransaction.Database = FParadoxConnection) and
+    FParadoxTransaction.Active and not ASource.AutoEdit and
+    not FConfiguredListDataset.CanModify;
+end;
+
+procedure TDataModule2.ReloadConfiguredPersonList;
+var
+  Query: TSQLQuery;
+  Rows: TConfiguredPersonListRows;
+  Row: TConfiguredPersonListRow;
+  Count, I: Integer;
+  SelectedNumber: LongInt;
+  SelectedName, SelectedGiven, SelectedBirthYear: string;
+  Found: Boolean;
+  DataSet: TBufDataset;
+  NumberField: TField;
+begin
+  DataSet := FConfiguredListDataset;
+  if DataSet = nil then Exit;
+  SelectedNumber := 0;
+  SelectedName := '';
+  SelectedGiven := '';
+  SelectedBirthYear := '';
+  if DataSet.Active and not DataSet.IsEmpty then
+  begin
+    NumberField := DataSet.FindField('Nummer');
+    if (NumberField <> nil) and not NumberField.IsNull then
+      SelectedNumber := NumberField.AsInteger;
+    SelectedName := ConfiguredListFieldText(DataSet, 'Name');
+    SelectedGiven := ConfiguredListFieldText(DataSet, 'Vornamen');
+    SelectedBirthYear := ConfiguredListFieldText(DataSet, 'Gebjahr');
+  end;
+  Rows := nil;
+  Count := 0;
+  Query := TSQLQuery.Create(Self);
+  try
+    Query.SQLConnection := FParadoxConnection;
+    Query.SQLTransaction := FParadoxTransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + Table17.TableName;
+    Query.Open;
+    ValidateConfiguredPersonBrowseQuery(Query);
+    Query.First;
+    while not Query.EOF do
+    begin
+      Row := Default(TConfiguredPersonListRow);
+      NumberField := Query.FieldByName('Nummer');
+      if not NumberField.IsNull then
+        Row.Nummer := NumberField.AsInteger;
+      Row.Name := ConfiguredListFieldText(Query, 'Name');
+      Row.Vornamen := ConfiguredListFieldText(Query, 'Vornamen');
+      Row.Gebjahr := ConfiguredListFieldText(Query, 'Gebjahr');
+      Row.Gebmonat := ConfiguredListFieldText(Query, 'Gebmonat');
+      Row.Gebtag := ConfiguredListFieldText(Query, 'Gebtag');
+      Row.Gebort := ConfiguredListFieldText(Query, 'Gebort');
+      Row.Taufjahr := ConfiguredListFieldText(Query, 'Taufjahr');
+      Row.Taufmonat := ConfiguredListFieldText(Query, 'Taufmonat');
+      Row.Tauftag := ConfiguredListFieldText(Query, 'Tauftag');
+      Row.Taufort := ConfiguredListFieldText(Query, 'Taufort');
+      Row.Stjahr := ConfiguredListFieldText(Query, 'Stjahr');
+      Row.IDNR := ConfiguredListFieldText(Query, 'IDNR');
+      if Count = Length(Rows) then
+      begin
+        if Count = 0 then SetLength(Rows, 16)
+        else SetLength(Rows, Count * 2);
+      end;
+      Rows[Count] := Row;
+      Inc(Count);
+      Query.Next;
+    end;
+  finally
+    Query.Free;
+  end;
+  SetLength(Rows, Count);
+  SortConfiguredListRows(Rows, FConfiguredListSortField,
+    FConfiguredListSortDescending);
+  DataSet.DisableControls;
+  try
+    try
+      DataSet.ReadOnly := False;
+      DataSet.First;
+      while not DataSet.EOF do DataSet.Delete;
+      for I := 0 to High(Rows) do
+      begin
+        DataSet.Append;
+        DataSet.FieldByName('Nummer').AsInteger := Rows[I].Nummer;
+        DataSet.FieldByName('Name').AsString := Rows[I].Name;
+        DataSet.FieldByName('Vornamen').AsString := Rows[I].Vornamen;
+        DataSet.FieldByName('Gebjahr').AsString := Rows[I].Gebjahr;
+        DataSet.FieldByName('Gebmonat').AsString := Rows[I].Gebmonat;
+        DataSet.FieldByName('Gebtag').AsString := Rows[I].Gebtag;
+        DataSet.FieldByName('Gebort').AsString := Rows[I].Gebort;
+        DataSet.FieldByName('Taufjahr').AsString := Rows[I].Taufjahr;
+        DataSet.FieldByName('Taufmonat').AsString := Rows[I].Taufmonat;
+        DataSet.FieldByName('Tauftag').AsString := Rows[I].Tauftag;
+        DataSet.FieldByName('Taufort').AsString := Rows[I].Taufort;
+        DataSet.FieldByName('Stjahr').AsString := Rows[I].Stjahr;
+        DataSet.FieldByName('IDNR').AsString := Rows[I].IDNR;
+        DataSet.Post;
+      end;
+    finally
+      DataSet.ReadOnly := True;
+    end;
+    Found := False;
+    if (SelectedNumber > 0) or (SelectedName <> '') or
+       (SelectedGiven <> '') or (SelectedBirthYear <> '') then
+    begin
+      { Zuerst den exakten Datensatz suchen; nach einer Namensänderung
+        bleibt die Person über Nummer und Vornamen auffindbar. }
+      DataSet.First;
+      while not DataSet.EOF do
+      begin
+        if (DataSet.FieldByName('Nummer').AsInteger = SelectedNumber) and
+           (DataSet.FieldByName('Vornamen').AsString = SelectedGiven) and
+           (DataSet.FieldByName('Gebjahr').AsString = SelectedBirthYear) then
+        begin
+          Found := True;
+          Break;
+        end;
+        DataSet.Next;
+      end;
+      if not Found and (SelectedNumber > 0) then
+      begin
+        DataSet.First;
+        while not DataSet.EOF do
+        begin
+          if DataSet.FieldByName('Nummer').AsInteger = SelectedNumber then
+          begin
+            Found := True;
+            Break;
+          end;
+          DataSet.Next;
+        end;
+      end;
+    end;
+    if not Found and DataSet.Active and not DataSet.IsEmpty then
+      DataSet.First;
+  finally
+    DataSet.EnableControls;
+  end;
+end;
+
+procedure TDataModule2.RefreshConfiguredPersonList(ASource: TDataSource);
+begin
+  if not IsConfiguredPersonList(ASource) then Exit;
+  ReloadConfiguredPersonList;
+end;
+
+procedure TDataModule2.SortConfiguredPersonList(ASource: TDataSource;
+  const AFieldName: string; ADescending: Boolean);
+var
+  Field: TField;
+begin
+  if not IsConfiguredPersonList(ASource) then Exit;
+  Field := FConfiguredListDataset.FindField(AFieldName);
+  if Field = nil then Exit;
+  FConfiguredListSortField := Field.FieldName;
+  FConfiguredListSortDescending := ADescending;
+  ReloadConfiguredPersonList;
+end;
+
+function TDataModule2.ResolveConfiguredPersonBrowseQuery(
+  ASource: TDataSource; out AQuery: TDataSet): Boolean;
+begin
+  AQuery := nil;
+  if ASource = nil then Exit(False);
+  { Zuerst nur die Identitaet pruefen: nach CloseDataAccess kann die
+    uebergebene Quelle bereits freigegeben sein. }
+  if (ASource = FConfiguredSelectionSource) and
+     (FConfiguredSelectionQuery <> nil) then
+  begin
+    if (ASource.DataSet <> FConfiguredSelectionQuery) or
+       not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
+       not FConfiguredSelectionQuery.ReadOnly or
+       FConfiguredSelectionQuery.CanModify or
+       (FConfiguredSelectionQuery.SQLConnection <> FParadoxConnection) or
+       (FConfiguredSelectionQuery.SQLTransaction <> FParadoxTransaction) or
+       not Assigned(FParadoxConnection) or not FParadoxConnection.Connected or
+       not FParadoxConnection.ReadOnlyAccess or
+       not Assigned(FParadoxTransaction) or
+       (FParadoxTransaction.Database <> FParadoxConnection) or
+       not FParadoxTransaction.Active then
+      Exit(False);
+    AQuery := FConfiguredSelectionQuery;
+    Exit(True);
+  end;
+  if (ASource = FConfiguredListSource) and IsConfiguredPersonList(ASource) then
+  begin
+    AQuery := FConfiguredListDataset;
+    Exit(True);
+  end;
 end;
 
 function TDataModule2.IsConfiguredTenantWritable: Boolean;
@@ -3066,6 +3483,74 @@ begin
       'Der Mandant ist schreibgeschützt.');
   Repository := CreateAHW52PictureWriteRepository(Directory);
   Result := Repository.RemovePersonPicture(APersonNumber, ASlot);
+end;
+
+function TDataModule2.HasConfiguredPictures: Boolean;
+var
+  Directory: string;
+  Repository: IAHW52PictureWriteRepository;
+begin
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) or
+     (Directory = '') then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Für Bilder ist ein geöffneter Mandant erforderlich.');
+  Repository := CreateAHW52PictureWriteRepository(Directory);
+  Result := Repository.HasAnyPictures;
+end;
+
+function TDataModule2.ConvertConfiguredBmpToJpeg(
+  const ASourceFileName: string): TAHW52PictureWriteResult;
+var
+  Directory: string;
+  Repository: IAHW52PictureWriteRepository;
+begin
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) or
+     (Directory = '') then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Für Bilder ist ein geöffneter Mandant erforderlich.');
+  if not IsConfiguredTenantWritable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist schreibgeschützt.');
+  Repository := CreateAHW52PictureWriteRepository(Directory);
+  Result := Repository.ConvertBmpToJpeg(ASourceFileName);
+end;
+
+function TDataModule2.RemoveAllConfiguredPictures(
+  const AArchiveFolderName: string): TAHW52PictureBatchResult;
+var
+  Directory: string;
+  Repository: IAHW52PictureWriteRepository;
+begin
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) or
+     (Directory = '') then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Für Bilder ist ein geöffneter Mandant erforderlich.');
+  if not IsConfiguredTenantWritable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist schreibgeschützt.');
+  Repository := CreateAHW52PictureWriteRepository(Directory);
+  Result := Repository.RemoveAllPictures(AArchiveFolderName);
+end;
+
+function TDataModule2.ImportConfiguredPictures(
+  const ASourceDirectory: string): TAHW52PictureBatchResult;
+var
+  Directory: string;
+  Repository: IAHW52PictureWriteRepository;
+begin
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) or
+     (Directory = '') then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Für Bilder ist ein geöffneter Mandant erforderlich.');
+  if not IsConfiguredTenantWritable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist schreibgeschützt.');
+  Repository := CreateAHW52PictureWriteRepository(Directory);
+  Result := Repository.ImportPictures(ASourceDirectory);
 end;
 
 function TDataModule2.CanWriteConfiguredPerson: Boolean;
@@ -3488,6 +3973,7 @@ begin
   finally
     FConfiguredSelectionQuery.EnableControls;
   end;
+  if Assigned(FConfiguredListSource) then ReloadConfiguredPersonList;
   NotifySurnamesChanged;
 end;
 
@@ -3505,17 +3991,18 @@ begin
     FConfiguredSelectionQuery.Open;
     if SelectConfiguredPersonNumber(ASource, ANumber) <> cpnFound then
       raise EDataModuleWriteUnavailable.Create(
-        'Die aktualisierte Person ist nicht mehr eindeutig verfügbar.');
+        'Die aktualisierte Person ist nicht mehr eindeutig verfuegbar.');
   finally
     FConfiguredSelectionQuery.EnableControls;
   end;
+  if Assigned(FConfiguredListSource) then ReloadConfiguredPersonList;
   NotifySurnamesChanged;
 end;
 
 function TDataModule2.SelectConfiguredPersonNumber(ASource: TDataSource;
   ANumber: LongInt): TConfiguredPersonNumberResult;
 var
-  Query: TSQLQuery;
+  Query: TDataSet;
   OriginalBookmark, MatchBookmark: TBookmark;
   NumberField: TField;
   Count: Integer;
@@ -3524,14 +4011,9 @@ begin
   if FConfiguredSelectionSearchActive then Exit;
   FConfiguredSelectionSearchActive := True;
   try
-    if (ANumber <= 0) or (ASource = nil) or
-       (ASource <> FConfiguredSelectionSource) or
-       (FConfiguredSelectionQuery = nil) or
-       (ASource.DataSet <> FConfiguredSelectionQuery) or
-       not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-       FConfiguredSelectionQuery.CanModify then
+    if (ANumber <= 0) or
+       not ResolveConfiguredPersonBrowseQuery(ASource, Query) then
       Exit;
-    Query := FConfiguredSelectionQuery;
     if Query.IsEmpty then Exit(cpnNotFound);
     OriginalBookmark := Query.GetBookmark;
     MatchBookmark := nil;
@@ -3576,7 +4058,7 @@ begin
         Query.EnableControls;
       end;
     finally
-      Query.FreeBookmark(MatchBookmark);
+      if MatchBookmark <> nil then Query.FreeBookmark(MatchBookmark);
       Query.FreeBookmark(OriginalBookmark);
     end;
   finally
@@ -3943,6 +4425,8 @@ var
   end;
 
 begin
+  Candidates := nil;
+  Rows := nil;
   Result := cssUnavailable;
   AFather := cprUnavailable;
   AMother := cprUnavailable;
@@ -4096,6 +4580,9 @@ var
   end;
 
 begin
+  People := nil;
+  Candidates := nil;
+  Rows := nil;
   Result := ccsUnavailable;
   AFatherField := ccfMissing;
   AMotherField := ccfMissing;
@@ -5030,7 +5517,7 @@ end;
 function TDataModule2.SelectConfiguredPersonName(ASource: TDataSource;
   const ASurname, AGivenNames: string; ANext: Boolean): TConfiguredPersonNameResult;
 var
-  Query: TSQLQuery;
+  Query: TDataSet;
   OriginalBookmark: TBookmark;
   Surname, GivenNames: string;
   SurnameField, GivenNamesField: TField;
@@ -5059,13 +5546,8 @@ begin
     Surname := UTF8LowerCase(Surname);
     GivenNames := UTF8LowerCase(GivenNames);
     Result := cnsUnavailable;
-    if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
-       (FConfiguredSelectionQuery = nil) or
-       (ASource.DataSet <> FConfiguredSelectionQuery) or
-       not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-       FConfiguredSelectionQuery.CanModify then
+    if not ResolveConfiguredPersonBrowseQuery(ASource, Query) then
       Exit;
-    Query := FConfiguredSelectionQuery;
     if Query.IsEmpty then Exit(cnsNotFound);
     OriginalBookmark := Query.GetBookmark;
     try
@@ -5126,6 +5608,10 @@ begin
   FDerivedConnection := nil;
   FDerivedTransaction := nil;
   FDerivedPersonTable := '';
+  FreeAndNil(FConfiguredListSource);
+  FreeAndNil(FConfiguredListDataset);
+  FConfiguredListSortField := '';
+  FConfiguredListSortDescending := False;
   if Assigned(Table12) then Table12.Close;
   if Assigned(Table35) then Table35.Close;
   if Assigned(Table37) then Table37.Close;

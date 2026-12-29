@@ -86,6 +86,7 @@ uses
   LazUTF8;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 procedure TAHW52PicturesDataLink.ActiveChanged;
 begin

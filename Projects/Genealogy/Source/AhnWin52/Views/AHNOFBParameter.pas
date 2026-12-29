@@ -135,9 +135,7 @@ implementation
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}
-
-uses
-  frmAhnenWinMain;
+{$WARN 5024 OFF}
 
 procedure AppendPositiveFieldValues(DataSet: TDataSet; ValueField: TField;
   Items: TStrings);

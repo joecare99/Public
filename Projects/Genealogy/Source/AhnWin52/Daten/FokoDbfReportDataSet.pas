@@ -18,8 +18,7 @@ function CreateFokoDbfReportDataSet(const AFileName: string): TBufDataset;
 implementation
 
 uses
-  DB, dbf, LConvEncoding;
-
+  DB, dbf, LConvEncoding, AHW52BufDataset;
 type
   TFokoFieldSpec = record
     Name: ShortString;
@@ -60,7 +59,7 @@ begin
     raise EFokoDbfDataSetError.CreateFmt(
       'FOKO DBF file not found: "%s".', [fileName]);
 
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   try
     Result.Name := 'Table20';
     dbfTable := TDbf.Create(nil);

@@ -160,6 +160,7 @@ end;
 procedure TRecordingMainForm.ShowGregorianCalendarForm(
   CalendarForm: TForm6);
 begin
+  if CalendarForm = CalendarForm then ;
   FCalls.Add('show-gregorian');
   if FFailDuringGregorianShow then
     raise EInjectedCalendarDialogFailure.Create('Injected modal failure.');
@@ -555,6 +556,7 @@ begin
       Vorschau.ExportPdf(Dateiname);
       Datei := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyWrite);
       try
+        Kennung[0] := #0;
         Datei.ReadBuffer(Kennung, SizeOf(Kennung));
         AssertEquals('%PDF-', string(Kennung));
       finally

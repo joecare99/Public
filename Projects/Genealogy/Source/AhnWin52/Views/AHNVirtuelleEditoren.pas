@@ -2,6 +2,7 @@ unit AHNVirtuelleEditoren;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 

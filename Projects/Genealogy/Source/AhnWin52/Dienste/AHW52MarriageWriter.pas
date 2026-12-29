@@ -90,7 +90,7 @@ var
   Transaction: TSQLTransaction;
   Query, UpdateQuery: TSQLQuery;
   Expected, Values: TDetailValues;
-  I, ForwardCount, ReverseCount, ReverseNumber: Integer;
+  I, ForwardCount, ReverseCount: Integer;
   MainOwner, MirrorOwner, MainNumber, MirrorNumber, SelectedRowNumber: Integer;
   SelectedIsMain, SelectedIsMirror, MainExists, MirrorExists: Boolean;
   TableName, Columns, Parameters, Assignments, OriginalFailure: string;

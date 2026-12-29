@@ -92,5 +92,6 @@ object AuswahlFrame: TAuswahlFrame
     TitleFont.Name = 'Arial'
     OnDblClick = GridDblClick
     OnKeyDown = GridKeyDown
+    OnTitleClick = GridTitleClick
   end
 end

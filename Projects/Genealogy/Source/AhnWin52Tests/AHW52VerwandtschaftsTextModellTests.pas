@@ -71,6 +71,7 @@ begin
   Person := Default(TGrafikPerson);
   Optionen := Default(TGrafikTextOptionen);
   Person.Name := 'Test';
+  Verbindungen := nil;
   SetLength(Verbindungen, 1);
   Verbindungen[0].Art := 'Ehe';
   Verbindungen[0].Standesamt.Jahr := '1920';

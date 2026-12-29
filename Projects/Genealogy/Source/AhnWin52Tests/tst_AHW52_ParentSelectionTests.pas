@@ -5,7 +5,7 @@ unit tst_AHW52_ParentSelectionTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52ParentSelection = class(TTestCase)

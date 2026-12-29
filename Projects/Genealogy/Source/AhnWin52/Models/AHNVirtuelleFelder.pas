@@ -238,7 +238,7 @@ begin
   if Aenderung <> '' then
   begin
     if Result <> '' then Result := Result + #13#10;
-    Result := Result + 'Letzte Änderung: ' + Aenderung;
+    Result := Result + string('Letzte Änderung: ') + Aenderung;
   end;
 end;
 

@@ -88,6 +88,7 @@ begin
   for FieldIndex := Low(FieldSizes) to AFieldCount - 1 do
     Inc(RecordLength, FieldSizes[FieldIndex]);
 
+  Header[0] := 0;
   FillChar(Header, SizeOf(Header), 0);
   Header[0] := $03;
   Header[1] := 126;
@@ -106,6 +107,7 @@ begin
 
     for FieldIndex := Low(FieldNames) to AFieldCount - 1 do
     begin
+      Descriptor[0] := 0;
       FillChar(Descriptor, SizeOf(Descriptor), 0);
       for CharacterIndex := 1 to Length(FieldNames[FieldIndex]) do
         Descriptor[CharacterIndex - 1] :=
@@ -193,6 +195,7 @@ begin
     WriteSyntheticDbf(FileName, $0F, 2);
     Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
     try
+      BeforeRead := '';
       SetLength(BeforeRead, Stream.Size);
       Stream.ReadBuffer(BeforeRead[1], Length(BeforeRead));
     finally
@@ -222,6 +225,7 @@ begin
 
     Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
     try
+      AfterRead := '';
       SetLength(AfterRead, Stream.Size);
       Stream.ReadBuffer(AfterRead[1], Length(AfterRead));
     finally

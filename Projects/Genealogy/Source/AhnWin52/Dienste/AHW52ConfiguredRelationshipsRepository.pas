@@ -17,8 +17,7 @@ implementation
 
 uses
   Classes, SysUtils, BufDataset, GenealogyDataModuleAccess,
-  cmp_SQLTable, AHW52RelationshipsContracts;
-
+  cmp_SQLTable, AHW52RelationshipsContracts, AHW52BufDataset;
 const
   DetailNames: array[0..17] of string =
     ('Htag', 'Hmonat', 'Hjahr', 'Hort', 'Trauz', 'Satag', 'Samonat',
@@ -106,7 +105,7 @@ begin
     FPartnershipTable.Transaction := FDataModule.Table5.Transaction;
     FPartnershipTable.ReadOnly := FDataModule.Table5.ReadOnly;
     FGeneration := FDataModule.DataAccessGeneration;
-    FPartnershipBuffer := TBufDataset.Create(FDataModule);
+    FPartnershipBuffer := TAHW52BufDataset.Create(FDataModule);
     FPartnershipBuffer.BeforePost := @SaveBuffer;
     FPartnershipDataSource := TDataSource.Create(FDataModule);
     FPartnershipDataSource.DataSet := FPartnershipBuffer;

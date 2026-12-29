@@ -49,6 +49,7 @@ var
 implementation
 
 {$IFDEF FPC} {$R *.lfm} {$ELSE} {$R *.DFM} {$ENDIF}
+{$WARN 5024 OFF}
 
 procedure TForm31.chkAllemarkierenClick(Sender : TObject);
 begin

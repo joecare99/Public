@@ -93,6 +93,7 @@ var
   I: Integer;
   Kennung: string;
 begin
+  Result := nil;
   SetLength(Result, Length(ADaten));
   for I := 0 to High(ADaten) do
   begin
@@ -147,6 +148,7 @@ var
   I, J: Integer;
   Verbindung, Roman: string;
 begin
+  Result := nil;
   SetLength(Result, Length(AChildren));
   for I := 0 to High(AChildren) do
   begin

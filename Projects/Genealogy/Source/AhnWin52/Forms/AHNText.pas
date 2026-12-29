@@ -66,13 +66,14 @@ uses
   AHNVirtuelleFelder, AHNTextVM;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 constructor TPersonenKommentarMemo.Create(AOwner: TComponent);
 var
   Link: TFieldDataLink;
 begin
   inherited Create(AOwner);
-  Link := TFieldDataLink(Pointer(Perform(CM_GETDATALINK, 0, 0)));
+  Link := TFieldDataLink(PtrInt(Perform(CM_GETDATALINK, 0, 0)));
   Link.OnUpdateData := @AktualisiereFeld;
 end;
 

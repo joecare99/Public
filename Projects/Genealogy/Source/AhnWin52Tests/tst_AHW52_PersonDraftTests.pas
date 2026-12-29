@@ -32,11 +32,10 @@ implementation
 uses
   Classes, SysUtils, DB, BufDataset, SQLDB, SQLite3Conn, Forms,
   GenealogyDataModuleAccess, AHNPersonenDaten, AHW52PersonDraft,
-  AHW52PersonDraftWriter, AHNDatenmodul, AHNDetails, DBCtrls, Menus,
+  AHW52PersonDraftWriter, AHNDatenmodul, AHNDetails, AHNBearbeiten, DBCtrls, Menus,
   ComCtrls, StdCtrls, AHNHauptfenster, AHNAuswahl,
   DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
-  tst_AHW52_MarriagePairDataModuleAdapterTests;
-
+  tst_AHW52_MarriagePairDataModuleAdapterTests, AHW52BufDataset;
 type
   TCommitProbe = class
   public
@@ -50,6 +49,7 @@ type
 function TCommitProbe.Commit(const AEntwurf: IPersonenEntwurf;
   const ADaten: TPersonenEntwurfDaten): LongInt;
 begin
+  if AEntwurf = nil then ;
   Inc(Calls);
   LastData := ADaten;
   Result := NextNumber;
@@ -62,7 +62,7 @@ const
 var
   I: Integer;
 begin
-  Result := TBufDataset.Create(nil);
+  Result := TAHW52BufDataset.Create(nil);
   Result.FieldDefs.Add('Nummer', ftInteger);
   Result.FieldDefs.Add('Vater', ftInteger);
   Result.FieldDefs.Add('Mutter', ftInteger);
@@ -82,6 +82,7 @@ function NewDraftWithProbe(ASchema: TDataSet; ANumber: LongInt;
   AVater, AMutter, APartner: Integer; AProbe: TCommitProbe;
   AVaterSurname: Boolean = True): TPersonenEntwurf;
 begin
+  if AProbe = nil then ;
   Result := TPersonenEntwurf.Create(ASchema, ANumber, ABeziehung,
     AGender, AName, AVater, AMutter, APartner, AVaterSurname,
     @AProbe.Commit);
@@ -671,6 +672,10 @@ var
   Stream: TFileStream;
   I, RecordSize, TableNameOffset, FieldNamesOffset: SizeInt;
 begin
+  Template := nil;
+  IndexTemplate := nil;
+  Fields := nil;
+  Rows := nil;
   RecordSize := 0;
   for I := 0 to FieldCount - 1 do
     Inc(RecordSize, FieldWidths[I]);
@@ -771,6 +776,10 @@ var
   Stream: TFileStream;
   I, RecordSize, TableNameOffset, FieldNamesOffset: SizeInt;
 begin
+  Template := nil;
+  IndexTemplate := nil;
+  Fields := nil;
+  Rows := nil;
   RecordSize := 0;
   for I := 0 to FieldCount - 1 do
     Inc(RecordSize, FieldWidths[I]);
@@ -872,6 +881,7 @@ var
   Stream: TFileStream;
   I, Offset, RecordSize, TableNameOffset: Integer;
 begin
+  Data := nil;
   RecordSize := 0;
   for I := 0 to FieldCount - 1 do
     Inc(RecordSize, FieldWidths[I]);
@@ -1028,9 +1038,10 @@ var
   Root, Tenant, PersonFile, MarriageFile, PlaceFile: string;
   Main: TAHNHauptfenster;
   Selection: TAuswahlFrame;
+  EditFrame: TBearbeitenFrame;
   Details: TDetailsFrame;
   NewItem: TMenuItem;
-  Data: TDataSet;
+  Data, MainData: TDataSet;
   CommentEdit: TDBEdit;
   StoredComment: string;
 begin
@@ -1051,11 +1062,13 @@ begin
     Main := TAHNHauptfenster.Create(nil);
     Main.SwitchTenant(Tenant);
     Selection := Main.FindComponent('AuswahlFrame') as TAuswahlFrame;
+    EditFrame := Main.FindComponent('BearbeitenFrame') as TBearbeitenFrame;
     Details := Main.FindComponent('DetailsFrame') as TDetailsFrame;
     AssertNotNull(Selection);
+    AssertNotNull(EditFrame);
     AssertNotNull(Details);
-    AssertEquals(10, Selection.dbgPersonen.DataSource.DataSet
-      .FieldByName('Nummer').AsInteger);
+    MainData := EditFrame.dbeVornamen.DataSource.DataSet;
+    AssertEquals(10, MainData.FieldByName('Nummer').AsInteger);
     AssertTrue('Surname choices must be loaded through the data module.',
       Details.cmbWert10.Items.IndexOf('Mueller') >= 0);
     AssertTrue('Place choices must be loaded through the data module.',
@@ -1110,20 +1123,14 @@ begin
     AssertFalse('Confirm must end the draft.',
       Details.PersonenEntwurfAktiv);
     AssertEquals('The new free person must be selected.', 21,
-      Selection.dbgPersonen.DataSource.DataSet.FieldByName('Nummer').AsInteger);
-    AssertEquals('Frei', Selection.dbgPersonen.DataSource.DataSet
-      .FieldByName('Name').AsString);
-    AssertEquals('Neu', Selection.dbgPersonen.DataSource.DataSet
-      .FieldByName('Vornamen').AsString);
-    AssertEquals('2024', Selection.dbgPersonen.DataSource.DataSet
-      .FieldByName('Gebjahr').AsString);
-    AssertEquals('Bonn', Selection.dbgPersonen.DataSource.DataSet
-      .FieldByName('Gebort').AsString);
-    AssertEquals('Kirchenbuch', Selection.dbgPersonen.DataSource.DataSet
-      .FieldByName('Quelle').AsString);
+      MainData.FieldByName('Nummer').AsInteger);
+    AssertEquals('Frei', MainData.FieldByName('Name').AsString);
+    AssertEquals('Neu', MainData.FieldByName('Vornamen').AsString);
+    AssertEquals('2024', MainData.FieldByName('Gebjahr').AsString);
+    AssertEquals('Bonn', MainData.FieldByName('Gebort').AsString);
+    AssertEquals('Kirchenbuch', MainData.FieldByName('Quelle').AsString);
     AssertTrue(Pos('!Titel: Prof. Test',
-      Selection.dbgPersonen.DataSource.DataSet
-        .FieldByName('Kommentar').AsString) > 0);
+      MainData.FieldByName('Kommentar').AsString) > 0);
   finally
     if Main <> nil then
     begin
@@ -1148,6 +1155,7 @@ var
   Root, Tenant, PersonFile, MarriageFile, PlaceFile: string;
   Main: TAHNHauptfenster;
   Selection: TAuswahlFrame;
+  EditFrame: TBearbeitenFrame;
   Details: TDetailsFrame;
   NewVater, NewMutter, NewKind, NewPartner, NewGeschwister,
     GeheZu: TMenuItem;
@@ -1172,6 +1180,7 @@ begin
     Main := TAHNHauptfenster.Create(nil);
     Main.SwitchTenant(Tenant);
     Selection := Main.FindComponent('AuswahlFrame') as TAuswahlFrame;
+    EditFrame := Main.FindComponent('BearbeitenFrame') as TBearbeitenFrame;
     Details := Main.FindComponent('DetailsFrame') as TDetailsFrame;
     NewVater := Main.FindComponent('mniNeuVater') as TMenuItem;
     NewMutter := Main.FindComponent('mniNeuMutter') as TMenuItem;
@@ -1180,6 +1189,7 @@ begin
     NewGeschwister := Main.FindComponent('mniNeuGeschwister') as TMenuItem;
     GeheZu := Main.FindComponent('mniGeheZu') as TMenuItem;
     AssertNotNull(Selection);
+    AssertNotNull(EditFrame);
     AssertNotNull(Details);
     AssertNotNull(NewVater);
     AssertNotNull(NewMutter);
@@ -1187,7 +1197,7 @@ begin
     AssertNotNull(NewPartner);
     AssertNotNull(NewGeschwister);
     AssertNotNull(GeheZu);
-    Data := Selection.dbgPersonen.DataSource.DataSet;
+    Data := EditFrame.dbeVornamen.DataSource.DataSet;
     AssertEquals('The first person must be selected.', 10,
       Data.FieldByName('Nummer').AsInteger);
     AssertTrue('Father draft must be available.', NewVater.Enabled);
@@ -1214,6 +1224,10 @@ begin
     AssertFalse('Father draft must be disabled after linking.', NewVater.Enabled);
     AssertTrue('Mother draft must stay available.', NewMutter.Enabled);
     AssertTrue('The new father must be in the selection.',
+      Selection.dbgPersonen.DataSource.DataSet.Locate('Nummer', 31, []));
+    AssertEquals('Vater', Selection.dbgPersonen.DataSource.DataSet.
+      FieldByName('Vornamen').AsString);
+    AssertTrue('The new father must be in the main selection.',
       Data.Locate('Nummer', 31, []));
     AssertEquals('Vater', Data.FieldByName('Vornamen').AsString);
     AssertTrue(Data.Locate('Nummer', 10, []));

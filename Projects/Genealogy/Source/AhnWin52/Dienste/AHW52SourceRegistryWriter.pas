@@ -46,6 +46,7 @@ var
       Comparator.GetEncoding);
     N := 0;
     while (N < Length(Encoded)) and (Encoded[N] <> 0) do Inc(N);
+    Result := '';
     SetLength(Result, N);
     if N > 0 then Move(Encoded[0], Result[1], N);
   end;
@@ -97,6 +98,8 @@ begin
     (FindInvalidUTF8Codepoint(PChar(Title), Length(Title)) <> -1) then
     raise EDataModuleWriteUnavailable.Create('Der Quellentitel enthält ungültige Zeichen.');
 
+  EncodingFields := nil;
+  EncodingValues := nil;
   Transaction := TSQLTransaction.Create(nil);
   Query := TSQLQuery.Create(nil);
   InsertQuery := TSQLQuery.Create(nil);

@@ -60,6 +60,7 @@ var
 implementation
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 procedure TForm35.bbtAbbruchClick(Sender : TObject);
 begin

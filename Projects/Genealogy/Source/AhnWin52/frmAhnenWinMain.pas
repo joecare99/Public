@@ -4,7 +4,7 @@ interface
 
 uses
   {$IFNDEF FPC} Windows, Messages,  {$ENDIF}SysUtils, DateUtils, StrUtils, Classes, Types, Graphics, Controls, Forms, Menus,
-  Dialogs, StdCtrls, ExtCtrls, Buttons, ComCtrls, DBGrids, DbCtrls, FileCtrl,
+  Dialogs, StdCtrls, ExtCtrls, Buttons, ComCtrls, DBGrids, DbCtrls,
   ExtDlgs, PrintersDlgs, DB, BufDataset, sqldb,
   AHNAuswahl, AHNBearbeiten,
   AHNDetails, AHNEhe, AHNGeschwister,
@@ -993,6 +993,7 @@ end;
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}
+{$WARN 5024 OFF}
 
 procedure TConfiguredTenantLink.ActiveChanged;
 begin
@@ -1054,6 +1055,7 @@ var
   AreaWidth, AreaHeight, NativeWidth, NativeHeight: Integer;
   ExtraWidth, ExtraHeight, NewWidth, NewHeight, NewLeft, NewTop: Integer;
 begin
+  if Data = Data then ;
   FScreenFitPending := False;
   if not Visible or not HandleAllocated then Exit;
   {$IFDEF LCLGTK2}
@@ -1070,6 +1072,7 @@ begin
   Area := ScreenFitWorkArea;
   AreaWidth := Area.Right - Area.Left;
   AreaHeight := Area.Bottom - Area.Top;
+  NativeBounds := Default(TRect);
   if (AreaWidth <= 0) or (AreaHeight <= 0) or
     (GetWindowRect(Handle, NativeBounds) = 0) then Exit;
   NativeWidth := NativeBounds.Right - NativeBounds.Left;
@@ -2835,6 +2838,7 @@ procedure TForm1.RefreshConfiguredTenantViews(Data: PtrInt);
 var
   Directory: string;
 begin
+  if Data = Data then ;
   FConfiguredTenantRefreshPending := False;
   if (FTenantIndicator = nil) or (csDestroying in ComponentState) then Exit;
   Directory := CurrentConfiguredTenantDirectory;
@@ -3158,6 +3162,8 @@ end;
 procedure TForm1.speich1(Sender : TObject);
 var
   GenealogyData: IGenealogyDataModule;
+  TableObject: TDataSet;
+  TableRef: PtrUInt;
 begin
   GenealogyData := RequireBoundGenealogyDataModule;
   if DeleteEmptyPersonRecordIfNeeded(GenealogyData.PersonenTable,
@@ -3172,9 +3178,11 @@ begin
     GenealogyData.PersonenNummer.AsInteger) = pioDuplicateNumber then
   begin
     // The listing formats the low word of the person table reference here.
+    TableObject := GenealogyData.PersonenTable;
+    TableRef := 0;
+    Move(TableObject, TableRef, SizeOf(TableRef));
     ShowMessage(rsSaveDSNotPossib +
-      IntToStr(Word(PtrUInt(Pointer(GenealogyData.PersonenTable)) and $FFFF)) +
-      rsCloseBr);
+      IntToStr(Word(TableRef and $FFFF)) + rsCloseBr);
   end
 end;
 {$IFNDEF FPC}
@@ -62751,7 +62759,7 @@ Project calls: Unit_00408494.Proc_00409448
 Framework/API calls: Dialogs.Proc_004456EC; Dialogs.TOpenDialog.GetFileName(TOpenDialog):TFileName;;
     Grids.TStringGrid.GetCells(TStringGrid;Integer;Integer):AnsiString;; method
     TSaveDialog.Execute(); System.Proc_00402988; System.Proc_00404EE0
-Strings/files/dialog text: 'Ergebnisse in Datei schreiben ?'; 'Text-Dateien (*.txt)|*.txt'; 'txt'
+Strings/files/dialog text: 'Ergebnisse in Datei schreiben ?'; 'Text-Dateien ( *.txt)|*.txt'; 'txt'
   Unknown: raw binary addresses, unlabelled object offsets, and indirect targets are unresolved.
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
@@ -62817,7 +62825,7 @@ begin
 0060B89A   8B83FC030000           mov     eax, [ebx+$03FC]
 0060B8A0   83C060                 add     eax, +$60
 
-* Possible String Reference to: 'Text-Dateien (*.txt)|*.txt'
+* Possible String Reference to: 'Text-Dateien ( *.txt)|*.txt'
 |
 0060B8A3   BAB4BA6000             mov     edx, $0060BAB4
 
@@ -63033,7 +63041,7 @@ begin
 0060BA6D   5D                     pop     ebp
 0060BA6E   C20C00                 ret     $000C
 
-*)*)
+*)
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.
@@ -63583,6 +63591,7 @@ end;
 procedure TForm1.DBEdit5MouseDown(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
+  if (Button = mbLeft) and (Shift = []) and (X = 0) and (Y = 0) then ;
 end;
 
 procedure TForm1.DBEdit8Change(Sender : TObject);

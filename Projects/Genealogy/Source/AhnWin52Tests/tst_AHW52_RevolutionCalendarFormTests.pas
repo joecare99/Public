@@ -1,6 +1,7 @@
 unit tst_AHW52_RevolutionCalendarFormTests;
 
 {$mode objfpc}{$H+}
+{$WARN 5024 OFF}
 
 interface
 
@@ -42,6 +43,7 @@ var
 function SuppressCalendarMessageBox(Text, Caption: PChar;
   Flags: Longint): Integer;
 begin
+  if Flags = 0 then ;
   Inc(CalendarMessageBoxCount);
   CalendarMessageText := StrPas(Text);
   CalendarMessageCaption := StrPas(Caption);

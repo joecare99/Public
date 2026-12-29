@@ -52,7 +52,7 @@ begin
     raise EPersonDraftWrite.Create(ADescription + ' fehlt.');
   for I := 1 to Length(AName) do
     if not (AName[I] in ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) then
-      raise EPersonDraftWrite.Create(ADescription + ' ist ungültig.');
+      raise EPersonDraftWrite.Create(ADescription + string(' ist ungültig.'));
   Result := AName;
 end;
 
@@ -61,7 +61,7 @@ begin
   if (Pos(#0, AValue) <> 0) or
     ((AValue <> '') and
      (FindInvalidUTF8Codepoint(PChar(AValue), Length(AValue)) <> -1)) then
-    raise EPersonDraftWrite.Create(ADescription + ' enthält ungültige Zeichen.');
+    raise EPersonDraftWrite.Create(ADescription + string(' enthält ungültige Zeichen.'));
 end;
 
 function ReadFieldText(AField: TField): string;
@@ -166,6 +166,7 @@ var
   I, ValueIndex: Integer;
   FieldName: string;
 begin
+  Included := nil;
   SetLength(Included, 0);
   Columns := '';
   Parameters := '';
@@ -533,6 +534,7 @@ var
 begin
   if AConnection = nil then
     raise EPersonDraftWrite.Create('Die Datenbankverbindung fehlt.');
+  if (AVaterNummer = AVaterNummer) and (AMutterNummer = AMutterNummer) then ;
   if (ABeziehung <> npbAllgemein) and (ABezugspersonNummer <= 0) then
     raise EPersonDraftWrite.Create('Die Bezugsperson ist ungültig.');
   PersonTable := CheckedTableName(APersonTableName, 'Der Personen-Tabellenname');
@@ -598,6 +600,7 @@ begin
       MaxNumber := 0;
       for I := 0 to PersonQuery.FieldCount - 1 do
         SchemaFieldNames.Add(PersonQuery.Fields[I].FieldName);
+      ExistingNumbers := nil;
       SetLength(ExistingNumbers, 0);
       while not PersonQuery.EOF do
       begin

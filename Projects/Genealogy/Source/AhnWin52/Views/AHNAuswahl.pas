@@ -10,12 +10,15 @@ uses
   AHNDatenmodul;
 
 type
+  TAHW52AuswahlPersonOeffnen = procedure(ANumber: LongInt) of object;
+
   TAuswahlFrame = class(TFrame)
   published
     dbgPersonen: TDBGrid;
     procedure GridDblClick(Sender: TObject);
     procedure GridKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState);
+    procedure GridTitleClick(Column: TColumn);
   private
     FReadOnlyNotice: TLabel;
     FNumberModule: TDataModule2;
@@ -24,6 +27,10 @@ type
     FSurnameEdit, FGivenNamesEdit: TEdit;
     FNameStatus: TLabel;
     FNumberButton, FNameButton, FNextNameButton: TButton;
+    FOpenPerson: TAHW52AuswahlPersonOeffnen;
+    FIndependentList: Boolean;
+    FSortField: string;
+    FSortDescending: Boolean;
     procedure SearchPersonNumber(Sender: TObject);
     procedure PersonNumberKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState);
@@ -32,11 +39,14 @@ type
     procedure PersonNameKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState);
     procedure FindPersonName(ANext: Boolean);
+    procedure OpenSelectedPerson;
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     destructor Destroy; override;
     procedure BindReadOnlySelection(ASource: TDataSource);
+    procedure BindIndependentSelection(AListSource: TDataSource;
+      const AOpenPerson: TAHW52AuswahlPersonOeffnen);
     procedure UnbindReadOnlySelection;
     procedure BindPersonNumberSearch(AModule: TDataModule2);
     procedure IndicateReadOnlyDetailsConnected;
@@ -67,6 +77,7 @@ begin
 end;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 destructor TAuswahlFrame.Destroy;
 begin
@@ -121,10 +132,29 @@ begin
   dbgPersonen.Anchors := [akLeft, akTop, akRight, akBottom];
 end;
 
+procedure TAuswahlFrame.BindIndependentSelection(AListSource: TDataSource;
+  const AOpenPerson: TAHW52AuswahlPersonOeffnen);
+begin
+  BindReadOnlySelection(AListSource);
+  FOpenPerson := AOpenPerson;
+  FIndependentList := True;
+  FSortField := 'Name';
+  FSortDescending := False;
+  dbgPersonen.Hint :=
+    'Doppelklick oder Enter öffnet die Person im Bearbeiten-Tab.';
+  if FReadOnlyNotice <> nil then
+    FReadOnlyNotice.Caption :=
+      'Nur Lesen; Doppelklick oder Enter öffnet die Person im Bearbeiten-Tab.';
+end;
+
 procedure TAuswahlFrame.UnbindReadOnlySelection;
 begin
   if FNumberModule <> nil then FNumberModule.RemoveFreeNotification(Self);
   FNumberModule := nil;
+  FOpenPerson := nil;
+  FIndependentList := False;
+  FSortField := '';
+  FSortDescending := False;
   dbgPersonen.DataSource := nil;
   dbgPersonen.Enabled := False;
   if FReadOnlyNotice <> nil then
@@ -333,7 +363,7 @@ end;
 procedure TAuswahlFrame.PersonNameKeyDown(Sender: TObject;
   var Key: Word; Shift: TShiftState);
 begin
-  if Key = VK_RETURN then
+  if (Key = VK_RETURN) and (Shift = []) then
   begin
     Key := 0;
     FindPersonName(False);
@@ -381,7 +411,7 @@ end;
 procedure TAuswahlFrame.PersonNumberKeyDown(Sender: TObject;
   var Key: Word; Shift: TShiftState);
 begin
-  if Key = VK_RETURN then
+  if (Key = VK_RETURN) and (Shift = []) then
   begin
     Key := 0;
     SearchPersonNumber(Sender);
@@ -391,17 +421,70 @@ end;
 procedure TAuswahlFrame.IndicateReadOnlyDetailsConnected;
 begin
   if FReadOnlyNotice <> nil then
-    FReadOnlyNotice.Caption :=
-      'Nur Lesen; der Details-Tab folgt der Auswahl, weitere Tabs noch nicht.';
+  begin
+    if FIndependentList then
+      FReadOnlyNotice.Caption :=
+        'Nur Lesen; Doppelklick oder Enter öffnet die Person im Bearbeiten-Tab.'
+    else
+      FReadOnlyNotice.Caption :=
+        'Nur Lesen; der Details-Tab folgt der Auswahl, weitere Tabs noch nicht.';
+  end;
+end;
+
+procedure TAuswahlFrame.OpenSelectedPerson;
+var
+  DataSet: TDataSet;
+  Field: TField;
+  Number: LongInt;
+begin
+  if not Assigned(FOpenPerson) then Exit;
+  if (dbgPersonen.DataSource = nil) or (dbgPersonen.DataSource.DataSet = nil) then
+    Exit;
+  DataSet := dbgPersonen.DataSource.DataSet;
+  if not DataSet.Active or DataSet.IsEmpty then Exit;
+  Field := DataSet.FindField('Nummer');
+  if (Field = nil) or Field.IsNull then Exit;
+  Number := Field.AsLargeInt;
+  if Number > 0 then
+    FOpenPerson(Number);
 end;
 
 procedure TAuswahlFrame.GridDblClick(Sender: TObject);
 begin
+  OpenSelectedPerson;
 end;
 
 procedure TAuswahlFrame.GridKeyDown(Sender: TObject;
   var Key: Word; Shift: TShiftState);
 begin
+  if (Key = VK_RETURN) and (Shift = []) then
+  begin
+    Key := 0;
+    OpenSelectedPerson;
+  end;
+end;
+
+procedure TAuswahlFrame.GridTitleClick(Column: TColumn);
+var
+  FieldName: string;
+begin
+  if not FIndependentList then Exit;
+  if (Column = nil) or (Column.FieldName = '') then Exit;
+  if FNumberModule = nil then Exit;
+  FieldName := Column.FieldName;
+  if SameText(FieldName, FSortField) then
+    FSortDescending := not FSortDescending
+  else
+  begin
+    FSortField := FieldName;
+    FSortDescending := False;
+  end;
+  try
+    FNumberModule.SortConfiguredPersonList(dbgPersonen.DataSource,
+      FSortField, FSortDescending);
+  except
+    { Eine fehlgeschlagene Sortierung laesst die bisherige Reihenfolge stehen. }
+  end;
 end;
 
 procedure TAuswahlFrame.SelectionTabExit(Sender: TObject);
@@ -414,6 +497,9 @@ procedure TAuswahlFrame.SelectionTabMouseDown(Sender: TObject;
 begin
   if Button <> mbRight then
     Exit;
+  if Shift = [] then ;
+  if X = X then ;
+  if Y = Y then ;
   if PersonSearchDialog = nil then
     raise EInvalidOperation.Create(
       'The person-search dialog must be created before right-click selection.');
@@ -425,6 +511,13 @@ var
   I, MinYearWidth, MinNumberWidth: Integer;
 begin
   if FNumberEdit = nil then Exit;
+  if FIndependentList and (FNumberModule <> nil) and
+     (dbgPersonen.DataSource <> nil) then
+  try
+    FNumberModule.RefreshConfiguredPersonList(dbgPersonen.DataSource);
+  except
+    { Die Anzeige bleibt auch bei einem fehlgeschlagenen Abgleich nutzbar. }
+  end;
   dbgPersonen.Canvas.Font.Assign(dbgPersonen.Font);
   MinYearWidth := dbgPersonen.Canvas.TextWidth('0000') + 16;
   MinNumberWidth := dbgPersonen.Canvas.TextWidth('2147483647') + 16;

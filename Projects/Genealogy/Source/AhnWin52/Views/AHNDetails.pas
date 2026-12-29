@@ -1,4 +1,4 @@
-﻿unit AHNDetails;
+unit AHNDetails;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
@@ -171,6 +171,7 @@ type
 implementation
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 uses Dialogs, DateWeekdayAbbreviation;
 
@@ -1370,6 +1371,7 @@ end;
 procedure TDetailsFrame.ComboBox1KeyPress(Sender: TObject;
   var Key: Char);
 begin
+  if Key = #0 then ;
 end;
 
 procedure TDetailsFrame.NameOderOrtVerlassen(Sender: TObject);

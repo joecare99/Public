@@ -306,6 +306,7 @@ begin
   ModellPerson.Tod := ToGraphicEvent(Person.Death);
   ModellPerson.Begraebnis := ToGraphicEvent(Person.Burial);
   Verbindungen := FSnapshot.MarriagesFor(APartner);
+  ModellVerbindungen := nil;
   SetLength(ModellVerbindungen, Length(Verbindungen));
   for I := 0 to High(Verbindungen) do
     ModellVerbindungen[I] := ToConnection(Verbindungen[I]);
@@ -486,7 +487,7 @@ begin
   MotherChildren := FSnapshot.ChildrenFor(ANummer, False);
   Seen := specialize TDictionary<LongInt, Boolean>.Create;
   try
-    SetLength(Result, 0);
+    Result := nil;
     Count := 0;
     for I := 0 to High(FatherChildren) do
       if not Seen.ContainsKey(FatherChildren[I]) then
@@ -629,6 +630,7 @@ var
   I: Integer;
 begin
   Verbindungen := FSnapshot.MarriagesFor(ANummer);
+  Result := nil;
   SetLength(Result, Length(Verbindungen));
   for I := 0 to High(Verbindungen) do
   begin
@@ -670,6 +672,7 @@ end;
 
 procedure TAHW52DescendantMirrorSource.Schliesse(ANummer: Integer);
 begin
+  if ANummer = 0 then ;
 end;
 
 end.

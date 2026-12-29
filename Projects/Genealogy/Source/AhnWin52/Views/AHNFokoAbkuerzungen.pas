@@ -26,6 +26,7 @@ var
 implementation
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 procedure TForm38.FormShow(Sender : TObject);
 var

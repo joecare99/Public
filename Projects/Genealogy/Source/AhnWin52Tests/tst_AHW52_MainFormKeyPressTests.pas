@@ -5,7 +5,7 @@ unit tst_AHW52_MainFormKeyPressTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52MainFormKeyPress = class(TTestCase)

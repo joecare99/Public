@@ -23,6 +23,7 @@ procedure TTestAHW52GenealogyRomanNumber.TestDelphiReferenceValues;
 var
   value: string;
 begin
+  value := '';
   FormatGenealogyRomanNumber(0, value);
   AssertEquals(' ', value);
   FormatGenealogyRomanNumber(4, value);

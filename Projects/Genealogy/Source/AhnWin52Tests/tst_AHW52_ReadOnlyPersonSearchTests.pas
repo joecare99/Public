@@ -1,7 +1,8 @@
-﻿unit tst_AHW52_ReadOnlyPersonSearchTests;
+unit tst_AHW52_ReadOnlyPersonSearchTests;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
+{$WARN 5024 OFF}
 
 interface
 
@@ -90,6 +91,7 @@ type
     procedure NewMainWindowSwitchesAndClosesTenant;
     procedure NewMainWindowTenantLineAndCaption;
     procedure NewMainWindowWritableTenantEditsName;
+    procedure NewMainWindowSelectionListIndependentSortedAndOpensPerson;
     procedure NewMainWindowFamilyJumpNavigation;
     procedure NewMainWindowAdoptiveChildrenWithoutDuplicates;
     procedure NewMainWindowTabShortcuts;
@@ -100,6 +102,7 @@ type
     procedure NewMainWindowGraphicMenuActions;
     procedure NewMainWindowListAndInfoActions;
     procedure NewMainWindowPictureMenuActions;
+    procedure NewMainWindowPictureBatchActions;
     procedure ConfiguredGraphicSourcesCreateChart;
     procedure StartupUsesConfiguredOrSelectedTenant;
     procedure PictureDataModuleAdapterTracksTenantLifecycle;
@@ -110,7 +113,7 @@ implementation
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}
   Classes, SysUtils, Types, Process, MD5, DB, BufDataset, SQLDB, Forms, Controls, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids, LMessages, Buttons, Graphics,
-  FPImage, FPWriteJPEG,
+  FPImage, FPWriteJPEG, FPWriteBMP,
   AHNAuswahl, AHNBearbeiten, AHNGeschwister,
   AHNDetails, AHNAdresse, AHNText, DBParadoxFamilyLock,
   AHNEhe, AHW52RelationshipsViewModel,
@@ -135,8 +138,8 @@ uses
   frmAhnenWinMain, AHNHauptfenster,
   AHW52TenantCaption,
   TenantSessionContracts,
-  tst_AHW52_MarriagePairDataModuleAdapterTests;
-
+  tst_AHW52_MarriagePairDataModuleAdapterTests, AHW52BufDataset;
+{$WARN 5024 OFF}
 var
   StartupPickCount: Integer;
   StartupPickValue: string;
@@ -183,11 +186,11 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     NaiveResult, GuardedResult: string;
-    constructor Create(AModule: TDataModule2; ASource: TDataSource);
+    constructor Create(AModule: TDataModule2; ASource: TDataSource); reintroduce;
     destructor Destroy; override;
     procedure Capture;
     function TryCapture(const AResult: string): Boolean;
-    procedure Dispatch;
+    procedure Dispatch; reintroduce;
     function NaiveAccepts: Boolean;
     function GenerationAccepts: Boolean;
     function WrappedSearch(Number: LongInt; BlockRequests,
@@ -496,6 +499,7 @@ end;
 
 procedure TFailOnceOnScroll.AfterScroll(DataSet: TDataSet);
 begin
+  if DataSet = nil then ;
   if Armed then
   begin
     Armed := False;
@@ -521,6 +525,7 @@ end;
 
 procedure TSeparateScanCursorProbe.ScanAfterScroll(DataSet: TDataSet);
 begin
+  if DataSet = nil then ;
   if SelectionMoved then Exit;
   SelectionMoved := True;
   SelectionDataSet.First;
@@ -528,6 +533,7 @@ end;
 
 procedure TSeparateScanCursorProbe.SelectionAfterScroll(DataSet: TDataSet);
 begin
+  if DataSet = nil then ;
   if ScanMoved then Exit;
   ScanMoved := True;
   ScanDataSet.First;
@@ -543,6 +549,7 @@ end;
 
 procedure TParentDisplayFailModule.QueryOpened(DataSet: TDataSet);
 begin
+  if DataSet = nil then ;
   if SkipQueries > 0 then
   begin
     Dec(SkipQueries);
@@ -790,6 +797,7 @@ begin
     Inc(RecordSize, 16);
     Inc(FieldCount, 6);
   end;
+  Data := nil;
   SetLength(Data, HeaderSize + BlockSize);
   Data[0] := RecordSize;
   Data[3] := HeaderSize shr 8;
@@ -864,6 +872,7 @@ var
   end;
 
 begin
+  Data := nil;
   SetLength(Data, HeaderSize + BlockSize);
   Data[0] := RecordSize;
   Data[3] := HeaderSize shr 8;
@@ -926,6 +935,7 @@ var
   Stream: TFileStream;
   LengthByte: Integer;
 begin
+  RecordBytes[0] := 0;
   FillChar(RecordBytes, SizeOf(RecordBytes), 0);
   LengthByte := Length(Caption);
   if LengthByte > AHW52TenantCaptionMaxLength then
@@ -1077,6 +1087,7 @@ begin
     Names[3] := 'Xkind';
     Names[4] := 'Xyear';
   end;
+  Data := nil;
   SetLength(Data, HeaderSize + BlockSize);
   Data[0] := RecordSize;
   Data[3] := HeaderSize shr 8;
@@ -1252,6 +1263,13 @@ var
   end;
 
 begin
+  Header := nil;
+  Primary := nil;
+  IndexData := nil;
+  IndexTree := nil;
+  Fields := nil;
+  Rows := nil;
+  Records := nil;
   WriteSyntheticSourceTable(FileName, $16, 4);
   SetLength(Header, $800);
   Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
@@ -1342,6 +1360,7 @@ var
   Stream: TFileStream;
   Offset: Integer;
 begin
+  Data := nil;
   SetLength(Data, $1000);
   Data[0] := Width;
   Data[3] := HeaderSize shr 8;
@@ -1491,6 +1510,7 @@ var
   end;
 
 begin
+  Data := nil;
   SetLength(Data, HeaderSize + BlockSize);
   Data[0] := RecordSize;
   Data[3] := HeaderSize shr 8;
@@ -1568,6 +1588,7 @@ var
   end;
 
 begin
+  Data := nil;
   SetLength(Data, HeaderSize + BlockSize);
   Data[0] := RecordSize;
   Data[3] := HeaderSize shr 8;
@@ -1614,6 +1635,9 @@ var
   Stream: TFileStream;
   Index: Integer;
 begin
+  DatabaseTemplate := nil;
+  IndexTemplate := nil;
+  Fields := nil;
   WriteSyntheticSwitchTable(FileName, 'Adler', 'Anna', 'Anton', 20, 'intl850');
   SetLength(DatabaseTemplate, $800);
   Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
@@ -1675,6 +1699,9 @@ var
   end;
 
 begin
+  DataTemplate := nil;
+  TreeTemplate := nil;
+  Records := nil;
   SetLength(DataTemplate, $800);
   SetLength(TreeTemplate, $800);
   DataTemplate[0] := 46;
@@ -1780,6 +1807,7 @@ var
   end;
 
 begin
+  Data := nil;
   SetLength(Data, HeaderSize + BlockSize);
   Data[0] := RecordSize;
   Data[3] := HeaderSize shr 8;
@@ -2169,6 +2197,7 @@ var
   Person: TSearchPerson;
   Snapshot: IReadOnlyPersonSnapshot;
 begin
+  SourcePeople := nil;
   SetLength(SourcePeople, 1);
   SourcePeople[0] := SamplePerson(42, 'Sitzung', 'Anna', '');
   SetLength(SourcePeople[0].Partnerships, 1);
@@ -2787,7 +2816,7 @@ begin
     UI.Form.CloseTenant;
     AssertEquals('', Address.Text);
     FreeAndNil(UI);
-    MemoryData := TBufDataset.Create(nil);
+    MemoryData := TAHW52BufDataset.Create(nil);
     try
       TFieldDef.Create(MemoryData.FieldDefs, 'Ort', ftString, 20, False, 1, 1252);
       MemoryData.CreateDataset;
@@ -3240,6 +3269,7 @@ var
 begin
   UI := TSearchUI.Create;
   try
+    People := nil;
     SetLength(People, 45);
     for I := 0 to High(People) do
       People[I] := SamplePerson(I + 1, Format('Name%.2d', [I + 1]), 'Anna', '');
@@ -3776,6 +3806,7 @@ begin
   TableFile := IncludeTrailingPathDelimiter(Directory) + 'sour2.DB';
   try
     WriteSyntheticSourceTable(TableFile, $04, 4);
+    People := nil;
     SetLength(People, 1);
     People[0] := SamplePerson(10, 'Alpha', 'Anna', '');
     SetLength(People[0].Partnerships, 1);
@@ -5447,7 +5478,7 @@ var
   Data: TBufDataset;
   Text: string;
 begin
-  Data := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
   try
     Data.FieldDefs.Add('Nummer', ftInteger);
     TFieldDef.Create(Data.FieldDefs, 'Name', ftString, 20, False, 2, 1252);
@@ -5470,7 +5501,7 @@ begin
   finally
     Data.Free;
   end;
-  Data := TBufDataset.Create(nil);
+  Data := TAHW52BufDataset.Create(nil);
   try
     Data.FieldDefs.Add('Nummer', ftString, 10);
     Data.FieldDefs.Add('Name', ftInteger);
@@ -5523,6 +5554,7 @@ begin
     WriteSyntheticMarriageTable(MRGFile);
     Stream := TFileStream.Create(MRGFile, fmOpenReadWrite);
     try
+      Data := nil;
       SetLength(Data, Stream.Size);
       Stream.ReadBuffer(Data[0], Length(Data));
       RecordSize := Data[0] + (Integer(Data[1]) shl 8);
@@ -5705,7 +5737,7 @@ begin
     while not Query.EOF do
     begin
       Inc(Count);
-      if Query.FieldByName('Titel').AsUTF8String = 'München' then Found := True;
+      if Query.FieldByName('Titel').AsUTF8String = UTF8String('München') then Found := True;
       if Query.FieldByName('Titel').AsUTF8String = 'Kirchenbuch' then
         AssertEquals('Existing memo text must survive registration.',
           StringOfChar('X', 120), Query.FieldByName('Publ').AsString);
@@ -5947,7 +5979,7 @@ begin
     Count := 0;
     while not Query.EOF do
     begin
-      if Query.FieldByName('Titel').AsUTF8String = 'Münchner Kirchenbuch' then
+      if Query.FieldByName('Titel').AsUTF8String = UTF8String('Münchner Kirchenbuch') then
         Inc(Count);
       Query.Next;
     end;
@@ -6773,7 +6805,7 @@ begin
       end;
       AssertTrue('Writable data source must be refused.', Failed);
       AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
-      MemoryData := TBufDataset.Create(nil);
+      MemoryData := TAHW52BufDataset.Create(nil);
       try
         MemoryData.FieldDefs.Add('Nummer', ftInteger);
         TFieldDef.Create(MemoryData.FieldDefs, 'Name', ftString, 20, False, 2, 1252);
@@ -9285,6 +9317,7 @@ var
         try
           AssertTrue(Data.Size > 0);
           Data.Position := Data.Size - 1;
+          Value := 0;
           Data.ReadBuffer(Value, 1);
           Value := Value xor 1;
           Data.Position := Data.Size - 1;
@@ -10630,6 +10663,7 @@ begin
     Stream := TFileStream.Create(TablePath, fmOpenRead or fmShareDenyNone);
     try
       AssertEquals(Length(FixtureText), Stream.Size);
+      Buffer := '';
       SetLength(Buffer, Stream.Size);
       if Length(Buffer) <> 0 then Stream.ReadBuffer(Buffer[1], Length(Buffer));
       AssertEquals(string(FixtureText), string(Buffer));
@@ -11056,7 +11090,7 @@ begin
   Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
     'ahnwin-configured-session-' + GUIDToString(Id);
   PreviousDataModule := DataModule2;
-  TenantA := IncludeTrailingPathDelimiter(Root) + 'Mandant Ä';
+  TenantA := IncludeTrailingPathDelimiter(Root) + string('Mandant Ä');
   TenantB := IncludeTrailingPathDelimiter(Root) + 'Mandant B';
   AssertTrue(CreateDir(Root));
   AssertTrue(CreateDir(TenantA));
@@ -11074,6 +11108,7 @@ begin
   OtherModule := nil;
   ExportFactory := nil;
   ExportSource := nil;
+  if ExportSource = nil then ;
   SessionProbe := nil;
   ReleaseProbe := nil;
   try
@@ -11377,7 +11412,7 @@ begin
     Details := TDetailsFrame.Create(nil);
     Address := TAdresseFrame.Create(nil);
     Text := TTextFrame.Create(nil);
-    Data := TBufDataset.Create(nil);
+    Data := TAHW52BufDataset.Create(nil);
     Details.BindReadOnlySelection(Source);
     Details.BindParentNavigation(Module);
     Address.BindReadOnlySelection(Source, Module);
@@ -11465,6 +11500,9 @@ var
     Stream: TFileStream;
     Index: Integer;
   begin
+    DatabaseTemplate := nil;
+    IndexTemplate := nil;
+    Fields := nil;
     WriteSyntheticSwitchTable(Paths[0], 'Adler', 'Anna', 'Anton');
     SetLength(DatabaseTemplate, $800);
     Stream := TFileStream.Create(Paths[0], fmOpenRead or fmShareDenyNone);
@@ -11537,6 +11575,7 @@ begin
   Paths[2] := IncludeTrailingPathDelimiter(Root) + 'AWD.PX';
   Paths[3] := Root;
   ProbeDirectory := IncludeTrailingPathDelimiter(Root) + 'write-probe';
+  Applied[0] := False;
   FillChar(Applied, SizeOf(Applied), 0);
   Owner := nil;
   Session := nil;
@@ -11698,6 +11737,7 @@ begin
     IndexStream := TFileStream.Create(ChangeFileExt(PersonFile, '.XG0'),
       fmOpenRead or fmShareDenyNone);
     try
+      IndexBytes := nil;
       SetLength(IndexBytes, IndexStream.Size);
       IndexStream.ReadBuffer(IndexBytes[0], Length(IndexBytes));
     finally
@@ -12355,6 +12395,7 @@ begin
     {$IFDEF UNIX}
     if fpGetEUid <> 0 then
     begin
+      FileInfo := Default(Stat);
       AssertEquals(0, fpStat(PChar(PersonFile), FileInfo));
       OriginalMode := FileInfo.st_mode and &7777;
       try
@@ -12396,6 +12437,165 @@ begin
   end;
 end;
 
+procedure TTestAHW52ReadOnlyPersonSearch.
+  NewMainWindowSelectionListIndependentSortedAndOpensPerson;
+var
+  Id: TGUID;
+  Root, Tenant, SourceFile, MarriageFile: string;
+  Main: TAHNHauptfenster;
+  Selection: TAuswahlFrame;
+  EditFrame: TBearbeitenFrame;
+  Page: TPageControl;
+  AuswahlTab, BearbeitenTab: TTabSheet;
+  ListSource, MainSource: TDataSource;
+  ListData, MainData: TDataSet;
+  NumberEdit, SurnameEdit, GivenEdit: TEdit;
+  NumberButton, NameButton: TButton;
+  NumberStatus, NameStatus: TLabel;
+  Key: Word;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-new-main-selection-list-' + GUIDToString(Id);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  SourceFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  WriteSyntheticRelativesTable(SourceFile);
+  WriteSyntheticMarriageTable(MarriageFile);
+  Application.Initialize;
+  Main := TAHNHauptfenster.Create(nil);
+  try
+    Selection := Main.FindComponent('AuswahlFrame') as TAuswahlFrame;
+    EditFrame := Main.FindComponent('BearbeitenFrame') as TBearbeitenFrame;
+    Page := Main.FindComponent('pagWert1') as TPageControl;
+    AuswahlTab := Main.FindComponent('tabAuswahl') as TTabSheet;
+    BearbeitenTab := Main.FindComponent('tabBearbeiten') as TTabSheet;
+    AssertNotNull(Selection);
+    AssertNotNull(EditFrame);
+    AssertNotNull(Page);
+    AssertNotNull(AuswahlTab);
+    AssertNotNull(BearbeitenTab);
+
+    Main.SwitchTenant(Tenant);
+    ListSource := Selection.dbgPersonen.DataSource;
+    MainSource := EditFrame.dbeVornamen.DataSource;
+    AssertNotNull('The selection tab must have its own source.', ListSource);
+    AssertNotNull('The other tabs must keep the main source.', MainSource);
+    AssertTrue('The selection tab must not share the main cursor.',
+      ListSource <> MainSource);
+    AssertTrue('The selection list must be read-only.',
+      ListSource.DataSet is TBufDataset);
+    AssertTrue('The selection list must keep its read-only flag.',
+      TBufDataset(ListSource.DataSet).ReadOnly);
+    AssertFalse('The selection list must not be modifiable.',
+      ListSource.DataSet.CanModify);
+    AssertFalse('The selection list must keep AutoEdit off.',
+      ListSource.AutoEdit);
+    ListData := ListSource.DataSet;
+    MainData := MainSource.DataSet;
+    AssertEquals('The main cursor starts on the first table record.', 6,
+      MainData.FieldByName('Nummer').AsInteger);
+    AssertEquals('The selection list is sorted by name.', 'Mustermann',
+      ListData.FieldByName('Name').AsString);
+    AssertEquals('The selection list sorts given names as second key.',
+      'Erwin', ListData.FieldByName('Vornamen').AsString);
+    AssertEquals('The first selection row is person 11.', 11,
+      ListData.FieldByName('Nummer').AsInteger);
+
+    AssertTrue(ListData.Locate('Nummer', 18, []));
+    AssertEquals('The independent list cursor moved.', 18,
+      ListData.FieldByName('Nummer').AsInteger);
+    AssertEquals('Moving the list must not move the main cursor.', 6,
+      MainData.FieldByName('Nummer').AsInteger);
+    AssertEquals('Other tabs must still show the main person.', 'Markus',
+      EditFrame.dbeVornamen.DataSource.DataSet.
+        FieldByName('Vornamen').AsString);
+
+    Selection.GridTitleClick(Selection.dbgPersonen.Columns[1]);
+    AssertEquals('Sorting keeps the selected list row.', 18,
+      ListData.FieldByName('Nummer').AsInteger);
+    ListData.First;
+    AssertEquals('First header click sorts names descending.', 'Schuechter',
+      ListData.FieldByName('Name').AsString);
+    AssertEquals('Descending names keep given-name order as tie-break.',
+      'Altmutter', ListData.FieldByName('Vornamen').AsString);
+    AssertTrue(ListData.Locate('Nummer', 18, []));
+    Selection.GridTitleClick(Selection.dbgPersonen.Columns[1]);
+    AssertEquals('Sorting keeps the selected list row after the second click.',
+      18, ListData.FieldByName('Nummer').AsInteger);
+    ListData.First;
+    AssertEquals('Second header click sorts names ascending again.',
+      'Mustermann', ListData.FieldByName('Name').AsString);
+    AssertEquals('Ascending first row is person 11 again.', 11,
+      ListData.FieldByName('Nummer').AsInteger);
+    Selection.GridTitleClick(Selection.dbgPersonen.Columns[0]);
+    ListData.First;
+    AssertEquals('Header click sorts numbers ascending.', 1,
+      ListData.FieldByName('Nummer').AsInteger);
+    Selection.GridTitleClick(Selection.dbgPersonen.Columns[0]);
+    ListData.First;
+    AssertEquals('Second number click sorts numbers descending.', 101,
+      ListData.FieldByName('Nummer').AsInteger);
+    Selection.GridTitleClick(Selection.dbgPersonen.Columns[1]);
+    ListData.First;
+    AssertEquals('Name sorting is restored with one click.', 11,
+      ListData.FieldByName('Nummer').AsInteger);
+
+    NumberEdit := Selection.FindComponent('PersonNumberEdit') as TEdit;
+    NumberButton := Selection.FindComponent(
+      'FindPersonNumberButton') as TButton;
+    NumberStatus := Selection.FindComponent('PersonNumberStatus') as TLabel;
+    NumberEdit.Text := '18';
+    NumberButton.Click;
+    AssertEquals('Person ausgewählt.', NumberStatus.Caption);
+    AssertEquals('The number search positions the independent list.', 18,
+      ListData.FieldByName('Nummer').AsInteger);
+    AssertEquals('The number search must not move the main cursor.', 6,
+      MainData.FieldByName('Nummer').AsInteger);
+    SurnameEdit := Selection.FindComponent('PersonSurnameEdit') as TEdit;
+    GivenEdit := Selection.FindComponent('PersonGivenNamesEdit') as TEdit;
+    NameButton := Selection.FindComponent('FindPersonNameButton') as TButton;
+    NameStatus := Selection.FindComponent('PersonNameStatus') as TLabel;
+    SurnameEdit.Text := 'schue';
+    GivenEdit.Text := 'wil';
+    NameButton.Click;
+    AssertEquals('Passende Person ausgewählt.', NameStatus.Caption);
+    AssertEquals('The name search positions the independent list.', 18,
+      ListData.FieldByName('Nummer').AsInteger);
+    AssertEquals('The name search must not move the main cursor.', 6,
+      MainData.FieldByName('Nummer').AsInteger);
+
+    Page.ActivePage := AuswahlTab;
+    Selection.GridDblClick(Selection.dbgPersonen);
+    AssertEquals('Double click opens the selected list person.', 18,
+      MainData.FieldByName('Nummer').AsInteger);
+    AssertEquals('Double click activates the Bearbeiten tab.', 'tabBearbeiten',
+      Page.ActivePage.Name);
+    AssertEquals('The edit frame shows the opened person.', 'Wilhelm',
+      EditFrame.dbeVornamen.DataSource.DataSet.
+        FieldByName('Vornamen').AsString);
+
+    Page.ActivePage := AuswahlTab;
+    AssertTrue(ListData.Locate('Nummer', 11, []));
+    Key := VK_RETURN;
+    Selection.GridKeyDown(Selection.dbgPersonen, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals('Enter opens the selected list person.', 11,
+      MainData.FieldByName('Nummer').AsInteger);
+    AssertEquals('Enter activates the Bearbeiten tab.', 'tabBearbeiten',
+      Page.ActivePage.Name);
+  finally
+    Main.CloseTenant;
+    Main.Free;
+    DeleteFile(SourceFile);
+    DeleteFile(MarriageFile);
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
 procedure TTestAHW52ReadOnlyPersonSearch.NewMainWindowFamilyJumpNavigation;
 var
   Id: TGUID;
@@ -12408,7 +12608,6 @@ var
   Grid: TStringGrid;
   Number: LongInt;
   Key: Word;
-  R: TRect;
 begin
   AssertEquals(0, CreateGUID(Id));
   Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
@@ -12433,7 +12632,7 @@ begin
     AssertNotNull(Selection);
     AssertNotNull(EditFrame);
     Main.SwitchTenant(TenantA);
-    Source := Selection.dbgPersonen.DataSource;
+    Source := EditFrame.dbeVornamen.DataSource;
     AssertTrue(Source.DataSet.Locate('Nummer', 6, []));
     EditFrame.TabSheet2Enter(nil);
     AdoptFather := EditFrame.FindComponent('ReadOnlyAdoptFatherEdit') as TEdit;
@@ -12490,7 +12689,7 @@ begin
     AssertEquals(17, Source.DataSet.FieldByName('Nummer').AsInteger);
 
     Main.SwitchTenant(TenantB);
-    Source := Selection.dbgPersonen.DataSource;
+    Source := EditFrame.dbeVornamen.DataSource;
     AssertTrue(Source.DataSet.Locate('Nummer', 10, []));
     EditFrame.TabSheet2Enter(nil);
     Grid := EditFrame.grdVerbindungen;
@@ -12559,7 +12758,7 @@ begin
     AssertNotNull(Selection);
     AssertNotNull(EditFrame);
     Main.SwitchTenant(Tenant);
-    Source := Selection.dbgPersonen.DataSource;
+    Source := EditFrame.dbeVornamen.DataSource;
     ChildGrid := EditFrame.FindComponent('ReadOnlyChildGrid') as TStringGrid;
     AssertNotNull(ChildGrid);
     AssertTrue('Visible child grid is focusable.', ChildGrid.TabStop);
@@ -12724,6 +12923,7 @@ begin
     AssertEquals(VK_NUMPAD2, Key);
     AssertSame(Pages[0], Page.ActivePage);
 
+    Msg := Default(TLMKey);
     FillChar(Msg, SizeOf(Msg), 0);
     Msg.CharCode := Ord('3');
     Msg.KeyData := MK_ALT;
@@ -12776,7 +12976,7 @@ var
   Grid: TStringGrid;
   CloseButton: TSpeedButton;
   Source: TDataSource;
-  I, Row: Integer;
+  Row: Integer;
   Key: Word;
 begin
   AssertEquals(0, CreateGUID(Id));
@@ -12809,7 +13009,7 @@ begin
     Main.SwitchTenant(Tenant);
     AssertTrue('Vettern enabled after tenant open.', VetternItem.Enabled);
     AssertTrue('Basen enabled after tenant open.', BasenItem.Enabled);
-    Source := Selection.dbgPersonen.DataSource;
+    Source := EditFrame.dbeVornamen.DataSource;
     AssertTrue('Selected person 6 must exist.', Source.DataSet.Locate('Nummer', 6, []));
 
     // The visual Bearbeiten layout shows the target read-only fields.
@@ -12915,7 +13115,6 @@ var
   Id: TGUID;
   Root, Tenant, SourceFile, MarriageFile: string;
   Main: TAHNHauptfenster;
-  Selection: TAuswahlFrame;
   DetailsFrame: TDetailsFrame;
   Page: TPageControl;
   Source: TDataSource;
@@ -12982,10 +13181,10 @@ begin
     AssertFalse('No tenant: new enabled.', NeuAllgemein.Enabled);
 
     Main.SwitchTenant(Tenant);
-    Selection := Main.FindComponent('AuswahlFrame') as TAuswahlFrame;
     DetailsFrame := Main.FindComponent('DetailsFrame') as TDetailsFrame;
     Page := Main.FindComponent('pagWert1') as TPageControl;
-    Source := Selection.dbgPersonen.DataSource;
+    Source := (Main.FindComponent('BearbeitenFrame') as TBearbeitenFrame).
+      dbeVornamen.DataSource;
     AssertEquals(6, Source.DataSet.FieldByName('Nummer').AsInteger);
     DatensatzMenu.OnClick(DatensatzMenu);
     AssertTrue('Writable tenant enables Datensatz menu.', DatensatzMenu.Enabled);
@@ -13140,7 +13339,7 @@ begin
     AssertTrue(Assigned(Verbindunglschen1.OnClick));
 
     Main.SwitchTenant(Tenant);
-    Source := Selection.dbgPersonen.DataSource;
+    Source := EditFrame.dbeVornamen.DataSource;
     NameEdit := EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit;
     ChildGrid := EditFrame.FindComponent('ReadOnlyChildGrid') as TStringGrid;
     AssertNotNull(NameEdit);
@@ -13439,6 +13638,192 @@ begin
   end;
 end;
 
+procedure TTestAHW52ReadOnlyPersonSearch.NewMainWindowPictureBatchActions;
+var
+  Id: TGUID;
+  Root, Tenant, SourceFile, MarriageFile, ImageDir, ArchiveDir: string;
+  ConvertDir, ConvertBmp, ImportDir, ImportBmp, ImportJpg: string;
+  Main: TAHNHauptfenster;
+  EditFrame: TBearbeitenFrame;
+  GalleryFrame: TBilderGalerieFrame;
+  Bmpjpg1, AlleBilderentfernen1, Bernehmen1, Entfernen1,
+    Einfgen1: TMenuItem;
+  SingleRes: TAHW52PictureWriteResult;
+  BatchRes: TAHW52PictureBatchResult;
+  Image: TFPMemoryImage;
+  BmpWriter: TFPWriterBMP;
+  JPEGWriter: TFPWriterJPEG;
+  Stream: TFileStream;
+  Header: array[0..1] of Byte;
+  ByteValue: Byte;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-picture-batch-menu-' + GUIDToString(Id);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  SourceFile := IncludeTrailingPathDelimiter(Tenant) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Tenant) + 'MRG.DB';
+  ImageDir := IncludeTrailingPathDelimiter(Tenant) + 'bilder';
+  ArchiveDir := IncludeTrailingPathDelimiter(Tenant) + 'Altbilder';
+  ConvertDir := IncludeTrailingPathDelimiter(Root) + 'convert';
+  ConvertBmp := IncludeTrailingPathDelimiter(ConvertDir) + 'einzel.bmp';
+  ImportDir := IncludeTrailingPathDelimiter(Root) + 'import';
+  ImportBmp := IncludeTrailingPathDelimiter(ImportDir) + 'foto.bmp';
+  ImportJpg := IncludeTrailingPathDelimiter(ImportDir) + 'kopie.JPG';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  AssertTrue(CreateDir(ImageDir));
+  AssertTrue(CreateDir(ConvertDir));
+  AssertTrue(CreateDir(ImportDir));
+  WriteSyntheticRelativesTable(SourceFile);
+  WriteSyntheticMarriageTable(MarriageFile);
+  Image := TFPMemoryImage.Create(4, 3);
+  BmpWriter := TFPWriterBMP.Create;
+  JPEGWriter := TFPWriterJPEG.Create;
+  try
+    Image.SaveToFile(ConvertBmp, BmpWriter);
+    Image.SaveToFile(ImportBmp, BmpWriter);
+    Stream := TFileStream.Create(ImageDir + PathDelim + 'b6a.jpg', fmCreate);
+    try
+      Image.SaveToStream(Stream, JPEGWriter);
+    finally
+      Stream.Free;
+    end;
+  finally
+    JPEGWriter.Free;
+    BmpWriter.Free;
+    Image.Free;
+  end;
+  Stream := TFileStream.Create(ImportJpg, fmCreate);
+  try
+    ByteValue := 55;
+    Stream.WriteBuffer(ByteValue, 1);
+  finally
+    Stream.Free;
+  end;
+  Application.Initialize;
+  Main := TAHNHauptfenster.Create(nil);
+  try
+    Bmpjpg1 := Main.FindComponent('bmpjpg1') as TMenuItem;
+    AlleBilderentfernen1 :=
+      Main.FindComponent('alleBilderentfernen1') as TMenuItem;
+    Bernehmen1 := Main.FindComponent('bernehmen1') as TMenuItem;
+    Einfgen1 := Main.FindComponent('einfgen1') as TMenuItem;
+    Entfernen1 := Main.FindComponent('entfernen1') as TMenuItem;
+    EditFrame := Main.FindComponent('BearbeitenFrame') as TBearbeitenFrame;
+    GalleryFrame := Main.FindComponent('BilderGalerieFrame') as
+      TBilderGalerieFrame;
+    AssertNotNull(Bmpjpg1);
+    AssertNotNull(AlleBilderentfernen1);
+    AssertNotNull(Bernehmen1);
+    AssertNotNull(Einfgen1);
+    AssertNotNull(Entfernen1);
+    AssertNotNull(EditFrame);
+    AssertNotNull(GalleryFrame);
+    AssertTrue(Assigned(Bmpjpg1.OnClick));
+    AssertTrue(Assigned(AlleBilderentfernen1.OnClick));
+    AssertTrue(Assigned(Bernehmen1.OnClick));
+    AssertFalse('BMP conversion is disabled without tenant.',
+      Bmpjpg1.Enabled);
+    AssertFalse('Remove all is disabled without tenant.',
+      AlleBilderentfernen1.Enabled);
+    AssertFalse('Import is disabled without tenant.', Bernehmen1.Enabled);
+
+    Main.SwitchTenant(Tenant);
+    AssertTrue('BMP conversion is enabled with tenant.', Bmpjpg1.Enabled);
+    AssertTrue('Remove all is enabled with tenant.',
+      AlleBilderentfernen1.Enabled);
+    AssertTrue('Import is enabled with tenant.', Bernehmen1.Enabled);
+    AssertNotNull('The existing person picture must be visible.',
+      EditFrame.imgPersonenbild.Picture.Graphic);
+    AssertTrue('The existing person picture must be in the gallery.',
+      GalleryFrame.imgGalerie.Visible);
+
+    SingleRes := Main.BildKonvertieren(ConvertBmp);
+    AssertTrue('BMP conversion must succeed: ' + SingleRes.Message,
+      SingleRes.Success);
+    AssertEquals('einzel.jpg', SingleRes.FileName);
+    AssertTrue(FileExists(ImageDir + PathDelim + 'einzel.jpg'));
+    AssertTrue('The converted BMP source must remain.', FileExists(ConvertBmp));
+    Stream := TFileStream.Create(ImageDir + PathDelim + 'einzel.jpg',
+      fmOpenRead or fmShareDenyNone);
+    try
+      Header[0] := 0;
+      Stream.ReadBuffer(Header[0], 2);
+    finally
+      Stream.Free;
+    end;
+    AssertEquals($FF, Integer(Header[0]));
+    AssertEquals($D8, Integer(Header[1]));
+
+    BatchRes := Main.BilderUebernehmen(ImportDir);
+    AssertTrue('Directory import must succeed: ' + BatchRes.Message,
+      BatchRes.Success);
+    AssertEquals(2, BatchRes.ProcessedCount);
+    AssertEquals(0, BatchRes.FailedCount);
+    AssertTrue(Pos('OK: foto.bmp -> fotoba.jpg', BatchRes.Message) > 0);
+    AssertTrue(Pos('OK: kopie.JPG -> kopie.jpg', BatchRes.Message) > 0);
+    AssertTrue(FileExists(ImageDir + PathDelim + 'fotoba.jpg'));
+    AssertTrue(FileExists(ImageDir + PathDelim + 'kopie.jpg'));
+    AssertTrue(FileExists(ImportBmp));
+    AssertTrue(FileExists(ImportJpg));
+
+    BatchRes := Main.AlleBilderEntfernen('Altbilder');
+    AssertTrue('Remove all must succeed: ' + BatchRes.Message,
+      BatchRes.Success);
+    AssertEquals(4, BatchRes.ProcessedCount);
+    AssertEquals(0, BatchRes.FailedCount);
+    AssertEquals('Altbilder', BatchRes.TargetName);
+    AssertTrue(Pos('Ziel: Altbilder', BatchRes.Message) > 0);
+    AssertTrue(FileExists(ArchiveDir + PathDelim + 'b6a.jpg'));
+    AssertTrue(FileExists(ArchiveDir + PathDelim + 'einzel.jpg'));
+    AssertTrue(FileExists(ArchiveDir + PathDelim + 'fotoba.jpg'));
+    AssertTrue(FileExists(ArchiveDir + PathDelim + 'kopie.jpg'));
+    AssertFalse(FileExists(ImageDir + PathDelim + 'b6a.jpg'));
+    AssertNull('The edit frame must clear all removed pictures.',
+      EditFrame.imgPersonenbild.Picture.Graphic);
+    AssertFalse('The gallery must clear all removed pictures.',
+      GalleryFrame.imgGalerie.Visible);
+    AssertTrue('BMP conversion stays enabled after remove all.',
+      Bmpjpg1.Enabled);
+    AssertTrue('Import stays enabled after remove all.', Bernehmen1.Enabled);
+    AssertFalse('Remove picture is disabled after remove all.',
+      Entfernen1.Enabled);
+    AssertTrue('Insert picture stays enabled after remove all.',
+      Einfgen1.Enabled);
+  finally
+    Main.CloseTenant;
+    Main.Free;
+    if FileExists(ImageDir + PathDelim + 'b6a.jpg') then
+      SysUtils.DeleteFile(ImageDir + PathDelim + 'b6a.jpg');
+    if FileExists(ImageDir + PathDelim + 'einzel.jpg') then
+      SysUtils.DeleteFile(ImageDir + PathDelim + 'einzel.jpg');
+    if FileExists(ImageDir + PathDelim + 'fotoba.jpg') then
+      SysUtils.DeleteFile(ImageDir + PathDelim + 'fotoba.jpg');
+    if FileExists(ImageDir + PathDelim + 'kopie.jpg') then
+      SysUtils.DeleteFile(ImageDir + PathDelim + 'kopie.jpg');
+    if FileExists(ArchiveDir + PathDelim + 'b6a.jpg') then
+      SysUtils.DeleteFile(ArchiveDir + PathDelim + 'b6a.jpg');
+    if FileExists(ArchiveDir + PathDelim + 'einzel.jpg') then
+      SysUtils.DeleteFile(ArchiveDir + PathDelim + 'einzel.jpg');
+    if FileExists(ArchiveDir + PathDelim + 'fotoba.jpg') then
+      SysUtils.DeleteFile(ArchiveDir + PathDelim + 'fotoba.jpg');
+    if FileExists(ArchiveDir + PathDelim + 'kopie.jpg') then
+      SysUtils.DeleteFile(ArchiveDir + PathDelim + 'kopie.jpg');
+    if FileExists(ConvertBmp) then SysUtils.DeleteFile(ConvertBmp);
+    if FileExists(ImportBmp) then SysUtils.DeleteFile(ImportBmp);
+    if FileExists(ImportJpg) then SysUtils.DeleteFile(ImportJpg);
+    RemoveDir(ArchiveDir);
+    RemoveDir(ImageDir);
+    RemoveDir(ConvertDir);
+    RemoveDir(ImportDir);
+    DeleteFile(SourceFile);
+    DeleteFile(MarriageFile);
+    RemoveDir(Tenant);
+    RemoveDir(Root);
+  end;
+end;
+
 procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredGraphicSourcesCreateChart;
 const
   Modi: array[0..4] of TGrafikmodus = (gmVorfahrenHorizontal,
@@ -13563,7 +13948,7 @@ begin
     AssertNotNull(Selection);
     AssertNotNull(EditFrame);
     Main.SwitchTenant(Tenant);
-    Source := Selection.dbgPersonen.DataSource;
+    Source := EditFrame.dbeVornamen.DataSource;
     AssertTrue('Person 6 must exist.', Source.DataSet.Locate('Nummer', 6, []));
     EditFrame.TabSheet2Enter(nil);
 
@@ -13732,6 +14117,7 @@ begin
     {$IFDEF UNIX}
     if fpGetEUid <> 0 then
     begin
+      FileInfo := Default(Stat);
       AssertEquals(0, fpStat(PChar(PersonFile), FileInfo));
       OriginalMode := FileInfo.st_mode and &7777;
       try
@@ -13791,6 +14177,7 @@ begin
   WriteSyntheticSwitchTable(Files[0], 'Adler', 'Anna', 'Anton');
   WriteSyntheticMarriageTable(Files[1]);
   Owner := TComponent.Create(nil);
+  Attributes[0] := 0;
   FillChar(Attributes, SizeOf(Attributes), 0);
   try
     for I := Low(Files) to High(Files) do

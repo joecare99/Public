@@ -30,6 +30,7 @@ var
   Name, Titel, Kennung: AnsiString;
   Masse: TGrafikPersonMasse;
 begin
+  Name := '';
   Zeile := 1;
   while AOriginal[Zeile][2] > 0 do
   begin

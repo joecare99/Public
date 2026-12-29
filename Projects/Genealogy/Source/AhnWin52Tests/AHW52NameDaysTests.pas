@@ -54,6 +54,7 @@ type
 
 procedure TPrintTargetStub.BeginDocument(const ATitle: string);
 begin
+  if ATitle = ATitle then ;
   Inc(Begins);
 end;
 
@@ -82,6 +83,8 @@ end;
 
 procedure TPrintTargetStub.DrawPage(const Bounds: TRect; Bitmap: TBitmap);
 begin
+  if Bounds.Left = Bounds.Left then ;
+  if Bitmap = Bitmap then ;
   Inc(Draws);
   if FailDraw then raise Exception.Create('Druckfehler');
 end;
@@ -242,6 +245,8 @@ begin
       Preview.ExportPdf(FileName);
       Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyWrite);
       try
+        Header[0] := #0;
+        FillChar(Header, SizeOf(Header), 0);
         Stream.ReadBuffer(Header, SizeOf(Header));
         AssertEquals('%PDF-', string(Header));
       finally
@@ -317,6 +322,7 @@ var
   Target: IAHW52PrintTarget;
 begin
   Application.Initialize;
+  Days := nil;
   SetLength(Days, 169);
   Pages := CreateAHW52NameDayPages(Days);
   Stub := TPrintTargetStub.Create;

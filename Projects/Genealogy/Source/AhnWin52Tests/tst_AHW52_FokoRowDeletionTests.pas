@@ -5,7 +5,7 @@ unit tst_AHW52_FokoRowDeletionTests;
 interface
 
 uses
-  fpcunit, testutils, testregistry;
+  fpcunit, testregistry;
 
 type
   TTestAHW52FokoRowDeletion = class(TTestCase)
@@ -16,8 +16,7 @@ type
 implementation
 
 uses
-  SysUtils, DB, BufDataset, FokoRowDeletionService;
-
+  SysUtils, DB, BufDataset, FokoRowDeletionService, AHW52BufDataset;
 procedure AssertEqual(const Description: string; Expected, Actual: Longint);
 begin
   if Expected <> Actual then
@@ -52,7 +51,7 @@ var
 
 procedure TTestAHW52FokoRowDeletion.TestConfirmedAndCancelledDeletion;
 begin
-  dataSet := TBufDataset.Create(nil);
+  dataSet := TAHW52BufDataset.Create(nil);
     try
       dataSet.FieldDefs.Add('NAME', ftString, 32);
       dataSet.CreateDataset;

@@ -23,12 +23,16 @@ type
     procedure TestSyntheticImageDirectoryPermissionDenied;
     procedure TestSyntheticJPEGIsolatedProcess;
     procedure TestPictureWriteRepositoryAddsAndArchives;
+    procedure TestPictureWriteRepositoryConvertsBmpAndProtectsOriginals;
+    procedure TestPictureWriteRepositoryImportsDirectorySafely;
+    procedure TestPictureWriteRepositoryArchivesAllPictures;
   end;
 
 implementation
 
 uses
-  Classes, SysUtils, Types, Process, FPImage, FPReadJPEG, FPWriteJPEG,
+  Classes, SysUtils, Process, FPImage, FPReadJPEG, FPWriteJPEG,
+  FPWriteBMP,
   {$ifdef windows}Windows,{$endif}
   {$ifdef linux}BaseUnix,{$endif}
   Forms, frmAhnenWinMain, AHW52PictureGalleryContracts,
@@ -89,6 +93,7 @@ function TestCheckHandle(Handle: THandle; Directory: Boolean): Boolean;
 var
   Info: TByHandleFileInformation;
 begin
+  Info := Default(TByHandleFileInformation);
   Result := GetFileInformationByHandle(Handle, Info) and
     ((Info.dwFileAttributes and $400) = 0) and
     (((Info.dwFileAttributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) = Directory);
@@ -104,6 +109,7 @@ function TestCheckHandle(Handle: PtrInt; Directory: Boolean): Boolean;
 var
   Info: Stat;
 begin
+  Info := Default(Stat);
   Result := (fpFStat(Handle, Info) = 0) and
     ((Directory and fpS_ISDIR(Info.st_mode)) or
      ((not Directory) and fpS_ISREG(Info.st_mode)));
@@ -159,15 +165,18 @@ begin
      (Pos(':', Name) <> 0) then Exit;
   {$ifdef windows}
   WideName := UTF8Decode(Name);
+  NameRecord := Default(TTestUnicodeString);
   FillChar(NameRecord, SizeOf(NameRecord), 0);
   NameRecord.Len := Length(WideName) * SizeOf(WideChar);
   NameRecord.MaxLen := NameRecord.Len;
   NameRecord.Buffer := PWideChar(WideName);
+  Attributes := Default(TTestObjectAttributes);
   FillChar(Attributes, SizeOf(Attributes), 0);
   Attributes.Len := SizeOf(Attributes);
   Attributes.Root := THandle(Parent);
   Attributes.Name := @NameRecord;
   Attributes.Attributes := $40;
+  IoStatus := Default(TTestIoStatus);
   FillChar(IoStatus, SizeOf(IoStatus), 0);
   Options := $200000 or $20;
   if Directory then Options := Options or $1 else Options := Options or $40;
@@ -208,6 +217,21 @@ begin
   end;
 end;
 
+function TestReadFileByte(const Path: string): Byte;
+var
+  Stream: TFileStream;
+begin
+  Stream := TFileStream.Create(Path, fmOpenRead or fmShareDenyNone);
+  try
+    if Stream.Size < 1 then
+      raise Exception.Create('Synthetic file is empty.');
+    Result := 0;
+    Stream.ReadBuffer(Result, 1);
+  finally
+    Stream.Free;
+  end;
+end;
+
 function TestCreateLink(const LinkPath, TargetPath: string;
   Directory: Boolean): Boolean;
 {$ifdef windows}
@@ -216,6 +240,7 @@ var
   Flags: LongWord;
 {$endif}
 begin
+  if Directory then ;
   Result := False;
   {$ifdef windows}
   LinkWide := UTF8Decode(LinkPath);
@@ -246,6 +271,8 @@ var
 begin
   Result := False;
   {$ifdef windows}
+  A := Default(TByHandleFileInformation);
+  B := Default(TByHandleFileInformation);
   Result := GetFileInformationByHandle(THandle(First), A) and
     GetFileInformationByHandle(THandle(Second), B) and
     (A.dwVolumeSerialNumber = B.dwVolumeSerialNumber) and
@@ -253,6 +280,8 @@ begin
     (A.nFileIndexLow = B.nFileIndexLow);
   {$endif}
   {$ifdef linux}
+  A := Default(Stat);
+  B := Default(Stat);
   Result := (fpFStat(First, A) = 0) and (fpFStat(Second, B) = 0) and
     (A.st_dev = B.st_dev) and (A.st_ino = B.st_ino);
   {$endif}
@@ -816,6 +845,7 @@ begin
   {$ifdef windows}
   Handle := TestCreateJob(nil, nil);
   if Handle = 0 then Exit('create-error-' + IntToStr(GetLastOSError));
+  Info := Default(TTestJobExtendedLimit);
   FillChar(Info, SizeOf(Info), 0);
   Info.Basic.Flags := $100;
   Info.ProcessMemory := LimitBytes;
@@ -864,10 +894,12 @@ var
   Value: string;
 {$endif}
 begin
+  if Job < 0 then ;
   Result := 'unavailable';
   {$ifdef windows}
   if Job >= 0 then
   begin
+    Info := Default(TTestJobExtendedLimit);
     FillChar(Info, SizeOf(Info), 0);
     if TestQueryJob(THandle(Job), 9, @Info, SizeOf(Info), nil) then
       Result := 'job-commit-bytes-' + IntToStr(Info.PeakProcessMemory);
@@ -973,6 +1005,8 @@ var
       AssertTrue('The synthetic JPEG must fit the test byte limit.',
         (Original.Size > 4) and (Original.Size <= 4096));
       Original.Position := Original.Size - 2;
+      B[0] := 0;
+      FillChar(B, SizeOf(B), 0);
       Original.ReadBuffer(B, 2);
       AssertTrue('The intact synthetic JPEG must end in EOI.',
         (B[0] = $FF) and (B[1] = $D9));
@@ -1150,6 +1184,8 @@ begin
         if Mode = 'damaged' then
         begin
           Found := False;
+          Marker[0] := 0;
+          FillChar(Marker, SizeOf(Marker), 0);
           for I := 0 to Stream.Size - 4 do
           begin
             Stream.Position := I;
@@ -1330,6 +1366,8 @@ begin
 
     Damaged.CopyFrom(Stream, 0);
     Found := False;
+    Marker[0] := 0;
+    FillChar(Marker, SizeOf(Marker), 0);
     for I := 0 to Damaged.Size - 10 do
     begin
       Damaged.Position := I;
@@ -1531,6 +1569,7 @@ var
   begin
     FileStream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
     try
+      Result := nil;
       SetLength(Result, FileStream.Size);
       if FileStream.Size > 0 then
         FileStream.ReadBuffer(Result[0], FileStream.Size);
@@ -1703,6 +1742,7 @@ var
     try
       if Stream.Size <> 1 then
         raise Exception.Create('Synthetic picture must have one byte.');
+      Result := 0;
       Stream.ReadBuffer(Result, 1);
     finally
       Stream.Free;
@@ -1786,6 +1826,259 @@ begin
     if FileExists(SourceTxt) then SysUtils.DeleteFile(SourceTxt);
     RemoveDir(Pictures);
     RemoveDir(SourceDir);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestPictureWriteRepositoryConvertsBmpAndProtectsOriginals;
+var
+  Id: TGUID;
+  Root, SourceDir, Pictures, SourceBmp, BrokenBmp, ExistingJpg,
+    ConvertedPath: string;
+  Writer: IAHW52PictureWriteRepository;
+  Res: TAHW52PictureWriteResult;
+  Image: TFPMemoryImage;
+  BmpWriter: TFPWriterBMP;
+  Stream: TFileStream;
+  Header: array[0..1] of Byte;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-picture-convert-' + GUIDToString(Id);
+  SourceDir := Root + PathDelim + 'source';
+  Pictures := Root + PathDelim + 'bilder';
+  SourceBmp := SourceDir + PathDelim + 'photo.bmp';
+  BrokenBmp := SourceDir + PathDelim + 'kaputt.bmp';
+  ExistingJpg := Pictures + PathDelim + 'photo.jpg';
+  ConvertedPath := Pictures + PathDelim + 'photo_1.jpg';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(SourceDir));
+  AssertTrue(CreateDir(Pictures));
+  Writer := nil;
+  try
+    Image := TFPMemoryImage.Create(4, 3);
+    BmpWriter := TFPWriterBMP.Create;
+    try
+      Image.SaveToFile(SourceBmp, BmpWriter);
+    finally
+      BmpWriter.Free;
+      Image.Free;
+    end;
+    TestWriteByteFile(ExistingJpg, 77);
+    TestWriteByteFile(BrokenBmp, 1);
+
+    Writer := CreateAHW52PictureWriteRepository(Root);
+    AssertTrue('A picture in the tenant folder must be detected.',
+      Writer.HasAnyPictures);
+
+    Res := Writer.ConvertBmpToJpeg(SourceBmp);
+    AssertTrue(Res.Success);
+    AssertEquals('photo_1.jpg', Res.FileName);
+    AssertTrue(FileExists(ConvertedPath));
+    AssertTrue('The source BMP must be preserved.', FileExists(SourceBmp));
+    AssertEquals('The existing JPEG must not be overwritten.',
+      77, Integer(TestReadFileByte(ExistingJpg)));
+    Stream := TFileStream.Create(ConvertedPath, fmOpenRead or fmShareDenyNone);
+    try
+      Header[0] := 0;
+      FillChar(Header, SizeOf(Header), 0);
+      Stream.ReadBuffer(Header[0], 2);
+    finally
+      Stream.Free;
+    end;
+    AssertEquals($FF, Integer(Header[0]));
+    AssertEquals($D8, Integer(Header[1]));
+
+    Res := Writer.ConvertBmpToJpeg(BrokenBmp);
+    AssertFalse('A broken BMP must not convert successfully.', Res.Success);
+    AssertTrue('A failed conversion must preserve the source.',
+      FileExists(BrokenBmp));
+    AssertFalse('A failed conversion must not create a target.',
+      FileExists(Pictures + PathDelim + 'kaputt.jpg'));
+  finally
+    Writer := nil;
+    if FileExists(ConvertedPath) then SysUtils.DeleteFile(ConvertedPath);
+    if FileExists(ExistingJpg) then SysUtils.DeleteFile(ExistingJpg);
+    if FileExists(SourceBmp) then SysUtils.DeleteFile(SourceBmp);
+    if FileExists(BrokenBmp) then SysUtils.DeleteFile(BrokenBmp);
+    RemoveDir(Pictures);
+    RemoveDir(SourceDir);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestPictureWriteRepositoryImportsDirectorySafely;
+var
+  Id: TGUID;
+  Root, SourceDir, Pictures, SourceBmp, SourceJpg, SourceTxt, BrokenBmp,
+    ExistingConverted, ConvertedPath, CopiedPath: string;
+  Writer: IAHW52PictureWriteRepository;
+  Res: TAHW52PictureBatchResult;
+  Image: TFPMemoryImage;
+  BmpWriter: TFPWriterBMP;
+  Stream: TFileStream;
+  Header: array[0..1] of Byte;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-picture-import-' + GUIDToString(Id);
+  SourceDir := Root + PathDelim + 'source';
+  Pictures := Root + PathDelim + 'bilder';
+  SourceBmp := SourceDir + PathDelim + 'foto.bmp';
+  SourceJpg := SourceDir + PathDelim + 'original.JPG';
+  SourceTxt := SourceDir + PathDelim + 'ignoriert.txt';
+  BrokenBmp := SourceDir + PathDelim + 'kaputt.bmp';
+  ExistingConverted := Pictures + PathDelim + 'fotoba.jpg';
+  ConvertedPath := Pictures + PathDelim + 'fotoba_1.jpg';
+  CopiedPath := Pictures + PathDelim + 'original.jpg';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(SourceDir));
+  AssertTrue(CreateDir(Pictures));
+  Writer := nil;
+  try
+    Image := TFPMemoryImage.Create(4, 3);
+    BmpWriter := TFPWriterBMP.Create;
+    try
+      Image.SaveToFile(SourceBmp, BmpWriter);
+    finally
+      BmpWriter.Free;
+      Image.Free;
+    end;
+    TestWriteByteFile(SourceJpg, 55);
+    TestWriteByteFile(SourceTxt, 66);
+    TestWriteByteFile(BrokenBmp, 1);
+    TestWriteByteFile(ExistingConverted, 99);
+
+    Writer := CreateAHW52PictureWriteRepository(Root);
+    Res := Writer.ImportPictures(SourceDir);
+    AssertFalse('One failed conversion must be reported.', Res.Success);
+    AssertEquals(2, Res.ProcessedCount);
+    AssertEquals(1, Res.FailedCount);
+    AssertEquals(1, Res.SkippedCount);
+    AssertEquals('bilder', Res.TargetName);
+    AssertTrue(Pos('Ziel: bilder', Res.Message) > 0);
+    AssertTrue(Pos('Fehler: kaputt.bmp', Res.Message) > 0);
+    AssertTrue(Pos('OK: foto.bmp -> fotoba_1.jpg', Res.Message) > 0);
+    AssertTrue(Pos('OK: original.JPG -> original.jpg', Res.Message) > 0);
+    AssertTrue('The imported BMP conversion must exist.',
+      FileExists(ConvertedPath));
+    AssertTrue('The imported JPEG copy must exist.', FileExists(CopiedPath));
+    AssertEquals('An existing target must not be overwritten.',
+      99, Integer(TestReadFileByte(ExistingConverted)));
+    AssertEquals(55, Integer(TestReadFileByte(CopiedPath)));
+    AssertTrue('The imported BMP source must remain.', FileExists(SourceBmp));
+    AssertTrue('The imported JPEG source must remain.', FileExists(SourceJpg));
+    AssertTrue('The failed BMP source must remain.', FileExists(BrokenBmp));
+    AssertFalse('An ignored file must not be copied.',
+      FileExists(Pictures + PathDelim + 'ignoriert.txt'));
+    AssertFalse('A failed conversion must not create a target.',
+      FileExists(Pictures + PathDelim + 'kaputtba.jpg'));
+    Stream := TFileStream.Create(ConvertedPath, fmOpenRead or fmShareDenyNone);
+    try
+      Header[0] := 0;
+      FillChar(Header, SizeOf(Header), 0);
+      Stream.ReadBuffer(Header[0], 2);
+    finally
+      Stream.Free;
+    end;
+    AssertEquals($FF, Integer(Header[0]));
+    AssertEquals($D8, Integer(Header[1]));
+  finally
+    Writer := nil;
+    if FileExists(ConvertedPath) then SysUtils.DeleteFile(ConvertedPath);
+    if FileExists(ExistingConverted) then SysUtils.DeleteFile(ExistingConverted);
+    if FileExists(CopiedPath) then SysUtils.DeleteFile(CopiedPath);
+    if FileExists(SourceBmp) then SysUtils.DeleteFile(SourceBmp);
+    if FileExists(SourceJpg) then SysUtils.DeleteFile(SourceJpg);
+    if FileExists(SourceTxt) then SysUtils.DeleteFile(SourceTxt);
+    if FileExists(BrokenBmp) then SysUtils.DeleteFile(BrokenBmp);
+    RemoveDir(Pictures);
+    RemoveDir(SourceDir);
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestPictureWriteRepositoryArchivesAllPictures;
+var
+  Id: TGUID;
+  Root, Pictures, ArchiveDir, JpgFile, BmpFile, NoteFile, ArchivedJpg,
+    ArchivedBmp: string;
+  Writer: IAHW52PictureWriteRepository;
+  Res: TAHW52PictureBatchResult;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-picture-archive-all-' + GUIDToString(Id);
+  Pictures := Root + PathDelim + 'bilder';
+  ArchiveDir := Root + PathDelim + 'Archiv';
+  JpgFile := Pictures + PathDelim + 'b1a.jpg';
+  BmpFile := Pictures + PathDelim + 'b1b.bmp';
+  NoteFile := Pictures + PathDelim + 'notiz.txt';
+  ArchivedJpg := ArchiveDir + PathDelim + 'b1a.jpg';
+  ArchivedBmp := ArchiveDir + PathDelim + 'b1b.bmp';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Pictures));
+  Writer := nil;
+  try
+    TestWriteByteFile(JpgFile, 1);
+    TestWriteByteFile(BmpFile, 2);
+    TestWriteByteFile(NoteFile, 3);
+
+    Writer := CreateAHW52PictureWriteRepository(Root);
+    Res := Writer.RemoveAllPictures('Archiv');
+    AssertTrue('RemoveAllPictures must succeed: ' + Res.Message, Res.Success);
+    AssertEquals('Processed count', 2, Res.ProcessedCount);
+    AssertEquals('Failed count', 0, Res.FailedCount);
+    AssertEquals('Target name', 'Archiv', Res.TargetName);
+    AssertTrue('Report target: ' + Res.Message,
+      Pos('Ziel: Archiv', Res.Message) > 0);
+    AssertTrue('Report entry: ' + Res.Message,
+      Pos('OK: b1a.jpg -> b1a.jpg', Res.Message) > 0);
+    AssertTrue('Archived JPEG exists', FileExists(ArchivedJpg));
+    AssertTrue('Archived BMP exists', FileExists(ArchivedBmp));
+    AssertEquals('Archived JPEG content', 1,
+      Integer(TestReadFileByte(ArchivedJpg)));
+    AssertEquals('Archived BMP content', 2,
+      Integer(TestReadFileByte(ArchivedBmp)));
+    AssertFalse('Source JPEG removed', FileExists(JpgFile));
+    AssertFalse('Source BMP removed', FileExists(BmpFile));
+    AssertTrue('Non-picture files must stay untouched.', FileExists(NoteFile));
+    AssertFalse('No picture may remain in the picture folder.',
+      Writer.HasAnyPictures);
+
+    TestWriteByteFile(JpgFile, 4);
+    Res := Writer.RemoveAllPictures('Archiv');
+    AssertFalse('An existing archive folder must not be reused: ' + Res.Message,
+      Res.Success);
+    AssertTrue('Existing folder report: ' + Res.Message,
+      Pos('existiert bereits', Res.Message) > 0);
+    AssertTrue(FileExists(ArchivedJpg));
+    AssertTrue('The picture must remain when the archive exists.',
+      FileExists(JpgFile));
+    AssertEquals(4, Integer(TestReadFileByte(JpgFile)));
+    SysUtils.DeleteFile(JpgFile);
+
+    Res := Writer.RemoveAllPictures('../Archiv2');
+    AssertFalse('Path traversal must be rejected: ' + Res.Message,
+      Res.Success);
+    AssertEquals('Invalid folder report', 'Ungültiger Ordnername.',
+      Res.Message);
+
+    Res := Writer.RemoveAllPictures('Leer');
+    AssertFalse('No pictures report: ' + Res.Message, Res.Success);
+    AssertEquals('No pictures message', 'Keine Bilder vorhanden.',
+      Res.Message);
+    AssertFalse('No empty folder created',
+      DirectoryExists(Root + PathDelim + 'Leer'));
+  finally
+    Writer := nil;
+    if FileExists(NoteFile) then SysUtils.DeleteFile(NoteFile);
+    if FileExists(ArchivedJpg) then SysUtils.DeleteFile(ArchivedJpg);
+    if FileExists(ArchivedBmp) then SysUtils.DeleteFile(ArchivedBmp);
+    if FileExists(JpgFile) then SysUtils.DeleteFile(JpgFile);
+    if FileExists(BmpFile) then SysUtils.DeleteFile(BmpFile);
+    RemoveDir(ArchiveDir);
+    RemoveDir(Pictures);
     RemoveDir(Root);
   end;
 end;

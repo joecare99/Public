@@ -52,6 +52,7 @@ uses
   Math, AHNGrafikVorbereitungModell, AHNFaecherZeichnen;
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 constructor TForm13.CreateChart(AOwner: TComponent;
   ASources: TAHW52ConfiguredGraphicSources; const AOptions: TGrafikoptionen);

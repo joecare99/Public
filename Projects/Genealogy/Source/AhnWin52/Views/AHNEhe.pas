@@ -1,4 +1,4 @@
-﻿unit AHNEhe;
+unit AHNEhe;
 
 {$mode objfpc}{$H+}
 
@@ -110,6 +110,7 @@ type
 implementation
 
 {$R *.lfm}
+{$WARN 5024 OFF}
 
 uses SysUtils, Dialogs, DateWeekdayAbbreviation;
 
@@ -570,13 +571,13 @@ begin
       begin
         if APlaces then
         begin
-          SetError(cmbWert20, 'Ortsliste nicht verfügbar: ' + E.Message);
+          SetError(cmbWert20, string('Ortsliste nicht verfügbar: ') + E.Message);
           SetError(cmbWert21, cmbWert20.Hint);
           SetError(cmbWert22, cmbWert20.Hint);
         end
         else
         begin
-          SetError(cmbWert23, 'Quellenliste nicht verfügbar: ' + E.Message);
+          SetError(cmbWert23, string('Quellenliste nicht verfügbar: ') + E.Message);
           SetError(cmbWert24, cmbWert23.Hint);
           SetError(cmbWert25, cmbWert23.Hint);
         end;

@@ -49,6 +49,7 @@ var
   begin
     Datum := APrefix + AEreignis.Tag + '.' + AEreignis.Monat + '.' +
       AEreignis.Jahr;
+    Formatiert := '';
     FormatiereGrafikDatum(Datum, Formatiert);
     AZeilen.Add(Formatiert + ' ' + AEreignis.Ort);
   end;
