@@ -117,7 +117,10 @@ uses
   TestOrtslisteDruck,
   TestOrtVorschlaege,
   AHW52OrtsVerwaltungTests,
-  AHW52ExcelExportTests;
+  AHW52ExcelExportTests,
+  AHW52PersonIdTests,
+  AHW52FamilyOrderTests,
+  AHW52PartnerSearchTests;
 
 var
   TestRunner: TTestRunner;

@@ -62,6 +62,18 @@ type
     procedure SchreibeOrtsliste(AOrte: TStrings);
     procedure SchreibeExcelExport(const ADateiname: string;
       AFortschritt: TListenFortschritt);
+    function BereiteIDAktualisierungVor: LongInt;
+    procedure AktualisiereIDs(AAktion: TIDNummernAktion;
+      AFortschritt: TListenFortschritt);
+    procedure StellePersonNachIDAktualisierungWieder(ANummer: LongInt);
+    procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
+    function AktuellePersonNummer: LongInt;
+    procedure BereitePartnersucheVor;
+    procedure DurchlaufePartnersuche(const AName, AVorname: string;
+      AEmpfaenger: TPartnersucheEmpfaenger;
+      AMannPruefen: TPartnersucheMannPruefen;
+      AVornamePruefen: TPartnersucheVornamePruefen);
+    procedure SchliessePartnersucheAb(ANummer: Integer);
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -316,6 +328,54 @@ procedure TAHW52HauptfensterViewModel.SchreibeExcelExport(
   const ADateiname: string; AFortschritt: TListenFortschritt);
 begin
   FModel.SchreibeExcelExport(ADateiname, AFortschritt);
+end;
+
+function TAHW52HauptfensterViewModel.BereiteIDAktualisierungVor: LongInt;
+begin
+  Result := FModel.BereiteIDAktualisierungVor;
+end;
+
+procedure TAHW52HauptfensterViewModel.AktualisiereIDs(
+  AAktion: TIDNummernAktion; AFortschritt: TListenFortschritt);
+begin
+  FModel.AktualisiereIDs(AAktion, AFortschritt);
+end;
+
+procedure TAHW52HauptfensterViewModel.StellePersonNachIDAktualisierungWieder(
+  ANummer: LongInt);
+begin
+  FModel.StellePersonNachIDAktualisierungWieder(ANummer);
+end;
+
+procedure TAHW52HauptfensterViewModel.OrdneEhenUndKinder(
+  AFortschritt: TListenFortschritt);
+begin
+  FModel.OrdneEhenUndKinder(AFortschritt);
+end;
+
+function TAHW52HauptfensterViewModel.AktuellePersonNummer: LongInt;
+begin
+  Result := FModel.AktuellePersonNummer;
+end;
+
+procedure TAHW52HauptfensterViewModel.BereitePartnersucheVor;
+begin
+  FModel.BereitePartnersucheVor;
+end;
+
+procedure TAHW52HauptfensterViewModel.DurchlaufePartnersuche(
+  const AName, AVorname: string; AEmpfaenger: TPartnersucheEmpfaenger;
+  AMannPruefen: TPartnersucheMannPruefen;
+  AVornamePruefen: TPartnersucheVornamePruefen);
+begin
+  FModel.DurchlaufePartnersuche(AName, AVorname, AEmpfaenger, AMannPruefen,
+    AVornamePruefen);
+end;
+
+procedure TAHW52HauptfensterViewModel.SchliessePartnersucheAb(
+  ANummer: Integer);
+begin
+  FModel.SchliessePartnersucheAb(ANummer);
 end;
 
 function TAHW52HauptfensterViewModel.SuchePersonFuerFilter(

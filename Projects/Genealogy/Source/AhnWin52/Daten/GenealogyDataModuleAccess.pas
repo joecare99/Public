@@ -191,6 +191,17 @@ type
       die aktuelle Personenauswahl wird nicht veraendert. }
     procedure SchreibeExcelExport(const ADateiname: string;
       AFortschritt: TListenFortschritt);
+    { ID-Aktionen: Die Regel wird aus dem Model uebergeben; das Datenmodul
+      schreibt alle Personen-IDs in einer Transaktion und die View stellt
+      die zuvor aktuelle Person nach dem Neuladen wieder ein. }
+    function BereiteIDAktualisierungVor: LongInt;
+    procedure AktualisiereIDs(AAktion: TIDNummernAktion;
+      AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
+    procedure StellePersonNachIDAktualisierungWieder(ANummer: LongInt);
+    { Ehen/Kinder ordnen: schreibt Indm in MRG.DB und Indj/Indt in AWD.DB
+      nach den uebergebenen Familiennummerierungsregeln. }
+    procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt;
+      const ARegeln: TFamiliennummerierungsRegeln);
     { Filter-Menue: Suche im aktuell sichtbaren Personenbestand, Setzen
       eines Filters und Aufheben. Die Suche veraendert den Filter nicht und
       stellt die Position wieder her. }
@@ -215,6 +226,16 @@ type
     procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
       APerson: TBeziehungsPersonEmpfaenger);
     procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
+    { Partnersuche: sucht in allen Personen und Ehen nach dem Heiratsnamen
+      und Vornamen der Frau. Die Suche ist lesend und stellt die zuvor
+      aktuelle Person wieder ein. }
+    function AktuellePersonNummer: LongInt;
+    procedure BereitePartnersucheVor;
+    procedure DurchlaufePartnersuche(const AName, AVorname: string;
+      AEmpfaenger: TPartnersucheEmpfaenger;
+      AMannPruefen: TPartnersucheMannPruefen;
+      AVornamePruefen: TPartnersucheVornamePruefen);
+    procedure SchliessePartnersucheAb(ANummer: Integer);
     { Current person cursor. Classes ask for the person table/fields, never
       for an internal component number. }
     function GetPersonenTable: TDataSet;

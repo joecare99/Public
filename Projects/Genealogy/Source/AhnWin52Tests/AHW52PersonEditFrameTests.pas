@@ -6,6 +6,7 @@ interface
 
 uses
   AHNBearbeiten, AHW52LegacySharedState, AHNListenFortschrittVertrag,
+  AHNFamilienVerknuepfungVertrag, AHNPersonenDaten,
   Classes, Controls, DB, DBGrids, DBCtrls, ComCtrls, fpcunit, testregistry;
 
 type
@@ -45,8 +46,8 @@ implementation
 uses
   BufDataset, Forms, AHNDatenmodul, Grids, LCLType, SQLite3Conn, SQLDB, StdCtrls,
   SysUtils, AHW52PictureGalleryContracts, AHNTextHint,
-  GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
-  AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
+  GenealogyDataModuleAccess,
+  AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag,
   frmAhnenWinMain, AHW52HauptfensterViewModel, AHW52BufDataset;
 type
   ERefreshTestFailure = class(Exception);
@@ -95,6 +96,12 @@ type
     procedure SchreibeOrtsliste(AOrte: TStrings);
     procedure SchreibeExcelExport(const ADateiname: string;
       AFortschritt: TListenFortschritt);
+    function BereiteIDAktualisierungVor: LongInt;
+    procedure AktualisiereIDs(AAktion: TIDNummernAktion;
+      AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
+    procedure StellePersonNachIDAktualisierungWieder(ANummer: LongInt);
+    procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt;
+      const ARegeln: TFamiliennummerierungsRegeln);
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -111,6 +118,13 @@ type
     procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
       APerson: TBeziehungsPersonEmpfaenger);
     procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
+    function AktuellePersonNummer: LongInt;
+    procedure BereitePartnersucheVor;
+    procedure DurchlaufePartnersuche(const AName, AVorname: string;
+      AEmpfaenger: TPartnersucheEmpfaenger;
+      AMannPruefen: TPartnersucheMannPruefen;
+      AVornamePruefen: TPartnersucheVornamePruefen);
+    procedure SchliessePartnersucheAb(ANummer: Integer);
     procedure RenameVorname(const OldValue, NewValue: string);
     procedure MergeVorname(const OldValue, NewValue: string);
     procedure RenameNachname(const OldValue, NewValue: string);
@@ -314,6 +328,33 @@ begin
   if Assigned(AFortschritt) then ;
 end;
 
+function TFakeGenealogyDataModule.BereiteIDAktualisierungVor: LongInt;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.AktualisiereIDs(
+  AAktion: TIDNummernAktion; AFortschritt: TListenFortschritt;
+  ARegel: TIDNummernRegel);
+begin
+  if (AAktion = inaLoeschen) and Assigned(AFortschritt) and
+     Assigned(ARegel) then ;
+end;
+
+procedure TFakeGenealogyDataModule.StellePersonNachIDAktualisierungWieder(
+  ANummer: LongInt);
+begin
+  if ANummer = ANummer then ;
+end;
+
+procedure TFakeGenealogyDataModule.OrdneEhenUndKinder(
+  AFortschritt: TListenFortschritt;
+  const ARegeln: TFamiliennummerierungsRegeln);
+begin
+  if Assigned(AFortschritt) and Assigned(ARegeln.Beginne) and
+     Assigned(ARegeln.NaechsteNummer) and Assigned(ARegeln.Indexjahr) then ;
+end;
+
 function TFakeGenealogyDataModule.SuchePersonFuerFilter(
   AArt: TPersonenFilterArt; const AWert: string): Boolean;
 begin
@@ -393,6 +434,29 @@ end;
 
 procedure TFakeGenealogyDataModule.StellePersonNachBeziehungssucheWieder(
   ANummer: Integer);
+begin
+  if ANummer = ANummer then ;
+end;
+
+function TFakeGenealogyDataModule.AktuellePersonNummer: LongInt;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.BereitePartnersucheVor;
+begin
+end;
+
+procedure TFakeGenealogyDataModule.DurchlaufePartnersuche(
+  const AName, AVorname: string; AEmpfaenger: TPartnersucheEmpfaenger;
+  AMannPruefen: TPartnersucheMannPruefen;
+  AVornamePruefen: TPartnersucheVornamePruefen);
+begin
+  if (AName = AName) and (AVorname = AVorname) and (AEmpfaenger = nil) and
+     Assigned(AMannPruefen) and Assigned(AVornamePruefen) then ;
+end;
+
+procedure TFakeGenealogyDataModule.SchliessePartnersucheAb(ANummer: Integer);
 begin
   if ANummer = ANummer then ;
 end;

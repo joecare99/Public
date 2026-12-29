@@ -12,8 +12,9 @@ uses
   TenantSessionContracts, AHW52PersonNameWriter,
   AHNAuswahl, AHNBearbeiten, AHNDetails,
   AHNEhe, AHNGeschwister, AHNBilderGalerie,
-  AHNText, AHNAdresse, AHNFamilienVerknuepfungVertrag,
-  AHNPersonenlisteVertrag, AHNAnzeigeVM, AHNOrtslisteDruckDienst,
+  AHNText, AHNAdresse, AHNFamilienVerknuepfungVertrag, AHNPersonenDaten,
+  AHNPersonenlisteVertrag, AHNListenFortschrittVertrag, AHNAnzeigeVM,
+  AHNOrtslisteDruckDienst,
   AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterViewModel,
   AHW52PictureGalleryContracts;
 
@@ -51,7 +52,8 @@ type
       FProfessionItem, FHouseNameItem, FOrtsDateiItem, FVetternItem,
       FBasenItem: TMenuItem;
     Listenaktualisieren1, Hilfe1, Fenstertitelndern1, Prfen1: TMenuItem;
-    ExcelExport1: TMenuItem;
+    ExcelExport1, IDSatznr1, IDslschen1, EhenKiordnen1,
+      Partnersuche1: TMenuItem;
     Einzelpersonen1, DoppelteEintrge1, nichtverknpfteBeziehungen1: TMenuItem;
     Filter1, ID1, Name1, Hausname1, aus1: TMenuItem;
     Datenschutzein1, Datenschutzaus1: TMenuItem;
@@ -94,6 +96,10 @@ type
     procedure LoeschenClick(Sender: TObject);
     procedure DatensatzNrClick(Sender: TObject);
     procedure ListenAktualisierenClick(Sender: TObject);
+    procedure ZeigeListenfortschritt(AWert: Integer);
+    procedure IDSatznr1Click(Sender: TObject);
+    procedure IDslschen1Click(Sender: TObject);
+    procedure EhenKiordnen1Click(Sender: TObject);
     procedure Prfen1Click(Sender: TObject);
     procedure Einzelpersonen1Click(Sender: TObject);
     procedure DoppelteEintrge1Click(Sender: TObject);
@@ -155,6 +161,8 @@ type
     procedure OrtsAbbruch(Sender: TObject);
     procedure VetternClick(Sender: TObject);
     procedure BasenClick(Sender: TObject);
+    procedure Partnersuche1Click(Sender: TObject);
+    procedure ZeigePartnerSuchtreffer(const ADaten: TPartnersucheDaten);
     procedure GregorianischerKalender1Click(Sender: TObject);
     procedure FrzRevolutionskalender1Click(Sender: TObject);
     procedure Osterberechnung1Click(Sender: TObject);
@@ -179,6 +187,9 @@ type
       const AExpectedName, AExpectedGiven, AName, AGiven: string);
     procedure DatenschutzEin(const AJahr: Integer);
     procedure ExcelExportieren(const ADateiname: string);
+    procedure IDAktualisieren(AAktion: TIDNummernAktion);
+    procedure EhenKinderOrdnen;
+    procedure PartnersucheAusfuehren(const AName, AVorname: string);
     function BildHinzufuegen(
       const ADatei: string): TAHW52PictureWriteResult;
     function BildEntfernen: TAHW52PictureWriteResult;
@@ -514,8 +525,10 @@ begin
   AddItem(FileMenu, 'GebDatumTaufdatum1', 'Geb.-Datum -> Taufdatum', nil,
     False).Visible := False;
   AddItem(FileMenu, 'Datenlschen1', 'alle Daten löschen', nil, False);
-  AddItem(FileMenu, 'IDSatznr1', 'ID = Satznr.', nil, False);
-  AddItem(FileMenu, 'IDslschen1', 'IDs löschen', nil, False);
+  IDSatznr1 := AddItem(FileMenu, 'IDSatznr1', 'ID = Satznr.',
+    @IDSatznr1Click, False);
+  IDslschen1 := AddItem(FileMenu, 'IDslschen1', 'IDs löschen',
+    @IDslschen1Click, False);
   AddSeparator(FileMenu, 'N4');
   Datenschutzein1 := AddItem(FileMenu, 'Datenschutzein1',
     'Datenschutz ein', @Datenschutzein1Click, False);
@@ -528,7 +541,8 @@ begin
   ExcelExport1 := AddItem(FileMenu, 'ExcelExport1', 'Excel-Export',
     @ExcelExport1Click, False);
   AddSeparator(FileMenu, 'N6');
-  AddItem(FileMenu, 'EhenKiordnen1', 'Ehen/Kinder ordnen', nil, False);
+  EhenKiordnen1 := AddItem(FileMenu, 'EhenKiordnen1', 'Ehen/Kinder ordnen',
+    @EhenKiordnen1Click, False);
   AddSeparator(FileMenu, 'N28');
   AddItem(FileMenu, 'beenden1', 'beenden', @ExitClick);
 
@@ -592,7 +606,8 @@ begin
   AddSeparator(SearchMenu, 'N8');
   AddItem(SearchMenu, 'GlobaleSuche1', 'Globale Suche', nil, False);
   AddSeparator(SearchMenu, 'N27');
-  AddItem(SearchMenu, 'Partnersuche1', 'Partnersuche', nil, False);
+  Partnersuche1 := AddItem(SearchMenu, 'Partnersuche1', 'Partnersuche',
+    @Partnersuche1Click, False);
   AddItem(SearchMenu, 'LetzteSuche1', 'Letzte Suche', nil, False);
   AddItem(SearchMenu, 'anzeigen1', 'anzeigen', nil, False);
   AddItem(SearchMenu, 'drucken1', 'drucken', nil, False);
@@ -987,6 +1002,16 @@ begin
     Probandenname1.Enabled := Anzeige.MandantOffen;
   if ExcelExport1 <> nil then
     ExcelExport1.Enabled := Anzeige.MandantOffen;
+  if IDSatznr1 <> nil then
+    IDSatznr1.Enabled := Anzeige.MandantOffen and Anzeige.Schreibbar and
+      Anzeige.PersonAktiv;
+  if IDslschen1 <> nil then
+    IDslschen1.Enabled := Anzeige.MandantOffen and Anzeige.Schreibbar and
+      Anzeige.PersonAktiv;
+  if EhenKiordnen1 <> nil then
+    EhenKiordnen1.Enabled := Anzeige.MandantOffen and Anzeige.Schreibbar;
+  if Partnersuche1 <> nil then
+    Partnersuche1.Enabled := Anzeige.MandantOffen;
   Bilder := FViewModel.PruefeBilder;
   if Einfgen1 <> nil then
     Einfgen1.Enabled := Bilder.MandantOffen and Bilder.Schreibbar and
@@ -1390,6 +1415,141 @@ begin
   except
     on E: Exception do
     begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.ZeigeListenfortschritt(AWert: Integer);
+begin
+  if FBearbeitenFrame <> nil then
+    FBearbeitenFrame.SetzeFortschrittswert(IntToStr(AWert));
+end;
+
+procedure TAHNHauptfenster.IDAktualisieren(AAktion: TIDNummernAktion);
+var
+  Number: LongInt;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  Number := FViewModel.BereiteIDAktualisierungVor;
+  if FBearbeitenFrame <> nil then
+  begin
+    FBearbeitenFrame.ZeigeFortschritt;
+    case AAktion of
+      inaLoeschen: FBearbeitenFrame.lblWert19.Caption := 'IDs löschen      ';
+      inaErsetzen: FBearbeitenFrame.lblWert19.Caption := 'IDs ersetzen    ';
+      inaErgaenzen: FBearbeitenFrame.lblWert19.Caption := 'IDs ergänzen    ';
+    end;
+    FBearbeitenFrame.lblWert19.Refresh;
+  end;
+  Screen.Cursor := crHourGlass;
+  try
+    FViewModel.AktualisiereIDs(AAktion, @ZeigeListenfortschritt);
+  finally
+    Screen.Cursor := crDefault;
+    if FBearbeitenFrame <> nil then
+      FBearbeitenFrame.VerbergeFortschritt;
+  end;
+  FViewModel.StellePersonNachIDAktualisierungWieder(Number);
+  RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.IDSatznr1Click(Sender: TObject);
+var
+  Ueberschreiben: Boolean;
+  Aktion: TIDNummernAktion;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  try
+    if FViewModel.PersonenlistenAnzahl = 0 then
+    begin
+      MessageDlg('Keine Daten verfügbar.', mtInformation, [mbOK], 0);
+      Exit;
+    end;
+    FilterAusFuehren;
+    if MessageDlg('Datensatz-Nr. nach ID schreiben ?', mtConfirmation,
+      [mbYes, mbNo], 0) <> mrYes then Exit;
+    Ueberschreiben := MessageDlg('Bisherige IDs überschreiben ?',
+      mtConfirmation, [mbYes, mbNo], 0) = mrYes;
+    if Ueberschreiben then
+      Aktion := inaErsetzen
+    else
+      Aktion := inaErgaenzen;
+    IDAktualisieren(Aktion);
+  except
+    on E: Exception do
+    begin
+      Screen.Cursor := crDefault;
+      if FBearbeitenFrame <> nil then
+        FBearbeitenFrame.VerbergeFortschritt;
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.IDslschen1Click(Sender: TObject);
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  try
+    if FViewModel.PersonenlistenAnzahl < 2 then
+    begin
+      MessageDlg('Keine Daten verfügbar.', mtInformation, [mbOK], 0);
+      Exit;
+    end;
+    FilterAusFuehren;
+    if MessageDlg('Alle IDs löschen ?', mtConfirmation,
+      [mbYes, mbNo], 0) = mrYes then
+      IDAktualisieren(inaLoeschen);
+  except
+    on E: Exception do
+    begin
+      Screen.Cursor := crDefault;
+      if FBearbeitenFrame <> nil then
+        FBearbeitenFrame.VerbergeFortschritt;
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.EhenKinderOrdnen;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  if FBearbeitenFrame <> nil then
+  begin
+    FBearbeitenFrame.ZeigeFortschritt;
+    FBearbeitenFrame.lblWert19.Caption := 'Ehen/Ki.ordnen';
+    FBearbeitenFrame.lblWert19.Refresh;
+  end;
+  Screen.Cursor := crHourGlass;
+  try
+    FViewModel.OrdneEhenUndKinder(@ZeigeListenfortschritt);
+  finally
+    Screen.Cursor := crDefault;
+    if FBearbeitenFrame <> nil then
+      FBearbeitenFrame.VerbergeFortschritt;
+  end;
+  RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.EhenKiordnen1Click(Sender: TObject);
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  if MessageDlg('Wenn Sie fortfahren, werden alle Ehen und Kinder nach ' +
+    'Heirats- bzw.Geburtsdatum sortiert!', mtWarning,
+    [mbYes, mbNo], 0) <> mrYes then Exit;
+  try
+    EhenKinderOrdnen;
+  except
+    on E: Exception do
+    begin
+      Screen.Cursor := crDefault;
+      if FBearbeitenFrame <> nil then
+        FBearbeitenFrame.VerbergeFortschritt;
       MessageDlg(E.Message, mtError, [mbOK], 0);
       RefreshMenu;
     end;
@@ -2457,6 +2617,74 @@ begin
   if (FActiveModule = nil) or (FBearbeitenFrame = nil) then Exit;
   ActivateTab(FTabs[1]);
   FBearbeitenFrame.ShowRelativesList(False);
+end;
+
+procedure TAHNHauptfenster.PartnersucheAusfuehren(const AName,
+  AVorname: string);
+var
+  Current: LongInt;
+  Row, Col: Integer;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) or
+     (FBearbeitenFrame = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  Current := FViewModel.AktuellePersonNummer;
+  FBearbeitenFrame.VerwerfeListenSprungdaten;
+  for Row := 0 to FBearbeitenFrame.grdListe.RowCount - 1 do
+    for Col := 0 to FBearbeitenFrame.grdListe.ColCount - 1 do
+      FBearbeitenFrame.grdListe.Cells[Col, Row] := '';
+  FBearbeitenFrame.grdListe.RowCount := 1;
+  FViewModel.BereitePartnersucheVor;
+  FBearbeitenFrame.grdListe.Cells[1, 0] :=
+    '"' + AVorname + ' ' + AName + '"';
+  FBearbeitenFrame.grdListe.RowCount := 2;
+  FViewModel.DurchlaufePartnersuche(AName, AVorname,
+    @ZeigePartnerSuchtreffer, @PartnersucheMann, @PartnersucheVorname);
+  if (Trim(AName) <> '') and (Trim(AVorname) <> '') then
+    FBearbeitenFrame.grdListe.Show;
+  if Trim(FBearbeitenFrame.grdListe.Cells[2, 1]) = '' then
+    FBearbeitenFrame.grdListe.Cells[2, 1] := 'nichts gefunden';
+  FViewModel.SchliessePartnersucheAb(Current);
+  RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.Partnersuche1Click(Sender: TObject);
+var
+  SuchName, Vorname: string;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  SuchName := '';
+  Vorname := '';
+  if not InputQuery('Partner suchen', 'Heiratsname der Frau', SuchName) then Exit;
+  if not InputQuery('Partner suchen', 'Vorname der Frau', Vorname) then Exit;
+  try
+    PartnersucheAusfuehren(SuchName, Vorname);
+  except
+    on E: Exception do
+    begin
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+      RefreshMenu;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.ZeigePartnerSuchtreffer(
+  const ADaten: TPartnersucheDaten);
+var
+  Zeile: TVerwandtenRasterzeile;
+  Reihe: Integer;
+begin
+  if FBearbeitenFrame = nil then Exit;
+  Zeile := TAnzeigeViewModel.PartnersucheZeile(ADaten);
+  Reihe := FBearbeitenFrame.grdListe.RowCount;
+  FBearbeitenFrame.grdListe.RowCount := Reihe + 1;
+  FBearbeitenFrame.grdListe.Cells[0, Reihe] := Zeile.Spalte[0];
+  FBearbeitenFrame.SetzeListenSprungnummer(Reihe, Zeile.Nummer);
+  FBearbeitenFrame.grdListe.Cells[1, Reihe] := Zeile.Spalte[1];
+  if Zeile.Spalte[2] <> '' then
+    FBearbeitenFrame.grdListe.Cells[2, Reihe] := Zeile.Spalte[2];
+  FBearbeitenFrame.grdListe.Cells[3, Reihe] := Zeile.Spalte[3];
 end;
 
 procedure TAHNHauptfenster.GregorianischerKalender1Click(Sender: TObject);

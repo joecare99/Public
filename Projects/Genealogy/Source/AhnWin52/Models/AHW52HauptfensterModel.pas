@@ -69,6 +69,18 @@ type
     procedure SchreibeOrtsliste(AOrte: TStrings);
     procedure SchreibeExcelExport(const ADateiname: string;
       AFortschritt: TListenFortschritt);
+    function BereiteIDAktualisierungVor: LongInt;
+    procedure AktualisiereIDs(AAktion: TIDNummernAktion;
+      AFortschritt: TListenFortschritt);
+    procedure StellePersonNachIDAktualisierungWieder(ANummer: LongInt);
+    procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
+    function AktuellePersonNummer: LongInt;
+    procedure BereitePartnersucheVor;
+    procedure DurchlaufePartnersuche(const AName, AVorname: string;
+      AEmpfaenger: TPartnersucheEmpfaenger;
+      AMannPruefen: TPartnersucheMannPruefen;
+      AVornamePruefen: TPartnersucheVornamePruefen);
+    procedure SchliessePartnersucheAb(ANummer: Integer);
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -99,6 +111,8 @@ type
   end;
 
 implementation
+
+uses AHNPersonenNummern;
 
 procedure TAHW52HauptfensterModel.SetDataModule(
   const AData: IGenealogyDataModule);
@@ -324,6 +338,85 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'Es ist kein Mandant geöffnet.');
   FData.SchreibeExcelExport(ADateiname, AFortschritt);
+end;
+
+function TAHW52HauptfensterModel.BereiteIDAktualisierungVor: LongInt;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.BereiteIDAktualisierungVor;
+end;
+
+procedure TAHW52HauptfensterModel.AktualisiereIDs(
+  AAktion: TIDNummernAktion; AFortschritt: TListenFortschritt);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.AktualisiereIDs(AAktion, AFortschritt, @BerechneAktualisierteID);
+end;
+
+procedure TAHW52HauptfensterModel.StellePersonNachIDAktualisierungWieder(
+  ANummer: LongInt);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.StellePersonNachIDAktualisierungWieder(ANummer);
+end;
+
+procedure TAHW52HauptfensterModel.OrdneEhenUndKinder(
+  AFortschritt: TListenFortschritt);
+var
+  Nummerierung: TFamilienNummerierung;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Nummerierung := TFamilienNummerierung.Create;
+  try
+    FData.OrdneEhenUndKinder(AFortschritt,
+      ErzeugeFamiliennummerierungsRegeln(Nummerierung));
+  finally
+    Nummerierung.Free;
+  end;
+end;
+
+function TAHW52HauptfensterModel.AktuellePersonNummer: LongInt;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.AktuellePersonNummer;
+end;
+
+procedure TAHW52HauptfensterModel.BereitePartnersucheVor;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.BereitePartnersucheVor;
+end;
+
+procedure TAHW52HauptfensterModel.DurchlaufePartnersuche(
+  const AName, AVorname: string; AEmpfaenger: TPartnersucheEmpfaenger;
+  AMannPruefen: TPartnersucheMannPruefen;
+  AVornamePruefen: TPartnersucheVornamePruefen);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.DurchlaufePartnersuche(AName, AVorname, AEmpfaenger, AMannPruefen,
+    AVornamePruefen);
+end;
+
+procedure TAHW52HauptfensterModel.SchliessePartnersucheAb(ANummer: Integer);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.SchliessePartnersucheAb(ANummer);
 end;
 
 function TAHW52HauptfensterModel.SuchePersonFuerFilter(
