@@ -16,24 +16,24 @@ type
 implementation
 
 uses
-  Forms, frmAhnenWinMain;
+  Forms, AHNHauptfenster;
 
 procedure TTestAHW52SiblingsFrame.
   TestMainFormStreamsSiblingsFrameAndPreservesGridProperties;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
     AssertTrue('TabSheet5 should stream its production siblings frame.',
       Assigned(mainForm.GeschwisterFrame));
     AssertTrue('The siblings frame should be parented by TabSheet5.',
-      mainForm.GeschwisterFrame.Parent = mainForm.TabSheet5);
+      mainForm.GeschwisterFrame.Parent = mainForm.Tabs[4]);
     AssertEquals('The siblings tab caption should remain unchanged.',
-      'Geschwister', mainForm.TabSheet5.Caption);
+      'Geschwister', mainForm.Tabs[4].Caption);
     AssertEquals('The siblings tab image index should remain unchanged.',
-      4, mainForm.TabSheet5.ImageIndex);
+      4, mainForm.Tabs[4].ImageIndex);
     AssertEquals('The frame should own the original five tab controls.',
       5, mainForm.GeschwisterFrame.ComponentCount);
     AssertTrue('The grid should use the reference popup menu.',
@@ -76,7 +76,7 @@ begin
       mainForm.GeschwisterFrame.grdGeschwister.OnDblClick =
         @mainForm.GeschwisterFrame.GeschwisterDoppelklick);
     AssertTrue('Tab enter should dispatch through the siblings frame.',
-      mainForm.TabSheet5.OnEnter =
+      mainForm.Tabs[4].OnEnter =
         @mainForm.GeschwisterFrame.TabSheet5Enter);
   finally
     mainForm.Free;

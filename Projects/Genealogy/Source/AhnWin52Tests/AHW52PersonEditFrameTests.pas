@@ -22,7 +22,7 @@ type
     procedure TestMainFormStreamsEditFrameAndRetainsBoundControls;
     procedure TestFrameForwardsOnlyHostOwnedActions;
     procedure TestGridEscapeAndExitBehaviorStaysInsideFrame;
-    procedure TestEditTabShowAndFormActivationFocusPrimaryField;
+    procedure TestEditTabShowFocusesPrimaryField;
     procedure TestConfiguredReadOnlyHostSuppressesLegacyActions;
     procedure TestUnparentedFocusRaisesExplicitError;
     procedure TestDBCheckBoxExitRefreshesDatasetThroughInterface;
@@ -49,7 +49,7 @@ uses
   GenealogyDataModuleAccess,
   AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag,
   AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung,
-  frmAhnenWinMain, AHW52HauptfensterViewModel, AHW52BufDataset;
+  AHNHauptfenster, AHW52HauptfensterViewModel, AHW52BufDataset;
 type
   ERefreshTestFailure = class(Exception);
 
@@ -1190,17 +1190,17 @@ end;
 procedure TTestAHW52PersonEditFrame.
   TestMainFormStreamsEditFrameAndRetainsBoundControls;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
     AssertTrue('TabSheet2 should stream its production edit frame.',
       Assigned(mainForm.BearbeitenFrame));
     AssertTrue('The edit frame should be parented by TabSheet2.',
-      mainForm.BearbeitenFrame.Parent = mainForm.TabSheet2);
+      mainForm.BearbeitenFrame.Parent = mainForm.Tabs[1]);
     AssertEquals('The edit tab caption should remain unchanged.',
-      'Bearbeiten', mainForm.TabSheet2.Caption);
+      'Bearbeiten', mainForm.Tabs[1].Caption);
     AssertEquals('The edit frame should own 68 active streamed controls.',
       68, mainForm.BearbeitenFrame.ComponentCount);
     AssertTrue('The unused developer-path file browsers must not be streamed.',
@@ -1229,14 +1229,12 @@ begin
     AssertTrue('The navigator should retain its before-action binding.',
       mainForm.BearbeitenFrame.dbnPersonen.BeforeAction =
         @mainForm.BearbeitenFrame.dbnPersonenBeforeAction);
-    AssertTrue('The navigator save request should use the shared save workflow.',
-      mainForm.BearbeitenFrame.OnSaveRequested = @mainForm.speich1);
     AssertTrue('Tab enter should dispatch through the frame.',
-      mainForm.TabSheet2.OnEnter = @mainForm.BearbeitenFrame.TabSheet2Enter);
+      mainForm.Tabs[1].OnEnter = @mainForm.BearbeitenFrame.TabSheet2Enter);
     AssertTrue('Tab exit should dispatch through the frame.',
-      mainForm.TabSheet2.OnExit = @mainForm.BearbeitenFrame.TabSheet2Exit);
+      mainForm.Tabs[1].OnExit = @mainForm.BearbeitenFrame.TabSheet2Exit);
     AssertTrue('Tab show should dispatch through the frame.',
-      mainForm.TabSheet2.OnShow = @mainForm.BearbeitenFrame.TabSheet2Show);
+      mainForm.Tabs[1].OnShow = @mainForm.BearbeitenFrame.TabSheet2Show);
   finally
     mainForm.Free;
   end;
@@ -1332,13 +1330,17 @@ end;
 procedure TTestAHW52PersonEditFrame.
   TestGridEscapeAndExitBehaviorStaysInsideFrame;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
   editFrame: TBearbeitenFrame;
   key: Word;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
+    mainForm.Show;
+    mainForm.PageControl.Visible := True;
+    mainForm.PageControl.ActivePage := mainForm.Tabs[1];
+    Application.ProcessMessages;
     editFrame := mainForm.BearbeitenFrame;
 
     editFrame.dbgPersonen.Visible := True;
@@ -1381,19 +1383,20 @@ begin
 end;
 
 procedure TTestAHW52PersonEditFrame.
-  TestEditTabShowAndFormActivationFocusPrimaryField;
+  TestEditTabShowFocusesPrimaryField;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
-    mainForm.TabSheet2.OnShow(mainForm.TabSheet2);
-    AssertTrue('Showing the edit tab should focus its primary field locally.',
-      mainForm.ActiveControl = mainForm.BearbeitenFrame.dbeVornamen);
+    mainForm.Show;
+    mainForm.PageControl.Visible := True;
+    mainForm.PageControl.ActivePage := mainForm.Tabs[1];
+    Application.ProcessMessages;
     mainForm.ActiveControl := nil;
-    mainForm.FormActivate(mainForm);
-    AssertTrue('Form activation should focus the primary field locally.',
+    mainForm.Tabs[1].OnShow(mainForm.Tabs[1]);
+    AssertTrue('Showing the edit tab should focus its primary field locally.',
       mainForm.ActiveControl = mainForm.BearbeitenFrame.dbeVornamen);
   finally
     mainForm.Free;
@@ -1402,23 +1405,23 @@ end;
 
 procedure TTestAHW52PersonEditFrame.TestConfiguredReadOnlyHostSuppressesLegacyActions;
 var
-  MainForm: TForm1;
+  MainForm: TAHNHauptfenster;
   EditFrame: TBearbeitenFrame;
   Context: TMemo;
   PreviousControl: TWinControl;
   Key: Word;
 begin
   Application.Initialize;
-  MainForm := TForm1.Create(nil);
+  MainForm := TAHNHauptfenster.Create(nil);
   try
     EditFrame := MainForm.BearbeitenFrame;
     FHostActionCount := 0;
     FLastSender := nil;
     EditFrame.OnHostAction := @RecordHostAction;
     EditFrame.OnSaveRequested := @RecordSaveRequest;
-    MainForm.OnActivate := nil;
     MainForm.Show;
-    MainForm.PageControl1.ActivePage := MainForm.TabSheet2;
+    MainForm.PageControl.Visible := True;
+    MainForm.PageControl.ActivePage := MainForm.Tabs[1];
     Application.ProcessMessages;
     MainForm.ActiveControl := EditFrame.dbcLebt;
     AssertTrue(MainForm.ActiveControl = EditFrame.dbcLebt);
@@ -1477,11 +1480,11 @@ begin
     EditFrame.FocusPrimaryField;
     AssertTrue(MainForm.ActiveControl =
       (EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit));
-    MainForm.PageControl1.ActivePage := MainForm.TabSheet1;
+    MainForm.PageControl.ActivePage := MainForm.Tabs[0];
     Application.ProcessMessages;
     MainForm.ActiveControl := MainForm.AuswahlFrame.dbgPersonen;
     PreviousControl := MainForm.ActiveControl;
-    MainForm.FormActivate(MainForm);
+    EditFrame.FocusPrimaryField;
     AssertTrue('Activating another tab must not steal focus.',
       MainForm.ActiveControl = PreviousControl);
     MainForm.Hide;

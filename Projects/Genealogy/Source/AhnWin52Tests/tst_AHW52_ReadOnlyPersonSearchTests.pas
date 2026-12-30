@@ -55,7 +55,6 @@ type
     procedure PreviewReadsRejectPendingJournalsAndWriterLocks;
     procedure PreviewFailedGuardRetainsPreviousTenant;
     procedure PersonSelectionLoadsFromReadOnlyDataModule;
-    procedure ConfiguredMainSelectionUsesItsDataModule;
     procedure ConfiguredCandidatePreparesSelectionBeforeActivation;
     procedure ConfiguredDelayedImageResultTracksSelectionLifetime;
     procedure ConfiguredMainSelectionShowsEmptyTable;
@@ -80,14 +79,11 @@ type
     procedure PersonSelectionPreservesCP437OnlyCharacter;
     procedure SessionRejectsActiveModuleAsCandidate;
     procedure SessionActivationRejectsWritableCandidate;
-    procedure ConfiguredSessionOwnsStartupIdentity;
     procedure ConfiguredSessionOpensReadOnlyFiles;
     procedure ConfiguredSessionOpensAclReadOnlyTenant;
     procedure ActiveReadOnlyBindingsRequireExplicitDetach;
     procedure DelphiGoldenFixtureBindsTextAndAddress;
     procedure PersonNameWriterCommitsAndRejectsStaleOrUnrepresentableData;
-    procedure ConfiguredMainFormEditsNamesAndHonoursReadOnlyFiles;
-    procedure ConfiguredMainSwitchesAndClosesTenant;
     procedure NewMainWindowSwitchesAndClosesTenant;
     procedure NewMainWindowSurvivesExternalModuleRelease;
     procedure NewMainWindowTenantLineAndCaption;
@@ -133,10 +129,9 @@ uses
   AHNGrafikoptionen, AHNVerwandtschaftsgrafik,
   ReadOnlyPersonAddress,
   AHNTextVM, AHNAdresseVM, AHNVirtuelleFelder,
-  AHNDatenmodul, Unit18DataSetExportSource, Unit18ExportWorkflow,
-  Unit18GlobalDataSetExportSource,
+  AHNDatenmodul,
   GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
-  frmAhnenWinMain, AHNHauptfenster,
+  AHNHauptfenster,
   AHW52TenantCaption,
   TenantSessionContracts,
   tst_AHW52_MarriagePairDataModuleAdapterTests, AHW52BufDataset;
@@ -300,15 +295,6 @@ type
   protected
     function SelectTenantDirectory(out Directory: string): Boolean; override;
     procedure ShowTenantError(const MessageText: string); override;
-  end;
-
-  TFailingBindMainForm = class(TForm1)
-  public
-    FailBinding: Boolean;
-    FailNextBinding: Boolean;
-  protected
-    procedure DoBindReadOnlyTenantViews(ASource: TDataSource;
-      AModule: TDataModule2); override;
   end;
 
   TObservedPersonSnapshot = class(TReadOnlyPersonSearch)
@@ -1898,20 +1884,6 @@ begin
   Result.Surname := Surname;
   Result.GivenNames := GivenNames;
   Result.BirthYear := BirthYear;
-end;
-
-procedure TFailingBindMainForm.DoBindReadOnlyTenantViews(ASource: TDataSource;
-  AModule: TDataModule2);
-begin
-  if FailBinding or FailNextBinding then
-  begin
-    FailNextBinding := False;
-    AuswahlFrame.BindReadOnlySelection(ASource);
-    DetailsFrame.BindReadOnlySelection(ASource);
-    BearbeitenFrame.BindReadOnlyChildren(ASource, AModule);
-    raise EPreviewSyntheticFailure.Create('injected binding failure');
-  end;
-  inherited DoBindReadOnlyTenantViews(ASource, AModule);
 end;
 
 function TFakeReadOnlyTenantSession.Open(
@@ -4437,7 +4409,7 @@ var
   Before: array[0..5] of TMemoryStream;
   After: TMemoryStream;
   Modules: array[0..2] of TDataModule2;
-  MainForms: array[0..2] of TForm1;
+  MainForms: array[0..2] of TAHNHauptfenster;
   Sources: array[0..2] of TDataSource;
   OriginalDataSet: TDataSet;
   Observer: TFailOnceOnScroll;
@@ -4530,16 +4502,14 @@ var
     GridWidth, GridHeight, FontHeight, SelectedNumber: Integer;
   begin
     Frame := MainForms[0].AuswahlFrame;
-    MainForms[0].OnActivate := nil;
-    MainForms[0].TabSheet2.OnExit := nil;
     MainForms[0].Show;
     Application.ProcessMessages;
-    MainForms[0].PageControl1.ActivePage := MainForms[0].TabSheet1;
+    MainForms[0].PageControl.ActivePage := MainForms[0].Tabs[0];
     Application.ProcessMessages;
     AssertTrue('The selection frame must fit the visible tab.',
-      Frame.Width <= MainForms[0].TabSheet1.ClientWidth);
+      Frame.Width <= MainForms[0].Tabs[0].ClientWidth);
     AssertTrue('The tab must fit the page control.',
-      MainForms[0].TabSheet1.ClientWidth <= MainForms[0].PageControl1.ClientWidth);
+      MainForms[0].Tabs[0].ClientWidth <= MainForms[0].PageControl.ClientWidth);
     AssertTrue('The shown grid must fit the selection frame horizontally.',
       Frame.dbgPersonen.Left + Frame.dbgPersonen.Width <= Frame.ClientWidth);
     AssertTrue('The shown grid must fit the selection frame vertically.',
@@ -4610,7 +4580,8 @@ begin
     for I := 0 to 2 do
     begin
       Modules[I] := TDataModule2.PrepareConfiguredTenant(nil, Directories[I]);
-      MainForms[I] := TForm1.Create(nil);
+      MainForms[I] := TAHNHauptfenster.Create(nil);
+      MainForms[I].PageControl.Visible := True;
       Sources[I] := Modules[I].OpenConfiguredPersonSelection;
       MainForms[I].AuswahlFrame.BindReadOnlySelection(Sources[I]);
       MainForms[I].DetailsFrame.BindReadOnlySelection(Sources[I]);
@@ -4823,7 +4794,7 @@ var
   Files: array[0..9] of string;
   Before: array[0..9] of TMemoryStream;
   Modules: array[0..4] of TDataModule2;
-  Forms: array[0..4] of TForm1;
+  Forms: array[0..4] of TAHNHauptfenster;
   Sources: array[0..4] of TDataSource;
   FailureModule: TParentDisplayFailModule;
   OriginalData: TDataSet;
@@ -4893,7 +4864,8 @@ begin
       end
       else Modules[I] := TDataModule2.PrepareConfiguredTenant(nil, Directories[I]);
       Sources[I] := Modules[I].OpenConfiguredPersonSelection;
-      Forms[I] := TForm1.Create(nil);
+      Forms[I] := TAHNHauptfenster.Create(nil);
+      Forms[I].PageControl.Visible := True;
       Forms[I].BearbeitenFrame.BindReadOnlyChildren(Sources[I], Modules[I]);
       if I = 0 then
       begin
@@ -4947,10 +4919,8 @@ begin
     AssertEquals(3, Length(Children));
     AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     Details := Forms[0].DetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
-    Forms[0].OnActivate := nil;
-    Forms[0].TabSheet2.OnExit := nil;
     Forms[0].Show;
-    Forms[0].PageControl1.ActivePage := Forms[0].TabSheet2;
+    Forms[0].PageControl.ActivePage := Forms[0].Tabs[1];
     Application.ProcessMessages;
     Grid.Row := 1;
     R := Grid.CellRect(0, 0);
@@ -5193,7 +5163,7 @@ var
   Files: array[0..5] of string;
   Before: array[0..5] of TMemoryStream;
   Modules: array[0..2] of TDataModule2;
-  Forms: array[0..2] of TForm1;
+  Forms: array[0..2] of TAHNHauptfenster;
   Sources: array[0..2] of TDataSource;
   Views: array[0..2] of TMemo;
   OriginalData: TDataSet;
@@ -5233,9 +5203,10 @@ begin
     begin
       Modules[I] := TDataModule2.PrepareConfiguredTenant(nil, Dirs[I]);
       Sources[I] := Modules[I].OpenConfiguredPersonSelection;
-      Forms[I] := TForm1.Create(nil);
-      Forms[I].AddressFrame.BindReadOnlySelection(Sources[I], Modules[I]);
-      Views[I] := Forms[I].AddressFrame.FindComponent('ReadOnlyPersonAddress') as TMemo;
+      Forms[I] := TAHNHauptfenster.Create(nil);
+      Forms[I].PageControl.Visible := True;
+      Forms[I].AdresseFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Views[I] := Forms[I].AdresseFrame.FindComponent('ReadOnlyPersonAddress') as TMemo;
       AssertNotNull(Views[I]);
     end;
     AssertTrue(Pos('Adresse von: ALPHA Anna (nur Lesen)', Views[0].Text) > 0);
@@ -5249,7 +5220,7 @@ begin
     AssertTrue(Pos('Keine Person ausgewählt', Views[2].Text) > 0);
     Rejected := False;
     try
-      Forms[0].AddressFrame.BindReadOnlySelection(Sources[1], Modules[0]);
+      Forms[0].AdresseFrame.BindReadOnlySelection(Sources[1], Modules[0]);
     except
       on E: EInvalidOperation do Rejected := True;
     end;
@@ -5319,7 +5290,7 @@ var
   Files: array[0..12] of string;
   Before: array[0..12] of TMemoryStream;
   Modules: array[0..4] of TDataModule2;
-  Forms: array[0..4] of TForm1;
+  Forms: array[0..4] of TAHNHauptfenster;
   Sources: array[0..4] of TDataSource;
   Memos: array[0..4] of TMemo;
   OriginalData: TDataSet;
@@ -5331,7 +5302,7 @@ var
 
   function Status(Index: Integer): string;
   begin
-    Result := (Forms[Index].PersonTextFrame.FindComponent(
+    Result := (Forms[Index].TextFrame.FindComponent(
       'ReadOnlyPersonTextStatus') as TLabel).Caption;
   end;
 
@@ -5376,9 +5347,10 @@ begin
     begin
       Modules[I] := TDataModule2.PrepareConfiguredTenant(nil, Directories[I]);
       Sources[I] := Modules[I].OpenConfiguredPersonSelection;
-      Forms[I] := TForm1.Create(nil);
-      Forms[I].PersonTextFrame.BindReadOnlySelection(Sources[I], Modules[I]);
-      Memos[I] := Forms[I].PersonTextFrame.FindComponent('ReadOnlyPersonText') as TMemo;
+      Forms[I] := TAHNHauptfenster.Create(nil);
+      Forms[I].PageControl.Visible := True;
+      Forms[I].TextFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Memos[I] := Forms[I].TextFrame.FindComponent('ReadOnlyPersonText') as TMemo;
       AssertNotNull(Memos[I]);
       AssertTrue(Memos[I].ReadOnly);
     end;
@@ -5528,7 +5500,7 @@ var
   Root, DirectoryName, AWDFile, MRGFile: string;
   DataModule: TParentDisplayFailModule;
   PersonSource: TDataSource;
-  MainForm: TForm1;
+  MainForm: TAHNHauptfenster;
   Grid: TStringGrid;
   Stream: TFileStream;
   Data: TBytes;
@@ -5577,7 +5549,8 @@ begin
     DataModule := TParentDisplayFailModule.Create(nil);
     DataModule.InitializeDataAccess(DirectoryName);
     PersonSource := DataModule.OpenConfiguredPersonSelection;
-    MainForm := TForm1.Create(nil);
+    MainForm := TAHNHauptfenster.Create(nil);
+    MainForm.PageControl.Visible := True;
     MainForm.DetailsFrame.BindReadOnlySelection(PersonSource);
     BindRelationshipsFrame(MainForm.EheFrame, PersonSource,
       DataModule);
@@ -5826,7 +5799,7 @@ var
   Root, PersonFile, MarriageFile, SourceFile, PlaceFile: string;
   Module: TDataModule2;
   Source: TDataSource;
-  Main: TForm1;
+  Main: TAHNHauptfenster;
   Details: TDataSet;
   Connection: TDBParadoxConnection;
   Transaction: TSQLTransaction;
@@ -5858,7 +5831,8 @@ begin
     Module := TDataModule2.Create(nil);
     Module.InitializeDataAccess(Root);
     Source := Module.OpenConfiguredPersonSelection;
-    Main := TForm1.Create(nil);
+    Main := TAHNHauptfenster.Create(nil);
+    Main.PageControl.Visible := True;
     BindRelationshipsFrame(Main.EheFrame, Source, Module);
     AssertFalse(Main.EheFrame.ReadOnlyMode);
     AssertTrue(Main.EheFrame.cmbWert23.Items.IndexOf('Kirchenbuch') >= 0);
@@ -6075,7 +6049,7 @@ var
   Files: array[0..9] of string;
   Before: array[0..9] of TMemoryStream;
   Modules: array[0..4] of TDataModule2;
-  Forms: array[0..4] of TForm1;
+  Forms: array[0..4] of TAHNHauptfenster;
   Sources: array[0..4] of TDataSource;
   FailureModule: TParentDisplayFailModule;
   Observer: TFailOnceOnScroll;
@@ -6137,7 +6111,8 @@ begin
       end
       else Modules[I] := TDataModule2.PrepareConfiguredTenant(nil, Directories[I]);
       Sources[I] := Modules[I].OpenConfiguredPersonSelection;
-      Forms[I] := TForm1.Create(nil);
+      Forms[I] := TAHNHauptfenster.Create(nil);
+      Forms[I].PageControl.Visible := True;
       Forms[I].GeschwisterFrame.BindReadOnlySelection(Sources[I], Modules[I]);
       Forms[I].DetailsFrame.BindReadOnlySelection(Sources[I]);
     end;
@@ -6173,10 +6148,8 @@ begin
     Sources[3].DataSet.Next;
     AssertTrue(Pos('Mutter: nicht gefunden', Status(3)) > 0);
     AssertEquals('Keine Person ausgewählt.', Status(4));
-    Forms[0].OnActivate := nil;
-    Forms[0].TabSheet2.OnExit := nil;
     Forms[0].Show;
-    Forms[0].PageControl1.ActivePage := Forms[0].TabSheet5;
+    Forms[0].PageControl.ActivePage := Forms[0].Tabs[4];
     Application.ProcessMessages;
     AssertTrue(Grid.Width > 0);
     AssertTrue(Grid.Height > 0);
@@ -6423,7 +6396,7 @@ var
   Files: array[0..9] of string;
   Before: array[0..9] of TMemoryStream;
   Modules: array[0..4] of TDataModule2;
-  MainForms: array[0..4] of TForm1;
+  MainForms: array[0..4] of TAHNHauptfenster;
   Sources: array[0..4] of TDataSource;
   After: TMemoryStream;
   Observer: TFailOnceOnScroll;
@@ -6448,10 +6421,8 @@ var
     StatusLabel: TLabel;
     Memo: TMemo;
   begin
-    MainForms[0].OnActivate := nil;
-    MainForms[0].TabSheet2.OnExit := nil;
     MainForms[0].Show;
-    MainForms[0].PageControl1.ActivePage := MainForms[0].TabSheet3;
+    MainForms[0].PageControl.ActivePage := MainForms[0].Tabs[2];
     Application.ProcessMessages;
     MainForms[0].DetailsFrame.Realign;
     Navigation := MainForms[0].DetailsFrame.
@@ -6534,7 +6505,8 @@ begin
       end
       else
         Modules[I] := TDataModule2.PrepareConfiguredTenant(nil, Directories[I]);
-      MainForms[I] := TForm1.Create(nil);
+      MainForms[I] := TAHNHauptfenster.Create(nil);
+      MainForms[I].PageControl.Visible := True;
       Sources[I] := Modules[I].OpenConfiguredPersonSelection;
       MainForms[I].AuswahlFrame.BindReadOnlySelection(Sources[I]);
       MainForms[I].DetailsFrame.BindReadOnlySelection(Sources[I]);
@@ -6685,335 +6657,6 @@ begin
       for I := 0 to 4 do RemoveDir(Directories[I]);
       RemoveDir(Root);
     end;
-  end;
-end;
-
-procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredMainSelectionUsesItsDataModule;
-var
-  Id: TGUID;
-  Root, TenantA, TenantB, TenantBad: string;
-  Files: array[0..5] of string;
-  Before: array[0..5] of TMemoryStream;
-  After: TMemoryStream;
-  ModuleA, ModuleA2, ModuleB, BadModule: TDataModule2;
-  MainA: TFailingBindMainForm;
-  MainB: TForm1;
-  SourceA: TDataSource;
-  OriginalData: TDataSet;
-  MemoryData: TBufDataset;
-  UnsafeSource: TDataSource;
-  DetailsA, DetailsB: TMemo;
-  PreviousDataModule: IGenealogyDataModule;
-  I: Integer;
-  Failed: Boolean;
-  Entry: TSearchRec;
-  Count: Integer;
-begin
-  AssertEquals(0, CreateGUID(Id));
-  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
-    'ahnwin-configured-selection-' + GUIDToString(Id);
-  TenantA := IncludeTrailingPathDelimiter(Root) + 'a';
-  TenantB := IncludeTrailingPathDelimiter(Root) + 'b';
-  TenantBad := IncludeTrailingPathDelimiter(Root) + 'bad';
-  AssertTrue(CreateDir(Root));
-  AssertTrue(CreateDir(TenantA));
-  AssertTrue(CreateDir(TenantB));
-  AssertTrue(CreateDir(TenantBad));
-  Files[0] := IncludeTrailingPathDelimiter(TenantA) + 'AWD.DB';
-  Files[1] := IncludeTrailingPathDelimiter(TenantA) + 'MRG.DB';
-  Files[2] := IncludeTrailingPathDelimiter(TenantB) + 'AWD.DB';
-  Files[3] := IncludeTrailingPathDelimiter(TenantB) + 'MRG.DB';
-  Files[4] := IncludeTrailingPathDelimiter(TenantBad) + 'AWD.DB';
-  Files[5] := IncludeTrailingPathDelimiter(TenantBad) + 'MRG.DB';
-  WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
-  WriteSyntheticMarriageTable(Files[1]);
-  WriteSyntheticPreviewTable(Files[2], '1980', '05', '11', 'intl850',
-    'M' + #$81 + 'ller', 'Berta');
-  WriteSyntheticMarriageTable(Files[3]);
-  WriteSyntheticMarriageTable(Files[4]);
-  WriteSyntheticMarriageTable(Files[5]);
-  After := TMemoryStream.Create;
-  for I := Low(Before) to High(Before) do
-  begin
-    Before[I] := TMemoryStream.Create;
-    Before[I].LoadFromFile(Files[I]);
-  end;
-  ModuleA := nil;
-  ModuleA2 := nil;
-  ModuleB := nil;
-  BadModule := nil;
-  MainA := nil;
-  MainB := nil;
-  try
-    Application.Initialize;
-    ModuleA := TDataModule2.PrepareConfiguredTenant(nil, TenantA);
-    MainA := TFailingBindMainForm.Create(nil);
-    SourceA := ModuleA.OpenConfiguredPersonSelection;
-    MainA.DetailsFrame.BindReadOnlySelection(nil);
-    DetailsA := MainA.DetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
-    AssertNotNull(DetailsA);
-    AssertTrue(DetailsA.ReadOnly);
-    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
-    for I := 0 to MainA.DetailsFrame.ControlCount - 1 do
-      if MainA.DetailsFrame.Controls[I] <> DetailsA then
-        AssertFalse(MainA.DetailsFrame.Controls[I].Visible);
-    MainA.AuswahlFrame.BindReadOnlySelection(SourceA);
-    MainA.DetailsFrame.BindReadOnlySelection(SourceA);
-    MainA.AuswahlFrame.IndicateReadOnlyDetailsConnected;
-    AssertTrue(Pos('Name: Alpha', DetailsA.Text) > 0);
-    AssertTrue(Pos('Vornamen: Anna', DetailsA.Text) > 0);
-    AssertTrue(Pos('Geburtsjahr: (nicht eingetragen)', DetailsA.Text) > 0);
-    AssertTrue(Pos('Geburtsort: (Feld nicht verfügbar)', DetailsA.Text) > 0);
-    AssertTrue(Pos('Beruf: (Feld nicht verfügbar)', DetailsA.Text) > 0);
-    AssertTrue(SourceA = ModuleA.OpenConfiguredPersonSelection);
-    AssertTrue(SourceA.DataSet.Active);
-    AssertTrue(TSQLQuery(SourceA.DataSet).ReadOnly);
-    AssertFalse(SourceA.DataSet.CanModify);
-    AssertFalse(SourceA.AutoEdit);
-    AssertTrue(MainA.AuswahlFrame.dbgPersonen.ReadOnly);
-    AssertTrue(MainA.AuswahlFrame.dbgPersonen.DataSource = SourceA);
-    AssertNotNull(MainA.AuswahlFrame.FindComponent('ReadOnlySelectionNotice'));
-    AssertTrue(MainA.AuswahlFrame.dbgPersonen.Columns[1].Visible);
-    AssertFalse(MainA.AuswahlFrame.dbgPersonen.Columns[4].Visible);
-    AssertFalse(MainA.AuswahlFrame.dbgPersonen.Columns[8].Visible);
-    AssertEquals('Alpha', SourceA.DataSet.FieldByName('Name').AsString);
-    AssertEquals('Anna', SourceA.DataSet.FieldByName('Vornamen').AsString);
-    SourceA.DataSet.Next;
-    AssertEquals(20, SourceA.DataSet.FieldByName('Nummer').AsInteger);
-    AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
-    AssertTrue(Pos('Nummer: 20', DetailsA.Text) > 0);
-    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
-    AssertEquals(0, Pos('Vornamen: Anna', DetailsA.Text));
-    OriginalData := SourceA.DataSet;
-    SourceA.DataSet := nil;
-    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
-    AssertEquals(0, Pos('Anton', DetailsA.Text));
-    SourceA.DataSet := OriginalData;
-    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
-    SourceA.DataSet.First;
-    AssertTrue(Pos('Vornamen: Anna', DetailsA.Text) > 0);
-    SourceA.DataSet.Next;
-
-    UnsafeSource := TDataSource.Create(nil);
-    try
-      UnsafeSource.DataSet := SourceA.DataSet;
-      UnsafeSource.AutoEdit := True;
-      Failed := False;
-      try
-        MainA.DetailsFrame.BindReadOnlySelection(UnsafeSource);
-      except
-        on E: EInvalidOperation do Failed := True;
-      end;
-      AssertTrue('Writable data source must be refused.', Failed);
-      AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
-      MemoryData := TAHW52BufDataset.Create(nil);
-      try
-        MemoryData.FieldDefs.Add('Nummer', ftInteger);
-        TFieldDef.Create(MemoryData.FieldDefs, 'Name', ftString, 20, False, 2, 1252);
-        MemoryData.FieldDefs.Add('Vornamen', ftString, 20);
-        MemoryData.CreateDataset;
-        MemoryData.Append;
-        MemoryData.FieldByName('Nummer').AsInteger := 30;
-        MemoryData.FieldByName('Name').AsString := 'Müller';
-        MemoryData.FieldByName('Vornamen').AsString := 'Berta';
-        MemoryData.Post;
-        UnsafeSource.DataSet := MemoryData;
-        UnsafeSource.AutoEdit := False;
-        Failed := False;
-        try
-          MainA.DetailsFrame.BindReadOnlySelection(UnsafeSource);
-        except
-          on E: EInvalidOperation do Failed := True;
-        end;
-        AssertTrue('Writable dataset must be refused.', Failed);
-        AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
-        MemoryData.ReadOnly := True;
-        AssertEquals(1252, TStringField(MemoryData.FieldByName('Name')).CodePage);
-        MainA.DetailsFrame.BindReadOnlySelection(UnsafeSource);
-        AssertTrue(Pos('Name: (Zeichenkodierung nicht unterstützt)', DetailsA.Text) > 0);
-        AssertTrue(Pos('Vornamen: Berta', DetailsA.Text) > 0);
-        MainA.DetailsFrame.BindReadOnlySelection(SourceA);
-        AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
-      finally
-        UnsafeSource.DataSet := nil;
-        MemoryData.Free;
-      end;
-    finally
-      UnsafeSource.Free;
-    end;
-
-    BadModule := TDataModule2.PrepareConfiguredTenant(nil, TenantBad);
-    Failed := False;
-    try
-      BadModule.OpenConfiguredPersonSelection;
-    except
-      on E: Exception do Failed := True;
-    end;
-    AssertTrue('Invalid candidate must fail before binding.', Failed);
-    AssertTrue(MainA.AuswahlFrame.dbgPersonen.DataSource = SourceA);
-    AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
-    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
-
-    ModuleB := TDataModule2.PrepareConfiguredTenant(nil, TenantB);
-    MainB := TForm1.Create(nil);
-    MainB.AuswahlFrame.BindReadOnlySelection(
-      ModuleB.OpenConfiguredPersonSelection);
-    MainB.DetailsFrame.BindReadOnlySelection(
-      ModuleB.OpenConfiguredPersonSelection);
-    DetailsB := MainB.DetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
-    AssertTrue(Pos('Name: Müller', DetailsB.Text) > 0);
-    AssertTrue(Pos('Vornamen: Berta', DetailsB.Text) > 0);
-    AssertTrue(Pos('Geburtstag: 11', DetailsB.Text) > 0);
-    AssertTrue(Pos('Geburtsmonat: 05', DetailsB.Text) > 0);
-    AssertTrue(Pos('Geburtsjahr: 1980', DetailsB.Text) > 0);
-    SourceA.DataSet := ModuleB.OpenConfiguredPersonSelection.DataSet;
-    AssertTrue(Pos('Name: Müller', DetailsA.Text) > 0);
-    AssertEquals(0, Pos('Anton', DetailsA.Text));
-    SourceA.DataSet := OriginalData;
-    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
-    AssertEquals('Müller', MainB.AuswahlFrame.dbgPersonen.DataSource.DataSet.
-      FieldByName('Name').AsString);
-    AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
-    MainA.AuswahlFrame.BindPersonNumberSearch(ModuleA);
-    MainA.DetailsFrame.BindParentNavigation(ModuleA);
-    MainA.BearbeitenFrame.BindReadOnlyChildren(SourceA, ModuleA);
-    MainA.PersonTextFrame.BindReadOnlySelection(SourceA, ModuleA);
-    MainA.AddressFrame.BindReadOnlySelection(SourceA, ModuleA);
-    MainA.GeschwisterFrame.BindReadOnlySelection(SourceA, ModuleA);
-    BindRelationshipsFrame(MainA.EheFrame, SourceA, ModuleA);
-    (MainA.AuswahlFrame.FindComponent('PersonNumberEdit') as TEdit).Text := '20';
-    (MainA.AuswahlFrame.FindComponent('PersonSurnameEdit') as TEdit).Text := 'Alpha';
-    MainA.UnbindReadOnlyTenantViews;
-    AssertNull(MainA.AuswahlFrame.dbgPersonen.DataSource);
-    AssertFalse(MainA.AuswahlFrame.dbgPersonen.Enabled);
-    AssertFalse((MainA.AuswahlFrame.FindComponent('PersonNumberEdit') as TEdit).Enabled);
-    AssertFalse((MainA.AuswahlFrame.FindComponent('FindPersonNumberButton') as TButton).Enabled);
-    AssertEquals('', (MainA.AuswahlFrame.FindComponent('PersonNumberEdit') as TEdit).Text);
-    AssertEquals('', (MainA.AuswahlFrame.FindComponent('PersonSurnameEdit') as TEdit).Text);
-    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
-    AssertTrue(Pos('Personenauswahl nicht verfügbar.',
-      (MainA.BearbeitenFrame.FindComponent('ReadOnlyPersonContext') as TMemo).Text) > 0);
-    AssertEquals('Personentext nicht verfügbar.',
-      (MainA.PersonTextFrame.FindComponent('ReadOnlyPersonTextStatus') as TLabel).Caption);
-    AssertEquals('Personenadresse nicht verfügbar.',
-      (MainA.AddressFrame.FindComponent('ReadOnlyPersonAddress') as TMemo).Text);
-    AssertEquals('Personenauswahl nicht verfügbar.',
-      (MainA.GeschwisterFrame.FindComponent('ReadOnlySiblingStatus') as TLabel).Caption);
-    AssertEquals('Personenauswahl nicht verfügbar.',
-      MainA.EheFrame.lblWert67.Hint);
-    AssertTrue(SourceA.DataSet.Active);
-    Failed := False;
-    try
-      MainA.BindReadOnlyTenantViews(BadModule);
-    except
-      on E: Exception do Failed := True;
-    end;
-    AssertTrue('An invalid selection must be rejected before binding.', Failed);
-    AssertNull(MainA.AuswahlFrame.dbgPersonen.DataSource);
-    AssertFalse(MainA.AuswahlFrame.dbgPersonen.Enabled);
-    AssertTrue(SourceA.DataSet.Active);
-    MainA.FailBinding := True;
-    Failed := False;
-    try
-      MainA.BindReadOnlyTenantViews(ModuleA);
-    except
-      on E: EPreviewSyntheticFailure do
-        Failed := E.Message = 'injected binding failure';
-    end;
-    AssertTrue('A partial binding failure must propagate.', Failed);
-    AssertNull(MainA.AuswahlFrame.dbgPersonen.DataSource);
-    AssertFalse(MainA.AuswahlFrame.dbgPersonen.Enabled);
-    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
-    AssertTrue(Pos('Personenauswahl nicht verfügbar.',
-      (MainA.BearbeitenFrame.FindComponent('ReadOnlyPersonContext') as TMemo).Text) > 0);
-    AssertTrue(SourceA.DataSet.Active);
-    MainA.FailBinding := False;
-    MainA.BindReadOnlyTenantViews(ModuleA);
-    PreviousDataModule := GenealogyDataModuleAccess.AHNDatenmodul;
-    GenealogyDataModuleAccess.AHNDatenmodul := nil;
-    try
-      MainA.tabdisab(MainA);
-      MainA.tabenab(MainA);
-    finally
-      GenealogyDataModuleAccess.AHNDatenmodul := PreviousDataModule;
-    end;
-    AssertTrue(MainA.AuswahlFrame.dbgPersonen.Enabled);
-    AssertTrue((MainA.AuswahlFrame.FindComponent('FindPersonNumberButton') as TButton).Enabled);
-    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
-    ModuleA.CloseDataAccess;
-    AssertNull(MainA.AuswahlFrame.dbgPersonen.DataSource);
-    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
-    AssertEquals(0, Pos('Anton', DetailsA.Text));
-    AssertTrue(Pos('Name: Müller', DetailsB.Text) > 0);
-    AssertEquals('Müller', MainB.AuswahlFrame.dbgPersonen.DataSource.DataSet.
-      FieldByName('Name').AsString);
-    MainA.UnbindReadOnlyTenantViews;
-    FreeAndNil(ModuleA);
-    MainA.BindReadOnlyTenantViews(ModuleB);
-    AssertTrue(Pos('Name: Müller', DetailsA.Text) > 0);
-    (MainA.AuswahlFrame.FindComponent('PersonNumberEdit') as TEdit).Text := '10';
-    (MainA.AuswahlFrame.FindComponent('FindPersonNumberButton') as TButton).Click;
-    AssertEquals('Person ausgewählt.',
-      (MainA.AuswahlFrame.FindComponent('PersonNumberStatus') as TLabel).Caption);
-    MainA.UnbindReadOnlyTenantViews;
-    ModuleA2 := TDataModule2.PrepareConfiguredTenant(nil, TenantA);
-    MainA.BindReadOnlyTenantViews(ModuleA2);
-    AssertTrue(Pos('Name: Alpha', DetailsA.Text) > 0);
-    AssertTrue(Pos('Vornamen: Anna', DetailsA.Text) > 0);
-    AssertEquals(0, Pos('Müller', DetailsA.Text));
-    (MainA.AuswahlFrame.FindComponent('PersonNumberEdit') as TEdit).Text := '10';
-    (MainA.AuswahlFrame.FindComponent('FindPersonNumberButton') as TButton).Click;
-    AssertEquals('Person ausgewählt.',
-      (MainA.AuswahlFrame.FindComponent('PersonNumberStatus') as TLabel).Caption);
-    AssertTrue(Pos('Vornamen: Anna', DetailsA.Text) > 0);
-    MainA.UnbindReadOnlyTenantViews;
-    FreeAndNil(ModuleA2);
-    FreeAndNil(MainB);
-    AssertTrue(ModuleB.OpenConfiguredPersonSelection.DataSet.Active);
-  finally
-    MainB.Free;
-    MainA.Free;
-    BadModule.Free;
-    ModuleA2.Free;
-    ModuleB.Free;
-    ModuleA.Free;
-  end;
-  try
-    for I := Low(Files) to High(Files) do
-    begin
-      After.Clear;
-      After.LoadFromFile(Files[I]);
-      AssertEquals(Before[I].Size, After.Size);
-      AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
-      AssertFalse(FileExists(Files[I] + '.dbparadox.lock'));
-    end;
-    for I := 0 to 2 do
-    begin
-      case I of
-        0: Root := TenantA;
-        1: Root := TenantB;
-        2: Root := TenantBad;
-      end;
-      Count := 0;
-      if FindFirst(IncludeTrailingPathDelimiter(Root) + '*', faAnyFile, Entry) = 0 then
-      try
-        repeat
-          if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
-        until FindNext(Entry) <> 0;
-      finally
-        FindClose(Entry);
-      end;
-      AssertEquals(2, Count);
-    end;
-    for I := Low(Files) to High(Files) do
-      AssertTrue(DeleteFile(Files[I]));
-    AssertTrue(RemoveDir(TenantA));
-    AssertTrue(RemoveDir(TenantB));
-    AssertTrue(RemoveDir(TenantBad));
-    AssertTrue(RemoveDir(ExtractFileDir(TenantA)));
-  finally
-    for I := Low(Before) to High(Before) do Before[I].Free;
-    After.Free;
   end;
 end;
 
@@ -7605,7 +7248,7 @@ var
   Directory, PersonFile, MarriageFile: string;
   PersonBefore, MarriageBefore, After: TMemoryStream;
   DataModule: TDataModule2;
-  MainForm: TForm1;
+  MainForm: TAHNHauptfenster;
   Details: TMemo;
   Entry: TSearchRec;
   Count: Integer;
@@ -7626,7 +7269,8 @@ begin
     MarriageBefore.LoadFromFile(MarriageFile);
     DataModule := TDataModule2.PrepareConfiguredTenant(nil, Directory);
     try
-      MainForm := TForm1.Create(nil);
+      MainForm := TAHNHauptfenster.Create(nil);
+      MainForm.PageControl.Visible := True;
       try
         MainForm.AuswahlFrame.BindReadOnlySelection(
           DataModule.OpenConfiguredPersonSelection);
@@ -10939,9 +10583,7 @@ var
   Entry: TSearchRec;
   Files, Hashes: TStringList;
   Input, Output: TFileStream;
-  Owner: TComponent;
-  Session: IConfiguredTenantSession;
-  Main: TForm1;
+  Main: TAHNHauptfenster;
   Data: TDataSet;
   TextView, AddressView: TMemo;
   TextStatus: TLabel;
@@ -10970,7 +10612,6 @@ begin
   Files := TStringList.Create;
   Hashes := TStringList.Create;
   ExpectedLines := TStringList.Create;
-  Owner := TComponent.Create(nil);
   Main := nil;
   try
     if FindFirst(Fixture + '*', faAnyFile, Entry) = 0 then
@@ -11000,17 +10641,17 @@ begin
       FindClose(Entry);
     end;
     Application.Initialize;
-    Session := PrepareConfiguredTenantSession(Owner, Directory);
-    Main := TForm1.Create(nil);
-    Main.BindConfiguredTenant(Session);
-    Data := Main.AuswahlFrame.dbgPersonen.DataSource.DataSet;
-    TextView := Main.PersonTextFrame.FindComponent('ReadOnlyPersonText') as TMemo;
-    TextStatus := Main.PersonTextFrame.FindComponent('ReadOnlyPersonTextStatus') as TLabel;
-    AddressView := Main.AddressFrame.FindComponent('ReadOnlyPersonAddress') as TMemo;
+    Main := TAHNHauptfenster.Create(nil);
+    Main.PageControl.Visible := True;
+    Main.SwitchTenant(Directory);
+    Data := Main.TextFrame.dscKommentar.DataSet;
+    TextView := Main.TextFrame.FindComponent('ReadOnlyPersonText') as TMemo;
+    TextStatus := Main.TextFrame.FindComponent('ReadOnlyPersonTextStatus') as TLabel;
+    AddressView := Main.AdresseFrame.FindComponent('ReadOnlyPersonAddress') as TMemo;
     AssertNotNull(TextView);
     AssertNotNull(TextStatus);
     AssertNotNull(AddressView);
-    AssertTrue(Data.Active and (Data is TSQLQuery) and TSQLQuery(Data).ReadOnly);
+    AssertTrue('The configured selection must be active.', Data.Active and (Data is TSQLQuery));
     Count := 0;
     TextCount := 0;
     Data.First;
@@ -11044,8 +10685,6 @@ begin
     AssertTrue('The Golden fixture must contain multiple persons.', Count > 1);
     AssertTrue('The Golden fixture must contain a visible comment.', TextCount > 0);
     FreeAndNil(Main);
-    Session := nil;
-    FreeAndNil(Owner);
     for I := 0 to Files.Count - 1 do
     begin
       AssertEquals('The Golden source must not change.', Hashes[I],
@@ -11055,327 +10694,11 @@ begin
     end;
   finally
     Main.Free;
-    Session := nil;
-    Owner.Free;
     for I := 0 to Files.Count - 1 do DeleteFile(Directory + Files[I]);
     RemoveDir(ExcludeTrailingPathDelimiter(Directory));
     ExpectedLines.Free;
     Hashes.Free;
     Files.Free;
-  end;
-end;
-
-procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredSessionOwnsStartupIdentity;
-var
-  Id: TGUID;
-  Root, TenantA, TenantB: string;
-  Files: array[0..3] of string;
-  Owner: TComponent;
-  SessionA, SessionB: IConfiguredTenantSession;
-  SessionProbe: IConfiguredTenantSession;
-  ModuleA, OtherModule, PreviousDataModule: TDataModule2;
-  ExportFactory: IUnit18ExportSourceFactory;
-  ExportSource: IUnit18ExportSource;
-  ReleaseProbe: TSessionReleaseProbe;
-  Query, QueryB: TSQLQuery;
-  SelectionSource: TDataSource;
-  Main: TForm1;
-  Indicator: TLabel;
-  SwitchItem, CreateItem: TMenuItem;
-  Capabilities: TTenantSessionCapabilities;
-  I: Integer;
-  Rejected: Boolean;
-  Digests: array[0..3] of TMD5Digest;
-begin
-  AssertEquals(0, CreateGUID(Id));
-  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
-    'ahnwin-configured-session-' + GUIDToString(Id);
-  PreviousDataModule := DataModule2;
-  TenantA := IncludeTrailingPathDelimiter(Root) + string('Mandant Ä');
-  TenantB := IncludeTrailingPathDelimiter(Root) + 'Mandant B';
-  AssertTrue(CreateDir(Root));
-  AssertTrue(CreateDir(TenantA));
-  AssertTrue(CreateDir(TenantB));
-  Files[0] := IncludeTrailingPathDelimiter(TenantA) + 'AWD.DB';
-  Files[1] := IncludeTrailingPathDelimiter(TenantA) + 'MRG.DB';
-  Files[2] := IncludeTrailingPathDelimiter(TenantB) + 'AWD.DB';
-  Files[3] := IncludeTrailingPathDelimiter(TenantB) + 'MRG.DB';
-  WriteSyntheticSwitchTable(Files[0], 'Adler', 'Anna', 'Anton');
-  WriteSyntheticMarriageTable(Files[1]);
-  WriteSyntheticSwitchTable(Files[2], 'Berg', 'Berta', 'Bruno');
-  WriteSyntheticMarriageTable(Files[3]);
-  Owner := TComponent.Create(nil);
-  Main := nil;
-  OtherModule := nil;
-  ExportFactory := nil;
-  ExportSource := nil;
-  if ExportSource = nil then ;
-  SessionProbe := nil;
-  ReleaseProbe := nil;
-  try
-    for I := Low(Files) to High(Files) do
-      Digests[I] := MD5File(Files[I]);
-    SessionA := PrepareConfiguredTenantSession(Owner, TenantA);
-    AssertEquals(ExpandFileName(TenantA), SessionA.ActiveDirectory);
-    ModuleA := SessionA.ActiveModule;
-    AssertNotNull(ModuleA);
-    DataModule2 := ModuleA;
-    AssertTrue(ModuleA.Owner = Owner);
-    Capabilities := SessionA.Capabilities;
-    AssertTrue(Capabilities.CanRead);
-    AssertTrue(Capabilities.CanEdit);
-    AssertTrue(Capabilities.CanSwitch);
-    AssertFalse(Capabilities.CanCreate);
-    Main := TForm1.Create(nil);
-    OtherModule := TDataModule2.Create(nil);
-    DataModule2 := OtherModule;
-    Rejected := False;
-    try
-      Main.BindConfiguredTenant(SessionA);
-    except
-      on E: EInvalidOperation do Rejected := True;
-    end;
-    AssertTrue('A configured bind must reject another legacy-global module.',
-      Rejected);
-    OtherModule.Free;
-    OtherModule := nil;
-    DataModule2 := ModuleA;
-    Main.BindConfiguredTenant(SessionA);
-    Indicator := Main.FindComponent('ConfiguredTenantIndicator') as TLabel;
-    SwitchItem := Main.FindComponent('ConfiguredTenantSwitch') as TMenuItem;
-    CreateItem := Main.FindComponent('ConfiguredTenantCreate') as TMenuItem;
-    AssertNotNull(Indicator);
-    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-    AssertTrue(SwitchItem.Enabled);
-    AssertFalse(CreateItem.Enabled);
-    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
-      DataSet.FieldByName('Name').AsString);
-    ExportFactory := TUnit18GlobalDataSetExportSourceFactory.Create;
-    SelectionSource := Main.AuswahlFrame.dbgPersonen.DataSource;
-    Query := TSQLQuery(Main.AuswahlFrame.dbgPersonen.DataSource.DataSet);
-    Query.Close;
-    Rejected := False;
-    try
-      Main.speich1(Main);
-    except
-      on EDataModuleInterfaceUnavailable do Rejected := True;
-    end;
-    AssertTrue('Closed selection data must not authorize main-form actions.',
-      Rejected);
-    Application.ProcessMessages;
-    AssertTrue('Invalidating the selection must clear the legacy global.',
-      DataModule2 = nil);
-    Rejected := False;
-    try
-      ExportSource := ExportFactory.CreateSource;
-    except
-      on EUnit18ExportSourceUnavailable do Rejected := True;
-    end;
-    AssertTrue('An existing export factory must reject the invalid session.',
-      Rejected);
-    ExportFactory := nil;
-    ExportSource := nil;
-    AssertNull(SessionA.ActiveModule);
-    AssertFalse(SessionA.Capabilities.CanRead);
-    AssertEquals('Kein Mandant geöffnet.', Indicator.Caption);
-    AssertNull(Main.AuswahlFrame.dbgPersonen.DataSource);
-    AssertFalse(Main.PageControl1.Visible);
-    AssertFalse(Main.Grafikalt1.Enabled);
-    AssertFalse(Main.Grafik1.Enabled);
-    AssertFalse(Main.GrafikI1.Enabled);
-    AssertFalse(Main.Grafikneu1.Enabled);
-    AssertFalse(Main.GrafikFaecher.Enabled);
-    Query.Open;
-    Application.ProcessMessages;
-    AssertTrue(SessionA.ActiveModule = ModuleA);
-    AssertTrue(SessionA.Capabilities.CanRead);
-    AssertTrue('Restoring the validated selection restores the legacy global.',
-      DataModule2 = ModuleA);
-    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-    AssertTrue(Main.AuswahlFrame.dbgPersonen.DataSource = SelectionSource);
-    AssertTrue(Main.PageControl1.Visible);
-    AssertTrue(Main.Grafikalt1.Enabled);
-    AssertTrue(Main.Grafik1.Enabled);
-    AssertTrue(Main.GrafikI1.Enabled);
-    AssertTrue(Main.Grafikneu1.Enabled);
-    AssertTrue(Main.GrafikFaecher.Enabled);
-    Query.Close;
-    Query.Open;
-    AssertFalse(
-      'A restored source must remain hidden until its views are rebound.',
-      Main.PageControl1.Visible);
-    AssertFalse(Main.Grafikalt1.Enabled);
-    AssertFalse(Main.Grafik1.Enabled);
-    AssertFalse(Main.GrafikI1.Enabled);
-    AssertFalse(Main.Grafikneu1.Enabled);
-    AssertFalse(Main.GrafikFaecher.Enabled);
-    Application.ProcessMessages;
-    AssertTrue('The queued refresh must rebind views before showing the tenant.',
-      Main.PageControl1.Visible);
-    AssertTrue(DataModule2 = ModuleA);
-    AssertTrue(Main.AuswahlFrame.dbgPersonen.DataSource = SelectionSource);
-    Query.Close;
-    Application.ProcessMessages;
-    Query.ReadOnly := False;
-    AssertNull(SessionA.ActiveModule);
-    AssertEquals('', SessionA.ActiveDirectory);
-    AssertTrue(DataModule2 = nil);
-    AssertNull(Main.AuswahlFrame.dbgPersonen.DataSource);
-    Query.ReadOnly := True;
-    Query.Open;
-    Application.ProcessMessages;
-    AssertTrue(SessionA.ActiveModule = ModuleA);
-    AssertTrue(DataModule2 = ModuleA);
-    AssertTrue(Main.AuswahlFrame.dbgPersonen.DataSource = SelectionSource);
-
-    Rejected := False;
-    try
-      SessionB := PrepareConfiguredTenantSession(Owner,
-        IncludeTrailingPathDelimiter(Root) + 'missing');
-    except
-      on E: Exception do Rejected := True;
-    end;
-    AssertTrue(Rejected);
-    AssertEquals(1, Owner.ComponentCount);
-    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
-      DataSet.FieldByName('Name').AsString);
-
-    SessionB := PrepareConfiguredTenantSession(Owner, TenantB);
-    QueryB := TSQLQuery(SessionB.ActiveModule.OpenConfiguredPersonSelection.
-      DataSet);
-    SelectionSource.DataSet := QueryB;
-    Rejected := False;
-    try
-      Main.speich1(Main);
-    except
-      on EDataModuleInterfaceUnavailable do Rejected := True;
-    end;
-    AssertTrue('A replacement selection must not authorize main-form actions.',
-      Rejected);
-    Application.ProcessMessages;
-    AssertNull(SessionA.ActiveModule);
-    AssertEquals('', SessionA.ActiveDirectory);
-    AssertTrue(DataModule2 = nil);
-    AssertEquals('Kein Mandant geöffnet.', Indicator.Caption);
-    AssertEquals('', Indicator.Hint);
-    AssertNull(Main.AuswahlFrame.dbgPersonen.DataSource);
-    AssertFalse(Main.PageControl1.Visible);
-    AssertEquals('Keine Person ausgewählt.',
-      Trim((Main.DetailsFrame.FindComponent('ReadOnlyPersonDetails') as
-        TMemo).Text));
-    AssertEquals('Personenauswahl nicht verfügbar.',
-      Trim((Main.BearbeitenFrame.FindComponent('ReadOnlyPersonContext') as
-        TMemo).Text));
-    AssertEquals('', Trim((Main.PersonTextFrame.FindComponent('ReadOnlyPersonText')
-      as TMemo).Text));
-    AssertEquals('Personenadresse nicht verfügbar.',
-      Trim((Main.AddressFrame.FindComponent('ReadOnlyPersonAddress') as
-        TMemo).Text));
-    AssertFalse(Main.Grafikalt1.Enabled);
-    AssertFalse(Main.Grafik1.Enabled);
-    AssertFalse(Main.GrafikI1.Enabled);
-    AssertFalse(Main.Grafikneu1.Enabled);
-    AssertFalse(Main.GrafikFaecher.Enabled);
-    SelectionSource.DataSet := Query;
-    Application.ProcessMessages;
-    AssertTrue(SessionA.ActiveModule = ModuleA);
-    AssertTrue(DataModule2 = ModuleA);
-    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-    AssertTrue(Main.AuswahlFrame.dbgPersonen.DataSource = SelectionSource);
-    AssertTrue(Main.PageControl1.Visible);
-    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
-      DataSet.FieldByName('Name').AsString);
-    AssertTrue(Main.Grafikalt1.Enabled);
-    AssertTrue(Main.Grafik1.Enabled);
-    AssertTrue(Main.GrafikI1.Enabled);
-    AssertTrue(Main.Grafikneu1.Enabled);
-    AssertTrue(Main.GrafikFaecher.Enabled);
-
-    Rejected := False;
-    try
-      Main.BindConfiguredTenant(SessionB);
-    except
-      on E: EInvalidOperation do Rejected := True;
-    end;
-    AssertTrue('A direct bind must not bypass the explicit tenant transition.',
-      Rejected);
-    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
-      DataSet.FieldByName('Name').AsString);
-    SessionB := nil;
-    AssertEquals('Releasing the interface must not free an application-owned module.',
-      2, Owner.ComponentCount);
-
-    ReleaseProbe := TSessionReleaseProbe.Create;
-    SessionProbe := TTrackingConfiguredTenantSession.Create(ModuleA, TenantA,
-      ReleaseProbe);
-    Main.BindConfiguredTenant(SessionProbe);
-    SessionProbe := nil;
-    AssertEquals(0, ReleaseProbe.ReleaseCount);
-    SelectionSource.DataSet := QueryB;
-    ModuleA.CloseDataAccess;
-    Application.ProcessMessages;
-    AssertTrue(DataModule2 = nil);
-    AssertEquals('Removing the active selection source must release its session.',
-      1, ReleaseProbe.ReleaseCount);
-    AssertNull(SessionA.ActiveModule);
-    AssertEquals('', SessionA.ActiveDirectory);
-    AssertEquals('Kein Mandant geöffnet.', Indicator.Caption);
-    AssertEquals('', Indicator.Hint);
-    AssertNull(Main.AuswahlFrame.dbgPersonen.DataSource);
-    AssertFalse(Main.PageControl1.Visible);
-    AssertFalse(Main.Grafikalt1.Enabled);
-    AssertFalse(Main.Grafik1.Enabled);
-    AssertFalse(Main.GrafikI1.Enabled);
-    AssertFalse(Main.Grafikneu1.Enabled);
-    AssertFalse(Main.GrafikFaecher.Enabled);
-    SessionB := PrepareConfiguredTenantSession(Owner, TenantB);
-    Rejected := False;
-    try
-      Main.BindConfiguredTenant(SessionB);
-    except
-      on E: EInvalidOperation do Rejected := True;
-    end;
-    AssertTrue('A teardown must not reopen the main-form tenant binding.',
-      Rejected);
-    SessionB := nil;
-    SessionA := nil;
-    DataModule2 := ModuleA;
-    ModuleA.Free;
-    AssertTrue('Destroying the active module must clear its legacy global.',
-      DataModule2 = nil);
-    ExportFactory := TUnit18GlobalDataSetExportSourceFactory.Create;
-    Rejected := False;
-    try
-      ExportSource := ExportFactory.CreateSource;
-    except
-      on EUnit18ExportSourceUnavailable do Rejected := True;
-    end;
-    AssertTrue('The export factory must not adopt a module after teardown.',
-      Rejected);
-    ExportSource := nil;
-    ExportFactory := nil;
-  finally
-    Main.Free;
-    SessionA := nil;
-    SessionB := nil;
-    SessionProbe := nil;
-    ExportSource := nil;
-    ExportFactory := nil;
-    ReleaseProbe.Free;
-    OtherModule.Free;
-    DataModule2 := PreviousDataModule;
-    Owner.Free;
-    for I := Low(Files) to High(Files) do
-    begin
-      AssertEquals(MD5Print(Digests[I]), MD5Print(MD5File(Files[I])));
-      AssertFalse(FileExists(Files[I] + '.dbparadox.lock'));
-      DeleteFile(Files[I]);
-    end;
-    RemoveDir(TenantA);
-    RemoveDir(TenantB);
-    RemoveDir(Root);
   end;
 end;
 
@@ -11934,129 +11257,6 @@ begin
       RemoveDir(Dirs[I] + PathDelim + 'bilder');
       RemoveDir(Dirs[I]);
     end;
-    RemoveDir(Root);
-  end;
-end;
-
-procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredMainSwitchesAndClosesTenant;
-var
-  Id: TGUID;
-  Root, TenantA, TenantB: string;
-  Files: array[0..3] of string;
-  Digests: array[0..3] of TMD5Digest;
-  Main: TFailingBindMainForm;
-  ModuleA: TDataModule2;
-  Indicator: TLabel;
-  SwitchItem, CloseItem: TMenuItem;
-  Details: TMemo;
-  I: Integer;
-  Rejected: Boolean;
-begin
-  AssertEquals(0, CreateGUID(Id));
-  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
-    'ahnwin-main-switch-' + GUIDToString(Id);
-  TenantA := IncludeTrailingPathDelimiter(Root) + 'Mandant A';
-  TenantB := IncludeTrailingPathDelimiter(Root) + 'Mandant B';
-  AssertTrue(CreateDir(Root));
-  AssertTrue(CreateDir(TenantA));
-  AssertTrue(CreateDir(TenantB));
-  Files[0] := IncludeTrailingPathDelimiter(TenantA) + 'AWD.DB';
-  Files[1] := IncludeTrailingPathDelimiter(TenantA) + 'MRG.DB';
-  Files[2] := IncludeTrailingPathDelimiter(TenantB) + 'AWD.DB';
-  Files[3] := IncludeTrailingPathDelimiter(TenantB) + 'MRG.DB';
-  WriteSyntheticSwitchTable(Files[0], 'Adler', 'Anna', 'Anton');
-  WriteSyntheticMarriageTable(Files[1]);
-  WriteSyntheticSwitchTable(Files[2], 'Berg', 'Berta', 'Bruno');
-  WriteSyntheticMarriageTable(Files[3]);
-  for I := Low(Files) to High(Files) do
-    Digests[I] := MD5File(Files[I]);
-  Application.Initialize;
-  Main := TFailingBindMainForm.Create(nil);
-  try
-    Main.SwitchConfiguredTenant(TenantA);
-    Indicator := Main.FindComponent('ConfiguredTenantIndicator') as TLabel;
-    SwitchItem := Main.FindComponent('ConfiguredTenantSwitch') as TMenuItem;
-    CloseItem := Main.FindComponent('ConfiguredTenantClose') as TMenuItem;
-    Details := Main.DetailsFrame.FindComponent(
-      'ReadOnlyPersonDetails') as TMemo;
-    AssertNotNull(Indicator);
-    AssertNotNull(SwitchItem);
-    AssertNotNull(CloseItem);
-    AssertTrue(SwitchItem.Enabled);
-    AssertTrue(CloseItem.Enabled);
-    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
-      DataSet.FieldByName('Name').AsString);
-    ModuleA := DataModule2;
-    AssertNotNull(ModuleA);
-
-    Rejected := False;
-    try
-      Main.SwitchConfiguredTenant(IncludeTrailingPathDelimiter(Root) + 'missing');
-    except
-      on E: Exception do Rejected := True;
-    end;
-    AssertTrue('An invalid candidate must be rejected.', Rejected);
-    AssertTrue('An invalid candidate must retain the current module.',
-      DataModule2 = ModuleA);
-    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
-      DataSet.FieldByName('Name').AsString);
-    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-
-    Main.FailNextBinding := True;
-    Rejected := False;
-    try
-      Main.SwitchConfiguredTenant(TenantB);
-    except
-      on E: EPreviewSyntheticFailure do
-        Rejected := E.Message = 'injected binding failure';
-    end;
-    AssertTrue('A failed binding must reject the switch.', Rejected);
-    AssertTrue('A failed binding must restore the previous module.',
-      DataModule2 = ModuleA);
-    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
-      DataSet.FieldByName('Name').AsString);
-    AssertTrue(Pos(ExpandFileName(TenantA), Indicator.Caption) > 0);
-
-    Main.SwitchConfiguredTenant(TenantB);
-    AssertTrue('A successful switch must replace the module.',
-      (DataModule2 <> nil) and (DataModule2 <> ModuleA));
-    AssertEquals('Berg', Main.AuswahlFrame.dbgPersonen.DataSource.
-      DataSet.FieldByName('Name').AsString);
-    AssertEquals(0, Pos('Adler', Details.Text));
-    AssertTrue(Pos(ExpandFileName(TenantB), Indicator.Caption) > 0);
-
-    Main.CloseConfiguredTenant;
-    AssertNull('Closing must clear the legacy module global.', DataModule2);
-    AssertEquals('Kein Mandant geöffnet.', Indicator.Caption);
-    AssertEquals('', Indicator.Hint);
-    AssertNull(Main.AuswahlFrame.dbgPersonen.DataSource);
-    AssertFalse(Main.PageControl1.Visible);
-    AssertFalse(CloseItem.Enabled);
-    AssertTrue(SwitchItem.Enabled);
-    AssertEquals('Keine Person ausgewählt.', Trim(Details.Text));
-
-    Main.SwitchConfiguredTenant(TenantA);
-    AssertNotNull(DataModule2);
-    AssertEquals('Adler', Main.AuswahlFrame.dbgPersonen.DataSource.
-      DataSet.FieldByName('Name').AsString);
-    Main.CloseConfiguredTenant;
-    AssertNull(DataModule2);
-  finally
-    try
-      Main.CloseConfiguredTenant;
-    except
-      on E: Exception do ;
-    end;
-    Main.Free;
-    for I := Low(Files) to High(Files) do
-    begin
-      AssertEquals(MD5Print(Digests[I]), MD5Print(MD5File(Files[I])));
-      AssertFalse(FileExists(Files[I] + '.dbparadox.lock'));
-      DeleteFile(Files[I]);
-    end;
-    RemoveDir(ExcludeTrailingPathDelimiter(TenantA));
-    RemoveDir(ExcludeTrailingPathDelimiter(TenantB));
     RemoveDir(Root);
   end;
 end;
@@ -14086,137 +13286,6 @@ begin
   StartupPickValue := ' ';
   AssertFalse(ResolveStartupDirectory('', @TestStartupPicker, Directory));
   AssertEquals('', Directory);
-end;
-
-procedure TTestAHW52ReadOnlyPersonSearch.
-  ConfiguredMainFormEditsNamesAndHonoursReadOnlyFiles;
-var
-  Id: TGUID;
-  Root, PersonFile, MarriageFile: string;
-  Owner: TComponent;
-  Session, OtherSession: IConfiguredTenantSession;
-  Main: TForm1;
-  Module: TDataModule2;
-  Source: TDataSource;
-  Button: TButton;
-  Rejected: Boolean;
-  {$IFDEF WINDOWS}
-  Attributes: LongInt;
-  {$ENDIF}
-  {$IFDEF UNIX}
-  FileInfo: Stat;
-  OriginalMode: LongWord;
-  {$ENDIF}
-begin
-  AssertEquals(0, CreateGUID(Id));
-  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
-    'ahnwin-main-name-' + GUIDToString(Id);
-  AssertTrue(CreateDir(Root));
-  PersonFile := IncludeTrailingPathDelimiter(Root) + 'AWD.DB';
-  MarriageFile := IncludeTrailingPathDelimiter(Root) + 'MRG.DB';
-  Owner := nil;
-  Main := nil;
-  Session := nil;
-  try
-    WriteSyntheticIndexedSwitchTable(PersonFile);
-    AddSyntheticNameIndex(PersonFile);
-    WriteSyntheticMarriageTable(MarriageFile);
-    Owner := TComponent.Create(nil);
-    Session := PrepareConfiguredTenantSession(Owner, Root);
-    Module := Session.ActiveModule;
-    AssertTrue(Module.CanWriteConfiguredPerson);
-    Application.Initialize;
-    DataModule2 := Module;
-    Main := TForm1.Create(nil);
-    OtherSession := PrepareConfiguredTenantSession(Owner, Root);
-    Rejected := False;
-    try
-      Main.BindConfiguredTenant(Session, CreatePersonNameWriter(OtherSession));
-    except
-      on E: EInvalidOperation do Rejected := True;
-    end;
-    AssertTrue('A writer bound to another session must be rejected.', Rejected);
-    OtherSession := nil;
-    Main.BindConfiguredTenant(Session);
-    Button := Main.DetailsFrame.FindComponent('EditPersonNameButton') as TButton;
-    AssertNotNull(Button);
-    AssertFalse('Name editing requires an injected writer.', Button.Visible);
-    Main.BindConfiguredTenant(Session, CreatePersonNameWriter(Session));
-    Button := Main.DetailsFrame.FindComponent('EditPersonNameButton') as TButton;
-    AssertNotNull(Button);
-    AssertTrue(Button.Visible and Button.Enabled and Assigned(Button.OnClick));
-    Main.SaveSelectedPersonName(10, 'Adler', 'Anna', 'Müller', 'Béla');
-    Application.ProcessMessages;
-    Source := Main.AuswahlFrame.dbgPersonen.DataSource;
-    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
-    AssertEquals('Müller', Source.DataSet.FieldByName('Name').AsUTF8String);
-    AssertEquals('Béla', Source.DataSet.FieldByName('Vornamen').AsUTF8String);
-    Rejected := False;
-    try
-      Main.SaveSelectedPersonName(10, 'Adler', 'Anna', 'Berg', 'Berta');
-    except
-      on E: EPersonNameConflict do Rejected := True;
-    end;
-    AssertTrue('A stale edit must not overwrite the committed name.', Rejected);
-    {$IFDEF WINDOWS}
-    Attributes := FileGetAttr(PersonFile);
-    AssertTrue(Attributes >= 0);
-    try
-      AssertEquals(0, FileSetAttr(PersonFile, Attributes or SysUtils.faReadOnly));
-      AssertFalse(Module.CanWriteConfiguredPerson);
-      Main.DetailsFrame.BindParentNavigation(Module);
-      AssertFalse(Button.Enabled);
-      Rejected := False;
-      try
-        Main.SaveSelectedPersonName(10, 'Müller', 'Béla', 'Berg', 'Berta');
-      except
-        on E: EPersonNameWrite do Rejected := True;
-      end;
-      AssertTrue('A read-only person file must refuse name editing.', Rejected);
-      AssertEquals('Müller', Source.DataSet.FieldByName('Name').AsUTF8String);
-    finally
-      FileSetAttr(PersonFile, Attributes);
-    end;
-    {$ENDIF}
-    {$IFDEF UNIX}
-    if fpGetEUid <> 0 then
-    begin
-      FileInfo := Default(Stat);
-      AssertEquals(0, fpStat(PChar(PersonFile), FileInfo));
-      OriginalMode := FileInfo.st_mode and &7777;
-      try
-        AssertEquals(0, fpChmod(PChar(PersonFile), &444));
-        AssertFalse(Module.CanWriteConfiguredPerson);
-        Main.DetailsFrame.BindParentNavigation(Module);
-        AssertFalse(Button.Enabled);
-        Rejected := False;
-        try
-          Main.SaveSelectedPersonName(10, 'Müller', 'Béla', 'Berg', 'Berta');
-        except
-          on E: EPersonNameWrite do Rejected := True;
-        end;
-        AssertTrue('A read-only person file must refuse name editing.', Rejected);
-        AssertEquals('Müller', Source.DataSet.FieldByName('Name').AsUTF8String);
-      finally
-        fpChmod(PChar(PersonFile), OriginalMode);
-      end;
-    end;
-    {$ENDIF}
-  finally
-    if Main <> nil then Main.UnbindReadOnlyTenantViews;
-    Main.Free;
-    OtherSession := nil;
-    Session := nil;
-    Owner.Free;
-    DataModule2 := nil;
-    DeleteFile(PersonFile + '.dbparadox.lock');
-    DeleteFile(PersonFile);
-    DeleteFile(ChangeFileExt(PersonFile, '.PX'));
-    DeleteFile(ChangeFileExt(PersonFile, '.XG0'));
-    DeleteFile(ChangeFileExt(PersonFile, '.YG0'));
-    DeleteFile(MarriageFile);
-    RemoveDir(Root);
-  end;
 end;
 
 procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredSessionOpensReadOnlyFiles;

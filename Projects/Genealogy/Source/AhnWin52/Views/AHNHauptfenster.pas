@@ -237,6 +237,21 @@ type
     function BilderUebernehmen(
       const AQuellOrdner: string): TAHW52PictureBatchResult;
     function ActiveDirectory: string;
+    function GetTab(AIndex: Integer): TTabSheet;
+    property Tabs[Index: Integer]: TTabSheet read GetTab;
+    property PageControl: TPageControl read FPageControl;
+    property AuswahlFrame: TAuswahlFrame read FAuswahlFrame;
+    property BearbeitenFrame: TBearbeitenFrame read FBearbeitenFrame;
+    property DetailsFrame: TDetailsFrame read FDetailsFrame;
+    property EheFrame: TEheFrame read FEheFrame;
+    property GeschwisterFrame: TGeschwisterFrame read FGeschwisterFrame;
+    property TextFrame: TTextFrame read FTextFrame;
+    property AdresseFrame: TAdresseFrame read FAdresseFrame;
+    property BilderGalerieFrame: TBilderGalerieFrame read FBilderGalerieFrame;
+    property RelatedPersonSelectionFrame: TSucheFrame
+      read FRelatedPersonSelectionFrame;
+    property RelatedPersonSelectionTab: TTabSheet
+      read FRelatedPersonSelectionTab;
   end;
 
 var
@@ -989,6 +1004,9 @@ begin
   FAuswahlFrame.Name := 'AuswahlFrame';
   FAuswahlFrame.Parent := Tab;
   FAuswahlFrame.Align := alClient;
+  Tab.OnExit := @FAuswahlFrame.SelectionTabExit;
+  Tab.OnMouseDown := @FAuswahlFrame.SelectionTabMouseDown;
+  Tab.OnShow := @FAuswahlFrame.SelectionTabShow;
 
   Tab := AddTab('Bearbeiten', 'tabBearbeiten');
   Tab.ImageIndex := 1;
@@ -996,6 +1014,11 @@ begin
   FBearbeitenFrame.Name := 'BearbeitenFrame';
   FBearbeitenFrame.Parent := Tab;
   FBearbeitenFrame.Align := alClient;
+  FBearbeitenFrame.dbgPersonen.Visible := False;
+  FBearbeitenFrame.lblWert81.Visible := False;
+  Tab.OnEnter := @FBearbeitenFrame.TabSheet2Enter;
+  Tab.OnExit := @FBearbeitenFrame.TabSheet2Exit;
+  Tab.OnShow := @FBearbeitenFrame.TabSheet2Show;
 
   Tab := AddTab('Details', 'tabDetails');
   Tab.ImageIndex := 2;
@@ -1004,6 +1027,8 @@ begin
   FDetailsFrame.Parent := Tab;
   FDetailsFrame.Align := alClient;
   FDetailsFrame.OnPersonenEntwurfBeendet := @PersonenEntwurfBeendet;
+  Tab.OnEnter := @FDetailsFrame.TabSheet3Enter;
+  Tab.OnExit := @FDetailsFrame.TabSheet3Exit;
 
   Tab := AddTab('Ehen u.a.', 'tabEhenua');
   Tab.ImageIndex := 3;
@@ -1011,6 +1036,9 @@ begin
   FEheFrame.Name := 'EheFrame';
   FEheFrame.Parent := Tab;
   FEheFrame.Align := alClient;
+  Tab.OnEnter := @FEheFrame.TabSheet4Enter;
+  Tab.OnExit := @FEheFrame.TabSheet4Exit;
+  Tab.OnShow := @FEheFrame.TabSheet4Show;
 
   Tab := AddTab('Geschwister', 'tabGeschwister');
   Tab.ImageIndex := 4;
@@ -1018,6 +1046,7 @@ begin
   FGeschwisterFrame.Name := 'GeschwisterFrame';
   FGeschwisterFrame.Parent := Tab;
   FGeschwisterFrame.Align := alClient;
+  Tab.OnEnter := @FGeschwisterFrame.TabSheet5Enter;
 
   Tab := AddTab('Text', 'tabText');
   Tab.ImageIndex := 5;
@@ -1040,6 +1069,8 @@ begin
   FBilderGalerieFrame.Name := 'BilderGalerieFrame';
   FBilderGalerieFrame.Parent := Tab;
   FBilderGalerieFrame.Align := alClient;
+  Tab.OnShow := @FBilderGalerieFrame.TabSheet9Show;
+  Tab.OnExit := @FBilderGalerieFrame.TabSheet9Exit;
 
   FRelatedPersonSelectionTab := TTabSheet.Create(Self);
   FRelatedPersonSelectionTab.Name := 'TabSheet7';
@@ -2646,6 +2677,14 @@ begin
   AHW52ProfilLog('Hauptfenster.Destroy before inherited');
   inherited Destroy;
   AHW52ProfilLog('Hauptfenster.Destroy done');
+end;
+
+function TAHNHauptfenster.GetTab(AIndex: Integer): TTabSheet;
+begin
+  if (AIndex >= 0) and (AIndex < FTabCount) then
+    Result := FTabs[AIndex]
+  else
+    Result := nil;
 end;
 
 function TAHNHauptfenster.TabForDigit(AKey: Word): TTabSheet;

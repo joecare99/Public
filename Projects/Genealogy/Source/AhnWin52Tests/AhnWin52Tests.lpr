@@ -76,7 +76,6 @@ uses
   tst_AHW52_MainFormCloseTests,
   tst_AHW52_MainFormExitTests,
   tst_AHW52_MainFormKeyPressTests,
-  tst_AHW52_MainFormPureHelperTests,
   tst_AHW52_MainRecordPersistenceTests,
   tst_AHW52_PersonEntryChoiceTests,
   tst_AHW52_ParentSelectionTests,

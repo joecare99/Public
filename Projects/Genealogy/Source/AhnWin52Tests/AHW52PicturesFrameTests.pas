@@ -35,7 +35,7 @@ uses
   FPWriteBMP,
   {$ifdef windows}Windows,{$endif}
   {$ifdef linux}BaseUnix,{$endif}
-  Forms, frmAhnenWinMain, AHW52PictureGalleryContracts,
+  Forms, AHNHauptfenster, AHW52PictureGalleryContracts,
   AHW52PictureGalleryRepository, AHW52PicturesViewModel;
 
 {$ifdef windows}
@@ -1412,23 +1412,23 @@ end;
 procedure TTestAHW52PicturesFrame.
   TestMainFormStreamsPicturesFrameAndPreservesLayout;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
   picturesFrame: TBilderGalerieFrame;
   images: array[0..24] of TImage;
   imageIndex: Integer;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
     picturesFrame := mainForm.BilderGalerieFrame;
     AssertTrue('TabSheet9 should stream its production pictures frame.',
       Assigned(picturesFrame));
     AssertTrue('The pictures frame should be parented by TabSheet9.',
-      picturesFrame.Parent = mainForm.TabSheet9);
+      picturesFrame.Parent = mainForm.Tabs[7]);
     AssertEquals('The pictures tab caption should remain unchanged.',
-      'Bilder', mainForm.TabSheet9.Caption);
+      'Bilder', mainForm.Tabs[7].Caption);
     AssertEquals('The pictures tab image index should remain unchanged.',
-      8, mainForm.TabSheet9.ImageIndex);
+      8, mainForm.Tabs[7].ImageIndex);
     AssertEquals('The pictures frame should own all 25 images and 6 labels.',
       31, picturesFrame.ComponentCount);
 
@@ -1487,9 +1487,9 @@ begin
     AssertFalse('lblWert97 should remain initially hidden.',
       picturesFrame.lblWert97.Visible);
     AssertTrue('The pictures tab show event should route to the frame.',
-      mainForm.TabSheet9.OnShow = @picturesFrame.TabSheet9Show);
+      mainForm.Tabs[7].OnShow = @picturesFrame.TabSheet9Show);
     AssertTrue('The pictures tab exit event should route to the frame.',
-      mainForm.TabSheet9.OnExit = @picturesFrame.TabSheet9Exit);
+      mainForm.Tabs[7].OnExit = @picturesFrame.TabSheet9Exit);
   finally
     mainForm.Free;
   end;
@@ -1497,13 +1497,13 @@ end;
 
 procedure TTestAHW52PicturesFrame.TestReadOnlyPlaceholderHidesAndClearsAllSlots;
 var
-  MainForm: TForm1;
+  MainForm: TAHNHauptfenster;
   Frame: TBilderGalerieFrame;
   Status: TLabel;
   I, OriginalCount: Integer;
 begin
   Application.Initialize;
-  MainForm := TForm1.Create(nil);
+  MainForm := TAHNHauptfenster.Create(nil);
   try
     Frame := MainForm.BilderGalerieFrame;
     Frame.imgGalerie.Picture.Bitmap.SetSize(2, 2);
@@ -1551,7 +1551,7 @@ procedure TTestAHW52PicturesFrame.TestConfiguredPicturesLoadOnlyForRequestedPers
 var
   Id: TGUID;
   Root, Pictures, FirstFile, LastFile, BrokenFile, OversizedFile: string;
-  FrameHost: TForm1;
+  FrameHost: TAHNHauptfenster;
   Frame: TBilderGalerieFrame;
   Reader: IAHW52PictureGalleryRepository;
   ViewModel: IAHW52PicturesViewModel;
@@ -1641,7 +1641,7 @@ begin
     end;
 
     Application.Initialize;
-    FrameHost := TForm1.Create(nil);
+    FrameHost := TAHNHauptfenster.Create(nil);
     try
       Frame := FrameHost.BilderGalerieFrame;
       Reader := CreateAHW52PictureGalleryRepository(Root);
