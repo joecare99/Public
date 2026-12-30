@@ -19,6 +19,7 @@ type
   published
     procedure StagesInsertUpdateDeleteAndReportsRowsAffected;
     procedure StagesExplicitCodePageWithoutLoss;
+    procedure StagesAlphaPrimaryKeyWithRegisteredComparator;
     procedure RollbackRestoresOriginalRows;
     procedure FailedWritesDoNotChangeStagedRows;
     procedure AutoIncrementPrimaryKeysAreGeneratedAndNotReused;
@@ -28,6 +29,9 @@ type
   end;
 
 implementation
+
+uses
+  DBParadoxComparator, DBParadoxIntl850Comparator;
 
 function TTestDBParadoxStagedTable.Fields: TDBParadoxRecordFields;
 begin
@@ -105,6 +109,56 @@ begin
     CheckTrue(Rows[0][1] = Name);
   finally
     Table.Free;
+  end;
+end;
+
+procedure TTestDBParadoxStagedTable.StagesAlphaPrimaryKeyWithRegisteredComparator;
+var
+  AlphaFields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Table: TDBParadoxStagedTable;
+  Factory: TDBParadoxComparatorFactory;
+  KeyBytes: TBytes;
+  KeyValue: UnicodeString;
+begin
+  AlphaFields := Fields;
+  AlphaFields[0].TypeCode := $01;
+  AlphaFields[0].Length := 8;
+  Rows := [['Kulmbach', 'One'], ['Koln', 'Two']];
+  KeyValue := UnicodeString('K') + WideChar($00F6) + 'ln';
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Factory.RegisterComparatorForSortOrder('intl850',
+      TDBParadoxIntl850Comparator.Create);
+    Table := TDBParadoxStagedTable.Create('SyntheticAlpha.DB', AlphaFields,
+      0, Rows, 0, 850, Factory, 'intl850');
+    try
+      CheckEquals(1, Table.Insert([KeyValue, 'Three']));
+      KeyBytes := EncodeDBParadoxRecord([AlphaFields[0]], [KeyValue], nil, 850);
+      CheckEquals(1, Table.UpdateByPrimaryKey(KeyBytes,
+        [KeyValue, 'Changed']));
+      CheckEquals('Changed', Table.Rows[2][1]);
+      CheckEquals(1, Table.DeleteByPrimaryKey(KeyBytes));
+      CheckEquals(2, Table.RowCount);
+      try
+        Table.Insert(['Koln', 'Duplicate']);
+        Fail('Duplicate alpha primary keys must be rejected.');
+      except
+        on E: EDBParadoxStagedTableError do ;
+      end;
+    finally
+      Table.Free;
+    end;
+  finally
+    Factory.Free;
+  end;
+  try
+    Table := TDBParadoxStagedTable.Create('SyntheticAlpha.DB', AlphaFields,
+      0, Rows, 0, 850);
+    Table.Free;
+    Fail('An alpha primary key with an explicit code page needs a comparator.');
+  except
+    on E: EDBParadoxStagedTableError do ;
   end;
 end;
 

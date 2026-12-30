@@ -449,7 +449,8 @@ begin
             Result.FMembers[IndexMemberIndex].Data,
             Extensions[DataMemberIndex], Extensions[IndexMemberIndex],
             RecordFields, DatabaseRevision, DataBlockCount, 0,
-            Result.FSecondaryIndexes[Index], AComparatorFactory);
+            Result.FSecondaryIndexes[Index], AComparatorFactory,
+            Result.FPrimaryKeyFieldIndex);
         end;
       end;
 

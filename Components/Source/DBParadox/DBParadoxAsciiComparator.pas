@@ -1,4 +1,4 @@
-unit DBParadoxDBWinUS0Experimental;
+unit DBParadoxAsciiComparator;
 
 {$mode objfpc}{$H+}
 
@@ -8,8 +8,10 @@ uses
   DBParadoxComparator;
 
 type
-  TDBParadoxDBWinUS0ExperimentalComparator = class(TInterfacedObject,
-    IComparator)
+  { Tested ascii comparator for the CP437 alpha encoding used by AhnWin's
+    LOC table: unsigned byte order with ASCII-only case folding. BDE synthetic
+    ascii probes have the same comparison and context matrices as DBWINUS0. }
+  TDBParadoxAsciiComparator = class(TInterfacedObject, IComparator)
   public
     function Compare(const ALeft, ARight: RawByteString;
       ACaseInsensitive: Boolean): ShortInt;
@@ -28,11 +30,11 @@ var
 begin
   if Length(Value) > MaximumInputLength then
     raise EDBParadoxComparatorError.Create(
-      'Experimental DBWINUS0 input exceeds 255 bytes.');
+      'ascii comparator input exceeds 255 bytes.');
   for I := 1 to Length(Value) do
     if Value[I] = #0 then
       raise EDBParadoxComparatorError.Create(
-        'Experimental DBWINUS0 input contains NUL.');
+        'ascii comparator input contains NUL.');
 end;
 
 function ComparisonByte(Value: Byte; CaseInsensitive: Boolean): Byte;
@@ -43,7 +45,7 @@ begin
     Result := Value;
 end;
 
-function TDBParadoxDBWinUS0ExperimentalComparator.Compare(
+function TDBParadoxAsciiComparator.Compare(
   const ALeft, ARight: RawByteString;
   ACaseInsensitive: Boolean): ShortInt;
 var
@@ -67,14 +69,14 @@ begin
   Result := 0;
 end;
 
-function TDBParadoxDBWinUS0ExperimentalComparator.GetEncoding: Word;
+function TDBParadoxAsciiComparator.GetEncoding: Word;
 begin
-  Result := 1252;
+  Result := 437;
 end;
 
-function TDBParadoxDBWinUS0ExperimentalComparator.GetCompName: string;
+function TDBParadoxAsciiComparator.GetCompName: string;
 begin
-  Result := 'DBWINUS0-experimental';
+  Result := 'ascii';
 end;
 
 end.

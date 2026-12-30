@@ -12,7 +12,7 @@
         <UnitOutputDirectory Value="..\..\bin\lib\$(PkgName)\$(TargetCPU)-$(TargetOS)"/>
       </SearchPaths>
     </CompilerOptions>
-    <Files Count="24">
+    <Files Count="25">
       <Item1>
         <Filename Value="..\Source\DBParadox\DBParadoxConnection.pas"/>
         <UnitName Value="DBParadoxConnection"/>
@@ -98,17 +98,21 @@
         <UnitName Value="DBParadoxSecondaryKeyComparator"/>
       </Item21>
       <Item22>
-        <Filename Value="..\Source\DBParadox\DBParadoxIntl850Experimental.pas"/>
-        <UnitName Value="DBParadoxIntl850Experimental"/>
+        <Filename Value="..\Source\DBParadox\DBParadoxIntl850Comparator.pas"/>
+        <UnitName Value="DBParadoxIntl850Comparator"/>
       </Item22>
       <Item23>
-        <Filename Value="..\Source\DBParadox\DBParadoxIntlDriversExperimental.pas"/>
-        <UnitName Value="DBParadoxIntlDriversExperimental"/>
+        <Filename Value="..\Source\DBParadox\DBParadoxIntlDriversComparator.pas"/>
+        <UnitName Value="DBParadoxIntlDriversComparator"/>
       </Item23>
       <Item24>
-        <Filename Value="..\Source\DBParadox\DBParadoxDBWinUS0Experimental.pas"/>
-        <UnitName Value="DBParadoxDBWinUS0Experimental"/>
+        <Filename Value="..\Source\DBParadox\DBParadoxDBWinUS0Comparator.pas"/>
+        <UnitName Value="DBParadoxDBWinUS0Comparator"/>
       </Item24>
+      <Item25>
+        <Filename Value="..\Source\DBParadox\DBParadoxAsciiComparator.pas"/>
+        <UnitName Value="DBParadoxAsciiComparator"/>
+      </Item25>
     </Files>
     <CompatibilityMode Value="True"/>
     <RequiredPkgs Count="1">

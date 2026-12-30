@@ -6,7 +6,7 @@ interface
 
 uses
   SysUtils, DBParadoxFamilyPublisher, DBParadoxRecordEncoder,
-  DBParadoxTableFileBuilder;
+  DBParadoxTableFileBuilder, DBParadoxComparator;
 
 type
   EDBParadoxPrimaryFamilyValidationError = class(Exception);
@@ -24,13 +24,16 @@ type
     FBuiltFiles: TDBParadoxBuiltFiles;
     FBuildActive: Boolean;
     FWrittenMembers: array of Boolean;
+    FComparatorFactory: TDBParadoxComparatorFactory;
     procedure BuildFiles;
   public
     function IncludesMemoMember: Boolean;
     constructor Create(const ADatabaseTemplate, APrimaryIndexTemplate: TBytes;
       const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
       const ARows: TDBParadoxTableRows; const AMemoFile: TBytes = nil;
-      AAlphaCodePage: Word = 0);
+      AAlphaCodePage: Word = 0;
+      AComparatorFactory: TDBParadoxComparatorFactory = nil);
+    destructor Destroy; override;
     procedure BeginBuild(const AStageDirectory, ATableBaseName: string;
       const AMembers: TDBParadoxFamilyMembers);
     procedure BuildMember(const AStageDirectory, ATableBaseName,
@@ -150,7 +153,7 @@ constructor TDBParadoxPrimaryFamilyStageBuilder.Create(
   const ADatabaseTemplate, APrimaryIndexTemplate: TBytes;
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
   const ARows: TDBParadoxTableRows; const AMemoFile: TBytes;
-  AAlphaCodePage: Word);
+  AAlphaCodePage: Word; AComparatorFactory: TDBParadoxComparatorFactory);
 var
   Index: SizeInt;
 begin
@@ -166,6 +169,14 @@ begin
   FRows := Copy(ARows, 0, Length(ARows));
   for Index := 0 to High(FRows) do
     FRows[Index] := Copy(ARows[Index], 0, Length(ARows[Index]));
+  if AComparatorFactory <> nil then
+    FComparatorFactory := AComparatorFactory.Clone;
+end;
+
+destructor TDBParadoxPrimaryFamilyStageBuilder.Destroy;
+begin
+  FComparatorFactory.Free;
+  inherited Destroy;
 end;
 
 function TDBParadoxPrimaryFamilyStageBuilder.IncludesMemoMember: Boolean;
@@ -182,7 +193,7 @@ begin
   try
     FBuiltFiles := BuildDBParadoxTableFiles(FDatabaseTemplate,
       FPrimaryIndexTemplate, FFields, FPrimaryKeyFieldIndex, FRows, MemoWriter,
-      FAlphaCodePage);
+      FAlphaCodePage, FComparatorFactory);
   finally
     MemoWriter.Free;
   end;

@@ -5,7 +5,8 @@ unit DBParadoxStagedTable;
 interface
 
 uses
-  SysUtils, DBParadoxRecordEncoder, DBParadoxTableFileBuilder;
+  SysUtils, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
+  DBParadoxComparator, DBParadoxSecondaryKeyComparator;
 
 type
   EDBParadoxStagedTableError = class(Exception);
@@ -21,11 +22,13 @@ type
     FOriginalRows: TDBParadoxTableRows;
     FRows: TDBParadoxTableRows;
     FState: TDBParadoxStagedTableState;
+    FPrimaryKeyComparator: TDBParadoxSecondaryKeyComparator;
     procedure RequireActive;
     procedure ValidateRow(const AValues: TDBParadoxRecordValues;
       AllowAutoIncrementValue: Boolean = False);
     procedure ValidateKey(const AKey: TBytes);
     function EncodeKey(const AValues: TDBParadoxRecordValues): TBytes;
+    function KeysEqual(const ALeft, ARight: TBytes): Boolean;
     function FindRowByKey(const AKey: TBytes): SizeInt;
     procedure ValidateUniqueKeys(const ARows: TDBParadoxTableRows);
     function GetRowCount: SizeInt;
@@ -33,7 +36,10 @@ type
     constructor Create(const ATableName: string;
       const AFields: TDBParadoxRecordFields;
       APrimaryKeyFieldIndex: SizeInt; const ARows: TDBParadoxTableRows;
-      AInitialAutoIncrementValue: Cardinal = 0; AAlphaCodePage: Word = 0);
+      AInitialAutoIncrementValue: Cardinal = 0; AAlphaCodePage: Word = 0;
+      AComparatorFactory: TDBParadoxComparatorFactory = nil;
+      const ASortOrder: string = '');
+    destructor Destroy; override;
     function Insert(const AValues: TDBParadoxRecordValues): Integer;
     function UpdateByPrimaryKey(const AKey: TBytes;
       const AValues: TDBParadoxRecordValues): Integer;
@@ -87,10 +93,13 @@ end;
 constructor TDBParadoxStagedTable.Create(const ATableName: string;
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
   const ARows: TDBParadoxTableRows; AInitialAutoIncrementValue: Cardinal;
-  AAlphaCodePage: Word);
+  AAlphaCodePage: Word; AComparatorFactory: TDBParadoxComparatorFactory;
+  const ASortOrder: string);
 var
   FieldIndex, RowIndex, AutoIncrementFieldIndex: SizeInt;
   ExistingAutoIncrementValue: Int64;
+  TextComparator: IComparator;
+  KeyFields: TDBParadoxSecondaryKeyFields;
 begin
   inherited Create;
   if Trim(ATableName) = '' then
@@ -121,10 +130,24 @@ begin
     [ParadoxAlpha, ParadoxLong, ParadoxAutoIncrement]) then
     raise EDBParadoxStagedTableError.Create(
       'The primary key must be Alpha, Long or autoincrement.');
-  if (FAlphaCodePage <> 0) and
-    (FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAlpha) then
-    raise EDBParadoxStagedTableError.Create(
-      'Explicit alpha code pages require a verified primary-key collation.');
+  if FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAlpha then
+  begin
+    if AComparatorFactory <> nil then
+    begin
+      if Trim(ASortOrder) = '' then
+        raise EDBParadoxStagedTableError.Create(
+          'An alpha primary key requires the table sort order.');
+      TextComparator := AComparatorFactory.GetComparatorForSortOrder(ASortOrder);
+      SetLength(KeyFields, 1);
+      KeyFields[0].TypeCode := ParadoxAlpha;
+      KeyFields[0].Width := FFields[FPrimaryKeyFieldIndex].Length;
+      FPrimaryKeyComparator := TDBParadoxSecondaryKeyComparator.Create(
+        KeyFields, TextComparator, False);
+    end
+    else if FAlphaCodePage <> 0 then
+      raise EDBParadoxStagedTableError.Create(
+        'Explicit alpha code pages require a registered comparator for the primary key.');
+  end;
 
   AutoIncrementFieldIndex := -1;
   for FieldIndex := 0 to High(FFields) do
@@ -164,6 +187,12 @@ begin
   ValidateUniqueKeys(FOriginalRows);
   FRows := CopyRows(FOriginalRows);
   FState := dpstActive;
+end;
+
+destructor TDBParadoxStagedTable.Destroy;
+begin
+  FPrimaryKeyComparator.Free;
+  inherited Destroy;
 end;
 
 procedure TDBParadoxStagedTable.RequireActive;
@@ -283,6 +312,17 @@ begin
     [AValues[FPrimaryKeyFieldIndex]], nil, FAlphaCodePage);
 end;
 
+function TDBParadoxStagedTable.KeysEqual(const ALeft, ARight: TBytes): Boolean;
+begin
+  if Length(ALeft) <> Length(ARight) then
+    Exit(False);
+  if FPrimaryKeyComparator <> nil then
+    Result := FPrimaryKeyComparator.Compare(ALeft, ARight) = 0
+  else
+    Result := (Length(ALeft) = 0) or
+      (CompareByte(ALeft[0], ARight[0], Length(ALeft)) = 0);
+end;
+
 function TDBParadoxStagedTable.FindRowByKey(const AKey: TBytes): SizeInt;
 var
   RowIndex: SizeInt;
@@ -291,9 +331,7 @@ begin
   for RowIndex := 0 to High(FRows) do
   begin
     CandidateKey := EncodeKey(FRows[RowIndex]);
-    if (Length(CandidateKey) = Length(AKey)) and
-      ((Length(AKey) = 0) or
-       (CompareByte(CandidateKey[0], AKey[0], Length(AKey)) = 0)) then
+    if KeysEqual(CandidateKey, AKey) then
       Exit(RowIndex);
   end;
   Result := -1;
@@ -311,9 +349,7 @@ begin
     for OtherIndex := 0 to RowIndex - 1 do
     begin
       OtherKey := EncodeKey(ARows[OtherIndex]);
-      if (Length(Key) = Length(OtherKey)) and
-        ((Length(Key) = 0) or
-         (CompareByte(Key[0], OtherKey[0], Length(Key)) = 0)) then
+      if KeysEqual(Key, OtherKey) then
         raise EDBParadoxStagedTableError.Create(
           'Primary-key values must be unique.');
     end;
@@ -395,9 +431,7 @@ begin
     if OtherIndex <> RowIndex then
     begin
       OtherKey := EncodeKey(FRows[OtherIndex]);
-      if (Length(NewKey) = Length(OtherKey)) and
-        ((Length(NewKey) = 0) or
-         (CompareByte(NewKey[0], OtherKey[0], Length(NewKey)) = 0)) then
+      if KeysEqual(NewKey, OtherKey) then
         raise EDBParadoxStagedTableError.Create(
           'Primary-key values must be unique.');
     end;

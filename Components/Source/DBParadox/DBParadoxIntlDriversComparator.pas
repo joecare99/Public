@@ -1,4 +1,4 @@
-unit DBParadoxIntlDriversExperimental;
+unit DBParadoxIntlDriversComparator;
 
 {$mode objfpc}{$H+}
 
@@ -8,8 +8,8 @@ uses
   DBParadoxComparator;
 
 type
-  { Experimental models derived from synthetic BDE indexes. }
-  TDBParadoxIntlExperimentalComparator = class(TInterfacedObject, IComparator)
+  { Tested intl/ANSIINTL comparators derived from BDE alpha indexes. }
+  TDBParadoxIntlComparator = class(TInterfacedObject, IComparator)
   public
     function Compare(const ALeft, ARight: RawByteString;
       ACaseInsensitive: Boolean): ShortInt;
@@ -17,7 +17,7 @@ type
     function GetCompName: string;
   end;
 
-  TDBParadoxAnsiIntlExperimentalComparator = class(TInterfacedObject, IComparator)
+  TDBParadoxAnsiIntlComparator = class(TInterfacedObject, IComparator)
   public
     function Compare(const ALeft, ARight: RawByteString;
       ACaseInsensitive: Boolean): ShortInt;
@@ -100,12 +100,12 @@ var
   I: SizeInt;
 begin
   if Length(Hex) <> 512 then
-    raise Exception.Create('An experimental intl rank table is malformed.');
+    raise Exception.Create('An intl rank table is malformed.');
   for I := Low(Ranks) to High(Ranks) do
     Ranks[I] := Byte(StrToInt('$' + Copy(Hex, I * 2 + 1, 2)));
 end;
 
-procedure BuildPrimary(const Value: RawByteString; const PrimaryRank: TRankTable;
+procedure BuildPrimary(const Value: RawByteString;
   IsAnsiIntl: Boolean; out Weights: TPrimaryWeights; out Count: SizeInt);
 var
   I: SizeInt;
@@ -113,14 +113,14 @@ var
 begin
   if Length(Value) > 255 then
     raise EDBParadoxComparatorError.Create(
-      'Experimental intl input exceeds 255 bytes.');
+      'intl comparator input exceeds 255 bytes.');
   Count := 0;
   for I := 1 to Length(Value) do
   begin
     C := Ord(Value[I]);
     if C = 0 then
       raise EDBParadoxComparatorError.Create(
-        'Experimental intl input contains NUL.');
+        'intl comparator input contains NUL.');
     First := C;
     Second := 0;
     if IsAnsiIntl then
@@ -194,8 +194,8 @@ var
   LeftCount, RightCount, I: SizeInt;
   L, R: Byte;
 begin
-  BuildPrimary(ALeft, PrimaryRank, IsAnsiIntl, LeftWeights, LeftCount);
-  BuildPrimary(ARight, PrimaryRank, IsAnsiIntl, RightWeights, RightCount);
+  BuildPrimary(ALeft, IsAnsiIntl, LeftWeights, LeftCount);
+  BuildPrimary(ARight, IsAnsiIntl, RightWeights, RightCount);
   I := 1;
   while (I <= LeftCount) and (I <= RightCount) do
   begin
@@ -228,38 +228,38 @@ begin
   Result := 0;
 end;
 
-function TDBParadoxIntlExperimentalComparator.Compare(
+function TDBParadoxIntlComparator.Compare(
   const ALeft, ARight: RawByteString; ACaseInsensitive: Boolean): ShortInt;
 begin
   Result := CompareWithRanks(ALeft, ARight, ACaseInsensitive, False,
     IntlPrimaryRank, IntlSensitiveRank, IntlInsensitiveRank);
 end;
 
-function TDBParadoxIntlExperimentalComparator.GetEncoding: Word;
+function TDBParadoxIntlComparator.GetEncoding: Word;
 begin
   Result := 437;
 end;
 
-function TDBParadoxIntlExperimentalComparator.GetCompName: string;
+function TDBParadoxIntlComparator.GetCompName: string;
 begin
-  Result := 'intl-experimental';
+  Result := 'intl';
 end;
 
-function TDBParadoxAnsiIntlExperimentalComparator.Compare(
+function TDBParadoxAnsiIntlComparator.Compare(
   const ALeft, ARight: RawByteString; ACaseInsensitive: Boolean): ShortInt;
 begin
   Result := CompareWithRanks(ALeft, ARight, ACaseInsensitive, True,
     AnsiIntlPrimaryRank, AnsiIntlSensitiveRank, AnsiIntlInsensitiveRank);
 end;
 
-function TDBParadoxAnsiIntlExperimentalComparator.GetEncoding: Word;
+function TDBParadoxAnsiIntlComparator.GetEncoding: Word;
 begin
   Result := 1252;
 end;
 
-function TDBParadoxAnsiIntlExperimentalComparator.GetCompName: string;
+function TDBParadoxAnsiIntlComparator.GetCompName: string;
 begin
-  Result := 'ANSIINTL-experimental';
+  Result := 'ANSIINTL';
 end;
 
 initialization

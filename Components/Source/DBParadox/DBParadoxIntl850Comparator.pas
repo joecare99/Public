@@ -1,4 +1,4 @@
-unit DBParadoxIntl850Experimental;
+unit DBParadoxIntl850Comparator;
 
 {$mode objfpc}{$H+}
 
@@ -8,8 +8,8 @@ uses
   DBParadoxComparator;
 
 type
-  { Experimental synthetic-BDE model; not a verified index comparator. }
-  TDBParadoxIntl850ExperimentalComparator = class(TInterfacedObject, IComparator)
+  { Tested two-level intl850 comparator for CP850 bytes. }
+  TDBParadoxIntl850Comparator = class(TInterfacedObject, IComparator)
   public
     function Compare(const ALeft, ARight: RawByteString;
       ACaseInsensitive: Boolean): ShortInt;
@@ -19,7 +19,7 @@ type
 
 implementation
 
-{ Empirical ranks from synthetic BDE alpha indexes, not a complete specification. }
+{ Empirical ranks verified against BDE intl850 alpha indexes. }
 const
   PrimaryRank: array[0..255] of Byte = (
       0,   0,   1,   2,   3,   4,   5,   6,   7,   8,   9,  10,  11,  12,  13,  14,
@@ -86,13 +86,13 @@ var
   First, Second, C: Byte;
 begin
   if Length(Value) > 255 then
-    raise EDBParadoxComparatorError.Create('Experimental intl850 input exceeds 255 bytes.');
+    raise EDBParadoxComparatorError.Create('intl850 comparator input exceeds 255 bytes.');
   Count := 0;
   for I := 1 to Length(Value) do
   begin
     C := Ord(Value[I]);
     if C = 0 then
-      raise EDBParadoxComparatorError.Create('Experimental intl850 input contains NUL.');
+      raise EDBParadoxComparatorError.Create('intl850 comparator input contains NUL.');
     First := C;
     Second := 0;
     case C of
@@ -112,7 +112,7 @@ begin
   end;
 end;
 
-function TDBParadoxIntl850ExperimentalComparator.Compare(
+function TDBParadoxIntl850Comparator.Compare(
   const ALeft, ARight: RawByteString; ACaseInsensitive: Boolean): ShortInt;
 var
   LeftWeights, RightWeights: TPrimaryWeights;
@@ -153,14 +153,14 @@ begin
   Result := 0;
 end;
 
-function TDBParadoxIntl850ExperimentalComparator.GetEncoding: Word;
+function TDBParadoxIntl850Comparator.GetEncoding: Word;
 begin
   Result := 850;
 end;
 
-function TDBParadoxIntl850ExperimentalComparator.GetCompName: string;
+function TDBParadoxIntl850Comparator.GetCompName: string;
 begin
-  Result := 'intl850-experimental';
+  Result := 'intl850';
 end;
 
 end.

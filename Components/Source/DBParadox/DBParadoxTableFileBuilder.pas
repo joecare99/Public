@@ -5,7 +5,7 @@ unit DBParadoxTableFileBuilder;
 interface
 
 uses
-  SysUtils, DBParadoxRecordEncoder, DBParadoxMemo;
+  SysUtils, DBParadoxRecordEncoder, DBParadoxMemo, DBParadoxComparator;
 
 type
   EDBParadoxTableBuildError = class(Exception);
@@ -30,7 +30,9 @@ function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
   PrimaryKeyFieldIndex: SizeInt;
   const Rows: TDBParadoxTableRows;
   AMemoWriter: TDBParadoxMemoWriter;
-  AlphaCodePage: Word = 0): TDBParadoxBuiltFiles; overload;
+  AlphaCodePage: Word = 0;
+  AComparatorFactory: TDBParadoxComparatorFactory = nil): TDBParadoxBuiltFiles; overload;
+function ReadDBParadoxTableSortOrder(const DatabaseTemplate: TBytes): string;
 function ReadDBParadoxAutoIncrementCounter(
   const DatabaseTemplate: TBytes): Cardinal;
 procedure AdvanceDBParadoxAutoIncrementCounter(var DatabaseTemplate: TBytes;
@@ -39,7 +41,8 @@ procedure AdvanceDBParadoxAutoIncrementCounter(var DatabaseTemplate: TBytes;
 implementation
 
 uses
-  DBParadoxIndexFileBuilder, DBParadoxBlockCipher;
+  DBParadoxIndexFileBuilder, DBParadoxBlockCipher,
+  DBParadoxSecondaryKeyComparator;
 
 const
   ParadoxAutoIncrement = $16;
@@ -259,8 +262,51 @@ begin
   Result := Length(Left) - Length(Right);
 end;
 
+function ReadDBParadoxTableSortOrder(const DatabaseTemplate: TBytes): string;
+var
+  Header: TTableHeader;
+  Version: Byte;
+  TableNameLength, Offset, StartOffset: SizeInt;
+  FieldIndex: Integer;
+begin
+  Result := '';
+  Header := ReadTableHeader(DatabaseTemplate, 0, 'database template');
+  Version := DatabaseTemplate[$39];
+  if (Version <> $0B) and (Version <> $0C) then
+    raise EDBParadoxUnsupportedTableFeature.CreateFmt(
+      'Paradox table version 0x%.2x is not supported.', [Version]);
+  if Version = $0C then
+    TableNameLength := 261
+  else
+    TableNameLength := 79;
+  Offset := DataHeaderSize + Header.FieldCount * 6 + 4 + TableNameLength;
+  if Offset > Header.HeaderSize then
+    raise EDBParadoxTableBuildError.Create(
+      'The Paradox field-name table exceeds the database template header.');
+  for FieldIndex := 0 to Header.FieldCount - 1 do
+    ReadAsciiFieldName(DatabaseTemplate, Offset, Header.HeaderSize);
+  Inc(Offset, Header.FieldCount * SizeOf(Word));
+  StartOffset := Offset;
+  while (Offset < Header.HeaderSize) and
+    (DatabaseTemplate[Offset] in [33..126]) do
+    Inc(Offset);
+  if (StartOffset < Offset) and (Offset < Header.HeaderSize) and
+    (DatabaseTemplate[Offset] = 0) then
+    SetString(Result, PAnsiChar(@DatabaseTemplate[StartOffset]),
+      Offset - StartOffset);
+end;
+
+function CompareKeys(const Left, Right: TBytes;
+  AComparator: TDBParadoxSecondaryKeyComparator): Integer;
+begin
+  if AComparator <> nil then
+    Result := AComparator.Compare(Left, Right)
+  else
+    Result := CompareBytes(Left, Right);
+end;
+
 procedure SortEncodedRecords(var Records: TEncodedRecords;
-  Left, Right: SizeInt);
+  Left, Right: SizeInt; AComparator: TDBParadoxSecondaryKeyComparator);
 var
   I, J: SizeInt;
   Pivot: TBytes;
@@ -272,9 +318,9 @@ begin
     J := Right;
     Pivot := Records[Left + (Right - Left) div 2].Key;
     repeat
-      while CompareBytes(Records[I].Key, Pivot) < 0 do
+      while CompareKeys(Records[I].Key, Pivot, AComparator) < 0 do
         Inc(I);
-      while CompareBytes(Records[J].Key, Pivot) > 0 do
+      while CompareKeys(Records[J].Key, Pivot, AComparator) > 0 do
         Dec(J);
       if I <= J then
       begin
@@ -289,13 +335,13 @@ begin
     if (J - Left) < (Right - I) then
     begin
       if Left < J then
-        SortEncodedRecords(Records, Left, J);
+        SortEncodedRecords(Records, Left, J, AComparator);
       Left := I;
     end
     else
     begin
       if I < Right then
-        SortEncodedRecords(Records, I, Right);
+        SortEncodedRecords(Records, I, Right, AComparator);
       Right := J;
     end;
   end;
@@ -543,7 +589,8 @@ function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
   PrimaryKeyFieldIndex: SizeInt;
   const Rows: TDBParadoxTableRows;
   AMemoWriter: TDBParadoxMemoWriter;
-  AlphaCodePage: Word): TDBParadoxBuiltFiles;
+  AlphaCodePage: Word;
+  AComparatorFactory: TDBParadoxComparatorFactory): TDBParadoxBuiltFiles;
 var
   DatabaseHeader, PrimaryIndexHeader: TTableHeader;
   ResolvedRows: TDBParadoxTableRows;
@@ -558,6 +605,10 @@ var
   TableBlock: TBytes;
   OutputSize: Int64;
   BlockOffset: SizeInt;
+  SortOrder: string;
+  TextComparator: IComparator;
+  PrimaryKeyComparator: TDBParadoxSecondaryKeyComparator;
+  KeyFields: TDBParadoxSecondaryKeyFields;
 begin
   Result.DatabaseFile := nil;
   Result.PrimaryIndexFile := nil;
@@ -574,10 +625,22 @@ begin
   PrimaryIndexHeader := ReadTableHeader(
     EmptyPrimaryIndexTemplate, 1, 'primary-index template');
   ValidateFields(Fields, DatabaseHeader, PrimaryKeyFieldIndex);
-  if (AlphaCodePage <> 0) and
-    (Fields[PrimaryKeyFieldIndex].TypeCode = $01) then
-    raise EDBParadoxUnsupportedTableFeature.Create(
-      'Explicit alpha code pages require a verified primary-key collation.');
+  TextComparator := nil;
+  SortOrder := '';
+  if Fields[PrimaryKeyFieldIndex].TypeCode = $01 then
+  begin
+    if AComparatorFactory <> nil then
+    begin
+      SortOrder := ReadDBParadoxTableSortOrder(EmptyDatabaseTemplate);
+      if SortOrder = '' then
+        raise EDBParadoxUnsupportedTableFeature.Create(
+          'An alpha primary key requires a table sort order with a registered comparator.');
+      TextComparator := AComparatorFactory.GetComparatorForSortOrder(SortOrder);
+    end
+    else if AlphaCodePage <> 0 then
+      raise EDBParadoxUnsupportedTableFeature.Create(
+        'Alpha primary keys with an explicit alpha code page require a registered comparator factory.');
+  end;
   ValidateTableTemplateFields(
     EmptyDatabaseTemplate, DatabaseHeader, Fields);
   ValidateEmptyTemplates(
@@ -621,13 +684,26 @@ begin
       KeyOffset,
       Fields[PrimaryKeyFieldIndex].Length);
   end;
-  SortEncodedRecords(EncodedRecords, 0, High(EncodedRecords));
-  for RowIndex := 1 to High(EncodedRecords) do
-    if CompareBytes(
-      EncodedRecords[RowIndex - 1].Key,
-      EncodedRecords[RowIndex].Key) = 0 then
-      raise EDBParadoxTableBuildError.Create(
-        'Primary-key values must be unique.');
+  PrimaryKeyComparator := nil;
+  try
+    if TextComparator <> nil then
+    begin
+      SetLength(KeyFields, 1);
+      KeyFields[0].TypeCode := $01;
+      KeyFields[0].Width := Fields[PrimaryKeyFieldIndex].Length;
+      PrimaryKeyComparator := TDBParadoxSecondaryKeyComparator.Create(
+        KeyFields, TextComparator, False);
+    end;
+    SortEncodedRecords(EncodedRecords, 0, High(EncodedRecords),
+      PrimaryKeyComparator);
+    for RowIndex := 1 to High(EncodedRecords) do
+      if CompareKeys(EncodedRecords[RowIndex - 1].Key,
+        EncodedRecords[RowIndex].Key, PrimaryKeyComparator) = 0 then
+        raise EDBParadoxTableBuildError.Create(
+          'Primary-key values must be unique.');
+  finally
+    PrimaryKeyComparator.Free;
+  end;
 
   BlockSize := DatabaseHeader.MaximumTableSize * 1024;
   PhysicalCapacity :=

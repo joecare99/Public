@@ -91,13 +91,15 @@ procedure DiscoverDBParadoxSecondaryFamilyIndex(const DataFile,
   const AFields: TDBParadoxRecordFields; APrimaryIndexRevision,
   ATableDataBlockCount: Integer; ADatabaseEncryption: Cardinal;
   out AIndex: TDBParadoxSecondaryFamilyIndex;
-  AComparatorFactory: TDBParadoxComparatorFactory = nil);
+  AComparatorFactory: TDBParadoxComparatorFactory = nil;
+  APrimaryKeyFieldIndex: SizeInt = -1);
 
 implementation
 
 uses
   Classes, DBParadoxFileReader, DBParadoxMemo,
-  DBParadoxSecondaryIndexValidator, DBParadoxFamilyShape;
+  DBParadoxSecondaryIndexValidator, DBParadoxFamilyShape,
+  DBParadoxSecondaryKeyComparator;
 
 procedure WriteUInt32LE(var AData: TBytes; AOffset: SizeInt;
   AValue: Cardinal); forward;
@@ -155,7 +157,8 @@ procedure DiscoverDBParadoxSecondaryFamilyIndex(const DataFile,
   const AFields: TDBParadoxRecordFields; APrimaryIndexRevision,
   ATableDataBlockCount: Integer; ADatabaseEncryption: Cardinal;
   out AIndex: TDBParadoxSecondaryFamilyIndex;
-  AComparatorFactory: TDBParadoxComparatorFactory);
+  AComparatorFactory: TDBParadoxComparatorFactory;
+  APrimaryKeyFieldIndex: SizeInt);
 var
   KeyFields: TDBParadoxSecondaryIndexFields;
   FieldIndex, KeyFieldIndex, OtherIndex: SizeInt;
@@ -225,9 +228,11 @@ begin
           [AFields[KeyFieldIndex].Name]);
       for OtherIndex := 0 to FieldIndex - 1 do
         if DiscoveredIndex.KeyFieldIndexes[OtherIndex] = KeyFieldIndex then
-          raise EDBParadoxSecondaryFamilyValidationError.CreateFmt(
-            'Secondary index repeats table field "%s".',
-            [AFields[KeyFieldIndex].Name]);
+          if (AComparatorFactory = nil) or
+            (KeyFieldIndex <> APrimaryKeyFieldIndex) then
+            raise EDBParadoxSecondaryFamilyValidationError.CreateFmt(
+              'Secondary index repeats table field "%s".',
+              [AFields[KeyFieldIndex].Name]);
       DiscoveredIndex.KeyFieldIndexes[FieldIndex] := KeyFieldIndex;
     end;
     if AComparatorFactory = nil then
@@ -434,9 +439,19 @@ begin
   Result := Length(ALeft) - Length(ARight);
 end;
 
+function ComparePrimaryKeys(const ALeft, ARight: TBytes;
+  AComparator: TDBParadoxSecondaryKeyComparator): Integer;
+begin
+  if AComparator <> nil then
+    Result := AComparator.Compare(ALeft, ARight)
+  else
+    Result := CompareBytes(ALeft, ARight);
+end;
+
 procedure ValidateIndexDefinitions(const AFields: TDBParadoxRecordFields;
   APrimaryKeyFieldIndex: SizeInt;
-  const AIndexes: TDBParadoxSecondaryFamilyIndexes);
+  const AIndexes: TDBParadoxSecondaryFamilyIndexes;
+  AComparatorFactory: TDBParadoxComparatorFactory);
 var
   Index, FieldIndex, OtherFieldIndex, KeyLength, HeaderFieldCount,
     HeaderKeyFieldCount, FieldOffset, KeyFieldCount, IndexFieldCount: SizeInt;
@@ -500,9 +515,12 @@ begin
       for OtherFieldIndex := 0 to FieldIndex - 1 do
         if AIndexes[Index].KeyFieldIndexes[FieldIndex] =
           AIndexes[Index].KeyFieldIndexes[OtherFieldIndex] then
-          raise EDBParadoxSecondaryFamilyValidationError.CreateFmt(
-            'Index %s repeats a key field.',
-            [AIndexes[Index].DataExtension]);
+          if (AComparatorFactory = nil) or
+            (AIndexes[Index].KeyFieldIndexes[FieldIndex] <>
+              APrimaryKeyFieldIndex) then
+            raise EDBParadoxSecondaryFamilyValidationError.CreateFmt(
+              'Index %s repeats a key field.',
+              [AIndexes[Index].DataExtension]);
       if (DataTemplate[FieldOffset + FieldIndex * 2] <>
         AFields[AIndexes[Index].KeyFieldIndexes[FieldIndex]].TypeCode) or
         (DataTemplate[FieldOffset + FieldIndex * 2 + 1] <>
@@ -537,7 +555,8 @@ begin
           [AIndexes[Index].DataExtension, FieldIndex]);
       Inc(FieldOffset, 2);
     end;
-    if (DataTemplate[4] = 8) and (DataTemplate[$55] = 1) then
+    if (AComparatorFactory = nil) and (DataTemplate[4] = 8) and
+      (DataTemplate[$55] = 1) then
       for FieldIndex := 0 to KeyFieldCount - 1 do
         if (AIndexes[Index].KeyFieldIndexes[FieldIndex] =
           APrimaryKeyFieldIndex) and
@@ -550,13 +569,18 @@ end;
 
 function BuildSortedSourceRows(const ADatabaseTemplate: TBytes;
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-  const ARows: TDBParadoxTableRows; AAlphaCodePage: Word): TEncodedSourceRows;
+  const ARows: TDBParadoxTableRows; AAlphaCodePage: Word;
+  AComparatorFactory: TDBParadoxComparatorFactory): TEncodedSourceRows;
 var
   RecordSize, RecordsPerBlock, BlockSize, KeyOffset: SizeInt;
   FieldIndex, RowIndex, InsertAt: SizeInt;
   Encoded: TBytes;
   ScalarValues: TDBParadoxRecordValues;
   Item: TEncodedSourceRow;
+  SortOrder: string;
+  TextComparator: IComparator;
+  KeyComparator: TDBParadoxSecondaryKeyComparator;
+  KeyFields: TDBParadoxSecondaryKeyFields;
 begin
   if (APrimaryKeyFieldIndex < 0) or
     (APrimaryKeyFieldIndex >= Length(AFields)) then
@@ -568,6 +592,22 @@ begin
   if Length(ADatabaseTemplate) < $7A then
     raise EDBParadoxSecondaryFamilyValidationError.Create(
       'The database template is truncated.');
+
+  TextComparator := nil;
+  if AFields[APrimaryKeyFieldIndex].TypeCode = $01 then
+  begin
+    if AComparatorFactory <> nil then
+    begin
+      SortOrder := ReadDBParadoxTableSortOrder(ADatabaseTemplate);
+      if SortOrder = '' then
+        raise EDBParadoxSecondaryFamilyValidationError.Create(
+          'An alpha primary key requires a table sort order with a registered comparator.');
+      TextComparator := AComparatorFactory.GetComparatorForSortOrder(SortOrder);
+    end
+    else if AAlphaCodePage <> 0 then
+      raise EDBParadoxSecondaryFamilyValidationError.Create(
+        'Alpha primary keys with an explicit alpha code page require a registered comparator factory.');
+  end;
 
   RecordSize := ReadUInt16LE(ADatabaseTemplate, 0);
   BlockSize := SizeInt(ADatabaseTemplate[5]) * 1024;
@@ -600,23 +640,37 @@ begin
       AFields[APrimaryKeyFieldIndex].Length);
   end;
 
-  for RowIndex := 1 to High(Result) do
-  begin
-    Item := Result[RowIndex];
-    InsertAt := RowIndex;
-    while (InsertAt > 0) and
-      (CompareBytes(Result[InsertAt - 1].PrimaryKey, Item.PrimaryKey) > 0) do
+  KeyComparator := nil;
+  try
+    if TextComparator <> nil then
     begin
-      Result[InsertAt] := Result[InsertAt - 1];
-      Dec(InsertAt);
+      SetLength(KeyFields, 1);
+      KeyFields[0].TypeCode := $01;
+      KeyFields[0].Width := AFields[APrimaryKeyFieldIndex].Length;
+      KeyComparator := TDBParadoxSecondaryKeyComparator.Create(
+        KeyFields, TextComparator, False);
     end;
-    Result[InsertAt] := Item;
+    for RowIndex := 1 to High(Result) do
+    begin
+      Item := Result[RowIndex];
+      InsertAt := RowIndex;
+      while (InsertAt > 0) and
+        (ComparePrimaryKeys(Result[InsertAt - 1].PrimaryKey, Item.PrimaryKey,
+          KeyComparator) > 0) do
+      begin
+        Result[InsertAt] := Result[InsertAt - 1];
+        Dec(InsertAt);
+      end;
+      Result[InsertAt] := Item;
+    end;
+    for RowIndex := 1 to High(Result) do
+      if ComparePrimaryKeys(Result[RowIndex - 1].PrimaryKey,
+        Result[RowIndex].PrimaryKey, KeyComparator) = 0 then
+        raise EDBParadoxSecondaryFamilyValidationError.Create(
+          'Primary-key values must be unique.');
+  finally
+    KeyComparator.Free;
   end;
-  for RowIndex := 1 to High(Result) do
-    if CompareBytes(Result[RowIndex - 1].PrimaryKey,
-      Result[RowIndex].PrimaryKey) = 0 then
-      raise EDBParadoxSecondaryFamilyValidationError.Create(
-        'Primary-key values must be unique.');
   for RowIndex := 0 to High(Result) do
     Result[RowIndex].SourceBlock := RowIndex div RecordsPerBlock + 1;
 end;
@@ -673,19 +727,20 @@ begin
   if Length(ASecondaryFiles) <> Length(AIndexes) then
     raise EDBParadoxSecondaryFamilyValidationError.Create(
       'Secondary-family output storage has an invalid size.');
-  ValidateIndexDefinitions(AFields, APrimaryKeyFieldIndex, AIndexes);
+  ValidateIndexDefinitions(AFields, APrimaryKeyFieldIndex, AIndexes,
+    AComparatorFactory);
   MemoWriter := TDBParadoxMemoWriter.Create(AMemoFile,
     ReadEncryption(ADatabaseTemplate));
   try
     TableFiles := BuildDBParadoxTableFiles(ADatabaseTemplate,
       APrimaryIndexTemplate, AFields, APrimaryKeyFieldIndex, ARows, MemoWriter,
-      AAlphaCodePage);
+      AAlphaCodePage, AComparatorFactory);
     AMemoOutput := TableFiles.MemoFile;
   finally
     MemoWriter.Free;
   end;
   SourceRows := BuildSortedSourceRows(ADatabaseTemplate, AFields,
-    APrimaryKeyFieldIndex, ARows, AAlphaCodePage);
+    APrimaryKeyFieldIndex, ARows, AAlphaCodePage, AComparatorFactory);
   ADatabaseFile := TableFiles.DatabaseFile;
   APrimaryIndexFile := TableFiles.PrimaryIndexFile;
   if Length(APrimaryIndexFile) <= $2C then

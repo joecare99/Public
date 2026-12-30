@@ -16,9 +16,9 @@ uses
   DBParadoxFamilySnapshot, DBParadoxFamilyLock, DBParadoxFamilyPublisher, 
   DBParadoxPrimaryFamilyAdapter, DBParadoxSecondaryFamilyAdapter, 
   DBParadoxSecondaryIndexValidator, DBParadoxBlockCipher, DBParadoxComparator, 
-  DBParadoxSecondaryKeyComparator, DBParadoxIntl850Experimental, 
-  DBParadoxIntlDriversExperimental, DBParadoxDBWinUS0Experimental, 
-  LazarusPackageIntf;
+  DBParadoxSecondaryKeyComparator, DBParadoxIntl850Comparator, 
+  DBParadoxIntlDriversComparator, DBParadoxDBWinUS0Comparator, 
+  DBParadoxAsciiComparator, LazarusPackageIntf;
 
 implementation
 

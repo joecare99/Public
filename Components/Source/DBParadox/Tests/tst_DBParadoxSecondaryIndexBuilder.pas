@@ -7,9 +7,10 @@ interface
 
 uses
   SysUtils, Classes, DBParadoxBlockCipher, DBParadoxSecondaryIndexBuilder,
-  DBParadoxComparator, DBParadoxIntl850Experimental,
+  DBParadoxComparator, DBParadoxIntl850Comparator,
   DBParadoxSecondaryKeyComparator,
   DBParadoxRecordEncoder,
+  DBParadoxDBWinUS0Comparator,
   DBParadoxSecondaryFamilyAdapter,
   DBParadoxSecondaryIndexValidator, fpcunit, testregistry;
 
@@ -40,6 +41,7 @@ type
     procedure RejectsMismatchedDiscoveredIndexMetadata;
     procedure MapsDiscoveredXgAndClassicIndexesToTableFields;
     procedure CharacterizesRepeatedAlphaKeyRoles;
+    procedure DiscoversRepeatedPrimaryKeyFieldWithComparator;
     procedure CharacterizesMixedNumericAlphaPrimaryKeys;
     procedure ChecksMixedMultiBlockBoundaries;
     procedure RejectsDamagedMixedMultiBlockTree;
@@ -54,9 +56,9 @@ type
     procedure RejectsIncorrectSecondarySubtreeCounts;
     procedure RejectsOutOfOrderSecondaryKeys;
     procedure SortOrderSelectsComparatorForBuildingAndValidation;
-    procedure ExperimentalIntl850SortsCompositeKeysWithoutChangingBytes;
-    procedure ExperimentalIntl850SortsTextAndNumericSegments;
-    procedure ExperimentalIntl850ValidatesMultiBlockTrees;
+    procedure Intl850SortsCompositeKeysWithoutChangingBytes;
+    procedure Intl850SortsTextAndNumericSegments;
+    procedure Intl850ValidatesMultiBlockTrees;
   end;
 
 implementation
@@ -154,7 +156,7 @@ begin
 end;
 
 procedure TTestDBParadoxSecondaryIndexBuilder.
-  ExperimentalIntl850SortsCompositeKeysWithoutChangingBytes;
+  Intl850SortsCompositeKeysWithoutChangingBytes;
 var
   DataTemplate, IndexTemplate: TBytes;
   Records: TDBParadoxSecondaryRecords;
@@ -195,7 +197,7 @@ begin
   Factory := TDBParadoxComparatorFactory.Create;
   try
   Factory.RegisterComparatorForSortOrder('intl850',
-    TDBParadoxIntl850ExperimentalComparator.Create);
+    TDBParadoxIntl850Comparator.Create);
   Built := BuildDBParadoxSecondaryIndexFilesWithComparators(DataTemplate,
     IndexTemplate, 1, Records, Factory);
   CheckKey(0, Key('a', 'a'));
@@ -229,7 +231,7 @@ begin
 end;
 
 procedure TTestDBParadoxSecondaryIndexBuilder.
-  ExperimentalIntl850SortsTextAndNumericSegments;
+  Intl850SortsTextAndNumericSegments;
 var
   DataTemplate, IndexTemplate: TBytes;
   Records: TDBParadoxSecondaryRecords;
@@ -261,7 +263,7 @@ begin
   Factory := TDBParadoxComparatorFactory.Create;
   try
   Factory.RegisterComparatorForSortOrder('intl850',
-    TDBParadoxIntl850ExperimentalComparator.Create);
+    TDBParadoxIntl850Comparator.Create);
   Built := BuildDBParadoxSecondaryIndexFilesWithComparators(DataTemplate,
     IndexTemplate, 1, Records, Factory);
   CheckEquals(0, CompareByte(Built.DataFile[$800 + 6],
@@ -278,7 +280,7 @@ begin
 end;
 
 procedure TTestDBParadoxSecondaryIndexBuilder.
-  ExperimentalIntl850ValidatesMultiBlockTrees;
+  Intl850ValidatesMultiBlockTrees;
 var
   DataTemplate, IndexTemplate, Damaged, FirstKey: TBytes;
   Records: TDBParadoxSecondaryRecords;
@@ -310,7 +312,7 @@ begin
   Factory := TDBParadoxComparatorFactory.Create;
   try
   Factory.RegisterComparatorForSortOrder('intl850',
-    TDBParadoxIntl850ExperimentalComparator.Create);
+    TDBParadoxIntl850Comparator.Create);
   Built := BuildDBParadoxSecondaryIndexFilesWithComparators(DataTemplate,
     IndexTemplate, 1, Records, Factory);
   CheckTrue(Built.DataFile[$0C] > 1, 'Expected multiple XG data blocks.');
@@ -1321,6 +1323,59 @@ begin
   CheckEquals(2, Length(Discovered.KeyFieldIndexes));
   CheckEquals(1, Discovered.KeyFieldIndexes[0]);
   CheckEquals(3, Discovered.KeyFieldIndexes[1]);
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.
+  DiscoversRepeatedPrimaryKeyFieldWithComparator;
+const
+  Place: AnsiString = 'Bonn';
+var
+  DataTemplate, IndexTemplate: TBytes;
+  Records: TDBParadoxSecondaryRecords;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  Fields: TDBParadoxRecordFields;
+  Discovered: TDBParadoxSecondaryFamilyIndex;
+  NamesOffset: SizeInt;
+  Factory: TDBParadoxComparatorFactory;
+begin
+  DataTemplate := EmptyXgTemplate(True);
+  WriteUInt16LE(DataTemplate, 0, 42);
+  DataTemplate[$7B] := 20;
+  NamesOffset := $78 + 3 * 2 + 4 + 3 * 4 + 261;
+  FillChar(DataTemplate[NamesOffset], Length(DataTemplate) - NamesOffset, 0);
+  WriteAscii(DataTemplate, NamesOffset, 'Ort');
+  WriteAscii(DataTemplate, NamesOffset, 'Ort');
+  WriteAscii(DataTemplate, NamesOffset, 'Blk Num');
+  Inc(NamesOffset, 3 * SizeOf(Word));
+  WriteAscii(DataTemplate, NamesOffset, 'DBWINUS0');
+  WriteAscii(DataTemplate, NamesOffset, 'Ort_');
+  IndexTemplate := EmptyYgTemplate;
+  WriteUInt16LE(IndexTemplate, 0, 46);
+  IndexTemplate[$5B] := 20;
+  SetLength(Records, 1);
+  SetLength(Records[0].Key, 40);
+  FillChar(Records[0].Key[0], 40, 0);
+  Move(Place[1], Records[0].Key[0], Length(Place));
+  Move(Place[1], Records[0].Key[20], Length(Place));
+  Records[0].DataBlockNumber := 1;
+  Built := BuildDBParadoxSecondaryIndexFiles(
+    DataTemplate, IndexTemplate, 1, Records);
+  SetLength(Fields, 1);
+  Fields[0].Name := 'Ort';
+  Fields[0].TypeCode := $01;
+  Fields[0].Length := 20;
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Factory.RegisterComparatorForSortOrder('DBWINUS0',
+      TDBParadoxDBWinUS0Comparator.Create);
+    DiscoverDBParadoxSecondaryFamilyIndex(Built.DataFile, Built.IndexFile,
+      '.XG0', '.YG0', Fields, 1, 1, 0, Discovered, Factory, 0);
+    CheckEquals(2, Length(Discovered.KeyFieldIndexes));
+    CheckEquals(0, Discovered.KeyFieldIndexes[0]);
+    CheckEquals(0, Discovered.KeyFieldIndexes[1]);
+  finally
+    Factory.Free;
+  end;
 end;
 
 procedure TTestDBParadoxSecondaryIndexBuilder.

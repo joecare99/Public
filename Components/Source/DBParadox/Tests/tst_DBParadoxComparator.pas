@@ -14,22 +14,25 @@ type
     procedure RejectsMissingAndDuplicateRegistrations;
     procedure SortOrderSelectsRegisteredComparator;
     procedure ReturnedComparatorOutlivesFactory;
-    procedure ExperimentalIntl850MatchesSyntheticBdeExamples;
-    procedure ExperimentalIntl850RejectsUnsupportedInputs;
-    procedure ExperimentalIntl850ComparesTypedCompositeKeys;
-    procedure ExperimentalCompositeKeysRejectInvalidShapes;
-    procedure ExperimentalIntlDriversRegisterWithSeparateEncodings;
-    procedure ExperimentalIntlDriversRejectUnsupportedInputs;
-    procedure ExperimentalDBWinUS0MatchesSyntheticBdeExamples;
-    procedure ExperimentalDBWinUS0RejectsUnsupportedInputs;
+    procedure Intl850MatchesSyntheticBdeExamples;
+    procedure Intl850RejectsUnsupportedInputs;
+    procedure Intl850ComparesTypedCompositeKeys;
+    procedure CompositeKeysRejectInvalidShapes;
+    procedure IntlDriversRegisterWithSeparateEncodings;
+    procedure IntlDriversRejectUnsupportedInputs;
+    procedure DBWinUS0MatchesSyntheticBdeExamples;
+    procedure DBWinUS0RejectsUnsupportedInputs;
+    procedure AsciiMatchesDBWinUS0WithCP437;
+    procedure AsciiRejectsUnsupportedInputs;
   end;
 
 implementation
 
 uses
-  SysUtils, DBParadoxComparator, DBParadoxIntl850Experimental,
+  SysUtils, DBParadoxComparator, DBParadoxIntl850Comparator,
   DBParadoxSecondaryKeyComparator,
-  DBParadoxIntlDriversExperimental, DBParadoxDBWinUS0Experimental;
+  DBParadoxIntlDriversComparator, DBParadoxDBWinUS0Comparator,
+  DBParadoxAsciiComparator;
 
 
 type
@@ -217,7 +220,7 @@ begin
   end;
 end;
 
-procedure TTestDBParadoxComparator.ExperimentalIntl850MatchesSyntheticBdeExamples;
+procedure TTestDBParadoxComparator.Intl850MatchesSyntheticBdeExamples;
 var
   Factory: TDBParadoxComparatorFactory;
   Comparator: IComparator;
@@ -234,8 +237,8 @@ var
 begin
   Factory := TDBParadoxComparatorFactory.Create;
   try
-    Factory.RegisterComparator(TDBParadoxIntl850ExperimentalComparator.Create);
-    Comparator := Factory.GetComparator('intl850-experimental');
+    Factory.RegisterComparator(TDBParadoxIntl850Comparator.Create);
+    Comparator := Factory.GetComparator('intl850');
     CheckEquals(850, Comparator.GetEncoding);
     CheckPair('Koblenz', RawByteString('K' + #$94 + 'ln'), -1, -1);
     CheckPair(RawByteString('K' + #$94 + 'ln'), 'Koln', -1, -1);
@@ -266,7 +269,7 @@ begin
   end;
 end;
 
-procedure TTestDBParadoxComparator.ExperimentalIntl850ComparesTypedCompositeKeys;
+procedure TTestDBParadoxComparator.Intl850ComparesTypedCompositeKeys;
 var
   Fields: TDBParadoxSecondaryKeyFields;
   Comparator: TDBParadoxSecondaryKeyComparator;
@@ -277,7 +280,7 @@ begin
   Fields[0].TypeCode := $01; Fields[0].Width := 3;
   Fields[1].TypeCode := $04; Fields[1].Width := 4;
   Fields[2].TypeCode := $01; Fields[2].Width := 2;
-  Text := TDBParadoxIntl850ExperimentalComparator.Create;
+  Text := TDBParadoxIntl850Comparator.Create;
   Left := [$61, 0, 0, $80, 0, 0, 2, $7A, 0];
   Right := [$41, 0, 0, $80, 0, 0, 1, $61, 0];
   Comparator := TDBParadoxSecondaryKeyComparator.Create(Fields, Text, True);
@@ -306,7 +309,7 @@ begin
   end;
 end;
 
-procedure TTestDBParadoxComparator.ExperimentalCompositeKeysRejectInvalidShapes;
+procedure TTestDBParadoxComparator.CompositeKeysRejectInvalidShapes;
 var
   Fields: TDBParadoxSecondaryKeyFields;
   Comparator: TDBParadoxSecondaryKeyComparator;
@@ -316,7 +319,7 @@ begin
   SetLength(Fields, 2);
   Fields[0].TypeCode := $01; Fields[0].Width := 3;
   Fields[1].TypeCode := $04; Fields[1].Width := 4;
-  Text := TDBParadoxIntl850ExperimentalComparator.Create;
+  Text := TDBParadoxIntl850Comparator.Create;
   Comparator := TDBParadoxSecondaryKeyComparator.Create(Fields, Text, True);
   try
     Rejected := False;
@@ -348,12 +351,12 @@ begin
   CheckTrue(Rejected, 'Invalid numeric widths must be rejected.');
 end;
 
-procedure TTestDBParadoxComparator.ExperimentalIntl850RejectsUnsupportedInputs;
+procedure TTestDBParadoxComparator.Intl850RejectsUnsupportedInputs;
 var
   Comparator: IComparator;
   Rejected: Boolean;
 begin
-  Comparator := TDBParadoxIntl850ExperimentalComparator.Create;
+  Comparator := TDBParadoxIntl850Comparator.Create;
   Rejected := False;
   try
     Comparator.Compare(RawByteString('a' + #0 + 'b'), 'a', False);
@@ -377,7 +380,7 @@ begin
   CheckTrue(Rejected, 'Input beyond the investigated field size must be rejected.');
 end;
 
-procedure TTestDBParadoxComparator.ExperimentalIntlDriversRegisterWithSeparateEncodings;
+procedure TTestDBParadoxComparator.IntlDriversRegisterWithSeparateEncodings;
 var
   Factory: TDBParadoxComparatorFactory;
   Intl, AnsiIntl: IComparator;
@@ -394,10 +397,10 @@ var
 begin
   Factory := TDBParadoxComparatorFactory.Create;
   try
-    Factory.RegisterComparator(TDBParadoxIntlExperimentalComparator.Create);
-    Factory.RegisterComparator(TDBParadoxAnsiIntlExperimentalComparator.Create);
-    Intl := Factory.GetComparator('intl-experimental');
-    AnsiIntl := Factory.GetComparator('ANSIINTL-experimental');
+    Factory.RegisterComparator(TDBParadoxIntlComparator.Create);
+    Factory.RegisterComparator(TDBParadoxAnsiIntlComparator.Create);
+    Intl := Factory.GetComparator('intl');
+    AnsiIntl := Factory.GetComparator('ANSIINTL');
     CheckEquals(437, Intl.GetEncoding);
     CheckEquals(1252, AnsiIntl.GetEncoding);
     CheckPair(Intl, 'a', 'A', -1, 0);
@@ -423,14 +426,14 @@ begin
   end;
 end;
 
-procedure TTestDBParadoxComparator.ExperimentalIntlDriversRejectUnsupportedInputs;
+procedure TTestDBParadoxComparator.IntlDriversRejectUnsupportedInputs;
 var
   Comparators: array[0..1] of IComparator;
   I: Integer;
   Rejected: Boolean;
 begin
-  Comparators[0] := TDBParadoxIntlExperimentalComparator.Create;
-  Comparators[1] := TDBParadoxAnsiIntlExperimentalComparator.Create;
+  Comparators[0] := TDBParadoxIntlComparator.Create;
+  Comparators[1] := TDBParadoxAnsiIntlComparator.Create;
   for I := Low(Comparators) to High(Comparators) do
   begin
     Rejected := False;
@@ -451,7 +454,7 @@ begin
   end;
 end;
 
-procedure TTestDBParadoxComparator.ExperimentalDBWinUS0MatchesSyntheticBdeExamples;
+procedure TTestDBParadoxComparator.DBWinUS0MatchesSyntheticBdeExamples;
 var
   Factory: TDBParadoxComparatorFactory;
   Comparator: IComparator;
@@ -468,8 +471,8 @@ var
 begin
   Factory := TDBParadoxComparatorFactory.Create;
   try
-    Factory.RegisterComparator(TDBParadoxDBWinUS0ExperimentalComparator.Create);
-    Comparator := Factory.GetComparator('DBWINUS0-experimental');
+    Factory.RegisterComparator(TDBParadoxDBWinUS0Comparator.Create);
+    Comparator := Factory.GetComparator('DBWINUS0');
     CheckEquals(1252, Comparator.GetEncoding);
     CheckPair('a', 'A', 1, 0);
     CheckPair('a', '[', 1, -1);
@@ -487,12 +490,12 @@ begin
   end;
 end;
 
-procedure TTestDBParadoxComparator.ExperimentalDBWinUS0RejectsUnsupportedInputs;
+procedure TTestDBParadoxComparator.DBWinUS0RejectsUnsupportedInputs;
 var
   Comparator: IComparator;
   Rejected: Boolean;
 begin
-  Comparator := TDBParadoxDBWinUS0ExperimentalComparator.Create;
+  Comparator := TDBParadoxDBWinUS0Comparator.Create;
   Rejected := False;
   try
     Comparator.Compare(RawByteString('a' + #0 + 'b'), 'a', False);
@@ -507,6 +510,59 @@ begin
     on E: EDBParadoxComparatorError do Rejected := True;
   end;
   CheckTrue(Rejected, 'Both operands must be validated before comparison.');
+  Rejected := False;
+  try
+    Comparator.Compare(RawByteString(StringOfChar('a', 256)), 'a', False);
+  except
+    on E: EDBParadoxComparatorError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'Inputs longer than 255 bytes must be rejected.');
+end;
+
+procedure TTestDBParadoxComparator.AsciiMatchesDBWinUS0WithCP437;
+var
+  Factory: TDBParadoxComparatorFactory;
+  AsciiComparator, DBWinUS0: IComparator;
+begin
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Factory.RegisterComparator(TDBParadoxAsciiComparator.Create);
+    AsciiComparator := Factory.GetComparator('ascii');
+    DBWinUS0 := TDBParadoxDBWinUS0Comparator.Create;
+    CheckEquals(437, AsciiComparator.GetEncoding);
+    CheckEquals(1252, DBWinUS0.GetEncoding);
+    CheckEquals(DBWinUS0.Compare('a', 'A', False),
+      AsciiComparator.Compare('a', 'A', False));
+    CheckEquals(0, AsciiComparator.Compare('a', 'A', True));
+    CheckEquals(1, AsciiComparator.Compare('a', '[', False));
+    CheckEquals(-1, AsciiComparator.Compare('a', '[', True));
+    CheckEquals(-1, AsciiComparator.Compare('a', RawByteString(#$E1), False));
+    CheckEquals(-1, AsciiComparator.Compare(
+      RawByteString(#$80), RawByteString(#$E9), False));
+    CheckEquals(-1, AsciiComparator.Compare('a', 'a ', False));
+    CheckEquals(0, AsciiComparator.Compare(
+      RawByteString(StringOfChar('x', 255)),
+      RawByteString(StringOfChar('x', 255)), True));
+  finally
+    AsciiComparator := nil;
+    DBWinUS0 := nil;
+    Factory.Free;
+  end;
+end;
+
+procedure TTestDBParadoxComparator.AsciiRejectsUnsupportedInputs;
+var
+  Comparator: IComparator;
+  Rejected: Boolean;
+begin
+  Comparator := TDBParadoxAsciiComparator.Create;
+  Rejected := False;
+  try
+    Comparator.Compare(RawByteString('a' + #0 + 'b'), 'a', False);
+  except
+    on E: EDBParadoxComparatorError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'Embedded NUL must be rejected.');
   Rejected := False;
   try
     Comparator.Compare(RawByteString(StringOfChar('a', 256)), 'a', False);

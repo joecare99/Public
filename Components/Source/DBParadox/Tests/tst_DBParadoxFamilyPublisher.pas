@@ -35,6 +35,8 @@ type
     procedure PrimaryAdapterPublishesExplicitCodePage;
     procedure SQLDBPublishesExplicitCP850Alpha;
     procedure SQLDBPublishesExplicitCP437AndCP1252Alpha;
+    procedure SQLDBPublishesAlphaPrimaryKeyWithComparator;
+    procedure SQLDBWritesAsciiAlphaPrimaryKeyFixtureFamily;
     procedure SQLDBDatasetFieldsFollowConnectionAccess;
     procedure SQLDBStrictCodePageRejectsAmbiguousSort;
     procedure PrimaryAdapterRejectsMismatchedMemoMembership;
@@ -42,6 +44,7 @@ type
     procedure SecondaryAdapterPublishesExplicitCodePage;
     procedure SQLDBUsesRegisteredSecondaryComparator;
     procedure SecondaryAdapterRejectsCaseInsensitiveAlphaPrimaryKey;
+    procedure SecondaryAdapterPublishesCaseInsensitiveAlphaPrimaryKeyWithComparator;
     procedure SecondaryAdapterCharacterizesMixedNumericAlphaKeys;
     procedure SecondaryAdapterRejectsTruncatedKeyDescriptors;
     procedure SecondaryAdapterPublishesEightXgPairs;
@@ -69,7 +72,8 @@ uses
   DBParadoxSecondaryFamilyAdapter, DBParadoxSecondaryIndexBuilder,
   DBParadoxSecondaryIndexValidator,
   DBParadoxFamilySnapshot, DBParadoxDMLExecutor, DBParadoxComparator,
-  DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental;
+  DBParadoxIntl850Comparator, DBParadoxIntlDriversComparator,
+  DBParadoxAsciiComparator;
 
 const
   EightFileMembers: array[0..7] of string = (
@@ -6022,6 +6026,90 @@ begin
 end;
 
 procedure TTestDBParadoxFamilyPublisher.
+  SecondaryAdapterPublishesCaseInsensitiveAlphaPrimaryKeyWithComparator;
+var
+  Directory, TableFileName: string;
+  Builder: IDBParadoxFamilyStageBuilder;
+  Validator: IDBParadoxFamilyValidator;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Indexes: TDBParadoxSecondaryFamilyIndexes;
+  DatabaseTemplate, PrimaryTemplate: TBytes;
+  Factory: TDBParadoxComparatorFactory;
+  Offset: SizeInt;
+  ActualFields: TDBParadoxFileFields;
+  ActualRows: TDBParadoxFileRows;
+  RecordSize: Integer;
+  IndexData: TBytes;
+  NamesOffset: SizeInt;
+begin
+  Directory := NewScratchDirectory;
+  TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+  DatabaseTemplate := MakeSecondaryDatabaseTemplate;
+  DatabaseTemplate[$78] := $01;
+  Offset := $78 + 3 * 6 + 4 + 261 + Length('ID') + 1 +
+    Length('GroupKey') + 1 + Length('Suffix') + 1 + 3 * SizeOf(Word);
+  WriteAscii(DatabaseTemplate, Offset, 'ascii');
+  PrimaryTemplate := MakeSecondaryPrimaryIndexTemplate;
+  PrimaryTemplate[$58] := $01;
+  SetLength(Fields, 3);
+  Fields[0].Name := 'ID'; Fields[0].TypeCode := $01; Fields[0].Length := 4;
+  Fields[1].Name := 'GroupKey'; Fields[1].TypeCode := $01; Fields[1].Length := 20;
+  Fields[2].Name := 'Suffix'; Fields[2].TypeCode := $01; Fields[2].Length := 8;
+  Rows := [['Abc', 'Alpha', 'B'], ['abc', 'alpha', 'A']];
+  SetLength(Indexes, 1);
+  Indexes[0].DataExtension := '.XG0';
+  Indexes[0].IndexExtension := '.YG0';
+  Indexes[0].DataTemplate := MakeXgTemplate(True, 'GrpI');
+  Indexes[0].DataTemplate[$7C] := $01;
+  NamesOffset := $78 + 4 * 2 + 4 + 4 * 4 + 261 +
+    Length('GroupKey') + 1 + Length('Suffix') + 1 + Length('ID') + 1 +
+    Length('Blk Num') + 1 + 4 * SizeOf(Word);
+  FillChar(Indexes[0].DataTemplate[NamesOffset], 32, 0);
+  WriteAscii(Indexes[0].DataTemplate, NamesOffset, 'ascii');
+  WriteAscii(Indexes[0].DataTemplate, NamesOffset, 'GrpI');
+  Indexes[0].IndexTemplate := MakeYgTemplate;
+  Indexes[0].IndexTemplate[$5C] := $01;
+  Indexes[0].KeyFieldIndexes := [1, 2, 0];
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Factory.RegisterComparatorForSortOrder('ascii',
+      TDBParadoxAsciiComparator.Create);
+    Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(DatabaseTemplate,
+      PrimaryTemplate, Fields, 0, Rows, Indexes, nil, 437, Factory);
+    Builder.BeginBuild(Directory, 'Synthetic',
+      ['.DB', '.PX', '.XG0', '.YG0']);
+    for RecordSize := 0 to 3 do
+      case RecordSize of
+        0: Builder.BuildMember(Directory, 'Synthetic', '.DB');
+        1: Builder.BuildMember(Directory, 'Synthetic', '.PX');
+        2: Builder.BuildMember(Directory, 'Synthetic', '.XG0');
+        3: Builder.BuildMember(Directory, 'Synthetic', '.YG0');
+      end;
+    Builder.EndBuild;
+    Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(DatabaseTemplate,
+      PrimaryTemplate, Fields, 0, Rows, Indexes, nil, 437, Factory);
+    Validator := TDBParadoxSecondaryFamilyValidator.Create(DatabaseTemplate,
+      PrimaryTemplate, Fields, 0, Rows, Indexes, nil, 437, Factory);
+    TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator);
+    Builder := nil;
+    Validator := nil;
+    ReadDBParadoxTable(TableFileName, ActualFields, ActualRows, RecordSize);
+    CheckEquals(2, Length(ActualRows));
+    CheckEquals(Ord('A'), ActualRows[0].Data[0]);
+    CheckEquals(Ord('a'), ActualRows[1].Data[0]);
+    IndexData := LoadTestFileBytes(ChangeFileExt(TableFileName, '.XG0'));
+    CheckEquals(Ord('a'), IndexData[$800 + 6]);
+    CheckEquals(Ord('A'), IndexData[$800 + 6 + 20]);
+  finally
+    Validator := nil;
+    Builder := nil;
+    Factory.Free;
+    RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.
   SecondaryAdapterRejectsTruncatedKeyDescriptors;
 var
   Builder: IDBParadoxFamilyStageBuilder;
@@ -6230,7 +6318,7 @@ begin
   IndexTemplate := MakePrimaryIndexTemplate;
   Offset := $78 + 2 * 6 + 4 + 261 + Length('ID') + 1 +
     Length('Label') + 1 + 2 * SizeOf(Word);
-  WriteAscii(DatabaseTemplate, Offset, 'ascii');
+  WriteAscii(DatabaseTemplate, Offset, 'unknown');
   Fields := MakePrimaryFields;
   Built := BuildDBParadoxTableFiles(DatabaseTemplate, IndexTemplate, Fields,
     0, [['1', 'Old']]);
@@ -6268,7 +6356,7 @@ begin
     except
       on E: EDBParadoxUnsupportedFeature do Rejected := True;
     end;
-    CheckTrue(Rejected, 'The ambiguous ascii label must fail closed.');
+    CheckTrue(Rejected, 'An unsupported sort order must fail closed.');
     Transaction.Rollback;
     Connection.Connected := False;
     Current := LoadTestFileBytes(TableFileName);
@@ -6376,6 +6464,213 @@ begin
     Query.Free;
     Transaction.Free;
     Connection.Free;
+    RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.SQLDBPublishesAlphaPrimaryKeyWithComparator;
+var
+  Directory, TableFileName: string;
+  DatabaseTemplate, IndexTemplate: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Built: TDBParadoxBuiltFiles;
+  Factory: TDBParadoxComparatorFactory;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Offset: SizeInt;
+  ActualFields: TDBParadoxFileFields;
+  ActualRows: TDBParadoxFileRows;
+  RecordSize, I: Integer;
+  Expected: array[0..3] of TBytes;
+  Values: array[0..3] of UnicodeString;
+  Labels: array[0..3] of UnicodeString;
+  IndexData: TBytes;
+begin
+  Directory := NewScratchDirectory;
+  TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+  DatabaseTemplate := MakePrimaryDatabaseTemplate;
+  DatabaseTemplate[0] := 16;
+  DatabaseTemplate[$78] := $01;
+  DatabaseTemplate[$79] := 8;
+  DatabaseTemplate[$7A] := $01;
+  DatabaseTemplate[$7B] := 8;
+  Offset := $78 + 2 * 6 + 4 + 261 + Length('ID') + 1 +
+    Length('Label') + 1 + 2 * SizeOf(Word);
+  WriteAscii(DatabaseTemplate, Offset, 'intl850');
+  IndexTemplate := MakePrimaryIndexTemplate;
+  IndexTemplate[0] := 14;
+  IndexTemplate[$58] := $01;
+  IndexTemplate[$59] := 8;
+  Fields := MakePrimaryFields;
+  Fields[0].TypeCode := $01;
+  Fields[0].Length := 8;
+  Fields[1].TypeCode := $01;
+  Fields[1].Length := 8;
+  Values[0] := 'Koblenz';
+  Labels[0] := 'First';
+  Values[1] := UnicodeString('K') + WideChar($00F6) + 'ln';
+  Labels[1] := 'New';
+  Values[2] := 'Koln';
+  Labels[2] := 'Updated';
+  Values[3] := 'Kulmbach';
+  Labels[3] := 'Old';
+  Factory := TDBParadoxComparatorFactory.Create;
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  try
+    Factory.RegisterComparatorForSortOrder('intl850',
+      TDBParadoxIntl850Comparator.Create);
+    Built := BuildDBParadoxTableFiles(DatabaseTemplate, IndexTemplate, Fields,
+      0, [['Kulmbach', 'Old'], ['Koln', 'Keep']], nil, 850, Factory);
+    WriteBytesFile(TableFileName, Built.DatabaseFile);
+    WriteBytesFile(ChangeFileExt(TableFileName, '.PX'),
+      Built.PrimaryIndexFile);
+    Connection := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.StrictAlphaCodePageWrites := True;
+    Connection.DatabaseName := Directory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Connection.SetSecondaryComparatorFactory(Factory);
+    FreeAndNil(Factory);
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'INSERT INTO Synthetic (ID, Label) VALUES (:id, :label)';
+    Query.ParamByName('id').AsUnicodeString := Values[1];
+    Query.ParamByName('label').AsUnicodeString := Labels[1];
+    Query.ExecSQL;
+    Query.ParamByName('id').AsUnicodeString := Values[0];
+    Query.ParamByName('label').AsUnicodeString := Labels[0];
+    Query.ExecSQL;
+    Query.SQL.Text := 'UPDATE Synthetic SET Label = :label WHERE ID = :id';
+    Query.ParamByName('id').AsUnicodeString := Values[2];
+    Query.ParamByName('label').AsUnicodeString := Labels[2];
+    Query.ExecSQL;
+    Transaction.Commit;
+    Connection.Connected := False;
+    ReadDBParadoxTable(TableFileName, ActualFields, ActualRows, RecordSize);
+    CheckEquals(4, Length(ActualRows));
+    for I := 0 to 3 do
+      Expected[I] := EncodeDBParadoxRecord(Fields,
+        [Values[I], Labels[I]], nil, 850);
+    for I := 0 to 3 do
+      CheckEquals(0, CompareByte(Expected[I][0],
+        ActualRows[I].Data[0], 16),
+        'Committed rows must be stored in comparator order.');
+    IndexData := LoadTestFileBytes(ChangeFileExt(TableFileName, '.PX'));
+    CheckEquals(0, CompareByte(Expected[0][0], IndexData[$800 + 6], 8));
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'SELECT ID, Label FROM Synthetic';
+    Query.Open;
+    I := 0;
+    while not Query.EOF do
+    begin
+      CheckTrue(Query.FieldByName('ID').AsUnicodeString = Values[I]);
+      CheckTrue(Query.FieldByName('Label').AsUnicodeString = Labels[I]);
+      Inc(I);
+      Query.Next;
+    end;
+    CheckEquals(4, I);
+    Query.Close;
+    Transaction.Rollback;
+    Connection.Connected := False;
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    Factory.Free;
+    RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.SQLDBWritesAsciiAlphaPrimaryKeyFixtureFamily;
+const
+  SourceExtensions: array[0..3] of string = ('.db', '.PX', '.XG0', '.YG0');
+  TargetExtensions: array[0..3] of string = ('.DB', '.PX', '.XG0', '.YG0');
+var
+  FixtureDirectory, Directory, Place: string;
+  Factory: TDBParadoxComparatorFactory;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  I: Integer;
+  Found: Boolean;
+begin
+  FixtureDirectory := GetEnvironmentVariable('DBPARADOX_LOC_FIXTURE_DIR');
+  if FixtureDirectory = '' then
+  begin
+    Ignore('Set DBPARADOX_LOC_FIXTURE_DIR to run the ascii alpha fixture test.');
+    Exit;
+  end;
+  Directory := NewScratchDirectory;
+  Factory := nil;
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  try
+    for I := 0 to High(SourceExtensions) do
+      WriteBytesFile(IncludeTrailingPathDelimiter(Directory) + 'LOC' +
+        TargetExtensions[I], LoadTestFileBytes(IncludeTrailingPathDelimiter(
+        FixtureDirectory) + 'LOC' + SourceExtensions[I]));
+    Factory := TDBParadoxComparatorFactory.Create;
+    Factory.RegisterComparatorForSortOrder('ascii',
+      TDBParadoxAsciiComparator.Create);
+    Connection := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.StrictAlphaCodePageWrites := True;
+    Connection.DatabaseName := Directory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Connection.SetSecondaryComparatorFactory(Factory);
+    FreeAndNil(Factory);
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'SELECT Ort FROM LOC';
+    Query.Open;
+    CheckFalse(Query.EOF);
+    Place := Query.FieldByName('Ort').AsUnicodeString;
+    Query.Close;
+    Query.SQL.Text := 'UPDATE LOC SET PLZ = :plz WHERE Ort = :ort';
+    Query.ParamByName('plz').AsUnicodeString := '99999';
+    Query.ParamByName('ort').AsUnicodeString := Place;
+    Query.ExecSQL;
+    CheckEquals(1, Query.RowsAffected);
+    Transaction.Commit;
+    Connection.Connected := False;
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'SELECT Ort, PLZ FROM LOC';
+    Query.Open;
+    Found := False;
+    while not Query.EOF do
+    begin
+      if Query.FieldByName('Ort').AsUnicodeString = Place then
+      begin
+        CheckEquals('99999', Query.FieldByName('PLZ').AsUnicodeString);
+        Found := True;
+      end;
+      Query.Next;
+    end;
+    CheckTrue(Found);
+    Query.Close;
+    Transaction.Rollback;
+    Connection.Connected := False;
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    Factory.Free;
     RemoveDirectoryTree(Directory);
   end;
 end;
@@ -6646,7 +6941,7 @@ begin
   Query := nil;
   try
     Factory.RegisterComparatorForSortOrder('intl850',
-      TDBParadoxIntl850ExperimentalComparator.Create);
+      TDBParadoxIntl850Comparator.Create);
     Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(DatabaseTemplate,
       IndexTemplate, Fields, 0, Rows, Indexes, nil, 850, Factory);
     Builder.BeginBuild(Directory, 'Synthetic', Members);
@@ -6729,7 +7024,7 @@ begin
     Connection.Connected := False;
     Factory := TDBParadoxComparatorFactory.Create;
     Factory.RegisterComparatorForSortOrder('intl850',
-      TDBParadoxIntlExperimentalComparator.Create);
+      TDBParadoxIntlComparator.Create);
     Connection.SetSecondaryComparatorFactory(Factory);
     FreeAndNil(Factory);
     Connection.Connected := True;

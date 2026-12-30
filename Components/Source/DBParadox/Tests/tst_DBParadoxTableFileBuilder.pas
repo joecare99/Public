@@ -21,6 +21,8 @@ type
   published
     procedure BuildsSortedSingleBlockDatabaseAndPrimaryIndex;
     procedure BuildsExplicitCodePageWithNumericPrimaryKey;
+    procedure BuildsAlphaPrimaryKeyWithRegisteredComparator;
+    procedure RejectsAlphaPrimaryKeyWithoutComparator;
     procedure BuildsLinkedMultipleDataBlocks;
     procedure AllocatesMissingAutoIncrementValues;
     procedure WritesEncryptedDatabaseAndPrimaryIndexBlocks;
@@ -31,7 +33,8 @@ implementation
 
 uses
   Classes, DBParadoxBlockCipher, DBParadoxFileReader,
-  DBParadoxPrimaryKeyDiscovery;
+  DBParadoxPrimaryKeyDiscovery, DBParadoxComparator,
+  DBParadoxIntl850Comparator;
 
 function TTestDBParadoxTableFileBuilder.EmptyDatabaseTemplate(
   RecordSize, FieldCount, PrimaryKeyFieldCount: Word;
@@ -138,6 +141,115 @@ begin
     Fail('Unverified alpha primary-key ordering must be rejected.');
   except
     on E: EDBParadoxUnsupportedTableFeature do ;
+  end;
+end;
+
+procedure TTestDBParadoxTableFileBuilder.BuildsAlphaPrimaryKeyWithRegisteredComparator;
+const
+  SortOrder = 'intl850';
+var
+  DatabaseTemplate, PrimaryIndexTemplate: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Built: TDBParadoxBuiltFiles;
+  Factory: TDBParadoxComparatorFactory;
+  SortOffset: SizeInt;
+  ExpectedKeys: array[0..3] of TBytes;
+  KeyOffset: SizeInt;
+  I: Integer;
+begin
+  Fields := MakeFields;
+  Fields[0].TypeCode := $01;
+  Fields[0].Length := 8;
+  Fields[1].TypeCode := $01;
+  Fields[1].Length := 255;
+  DatabaseTemplate := EmptyDatabaseTemplate(263, 2, 1, 'ID', $01);
+  DatabaseTemplate[5] := 1;
+  DatabaseTemplate[$79] := 8;
+  DatabaseTemplate[$7B] := 255;
+  PrimaryIndexTemplate := EmptyPrimaryIndexTemplate($01, 8);
+  SortOffset := $78 + 2 * 6 + 4 + 261 + Length('ID') + 1 +
+    Length('Label') + 1 + 2 * SizeOf(Word);
+  FillChar(DatabaseTemplate[SortOffset], Length(SortOrder) + 1, 0);
+  Move(SortOrder[1], DatabaseTemplate[SortOffset], Length(SortOrder));
+  Rows := [['Kulmbach', 'd'], ['Koln', 'c'],
+    [UnicodeString('K') + WideChar($00F6) + 'ln', 'b'], ['Koblenz', 'a']];
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Factory.RegisterComparatorForSortOrder('intl850',
+      TDBParadoxIntl850Comparator.Create);
+    Built := BuildDBParadoxTableFiles(DatabaseTemplate, PrimaryIndexTemplate,
+      Fields, 0, Rows, nil, 850, Factory);
+    CheckEquals(SortOrder, ReadDBParadoxTableSortOrder(DatabaseTemplate));
+    ExpectedKeys[0] := EncodeDBParadoxRecord([Fields[0]], ['Koblenz'], nil, 850);
+    ExpectedKeys[1] := EncodeDBParadoxRecord([Fields[0]],
+      [UnicodeString('K') + WideChar($00F6) + 'ln'], nil, 850);
+    ExpectedKeys[2] := EncodeDBParadoxRecord([Fields[0]], ['Koln'], nil, 850);
+    ExpectedKeys[3] := EncodeDBParadoxRecord([Fields[0]], ['Kulmbach'], nil, 850);
+    KeyOffset := $800 + 6;
+    for I := 0 to 1 do
+      CheckEquals(0, CompareByte(ExpectedKeys[I][0],
+        Built.DatabaseFile[KeyOffset + I * 263], 8),
+        'Database rows must be ordered by the registered comparator.');
+    KeyOffset := $800 + 1024 + 6;
+    for I := 2 to 3 do
+      CheckEquals(0, CompareByte(ExpectedKeys[I][0],
+        Built.DatabaseFile[KeyOffset + (I - 2) * 263], 8),
+        'Database rows must be ordered by the registered comparator.');
+    CheckEquals(0, CompareByte(ExpectedKeys[0][0],
+      Built.PrimaryIndexFile[$800 + 6], 8));
+    CheckEquals(0, CompareByte(ExpectedKeys[2][0],
+      Built.PrimaryIndexFile[$800 + 6 + 14], 8),
+      'The primary-index block entries must follow the comparator order.');
+  finally
+    Factory.Free;
+  end;
+end;
+
+procedure TTestDBParadoxTableFileBuilder.RejectsAlphaPrimaryKeyWithoutComparator;
+var
+  DatabaseTemplate, PrimaryIndexTemplate: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Factory: TDBParadoxComparatorFactory;
+  SortOffset: SizeInt;
+  Rejected: Boolean;
+begin
+  Fields := MakeFields;
+  Fields[0].TypeCode := $01;
+  DatabaseTemplate := EmptyDatabaseTemplate(8, 2, 1, 'ID', $01);
+  PrimaryIndexTemplate := EmptyPrimaryIndexTemplate($01, 4);
+  Rows := [['A', 'a']];
+  try
+    BuildDBParadoxTableFiles(DatabaseTemplate, PrimaryIndexTemplate, Fields,
+      0, Rows, nil, 850);
+    Fail('An alpha primary key with an explicit code page needs a comparator.');
+  except
+    on E: EDBParadoxUnsupportedTableFeature do ;
+  end;
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Rejected := False;
+    try
+      BuildDBParadoxTableFiles(DatabaseTemplate, PrimaryIndexTemplate, Fields,
+        0, Rows, nil, 850, Factory);
+    except
+      on E: EDBParadoxUnsupportedTableFeature do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'A missing sort order must not fall back to byte order.');
+    SortOffset := $78 + 2 * 6 + 4 + 261 + Length('ID') + 1 +
+      Length('Label') + 1 + 2 * SizeOf(Word);
+    Move('unknown'#0, DatabaseTemplate[SortOffset], 8);
+    Rejected := False;
+    try
+      BuildDBParadoxTableFiles(DatabaseTemplate, PrimaryIndexTemplate, Fields,
+        0, Rows, nil, 850, Factory);
+    except
+      on E: EDBParadoxComparatorNotFound do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'An unregistered sort order must fail closed.');
+  finally
+    Factory.Free;
   end;
 end;
 

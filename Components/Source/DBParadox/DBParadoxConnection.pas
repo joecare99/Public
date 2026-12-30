@@ -259,7 +259,7 @@ function DecodeFieldValue(const AMemoData: TBytes;
   const RecordData: TBytes; RecordNumber: Integer;
   AlphaCodePage: Word = 0): TDBParadoxValue; forward;
 function ParameterValue(AParam: TParam; const Field: TDBParadoxField;
-  const ParameterName: string): TDBParadoxValue; forward;
+  const ParameterName: string; AlphaCodePage: Word = 0): TDBParadoxValue; forward;
 function CompareValues(const LeftValue, RightValue: TDBParadoxValue;
   NullsFirst: Boolean): Integer; forward;
 
@@ -385,7 +385,8 @@ end;
 
 function ExistingRowValues(const AFields: TDBParadoxFileFields;
   APrimaryKeyFieldIndex: SizeInt;
-  const ARows: TDBParadoxTableRows; AParam: TParam): TDBParadoxRecordValues;
+  const ARows: TDBParadoxTableRows; AParam: TParam;
+  AlphaCodePage: Word): TDBParadoxRecordValues;
 var
   KeyValue, RowValue: TDBParadoxValue;
   RowIndex: SizeInt;
@@ -394,7 +395,7 @@ begin
   if not Assigned(AParam) then
     Exit;
   KeyValue := ParameterValue(AParam, AFields[APrimaryKeyFieldIndex],
-    AParam.Name);
+    AParam.Name, AlphaCodePage);
   if KeyValue.IsNull then
     Exit;
   for RowIndex := 0 to High(ARows) do
@@ -633,27 +634,8 @@ begin
   end;
 end;
 
-function CompareASCII(const LeftValue, RightValue: AnsiString): Integer;
-var
-  Index: SizeInt;
-  CommonLength: SizeInt;
-begin
-  CommonLength := Length(LeftValue);
-  if Length(RightValue) < CommonLength then
-    CommonLength := Length(RightValue);
-  for Index := 1 to CommonLength do
-    if Byte(LeftValue[Index]) <> Byte(RightValue[Index]) then
-      Exit(Integer(Byte(LeftValue[Index])) - Integer(Byte(RightValue[Index])));
-  if Length(LeftValue) < Length(RightValue) then
-    Result := -1
-  else if Length(LeftValue) > Length(RightValue) then
-    Result := 1
-  else
-    Result := 0;
-end;
-
 function ParameterValue(AParam: TParam; const Field: TDBParadoxField;
-  const ParameterName: string): TDBParadoxValue;
+  const ParameterName: string; AlphaCodePage: Word): TDBParadoxValue;
 var
   Index: SizeInt;
   IntValue: Int64;
@@ -679,15 +661,27 @@ begin
       end;
     pxfAlpha:
       begin
-        if not (AParam.DataType in [ftString, ftFixedChar]) then
-          raise EDBParadoxProviderError.CreateFmt(
-            'Parameter "%s" must be an ASCII string for field "%s".',
-            [ParameterName, Field.Name]);
-        Result.StringValue := UnicodeString(AParam.AsString);
-        for Index := 1 to Length(Result.StringValue) do
-          if Ord(Result.StringValue[Index]) > 127 then
-            RaiseUnsupported(
-              'non-ASCII parameter text until code-page behavior is verified');
+        if AlphaCodePage = 0 then
+        begin
+          if not (AParam.DataType in [ftString, ftFixedChar]) then
+            raise EDBParadoxProviderError.CreateFmt(
+              'Parameter "%s" must be an ASCII string for field "%s".',
+              [ParameterName, Field.Name]);
+          Result.StringValue := UnicodeString(AParam.AsString);
+          for Index := 1 to Length(Result.StringValue) do
+            if Ord(Result.StringValue[Index]) > 127 then
+              RaiseUnsupported(
+                'non-ASCII parameter text until code-page behavior is verified');
+        end
+        else
+        begin
+          if not (AParam.DataType in [ftString, ftFixedChar, ftWideString,
+            ftFixedWideChar]) then
+            raise EDBParadoxProviderError.CreateFmt(
+              'Parameter "%s" must be text for field "%s".',
+              [ParameterName, Field.Name]);
+          Result.StringValue := AParam.AsUnicodeString;
+        end;
       end;
     pxfDate:
       begin
@@ -759,7 +753,7 @@ begin
       'Cannot compare values with different Paradox field types.');
   case LeftValue.FieldType of
     pxfAlpha:
-      Result := CompareASCII(LeftValue.StringValue, RightValue.StringValue);
+      Result := CompareStr(LeftValue.StringValue, RightValue.StringValue);
     pxfMemo, pxfFormattedMemo:
       Result := CompareStr(LeftValue.StringValue, RightValue.StringValue);
     pxfBlob, pxfOle, pxfGraphic:
@@ -1128,7 +1122,8 @@ begin
             begin
               if (TransactionHandle.Snapshot.SortOrder <> 'intl850') and
                 (TransactionHandle.Snapshot.SortOrder <> 'intl') and
-                (TransactionHandle.Snapshot.SortOrder <> 'ANSIINTL') then
+                (TransactionHandle.Snapshot.SortOrder <> 'ANSIINTL') and
+                (TransactionHandle.Snapshot.SortOrder <> 'ascii') then
                 RaiseUnsupported('unverified table alpha code page');
               TransactionHandle.WriteAlphaCodePage :=
                 TransactionHandle.AlphaCodePage;
@@ -1148,7 +1143,8 @@ begin
             TransactionHandle.StagedTable := TDBParadoxStagedTable.Create(
               TableFileName, RecordFields,
               TransactionHandle.Snapshot.PrimaryKeyFieldIndex, RecordValues,
-              InitialAutoIncrementValue, TransactionHandle.WriteAlphaCodePage);
+              InitialAutoIncrementValue, TransactionHandle.WriteAlphaCodePage,
+              FSecondaryComparatorFactory, TransactionHandle.Snapshot.SortOrder);
           end
           else if not SameText(TransactionHandle.Snapshot.TableFileName,
             TableFileName) then
@@ -1233,7 +1229,7 @@ begin
       Parameter := AParams.FindParam(ParadoxCursor.FDMLPlan.WhereParameter);
       ExistingValues := ExistingRowValues(SnapshotFields,
         TransactionHandle.Snapshot.PrimaryKeyFieldIndex, StagedRows,
-        Parameter);
+        Parameter, TransactionHandle.WriteAlphaCodePage);
     end;
     PreparedDML := PrepareDBParadoxDML(ParadoxCursor.FDMLPlan,
       RecordFields, TransactionHandle.Snapshot.PrimaryKeyFieldIndex,
@@ -1612,7 +1608,7 @@ begin
       Builder := TDBParadoxPrimaryFamilyStageBuilder.Create(
         DatabaseTemplate, PrimaryIndexTemplate, Fields,
         TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows, MemoFile,
-        TransactionHandle.WriteAlphaCodePage);
+        TransactionHandle.WriteAlphaCodePage, FSecondaryComparatorFactory);
       Validator := TDBParadoxPrimaryFamilyValidator.Create(Fields,
         TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows, MemoFile,
         TransactionHandle.WriteAlphaCodePage);
