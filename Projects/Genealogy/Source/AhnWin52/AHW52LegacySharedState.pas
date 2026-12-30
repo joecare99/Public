@@ -10,6 +10,8 @@ var
   GlobalVar_02535B58: string;
   GlobalVar_02535BA8: LongInt;
   GlobalVar_02535BAC: LongInt;
+  gSuchKriterien: string;
+  gStrWert18: string;
 
 procedure ResetPersonEditSearchState;
 

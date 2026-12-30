@@ -123,11 +123,18 @@ begin
   edtName.Text := FormatDateTime('dd.mm.yyyy', baseDate);
 end;
 
+function KalenderSkalierungsbreite: Integer;
+begin
+  Result := Screen.Width;
+  if Screen.PixelsPerInch > 0 then
+    Result := Round(Screen.Width * 96.0 / Screen.PixelsPerInch);
+end;
+
 procedure TForm7.FormCreate(Sender : TObject);
 begin
   if Screen.Width > 640 then
     if Screen.Height > 480 then
-      ScaleBy(Screen.Width, 640);
+      ScaleBy(KalenderSkalierungsbreite, 640);
 end;
 
 procedure TForm7.Button1Click(Sender : TObject);

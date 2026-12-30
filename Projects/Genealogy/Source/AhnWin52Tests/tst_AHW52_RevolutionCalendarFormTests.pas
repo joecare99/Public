@@ -28,6 +28,7 @@ type
     procedure TestOtherKeyDoesNotCloseForm;
     procedure TestUnboundCounterIncrement;
     procedure TestUnboundCounterDecrement;
+    procedure TestStreamedCalendarFormFitsScreen;
   end;
 
 implementation
@@ -466,6 +467,31 @@ begin
       GlobalVar_025358F4);
   finally
     GlobalVar_025358F4 := 0;
+    calendarForm.Free;
+  end;
+end;
+
+procedure TTestAHW52RevolutionCalendarForm.TestStreamedCalendarFormFitsScreen;
+var
+  calendarForm: TForm7;
+begin
+  Application.Initialize;
+  calendarForm := TForm7.Create(nil);
+  try
+    AssertTrue('The streamed revolutionary calendar must fit the screen width.',
+      calendarForm.Width <= Screen.Width);
+    AssertTrue('The streamed revolutionary calendar must fit the screen height.',
+      calendarForm.Height <= Screen.Height);
+    AssertTrue('The month combo must stay inside the client area.',
+      calendarForm.cmbWert2.Left + calendarForm.cmbWert2.Width <=
+        calendarForm.ClientWidth);
+    AssertTrue('The year combo must stay inside the client area.',
+      calendarForm.cmbWert3.Left + calendarForm.cmbWert3.Width <=
+        calendarForm.ClientWidth);
+    AssertTrue('The finish button must stay inside the client area.',
+      calendarForm.bbtFertig.Top + calendarForm.bbtFertig.Height <=
+        calendarForm.ClientHeight);
+  finally
     calendarForm.Free;
   end;
 end;

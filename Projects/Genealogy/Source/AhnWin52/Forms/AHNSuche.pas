@@ -65,7 +65,8 @@ end;
 
 procedure TSucheFrame.FokussiereSuchtreffer;
 begin
-  grdSuchtreffer.SetFocus;
+  if grdSuchtreffer.CanFocus then
+    grdSuchtreffer.SetFocus;
 end;
 
 procedure TSucheFrame.grdSuchtrefferDblClick(Sender: TObject);

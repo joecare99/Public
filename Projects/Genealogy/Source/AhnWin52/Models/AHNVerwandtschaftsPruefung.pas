@@ -53,6 +53,7 @@ var
   var
     S: AnsiString;
   begin
+    S := '';
     FormatiereGrafikNummer(ANummer, S);
     AListe := AListe + S + '*';
   end;
@@ -61,6 +62,7 @@ var
   var
     S: AnsiString;
   begin
+    S := '';
     FormatiereGrafikNummer(ANummer, S);
     Result := Pos(S + '*', ErsteListe) > 0;
   end;
@@ -68,6 +70,7 @@ var
 begin
   Result := False;
   ErsteListe := '';
+  NummerText := '';
   AQuelle.Oeffne;
   if AQuelle.SuchePerson(AErste, Person) then
     NummerAnhaengen(ErsteListe, Person.Nummer);

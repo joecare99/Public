@@ -17,7 +17,7 @@ type
 implementation
 
 uses
-  Classes, DB, BufDataset, DBCtrls, StdCtrls, Forms, frmAhnenWinMain, AHW52BufDataset;
+  Classes, DB, BufDataset, DBCtrls, StdCtrls, Forms, AHNHauptfenster, AHW52BufDataset;
 type
   TDayComboProbe = class(TDBComboBox)
   public
@@ -42,14 +42,14 @@ procedure TTestAHW52RelationshipsFrame.TestDayFieldsAllowModifiersAndNumbers;
 const
   Codes: array[0..6] of string = ('vo', 'na', 'ab', 'ca', 'um', 'gs', 'er');
 var
-  Main: TForm1;
+  Main: TAHNHauptfenster;
   Data: TBufDataset;
   Source: TDataSource;
   Fields: array[0..2] of TDBComboBox;
   I, J: Integer;
 begin
   Application.Initialize;
-  Main := TForm1.Create(nil);
+  Main := TAHNHauptfenster.Create(nil);
   Data := TAHW52BufDataset.Create(nil);
   Source := TDataSource.Create(nil);
   try
@@ -90,19 +90,19 @@ end;
 procedure TTestAHW52RelationshipsFrame.
   TestMainFormStreamsRelationshipsFrameAndPreservesBindings;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
     AssertTrue('TabSheet4 should stream its production relationships frame.',
       Assigned(mainForm.EheFrame));
     AssertTrue('The relationships frame should be parented by TabSheet4.',
-      mainForm.EheFrame.Parent = mainForm.TabSheet4);
+      mainForm.EheFrame.Parent = mainForm.Tabs[3]);
     AssertEquals('The relationships tab caption should remain unchanged.',
-      'Ehen u.a.', mainForm.TabSheet4.Caption);
+      'Ehen u.a.', mainForm.Tabs[3].Caption);
     AssertEquals('The relationships tab image index should remain unchanged.',
-      3, mainForm.TabSheet4.ImageIndex);
+      3, mainForm.Tabs[3].ImageIndex);
     AssertEquals('The frame should own the original 38 tab controls.',
       38, mainForm.EheFrame.ComponentCount);
     AssertTrue('The frame should own the reference relationship DataSource.',
@@ -185,13 +185,13 @@ begin
       mainForm.EheFrame.cmbWert25.OnExit =
         @mainForm.EheFrame.ScheidungsquelleExit);
     AssertTrue('Tab enter should dispatch through the relationships frame.',
-      mainForm.TabSheet4.OnEnter =
+      mainForm.Tabs[3].OnEnter =
         @mainForm.EheFrame.TabSheet4Enter);
     AssertTrue('Tab exit should dispatch through the relationships frame.',
-      mainForm.TabSheet4.OnExit =
+      mainForm.Tabs[3].OnExit =
         @mainForm.EheFrame.TabSheet4Exit);
     AssertTrue('Tab show should dispatch through the relationships frame.',
-      mainForm.TabSheet4.OnShow =
+      mainForm.Tabs[3].OnShow =
         @mainForm.EheFrame.TabSheet4Show);
   finally
     mainForm.Free;

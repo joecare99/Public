@@ -11,7 +11,7 @@ unit AHNAnzeigeVM;
 interface
 
 uses
-  SysUtils, AHNDatenmodul, AHNWinModel;
+  SysUtils, AHNDatenmodul, AHNPersonenDaten, AHNWinModel;
 
 type
   TBeziehungsListeViewModel = class
@@ -52,6 +52,8 @@ type
       const AVerbindung: string): TAnzeigeKinderzeile; static;
     class function Kinderzeilen(const AChildren: TConfiguredChildren;
       const APartner: TConfiguredPartnerships): TAnzeigeKinderzeilen; static;
+    class function PartnersucheZeile(const ADaten: TPartnersucheDaten):
+      TVerwandtenRasterzeile; static;
   end;
 
 implementation
@@ -120,6 +122,21 @@ begin
     Result := '# ' + ABegjahr
   else
     Result := '';
+end;
+
+class function TAnzeigeViewModel.PartnersucheZeile(
+  const ADaten: TPartnersucheDaten): TVerwandtenRasterzeile;
+begin
+  Result.Nummer := ADaten.Nummer;
+  Result.Spalte[0] := IntToStr(ADaten.Nummer);
+  Result.Spalte[1] := ADaten.Name + ' ' + ADaten.Vornamen;
+  Result.Spalte[2] := GeburtsMarker(ADaten.Gebjahr, ADaten.Taufjahr);
+  if Trim(ADaten.SaJahr) <> '' then
+    Result.Spalte[3] := 'ooS ' + ADaten.SaJahr
+  else if Pos('Ehes', ADaten.Verbindung) > 0 then
+    Result.Spalte[3] := 'ooK ' + ADaten.HJahr
+  else
+    Result.Spalte[3] := 'o-o ' + ADaten.HJahr;
 end;
 
 class function TAnzeigeViewModel.Verbindungszeilen(

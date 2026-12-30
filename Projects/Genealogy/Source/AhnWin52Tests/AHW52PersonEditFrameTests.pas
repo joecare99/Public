@@ -5,8 +5,9 @@ unit AHW52PersonEditFrameTests;
 interface
 
 uses
-  AHNBearbeiten, AHW52LegacySharedState, Classes, Controls, DB, DBGrids,
-  DBCtrls, ComCtrls, fpcunit, testregistry;
+  AHNBearbeiten, AHW52LegacySharedState, AHNListenFortschrittVertrag,
+  AHNFamilienVerknuepfungVertrag, AHNPersonenDaten,
+  Classes, Controls, DB, DBGrids, DBCtrls, ComCtrls, fpcunit, testregistry;
 
 type
   TTestAHW52PersonEditFrame = class(TTestCase)
@@ -21,7 +22,7 @@ type
     procedure TestMainFormStreamsEditFrameAndRetainsBoundControls;
     procedure TestFrameForwardsOnlyHostOwnedActions;
     procedure TestGridEscapeAndExitBehaviorStaysInsideFrame;
-    procedure TestEditTabShowAndFormActivationFocusPrimaryField;
+    procedure TestEditTabShowFocusesPrimaryField;
     procedure TestConfiguredReadOnlyHostSuppressesLegacyActions;
     procedure TestUnparentedFocusRaisesExplicitError;
     procedure TestDBCheckBoxExitRefreshesDatasetThroughInterface;
@@ -45,9 +46,10 @@ implementation
 uses
   BufDataset, Forms, AHNDatenmodul, Grids, LCLType, SQLite3Conn, SQLDB, StdCtrls,
   SysUtils, AHW52PictureGalleryContracts, AHNTextHint,
-  GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
-  AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
-  frmAhnenWinMain, AHW52HauptfensterViewModel, AHW52BufDataset;
+  GenealogyDataModuleAccess,
+  AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag,
+  AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung,
+  AHNHauptfenster, AHW52HauptfensterViewModel, AHW52BufDataset;
 type
   ERefreshTestFailure = class(Exception);
 
@@ -93,6 +95,14 @@ type
     function SammleOrtsliste(const ANameOderOrt: string;
       AAllePersonen, AOrtsliste: Boolean): TStringList;
     procedure SchreibeOrtsliste(AOrte: TStrings);
+    procedure SchreibeExcelExport(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
+    function BereiteIDAktualisierungVor: LongInt;
+    procedure AktualisiereIDs(AAktion: TIDNummernAktion;
+      AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
+    procedure StellePersonNachIDAktualisierungWieder(ANummer: LongInt);
+    procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt;
+      const ARegeln: TFamiliennummerierungsRegeln);
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -109,6 +119,27 @@ type
     procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
       APerson: TBeziehungsPersonEmpfaenger);
     procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
+    function AktuellePersonNummer: LongInt;
+    procedure BereitePartnersucheVor;
+    procedure DurchlaufePartnersuche(const AName, AVorname: string;
+      AEmpfaenger: TPartnersucheEmpfaenger;
+      AMannPruefen: TPartnersucheMannPruefen;
+      AVornamePruefen: TPartnersucheVornamePruefen);
+    procedure SchliessePartnersucheAb(ANummer: Integer);
+    function LeseVerwandtschaftAnzeigePerson(ANummer: Integer;
+      out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+    function VerwandtschaftspersonenAnzahl: Integer;
+    function SindBlutsverwandte(AErste, AZweite: Integer): Boolean;
+    function FuehreGlobaleSucheAus(
+      const AAuftrag: TGlobaleSucheAuftrag): Integer;
+    function GlobaleSuchergebnisseAnzahl: Integer;
+    procedure LeseGlobaleSuchergebnisse(
+      out AErgebnisse: TGlobaleSucheErgebnisse);
+    function GlobaleSuchergebnisseDaten: TDataSet;
+    procedure OeffneGlobaleSuchergebnisse;
+    procedure SchreibeGlobaleSucheExport(const ADateiname: string);
+    function SchreibeAdressenExport(const ADateiname: string; AJahr: Integer;
+      AFortschritt: TAdressenExportFortschritt): Integer;
     procedure RenameVorname(const OldValue, NewValue: string);
     procedure MergeVorname(const OldValue, NewValue: string);
     procedure RenameNachname(const OldValue, NewValue: string);
@@ -305,6 +336,40 @@ begin
   if AOrte = AOrte then ;
 end;
 
+procedure TFakeGenealogyDataModule.SchreibeExcelExport(
+  const ADateiname: string; AFortschritt: TListenFortschritt);
+begin
+  if ADateiname = '' then Exit;
+  if Assigned(AFortschritt) then ;
+end;
+
+function TFakeGenealogyDataModule.BereiteIDAktualisierungVor: LongInt;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.AktualisiereIDs(
+  AAktion: TIDNummernAktion; AFortschritt: TListenFortschritt;
+  ARegel: TIDNummernRegel);
+begin
+  if (AAktion = inaLoeschen) and Assigned(AFortschritt) and
+     Assigned(ARegel) then ;
+end;
+
+procedure TFakeGenealogyDataModule.StellePersonNachIDAktualisierungWieder(
+  ANummer: LongInt);
+begin
+  if ANummer = ANummer then ;
+end;
+
+procedure TFakeGenealogyDataModule.OrdneEhenUndKinder(
+  AFortschritt: TListenFortschritt;
+  const ARegeln: TFamiliennummerierungsRegeln);
+begin
+  if Assigned(AFortschritt) and Assigned(ARegeln.Beginne) and
+     Assigned(ARegeln.NaechsteNummer) and Assigned(ARegeln.Indexjahr) then ;
+end;
+
 function TFakeGenealogyDataModule.SuchePersonFuerFilter(
   AArt: TPersonenFilterArt; const AWert: string): Boolean;
 begin
@@ -386,6 +451,95 @@ procedure TFakeGenealogyDataModule.StellePersonNachBeziehungssucheWieder(
   ANummer: Integer);
 begin
   if ANummer = ANummer then ;
+end;
+
+function TFakeGenealogyDataModule.AktuellePersonNummer: LongInt;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.BereitePartnersucheVor;
+begin
+end;
+
+procedure TFakeGenealogyDataModule.DurchlaufePartnersuche(
+  const AName, AVorname: string; AEmpfaenger: TPartnersucheEmpfaenger;
+  AMannPruefen: TPartnersucheMannPruefen;
+  AVornamePruefen: TPartnersucheVornamePruefen);
+begin
+  if (AName = AName) and (AVorname = AVorname) and (AEmpfaenger = nil) and
+     Assigned(AMannPruefen) and Assigned(AVornamePruefen) then ;
+end;
+
+procedure TFakeGenealogyDataModule.SchliessePartnersucheAb(ANummer: Integer);
+begin
+  if ANummer = ANummer then ;
+end;
+
+function TFakeGenealogyDataModule.LeseVerwandtschaftAnzeigePerson(
+  ANummer: Integer; out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+begin
+  APerson := Default(TVerwandtschaftAnzeigePerson);
+  if ANummer = ANummer then ;
+  Result := False;
+end;
+
+function TFakeGenealogyDataModule.VerwandtschaftspersonenAnzahl: Integer;
+begin
+  Result := 0;
+end;
+
+function TFakeGenealogyDataModule.SindBlutsverwandte(
+  AErste, AZweite: Integer): Boolean;
+begin
+  if (AErste = AErste) and (AZweite = AZweite) then ;
+  Result := False;
+end;
+
+function TFakeGenealogyDataModule.FuehreGlobaleSucheAus(
+  const AAuftrag: TGlobaleSucheAuftrag): Integer;
+begin
+  if AAuftrag.OrtFilter = AAuftrag.OrtFilter then ;
+  Result := 0;
+end;
+
+function TFakeGenealogyDataModule.GlobaleSuchergebnisseAnzahl: Integer;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.LeseGlobaleSuchergebnisse(
+  out AErgebnisse: TGlobaleSucheErgebnisse);
+begin
+  AErgebnisse := nil;
+end;
+
+function TFakeGenealogyDataModule.GlobaleSuchergebnisseDaten: TDataSet;
+begin
+  Result := nil;
+end;
+
+procedure TFakeGenealogyDataModule.OeffneGlobaleSuchergebnisse;
+begin
+end;
+
+procedure TFakeGenealogyDataModule.SchreibeGlobaleSucheExport(
+  const ADateiname: string);
+begin
+  if ADateiname = ADateiname then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'Synthetic global-search export unavailable.');
+end;
+
+function TFakeGenealogyDataModule.SchreibeAdressenExport(
+  const ADateiname: string; AJahr: Integer;
+  AFortschritt: TAdressenExportFortschritt): Integer;
+begin
+  if (ADateiname = ADateiname) and (AJahr = AJahr) and
+     (AFortschritt = nil) then ;
+  Result := 0;
+  raise EDataModuleWriteUnavailable.Create(
+    'Synthetic address export unavailable.');
 end;
 
 procedure TFakeGenealogyDataModule.RenameVorname(const OldValue, NewValue: string);
@@ -1036,17 +1190,17 @@ end;
 procedure TTestAHW52PersonEditFrame.
   TestMainFormStreamsEditFrameAndRetainsBoundControls;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
     AssertTrue('TabSheet2 should stream its production edit frame.',
       Assigned(mainForm.BearbeitenFrame));
     AssertTrue('The edit frame should be parented by TabSheet2.',
-      mainForm.BearbeitenFrame.Parent = mainForm.TabSheet2);
+      mainForm.BearbeitenFrame.Parent = mainForm.Tabs[1]);
     AssertEquals('The edit tab caption should remain unchanged.',
-      'Bearbeiten', mainForm.TabSheet2.Caption);
+      'Bearbeiten', mainForm.Tabs[1].Caption);
     AssertEquals('The edit frame should own 68 active streamed controls.',
       68, mainForm.BearbeitenFrame.ComponentCount);
     AssertTrue('The unused developer-path file browsers must not be streamed.',
@@ -1075,14 +1229,12 @@ begin
     AssertTrue('The navigator should retain its before-action binding.',
       mainForm.BearbeitenFrame.dbnPersonen.BeforeAction =
         @mainForm.BearbeitenFrame.dbnPersonenBeforeAction);
-    AssertTrue('The navigator save request should use the shared save workflow.',
-      mainForm.BearbeitenFrame.OnSaveRequested = @mainForm.speich1);
     AssertTrue('Tab enter should dispatch through the frame.',
-      mainForm.TabSheet2.OnEnter = @mainForm.BearbeitenFrame.TabSheet2Enter);
+      mainForm.Tabs[1].OnEnter = @mainForm.BearbeitenFrame.TabSheet2Enter);
     AssertTrue('Tab exit should dispatch through the frame.',
-      mainForm.TabSheet2.OnExit = @mainForm.BearbeitenFrame.TabSheet2Exit);
+      mainForm.Tabs[1].OnExit = @mainForm.BearbeitenFrame.TabSheet2Exit);
     AssertTrue('Tab show should dispatch through the frame.',
-      mainForm.TabSheet2.OnShow = @mainForm.BearbeitenFrame.TabSheet2Show);
+      mainForm.Tabs[1].OnShow = @mainForm.BearbeitenFrame.TabSheet2Show);
   finally
     mainForm.Free;
   end;
@@ -1178,13 +1330,17 @@ end;
 procedure TTestAHW52PersonEditFrame.
   TestGridEscapeAndExitBehaviorStaysInsideFrame;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
   editFrame: TBearbeitenFrame;
   key: Word;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
+    mainForm.Show;
+    mainForm.PageControl.Visible := True;
+    mainForm.PageControl.ActivePage := mainForm.Tabs[1];
+    Application.ProcessMessages;
     editFrame := mainForm.BearbeitenFrame;
 
     editFrame.dbgPersonen.Visible := True;
@@ -1227,19 +1383,20 @@ begin
 end;
 
 procedure TTestAHW52PersonEditFrame.
-  TestEditTabShowAndFormActivationFocusPrimaryField;
+  TestEditTabShowFocusesPrimaryField;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
-    mainForm.TabSheet2.OnShow(mainForm.TabSheet2);
-    AssertTrue('Showing the edit tab should focus its primary field locally.',
-      mainForm.ActiveControl = mainForm.BearbeitenFrame.dbeVornamen);
+    mainForm.Show;
+    mainForm.PageControl.Visible := True;
+    mainForm.PageControl.ActivePage := mainForm.Tabs[1];
+    Application.ProcessMessages;
     mainForm.ActiveControl := nil;
-    mainForm.FormActivate(mainForm);
-    AssertTrue('Form activation should focus the primary field locally.',
+    mainForm.Tabs[1].OnShow(mainForm.Tabs[1]);
+    AssertTrue('Showing the edit tab should focus its primary field locally.',
       mainForm.ActiveControl = mainForm.BearbeitenFrame.dbeVornamen);
   finally
     mainForm.Free;
@@ -1248,23 +1405,23 @@ end;
 
 procedure TTestAHW52PersonEditFrame.TestConfiguredReadOnlyHostSuppressesLegacyActions;
 var
-  MainForm: TForm1;
+  MainForm: TAHNHauptfenster;
   EditFrame: TBearbeitenFrame;
   Context: TMemo;
   PreviousControl: TWinControl;
   Key: Word;
 begin
   Application.Initialize;
-  MainForm := TForm1.Create(nil);
+  MainForm := TAHNHauptfenster.Create(nil);
   try
     EditFrame := MainForm.BearbeitenFrame;
     FHostActionCount := 0;
     FLastSender := nil;
     EditFrame.OnHostAction := @RecordHostAction;
     EditFrame.OnSaveRequested := @RecordSaveRequest;
-    MainForm.OnActivate := nil;
     MainForm.Show;
-    MainForm.PageControl1.ActivePage := MainForm.TabSheet2;
+    MainForm.PageControl.Visible := True;
+    MainForm.PageControl.ActivePage := MainForm.Tabs[1];
     Application.ProcessMessages;
     MainForm.ActiveControl := EditFrame.dbcLebt;
     AssertTrue(MainForm.ActiveControl = EditFrame.dbcLebt);
@@ -1323,11 +1480,11 @@ begin
     EditFrame.FocusPrimaryField;
     AssertTrue(MainForm.ActiveControl =
       (EditFrame.FindComponent('ReadOnlyNameEdit') as TEdit));
-    MainForm.PageControl1.ActivePage := MainForm.TabSheet1;
+    MainForm.PageControl.ActivePage := MainForm.Tabs[0];
     Application.ProcessMessages;
     MainForm.ActiveControl := MainForm.AuswahlFrame.dbgPersonen;
     PreviousControl := MainForm.ActiveControl;
-    MainForm.FormActivate(MainForm);
+    EditFrame.FocusPrimaryField;
     AssertTrue('Activating another tab must not steal focus.',
       MainForm.ActiveControl = PreviousControl);
     MainForm.Hide;

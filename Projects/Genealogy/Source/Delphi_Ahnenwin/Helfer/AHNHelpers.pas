@@ -32,6 +32,11 @@ function Zahl25(wert: Extended): string;
 { 00582C24: deutsches Datum in ein GEDCOM-Datum umwandeln. }
 function GedcomDatum(const ATag, AMonat, AJahr: AnsiString): AnsiString;
 
+{ Kommagetrennte Vornamen fuer Ahnenwin in Leerzeichen trennen. Ohne Komma
+  bleibt der Wert unveraendert; an Kommas werden leere Teile verworfen und
+  die verbleibenden Teile getrimmt. }
+function GedcomVornamenNormalisieren(const AWert: string): string;
+
 { False: nicht abbildbar; AOriginalSichern: Original im Kommentar aufbewahren. }
 function GedcomDatumAufteilen(const AWert: string; out ATag, AMonat,
   AJahr: string; out AOriginalSichern: Boolean): Boolean;
@@ -388,6 +393,39 @@ begin
     schneidet bei Bedarf von links ab. FloatToStr nutzt bewusst den
     globalen Dezimaltrenner (im Original deutsch ','). }
   Result := RightStr('                         ' + FloatToStr(wert), 25);
+end;
+
+function GedcomVornamenNormalisieren(const AWert: string): string;
+var
+  Rest, Teil: string;
+  Trennstelle: Integer;
+begin
+  if Pos(',', AWert) = 0 then
+  begin
+    Result := AWert;
+    Exit;
+  end;
+  Result := '';
+  Rest := AWert;
+  repeat
+    Trennstelle := Pos(',', Rest);
+    if Trennstelle = 0 then
+    begin
+      Teil := Rest;
+      Rest := '';
+    end
+    else
+    begin
+      Teil := Copy(Rest, 1, Trennstelle - 1);
+      Delete(Rest, 1, Trennstelle);
+    end;
+    Teil := Trim(Teil);
+    if Teil <> '' then
+    begin
+      if Result <> '' then Result := Result + ' ';
+      Result := Result + Teil;
+    end;
+  until Trennstelle = 0;
 end;
 
 function GedcomDatum(const ATag, AMonat, AJahr: AnsiString): AnsiString;

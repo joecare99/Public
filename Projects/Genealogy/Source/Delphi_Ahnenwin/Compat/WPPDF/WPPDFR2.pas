@@ -251,12 +251,15 @@ begin
         GetLocaleFormatSettings(LOCALE_USER_DEFAULT, NumberFormat);
         NumberFormat.DecimalSeparator := '.';
         Page.PushGraphicsStack;
+        { Abschluss mit Zeilenumbruch: Das folgende Objekt beginnt mit
+          'q'; ohne Umbruch entsteht der ungueltige Operator 'cmq' und
+          die Skalierung bliebe wirkungslos (Seite laeuft ueber). }
         Page.AddObject(TPDFFreeFormString.Create(Doc,
           Format('%.8f 0 0 %.8f %.8f %.8f cm',
             [FPages[i].Scale, FPages[i].Scale,
              FPages[i].OffsetX,
              FPages[i].Height * (1 - FPages[i].Scale) -
-               FPages[i].OffsetY], NumberFormat)));
+               FPages[i].OffsetY], NumberFormat) + #13#10));
       end;
       RenderMetafileToPDF(FPages[i].Data, Doc, Page);
       if (FPages[i].Scale <> 1) or (FPages[i].OffsetX <> 0) or

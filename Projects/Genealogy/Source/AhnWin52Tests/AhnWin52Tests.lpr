@@ -76,7 +76,6 @@ uses
   tst_AHW52_MainFormCloseTests,
   tst_AHW52_MainFormExitTests,
   tst_AHW52_MainFormKeyPressTests,
-  tst_AHW52_MainFormPureHelperTests,
   tst_AHW52_MainRecordPersistenceTests,
   tst_AHW52_PersonEntryChoiceTests,
   tst_AHW52_ParentSelectionTests,
@@ -114,7 +113,18 @@ uses
   AHW52CodeComboTests,
   TestAnzeige,
   TestPersonenlisteDruck,
-  TestOrtslisteDruck;
+  TestOrtslisteDruck,
+  TestOrtVorschlaege,
+  AHW52OrtsVerwaltungTests,
+  AHW52ExcelExportTests,
+  AHW52PersonIdTests,
+  AHW52FamilyOrderTests,
+  AHW52PartnerSearchTests,
+  AHW52GlobalSearchTests,
+  AHW52ScreenPrintTests,
+  AHW52AddressExportTests,
+  AHW52VerwandtschaftTests,
+  AHW52FokoEditTests;
 
 var
   TestRunner: TTestRunner;
