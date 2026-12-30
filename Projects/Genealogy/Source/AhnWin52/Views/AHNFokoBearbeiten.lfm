@@ -5,7 +5,7 @@ object Form21: TForm21
   Height = 566
   BorderIcons = [biSystemMenu, biMinimize]
   BorderStyle = bsSingle
-  Caption = 'FOKO-Datei editieren (nur Lesen)'
+  Caption = 'FOKO-Datei editieren (PLZ unbedingt vollständig eingeben !)'
   ClientWidth = 681
   ClientHeight = 566
   Position = poScreenCenter
@@ -19,6 +19,7 @@ object Form21: TForm21
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
+    PopupMenu = mnuZeile
   end
   object lblStatus: TLabel
     Left = 18
@@ -95,6 +96,7 @@ object Form21: TForm21
     Width = 679
     Height = 505
     Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgTabs, dgConfirmDelete, dgCancelOnExit]
+    PopupMenu = mnuZeile
     ReadOnly = True
     TabOrder = 2
     OnTitleClick = dbgFokoTitleClick
@@ -139,6 +141,14 @@ object Form21: TForm21
         Width = 45
         Visible = True
       end>
+  end
+  object mnuZeile: TPopupMenu
+    Left = 272
+    Top = 16
+    object mnuZeileLoeschen: TMenuItem
+      Caption = 'Zeile löschen'
+      OnClick = mnuZeileLoeschenClick
+    end
   end
   object dlgTextdatei: TSaveDialog
     DefaultExt = 'txt'

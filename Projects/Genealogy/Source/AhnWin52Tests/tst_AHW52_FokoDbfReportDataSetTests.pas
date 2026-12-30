@@ -5,7 +5,7 @@ unit tst_AHW52_FokoDbfReportDataSetTests;
 interface
 
 uses
-  fpcunit, testregistry, Classes, SysUtils, DB, AHNDatenmodul;
+  fpcunit, testregistry, Classes, SysUtils, DB, AHNDatenmodul, AHNFokoDaten;
 
 type
   TTestAHW52FokoDbfReportDataSet = class(TTestCase)
@@ -15,6 +15,8 @@ type
     function NewSyntheticDbfName: string;
   published
     procedure TestConvertsCp437AndLeavesSourceUnchanged;
+    procedure TestEditorDataSetIncludesHiddenRecordNumber;
+    procedure TestDeleteMarksRowAndRejectsInvalidRequests;
     procedure TestRejectsUnsupportedCodePage;
     procedure TestRejectsUnsupportedSchema;
     procedure TestAcceptsEmptyTableAsReadOnly;
@@ -255,6 +257,83 @@ begin
       1, FileCount);
   finally
     DataSet.Free;
+    DirectoryName := ExtractFileDir(FileName);
+    DeleteFile(FileName);
+    DeleteFile(ChangeFileExt(FileName, '.MDX'));
+    DeleteFile(ChangeFileExt(FileName, '.DBT'));
+    RemoveDir(DirectoryName);
+  end;
+end;
+
+procedure TTestAHW52FokoDbfReportDataSet.TestEditorDataSetIncludesHiddenRecordNumber;
+var
+  DataSet: TDataSet;
+  FileName: string;
+  DirectoryName: string;
+begin
+  FileName := NewSyntheticDbfName;
+  DataSet := nil;
+  try
+    WriteSyntheticDbf(FileName, $0F, 2);
+    DataSet := TDataModule2.OpenFokoEditorData(FileName);
+    try
+      AssertEquals(2, DataSet.RecordCount);
+      AssertFalse('The physical record number field must stay hidden.',
+        DataSet.FieldByName(FokoRecordNumberField).Visible);
+      AssertEquals(1,
+        DataSet.FieldByName(FokoRecordNumberField).AsInteger);
+      DataSet.Next;
+      AssertEquals(2,
+        DataSet.FieldByName(FokoRecordNumberField).AsInteger);
+    finally
+      DataSet.Free;
+    end;
+  finally
+    DirectoryName := ExtractFileDir(FileName);
+    DeleteFile(FileName);
+    DeleteFile(ChangeFileExt(FileName, '.MDX'));
+    DeleteFile(ChangeFileExt(FileName, '.DBT'));
+    RemoveDir(DirectoryName);
+  end;
+end;
+
+procedure TTestAHW52FokoDbfReportDataSet.TestDeleteMarksRowAndRejectsInvalidRequests;
+var
+  DataSet: TDataSet;
+  FileName: string;
+  DirectoryName: string;
+  Rejected: Boolean;
+begin
+  FileName := NewSyntheticDbfName;
+  DataSet := nil;
+  try
+    WriteSyntheticDbf(FileName, $0F, 2);
+    TDataModule2.DeleteFokoRow(FileName, 1);
+    DataSet := TDataModule2.OpenFokoReportData(FileName);
+    try
+      AssertEquals(1, DataSet.RecordCount);
+      AssertEquals('Beispiel', DataSet.FieldByName('NAME').AsString);
+    finally
+      DataSet.Free;
+      DataSet := nil;
+    end;
+
+    Rejected := False;
+    try
+      TDataModule2.DeleteFokoRow(FileName, 1);
+    except
+      on E: EFokoDbfDataSetError do Rejected := True;
+    end;
+    AssertTrue('Deleting an already deleted row must be rejected.', Rejected);
+
+    Rejected := False;
+    try
+      TDataModule2.DeleteFokoRow(FileName, 3);
+    except
+      on E: EFokoDbfDataSetError do Rejected := True;
+    end;
+    AssertTrue('Deleting an out-of-range row must be rejected.', Rejected);
+  finally
     DirectoryName := ExtractFileDir(FileName);
     DeleteFile(FileName);
     DeleteFile(ChangeFileExt(FileName, '.MDX'));

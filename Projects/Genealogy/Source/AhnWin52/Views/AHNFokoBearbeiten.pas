@@ -6,7 +6,7 @@ unit AHNFokoBearbeiten;
 interface
 
 uses
-  Classes, Forms, Controls, StdCtrls, Buttons, Dialogs, DB, BufDataset,
+  Classes, Forms, Controls, StdCtrls, Buttons, Dialogs, Menus, DB, BufDataset,
   DBGrids, Grids, AHW52FokoEditorRepository, AHNFokoDaten,
   ReportPdfContracts;
 
@@ -18,19 +18,24 @@ type
     btnTextdateiSpeichern: TButton;
     sbtFertig: TSpeedButton;
     dbgFoko: TDBGrid;
+    mnuZeile: TPopupMenu;
+    mnuZeileLoeschen: TMenuItem;
     dlgTextdatei: TSaveDialog;
     procedure sbtDruckenClick(Sender: TObject);
     procedure btnTextdateiSpeichernClick(Sender: TObject);
     procedure sbtFertigClick(Sender: TObject);
     procedure dbgFokoTitleClick(Sender: TObject; Column: TColumn);
+    procedure mnuZeileLoeschenClick(Sender: TObject);
   private
     FDataSet: TBufDataset;
     FDataSource: TDataSource;
     FRepository: IAHW52FokoEditorRepository;
     FExportdatei: TextFile;
+    FSortierung: TFokoSortierung;
     procedure SchreibeExportzeile(const AZeile: TFokoExportzeile);
     function FeldWert(const AName: string): string;
     procedure SortiereNachFeld(const AFieldName: string);
+    procedure LoescheAktuelleZeile;
   public
     destructor Destroy; override;
     procedure SetRepository(const ARepository: IAHW52FokoEditorRepository);
@@ -43,6 +48,9 @@ type
     function ErzeugeVorschauSeiten: IReportPageSource;
   protected
     procedure ZeigeFokoVorschau(const APages: IReportPageSource); virtual;
+    function FrageZeileLoeschen: Boolean; virtual;
+    function FrageFehlendePLZWeiterEditieren: Boolean; virtual;
+    procedure FehlerMelden(const AText: string); virtual;
   end;
 
 implementation
@@ -75,13 +83,17 @@ procedure TForm21.SetRepository(
   const ARepository: IAHW52FokoEditorRepository);
 begin
   FRepository := ARepository;
+  FSortierung := fsUnveraendert;
   LoadRows;
 end;
 
 procedure TForm21.LoadRows;
 var
   NewDataSet: TBufDataset;
+  CanDelete: Boolean;
 begin
+  if mnuZeileLoeschen <> nil then
+    mnuZeileLoeschen.Enabled := False;
   if FRepository = nil then
   begin
     if FDataSource <> nil then FDataSource.DataSet := nil;
@@ -102,13 +114,27 @@ begin
     FreeAndNil(FDataSet);
     FDataSet := NewDataSet;
     NewDataSet := nil;
+    CanDelete := FRepository.CanDelete;
+    if mnuZeileLoeschen <> nil then
+      mnuZeileLoeschen.Enabled := CanDelete;
     if FDataSet.IsEmpty then
       lblStatus.Caption := 'Die FOKO-Datei enthält keine Einträge.'
     else if FDataSet.RecordCount = 1 then
-      lblStatus.Caption := '1 Eintrag (nur Lesen).'
+    begin
+      if CanDelete then
+        lblStatus.Caption := '1 Eintrag.'
+      else
+        lblStatus.Caption := '1 Eintrag (nur Lesen).';
+    end
     else
-      lblStatus.Caption := Format('%d Einträge (nur Lesen).',
-        [FDataSet.RecordCount]);
+    begin
+      if CanDelete then
+        lblStatus.Caption := Format('%d Einträge.',
+          [FDataSet.RecordCount])
+      else
+        lblStatus.Caption := Format('%d Einträge (nur Lesen).',
+          [FDataSet.RecordCount]);
+    end;
   finally
     NewDataSet.Free;
   end;
@@ -148,6 +174,7 @@ var
   Keys: TStringList;
   Rows: array of array of string;
   NewDataSet: TBufDataset;
+  HiddenField: TField;
   I, J, RowIndex: Integer;
 begin
   if (FDataSet = nil) or not FDataSet.Active or
@@ -184,6 +211,8 @@ begin
     NewDataSet.FieldDefs.Assign(FDataSet.FieldDefs);
     NewDataSet.CreateDataset;
     NewDataSet.Open;
+    HiddenField := NewDataSet.FindField(FokoRecordNumberField);
+    if HiddenField <> nil then HiddenField.Visible := False;
     for I := 0 to Keys.Count - 1 do
     begin
       RowIndex := PtrInt(Keys.Objects[I]);
@@ -208,6 +237,7 @@ end;
 
 procedure TForm21.SortiereListe(ASortierung: TFokoSortierung);
 begin
+  FSortierung := ASortierung;
   case ASortierung of
     fsName: SortiereNachFeld('NAME');
     fsOrt: SortiereNachFeld('ORT');
@@ -315,8 +345,88 @@ end;
 
 procedure TForm21.sbtFertigClick(Sender: TObject);
 begin
-  ModalResult := mrOK;
-  Close;
+  if ZaehleOhnePLZ > 0 then
+  begin
+    if not FrageFehlendePLZWeiterEditieren then
+    begin
+      ModalResult := mrCancel;
+      Close;
+    end;
+  end
+  else
+  begin
+    ModalResult := mrCancel;
+    Close;
+  end;
+end;
+
+function TForm21.FrageZeileLoeschen: Boolean;
+begin
+  Result := MessageDlg('Diese Zeile löschen ?', mtConfirmation,
+    [mbYes, mbNo], 0) = mrYes;
+end;
+
+function TForm21.FrageFehlendePLZWeiterEditieren: Boolean;
+begin
+  Result := MessageDlg('Es fehlen noch PLZs. Weiter editieren ?',
+    mtConfirmation, [mbYes, mbNo], 0) = mrYes;
+end;
+
+procedure TForm21.FehlerMelden(const AText: string);
+begin
+  MessageDlg(AText, mtError, [mbOK], 0);
+end;
+
+procedure TForm21.LoescheAktuelleZeile;
+var
+  RecordNumberField: TField;
+  RecordNumber, RowPosition: Integer;
+begin
+  if (FRepository = nil) or not FRepository.CanDelete then
+  begin
+    FehlerMelden('Die FOKO-Datei ist schreibgeschützt.');
+    Exit;
+  end;
+  if (FDataSet = nil) or not FDataSet.Active or FDataSet.IsEmpty then Exit;
+  RecordNumberField := FDataSet.FindField(FokoRecordNumberField);
+  if (RecordNumberField = nil) or RecordNumberField.IsNull then
+  begin
+    FehlerMelden('Die Zeile hat keine gültige Satznummer.');
+    Exit;
+  end;
+  RecordNumber := RecordNumberField.AsInteger;
+  RowPosition := FDataSet.RecNo;
+  try
+    FRepository.DeleteRow(RecordNumber);
+  except
+    on E: Exception do
+    begin
+      FehlerMelden(string('Zeile konnte nicht gelöscht werden: ') +
+        E.Message);
+      Exit;
+    end;
+  end;
+  try
+    LoadRows;
+    SortiereListe(FSortierung);
+    if (FDataSet <> nil) and FDataSet.Active and not FDataSet.IsEmpty then
+    begin
+      if RowPosition < 1 then RowPosition := 1;
+      if RowPosition > FDataSet.RecordCount then
+        RowPosition := FDataSet.RecordCount;
+      FDataSet.RecNo := RowPosition;
+    end;
+  except
+    on E: Exception do
+      FehlerMelden(string('FOKO-Liste konnte nicht neu geladen werden: ') +
+        E.Message);
+  end;
+end;
+
+procedure TForm21.mnuZeileLoeschenClick(Sender: TObject);
+begin
+  if not FrageZeileLoeschen then Exit;
+  LoescheAktuelleZeile;
 end;
 
 procedure TForm21.dbgFokoTitleClick(Sender: TObject; Column: TColumn);
