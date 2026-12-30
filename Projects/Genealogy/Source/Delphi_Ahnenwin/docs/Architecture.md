@@ -77,15 +77,41 @@ haben. `AHNFaecherDaten` liest die Personen aus dem vorhandenen separaten
 Grafik-Dataset und erkennt fehlende Verweise. `AHNFaecherZeichnen` zeichnet
 Felder und eingepasste, gedrehte Beschriftungen. Bei Eltern und Grosseltern
 folgen die einzelnen Zeichen dem Kreisbogen der jeweiligen Ringmitte; die
-Winkelberechnung liegt im Modell. Die Ansicht verwaltet nur Parameter,
-Vorschau und Ausgabe.
+Winkelberechnung liegt im Modell. Die Bogenbeschriftung wird nie gewendet
+(`Umgekehrt := False`), damit auch FF/MM stetig zu den Nachbarsektoren
+entlang des Bogens lesen. Die Ansicht verwaltet nur Parameter, Vorschau und
+Ausgabe. In den aeusseren Ringen (ab Generation 3) wird die gerade
+Feldschrift tangential oder radial gesetzt, je nachdem ob die Bogenbreite
+groesser als die Ringdicke ist. Anschliessend waehlt `FaecherTextWinkel` von
+den beiden um 180 Grad versetzten Leserichtungen diejenige, deren
+Text-Unterseite dem Vektor vom Textmittelpunkt zum unteren, horizontal
+zentrierten Seitenrandpunkt am naechsten kommt; der Differenzwinkel wird
+ueber das Kreuz- und Skalarprodukt (atan2) bestimmt und bei mehr als 90
+Grad um 180 Grad gedreht. Der Winkel wird dabei nur kanonisch auf (-180,
+180] gebracht und nicht auf [-90, 90] gefaltet, sodass die Radialtexte der
+linken und rechten Aussensektoren lesbar bleiben und nicht auf dem Kopf
+stehen. Namen in UTF-8-Kodierung werden im Modell zeichenclusterweise
+(Basiszeichen mit Kombinationszeichen) in die ANSI-Codepage ueberfuehrt
+(`FaecherTextCluster`, `FaecherAnzeigeText`), sodass mehrbyteige Zeichen am
+Bogen nicht zerfallen; ungueltiges UTF-8 faellt auf die Rohbytes zurueck.
+Beim Messen wird die Canvas-Schrift nach jedem `RestoreDC` ausdruecklich
+erneut gewaehlt, damit `TextWidth`/`TextHeight` nicht mit einer fremden
+DC-Schrift messen (sonst kleckert die Bogenbeschriftung in Exportgroesse).
 
 JPG und Druck-/PDF-Vorschau verwenden eine Ausgabe von 2400 x 1700 Pixeln.
+Die Faecher-Metadatei wird mit dieser Groesse erzeugt
+(`ErzeugeGrafikMetadateiMitGroesse`), statt mit der 32760-Vorgabe der
+uebrigen Grafiken; dadurch bleibt das Zielrechteck der Vorschau-, Druck-
+und PDF-Ausgabe im Seitenbereich, statt nur die linke obere Ecke zu zeigen.
 Fuer die bestehende PDF-Engine wird der Faecher als DIB-Bild in die
 Metadatei eingebettet, da diese Engine die benoetigten gedrehten und
 beschnittenen Vektoroperationen nicht vollstaendig unterstuetzt. Die
-Druckausgabe ist daher ebenfalls rasterbasiert. Die Auswahl der bisherigen
-Grafikoptionen bleibt nach einem Faecheraufruf erhalten.
+Druckausgabe ist daher ebenfalls rasterbasiert. `WPPDFR2.AddMetafilePage`
+schliesst den aeusseren `cm`-Operator mit CRLF ab; ohne den Zeilenumbruch
+verschmilzt er mit dem folgenden `q` zu einem ungueltigen Operator, die
+Seitenskalierung entfaellt und die 2400 x 1700 grosse Seite laeuft ueber
+das Papier hinaus. Die Auswahl der bisherigen Grafikoptionen bleibt nach
+einem Faecheraufruf erhalten.
 Der Build und 621 Unit-, 200 Golden- sowie 10 GEDCOM-Integrationstests
 bestanden; die DFM-Ereignispruefung meldet keine Abweichungen. Die Tests
 pruefen Flaechengleichheit, Ahnenzuordnung, Beschriftung, identische
