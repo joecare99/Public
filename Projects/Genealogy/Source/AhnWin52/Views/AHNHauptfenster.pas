@@ -16,7 +16,8 @@ uses
   AHNPersonenlisteVertrag, AHNListenFortschrittVertrag, AHNAnzeigeVM,
   AHNOrtslisteDruckDienst,
   AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterViewModel,
-  AHW52PictureGalleryContracts;
+  AHW52PictureGalleryContracts, AHNGlobaleSucheVertrag, ReportPdfContracts,
+  AHNSuche, AHNSucheAktionen, AHNVerwandtschaftsPruefung, AHNFokoBearbeiten;
 
 type
   TAHW52MenuEintrag = class(TMenuItem)
@@ -53,7 +54,10 @@ type
       FBasenItem: TMenuItem;
     Listenaktualisieren1, Hilfe1, Fenstertitelndern1, Prfen1: TMenuItem;
     ExcelExport1, IDSatznr1, IDslschen1, EhenKiordnen1,
-      Partnersuche1: TMenuItem;
+      Partnersuche1, GlobaleSuche1, LetzteSuche1, anzeigen1,
+      drucken1, Druckereinstellung1, Bildschirmdrucken1,
+      Adressendateischreiben1, Verwandtschaft1,
+      FOKODateieditieren1: TMenuItem;
     Einzelpersonen1, DoppelteEintrge1, nichtverknpfteBeziehungen1: TMenuItem;
     Filter1, ID1, Name1, Hausname1, aus1: TMenuItem;
     Datenschutzein1, Datenschutzaus1: TMenuItem;
@@ -80,6 +84,10 @@ type
     FTextFrame: TTextFrame;
     FAdresseFrame: TAdresseFrame;
     FBilderGalerieFrame: TBilderGalerieFrame;
+    FRelatedPersonSelectionTab: TTabSheet;
+    FRelatedPersonSelectionFrame: TSucheFrame;
+    FSearchActions: ISucheAktionen;
+    FSearchDialogStarter: ISucheDialogStarter;
     FTabs: array[0..7] of TTabSheet;
     FTabCount: Integer;
     procedure RefreshMenu;
@@ -161,8 +169,25 @@ type
     procedure OrtsAbbruch(Sender: TObject);
     procedure VetternClick(Sender: TObject);
     procedure BasenClick(Sender: TObject);
+    procedure Verwandtschaft1Click(Sender: TObject);
+    procedure FOKODateieditieren1Click(Sender: TObject);
+    procedure SuchtrefferAuswaehlen;
+    procedure SucheAbbrechen;
+    procedure SuchfilterOeffnen;
+    procedure SuchdialogOeffnen;
     procedure Partnersuche1Click(Sender: TObject);
     procedure ZeigePartnerSuchtreffer(const ADaten: TPartnersucheDaten);
+    procedure GlobaleSuche1Click(Sender: TObject);
+    procedure GlobaleSucheAbgeschlossen(Sender: TObject;
+      const AOrtFilter: string);
+    procedure ZeigeGlobaleSucheErgebnisse(const AOrtFilter: string);
+    procedure Anzeigen1Click(Sender: TObject);
+    procedure Drucken1Click(Sender: TObject);
+    procedure GlobaleSucheDrucken;
+    procedure Druckereinstellung1Click(Sender: TObject);
+    procedure Bildschirmdrucken1Click(Sender: TObject);
+    procedure Adressendateischreiben1Click(Sender: TObject);
+    procedure ZeigeAdressenfortschritt(ANummer: Integer);
     procedure GregorianischerKalender1Click(Sender: TObject);
     procedure FrzRevolutionskalender1Click(Sender: TObject);
     procedure Osterberechnung1Click(Sender: TObject);
@@ -178,6 +203,12 @@ type
   protected
     procedure Notification(AComponent: TComponent;
       Operation: TOperation); override;
+    function FrageDruckereinstellung: Boolean; virtual;
+    procedure DruckeBildschirmSeiten(const APages: IReportPageSource); virtual;
+    procedure OeffneSuchdialog; virtual;
+    procedure ZeigeFokoBearbeiten(AForm: TForm21); virtual;
+    procedure ZeigeFokoHinweis(const AText: string); virtual;
+    procedure ZeigeVerwandtschaftsMeldung(const AText: string); virtual;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -190,6 +221,12 @@ type
     procedure IDAktualisieren(AAktion: TIDNummernAktion);
     procedure EhenKinderOrdnen;
     procedure PartnersucheAusfuehren(const AName, AVorname: string);
+    function VerwandtschaftPruefen(ANummer: Integer): Boolean;
+    function GlobaleSucheAusfuehren(const AAuftrag: TGlobaleSucheAuftrag;
+      const AOrtFilter: string): Integer;
+    function ErzeugeBildschirmScreenshot: TBitmap;
+    function AdressendateiSchreiben(const ADateiname: string;
+      AJahr: Integer = -1): Integer;
     function BildHinzufuegen(
       const ADatei: string): TAHW52PictureWriteResult;
     function BildEntfernen: TAHW52PictureWriteResult;
@@ -224,8 +261,51 @@ uses
   AHW52ConfiguredGraphicSources, AHW52HauptfensterModel,
   AHNPersonenlisteDruckVM, AHNFokoVergleichParameter, AHNDruckvorschau,
   FpPdfReportWriter, AHW52ReportPrinter, AHW52ListenVorschauSeiten,
-  PrivacyModeBehavior, PrivacyModeState, AHNOrtslisteDruckVM, AHW52Profil;
+  PrintersDlgs, AHW52ScreenshotSeiten, AHNImportExportUIStrings,
+  PrivacyModeBehavior, PrivacyModeState, AHNOrtslisteDruckVM, AHW52Profil,
+  AHNGlobaleSuche, AHW52GlobaleSucheViewModel, AHNGlobaleSucheDruckDienst,
+  AHNGlobaleSucheDruckVM, AHNGlobaleSucheVorschauSeiten,
+  AHNImportExport, AHNHelpers, AHW52FokoEditorRepository;
 {$WARN 5024 OFF}
+
+type
+  TAHW52SucheAktionen = class(TInterfacedObject, ISucheAktionen,
+    ISucheDialogStarter)
+  private
+    FHost: TAHNHauptfenster;
+  public
+    constructor Create(AHost: TAHNHauptfenster);
+    procedure SuchtrefferAuswaehlen;
+    procedure SucheAbbrechen;
+    procedure SuchfilterOeffnen;
+    procedure SuchdialogOeffnen;
+  end;
+
+constructor TAHW52SucheAktionen.Create(AHost: TAHNHauptfenster);
+begin
+  inherited Create;
+  FHost := AHost;
+end;
+
+procedure TAHW52SucheAktionen.SuchtrefferAuswaehlen;
+begin
+  if FHost <> nil then FHost.SuchtrefferAuswaehlen;
+end;
+
+procedure TAHW52SucheAktionen.SucheAbbrechen;
+begin
+  if FHost <> nil then FHost.SucheAbbrechen;
+end;
+
+procedure TAHW52SucheAktionen.SuchfilterOeffnen;
+begin
+  if FHost <> nil then FHost.SuchfilterOeffnen;
+end;
+
+procedure TAHW52SucheAktionen.SuchdialogOeffnen;
+begin
+  if FHost <> nil then FHost.SuchdialogOeffnen;
+end;
 
 type
   TPersonenlistenFortschrittAdapter = class(TInterfacedObject,
@@ -246,6 +326,90 @@ end;
 procedure TPersonenlistenFortschrittAdapter.Fortschritt(ANummer: Integer);
 begin
   if FHost <> nil then FHost.ZeigePersonenlistenfortschritt(ANummer);
+end;
+
+type
+  TAHW52GlobaleSucheDruckPort = class(TInterfacedObject,
+    IGlobaleSucheDruckPort)
+  private
+    FHost: TAHNHauptfenster;
+    FTitle, FSubtitle: string;
+  public
+    constructor Create(AHost: TAHNHauptfenster);
+    procedure SetzeDruckmodus;
+    function Trefferzahl: Integer;
+    procedure ZeigeMeldung(const AText: string);
+    function FrageBerichtstitel(const ATitel, APrompt: string;
+      var AWert: string): Boolean;
+    procedure MerkeBerichtstitel(const ATitel, AUntertitel: string);
+    function Druckdaten: TDataSet;
+    procedure OeffneDruckdaten;
+    procedure BereiteVorschauVor(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string);
+  end;
+
+constructor TAHW52GlobaleSucheDruckPort.Create(AHost: TAHNHauptfenster);
+begin
+  inherited Create;
+  FHost := AHost;
+end;
+
+procedure TAHW52GlobaleSucheDruckPort.SetzeDruckmodus;
+begin
+  gModus := 'Over';
+end;
+
+function TAHW52GlobaleSucheDruckPort.Trefferzahl: Integer;
+begin
+  if (FHost = nil) or (FHost.FViewModel = nil) then Exit(0);
+  Result := FHost.FViewModel.GlobaleSuchergebnisseAnzahl;
+end;
+
+procedure TAHW52GlobaleSucheDruckPort.ZeigeMeldung(const AText: string);
+begin
+  ShowMessage(AText);
+end;
+
+function TAHW52GlobaleSucheDruckPort.FrageBerichtstitel(const ATitel,
+  APrompt: string; var AWert: string): Boolean;
+begin
+  Result := InputQuery(ATitel, APrompt, AWert);
+end;
+
+procedure TAHW52GlobaleSucheDruckPort.MerkeBerichtstitel(const ATitel,
+  AUntertitel: string);
+begin
+  FTitle := ATitel;
+  FSubtitle := AUntertitel;
+end;
+
+function TAHW52GlobaleSucheDruckPort.Druckdaten: TDataSet;
+begin
+  if (FHost = nil) or (FHost.FViewModel = nil) then Exit(nil);
+  Result := FHost.FViewModel.GlobaleSuchergebnisseDaten;
+end;
+
+procedure TAHW52GlobaleSucheDruckPort.OeffneDruckdaten;
+begin
+  if (FHost <> nil) and (FHost.FViewModel <> nil) then
+    FHost.FViewModel.OeffneGlobaleSuchergebnisse;
+end;
+
+procedure TAHW52GlobaleSucheDruckPort.BereiteVorschauVor(ADataSet: TDataSet;
+  const ATitel, AUntertitel: string);
+var
+  Seiten: IReportPageSource;
+  Preview: TDruckvorschauForm;
+begin
+  if FHost = nil then Exit;
+  Seiten := ErzeugeGlobaleSucheVorschauSeiten(ADataSet, ATitel, AUntertitel);
+  Preview := TDruckvorschauForm.CreatePreview(FHost, ATitel, Seiten,
+    TFpPdfReportWriter.Create, CreateAHW52ReportPrinter);
+  try
+    Preview.ShowModal;
+  finally
+    Preview.Free;
+  end;
 end;
 
 type
@@ -535,8 +699,11 @@ begin
   Datenschutzaus1 := AddItem(FileMenu, 'Datenschutzaus1',
     'Datenschutz aus', @Datenschutzaus1Click, False);
   AddSeparator(FileMenu, 'N5');
-  AddItem(FileMenu, 'Druckereinstellung1', 'Druckereinstellung', nil, False);
-  AddItem(FileMenu, 'Bildschirmdrucken1', 'Bildschirm drucken', nil, False);
+  Druckereinstellung1 := AddItem(FileMenu, 'Druckereinstellung1',
+    'Druckereinstellung', @Druckereinstellung1Click);
+  Bildschirmdrucken1 := AddItem(FileMenu, 'Bildschirmdrucken1',
+    'Bildschirm drucken', @Bildschirmdrucken1Click, False);
+  Bildschirmdrucken1.ShortCut := 32848;
   AddSeparator(FileMenu, 'N7');
   ExcelExport1 := AddItem(FileMenu, 'ExcelExport1', 'Excel-Export',
     @ExcelExport1Click, False);
@@ -557,14 +724,15 @@ begin
   AddSeparator(ExchangeMenu, 'N18');
   AddItem(ExchangeMenu, 'FOKODateierstellen1', 'FOKO-Datei erstellen', nil,
     False);
-  AddItem(ExchangeMenu, 'FOKODateieditieren1', 'FOKO-Datei editieren', nil,
-    False);
+  FOKODateieditieren1 := AddItem(ExchangeMenu, 'FOKODateieditieren1',
+    'FOKO-Datei editieren', @FOKODateieditieren1Click, False);
   AddSeparator(ExchangeMenu, 'N14');
   AddItem(ExchangeMenu, 'inyTafelerstellen1', 'Tiny-Tafel erstellen', nil,
     False);
   AddSeparator(ExchangeMenu, 'N13');
-  AddItem(ExchangeMenu, 'Adressendateischreiben1', 'Adressendatei schreiben',
-    nil, False);
+  Adressendateischreiben1 := AddItem(ExchangeMenu,
+    'Adressendateischreiben1', 'Adressendatei schreiben',
+    @Adressendateischreiben1Click, False);
 
   DatensatzMenu := TopMenu('Datensatz1', '&Datensatz');
   Datensatz1 := DatensatzMenu;
@@ -604,15 +772,19 @@ begin
   SearchMenu := TopMenu('Suchen1', 'Suchen');
   AddItem(SearchMenu, 'DatensatzNr1', 'Datensatz-Nr.', @DatensatzNrClick);
   AddSeparator(SearchMenu, 'N8');
-  AddItem(SearchMenu, 'GlobaleSuche1', 'Globale Suche', nil, False);
+  GlobaleSuche1 := AddItem(SearchMenu, 'GlobaleSuche1', 'Globale Suche',
+    @GlobaleSuche1Click, False);
   AddSeparator(SearchMenu, 'N27');
   Partnersuche1 := AddItem(SearchMenu, 'Partnersuche1', 'Partnersuche',
     @Partnersuche1Click, False);
-  AddItem(SearchMenu, 'LetzteSuche1', 'Letzte Suche', nil, False);
-  AddItem(SearchMenu, 'anzeigen1', 'anzeigen', nil, False);
-  AddItem(SearchMenu, 'drucken1', 'drucken', nil, False);
+  LetzteSuche1 := AddMenu(SearchMenu, 'LetzteSuche1', 'Letzte Suche');
+  anzeigen1 := AddItem(LetzteSuche1, 'anzeigen1', 'anzeigen',
+    @Anzeigen1Click, False);
+  drucken1 := AddItem(LetzteSuche1, 'drucken1', 'drucken',
+    @Drucken1Click, False);
   AddSeparator(SearchMenu, 'N20');
-  AddItem(SearchMenu, 'Verwandtschaft1', 'Verwandtschaft', nil, False);
+  Verwandtschaft1 := AddItem(SearchMenu, 'Verwandtschaft1', 'Verwandtschaft',
+    @Verwandtschaft1Click, False);
   FVetternItem := AddItem(SearchMenu, 'Vettern1', 'Vettern', @VetternClick,
     False);
   FBasenItem := AddItem(SearchMenu, 'Basen1', 'Basen', @BasenClick, False);
@@ -868,6 +1040,26 @@ begin
   FBilderGalerieFrame.Name := 'BilderGalerieFrame';
   FBilderGalerieFrame.Parent := Tab;
   FBilderGalerieFrame.Align := alClient;
+
+  FRelatedPersonSelectionTab := TTabSheet.Create(Self);
+  FRelatedPersonSelectionTab.Name := 'TabSheet7';
+  FRelatedPersonSelectionTab.Caption := '';
+  FRelatedPersonSelectionTab.PageControl := FPageControl;
+  FRelatedPersonSelectionTab.ImageIndex := 6;
+  FRelatedPersonSelectionTab.TabVisible := False;
+  FRelatedPersonSelectionFrame := TSucheFrame.Create(Self);
+  FRelatedPersonSelectionFrame.Name := 'SucheFrame';
+  FRelatedPersonSelectionFrame.Parent := FRelatedPersonSelectionTab;
+  FRelatedPersonSelectionFrame.Left := 0;
+  FRelatedPersonSelectionFrame.Top := 0;
+  FRelatedPersonSelectionTab.OnEnter :=
+    @FRelatedPersonSelectionFrame.TabSheet7Enter;
+  FRelatedPersonSelectionTab.OnMouseDown :=
+    @FRelatedPersonSelectionFrame.TabSheet7MouseDown;
+  FSearchActions := TAHW52SucheAktionen.Create(Self);
+  FSearchDialogStarter := FSearchActions as ISucheDialogStarter;
+  FRelatedPersonSelectionFrame.SetzeSuchAktionen(FSearchActions);
+  FRelatedPersonSelectionFrame.SetzeDialogStarter(FSearchDialogStarter);
 end;
 
 procedure TMenuSelectionLink.ActiveChanged;
@@ -1012,6 +1204,24 @@ begin
     EhenKiordnen1.Enabled := Anzeige.MandantOffen and Anzeige.Schreibbar;
   if Partnersuche1 <> nil then
     Partnersuche1.Enabled := Anzeige.MandantOffen;
+  if Verwandtschaft1 <> nil then
+    Verwandtschaft1.Enabled := Anzeige.MandantOffen;
+  if GlobaleSuche1 <> nil then
+    GlobaleSuche1.Enabled := Anzeige.MandantOffen;
+  if LetzteSuche1 <> nil then
+    LetzteSuche1.Enabled := Anzeige.MandantOffen;
+  if anzeigen1 <> nil then
+    anzeigen1.Enabled := Anzeige.MandantOffen;
+  if drucken1 <> nil then
+    drucken1.Enabled := Anzeige.MandantOffen;
+  if Druckereinstellung1 <> nil then
+    Druckereinstellung1.Enabled := True;
+  if Bildschirmdrucken1 <> nil then
+    Bildschirmdrucken1.Enabled := Anzeige.MandantOffen;
+  if Adressendateischreiben1 <> nil then
+    Adressendateischreiben1.Enabled := Anzeige.MandantOffen;
+  if FOKODateieditieren1 <> nil then
+    FOKODateieditieren1.Enabled := Anzeige.MandantOffen;
   Bilder := FViewModel.PruefeBilder;
   if Einfgen1 <> nil then
     Einfgen1.Enabled := Bilder.MandantOffen and Bilder.Schreibbar and
@@ -2619,6 +2829,171 @@ begin
   FBearbeitenFrame.ShowRelativesList(False);
 end;
 
+procedure TAHNHauptfenster.Verwandtschaft1Click(Sender: TObject);
+var
+  Current: LongInt;
+  Person: TVerwandtschaftAnzeigePerson;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) or
+     (FRelatedPersonSelectionFrame = nil) or
+     (FRelatedPersonSelectionTab = nil) then Exit;
+  Current := FViewModel.AktuellePersonNummer;
+  if not FViewModel.LeseVerwandtschaftAnzeigePerson(Current, Person) then Exit;
+  FRelatedPersonSelectionFrame.SetzeTitel(staVerwandt,
+    UmlautObercase(Person.Name), Person.Vornamen, '', '', False);
+  FRelatedPersonSelectionTab.TabVisible := True;
+  if FPageControl <> nil then
+    FPageControl.ActivePage := FRelatedPersonSelectionTab;
+  AHNGrafikoptionen.gModus := 'Verw';
+  FRelatedPersonSelectionFrame.FokussiereSuchtreffer;
+  SuchdialogOeffnen;
+end;
+
+procedure TAHNHauptfenster.SuchdialogOeffnen;
+begin
+  OeffneSuchdialog;
+  if FRelatedPersonSelectionFrame <> nil then
+    FRelatedPersonSelectionFrame.FokussiereSuchtreffer;
+end;
+
+procedure TAHNHauptfenster.OeffneSuchdialog;
+var
+  Form: TForm3;
+begin
+  if FActiveModule = nil then Exit;
+  Form := TForm3.Create(Self);
+  try
+    Form.BindeDaten(FActiveModule);
+    Form.ShowModal;
+  finally
+    Form.Free;
+  end;
+end;
+
+procedure TAHNHauptfenster.SuchfilterOeffnen;
+begin
+  SuchdialogOeffnen;
+end;
+
+procedure TAHNHauptfenster.SucheAbbrechen;
+begin
+  if AHNGrafikoptionen.gModus = 'Verw' then
+    AHNGrafikoptionen.gModus := '';
+  if FRelatedPersonSelectionTab <> nil then
+    FRelatedPersonSelectionTab.TabVisible := False;
+  if (FPageControl <> nil) and FPageControl.Visible and
+     (FTabs[1] <> nil) then
+    FPageControl.ActivePage := FTabs[1];
+  RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.SuchtrefferAuswaehlen;
+var
+  Number: LongInt;
+  DataSet: TDataSet;
+  Field: TField;
+begin
+  if (FRelatedPersonSelectionFrame = nil) or
+     (FRelatedPersonSelectionFrame.dscSuche = nil) then Exit;
+  if AHNGrafikoptionen.gModus = 'Verw' then
+  begin
+    DataSet := FRelatedPersonSelectionFrame.dscSuche.DataSet;
+    if (DataSet = nil) or not DataSet.Active or DataSet.IsEmpty then Exit;
+    Field := DataSet.FindField('Nummer');
+    if (Field = nil) or Field.IsNull then Exit;
+    Number := Field.AsLargeInt;
+    if Number > 0 then
+      VerwandtschaftPruefen(Number);
+  end;
+end;
+
+function TAHNHauptfenster.VerwandtschaftPruefen(
+  ANummer: Integer): Boolean;
+var
+  Current: LongInt;
+  Person, ZielPerson: TVerwandtschaftAnzeigePerson;
+  s, s2: string;
+begin
+  Result := False;
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  FilterAusFuehren;
+  if FRelatedPersonSelectionTab <> nil then
+    FRelatedPersonSelectionTab.TabVisible := False;
+  AHNGrafikoptionen.gModus := '';
+  Current := FViewModel.AktuellePersonNummer;
+  if not FViewModel.LeseVerwandtschaftAnzeigePerson(Current, Person) then Exit;
+  s := FormatiereVerwandtschaftsperson(Person);
+  if ANummer = 0 then Exit;
+  if not FViewModel.LeseVerwandtschaftAnzeigePerson(ANummer, ZielPerson) then
+  begin
+    ZeigeVerwandtschaftsMeldung('Datensatz-Nummer nicht vorhanden');
+    Exit;
+  end;
+  if ANummer = Current then
+  begin
+    ZeigeVerwandtschaftsMeldung('Die beiden Personen sind identisch.');
+    Exit;
+  end;
+  if FViewModel.VerwandtschaftspersonenAnzahl >= 2 then
+  begin
+    Screen.Cursor := crHourGlass;
+    try
+      Result := FViewModel.SindBlutsverwandte(Current, ANummer);
+    finally
+      Screen.Cursor := crDefault;
+    end;
+  end
+  else
+    ZeigeVerwandtschaftsMeldung('Keine Daten verfügbar.');
+  s2 := FormatiereVerwandtschaftsperson(ZielPerson);
+  if Result then
+    ZeigeVerwandtschaftsMeldung(s + ' und ' + #13#10 + s2 + #13#10 +
+      'sind blutsverwandt.')
+  else
+    ZeigeVerwandtschaftsMeldung(s + ' und ' + #13#10 + s2 + #13#10 +
+      'sind nicht blutsverwandt.');
+end;
+
+procedure TAHNHauptfenster.ZeigeVerwandtschaftsMeldung(const AText: string);
+begin
+  ShowMessage(AText);
+end;
+
+procedure TAHNHauptfenster.FOKODateieditieren1Click(Sender: TObject);
+var
+  Form: TForm21;
+  Repository: IAHW52FokoEditorRepository;
+begin
+  if (FActiveSession = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  try
+    Repository := CreateAHW52ConfiguredFokoEditorRepository(FActiveSession);
+    Form := TForm21.Create(Self);
+    try
+      Form.SetRepository(Repository);
+      if Form.EintraegeAnzahl > 1 then
+        ZeigeFokoBearbeiten(Form)
+      else
+        ZeigeFokoHinweis('Nichts zum Editieren gefunden.');
+    finally
+      Form.Free;
+    end;
+  except
+    on E: Exception do
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+  end;
+end;
+
+procedure TAHNHauptfenster.ZeigeFokoBearbeiten(AForm: TForm21);
+begin
+  AForm.ShowModal;
+end;
+
+procedure TAHNHauptfenster.ZeigeFokoHinweis(const AText: string);
+begin
+  ShowMessage(AText);
+end;
+
 procedure TAHNHauptfenster.PartnersucheAusfuehren(const AName,
   AVorname: string);
 var
@@ -2685,6 +3060,305 @@ begin
   if Zeile.Spalte[2] <> '' then
     FBearbeitenFrame.grdListe.Cells[2, Reihe] := Zeile.Spalte[2];
   FBearbeitenFrame.grdListe.Cells[3, Reihe] := Zeile.Spalte[3];
+end;
+
+procedure TAHNHauptfenster.ZeigeGlobaleSucheErgebnisse(
+  const AOrtFilter: string);
+var
+  Ergebnisse: TGlobaleSucheErgebnisse;
+  I, Row, Col, Zeile: Integer;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) or
+     (FBearbeitenFrame = nil) then Exit;
+  FViewModel.LeseGlobaleSuchergebnisse(Ergebnisse);
+  if Length(Ergebnisse) = 0 then Exit;
+  FBearbeitenFrame.VerwerfeListenSprungdaten;
+  for Row := 0 to FBearbeitenFrame.grdListe.RowCount - 1 do
+    for Col := 0 to FBearbeitenFrame.grdListe.ColCount - 1 do
+      FBearbeitenFrame.grdListe.Cells[Col, Row] := '';
+  Zeile := 2;
+  FBearbeitenFrame.grdListe.RowCount := Zeile + 1;
+  if Trim(AOrtFilter) <> '' then
+    FBearbeitenFrame.grdListe.Cells[1, 0] := 'Ort = ' + AOrtFilter
+  else
+    FBearbeitenFrame.grdListe.Cells[1, 0] := 'Globale Suche';
+  for I := 0 to High(Ergebnisse) do
+    if Ergebnisse[I].Nummer > 0 then
+    begin
+      FBearbeitenFrame.grdListe.Cells[0, Zeile] :=
+        IntToStr(Ergebnisse[I].Nummer);
+      FBearbeitenFrame.SetzeListenSprungnummer(Zeile,
+        Ergebnisse[I].Nummer);
+      FBearbeitenFrame.grdListe.Cells[1, Zeile] := Ergebnisse[I].Name;
+      if Trim(Ergebnisse[I].Gebjahr) <> '' then
+      begin
+        if Pos('*', Ergebnisse[I].Gebtag) > 0 then
+          FBearbeitenFrame.grdListe.Cells[2, Zeile] :=
+            '* ' + Ergebnisse[I].Gebjahr
+        else if Pos('~', Ergebnisse[I].Gebtag) > 0 then
+          FBearbeitenFrame.grdListe.Cells[2, Zeile] :=
+            '~ ' + Ergebnisse[I].Gebjahr;
+      end;
+      if Trim(Ergebnisse[I].Hjahr) <> '' then
+        FBearbeitenFrame.grdListe.Cells[3, Zeile] :=
+          Trim(Copy(Ergebnisse[I].Htag, 1, 3)) + Ergebnisse[I].Hjahr
+      else if Trim(Ergebnisse[I].Stjahr) <> '' then
+      begin
+        if Pos('+', Ergebnisse[I].Sttag) > 0 then
+          FBearbeitenFrame.grdListe.Cells[3, Zeile] :=
+            '+ ' + Ergebnisse[I].Stjahr
+        else if Pos('#', Ergebnisse[I].Sttag) > 0 then
+          FBearbeitenFrame.grdListe.Cells[3, Zeile] :=
+            '# ' + Ergebnisse[I].Stjahr;
+      end;
+      Inc(Zeile);
+      FBearbeitenFrame.grdListe.RowCount := Zeile + 1;
+    end;
+  FBearbeitenFrame.grdListe.Visible := True;
+  FBearbeitenFrame.grdListe.HelpContext := 22;
+  RefreshMenu;
+end;
+
+function TAHNHauptfenster.GlobaleSucheAusfuehren(
+  const AAuftrag: TGlobaleSucheAuftrag;
+  const AOrtFilter: string): Integer;
+begin
+  Result := 0;
+  if (FViewModel = nil) or (FActiveModule = nil) or
+     (FBearbeitenFrame = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  Result := FViewModel.FuehreGlobaleSucheAus(AAuftrag);
+  if Result > 0 then
+    ZeigeGlobaleSucheErgebnisse(AOrtFilter);
+end;
+
+procedure TAHNHauptfenster.GlobaleSucheAbgeschlossen(Sender: TObject;
+  const AOrtFilter: string);
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  if FViewModel.GlobaleSuchergebnisseAnzahl > 0 then
+    ZeigeGlobaleSucheErgebnisse(AOrtFilter);
+end;
+
+procedure TAHNHauptfenster.GlobaleSuche1Click(Sender: TObject);
+var
+  Form: TForm18;
+  VM: IAHW52GlobaleSucheViewModel;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  FilterAusFuehren;
+  if FViewModel.PersonenlistenAnzahl <= 1 then
+  begin
+    MessageDlg('Keine Daten verfügbar.', mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  Form := TForm18.Create(Self);
+  VM := nil;
+  try
+    VM := TAHW52GlobaleSucheViewModel.Create(FViewModel);
+    Form.SetViewModel(VM);
+    Form.OnSucheAbgeschlossen := @GlobaleSucheAbgeschlossen;
+    Form.ShowModal;
+  except
+    on E: Exception do
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+  end;
+  Form.Free;
+  VM := nil;
+  RefreshMenu;
+end;
+
+procedure TAHNHauptfenster.Anzeigen1Click(Sender: TObject);
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  if FBearbeitenFrame <> nil then
+    FBearbeitenFrame.grdListe.Show;
+end;
+
+procedure TAHNHauptfenster.GlobaleSucheDrucken;
+var
+  Port: IGlobaleSucheDruckPort;
+  Dienst: TGlobaleSucheDruckDienst;
+  DruckVM: TGlobaleSucheDruckViewModel;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  Port := TAHW52GlobaleSucheDruckPort.Create(Self);
+  Dienst := nil;
+  DruckVM := nil;
+  try
+    try
+      Dienst := TGlobaleSucheDruckDienst.Create(Port);
+      DruckVM := TGlobaleSucheDruckViewModel.Create(Dienst);
+      DruckVM.Druckbefehl;
+    except
+      on E: Exception do
+        MessageDlg(E.Message, mtError, [mbOK], 0);
+    end;
+  finally
+    DruckVM.Free;
+    Dienst.Free;
+    Port := nil;
+  end;
+end;
+
+procedure TAHNHauptfenster.Drucken1Click(Sender: TObject);
+begin
+  GlobaleSucheDrucken;
+end;
+
+function TAHNHauptfenster.FrageDruckereinstellung: Boolean;
+var
+  Dialog: TPrinterSetupDialog;
+begin
+  Dialog := TPrinterSetupDialog.Create(Self);
+  try
+    Result := Dialog.Execute;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+function TAHNHauptfenster.ErzeugeBildschirmScreenshot: TBitmap;
+var
+  Breite, Hoehe: Integer;
+begin
+  Breite := ClientWidth;
+  Hoehe := ClientHeight;
+  if Breite < 1 then Breite := 1;
+  if Hoehe < 1 then Hoehe := 1;
+  Result := TBitmap.Create;
+  try
+    Result.SetSize(Breite, Hoehe);
+    Result.Canvas.Brush.Color := Color;
+    Result.Canvas.FillRect(Rect(0, 0, Breite, Hoehe));
+    PaintTo(Result.Canvas, 0, 0);
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure TAHNHauptfenster.DruckeBildschirmSeiten(
+  const APages: IReportPageSource);
+begin
+  PrintReportPagesDirect('Bildschirm drucken', APages);
+end;
+
+procedure TAHNHauptfenster.Druckereinstellung1Click(Sender: TObject);
+begin
+  if (FPageControl <> nil) and FPageControl.Visible then
+    ActivateTab(FTabs[1]);
+  FrageDruckereinstellung;
+end;
+
+procedure TAHNHauptfenster.Bildschirmdrucken1Click(Sender: TObject);
+var
+  Bitmap: TBitmap;
+  Seiten: IReportPageSource;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  if (FPageControl <> nil) and FPageControl.Visible then
+    ActivateTab(FTabs[1]);
+  if not FrageDruckereinstellung then Exit;
+  Bitmap := ErzeugeBildschirmScreenshot;
+  try
+    Seiten := CreateAHW52ScreenshotSeiten('Bildschirm drucken', Bitmap);
+    try
+      try
+        DruckeBildschirmSeiten(Seiten);
+      except
+        on E: Exception do
+          MessageDlg(E.Message, mtError, [mbOK], 0);
+      end;
+    finally
+      Seiten := nil;
+    end;
+  finally
+    Bitmap.Free;
+  end;
+end;
+
+procedure TAHNHauptfenster.ZeigeAdressenfortschritt(ANummer: Integer);
+begin
+  if FBearbeitenFrame <> nil then
+  begin
+    FBearbeitenFrame.lblWert18.Caption := IntToStr(ANummer);
+    FBearbeitenFrame.lblWert18.Refresh;
+  end;
+end;
+
+function TAHNHauptfenster.AdressendateiSchreiben(const ADateiname: string;
+  AJahr: Integer): Integer;
+var
+  Jahr: Integer;
+begin
+  Result := 0;
+  if (FViewModel = nil) or (FActiveModule = nil) or
+     (Trim(ADateiname) = '') then Exit;
+  if AJahr < 0 then
+    Jahr := PrivacyModeState.GetPrivacyBirthYearLimit
+  else
+    Jahr := AJahr;
+  if FBearbeitenFrame <> nil then
+  begin
+    if (Jahr > 1) and (FBearbeitenFrame.dbtNummer <> nil) then
+      FBearbeitenFrame.dbtNummer.Color := clYellow;
+    FBearbeitenFrame.ZeigeFortschritt;
+    FBearbeitenFrame.lblWert19.Caption := IEAdressenSchreiben;
+    FBearbeitenFrame.lblWert19.Refresh;
+  end;
+  Screen.Cursor := crHourGlass;
+  try
+    Result := FViewModel.SchreibeAdressenExport(ADateiname, Jahr,
+      @ZeigeAdressenfortschritt);
+  finally
+    Screen.Cursor := crDefault;
+    if FBearbeitenFrame <> nil then
+    begin
+      FBearbeitenFrame.lblWert18.Visible := False;
+      FBearbeitenFrame.lblWert19.Visible := False;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.Adressendateischreiben1Click(Sender: TObject);
+var
+  Dialog: TSaveDialog;
+  Dateiname: string;
+  Jahr, Anzahl: Integer;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  if FViewModel.PersonenlistenAnzahl < 2 then
+  begin
+    MessageDlg('Keine Daten verfügbar.', mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  Jahr := PrivacyModeState.GetPrivacyBirthYearLimit;
+  FilterAusFuehren;
+  Dialog := TSaveDialog.Create(Self);
+  try
+    Dialog.DefaultExt := 'txt';
+    Dialog.Filter := IETextDateifilter;
+    if not Dialog.Execute then Exit;
+    Dateiname := Dialog.FileName;
+    if Dateiname = '' then Exit;
+    if Pos('.txt', Dateiname) = 0 then
+      Dateiname := Dateiname + '.txt';
+    try
+      Anzahl := AdressendateiSchreiben(Dateiname, Jahr);
+      ShowMessage(IntToStr(Anzahl) + IEAdressenGeschrieben + #13#10 +
+        IEAdressenNurLebende);
+    except
+      on E: Exception do
+        MessageDlg(E.Message, mtError, [mbOK], 0);
+    end;
+  finally
+    Dialog.Free;
+    RefreshMenu;
+  end;
 end;
 
 procedure TAHNHauptfenster.GregorianischerKalender1Click(Sender: TObject);
@@ -2755,6 +3429,8 @@ begin
   ListSource := AModule.OpenConfiguredPersonList;
   AHW52ProfilMark('    BindFrames: OpenConfiguredPersonList', T);
   FAuswahlFrame.BindIndependentSelection(ListSource, @AuswahlPersonOeffnen);
+  if FRelatedPersonSelectionFrame <> nil then
+    FRelatedPersonSelectionFrame.BindeDaten(ListSource.DataSet);
   AHW52ProfilMark('    BindFrames: Auswahl.BindIndependentSelection', T);
   FDetailsFrame.BindReadOnlySelection(ASource);
   AHW52ProfilMark('    BindFrames: Details.BindReadOnlySelection', T);
@@ -2801,6 +3477,17 @@ begin
     FSelectionLink.DataSource := nil;
   end;
   FMenuSelectionSource := nil;
+  if FRelatedPersonSelectionFrame <> nil then
+    FRelatedPersonSelectionFrame.BindeDaten(nil);
+  if FRelatedPersonSelectionTab <> nil then
+  begin
+    FRelatedPersonSelectionTab.TabVisible := False;
+    if (FPageControl <> nil) and
+       (FPageControl.ActivePage = FRelatedPersonSelectionTab) then
+      FPageControl.ActivePage := FTabs[1];
+  end;
+  if AHNGrafikoptionen.gModus = 'Verw' then
+    AHNGrafikoptionen.gModus := '';
   if (FDetailsFrame <> nil) and FDetailsFrame.PersonenEntwurfAktiv then
     FDetailsFrame.BeendePersonenEntwurf(False);
   if FAuswahlFrame <> nil then FAuswahlFrame.UnbindReadOnlySelection;

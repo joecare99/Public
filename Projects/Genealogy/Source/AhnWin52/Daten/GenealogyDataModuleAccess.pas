@@ -7,7 +7,8 @@ interface
 uses
   Classes, DB, SysUtils, AHW52PictureGalleryContracts,
   AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag,
-  AHNPersonenlisteVertrag, AHNPersonenDaten, AHNListenFortschrittVertrag;
+  AHNPersonenlisteVertrag, AHNPersonenDaten, AHNListenFortschrittVertrag,
+  AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung;
 
 type
   { Filter des Filter-Menues und des Datenschutzmodus. Die Werte entsprechen
@@ -236,6 +237,28 @@ type
       AMannPruefen: TPartnersucheMannPruefen;
       AVornamePruefen: TPartnersucheVornamePruefen);
     procedure SchliessePartnersucheAb(ANummer: Integer);
+    { Verwandtschaft: liest Anzeigedaten einer Person und prueft, ob zwei
+      Personen gemeinsame Vorfahren haben. Die Personenauswahl bleibt
+      unveraendert. }
+    function LeseVerwandtschaftAnzeigePerson(ANummer: Integer;
+      out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+    function VerwandtschaftspersonenAnzahl: Integer;
+    function SindBlutsverwandte(AErste, AZweite: Integer): Boolean;
+    { Globale Suche: wertet die Kriterien lesend ueber alle Personen und Ehen
+      aus, legt die Treffer im Datenmodul ab und liefert die Trefferzahl.
+      Die Personenauswahl bleibt unveraendert. }
+    function FuehreGlobaleSucheAus(
+      const AAuftrag: TGlobaleSucheAuftrag): Integer;
+    function GlobaleSuchergebnisseAnzahl: Integer;
+    procedure LeseGlobaleSuchergebnisse(
+      out AErgebnisse: TGlobaleSucheErgebnisse);
+    function GlobaleSuchergebnisseDaten: TDataSet;
+    procedure OeffneGlobaleSuchergebnisse;
+    procedure SchreibeGlobaleSucheExport(const ADateiname: string);
+    { Adressendatei: schreibt die lebenden Personen mit Adressdaten im
+      Referenzformat; bei AJahr > 1 gilt der Datenschutz-Jahresfilter. }
+    function SchreibeAdressenExport(const ADateiname: string; AJahr: Integer;
+      AFortschritt: TAdressenExportFortschritt): Integer;
     { Current person cursor. Classes ask for the person table/fields, never
       for an internal component number. }
     function GetPersonenTable: TDataSet;

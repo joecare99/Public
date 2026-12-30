@@ -35,7 +35,7 @@
         <PackageName Value="DBParadox"/>
       </Item7>
     </RequiredPackages>
-    <Units Count="159">
+    <Units Count="164">
       <Unit0>
         <Filename Value="..\Source\AhnWin52Tests\AhnWin52Tests.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -617,6 +617,26 @@
         <Filename Value="..\Source\AhnWin52Tests\AHW52PartnerSearchTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit160>
+      <Unit161>
+        <Filename Value="..\Source\AhnWin52Tests\AHW52GlobalSearchTests.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit161>
+      <Unit162>
+        <Filename Value="..\Source\AhnWin52Tests\AHW52ScreenPrintTests.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit162>
+      <Unit163>
+        <Filename Value="..\Source\AhnWin52Tests\AHW52AddressExportTests.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit163>
+      <Unit164>
+        <Filename Value="..\Source\AhnWin52Tests\AHW52VerwandtschaftTests.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit164>
+      <Unit165>
+        <Filename Value="..\Source\AhnWin52Tests\AHW52FokoEditTests.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit165>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

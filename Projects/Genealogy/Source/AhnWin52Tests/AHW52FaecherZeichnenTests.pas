@@ -11,6 +11,7 @@ type
   published
     procedure ZeichnetPersonenUndIgnoriertJahreImAeusserstenRing;
     procedure ZeichnetProbandBeiEinerGeneration;
+    procedure ZeichnetUTF8UndSechsGenerationen;
   end;
 
 implementation
@@ -150,6 +151,73 @@ begin
   finally
     Bitmap.Free;
     Quelle.Free;
+  end;
+end;
+
+function UnterschiedlichePixel(AErstes, AZweites: TBitmap): Integer;
+var
+  X, Y: Integer;
+  BildErstes, BildZweites: TLazIntfImage;
+begin
+  Result := 0;
+  BildErstes := AErstes.CreateIntfImage;
+  BildZweites := AZweites.CreateIntfImage;
+  try
+    for Y := 0 to BildErstes.Height - 1 do
+      for X := 0 to BildErstes.Width - 1 do
+        if (BildErstes.Colors[X, Y].Red <> BildZweites.Colors[X, Y].Red) or
+           (BildErstes.Colors[X, Y].Green <> BildZweites.Colors[X, Y].Green) or
+           (BildErstes.Colors[X, Y].Blue <> BildZweites.Colors[X, Y].Blue) then
+          Inc(Result);
+  finally
+    BildZweites.Free;
+    BildErstes.Free;
+  end;
+end;
+
+procedure TFaecherZeichnenTests.ZeichnetUTF8UndSechsGenerationen;
+const
+  Generationen = 6;
+var
+  Personen: TFaecherPersonen;
+  Erstes, Zweites: TBitmap;
+  I: Integer;
+begin
+  Personen := Default(TFaecherPersonen);
+  SetLength(Personen, 1 shl Generationen);
+  for I := 1 to High(Personen) do
+  begin
+    Personen[I].Nummer := I;
+    Personen[I].Name := 'Langname' + IntToStr(I);
+    Personen[I].Vornamen := 'Anna';
+    Personen[I].Geburtsjahr := '1800';
+    Personen[I].Sterbejahr := '1880';
+  end;
+  Personen[1].Vornamen := 'J'#195#182'rg';
+  Personen[2].Name := 'M'#195#188'ller';
+  Personen[4].Name := 'Sch'#195#182'n';
+  Personen[32].Name := 'Aussen' + #195#188;
+  Erstes := TBitmap.Create;
+  Zweites := TBitmap.Create;
+  try
+    Erstes.PixelFormat := pf24bit;
+    Erstes.SetSize(900, 640);
+    Zweites.PixelFormat := pf24bit;
+    Zweites.SetSize(Erstes.Width, Erstes.Height);
+    ZeichneFaecher(Erstes.Canvas, Erstes.Width, Erstes.Height, Personen,
+      Generationen, 'Arial');
+    ZeichneFaecher(Zweites.Canvas, Zweites.Width, Zweites.Height, Personen,
+      Generationen, 'Arial');
+    Personen[32].Name := 'Geaendert';
+    ZeichneFaecher(Zweites.Canvas, Zweites.Width, Zweites.Height, Personen,
+      Generationen, 'Arial');
+    AssertTrue('Aenderung eines Namens im aeusseren Ring muss sichtbar sein',
+      UnterschiedlichePixel(Erstes, Zweites) > 0);
+    AssertTrue('Das Diagramm muss sichtbare Grafik enthalten',
+      HatSichtbarePixel(Erstes));
+  finally
+    Zweites.Free;
+    Erstes.Free;
   end;
 end;
 

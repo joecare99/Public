@@ -6,10 +6,11 @@ unit AHW52HauptfensterModel;
 interface
 
 uses
-  Classes, SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
+  Classes, SysUtils, DB, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
   AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
   AHNListenFortschrittVertrag, AHNWinModel, PrivacyModeState,
-  AHW52PictureGalleryContracts;
+  AHW52PictureGalleryContracts, AHNGlobaleSucheVertrag, AHNAdressenVertrag,
+  AHNVerwandtschaftsPruefung;
 
 type
   TAHW52GrafikArt = (gaVorfahrenHorizontal, gaVorfahrenVertikal,
@@ -81,6 +82,20 @@ type
       AMannPruefen: TPartnersucheMannPruefen;
       AVornamePruefen: TPartnersucheVornamePruefen);
     procedure SchliessePartnersucheAb(ANummer: Integer);
+    function LeseVerwandtschaftAnzeigePerson(ANummer: Integer;
+      out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+    function VerwandtschaftspersonenAnzahl: Integer;
+    function SindBlutsverwandte(AErste, AZweite: Integer): Boolean;
+    function FuehreGlobaleSucheAus(
+      const AAuftrag: TGlobaleSucheAuftrag): Integer;
+    function GlobaleSuchergebnisseAnzahl: Integer;
+    procedure LeseGlobaleSuchergebnisse(
+      out AErgebnisse: TGlobaleSucheErgebnisse);
+    function GlobaleSuchergebnisseDaten: TDataSet;
+    procedure OeffneGlobaleSuchergebnisse;
+    procedure SchreibeGlobaleSucheExport(const ADateiname: string);
+    function SchreibeAdressenExport(const ADateiname: string; AJahr: Integer;
+      AFortschritt: TAdressenExportFortschritt): Integer;
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -417,6 +432,93 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'Es ist kein Mandant geöffnet.');
   FData.SchliessePartnersucheAb(ANummer);
+end;
+
+function TAHW52HauptfensterModel.LeseVerwandtschaftAnzeigePerson(
+  ANummer: Integer; out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.LeseVerwandtschaftAnzeigePerson(ANummer, APerson);
+end;
+
+function TAHW52HauptfensterModel.VerwandtschaftspersonenAnzahl: Integer;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.VerwandtschaftspersonenAnzahl;
+end;
+
+function TAHW52HauptfensterModel.SindBlutsverwandte(
+  AErste, AZweite: Integer): Boolean;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.SindBlutsverwandte(AErste, AZweite);
+end;
+
+function TAHW52HauptfensterModel.FuehreGlobaleSucheAus(
+  const AAuftrag: TGlobaleSucheAuftrag): Integer;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.FuehreGlobaleSucheAus(AAuftrag);
+end;
+
+function TAHW52HauptfensterModel.GlobaleSuchergebnisseAnzahl: Integer;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.GlobaleSuchergebnisseAnzahl;
+end;
+
+procedure TAHW52HauptfensterModel.LeseGlobaleSuchergebnisse(
+  out AErgebnisse: TGlobaleSucheErgebnisse);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.LeseGlobaleSuchergebnisse(AErgebnisse);
+end;
+
+function TAHW52HauptfensterModel.GlobaleSuchergebnisseDaten: TDataSet;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.GlobaleSuchergebnisseDaten;
+end;
+
+procedure TAHW52HauptfensterModel.OeffneGlobaleSuchergebnisse;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.OeffneGlobaleSuchergebnisse;
+end;
+
+procedure TAHW52HauptfensterModel.SchreibeGlobaleSucheExport(
+  const ADateiname: string);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  FData.SchreibeGlobaleSucheExport(ADateiname);
+end;
+
+function TAHW52HauptfensterModel.SchreibeAdressenExport(
+  const ADateiname: string; AJahr: Integer;
+  AFortschritt: TAdressenExportFortschritt): Integer;
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := FData.SchreibeAdressenExport(ADateiname, AJahr, AFortschritt);
 end;
 
 function TAHW52HauptfensterModel.SuchePersonFuerFilter(

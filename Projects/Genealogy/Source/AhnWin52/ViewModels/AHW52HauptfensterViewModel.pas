@@ -6,10 +6,11 @@ unit AHW52HauptfensterViewModel;
 interface
 
 uses
-  Classes, SysUtils, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
+  Classes, SysUtils, DB, GenealogyDataModuleAccess, AHNFamilienVerknuepfungVertrag,
   AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
   AHNListenFortschrittVertrag, AHNWinModel, AHNFamilienMenueVM,
-  AHW52HauptfensterModel, AHW52PictureGalleryContracts;
+  AHW52HauptfensterModel, AHW52PictureGalleryContracts,
+  AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung;
 
 type
   TAHW52HauptfensterMenuAnzeige = record
@@ -74,6 +75,20 @@ type
       AMannPruefen: TPartnersucheMannPruefen;
       AVornamePruefen: TPartnersucheVornamePruefen);
     procedure SchliessePartnersucheAb(ANummer: Integer);
+    function LeseVerwandtschaftAnzeigePerson(ANummer: Integer;
+      out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+    function VerwandtschaftspersonenAnzahl: Integer;
+    function SindBlutsverwandte(AErste, AZweite: Integer): Boolean;
+    function FuehreGlobaleSucheAus(
+      const AAuftrag: TGlobaleSucheAuftrag): Integer;
+    function GlobaleSuchergebnisseAnzahl: Integer;
+    procedure LeseGlobaleSuchergebnisse(
+      out AErgebnisse: TGlobaleSucheErgebnisse);
+    function GlobaleSuchergebnisseDaten: TDataSet;
+    procedure OeffneGlobaleSuchergebnisse;
+    procedure SchreibeGlobaleSucheExport(const ADateiname: string);
+    function SchreibeAdressenExport(const ADateiname: string; AJahr: Integer;
+      AFortschritt: TAdressenExportFortschritt): Integer;
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -376,6 +391,63 @@ procedure TAHW52HauptfensterViewModel.SchliessePartnersucheAb(
   ANummer: Integer);
 begin
   FModel.SchliessePartnersucheAb(ANummer);
+end;
+
+function TAHW52HauptfensterViewModel.LeseVerwandtschaftAnzeigePerson(
+  ANummer: Integer; out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+begin
+  Result := FModel.LeseVerwandtschaftAnzeigePerson(ANummer, APerson);
+end;
+
+function TAHW52HauptfensterViewModel.VerwandtschaftspersonenAnzahl: Integer;
+begin
+  Result := FModel.VerwandtschaftspersonenAnzahl;
+end;
+
+function TAHW52HauptfensterViewModel.SindBlutsverwandte(
+  AErste, AZweite: Integer): Boolean;
+begin
+  Result := FModel.SindBlutsverwandte(AErste, AZweite);
+end;
+
+function TAHW52HauptfensterViewModel.FuehreGlobaleSucheAus(
+  const AAuftrag: TGlobaleSucheAuftrag): Integer;
+begin
+  Result := FModel.FuehreGlobaleSucheAus(AAuftrag);
+end;
+
+function TAHW52HauptfensterViewModel.GlobaleSuchergebnisseAnzahl: Integer;
+begin
+  Result := FModel.GlobaleSuchergebnisseAnzahl;
+end;
+
+procedure TAHW52HauptfensterViewModel.LeseGlobaleSuchergebnisse(
+  out AErgebnisse: TGlobaleSucheErgebnisse);
+begin
+  FModel.LeseGlobaleSuchergebnisse(AErgebnisse);
+end;
+
+function TAHW52HauptfensterViewModel.GlobaleSuchergebnisseDaten: TDataSet;
+begin
+  Result := FModel.GlobaleSuchergebnisseDaten;
+end;
+
+procedure TAHW52HauptfensterViewModel.OeffneGlobaleSuchergebnisse;
+begin
+  FModel.OeffneGlobaleSuchergebnisse;
+end;
+
+procedure TAHW52HauptfensterViewModel.SchreibeGlobaleSucheExport(
+  const ADateiname: string);
+begin
+  FModel.SchreibeGlobaleSucheExport(ADateiname);
+end;
+
+function TAHW52HauptfensterViewModel.SchreibeAdressenExport(
+  const ADateiname: string; AJahr: Integer;
+  AFortschritt: TAdressenExportFortschritt): Integer;
+begin
+  Result := FModel.SchreibeAdressenExport(ADateiname, AJahr, AFortschritt);
 end;
 
 function TAHW52HauptfensterViewModel.SuchePersonFuerFilter(

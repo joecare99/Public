@@ -120,7 +120,12 @@ uses
   AHW52ExcelExportTests,
   AHW52PersonIdTests,
   AHW52FamilyOrderTests,
-  AHW52PartnerSearchTests;
+  AHW52PartnerSearchTests,
+  AHW52GlobalSearchTests,
+  AHW52ScreenPrintTests,
+  AHW52AddressExportTests,
+  AHW52VerwandtschaftTests,
+  AHW52FokoEditTests;
 
 var
   TestRunner: TTestRunner;

@@ -120,7 +120,7 @@ uses
   AHNEhe, AHW52RelationshipsViewModel,
   AHW52ConfiguredRelationshipsRepository,
   DBParadoxConnection, DBParadoxDMLExecutor, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
-  DBParadoxComparator, DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
+  DBParadoxComparator, DBParadoxIntl850Comparator, DBParadoxIntlDriversComparator,
   DBParadoxSecondaryIndexBuilder, AHW52SourceRegistryWriter,
   DBParadoxMemo,
   IndexedLookupContract,
@@ -1342,7 +1342,7 @@ begin
   Factory := TDBParadoxComparatorFactory.Create;
   try
     Factory.RegisterComparatorForSortOrder('ANSIINTL',
-      TDBParadoxAnsiIntlExperimentalComparator.Create);
+      TDBParadoxAnsiIntlComparator.Create);
     IndexBuilt := BuildDBParadoxSecondaryIndexFilesWithComparators(
       IndexData, IndexTree, 1, Records, Factory);
   finally
@@ -1742,7 +1742,7 @@ begin
   Factory := TDBParadoxComparatorFactory.Create;
   try
     Factory.RegisterComparatorForSortOrder('intl850',
-      TDBParadoxIntl850ExperimentalComparator.Create);
+      TDBParadoxIntl850Comparator.Create);
     Built := BuildDBParadoxSecondaryIndexFilesWithComparators(DataTemplate,
       TreeTemplate, 1, Records, Factory);
   finally
@@ -5707,7 +5707,7 @@ begin
     WriteWritableSourceRegistry(SourceFile);
     Factory := TDBParadoxComparatorFactory.Create;
     Factory.RegisterComparatorForSortOrder('ANSIINTL',
-      TDBParadoxAnsiIntlExperimentalComparator.Create);
+      TDBParadoxAnsiIntlComparator.Create);
     Connection := TDBParadoxConnection.Create(nil);
     Connection.DatabaseName := Root;
     Connection.MemoReadCodePage := 1252;
@@ -5787,7 +5787,7 @@ begin
     BeforeData.LoadFromFile(SourceFile);
     Factory := TDBParadoxComparatorFactory.Create;
     Factory.RegisterComparatorForSortOrder('ANSIINTL',
-      TDBParadoxAnsiIntlExperimentalComparator.Create);
+      TDBParadoxAnsiIntlComparator.Create);
     Connection := TDBParadoxConnection.Create(nil);
     Connection.DatabaseName := Root;
     Connection.SetSecondaryComparatorFactory(Factory);

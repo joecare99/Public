@@ -48,6 +48,7 @@ uses
   SysUtils, AHW52PictureGalleryContracts, AHNTextHint,
   GenealogyDataModuleAccess,
   AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag,
+  AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung,
   frmAhnenWinMain, AHW52HauptfensterViewModel, AHW52BufDataset;
 type
   ERefreshTestFailure = class(Exception);
@@ -125,6 +126,20 @@ type
       AMannPruefen: TPartnersucheMannPruefen;
       AVornamePruefen: TPartnersucheVornamePruefen);
     procedure SchliessePartnersucheAb(ANummer: Integer);
+    function LeseVerwandtschaftAnzeigePerson(ANummer: Integer;
+      out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+    function VerwandtschaftspersonenAnzahl: Integer;
+    function SindBlutsverwandte(AErste, AZweite: Integer): Boolean;
+    function FuehreGlobaleSucheAus(
+      const AAuftrag: TGlobaleSucheAuftrag): Integer;
+    function GlobaleSuchergebnisseAnzahl: Integer;
+    procedure LeseGlobaleSuchergebnisse(
+      out AErgebnisse: TGlobaleSucheErgebnisse);
+    function GlobaleSuchergebnisseDaten: TDataSet;
+    procedure OeffneGlobaleSuchergebnisse;
+    procedure SchreibeGlobaleSucheExport(const ADateiname: string);
+    function SchreibeAdressenExport(const ADateiname: string; AJahr: Integer;
+      AFortschritt: TAdressenExportFortschritt): Integer;
     procedure RenameVorname(const OldValue, NewValue: string);
     procedure MergeVorname(const OldValue, NewValue: string);
     procedure RenameNachname(const OldValue, NewValue: string);
@@ -459,6 +474,72 @@ end;
 procedure TFakeGenealogyDataModule.SchliessePartnersucheAb(ANummer: Integer);
 begin
   if ANummer = ANummer then ;
+end;
+
+function TFakeGenealogyDataModule.LeseVerwandtschaftAnzeigePerson(
+  ANummer: Integer; out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+begin
+  APerson := Default(TVerwandtschaftAnzeigePerson);
+  if ANummer = ANummer then ;
+  Result := False;
+end;
+
+function TFakeGenealogyDataModule.VerwandtschaftspersonenAnzahl: Integer;
+begin
+  Result := 0;
+end;
+
+function TFakeGenealogyDataModule.SindBlutsverwandte(
+  AErste, AZweite: Integer): Boolean;
+begin
+  if (AErste = AErste) and (AZweite = AZweite) then ;
+  Result := False;
+end;
+
+function TFakeGenealogyDataModule.FuehreGlobaleSucheAus(
+  const AAuftrag: TGlobaleSucheAuftrag): Integer;
+begin
+  if AAuftrag.OrtFilter = AAuftrag.OrtFilter then ;
+  Result := 0;
+end;
+
+function TFakeGenealogyDataModule.GlobaleSuchergebnisseAnzahl: Integer;
+begin
+  Result := 0;
+end;
+
+procedure TFakeGenealogyDataModule.LeseGlobaleSuchergebnisse(
+  out AErgebnisse: TGlobaleSucheErgebnisse);
+begin
+  AErgebnisse := nil;
+end;
+
+function TFakeGenealogyDataModule.GlobaleSuchergebnisseDaten: TDataSet;
+begin
+  Result := nil;
+end;
+
+procedure TFakeGenealogyDataModule.OeffneGlobaleSuchergebnisse;
+begin
+end;
+
+procedure TFakeGenealogyDataModule.SchreibeGlobaleSucheExport(
+  const ADateiname: string);
+begin
+  if ADateiname = ADateiname then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'Synthetic global-search export unavailable.');
+end;
+
+function TFakeGenealogyDataModule.SchreibeAdressenExport(
+  const ADateiname: string; AJahr: Integer;
+  AFortschritt: TAdressenExportFortschritt): Integer;
+begin
+  if (ADateiname = ADateiname) and (AJahr = AJahr) and
+     (AFortschritt = nil) then ;
+  Result := 0;
+  raise EDataModuleWriteUnavailable.Create(
+    'Synthetic address export unavailable.');
 end;
 
 procedure TFakeGenealogyDataModule.RenameVorname(const OldValue, NewValue: string);
