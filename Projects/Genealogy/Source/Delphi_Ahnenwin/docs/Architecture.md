@@ -2921,3 +2921,11 @@ letzten Datensatzes.
 Quellenindex, vorhandener Personenoffset und abschliessende Positionierung
 der Personentabelle liegen bei beiden Altimporten im Datenmodul. Bei einer
 leeren Personentabelle bleibt der bisherige Offset unveraendert.
+Kommagetrennte GEDCOM-Vornamen werden durch `GedcomVornamenNormalisieren` in
+`AHNHelpers` an Kommas getrennt, je Teil getrimmt und ohne leere Teile mit
+Leerzeichen verbunden; Werte ohne Komma bleiben unveraendert. Der
+GEDCOM-Modellimport nutzt dies fuer `GIVN` und den Rueckfall aus `NAME` vor
+dem Schraegstrich. `GedcomExportVornamen` normalisiert den Exportwert nach
+der bisherigen `!`-Behandlung, sodass deren historisches Verhalten erhalten
+bleibt. Modell-, BDE-Import- und Helper-/Exporttests decken beide Richtungen
+ab.

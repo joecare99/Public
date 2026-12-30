@@ -7,7 +7,7 @@ function GedcomExportVornamen(const AVornamen: AnsiString;
 
 implementation
 
-uses SysUtils;
+uses SysUtils, AHNHelpers;
 
 function GedcomExportVornamen(const AVornamen: AnsiString;
   AVorfahren: Boolean): AnsiString;
@@ -18,6 +18,7 @@ begin
       Delete(Result, Pos('!', Result), 1)
     else
       Delete(Result, Pos('!', AVornamen), 1);
+  Result := GedcomVornamenNormalisieren(Result);
 end;
 
 end.
