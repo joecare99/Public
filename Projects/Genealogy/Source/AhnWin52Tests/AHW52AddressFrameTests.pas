@@ -16,7 +16,7 @@ type
     procedure OrtsfeldBetreten(Sender: TObject);
   published
     procedure TestMainFormStreamsAddressFrameAndPreservesBindings;
-    procedure TestReadOnlyHostHidesLegacyInputs;
+    procedure TestReadOnlyHostKeepsLegacyInputsReadOnly;
     procedure TestDelphiAddressTitle;
     procedure TestReadOnlyBindingDetachesLegacyDataSource;
     procedure TestInjectedAddressExit;
@@ -27,7 +27,8 @@ type
 implementation
 
 uses
-  Classes, Controls, DB, Forms, BufDataset, frmAhnenWinMain, AHNAdresseVM, AHW52BufDataset;
+  Classes, Controls, ComCtrls, DB, Forms, BufDataset, AHNHauptfenster,
+  AHNAdresseVM, AHW52BufDataset;
 type
   TAdresseAktionenProbe = class(TInterfacedObject, IAdresseAktionen)
   public
@@ -48,21 +49,27 @@ end;
 procedure TTestAHW52AddressFrame.
   TestMainFormStreamsAddressFrameAndPreservesBindings;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
   addressFrame: TAdresseFrame;
+  pageControl: TPageControl;
+  tab: TTabSheet;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
-    addressFrame := mainForm.AddressFrame;
-    AssertTrue('TabSheet8 should stream its production address frame.',
-      Assigned(addressFrame));
-    AssertTrue('The address frame should be parented by TabSheet8.',
-      addressFrame.Parent = mainForm.TabSheet8);
+    addressFrame := mainForm.FindComponent('AdresseFrame') as TAdresseFrame;
+    AssertNotNull('The production main form should own the address frame.',
+      addressFrame);
+    tab := addressFrame.Parent as TTabSheet;
+    pageControl := mainForm.FindComponent('pagWert1') as TPageControl;
+    AssertNotNull('The production main form should expose its tab control.',
+      pageControl);
+    AssertTrue('The address frame should be parented by the address tab.',
+      tab.PageControl = pageControl);
     AssertEquals('The address tab caption should remain unchanged.',
-      'Adresse', mainForm.TabSheet8.Caption);
+      'Adresse', tab.Caption);
     AssertEquals('The address tab image index should remain unchanged.',
-      7, mainForm.TabSheet8.ImageIndex);
+      7, tab.ImageIndex);
     AssertEquals('The frame should own 30 controls and a local data source.',
       31, addressFrame.ComponentCount);
     AssertEquals('The address panel should retain its original width.',
@@ -108,25 +115,39 @@ begin
     AssertTrue('The city-combo exit event should belong to the frame.',
       addressFrame.cmbAdressort.OnExit = @addressFrame.cmbAdressortExit);
     AssertTrue('Tab enter should route through the address frame.',
-      mainForm.TabSheet8.OnEnter = @addressFrame.TabSheet8Enter);
+      tab.OnEnter = @addressFrame.TabSheet8Enter);
+
+    pageControl.Visible := True;
+    mainForm.Show;
+    pageControl.ActivePage := tab;
+    Application.ProcessMessages;
+    AssertTrue('The address panel must fit horizontally in the production frame.',
+      addressFrame.panAdresse.Left + addressFrame.panAdresse.Width <=
+        addressFrame.ClientWidth);
+    AssertTrue('The address panel must fit vertically in the production frame.',
+      addressFrame.panAdresse.Top + addressFrame.panAdresse.Height <=
+        addressFrame.ClientHeight);
+    mainForm.Hide;
   finally
     mainForm.Free;
   end;
 end;
 
-procedure TTestAHW52AddressFrame.TestReadOnlyHostHidesLegacyInputs;
+procedure TTestAHW52AddressFrame.TestReadOnlyHostKeepsLegacyInputsReadOnly;
 var
-  MainForm: TForm1;
+  MainForm: TAHNHauptfenster;
+  PageControl: TPageControl;
   Frame: TAdresseFrame;
   View: TMemo;
 begin
   Application.Initialize;
-  MainForm := TForm1.Create(nil);
+  MainForm := TAHNHauptfenster.Create(nil);
   try
-    Frame := MainForm.AddressFrame;
-    MainForm.OnActivate := nil;
+    Frame := MainForm.FindComponent('AdresseFrame') as TAdresseFrame;
+    PageControl := MainForm.FindComponent('pagWert1') as TPageControl;
+    PageControl.Visible := True;
     MainForm.Show;
-    MainForm.PageControl1.ActivePage := MainForm.TabSheet8;
+    PageControl.ActivePage := Frame.Parent as TTabSheet;
     Application.ProcessMessages;
     MainForm.ActiveControl := Frame.dbeAnschrift1;
     AssertTrue(MainForm.ActiveControl = Frame.dbeAnschrift1);
@@ -134,8 +155,15 @@ begin
     View := Frame.FindComponent('ReadOnlyPersonAddress') as TMemo;
     AssertNotNull(View);
     AssertTrue(View.ReadOnly);
-    AssertFalse(Frame.panAdresse.Visible);
-    AssertFalse(Frame.panAdresse.Enabled);
+    AssertFalse('The compatibility memo must stay hidden.', View.Visible);
+    AssertTrue('The production address panel must stay visible.',
+      Frame.panAdresse.Visible);
+    AssertTrue('The production address panel must remain enabled for viewing.',
+      Frame.panAdresse.Enabled);
+    AssertTrue(Frame.dbeAnschrift1.ReadOnly and Frame.dbeAnschrift2.ReadOnly and
+      Frame.dbePostleitzahl.ReadOnly and Frame.dbeAdresszusatz.ReadOnly and
+      Frame.dbeTelefon.ReadOnly and Frame.dbeEmail.ReadOnly and
+      Frame.dbeWebAdresse.ReadOnly and Frame.cmbAdressort.ReadOnly);
     AssertTrue(Pos('nicht verfügbar', View.Text) > 0);
     MainForm.Hide;
   finally
@@ -201,17 +229,19 @@ begin
     Extra.Parent := Frame;
     Frame.BindReadOnlySelection(nil, nil);
     AssertTrue(Frame.dscAdresse.DataSet = nil);
+    AssertTrue(Frame.panAdresse.Visible);
+    AssertTrue(Frame.lblAdresseTitel.Visible);
     Extra.Free;
     Frame.BindeDaten(Data);
     AssertTrue(Frame.dscAdresse.DataSet = Data);
     AssertTrue(Frame.panAdresse.Visible);
     AssertTrue(Frame.panAdresse.Enabled);
-    AssertFalse(Frame.lblAdresseTitel.Visible);
-    AssertFalse(Frame.lblAdresseTitel.Enabled);
+    AssertTrue(Frame.lblAdresseTitel.Visible);
     AssertNull(Frame.FindComponent('ReadOnlyPersonAddress'));
     Frame.BindReadOnlySelection(nil, nil);
     AssertTrue(Frame.dscAdresse.DataSet = nil);
-    AssertFalse(Frame.panAdresse.Visible);
+    AssertTrue(Frame.panAdresse.Visible);
+    AssertTrue(Frame.dbeAnschrift1.ReadOnly);
   finally
     Frame.Free;
     Data.Free;

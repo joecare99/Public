@@ -22,8 +22,8 @@ type
 implementation
 
 uses
-  Classes, SysUtils, DB, Forms, StdCtrls, BufDataset, frmAhnenWinMain, AHNTextVM,
-  AHNVirtuelleFelder, AHW52BufDataset;
+  Classes, SysUtils, DB, Forms, StdCtrls, ComCtrls, BufDataset, AHNHauptfenster,
+  AHNTextVM, AHNVirtuelleFelder, AHW52BufDataset;
 type
   TTextAktionenProbe = class(TInterfacedObject, ITextAktionen)
   public
@@ -39,44 +39,64 @@ end;
 procedure TTestAHW52PersonTextFrame.
   TestMainFormStreamsPersonTextFrameAndPreservesBindings;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
+  personTextFrame: TTextFrame;
+  pageControl: TPageControl;
+  tab: TTabSheet;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
-    AssertTrue('TabSheet6 should stream its production person-text frame.',
-      Assigned(mainForm.PersonTextFrame));
-    AssertTrue('The person-text frame should be parented by TabSheet6.',
-      mainForm.PersonTextFrame.Parent = mainForm.TabSheet6);
+    personTextFrame := mainForm.FindComponent('TextFrame') as TTextFrame;
+    AssertNotNull('The production main form should own the person-text frame.',
+      personTextFrame);
+    tab := personTextFrame.Parent as TTabSheet;
+    pageControl := mainForm.FindComponent('pagWert1') as TPageControl;
+    AssertNotNull('The production main form should expose its tab control.',
+      pageControl);
+    AssertTrue('The person-text frame should be parented by the text tab.',
+      tab.PageControl = pageControl);
     AssertEquals('The text tab caption should remain unchanged.',
-      'Text', mainForm.TabSheet6.Caption);
+      'Text', tab.Caption);
     AssertEquals('The text tab image index should remain unchanged.',
-      5, mainForm.TabSheet6.ImageIndex);
+      5, tab.ImageIndex);
     AssertEquals('The frame should own two controls and a local data source.',
-      3, mainForm.PersonTextFrame.ComponentCount);
+      3, personTextFrame.ComponentCount);
     AssertEquals('The text label should retain its original horizontal position.',
-      64, mainForm.PersonTextFrame.lblTextTitel.Left);
+      64, personTextFrame.lblTextTitel.Left);
     AssertEquals('The text memo should retain its original horizontal position.',
-      64, mainForm.PersonTextFrame.dbmKommentar.Left);
+      64, personTextFrame.dbmKommentar.Left);
     AssertEquals('The text memo should retain its original vertical position.',
-      53, mainForm.PersonTextFrame.dbmKommentar.Top);
+      53, personTextFrame.dbmKommentar.Top);
     AssertEquals('The text memo should retain its original width.',
-      823, mainForm.PersonTextFrame.dbmKommentar.Width);
+      823, personTextFrame.dbmKommentar.Width);
     AssertEquals('The text memo should retain its original height.',
-      577, mainForm.PersonTextFrame.dbmKommentar.Height);
+      577, personTextFrame.dbmKommentar.Height);
     AssertEquals('The text memo should retain its comment field binding.',
-      'Kommentar', mainForm.PersonTextFrame.dbmKommentar.DataField);
+      'Kommentar', personTextFrame.dbmKommentar.DataField);
     AssertEquals('The text memo should retain its activation hint.',
       'Zeilenumbruch mit [Strg][Eingabetaste]',
-      mainForm.PersonTextFrame.dbmKommentar.Hint);
+      personTextFrame.dbmKommentar.Hint);
     AssertTrue('The memo exit event should belong to the frame.',
-      mainForm.PersonTextFrame.dbmKommentar.OnExit =
-        @mainForm.PersonTextFrame.dbmKommentarExit);
-    AssertTrue(mainForm.PersonTextFrame.dbmKommentar.DataSource =
-      mainForm.PersonTextFrame.dscKommentar);
-    AssertTrue(mainForm.PersonTextFrame.dbmKommentar.ReadOnly);
+      personTextFrame.dbmKommentar.OnExit =
+        @personTextFrame.dbmKommentarExit);
+    AssertTrue(personTextFrame.dbmKommentar.DataSource =
+      personTextFrame.dscKommentar);
+    AssertTrue(personTextFrame.dbmKommentar.ReadOnly);
     AssertFalse('Tab enter should not dispatch through an inert adapter.',
-      Assigned(mainForm.TabSheet6.OnEnter));
+      Assigned(tab.OnEnter));
+
+    pageControl.Visible := True;
+    mainForm.Show;
+    pageControl.ActivePage := tab;
+    Application.ProcessMessages;
+    AssertTrue('The text memo must fit inside the production text frame.',
+      personTextFrame.dbmKommentar.Left + personTextFrame.dbmKommentar.Width <=
+        personTextFrame.ClientWidth);
+    AssertTrue('The text memo must fit vertically inside the production frame.',
+      personTextFrame.dbmKommentar.Top + personTextFrame.dbmKommentar.Height <=
+        personTextFrame.ClientHeight);
+    mainForm.Hide;
   finally
     mainForm.Free;
   end;
@@ -107,7 +127,8 @@ end;
 
 procedure TTestAHW52PersonTextFrame.TestReadOnlyHostSuppressesLegacySave;
 var
-  MainForm: TForm1;
+  MainForm: TAHNHauptfenster;
+  PageControl: TPageControl;
   Frame: TTextFrame;
   Memo: TMemo;
   Status: TLabel;
@@ -117,13 +138,14 @@ begin
   Application.Initialize;
   Probe := TTextAktionenProbe.Create;
   Aktionen := Probe;
-  MainForm := TForm1.Create(nil);
+  MainForm := TAHNHauptfenster.Create(nil);
   try
-    Frame := MainForm.PersonTextFrame;
+    Frame := MainForm.FindComponent('TextFrame') as TTextFrame;
+    PageControl := MainForm.FindComponent('pagWert1') as TPageControl;
     Frame.SetzeTextAktionen(Aktionen);
-    MainForm.OnActivate := nil;
+    PageControl.Visible := True;
     MainForm.Show;
-    MainForm.PageControl1.ActivePage := MainForm.TabSheet6;
+    PageControl.ActivePage := Frame.Parent as TTabSheet;
     Application.ProcessMessages;
     MainForm.ActiveControl := Frame.dbmKommentar;
     AssertTrue(MainForm.ActiveControl = Frame.dbmKommentar);
@@ -131,16 +153,21 @@ begin
     Memo := Frame.FindComponent('ReadOnlyPersonText') as TMemo;
     AssertNotNull(Memo);
     AssertTrue(Memo.ReadOnly);
-    AssertTrue(Memo.Visible);
-    AssertFalse(Frame.dbmKommentar.Visible);
-    AssertFalse(Frame.dbmKommentar.Enabled);
-    AssertFalse(Frame.lblTextTitel.Visible);
+    AssertFalse('The compatibility memo must stay hidden.', Memo.Visible);
+    AssertTrue('The production text memo must stay visible.',
+      Frame.dbmKommentar.Visible);
+    AssertTrue('The production text memo must remain focusable.',
+      Frame.dbmKommentar.Enabled);
+    AssertTrue('The production text memo must be read-only.',
+      Frame.dbmKommentar.ReadOnly);
+    AssertTrue('The production title label must stay visible.',
+      Frame.lblTextTitel.Visible);
     Status := Frame.FindComponent('ReadOnlyPersonTextStatus') as TLabel;
     AssertEquals('Personentext nicht verfügbar.', Status.Caption);
+    AssertFalse('The compatibility status panel must stay hidden.',
+      Status.Parent.Visible);
     AssertTrue('The full status must fit in its top panel.',
       Status.Top + Status.Height <= Status.Parent.Height);
-    AssertTrue('The text memo must not cover the status panel.',
-      Memo.Top >= Status.Parent.Top + Status.Parent.Height);
     Frame.dbmKommentarExit(Frame.dbmKommentar);
     AssertEquals(0, Probe.Count);
     MainForm.Hide;
@@ -193,11 +220,13 @@ begin
     AssertTrue(Frame.dscKommentar.DataSet = Data);
     AssertTrue(Frame.dbmKommentar.Visible);
     AssertTrue(Frame.dbmKommentar.Enabled);
-    AssertFalse(Frame.lblTextTitel.Visible);
+    AssertTrue(Frame.lblTextTitel.Visible);
     AssertNull(Frame.FindComponent('ReadOnlyPersonText'));
     Frame.BindReadOnlySelection(nil, nil);
     AssertTrue(Frame.dscKommentar.DataSet = nil);
-    AssertFalse(Frame.dbmKommentar.Visible);
+    AssertTrue(Frame.dbmKommentar.Visible);
+    AssertTrue(Frame.dbmKommentar.ReadOnly);
+    AssertTrue(Frame.lblTextTitel.Visible);
   finally
     Frame.Free;
     Data.Free;

@@ -19,6 +19,7 @@ type
     procedure TestGeburtsMarker;
     procedure TestTodesMarker;
     procedure TestVerbindungszeilen;
+    procedure TestFamilienNummerierung;
     procedure TestKinderzeile;
     procedure TestKinderzeilenMitAdoptionUndVerbindung;
     procedure TestPlausibilitaetsGrunddaten;
@@ -136,6 +137,28 @@ begin
   AssertEquals('o-o 1910', Zeilen[1].Spalte[5]);
   AssertEquals('* 1905', Zeilen[2].Spalte[3]);
   AssertEquals('# 1990', Zeilen[2].Spalte[4]);
+end;
+
+procedure TAnzeigeViewModelTests.TestFamilienNummerierung;
+var
+  Nummerierung: TFamilienNummerierung;
+  I: Integer;
+begin
+  Nummerierung := TFamilienNummerierung.Create;
+  try
+    Nummerierung.Beginne(12);
+    AssertEquals('01', Nummerierung.NaechsteNummer(12));
+    AssertEquals('02', Nummerierung.NaechsteNummer(12));
+    AssertEquals('01', Nummerierung.NaechsteNummer(13));
+    for I := 2 to 99 do Nummerierung.NaechsteNummer(13);
+    AssertEquals('00', Nummerierung.NaechsteNummer(13));
+    AssertEquals('01', Nummerierung.NaechsteNummer(12));
+    AssertEquals('1902', TFamilienNummerierung.Indexjahr('1900', '1902'));
+    AssertEquals('1902', TFamilienNummerierung.Indexjahr('1902', '1900'));
+    AssertEquals('', TFamilienNummerierung.Indexjahr('', ''));
+  finally
+    Nummerierung.Free;
+  end;
 end;
 
 procedure TAnzeigeViewModelTests.TestKinderzeile;

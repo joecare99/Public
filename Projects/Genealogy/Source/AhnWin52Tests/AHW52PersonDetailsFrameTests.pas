@@ -28,7 +28,7 @@ implementation
 uses
   Classes, DB, DBCtrls, Forms, BufDataset, AHNDatenmodul,
   GenealogyDataModuleAccess, MemDS, AHNTextHint,
-  frmAhnenWinMain, AHW52PersonDraft, AHNPersonenDaten, AHW52BufDataset;
+  AHNHauptfenster, AHW52PersonDraft, AHNPersonenDaten, AHW52BufDataset;
 type
   TTestDBComboBox = class(TDBComboBox)
   public
@@ -265,17 +265,17 @@ end;
 procedure TTestAHW52PersonDetailsFrame.
   TestMainFormStreamsDetailsFrameAndPreservesBindings;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
     AssertTrue('TabSheet3 should stream its production details frame.',
       Assigned(mainForm.DetailsFrame));
     AssertTrue('The details frame should be parented by TabSheet3.',
-      mainForm.DetailsFrame.Parent = mainForm.TabSheet3);
+      mainForm.DetailsFrame.Parent = mainForm.Tabs[2]);
     AssertEquals('The details tab caption should remain unchanged.',
-      'Details', mainForm.TabSheet3.Caption);
+      'Details', mainForm.Tabs[2].Caption);
     AssertEquals('The frame should own the original 71 controls and edtWert4.',
       72, mainForm.DetailsFrame.ComponentCount);
     AssertTrue('edtWert4 should stream as a standard TEdit.',
@@ -308,10 +308,10 @@ begin
       mainForm.DetailsFrame.cmbWert1.OnKeyPress =
         @mainForm.DetailsFrame.ComboBox1KeyPress);
     AssertTrue('Tab enter should dispatch through the details frame.',
-      mainForm.TabSheet3.OnEnter =
+      mainForm.Tabs[2].OnEnter =
         @mainForm.DetailsFrame.TabSheet3Enter);
     AssertTrue('Tab exit should dispatch through the details frame.',
-      mainForm.TabSheet3.OnExit =
+      mainForm.Tabs[2].OnExit =
         @mainForm.DetailsFrame.TabSheet3Exit);
   finally
     mainForm.Free;
@@ -321,10 +321,10 @@ end;
 procedure TTestAHW52PersonDetailsFrame.
   TestRelationshipChangeFocusesLocalEditControl;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
     AssertTrue('The Details frame should be streamed.',
       Assigned(mainForm.DetailsFrame));

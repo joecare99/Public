@@ -130,7 +130,7 @@ type
 
 implementation
 
-uses AHNGedcomTags, AHNGedcomModellStrings;
+uses AHNGedcomTags, AHNGedcomModellStrings, AHNHelpers;
 
 constructor TGedcomEreignis.Create;
 begin
@@ -766,13 +766,14 @@ begin
   if Name <> nil then
   begin
     Person.Name := Name.WertVon(GedTagSURN);
-    Person.Vornamen := Name.WertVon(GedTagGIVN);
+    Person.Vornamen := GedcomVornamenNormalisieren(Name.WertVon(GedTagGIVN));
     if Person.Name = '' then
     begin
       I := Pos('/', Name.Wert);
       if I > 0 then
       begin
-        Person.Vornamen := Trim(Copy(Name.Wert, 1, I - 1));
+        Person.Vornamen := Trim(GedcomVornamenNormalisieren(
+          Copy(Name.Wert, 1, I - 1)));
         Person.Name := Trim(Copy(Name.Wert, I + 1,
           Pos('/', Copy(Name.Wert, I + 1, Length(Name.Wert))) - 1));
       end;

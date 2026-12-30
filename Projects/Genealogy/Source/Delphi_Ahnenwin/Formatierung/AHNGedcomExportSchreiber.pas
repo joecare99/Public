@@ -17,6 +17,8 @@ type
     procedure Schreibe(AKind: Boolean; const ANummer: AnsiString);
   end;
 
+// procedure SchreibeGedcomGefalteteZeile(var ADatei: TextFile;
+//  const APraefix, AFortsetzung, AText: AnsiString; AUtf8: Boolean);
 procedure SchreibeGedcomAbsender(var ADatei: TextFile;
   const AAbsender: TGedcomAbsender; AUtf8: Boolean);
 procedure SchreibeGedcomKopf(var ADatei: TextFile; const ADateiname: AnsiString;

@@ -20,7 +20,7 @@ type
 implementation
 
 uses
-  Classes, SysUtils, StdCtrls, DBCtrls, Forms, frmAhnenWinMain, AHNCodeCombo,
+  Classes, SysUtils, StdCtrls, DBCtrls, Forms, AHNCodeCombo,
   AHNHauptfenster, AHNBearbeiten, AHNDetails,
   AHNEhe;
 
@@ -68,10 +68,10 @@ procedure TTestAHW52CodeCombo.TestFramesUseTwoColumnCodeCombos;
   end;
 
 var
-  Main: TForm1;
+  Main: TAHNHauptfenster;
 begin
   Application.Initialize;
-  Main := TForm1.Create(nil);
+  Main := TAHNHauptfenster.Create(nil);
   try
     CheckCombo(Main.BearbeitenFrame.dbeGeschlecht, TGeschlechtComboBox,
       'Geschlecht');

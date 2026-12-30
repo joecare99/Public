@@ -15,7 +15,10 @@ type
     procedure RecordFormClose(Sender: TObject; var CloseAction: TCloseAction);
   published
     procedure TestStreamsReferenceComponentNames;
+    procedure TestCompileTimestampParsing;
+    procedure TestExecutableDateDiffersBoundary;
     procedure TestAboutMetadataLifecycle;
+    procedure TestAnimationSplitsFrames;
     procedure TestTimerCallbackClosesForm;
     procedure TestUnboundCounterIncrement;
     procedure TestUnboundCounterDecrement;
@@ -24,26 +27,7 @@ type
 implementation
 
 uses
-  SysUtils, Classes, Interfaces, StdCtrls, AHNUeber,
-  AboutFormMessageServiceIntf;
-
-type
-  TRecordingAboutFormMessageService = class(TInterfacedObject,
-    IAboutFormMessageService)
-  private
-    FErrorCount: Integer;
-    FLastError: string;
-  public
-    procedure ShowError(const Message: string);
-    property ErrorCount: Integer read FErrorCount;
-    property LastError: string read FLastError;
-  end;
-
-procedure TRecordingAboutFormMessageService.ShowError(const Message: string);
-begin
-  Inc(FErrorCount);
-  FLastError := Message;
-end;
+  SysUtils, Classes, Interfaces, StdCtrls, Graphics, AHNUeber, AHNAnimation;
 
 procedure TTestAHW52AboutForm.RecordFormClose(Sender: TObject;
   var CloseAction: TCloseAction);
@@ -90,12 +74,11 @@ begin
 end;
 
 var
-  aboutDialog, missingMetadataDialog: TForm9;
-  recordingMessageService: TRecordingAboutFormMessageService;
-  messageService: IAboutFormMessageService;
-  originalDirectory, testDirectory: string;
+  aboutDialog: TForm9;
   originalFormatSettings: TFormatSettings;
-  executableDate, databaseDate: TDateTime;
+  testDirectory: string;
+  executableDate, databaseDate, compileTimestamp: TDateTime;
+  databaseFile: string;
 
 procedure TTestAHW52AboutForm.TestStreamsReferenceComponentNames;
 const
@@ -120,134 +103,168 @@ begin
   end;
 end;
 
+procedure TTestAHW52AboutForm.TestCompileTimestampParsing;
+var
+  Parsed, CompileNow: TDateTime;
+  Year, Month, Day, Hour, Minute, Second, Milliseconds: Word;
+begin
+  AssertTrue('A valid FPC date/time pair must parse.',
+    TryParseCompileTimestamp('2026/12/29', '17:02:39', Parsed));
+  DecodeDate(Parsed, Year, Month, Day);
+  DecodeTime(Parsed, Hour, Minute, Second, Milliseconds);
+  AssertEquals(2026, Integer(Year));
+  AssertEquals(12, Integer(Month));
+  AssertEquals(29, Integer(Day));
+  AssertEquals(17, Integer(Hour));
+  AssertEquals(2, Integer(Minute));
+  AssertEquals(39, Integer(Second));
+  AssertFalse('An invalid month must be rejected.',
+    TryParseCompileTimestamp('2026/13/29', '17:02:39', Parsed));
+  AssertFalse('An invalid hour must be rejected.',
+    TryParseCompileTimestamp('2026/12/29', '25:02:39', Parsed));
+  AssertFalse('A missing date component must be rejected.',
+    TryParseCompileTimestamp('2026/12', '17:02:39', Parsed));
+  AssertTrue('The FPC compile timestamp must parse.',
+    TryGetCompileTimestamp(CompileNow));
+  AssertTrue(CompileNow > EncodeDate(2020, 1, 1));
+end;
+
+procedure TTestAHW52AboutForm.TestExecutableDateDiffersBoundary;
+var
+  Base: TDateTime;
+begin
+  Base := EncodeDate(2026, 12, 29) + EncodeTime(12, 0, 0, 0);
+  AssertFalse('Exactly one minute must not be flagged.',
+    ExecutableDateDiffers(Base, Base + EncodeTime(0, 1, 0, 0)));
+  AssertFalse('Thirty seconds must not be flagged.',
+    ExecutableDateDiffers(Base, Base + EncodeTime(0, 0, 30, 0)));
+  AssertTrue('One minute and one second must be flagged.',
+    ExecutableDateDiffers(Base, Base + EncodeTime(0, 1, 1, 0)));
+  AssertTrue('An earlier file date beyond one minute must be flagged.',
+    ExecutableDateDiffers(Base, Base - EncodeTime(0, 1, 1, 0)));
+end;
+
 procedure TTestAHW52AboutForm.TestAboutMetadataLifecycle;
+var
+  originalDirectory: string;
 begin
   originalDirectory := GetCurrentDir;
-    originalFormatSettings := DefaultFormatSettings;
-    DefaultFormatSettings.ShortDateFormat := 'dd.mm.yyyy';
-    DefaultFormatSettings.DateSeparator := '.';
-    testDirectory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
-      'AboutFormTests-' + IntToStr(GetTickCount64);
-    if not CreateDir(testDirectory) then
-      raise EFCreateError.CreateFmt('Could not create test directory "%s".', [testDirectory]);
+  originalFormatSettings := DefaultFormatSettings;
+  DefaultFormatSettings.ShortDateFormat := 'dd.mm.yyyy';
+  DefaultFormatSettings.DateSeparator := '.';
+  testDirectory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AboutFormTests-' + IntToStr(GetTickCount64);
+  if not CreateDir(testDirectory) then
+    raise EFCreateError.CreateFmt('Could not create test directory "%s".',
+      [testDirectory]);
+  try
+    if not SetCurrentDir(testDirectory) then
+      raise EInOutError.CreateFmt('Could not enter test directory "%s".',
+        [testDirectory]);
+    AssertTrue('The compile timestamp must be available.',
+      TryGetCompileTimestamp(compileTimestamp));
+    executableDate := compileTimestamp + EncodeTime(0, 0, 30, 0);
+    databaseDate := EncodeDate(2024, 6, 15) + EncodeTime(9, 30, 0, 0);
+    CreateSyntheticFile(IncludeTrailingPathDelimiter(testDirectory) +
+      'Programm.exe', executableDate);
+    databaseFile := IncludeTrailingPathDelimiter(testDirectory) + 'awd.db';
+    CreateSyntheticFile(databaseFile, databaseDate);
 
+    Application.Initialize;
+    aboutDialog := TForm9.CreateNew(nil);
+    AddSyntheticAboutLabels(aboutDialog);
     try
-      if not SetCurrentDir(testDirectory) then
-        raise EInOutError.CreateFmt('Could not enter test directory "%s".',
-          [testDirectory]);
-      executableDate := EncodeDate(2019, 1, 11) + EncodeTime(12, 0, 0, 0);
-      databaseDate := EncodeDate(2024, 6, 15) + EncodeTime(9, 30, 0, 0);
-      CreateSyntheticFile('AHNWIN51.exe', executableDate);
-      CreateSyntheticFile('awd.db', databaseDate);
+      AHNUeber.Form9 := aboutDialog;
+      aboutDialog.ExecutableFileName :=
+        IncludeTrailingPathDelimiter(testDirectory) + 'Programm.exe';
+      aboutDialog.DatabaseDirectory := testDirectory;
+      aboutDialog.ClientWidth := 321;
+      aboutDialog.ClientHeight := 123;
+      aboutDialog.FormCreate(aboutDialog);
+      if GlobalVar_02535884 <> aboutDialog.ClientWidth then
+        raise Exception.CreateFmt(
+          'Expected client-width state %d, got %d.',
+          [aboutDialog.ClientWidth, GlobalVar_02535884]);
+      if GlobalVar_02535888 <> aboutDialog.ClientHeight then
+        raise Exception.CreateFmt(
+          'Expected client-height state %d, got %d.',
+          [aboutDialog.ClientHeight, GlobalVar_02535888]);
 
-      Application.Initialize;
-      aboutDialog := TForm9.CreateNew(nil);
-      AddSyntheticAboutLabels(aboutDialog);
-      try
-        AHNUeber.Form9 := aboutDialog;
-        aboutDialog.ClientWidth := 321;
-        aboutDialog.ClientHeight := 123;
-        aboutDialog.FormCreate(aboutDialog);
-        if GlobalVar_02535884 <> aboutDialog.ClientWidth then
-          raise Exception.CreateFmt(
-            'Expected client-width state %d, got %d.',
-            [aboutDialog.ClientWidth, GlobalVar_02535884]);
-        if GlobalVar_02535888 <> aboutDialog.ClientHeight then
-          raise Exception.CreateFmt(
-            'Expected client-height state %d, got %d.',
-            [aboutDialog.ClientHeight, GlobalVar_02535888]);
+      aboutDialog.FormActivate(aboutDialog);
+      AssertText('Copyright caption', '© 1998-2026',
+        aboutDialog.lblCopyright.Caption);
+      AssertText('Compile issue-date caption',
+        '(Ausgabe vom ' + DateToStr(compileTimestamp) + ')',
+        aboutDialog.lblAusgabev03112000.Caption);
+      AssertText('Database modification caption',
+        'Letzte Bearbeitung am 15.06.2024', aboutDialog.lblWert9.Caption);
+      AssertEquals('A matching executable date must stay black.',
+        Integer(clBlack), Integer(aboutDialog.lblAusgabev03112000.Font.Color));
+      AssertText('A matching executable date must not set a hint.', '',
+        aboutDialog.lblAusgabev03112000.Hint);
+      AssertFalse('A matching executable date must not show a hint.',
+        aboutDialog.lblAusgabev03112000.ShowHint);
 
-        if not DeleteFile('AHNWIN51.exe') or not DeleteFile('awd.db') then
-          raise EFOpenError.Create('Could not remove synthetic input files.');
-        aboutDialog.FormActivate(aboutDialog);
+      CreateSyntheticFile(IncludeTrailingPathDelimiter(testDirectory) +
+        'Programm.exe', compileTimestamp + EncodeTime(0, 2, 0, 0));
+      aboutDialog.FormActivate(aboutDialog);
+      AssertEquals('A deviating executable date must be red.',
+        Integer(clRed), Integer(aboutDialog.lblAusgabev03112000.Font.Color));
+      AssertTrue('A deviating executable date must set a hint.',
+        Pos('Programmdatei', aboutDialog.lblAusgabev03112000.Hint) > 0);
+      AssertTrue('The mismatch hint must be shown.',
+        aboutDialog.lblAusgabev03112000.ShowHint);
 
-        AssertText('Copyright caption', '© 1998-2026', aboutDialog.lblCopyright.Caption);
-        AssertText('Cached issue-date caption', '(Ausgabe vom 11.01.2019)',
-           aboutDialog.lblAusgabev03112000.Caption);
-        AssertText('Cached database modification caption',
-           'Letzte Bearbeitung am 15.06.2024', aboutDialog.lblWert9.Caption);
-      finally
-        AHNUeber.Form9 := nil;
-        aboutDialog.Free;
-      end;
-
-      CreateSyntheticFile('AHNWIN51.exe', executableDate);
-      recordingMessageService := TRecordingAboutFormMessageService.Create;
-      messageService := recordingMessageService;
-      missingMetadataDialog := TForm9.CreateNew(nil);
-      AddSyntheticAboutLabels(missingMetadataDialog);
-      try
-        missingMetadataDialog.MessageService := messageService;
-        AHNUeber.Form9 := missingMetadataDialog;
-        missingMetadataDialog.FormCreate(missingMetadataDialog);
-        missingMetadataDialog.FormActivate(missingMetadataDialog);
-        if GlobalVar_02535884 <> missingMetadataDialog.ClientWidth then
-          raise Exception.CreateFmt(
-            'Expected client-width state %d after metadata failure, got %d.',
-            [missingMetadataDialog.ClientWidth, GlobalVar_02535884]);
-        if GlobalVar_02535888 <> missingMetadataDialog.ClientHeight then
-          raise Exception.CreateFmt(
-            'Expected client-height state %d after metadata failure, got %d.',
-            [missingMetadataDialog.ClientHeight, GlobalVar_02535888]);
-
-        if recordingMessageService.ErrorCount <> 1 then
-          raise Exception.CreateFmt(
-            'Expected one metadata error notification, got %d.',
-            [recordingMessageService.ErrorCount]);
-        if Pos('awd.db', recordingMessageService.LastError) = 0 then
-          raise Exception.CreateFmt(
-            'Expected the missing database filename in the error, got "%s".',
-            [recordingMessageService.LastError]);
-      finally
-        AHNUeber.Form9 := nil;
-        missingMetadataDialog.Free;
-        messageService := nil;
-      end;
-
-      if not DeleteFile('AHNWIN51.exe') then
-        raise EFOpenError.Create('Could not remove the synthetic executable file.');
-      recordingMessageService := TRecordingAboutFormMessageService.Create;
-      messageService := recordingMessageService;
-      missingMetadataDialog := TForm9.CreateNew(nil);
-      AddSyntheticAboutLabels(missingMetadataDialog);
-      try
-        missingMetadataDialog.MessageService := messageService;
-        AHNUeber.Form9 := missingMetadataDialog;
-        missingMetadataDialog.FormCreate(missingMetadataDialog);
-        missingMetadataDialog.FormActivate(missingMetadataDialog);
-        if GlobalVar_02535884 <> missingMetadataDialog.ClientWidth then
-          raise Exception.CreateFmt(
-            'Expected client-width state %d when the executable is missing, got %d.',
-            [missingMetadataDialog.ClientWidth, GlobalVar_02535884]);
-        if GlobalVar_02535888 <> missingMetadataDialog.ClientHeight then
-          raise Exception.CreateFmt(
-            'Expected client-height state %d when the executable is missing, got %d.',
-            [missingMetadataDialog.ClientHeight, GlobalVar_02535888]);
-        if recordingMessageService.ErrorCount <> 1 then
-          raise Exception.CreateFmt(
-            'Expected one missing-executable notification, got %d.',
-            [recordingMessageService.ErrorCount]);
-        if Pos('AHNWIN51.exe', recordingMessageService.LastError) = 0 then
-          raise Exception.CreateFmt(
-            'Expected the missing executable filename in the error, got "%s".',
-            [recordingMessageService.LastError]);
-      finally
-        AHNUeber.Form9 := nil;
-        missingMetadataDialog.Free;
-        messageService := nil;
-      end;
+      DeleteFile(IncludeTrailingPathDelimiter(testDirectory) + 'Programm.exe');
+      DeleteFile(databaseFile);
+      aboutDialog.FormActivate(aboutDialog);
+      AssertText('Compile issue-date caption without files',
+        '(Ausgabe vom ' + DateToStr(compileTimestamp) + ')',
+        aboutDialog.lblAusgabev03112000.Caption);
+      AssertEquals('A missing executable must not be red.',
+        Integer(clBlack), Integer(aboutDialog.lblAusgabev03112000.Font.Color));
+      AssertText('A missing executable must not set a hint.', '',
+        aboutDialog.lblAusgabev03112000.Hint);
+      AssertText('A missing database must leave the date empty.',
+        'Letzte Bearbeitung am ', aboutDialog.lblWert9.Caption);
     finally
-      SetCurrentDir(originalDirectory);
-      DefaultFormatSettings := originalFormatSettings;
-      DeleteFile(IncludeTrailingPathDelimiter(testDirectory) + 'AHNWIN51.exe');
-      DeleteFile(IncludeTrailingPathDelimiter(testDirectory) + 'awd.db');
-      RemoveDir(testDirectory);
+      AHNUeber.Form9 := nil;
+      aboutDialog.Free;
     end;
-    if (DefaultFormatSettings.ShortDateFormat <>
-        originalFormatSettings.ShortDateFormat) or
-      (DefaultFormatSettings.DateSeparator <>
-        originalFormatSettings.DateSeparator) then
-      raise Exception.Create('The AHNUeber test did not restore date formatting.');
+  finally
+    SetCurrentDir(originalDirectory);
+    DefaultFormatSettings := originalFormatSettings;
+    DeleteFile(IncludeTrailingPathDelimiter(testDirectory) + 'Programm.exe');
+    DeleteFile(databaseFile);
+    RemoveDir(testDirectory);
+  end;
+end;
+
+procedure TTestAHW52AboutForm.TestAnimationSplitsFrames;
+var
+  Anim: TAHNAnimation;
+  Bitmap: TBitmap;
+  Color: TColor;
+begin
+  Anim := TAHNAnimation.Create('AHN_INFO_ANIM');
+  try
+    AssertTrue('The animation resource must provide frames.',
+      Anim.FrameCount > 0);
+    Anim.Start;
+    Bitmap := Anim.CurrentBitmap;
+    AssertNotNull('The first animation frame must be available.', Bitmap);
+    AssertTrue('The first animation frame must have a width.',
+      Bitmap.Width > 0);
+    AssertTrue('The first animation frame must have a height.',
+      Bitmap.Height > 0);
+    Color := Bitmap.Canvas.Pixels[Bitmap.Width div 2, Bitmap.Height div 2];
+    AssertEquals('The red channel must match the green channel.',
+      Integer(Red(Color)), Integer(Green(Color)));
+    AssertEquals('The green channel must match the blue channel.',
+      Integer(Green(Color)), Integer(Blue(Color)));
+  finally
+    Anim.Free;
+  end;
 end;
 
 procedure TTestAHW52AboutForm.TestTimerCallbackClosesForm;
@@ -259,7 +276,7 @@ begin
   aboutDialog := TForm9.CreateNew(nil);
   try
     aboutDialog.OnClose := @RecordFormClose;
-     aboutDialog.tmrWert1Timer(aboutDialog);
+    aboutDialog.tmrWert1Timer(aboutDialog);
 
     if FCloseEventCount <> 1 then
       raise Exception.CreateFmt('Expected one close event, got %d.',

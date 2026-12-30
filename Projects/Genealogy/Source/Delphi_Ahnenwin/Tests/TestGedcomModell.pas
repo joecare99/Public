@@ -17,6 +17,7 @@ type
     procedure TestAliasQuellenUndOrtsdaten;
     procedure TestFamilienWohnortUndAdresse;
     procedure TestRufnameSpitznameUndTodesursache;
+    procedure TestVornamenMitKomma;
     procedure TestTagKontexteUndNamensfakten;
   private
     FDatei: string;
@@ -114,6 +115,43 @@ begin
     CheckEquals('12 SEP 1968', E1.Datum);
     CheckEquals('RELI', E2.Typ);
     CheckEquals('14 SEP 1968', E2.Datum);
+  finally
+    M.Free;
+    D.Free;
+  end;
+end;
+
+procedure TGedcomModellTests.TestVornamenMitKomma;
+var
+  D: TGedcomDokument;
+  M: TGedcomModell;
+  P: TGedcomPerson;
+begin
+  Schreibe('0 @I1@ INDI'#13#10 +
+    '1 NAME Max, Franz /Muster/'#13#10 +
+    '2 GIVN Max,Franz'#13#10 +
+    '2 SURN Muster'#13#10 +
+    '0 @I2@ INDI'#13#10 +
+    '1 NAME Anna, Maria /Muster/'#13#10 +
+    '0 @I3@ INDI'#13#10 +
+    '1 NAME Otto /Muster/'#13#10 +
+    '2 GIVN Otto,  Emil,,'#13#10 +
+    '2 SURN Muster'#13#10 +
+    '0 TRLR'#13#10);
+  D := TGedcomDokument.Create;
+  M := nil;
+  try
+    D.LadeDatei(FDatei);
+    M := TGedcomModell.Create(D);
+    P := M.Person('@I1@');
+    CheckEquals('Max Franz', P.Vornamen);
+    CheckEquals('Muster', P.Name);
+    P := M.Person('@I2@');
+    CheckEquals('Anna Maria', P.Vornamen);
+    CheckEquals('Muster', P.Name);
+    P := M.Person('@I3@');
+    CheckEquals('Otto Emil', P.Vornamen);
+    CheckEquals('Muster', P.Name);
   finally
     M.Free;
     D.Free;

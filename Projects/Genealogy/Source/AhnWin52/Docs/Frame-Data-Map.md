@@ -7,13 +7,14 @@ all protected values.
 
 ## Host and safety boundary
 
-`frmAhnenWinMain.lfm` contains the eight visible Lazarus frames plus the hidden
-related-person selection frame. `AhnWin52Application.pas` selects the legacy
-main form for a configured directory and the separate preview otherwise.
-The preview loads its own in-memory `TSearchPeople` snapshot; it does not
-bind the main form's global data module. The main form connects tab events
-and injects `ITextAktionen` into `PersonTextFrame`; its legacy adapter calls
-`speich1` only outside the configured read-only binding.
+`frmAhnenWinMain.lfm` was the legacy main form that contained the eight
+visible Lazarus frames plus the hidden related-person selection frame; it was
+removed in Slice 79. `Views/AHNHauptfenster.pas` (`TAHNHauptfenster`) now
+builds the production main window, connects the tab lifecycle events and binds
+the frames. `AhnWin52Application.pas` selects `TAHNHauptfenster` for a
+configured directory and the separate preview otherwise. The preview loads its
+own in-memory `TSearchPeople` snapshot; it does not bind the main form's global
+data module. The legacy `speich1` adapter no longer exists.
 
 `AHW52PersonDetailsFrame.DBComboBox7Exit` now uses an explicitly injected
 `IGenealogyDataModule` for the religion field and exits without a write in its

@@ -200,6 +200,7 @@ type
     procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
     function ListenSprungnummer(AZeile: Integer;
       out ANummer: Integer): Boolean;
+    procedure SetzeListenSprungnummer(AZeile, ANummer: Integer);
     function FuegeBeziehungszeileHinzu(ANummer: Integer;
       const AName, AVornamen: string): Integer;
     function FuegePlausibilitaetszeileHinzu(ANummer: Integer;
@@ -1413,6 +1414,15 @@ begin
   if (AZeile >= 0) and (AZeile < Length(FListNumbers)) then
     ANummer := FListNumbers[AZeile];
   Result := ANummer > 0;
+end;
+
+procedure TBearbeitenFrame.SetzeListenSprungnummer(AZeile,
+  ANummer: Integer);
+begin
+  if AZeile < 0 then Exit;
+  if Length(FListNumbers) <= AZeile then
+    SetLength(FListNumbers, AZeile + 1);
+  FListNumbers[AZeile] := ANummer;
 end;
 
 procedure TBearbeitenFrame.ClearRelativesList;

@@ -21,7 +21,7 @@ implementation
 
 uses
   Controls, Forms, StdCtrls, SysUtils,
-  AHNAuswahl, AHNSuche, frmAhnenWinMain,
+  AHNAuswahl, AHNSuche, AHNHauptfenster,
   PersonSearchForm;
 
 type
@@ -32,11 +32,23 @@ type
     function ShowModal: Integer; override;
   end;
 
+  TTestHauptfenster = class(TAHNHauptfenster)
+  public
+    DialogCallCount: Integer;
+  protected
+    procedure OeffneSuchdialog; override;
+  end;
+
 function TTestPersonSearchForm.ShowModal: Integer;
 begin
   Inc(ModalCallCount);
   EditWasClearedAtModalCall := (Edit1 <> nil) and (Edit1.Text = '');
   Result := mrCancel;
+end;
+
+procedure TTestHauptfenster.OeffneSuchdialog;
+begin
+  Inc(DialogCallCount);
 end;
 
 function CreateTestSearchDialog: TTestPersonSearchForm;
@@ -86,28 +98,18 @@ end;
 procedure TTestAHW52SelectionSearchLaunch.
   TestRelatedSelectionRightClickLaunchesGlobalSearch;
 var
-  previousDialog: TPersonSearchForm;
-  testDialog: TTestPersonSearchForm;
+  mainForm: TTestHauptfenster;
   frame: TSucheFrame;
-  mainForm: TForm1;
 begin
   Application.Initialize;
-  previousDialog := PersonSearchDialog;
-  testDialog := CreateTestSearchDialog;
-  mainForm := TForm1.Create(nil);
-  frame := mainForm.RelatedPersonSelectionFrame;
+  mainForm := TTestHauptfenster.Create(nil);
   try
-    PersonSearchDialog := testDialog;
+    frame := mainForm.RelatedPersonSelectionFrame;
     frame.TabSheet7MouseDown(frame, mbRight, [], 56, 78);
-
-    AssertEquals('The right-click should show the global dialog once.',
-      1, testDialog.ModalCallCount);
-    AssertTrue('The search field should be cleared before modal display.',
-      testDialog.EditWasClearedAtModalCall);
+    AssertEquals('The right-click should open the host search dialog once.',
+      1, mainForm.DialogCallCount);
   finally
-    PersonSearchDialog := previousDialog;
     mainForm.Free;
-    testDialog.Free;
   end;
 end;
 
@@ -118,13 +120,13 @@ var
   testDialog: TTestPersonSearchForm;
   primaryFrame: TAuswahlFrame;
   relatedFrame: TSucheFrame;
-  mainForm: TForm1;
+  mainForm: TTestHauptfenster;
 begin
   Application.Initialize;
   previousDialog := PersonSearchDialog;
   testDialog := CreateTestSearchDialog;
   primaryFrame := TAuswahlFrame.Create(nil);
-  mainForm := TForm1.Create(nil);
+  mainForm := TTestHauptfenster.Create(nil);
   relatedFrame := mainForm.RelatedPersonSelectionFrame;
   try
     PersonSearchDialog := testDialog;
@@ -135,6 +137,8 @@ begin
 
     AssertEquals('Non-right clicks must not show the search dialog.',
       0, testDialog.ModalCallCount);
+    AssertEquals('Non-right clicks must not open the host search dialog.',
+      0, mainForm.DialogCallCount);
     AssertEquals('Non-right clicks must preserve the search field.',
       'Existing search', testDialog.Edit1.Text);
   finally
@@ -151,15 +155,13 @@ var
   previousDialog: TPersonSearchForm;
   primaryFrame: TAuswahlFrame;
   relatedFrame: TSucheFrame;
-  mainForm: TForm1;
   primaryRaised: Boolean;
   relatedRaised: Boolean;
 begin
   Application.Initialize;
   previousDialog := PersonSearchDialog;
   primaryFrame := TAuswahlFrame.Create(nil);
-  mainForm := TForm1.Create(nil);
-  relatedFrame := mainForm.RelatedPersonSelectionFrame;
+  relatedFrame := TSucheFrame.Create(nil);
   try
     PersonSearchDialog := nil;
     primaryRaised := False;
@@ -179,11 +181,11 @@ begin
       on E: Exception do
         relatedRaised := E.ClassName = 'EInvalidOperation';
     end;
-    AssertTrue('Related selection must report the missing search dialog.',
+    AssertTrue('Related selection must report the missing dialog starter.',
       relatedRaised);
   finally
     PersonSearchDialog := previousDialog;
-    mainForm.Free;
+    relatedFrame.Free;
     primaryFrame.Free;
   end;
 end;

@@ -24,6 +24,8 @@ type
   end;
 
 function CreateAHW52ReportPrinter: IAHW52ReportPrinter;
+function PrintReportPagesDirect(const ATitle: string;
+  const APages: IReportPageSource): Boolean;
 function FitReportToPrinter(const Definition: TReportPageDefinition;
   Width, Height, DpiX, DpiY: Integer): TRect;
 procedure PrintReportPages(const ATitle: string; const APages: IReportPageSource;
@@ -192,6 +194,20 @@ begin
   finally
     Dialog.Free;
   end;
+end;
+
+function PrintReportPagesDirect(const ATitle: string;
+  const APages: IReportPageSource): Boolean;
+var
+  Target: IAHW52PrintTarget;
+begin
+  if APages = nil then
+    raise EArgumentNilException.Create('APages');
+  if APages.GetPageCount <= 0 then
+    raise EReportPdfError.Create('Der Bericht enthält keine Seiten.');
+  Target := TPrinterTarget.Create;
+  PrintReportPages(ATitle, APages, Target, 1, APages.GetPageCount);
+  Result := True;
 end;
 
 function CreateAHW52ReportPrinter: IAHW52ReportPrinter;

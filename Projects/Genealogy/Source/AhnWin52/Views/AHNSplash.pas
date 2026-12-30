@@ -16,7 +16,7 @@ unit AHNSplash;
 interface
 
 uses
-  SysUtils, Types, Classes, Graphics,
+  SysUtils, Classes, Graphics,
   Controls, Forms, Dialogs, StdCtrls, ExtCtrls, AHNAnimation;
 
 type

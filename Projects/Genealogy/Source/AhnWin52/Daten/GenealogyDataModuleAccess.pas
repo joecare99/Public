@@ -7,7 +7,8 @@ interface
 uses
   Classes, DB, SysUtils, AHW52PictureGalleryContracts,
   AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag,
-  AHNPersonenlisteVertrag, AHNPersonenDaten;
+  AHNPersonenlisteVertrag, AHNPersonenDaten, AHNListenFortschrittVertrag,
+  AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung;
 
 type
   { Filter des Filter-Menues und des Datenschutzmodus. Die Werte entsprechen
@@ -87,6 +88,11 @@ type
     Hqu: string;
     Saqu: string;
     Schqu: string;
+  end;
+
+  { Datensatz der Ortsdatei (LOC.db) fuer die Orts-Verwaltung. }
+  TAHW52OrtDetails = record
+    Ort, PLZ, Land, RegBez, Gov, Bland, Gde, Pfr, Lkr, Abk, Lg, Bg, Maid: string;
   end;
 
   { List operations are declared ahead of their supported write capability. }
@@ -181,6 +187,22 @@ type
     function SammleOrtsliste(const ANameOderOrt: string;
       AAllePersonen, AOrtsliste: Boolean): TStringList;
     procedure SchreibeOrtsliste(AOrte: TStrings);
+    { Excel-Export: schreibt die aktuell sichtbaren Personen und ihre
+      Ehen im Referenzformat als Tab-Textdatei. Der Mandant bleibt lesend;
+      die aktuelle Personenauswahl wird nicht veraendert. }
+    procedure SchreibeExcelExport(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
+    { ID-Aktionen: Die Regel wird aus dem Model uebergeben; das Datenmodul
+      schreibt alle Personen-IDs in einer Transaktion und die View stellt
+      die zuvor aktuelle Person nach dem Neuladen wieder ein. }
+    function BereiteIDAktualisierungVor: LongInt;
+    procedure AktualisiereIDs(AAktion: TIDNummernAktion;
+      AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
+    procedure StellePersonNachIDAktualisierungWieder(ANummer: LongInt);
+    { Ehen/Kinder ordnen: schreibt Indm in MRG.DB und Indj/Indt in AWD.DB
+      nach den uebergebenen Familiennummerierungsregeln. }
+    procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt;
+      const ARegeln: TFamiliennummerierungsRegeln);
     { Filter-Menue: Suche im aktuell sichtbaren Personenbestand, Setzen
       eines Filters und Aufheben. Die Suche veraendert den Filter nicht und
       stellt die Position wieder her. }
@@ -205,6 +227,38 @@ type
     procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
       APerson: TBeziehungsPersonEmpfaenger);
     procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
+    { Partnersuche: sucht in allen Personen und Ehen nach dem Heiratsnamen
+      und Vornamen der Frau. Die Suche ist lesend und stellt die zuvor
+      aktuelle Person wieder ein. }
+    function AktuellePersonNummer: LongInt;
+    procedure BereitePartnersucheVor;
+    procedure DurchlaufePartnersuche(const AName, AVorname: string;
+      AEmpfaenger: TPartnersucheEmpfaenger;
+      AMannPruefen: TPartnersucheMannPruefen;
+      AVornamePruefen: TPartnersucheVornamePruefen);
+    procedure SchliessePartnersucheAb(ANummer: Integer);
+    { Verwandtschaft: liest Anzeigedaten einer Person und prueft, ob zwei
+      Personen gemeinsame Vorfahren haben. Die Personenauswahl bleibt
+      unveraendert. }
+    function LeseVerwandtschaftAnzeigePerson(ANummer: Integer;
+      out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+    function VerwandtschaftspersonenAnzahl: Integer;
+    function SindBlutsverwandte(AErste, AZweite: Integer): Boolean;
+    { Globale Suche: wertet die Kriterien lesend ueber alle Personen und Ehen
+      aus, legt die Treffer im Datenmodul ab und liefert die Trefferzahl.
+      Die Personenauswahl bleibt unveraendert. }
+    function FuehreGlobaleSucheAus(
+      const AAuftrag: TGlobaleSucheAuftrag): Integer;
+    function GlobaleSuchergebnisseAnzahl: Integer;
+    procedure LeseGlobaleSuchergebnisse(
+      out AErgebnisse: TGlobaleSucheErgebnisse);
+    function GlobaleSuchergebnisseDaten: TDataSet;
+    procedure OeffneGlobaleSuchergebnisse;
+    procedure SchreibeGlobaleSucheExport(const ADateiname: string);
+    { Adressendatei: schreibt die lebenden Personen mit Adressdaten im
+      Referenzformat; bei AJahr > 1 gilt der Datenschutz-Jahresfilter. }
+    function SchreibeAdressenExport(const ADateiname: string; AJahr: Integer;
+      AFortschritt: TAdressenExportFortschritt): Integer;
     { Current person cursor. Classes ask for the person table/fields, never
       for an internal component number. }
     function GetPersonenTable: TDataSet;

@@ -19,7 +19,7 @@ type
 implementation
 
 uses
-  Forms, BufDataset, AHNSucheVM, frmAhnenWinMain, AHW52BufDataset;
+  Forms, BufDataset, AHNSucheVM, AHNHauptfenster, AHW52BufDataset;
 type
   TSucheAktionenProbe = class(TInterfacedObject, ISucheAktionen)
   public
@@ -47,21 +47,22 @@ end;
 procedure TTestAHW52RelatedPersonSelectionFrame.
   TestMainFormStreamsHiddenRelatedSelectionFrame;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
   expectedFields: array[0..8] of string;
   columnIndex: Integer;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
     AssertTrue('TabSheet7 should stream its production related-selection frame.',
       Assigned(mainForm.RelatedPersonSelectionFrame));
     AssertTrue('The related-selection frame should be parented by TabSheet7.',
-      mainForm.RelatedPersonSelectionFrame.Parent = mainForm.TabSheet7);
+      mainForm.RelatedPersonSelectionFrame.Parent =
+        mainForm.RelatedPersonSelectionTab);
     AssertEquals('The hidden tab should retain its image index.',
-      6, mainForm.TabSheet7.ImageIndex);
+      6, mainForm.RelatedPersonSelectionTab.ImageIndex);
     AssertFalse('The secondary-selection tab should remain hidden.',
-      mainForm.TabSheet7.TabVisible);
+      mainForm.RelatedPersonSelectionTab.TabVisible);
     AssertEquals('The frame should own the controls and local source.',
       3, mainForm.RelatedPersonSelectionFrame.ComponentCount);
 
@@ -102,10 +103,10 @@ begin
       mainForm.RelatedPersonSelectionFrame.grdSuchtreffer.OnDblClick =
         @mainForm.RelatedPersonSelectionFrame.grdSuchtrefferDblClick);
     AssertTrue('The hidden tab should route entry to the frame.',
-      mainForm.TabSheet7.OnEnter =
+      mainForm.RelatedPersonSelectionTab.OnEnter =
         @mainForm.RelatedPersonSelectionFrame.TabSheet7Enter);
     AssertTrue('The hidden tab should route mouse-down to the frame.',
-      mainForm.TabSheet7.OnMouseDown =
+      mainForm.RelatedPersonSelectionTab.OnMouseDown =
         @mainForm.RelatedPersonSelectionFrame.TabSheet7MouseDown);
     AssertTrue('No dataset should be opened by the frame extraction.',
       mainForm.RelatedPersonSelectionFrame.dscSuche.DataSet = nil);

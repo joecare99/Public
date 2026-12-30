@@ -8,6 +8,8 @@ type
   TGrafikZeichnenFunktion = function(ACanvas: TCanvas): Boolean of object;
 
 function ErzeugeGrafikMetadatei(AZeichnen: TGrafikZeichnenFunktion): TMetafile;
+function ErzeugeGrafikMetadateiMitGroesse(AZeichnen: TGrafikZeichnenFunktion;
+  ABreite, AHoehe: Integer): TMetafile;
 function ErzeugeGrafikJpeg(ABreite, AHoehe: Integer; ASkala: Extended;
   AZeichnen: TGrafikZeichnenFunktion): TJPEGImage;
 
@@ -15,14 +17,17 @@ implementation
 
 uses SysUtils;
 
-function ErzeugeGrafikMetadatei(AZeichnen: TGrafikZeichnenFunktion): TMetafile;
+function ErzeugeGrafikMetadateiMitGroesse(AZeichnen: TGrafikZeichnenFunktion;
+  ABreite, AHoehe: Integer): TMetafile;
 var
   Canvas: TMetafileCanvas;
 begin
+  if (ABreite < 1) or (AHoehe < 1) then
+    raise Exception.Create('Ungueltige Metadateigroesse.');
   Result := TMetafile.Create;
   try
-    Result.Width := 32760;
-    Result.Height := 32760;
+    Result.Width := ABreite;
+    Result.Height := AHoehe;
     Canvas := TMetafileCanvas.Create(Result, 0);
     try
       if not AZeichnen(Canvas) then
@@ -34,6 +39,11 @@ begin
     Result.Free;
     raise;
   end;
+end;
+
+function ErzeugeGrafikMetadatei(AZeichnen: TGrafikZeichnenFunktion): TMetafile;
+begin
+  Result := ErzeugeGrafikMetadateiMitGroesse(AZeichnen, 32760, 32760);
 end;
 
 function ErzeugeGrafikJpeg(ABreite, AHoehe: Integer; ASkala: Extended;

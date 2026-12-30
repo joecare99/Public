@@ -8,7 +8,9 @@ uses
   DBParadoxConnection, FokoDbfReportDataSet, AHW52ChangeEvents,
   AHW52DerivedListContracts, AHW52GraphicSnapshot, AHW52PictureGalleryContracts,
   AHNPersonenDaten, AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag,
-  AHNPersonenlisteVertrag;
+  AHNPersonenlisteVertrag, AHNExcelVertrag, AHNListenFortschrittVertrag,
+  AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung,
+  AHNVerwandtschaftsQuelle;
 
 type
   EFokoDbfDataSetError = FokoDbfReportDataSet.EFokoDbfDataSetError;
@@ -805,6 +807,8 @@ type
     FConfiguredListSource: TDataSource;
     FConfiguredListSortField: string;
     FConfiguredListSortDescending: Boolean;
+    FGlobaleSucheErgebnisse: TGlobaleSucheErgebnisse;
+    FGlobaleSucheDataset: TBufDataset;
     FConfiguredTenantWritable: Boolean;
     FPersonenEntwurfVaterNachnameUebernehmen: Boolean;
     FDataAccessGeneration: QWord;
@@ -858,6 +862,7 @@ type
     function ConfiguredFilterFieldName(AArt: TPersonenFilterArt): string;
     function ConfiguredPersonRowMatches(ADataSet: TDataSet): Boolean;
     function ConfiguredDerivedCachesCurrent: Boolean;
+    procedure AktualisiereGlobaleSucheDataset;
   protected
     procedure NotifySurnamesChanged;
   public
@@ -872,6 +877,10 @@ type
     procedure ReadConfiguredHouseNames(AValues: TStrings);
     procedure ReadConfiguredPlaces(AValues: TStrings);
     procedure ReadConfiguredPlaceSuggestions(AValues: TStrings);
+    procedure LeseOrtsliste(AWerte: TStrings);
+    procedure PositioniereListenort(const AOrt: string);
+    function LeseOrtDetails(const AOrt: string;
+      out ADetails: TAHW52OrtDetails): Boolean;
     procedure RefreshConfiguredDerivedLists;
     function PrepareNameDays: Integer;
     function ReadNameDay(ANumber: Integer): TNameDay;
@@ -948,6 +957,12 @@ type
       AGeneration: QWord; ANumber: LongInt);
     procedure LoescheConfiguredPerson(ASource: TDataSource;
       AGeneration: QWord; APersonNumber: LongInt);
+    procedure AktualisiereConfiguredIDs(ASource: TDataSource; AGeneration: QWord;
+      AAktion: TIDNummernAktion; AFortschritt: TListenFortschritt;
+      ARegel: TIDNummernRegel);
+    procedure OrdneConfiguredEhenUndKinder(ASource: TDataSource;
+      AGeneration: QWord; AFortschritt: TListenFortschritt;
+      const ARegeln: TFamiliennummerierungsRegeln);
     function PruefeConfiguredPlausibilitaet(
       AFortschritt: TPlausibilitaetsFortschritt;
       AZeile: TPlausibilitaetszeileEmpfaenger;
@@ -968,6 +983,8 @@ type
     function SammleOrtsliste(const ANameOderOrt: string;
       AAllePersonen, AOrtsliste: Boolean): TStringList;
     procedure SchreibeOrtsliste(AOrte: TStrings);
+    procedure SchreibeExcelExport(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -984,7 +1001,38 @@ type
     procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
       APerson: TBeziehungsPersonEmpfaenger);
     procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
+    function AktuellePersonNummer: LongInt;
+    procedure BereitePartnersucheVor;
+    procedure DurchlaufePartnersuche(const AName, AVorname: string;
+      AEmpfaenger: TPartnersucheEmpfaenger;
+      AMannPruefen: TPartnersucheMannPruefen;
+      AVornamePruefen: TPartnersucheVornamePruefen);
+    procedure SchliessePartnersucheAb(ANummer: Integer);
+    function FuehreGlobaleSucheAus(
+      const AAuftrag: TGlobaleSucheAuftrag): Integer;
+    function GlobaleSuchergebnisseAnzahl: Integer;
+    procedure LeseGlobaleSuchergebnisse(
+      out AErgebnisse: TGlobaleSucheErgebnisse);
+    function GlobaleSuchergebnisseDaten: TDataSet;
+    procedure OeffneGlobaleSuchergebnisse;
+    procedure SchreibeGlobaleSucheExport(const ADateiname: string);
+    function SchreibeAdressenExport(const ADateiname: string; AJahr: Integer;
+      AFortschritt: TAdressenExportFortschritt): Integer;
+    function BereiteIDAktualisierungVor: Integer;
+    procedure AktualisiereIDs(AAktion: TIDNummernAktion;
+      AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
+    procedure StellePersonNachIDAktualisierungWieder(ANummer: Integer);
+    procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt;
+      const ARegeln: TFamiliennummerierungsRegeln);
     procedure ReloadConfiguredPersonSelection(ASource: TDataSource);
+    function LeseVerwandtschaftAnzeigePerson(ANummer: Integer;
+      out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+    function VerwandtschaftspersonenAnzahl: Integer;
+    function SindBlutsverwandt(AErste, AZweite: Integer): Boolean;
+    function LadeVerwandtschaftsPersonen: TAHW52VerwandtschaftsPersonen;
+    function LadeVerwandtschaftsEhen: TAHW52VerwandtschaftsEhen;
+    procedure SucheAuswahlNummer(ANummer: Integer);
+    procedure SucheAuswahlNamen(const AIndex, AName, AVorname: string);
     property PersonenEntwurfVaterNachnameUebernehmen: Boolean
       read FPersonenEntwurfVaterNachnameUebernehmen
       write FPersonenEntwurfVaterNachnameUebernehmen;
@@ -1052,10 +1100,13 @@ implementation
 uses LazUTF8, Generics.Collections, AHW52SurnameRenameSQL, AHW52NameDays,
   AHW52PictureGalleryRepository, AHW52MarriageWriter, AHW52SourceRegistryWriter,
   AHW52PersonDraft, AHW52PersonDraftWriter, AHW52FamilyRelationWriter,
+  AHW52PersonIdWriter, AHW52FamilyOrderWriter, AHNGlobaleSucheModell,
+  AHNAdressenExport, AHNVerwandtschaftsPruefDienst,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
+  AHNExcelExport,
   DBParadoxComparator,
-  DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
-  DBParadoxDBWinUS0Experimental
+  DBParadoxIntl850Comparator, DBParadoxIntlDriversComparator,
+  DBParadoxDBWinUS0Comparator, DBParadoxAsciiComparator
   {$IFDEF MSWINDOWS}, Windows{$ELSE}, BaseUnix{$ENDIF}, AHW52BufDataset,
   AHW52Profil;
 function PathSupportsWrite(const APath: string;
@@ -1158,15 +1209,6 @@ begin
 end;
 
 type
-  TPersonNumberCounts = specialize TDictionary<LongInt, Integer>;
-  TConfiguredChildPersonRow = record
-    Number: LongInt;
-    Surname, GivenNames: string;
-    FatherNumber, MotherNumber: LongInt;
-    HasFather, HasMother: Boolean;
-    BirthYear, BaptismYear, DeathYear, BurialYear: string;
-  end;
-  TConfiguredChildPersonIndex = specialize TDictionary<LongInt, SizeInt>;
   TConfiguredPersonMap = specialize TDictionary<LongInt, TConfiguredParentInfo>;
   TConfiguredRelativeNode = record
     Number: LongInt;
@@ -1293,6 +1335,14 @@ type
     function SammleOrtsliste(const ANameOderOrt: string;
       AAllePersonen, AOrtsliste: Boolean): TStringList;
     procedure SchreibeOrtsliste(AOrte: TStrings);
+    procedure SchreibeExcelExport(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
+    function BereiteIDAktualisierungVor: LongInt;
+    procedure AktualisiereIDs(AAktion: TIDNummernAktion;
+      AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
+    procedure StellePersonNachIDAktualisierungWieder(ANummer: LongInt);
+    procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt;
+      const ARegeln: TFamiliennummerierungsRegeln);
     function SuchePersonFuerFilter(AArt: TPersonenFilterArt;
       const AWert: string): Boolean;
     procedure SetzePersonenfilter(AArt: TPersonenFilterArt;
@@ -1309,6 +1359,27 @@ type
     procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
       APerson: TBeziehungsPersonEmpfaenger);
     procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
+    function AktuellePersonNummer: LongInt;
+    procedure BereitePartnersucheVor;
+    procedure DurchlaufePartnersuche(const AName, AVorname: string;
+      AEmpfaenger: TPartnersucheEmpfaenger;
+      AMannPruefen: TPartnersucheMannPruefen;
+      AVornamePruefen: TPartnersucheVornamePruefen);
+    procedure SchliessePartnersucheAb(ANummer: Integer);
+    function LeseVerwandtschaftAnzeigePerson(ANummer: Integer;
+      out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+    function VerwandtschaftspersonenAnzahl: Integer;
+    function SindBlutsverwandte(AErste, AZweite: Integer): Boolean;
+    function FuehreGlobaleSucheAus(
+      const AAuftrag: TGlobaleSucheAuftrag): Integer;
+    function GlobaleSuchergebnisseAnzahl: Integer;
+    procedure LeseGlobaleSuchergebnisse(
+      out AErgebnisse: TGlobaleSucheErgebnisse);
+    function GlobaleSuchergebnisseDaten: TDataSet;
+    procedure OeffneGlobaleSuchergebnisse;
+    procedure SchreibeGlobaleSucheExport(const ADateiname: string);
+    function SchreibeAdressenExport(const ADateiname: string; AJahr: Integer;
+      AFortschritt: TAdressenExportFortschritt): Integer;
     procedure RenameVorname(const OldValue, NewValue: string);
     procedure MergeVorname(const OldValue, NewValue: string);
     procedure RenameNachname(const OldValue, NewValue: string);
@@ -2039,6 +2110,108 @@ begin
   DataModule.SchreibeOrtsliste(AOrte);
 end;
 
+procedure TGenealogyDataModuleAdapter.SchreibeExcelExport(
+  const ADateiname: string; AFortschritt: TListenFortschritt);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.SchreibeExcelExport(ADateiname, AFortschritt);
+end;
+
+function TGenealogyDataModuleAdapter.BereiteIDAktualisierungVor: LongInt;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.BereiteIDAktualisierungVor;
+end;
+
+procedure TGenealogyDataModuleAdapter.AktualisiereIDs(
+  AAktion: TIDNummernAktion; AFortschritt: TListenFortschritt;
+  ARegel: TIDNummernRegel);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+  Generation: QWord;
+  CurrentNumber: LongInt;
+  CurrentName: string;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Die Personenauswahl ist nicht verfügbar.');
+  if not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  SelectionAktuelleNummer(Selection, CurrentNumber, CurrentName);
+  Generation := DataModule.DataAccessGeneration;
+  DataModule.AktualisiereConfiguredIDs(Selection, Generation, AAktion,
+    AFortschritt, ARegel);
+  if CurrentNumber > 0 then
+  try
+    DataModule.RefreshConfiguredPersonSelection(Selection, CurrentNumber);
+  except
+    { Die Änderung ist bereits gespeichert. }
+  end;
+end;
+
+procedure TGenealogyDataModuleAdapter.StellePersonNachIDAktualisierungWieder(
+  ANummer: LongInt);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then Exit;
+  DataModule.SelectConfiguredPersonNumber(Selection, ANummer);
+end;
+
+procedure TGenealogyDataModuleAdapter.OrdneEhenUndKinder(
+  AFortschritt: TListenFortschritt;
+  const ARegeln: TFamiliennummerierungsRegeln);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+  Generation: QWord;
+  CurrentNumber: LongInt;
+  CurrentName: string;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Die Personenauswahl ist nicht verfügbar.');
+  if not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  SelectionAktuelleNummer(Selection, CurrentNumber, CurrentName);
+  Generation := DataModule.DataAccessGeneration;
+  DataModule.OrdneConfiguredEhenUndKinder(Selection, Generation, AFortschritt,
+    ARegeln);
+  if CurrentNumber > 0 then
+  try
+    DataModule.RefreshConfiguredPersonSelection(Selection, CurrentNumber);
+  except
+    { Die Änderung ist bereits gespeichert. }
+  end;
+end;
+
 function TGenealogyDataModuleAdapter.SuchePersonFuerFilter(
   AArt: TPersonenFilterArt; const AWert: string): Boolean;
 var
@@ -2217,6 +2390,214 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'Es ist kein Mandant geöffnet.');
   DataModule.StellePersonNachBeziehungssucheWieder(ANummer);
+end;
+
+function TGenealogyDataModuleAdapter.AktuellePersonNummer: LongInt;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.AktuellePersonNummer;
+end;
+
+procedure TGenealogyDataModuleAdapter.BereitePartnersucheVor;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.BereitePartnersucheVor;
+end;
+
+procedure TGenealogyDataModuleAdapter.DurchlaufePartnersuche(
+  const AName, AVorname: string; AEmpfaenger: TPartnersucheEmpfaenger;
+  AMannPruefen: TPartnersucheMannPruefen;
+  AVornamePruefen: TPartnersucheVornamePruefen);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.DurchlaufePartnersuche(AName, AVorname, AEmpfaenger,
+    AMannPruefen, AVornamePruefen);
+end;
+
+procedure TGenealogyDataModuleAdapter.SchliessePartnersucheAb(
+  ANummer: Integer);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.SchliessePartnersucheAb(ANummer);
+end;
+
+function TGenealogyDataModuleAdapter.LeseVerwandtschaftAnzeigePerson(
+  ANummer: Integer; out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.LeseVerwandtschaftAnzeigePerson(ANummer, APerson);
+end;
+
+function TGenealogyDataModuleAdapter.VerwandtschaftspersonenAnzahl: Integer;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.VerwandtschaftspersonenAnzahl;
+end;
+
+function TGenealogyDataModuleAdapter.SindBlutsverwandte(
+  AErste, AZweite: Integer): Boolean;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.SindBlutsverwandt(AErste, AZweite);
+end;
+
+function TGenealogyDataModuleAdapter.FuehreGlobaleSucheAus(
+  const AAuftrag: TGlobaleSucheAuftrag): Integer;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.FuehreGlobaleSucheAus(AAuftrag);
+end;
+
+function TGenealogyDataModuleAdapter.GlobaleSuchergebnisseAnzahl: Integer;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.GlobaleSuchergebnisseAnzahl;
+end;
+
+procedure TGenealogyDataModuleAdapter.LeseGlobaleSuchergebnisse(
+  out AErgebnisse: TGlobaleSucheErgebnisse);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.LeseGlobaleSuchergebnisse(AErgebnisse);
+end;
+
+function TGenealogyDataModuleAdapter.GlobaleSuchergebnisseDaten: TDataSet;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.GlobaleSuchergebnisseDaten;
+end;
+
+procedure TGenealogyDataModuleAdapter.OeffneGlobaleSuchergebnisse;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.OeffneGlobaleSuchergebnisse;
+end;
+
+procedure TGenealogyDataModuleAdapter.SchreibeGlobaleSucheExport(
+  const ADateiname: string);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  DataModule.SchreibeGlobaleSucheExport(ADateiname);
+end;
+
+function TGenealogyDataModuleAdapter.SchreibeAdressenExport(
+  const ADateiname: string; AJahr: Integer;
+  AFortschritt: TAdressenExportFortschritt): Integer;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := DataModule.SchreibeAdressenExport(ADateiname, AJahr, AFortschritt);
 end;
 
 function TGenealogyDataModuleAdapter.ReadPersonPictures(
@@ -2962,8 +3343,65 @@ end;
 
 procedure TDataModule2.ReadConfiguredPlaces(AValues: TStrings);
 begin
-  if not Table13.Active then Table13.Open;
-  CopyTextFieldValues(Table13, AValues, 'Ort', 'Ort');
+  LeseOrtsliste(AValues);
+end;
+
+procedure TDataModule2.LeseOrtsliste(AWerte: TStrings);
+begin
+  if AWerte = nil then raise EArgumentNilException.Create('AWerte');
+  if Table13.Active then Table13.Close;
+  Table13.Open;
+  Table13.IndexFieldNames := 'Ort';
+  CopyTextFieldValues(Table13, AWerte, 'Ort', 'Ort');
+end;
+
+procedure TDataModule2.PositioniereListenort(const AOrt: string);
+begin
+  if Table13.Active then Table13.Close;
+  Table13.Open;
+  Table13.IndexFieldNames := 'Ort';
+  if Trim(AOrt) <> '' then
+    Table13.Locate('Ort', AOrt, []);
+end;
+
+function TDataModule2.LeseOrtDetails(const AOrt: string;
+  out ADetails: TAHW52OrtDetails): Boolean;
+
+  function Feldwert(const AName: string): string;
+  var
+    Field: TField;
+  begin
+    Field := Table13.FindField(AName);
+    if (Field = nil) or Field.IsNull then
+      Result := ''
+    else if Field is TStringField then
+      Result := Field.AsUTF8String
+    else
+      Result := Field.AsString;
+  end;
+
+begin
+  ADetails := Default(TAHW52OrtDetails);
+  Result := False;
+  if Trim(AOrt) = '' then Exit;
+  PositioniereListenort(AOrt);
+  if not Table13.Active then Exit;
+  if Table13.IsEmpty then Exit;
+  if not SameText(Trim(Feldwert('Ort')), Trim(AOrt)) then Exit;
+  ADetails.Ort := Feldwert('Ort');
+  ADetails.PLZ := Feldwert('PLZ');
+  ADetails.Land := Feldwert('Land');
+  ADetails.RegBez := Feldwert('RegBez');
+  ADetails.Gov := Feldwert('Gov');
+  ADetails.Bland := Feldwert('Bland');
+  ADetails.Gde := Feldwert('Gde');
+  ADetails.Pfr := Feldwert('Pfr');
+  ADetails.Lkr := Feldwert('Lkr');
+  ADetails.Abk := Feldwert('Abk');
+  ADetails.Lg := Feldwert('Lg');
+  ADetails.Bg := Feldwert('Bg');
+  ADetails.Maid := Feldwert('Maid');
+  Result := True;
 end;
 
 procedure TDataModule2.ReadConfiguredPlaceSuggestions(AValues: TStrings);
@@ -3187,13 +3625,15 @@ begin
       Connection := TDBParadoxConnection.Create(nil);
       Comparators := TDBParadoxComparatorFactory.Create;
       Comparators.RegisterComparatorForSortOrder('intl850',
-        TDBParadoxIntl850ExperimentalComparator.Create);
+        TDBParadoxIntl850Comparator.Create);
       Comparators.RegisterComparatorForSortOrder('intl',
-        TDBParadoxIntlExperimentalComparator.Create);
+        TDBParadoxIntlComparator.Create);
       Comparators.RegisterComparatorForSortOrder('ANSIINTL',
-        TDBParadoxAnsiIntlExperimentalComparator.Create);
+        TDBParadoxAnsiIntlComparator.Create);
       Comparators.RegisterComparatorForSortOrder('DBWINUS0',
-        TDBParadoxDBWinUS0ExperimentalComparator.Create);
+        TDBParadoxDBWinUS0Comparator.Create);
+      Comparators.RegisterComparatorForSortOrder('ascii',
+        TDBParadoxAsciiComparator.Create);
       Connection.SetSecondaryComparatorFactory(Comparators);
       Transaction := TSQLTransaction.Create(nil);
       Connection.DatabaseName := Directory;
@@ -4504,13 +4944,15 @@ begin
   try
     Comparators := TDBParadoxComparatorFactory.Create;
     Comparators.RegisterComparatorForSortOrder('intl850',
-      TDBParadoxIntl850ExperimentalComparator.Create);
+      TDBParadoxIntl850Comparator.Create);
     Comparators.RegisterComparatorForSortOrder('intl',
-      TDBParadoxIntlExperimentalComparator.Create);
+      TDBParadoxIntlComparator.Create);
     Comparators.RegisterComparatorForSortOrder('ANSIINTL',
-      TDBParadoxAnsiIntlExperimentalComparator.Create);
+      TDBParadoxAnsiIntlComparator.Create);
     Comparators.RegisterComparatorForSortOrder('DBWINUS0',
-      TDBParadoxDBWinUS0ExperimentalComparator.Create);
+      TDBParadoxDBWinUS0Comparator.Create);
+    Comparators.RegisterComparatorForSortOrder('ascii',
+      TDBParadoxAsciiComparator.Create);
     Connection.SetSecondaryComparatorFactory(Comparators);
     Connection.DatabaseName := Directory;
     Connection.MemoReadCodePage := 850;
@@ -4588,13 +5030,15 @@ begin
   try
     Comparators := TDBParadoxComparatorFactory.Create;
     Comparators.RegisterComparatorForSortOrder('intl850',
-      TDBParadoxIntl850ExperimentalComparator.Create);
+      TDBParadoxIntl850Comparator.Create);
     Comparators.RegisterComparatorForSortOrder('intl',
-      TDBParadoxIntlExperimentalComparator.Create);
+      TDBParadoxIntlComparator.Create);
     Comparators.RegisterComparatorForSortOrder('ANSIINTL',
-      TDBParadoxAnsiIntlExperimentalComparator.Create);
+      TDBParadoxAnsiIntlComparator.Create);
     Comparators.RegisterComparatorForSortOrder('DBWINUS0',
-      TDBParadoxDBWinUS0ExperimentalComparator.Create);
+      TDBParadoxDBWinUS0Comparator.Create);
+    Comparators.RegisterComparatorForSortOrder('ascii',
+      TDBParadoxAsciiComparator.Create);
     Connection.SetSecondaryComparatorFactory(Comparators);
     Connection.DatabaseName := Directory;
     Connection.MemoReadCodePage := 850;
@@ -4625,13 +5069,15 @@ function OpenConfiguredWriteConnection(const ADirectory: string;
 begin
   AComparators := TDBParadoxComparatorFactory.Create;
   AComparators.RegisterComparatorForSortOrder('intl850',
-    TDBParadoxIntl850ExperimentalComparator.Create);
+    TDBParadoxIntl850Comparator.Create);
   AComparators.RegisterComparatorForSortOrder('intl',
-    TDBParadoxIntlExperimentalComparator.Create);
+    TDBParadoxIntlComparator.Create);
   AComparators.RegisterComparatorForSortOrder('ANSIINTL',
-    TDBParadoxAnsiIntlExperimentalComparator.Create);
+    TDBParadoxAnsiIntlComparator.Create);
   AComparators.RegisterComparatorForSortOrder('DBWINUS0',
-    TDBParadoxDBWinUS0ExperimentalComparator.Create);
+    TDBParadoxDBWinUS0Comparator.Create);
+  AComparators.RegisterComparatorForSortOrder('ascii',
+    TDBParadoxAsciiComparator.Create);
   Result := TDBParadoxConnection.Create(nil);
   ATransaction := TSQLTransaction.Create(nil);
   try
@@ -4844,6 +5290,140 @@ begin
     Connection.Free;
     Comparators.Free;
   end;
+end;
+
+procedure TDataModule2.AktualisiereConfiguredIDs(ASource: TDataSource;
+  AGeneration: QWord; AAktion: TIDNummernAktion;
+  AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
+var
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  Directory, PersonTable: string;
+begin
+  if not DataAccessGenerationAvailable or
+    (AGeneration <> DataAccessGeneration) or
+    not IsConfiguredPersonSelection(ASource) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredTenantWritable or not CanWriteConfiguredPerson then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personendaten sind schreibgeschützt.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personentabelle ist nicht verfügbar.');
+  PersonTable := Table17.TableName;
+  Comparators := nil;
+  Connection := OpenConfiguredWriteConnection(Directory, Transaction,
+    Comparators);
+  try
+    if not DataAccessGenerationAvailable or
+      (AGeneration <> DataAccessGeneration) or
+      not IsConfiguredPersonSelection(ASource) or
+      (ReadOnlyPersonSelectionDirectory <> Directory) then
+      raise EDataModuleWriteUnavailable.Create(
+        'Der Mandant ist nicht mehr verfügbar.');
+    AktualisierePersonenIDs(Connection, PersonTable, AAktion, AFortschritt,
+      ARegel);
+  finally
+    Transaction.Free;
+    Connection.Free;
+    Comparators.Free;
+  end;
+end;
+
+function TDataModule2.BereiteIDAktualisierungVor: Integer;
+var
+  Number: LongInt;
+  PersonName: string;
+begin
+  Result := 0;
+  if not DataAccessGenerationAvailable or
+    not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if SelectionAktuelleNummer(FConfiguredSelectionSource, Number, PersonName) then
+    Result := Number;
+end;
+
+procedure TDataModule2.AktualisiereIDs(AAktion: TIDNummernAktion;
+  AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
+begin
+  if not Assigned(ARegel) then
+    raise EDataModuleWriteRequestInvalid.Create(DMIDNummernRegelFehlt);
+  AktualisiereConfiguredIDs(FConfiguredSelectionSource, DataAccessGeneration,
+    AAktion, AFortschritt, ARegel);
+end;
+
+procedure TDataModule2.StellePersonNachIDAktualisierungWieder(
+  ANummer: Integer);
+begin
+  if (ANummer > 0) and
+    IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    SelectConfiguredPersonNumber(FConfiguredSelectionSource, ANummer);
+end;
+
+procedure TDataModule2.OrdneConfiguredEhenUndKinder(ASource: TDataSource;
+  AGeneration: QWord; AFortschritt: TListenFortschritt;
+  const ARegeln: TFamiliennummerierungsRegeln);
+var
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  Directory, PersonTable, MarriageTable: string;
+begin
+  if not DataAccessGenerationAvailable or
+    (AGeneration <> DataAccessGeneration) or
+    not IsConfiguredPersonSelection(ASource) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht mehr verfügbar.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredTenantWritable or not CanWriteConfiguredPerson then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personendaten sind schreibgeschützt.');
+  if not CanWriteConfiguredPartnership then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Beziehungsdaten sind schreibgeschützt.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personentabelle ist nicht verfügbar.');
+  if (Table5 = nil) or (Table5.TableName = '') then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Beziehungstabelle ist nicht verfügbar.');
+  PersonTable := Table17.TableName;
+  MarriageTable := Table5.TableName;
+  Comparators := nil;
+  Connection := OpenConfiguredWriteConnection(Directory, Transaction,
+    Comparators);
+  try
+    if not DataAccessGenerationAvailable or
+      (AGeneration <> DataAccessGeneration) or
+      not IsConfiguredPersonSelection(ASource) or
+      (ReadOnlyPersonSelectionDirectory <> Directory) then
+      raise EDataModuleWriteUnavailable.Create(
+        'Der Mandant ist nicht mehr verfügbar.');
+    AHW52FamilyOrderWriter.OrdneEhenUndKinder(Connection, PersonTable,
+      MarriageTable, AFortschritt, ARegeln);
+    InvalidateConfiguredDerivedCaches;
+    FDerivedCacheStampValid := False;
+    FDerivedListsValid := False;
+  finally
+    Transaction.Free;
+    Connection.Free;
+    Comparators.Free;
+  end;
+end;
+
+procedure TDataModule2.OrdneEhenUndKinder(AFortschritt: TListenFortschritt;
+  const ARegeln: TFamiliennummerierungsRegeln);
+begin
+  if not Assigned(ARegeln.Beginne) or not Assigned(ARegeln.NaechsteNummer) or
+     not Assigned(ARegeln.Indexjahr) then
+    raise EDataModuleWriteRequestInvalid.Create(
+      'Die Familiennummerierungsregeln fehlen.');
+  OrdneConfiguredEhenUndKinder(FConfiguredSelectionSource,
+    DataAccessGeneration, AFortschritt, ARegeln);
 end;
 
 function PlausFieldText(ADataSet: TDataSet; const AFieldName: string): string;
@@ -5741,6 +6321,392 @@ begin
   if AOrte <> nil then FBerichtsZeilen.Assign(AOrte);
 end;
 
+type
+  TExcelPersonSnapshot = record
+    Nummer: Integer;
+    Werte: array[TExcelPersonenfeld] of string;
+  end;
+  TExcelMarriageSnapshot = record
+    Numr, Nummer, Epnum: Integer;
+    Werte: array[TExcelEhefeld] of string;
+  end;
+
+const
+  ExcelPersonFieldNames: array[TExcelPersonenfeld] of string = (
+    'Nummer', 'Vater', 'Mutter', 'Name', 'Vornamen', 'Rufname',
+    'Geschlecht', 'Religion', 'Beruf', 'Gebtag', 'Gebmonat', 'Gebjahr',
+    'Gebort', 'Tauftag', 'Taufmonat', 'Taufjahr', 'Taufort', 'Taufpat',
+    'Lebensort', 'Sttag', 'Stmonat', 'Stjahr', 'Stort', 'Todesurs',
+    'Begtag', 'Begmonat', 'Begjahr', 'Begort', 'Quelle', 'Quelleg',
+    'Quellet', 'Quelles', 'Quelleb', 'Lebt', 'Namex', 'IDNR', 'Kistat',
+    'Hausname', 'Adr1', 'Adr2', 'PLZ', 'Ort', 'Adrzus', 'Alter');
+  ExcelMarriageFieldNames: array[TExcelEhefeld] of string = (
+    'Verbind', '', '', '', 'Htag', 'Hmonat', 'Hjahr', 'Hort', 'Trauz',
+    'Satag', 'Samonat', 'Sajahr', 'Saort', 'Satrauz', 'Schtag',
+    'Schmonat', 'Schjahr', 'Schort');
+
+type
+  TConfiguredExcelSnapshot = class
+  private
+    FPersons: array of TExcelPersonSnapshot;
+    FAllPersons: array of TExcelPersonSnapshot;
+    FMarriages: array of TExcelMarriageSnapshot;
+    FPersonIndex, FMarriageIndex: Integer;
+    function CurrentPersonIndex: Integer;
+    function CurrentMarriageIndex: Integer;
+    function FindPersonIndex(ANumber: Integer): Integer;
+  public
+    procedure AddPerson(const APerson: TExcelPersonSnapshot;
+      AVisible: Boolean);
+    procedure AddMarriage(const AMarriage: TExcelMarriageSnapshot);
+    procedure SortMarriages;
+    procedure Reset;
+    function Datenzugriff: TExcelDatenzugriff;
+    function PersonAmEnde: Boolean;
+    function PersonHatNummer: Boolean;
+    procedure NaechstePerson;
+    function LesePersonenfeld(AFeld: TExcelPersonenfeld): string;
+    function ErsteEhe: Boolean;
+    function EheHatNummer: Boolean;
+    function NaechsteEhe: Boolean;
+    function LeseEhefeld(AFeld: TExcelEhefeld): string;
+    function PartnerVorhanden: Boolean;
+  end;
+
+function TConfiguredExcelSnapshot.CurrentPersonIndex: Integer;
+begin
+  if (FPersonIndex >= 0) and (FPersonIndex < Length(FPersons)) then
+    Result := FPersonIndex
+  else
+    Result := -1;
+end;
+
+function TConfiguredExcelSnapshot.CurrentMarriageIndex: Integer;
+begin
+  if (FMarriageIndex >= 0) and (FMarriageIndex < Length(FMarriages)) then
+    Result := FMarriageIndex
+  else
+    Result := -1;
+end;
+
+function TConfiguredExcelSnapshot.FindPersonIndex(ANumber: Integer): Integer;
+var
+  I: Integer;
+begin
+  for I := 0 to High(FAllPersons) do
+    if FAllPersons[I].Nummer = ANumber then
+      Exit(I);
+  Result := -1;
+end;
+
+procedure TConfiguredExcelSnapshot.AddPerson(
+  const APerson: TExcelPersonSnapshot; AVisible: Boolean);
+var
+  I: Integer;
+begin
+  I := Length(FAllPersons);
+  SetLength(FAllPersons, I + 1);
+  FAllPersons[I] := APerson;
+  if AVisible then
+  begin
+    I := Length(FPersons);
+    SetLength(FPersons, I + 1);
+    FPersons[I] := APerson;
+  end;
+end;
+
+procedure TConfiguredExcelSnapshot.AddMarriage(
+  const AMarriage: TExcelMarriageSnapshot);
+var
+  I: Integer;
+begin
+  I := Length(FMarriages);
+  SetLength(FMarriages, I + 1);
+  FMarriages[I] := AMarriage;
+end;
+
+procedure TConfiguredExcelSnapshot.SortMarriages;
+var
+  I, J: Integer;
+  Temp: TExcelMarriageSnapshot;
+begin
+  for I := 1 to High(FMarriages) do
+  begin
+    Temp := FMarriages[I];
+    J := I - 1;
+    while (J >= 0) and
+      ((FMarriages[J].Nummer > Temp.Nummer) or
+       ((FMarriages[J].Nummer = Temp.Nummer) and
+        (FMarriages[J].Numr > Temp.Numr))) do
+    begin
+      FMarriages[J + 1] := FMarriages[J];
+      Dec(J);
+    end;
+    FMarriages[J + 1] := Temp;
+  end;
+end;
+
+procedure TConfiguredExcelSnapshot.Reset;
+begin
+  FPersonIndex := 0;
+  FMarriageIndex := -1;
+end;
+
+function TConfiguredExcelSnapshot.Datenzugriff: TExcelDatenzugriff;
+begin
+  Result.PersonAmEnde := @PersonAmEnde;
+  Result.PersonHatNummer := @PersonHatNummer;
+  Result.NaechstePerson := @NaechstePerson;
+  Result.PersonenfeldLesen := @LesePersonenfeld;
+  Result.ErsteEhe := @ErsteEhe;
+  Result.EheHatNummer := @EheHatNummer;
+  Result.NaechsteEhe := @NaechsteEhe;
+  Result.EhefeldLesen := @LeseEhefeld;
+  Result.PartnerVorhanden := @PartnerVorhanden;
+end;
+
+function TConfiguredExcelSnapshot.PersonAmEnde: Boolean;
+begin
+  Result := FPersonIndex >= Length(FPersons);
+end;
+
+function TConfiguredExcelSnapshot.PersonHatNummer: Boolean;
+var
+  Index: Integer;
+begin
+  Index := CurrentPersonIndex;
+  Result := (Index >= 0) and (FPersons[Index].Nummer > 0);
+end;
+
+procedure TConfiguredExcelSnapshot.NaechstePerson;
+begin
+  Inc(FPersonIndex);
+  FMarriageIndex := -1;
+end;
+
+function TConfiguredExcelSnapshot.LesePersonenfeld(
+  AFeld: TExcelPersonenfeld): string;
+var
+  Index: Integer;
+begin
+  Index := CurrentPersonIndex;
+  if Index < 0 then Exit('');
+  Result := FPersons[Index].Werte[AFeld];
+end;
+
+function TConfiguredExcelSnapshot.ErsteEhe: Boolean;
+var
+  I, Index: Integer;
+begin
+  FMarriageIndex := -1;
+  Index := CurrentPersonIndex;
+  if Index < 0 then Exit(False);
+  for I := 0 to High(FMarriages) do
+    if FMarriages[I].Nummer = FPersons[Index].Nummer then
+    begin
+      FMarriageIndex := I;
+      Exit(True);
+    end;
+  Result := False;
+end;
+
+function TConfiguredExcelSnapshot.EheHatNummer: Boolean;
+var
+  Index: Integer;
+begin
+  Index := CurrentMarriageIndex;
+  Result := (Index >= 0) and (FMarriages[Index].Nummer > 0);
+end;
+
+function TConfiguredExcelSnapshot.NaechsteEhe: Boolean;
+var
+  I, PersonIdx: Integer;
+begin
+  Result := False;
+  if FMarriageIndex < 0 then Exit;
+  PersonIdx := CurrentPersonIndex;
+  if PersonIdx < 0 then Exit;
+  I := FMarriageIndex + 1;
+  if (I < Length(FMarriages)) and
+     (FMarriages[I].Nummer = FPersons[PersonIdx].Nummer) then
+  begin
+    FMarriageIndex := I;
+    Result := True;
+  end;
+end;
+
+function TConfiguredExcelSnapshot.LeseEhefeld(
+  AFeld: TExcelEhefeld): string;
+var
+  Index, PartnerIndex: Integer;
+begin
+  Index := CurrentMarriageIndex;
+  if Index < 0 then Exit('');
+  case AFeld of
+    exePartnerName:
+      begin
+        PartnerIndex := FindPersonIndex(FMarriages[Index].Epnum);
+        if PartnerIndex >= 0 then
+          Result := FAllPersons[PartnerIndex].Werte[expName]
+        else
+          Result := '';
+      end;
+    exePartnerVornamen:
+      begin
+        PartnerIndex := FindPersonIndex(FMarriages[Index].Epnum);
+        if PartnerIndex >= 0 then
+          Result := FAllPersons[PartnerIndex].Werte[expVornamen]
+        else
+          Result := '';
+      end;
+    exePartnerNummer:
+      Result := IntToStr(FMarriages[Index].Epnum);
+  else
+    Result := FMarriages[Index].Werte[AFeld];
+  end;
+end;
+
+function TConfiguredExcelSnapshot.PartnerVorhanden: Boolean;
+var
+  Index: Integer;
+begin
+  Index := CurrentMarriageIndex;
+  Result := (Index >= 0) and (FMarriages[Index].Epnum > 0);
+end;
+
+procedure FillExcelPersonSnapshot(ADataSet: TDataSet;
+  out ARow: TExcelPersonSnapshot);
+var
+  Feld: TExcelPersonenfeld;
+begin
+  ARow := Default(TExcelPersonSnapshot);
+  ARow.Nummer := PlausFieldInt(ADataSet, 'Nummer');
+  for Feld := Low(TExcelPersonenfeld) to High(TExcelPersonenfeld) do
+    case Feld of
+      expNummer: ARow.Werte[Feld] := IntToStr(ARow.Nummer);
+      expVater: ARow.Werte[Feld] :=
+        IntToStr(PlausFieldInt(ADataSet, ExcelPersonFieldNames[Feld]));
+      expMutter: ARow.Werte[Feld] :=
+        IntToStr(PlausFieldInt(ADataSet, ExcelPersonFieldNames[Feld]));
+    else
+      ARow.Werte[Feld] := PlausFieldText(ADataSet,
+        ExcelPersonFieldNames[Feld]);
+    end;
+end;
+
+procedure FillExcelMarriageSnapshot(ADataSet: TDataSet;
+  out ARow: TExcelMarriageSnapshot);
+var
+  Feld: TExcelEhefeld;
+begin
+  ARow := Default(TExcelMarriageSnapshot);
+  ARow.Numr := PlausFieldInt(ADataSet, 'Numr');
+  ARow.Nummer := PlausFieldInt(ADataSet, 'Nummer');
+  ARow.Epnum := PlausFieldInt(ADataSet, 'Epnum');
+  for Feld := Low(TExcelEhefeld) to High(TExcelEhefeld) do
+    if ExcelMarriageFieldNames[Feld] <> '' then
+      ARow.Werte[Feld] := PlausFieldText(ADataSet,
+        ExcelMarriageFieldNames[Feld]);
+end;
+
+procedure TDataModule2.SchreibeExcelExport(const ADateiname: string;
+  AFortschritt: TListenFortschritt);
+var
+  Snapshot: TConfiguredExcelSnapshot;
+  Query: TSQLQuery;
+  Data: TExcelDatenzugriff;
+  Datei: TextFile;
+  Bookmark: TBookmark;
+  Row: TExcelPersonSnapshot;
+  MarriageRow: TExcelMarriageSnapshot;
+  PersonQuery: TDataSet;
+  Directory: string;
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if Trim(ADateiname) = '' then
+    raise EDataModuleWriteRequestInvalid.Create('Der Dateiname fehlt.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDatabaseError.Create('Die Personentabelle ist nicht verfügbar.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if Directory = '' then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+
+  Snapshot := TConfiguredExcelSnapshot.Create;
+  try
+    PersonQuery := FConfiguredSelectionQuery;
+    if (PersonQuery = nil) or not PersonQuery.Active then
+      raise EDataModuleInterfaceUnavailable.Create(
+        'Die Personenauswahl ist nicht verfügbar.');
+    PersonQuery.DisableControls;
+    try
+      Bookmark := nil;
+      if not PersonQuery.IsEmpty then Bookmark := PersonQuery.GetBookmark;
+      try
+        PersonQuery.First;
+        while not PersonQuery.EOF do
+        begin
+          FillExcelPersonSnapshot(PersonQuery, Row);
+          Snapshot.AddPerson(Row, ConfiguredPersonRowMatches(PersonQuery));
+          PersonQuery.Next;
+        end;
+      finally
+        if Bookmark <> nil then
+        begin
+          if PersonQuery.BookmarkValid(Bookmark) then
+            PersonQuery.GotoBookmark(Bookmark);
+          PersonQuery.FreeBookmark(Bookmark);
+        end;
+      end;
+    finally
+      PersonQuery.EnableControls;
+    end;
+
+    if (Table5 <> nil) and (Table5.TableName <> '') then
+    begin
+      Query := TSQLQuery.Create(Self);
+      try
+        Query.SQLConnection := FParadoxConnection;
+        Query.SQLTransaction := FParadoxTransaction;
+        Query.ReadOnly := True;
+        Query.SQL.Text := 'SELECT * FROM ' + Table5.TableName;
+        Query.Open;
+        while not Query.EOF do
+        begin
+          FillExcelMarriageSnapshot(Query, MarriageRow);
+          Snapshot.AddMarriage(MarriageRow);
+          Query.Next;
+        end;
+        Query.Close;
+      finally
+        Query.Free;
+      end;
+    end;
+
+    Snapshot.SortMarriages;
+    Snapshot.Reset;
+
+    AssignFile(Datei, ADateiname);
+    Rewrite(Datei);
+    if IOResult <> 0 then
+      raise EFOpenError.CreateFmt(
+        'Die Excel-Exportdatei "%s" konnte nicht geschrieben werden.',
+        [ADateiname]);
+    try
+      SchreibeExcelKopf(Datei);
+      Data := Snapshot.Datenzugriff;
+      SchreibeExcelPersonen(Datei, Data, AFortschritt);
+    finally
+      CloseFile(Datei);
+    end;
+  finally
+    Snapshot.Free;
+  end;
+end;
+
 function TDataModule2.SuchePersonFuerFilter(AArt: TPersonenFilterArt;
   const AWert: string): Boolean;
 var
@@ -5988,6 +6954,1027 @@ begin
   if not IsConfiguredPersonSelection(FConfiguredSelectionSource) then Exit;
   if ANummer > 0 then
     SelectConfiguredPersonNumber(FConfiguredSelectionSource, ANummer);
+end;
+
+function TDataModule2.AktuellePersonNummer: LongInt;
+var
+  Number: LongInt;
+  PersonName: string;
+begin
+  Result := 0;
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if SelectionAktuelleNummer(FConfiguredSelectionSource, Number, PersonName) then
+    Result := Number;
+end;
+
+procedure TDataModule2.BereitePartnersucheVor;
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDatabaseError.Create('Die Personentabelle ist nicht verfügbar.');
+end;
+
+procedure TDataModule2.DurchlaufePartnersuche(const AName, AVorname: string;
+  AEmpfaenger: TPartnersucheEmpfaenger;
+  AMannPruefen: TPartnersucheMannPruefen;
+  AVornamePruefen: TPartnersucheVornamePruefen);
+type
+  TPartnersuchePerson = record
+    Nummer: Integer;
+    Name, Vornamen, Geschlecht, Gebjahr, Taufjahr: string;
+  end;
+  TPartnersuchePersonen = array of TPartnersuchePerson;
+  TPartnersucheEhe = record
+    Nummer, Epnum: Integer;
+    Sajahr, Verbind, Hjahr: string;
+  end;
+  TPartnersucheEhen = array of TPartnersucheEhe;
+var
+  PersonQuery, MarriageQuery: TSQLQuery;
+  Persons: TPartnersuchePersonen;
+  Marriages: TPartnersucheEhen;
+  Person: TPartnersuchePerson;
+  Marriage: TPartnersucheEhe;
+  Daten: TPartnersucheDaten;
+  I, J, PartnerIndex: Integer;
+  HasMarriage: Boolean;
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if not Assigned(AMannPruefen) or not Assigned(AVornamePruefen) then
+    raise EArgumentNilException.Create('Die Suchregel fehlt.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDatabaseError.Create('Die Personentabelle ist nicht verfügbar.');
+  Persons := nil;
+  Marriages := nil;
+  PersonQuery := TSQLQuery.Create(nil);
+  MarriageQuery := TSQLQuery.Create(nil);
+  try
+    PersonQuery.SQLConnection := FParadoxConnection;
+    PersonQuery.SQLTransaction := FParadoxTransaction;
+    PersonQuery.ReadOnly := True;
+    PersonQuery.SQL.Text := 'SELECT Nummer, Name, Vornamen, Geschlecht, ' +
+      'Gebjahr, Taufjahr FROM ' + Table17.TableName;
+    PersonQuery.Open;
+    while not PersonQuery.EOF do
+    begin
+      Person := Default(TPartnersuchePerson);
+      Person.Nummer := PlausFieldInt(PersonQuery, 'Nummer');
+      Person.Name := PlausFieldText(PersonQuery, 'Name');
+      Person.Vornamen := PlausFieldText(PersonQuery, 'Vornamen');
+      Person.Geschlecht := PlausFieldText(PersonQuery, 'Geschlecht');
+      Person.Gebjahr := PlausFieldText(PersonQuery, 'Gebjahr');
+      Person.Taufjahr := PlausFieldText(PersonQuery, 'Taufjahr');
+      SetLength(Persons, Length(Persons) + 1);
+      Persons[High(Persons)] := Person;
+      PersonQuery.Next;
+    end;
+    PersonQuery.Close;
+
+    if (Table5 <> nil) and (Table5.TableName <> '') then
+    begin
+      MarriageQuery.SQLConnection := FParadoxConnection;
+      MarriageQuery.SQLTransaction := FParadoxTransaction;
+      MarriageQuery.ReadOnly := True;
+      MarriageQuery.SQL.Text := 'SELECT Nummer, Epnum, Sajahr, Verbind, ' +
+        'Hjahr FROM ' + Table5.TableName;
+      MarriageQuery.Open;
+      while not MarriageQuery.EOF do
+      begin
+        Marriage := Default(TPartnersucheEhe);
+        Marriage.Nummer := PlausFieldInt(MarriageQuery, 'Nummer');
+        Marriage.Epnum := PlausFieldInt(MarriageQuery, 'Epnum');
+        Marriage.Sajahr := PlausFieldText(MarriageQuery, 'Sajahr');
+        Marriage.Verbind := PlausFieldText(MarriageQuery, 'Verbind');
+        Marriage.Hjahr := PlausFieldText(MarriageQuery, 'Hjahr');
+        SetLength(Marriages, Length(Marriages) + 1);
+        Marriages[High(Marriages)] := Marriage;
+        MarriageQuery.Next;
+      end;
+      MarriageQuery.Close;
+    end;
+  finally
+    MarriageQuery.Free;
+    PersonQuery.Free;
+  end;
+
+  for I := 0 to High(Persons) do
+  begin
+    if not AMannPruefen(AName, Persons[I].Name, Persons[I].Geschlecht) then
+      Continue;
+    HasMarriage := False;
+    for J := 0 to High(Marriages) do
+      if Marriages[J].Nummer = Persons[I].Nummer then
+      begin
+        HasMarriage := True;
+        Break;
+      end;
+    if not HasMarriage then Continue;
+    for J := 0 to High(Marriages) do
+    begin
+      if Marriages[J].Nummer <> Persons[I].Nummer then Continue;
+      for PartnerIndex := 0 to High(Persons) do
+        if Persons[PartnerIndex].Nummer = Marriages[J].Epnum then
+        begin
+          if AVornamePruefen(AVorname, Persons[PartnerIndex].Vornamen) then
+          begin
+            Daten := Default(TPartnersucheDaten);
+            Daten.Nummer := Persons[PartnerIndex].Nummer;
+            Daten.Name := Persons[PartnerIndex].Name;
+            Daten.Vornamen := Persons[PartnerIndex].Vornamen;
+            Daten.Gebjahr := Persons[PartnerIndex].Gebjahr;
+            Daten.Taufjahr := Persons[PartnerIndex].Taufjahr;
+            Daten.SaJahr := Marriages[J].Sajahr;
+            Daten.Verbindung := Marriages[J].Verbind;
+            Daten.HJahr := Marriages[J].Hjahr;
+            if Assigned(AEmpfaenger) then AEmpfaenger(Daten);
+          end;
+          Break;
+        end;
+    end;
+  end;
+end;
+
+procedure TDataModule2.SchliessePartnersucheAb(ANummer: Integer);
+begin
+  if not IsConfiguredPersonSelection(FConfiguredSelectionSource) then Exit;
+  if ANummer > 0 then
+    SelectConfiguredPersonNumber(FConfiguredSelectionSource, ANummer);
+end;
+
+function TDataModule2.LeseVerwandtschaftAnzeigePerson(ANummer: Integer;
+  out APerson: TVerwandtschaftAnzeigePerson): Boolean;
+var
+  Query: TSQLQuery;
+begin
+  Result := False;
+  APerson := Default(TVerwandtschaftAnzeigePerson);
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if (ANummer <= 0) or (Table17 = nil) or (Table17.TableName = '') then Exit;
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := FParadoxConnection;
+    Query.SQLTransaction := FParadoxTransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + Table17.TableName;
+    Query.Open;
+    while not Query.EOF do
+    begin
+      if PlausFieldInt(Query, 'Nummer') = ANummer then
+      begin
+        APerson.Nummer := ANummer;
+        APerson.Name := PlausFieldText(Query, 'Name');
+        APerson.Vornamen := PlausFieldText(Query, 'Vornamen');
+        APerson.Geburtsjahr := PlausFieldText(Query, 'Gebjahr');
+        APerson.Taufjahr := PlausFieldText(Query, 'Taufjahr');
+        Result := True;
+        Break;
+      end;
+      Query.Next;
+    end;
+    Query.Close;
+  finally
+    Query.Free;
+  end;
+end;
+
+function TDataModule2.VerwandtschaftspersonenAnzahl: Integer;
+var
+  Query: TSQLQuery;
+begin
+  Result := 0;
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if (Table17 = nil) or (Table17.TableName = '') then Exit;
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := FParadoxConnection;
+    Query.SQLTransaction := FParadoxTransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT Nummer FROM ' + Table17.TableName;
+    Query.Open;
+    while not Query.EOF do
+    begin
+      Inc(Result);
+      Query.Next;
+    end;
+    Query.Close;
+  finally
+    Query.Free;
+  end;
+end;
+
+function TDataModule2.SindBlutsverwandt(AErste, AZweite: Integer): Boolean;
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  Result := AHNVerwandtschaftsPruefDienst.SindBlutsverwandt(
+    Self, AErste, AZweite);
+end;
+
+function TDataModule2.LadeVerwandtschaftsPersonen:
+  TAHW52VerwandtschaftsPersonen;
+var
+  Query: TSQLQuery;
+  Person: TAHW52VerwandtschaftsPerson;
+  Count: Integer;
+begin
+  Result := nil;
+  Count := 0;
+  if not DataAccessGenerationAvailable then Exit;
+  if (Table17 = nil) or (Table17.TableName = '') then Exit;
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := FParadoxConnection;
+    Query.SQLTransaction := FParadoxTransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT Nummer, Vater, Mutter FROM ' + Table17.TableName;
+    Query.Open;
+    while not Query.EOF do
+    begin
+      Person := Default(TAHW52VerwandtschaftsPerson);
+      Person.Nummer := PlausFieldInt(Query, 'Nummer');
+      Person.Vater := PlausFieldInt(Query, 'Vater');
+      Person.Mutter := PlausFieldInt(Query, 'Mutter');
+      if Count = Length(Result) then
+      begin
+        if Count = 0 then SetLength(Result, 16)
+        else SetLength(Result, Count * 2);
+      end;
+      Result[Count] := Person;
+      Inc(Count);
+      Query.Next;
+    end;
+    Query.Close;
+  finally
+    Query.Free;
+  end;
+  SetLength(Result, Count);
+end;
+
+function TDataModule2.LadeVerwandtschaftsEhen: TAHW52VerwandtschaftsEhen;
+var
+  Query: TSQLQuery;
+  Ehe: TAHW52VerwandtschaftsEhe;
+  Count: Integer;
+begin
+  Result := nil;
+  Count := 0;
+  if not DataAccessGenerationAvailable then Exit;
+  if (Table5 = nil) or (Table5.TableName = '') then Exit;
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := FParadoxConnection;
+    Query.SQLTransaction := FParadoxTransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT Nummer, Epnum FROM ' + Table5.TableName;
+    Query.Open;
+    while not Query.EOF do
+    begin
+      Ehe := Default(TAHW52VerwandtschaftsEhe);
+      Ehe.Nummer := PlausFieldInt(Query, 'Nummer');
+      Ehe.Epnum := PlausFieldInt(Query, 'Epnum');
+      if Count = Length(Result) then
+      begin
+        if Count = 0 then SetLength(Result, 16)
+        else SetLength(Result, Count * 2);
+      end;
+      Result[Count] := Ehe;
+      Inc(Count);
+      Query.Next;
+    end;
+    Query.Close;
+  finally
+    Query.Free;
+  end;
+  SetLength(Result, Count);
+end;
+
+procedure TDataModule2.SucheAuswahlNummer(ANummer: Integer);
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonList(FConfiguredListSource) then Exit;
+  SelectConfiguredPersonNumber(FConfiguredListSource, ANummer);
+end;
+
+procedure TDataModule2.SucheAuswahlNamen(const AIndex, AName,
+  AVorname: string);
+begin
+  if AIndex = '' then Exit;
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonList(FConfiguredListSource) then Exit;
+  SelectConfiguredPersonName(FConfiguredListSource, AName, AVorname, False);
+end;
+
+function LadeGlobaleSuchePersonen(AConnection: TSQLConnection;
+  ATransaction: TSQLTransaction;
+  const ATableName: string): TGlobaleSuchePersonen;
+var
+  Query: TSQLQuery;
+  Person: TGlobaleSuchePerson;
+  Count: Integer;
+begin
+  Result := nil;
+  Count := 0;
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := AConnection;
+    Query.SQLTransaction := ATransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + ATableName;
+    Query.Open;
+    while not Query.EOF do
+    begin
+      Person := Default(TGlobaleSuchePerson);
+      Person.Nummer := PlausFieldInt(Query, 'Nummer');
+      Person.Name := PlausFieldText(Query, 'Name');
+      Person.Vornamen := PlausFieldText(Query, 'Vornamen');
+      Person.Rufname := PlausFieldText(Query, 'Rufname');
+      Person.Geschlecht := PlausFieldText(Query, 'Geschlecht');
+      Person.Religion := PlausFieldText(Query, 'Religion');
+      Person.Beruf := PlausFieldText(Query, 'Beruf');
+      Person.Hausname := PlausFieldText(Query, 'Hausname');
+      Person.IDNR := PlausFieldText(Query, 'IDNR');
+      Person.Namex := PlausFieldText(Query, 'Namex');
+      Person.Lebt := PlausFieldText(Query, 'Lebt');
+      Person.Kommentar := PlausFieldText(Query, 'Kommentar');
+      Person.Gebtag := PlausFieldText(Query, 'Gebtag');
+      Person.Gebmonat := PlausFieldText(Query, 'Gebmonat');
+      Person.Gebjahr := PlausFieldText(Query, 'Gebjahr');
+      Person.Gebort := PlausFieldText(Query, 'Gebort');
+      Person.Tauftag := PlausFieldText(Query, 'Tauftag');
+      Person.Taufmonat := PlausFieldText(Query, 'Taufmonat');
+      Person.Taufjahr := PlausFieldText(Query, 'Taufjahr');
+      Person.Taufort := PlausFieldText(Query, 'Taufort');
+      Person.Taufpat := PlausFieldText(Query, 'Taufpat');
+      Person.Lebensort := PlausFieldText(Query, 'Lebensort');
+      Person.Sttag := PlausFieldText(Query, 'Sttag');
+      Person.Stmonat := PlausFieldText(Query, 'Stmonat');
+      Person.Stjahr := PlausFieldText(Query, 'Stjahr');
+      Person.Stort := PlausFieldText(Query, 'Stort');
+      Person.Todesurs := PlausFieldText(Query, 'Todesurs');
+      Person.Begtag := PlausFieldText(Query, 'Begtag');
+      Person.Begmonat := PlausFieldText(Query, 'Begmonat');
+      Person.Begjahr := PlausFieldText(Query, 'Begjahr');
+      Person.Begort := PlausFieldText(Query, 'Begort');
+      if Count = Length(Result) then
+      begin
+        if Count = 0 then SetLength(Result, 16)
+        else SetLength(Result, Count * 2);
+      end;
+      Result[Count] := Person;
+      Inc(Count);
+      Query.Next;
+    end;
+    Query.Close;
+  finally
+    Query.Free;
+  end;
+  SetLength(Result, Count);
+end;
+
+function LadeGlobaleSucheEhen(AConnection: TSQLConnection;
+  ATransaction: TSQLTransaction;
+  const ATableName: string): TGlobaleSucheEhen;
+var
+  Query: TSQLQuery;
+  Ehe: TGlobaleSucheEhe;
+  Count: Integer;
+begin
+  Result := nil;
+  Count := 0;
+  if Trim(ATableName) = '' then Exit;
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := AConnection;
+    Query.SQLTransaction := ATransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + ATableName;
+    Query.Open;
+    while not Query.EOF do
+    begin
+      Ehe := Default(TGlobaleSucheEhe);
+      Ehe.Nummer := PlausFieldInt(Query, 'Nummer');
+      Ehe.Epnum := PlausFieldInt(Query, 'Epnum');
+      Ehe.Htag := PlausFieldText(Query, 'Htag');
+      Ehe.Hmonat := PlausFieldText(Query, 'Hmonat');
+      Ehe.Hjahr := PlausFieldText(Query, 'Hjahr');
+      Ehe.Hort := PlausFieldText(Query, 'Hort');
+      Ehe.Trauz := PlausFieldText(Query, 'Trauz');
+      Ehe.Satag := PlausFieldText(Query, 'Satag');
+      Ehe.Samonat := PlausFieldText(Query, 'Samonat');
+      Ehe.Sajahr := PlausFieldText(Query, 'Sajahr');
+      Ehe.Saort := PlausFieldText(Query, 'Saort');
+      Ehe.Satrauz := PlausFieldText(Query, 'Satrauz');
+      Ehe.Verbind := PlausFieldText(Query, 'Verbind');
+      Ehe.Schtag := PlausFieldText(Query, 'Schtag');
+      Ehe.Schmonat := PlausFieldText(Query, 'Schmonat');
+      Ehe.Schjahr := PlausFieldText(Query, 'Schjahr');
+      Ehe.Schort := PlausFieldText(Query, 'Schort');
+      if Count = Length(Result) then
+      begin
+        if Count = 0 then SetLength(Result, 16)
+        else SetLength(Result, Count * 2);
+      end;
+      Result[Count] := Ehe;
+      Inc(Count);
+      Query.Next;
+    end;
+    Query.Close;
+  finally
+    Query.Free;
+  end;
+  SetLength(Result, Count);
+end;
+
+function VergleicheGlobaleSuchePersonen(const ALeft,
+  ARight: TGlobaleSuchePerson): Integer;
+begin
+  Result := ConfiguredListTextCompare(ALeft.Name, ARight.Name);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.Vornamen, ARight.Vornamen);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.Gebjahr, ARight.Gebjahr);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.Taufjahr, ARight.Taufjahr);
+  if Result <> 0 then Exit;
+  if ALeft.Nummer < ARight.Nummer then Result := -1
+  else if ALeft.Nummer > ARight.Nummer then Result := 1
+  else Result := 0;
+end;
+
+procedure SortiereGlobaleSuchePersonen(var APersonen: TGlobaleSuchePersonen);
+var
+  I, J: Integer;
+  Pivot, Temp: TGlobaleSuchePerson;
+  procedure QuickSort(ALeft, ARight: Integer);
+  begin
+    if ALeft >= ARight then Exit;
+    I := ALeft;
+    J := ARight;
+    Pivot := APersonen[(ALeft + ARight) div 2];
+    repeat
+      while VergleicheGlobaleSuchePersonen(APersonen[I], Pivot) < 0 do Inc(I);
+      while VergleicheGlobaleSuchePersonen(APersonen[J], Pivot) > 0 do Dec(J);
+      if I <= J then
+      begin
+        Temp := APersonen[I];
+        APersonen[I] := APersonen[J];
+        APersonen[J] := Temp;
+        Inc(I);
+        Dec(J);
+      end;
+    until I > J;
+    if ALeft < J then QuickSort(ALeft, J);
+    if I < ARight then QuickSort(I, ARight);
+  end;
+begin
+  if Length(APersonen) > 1 then QuickSort(0, High(APersonen));
+end;
+
+procedure TDataModule2.AktualisiereGlobaleSucheDataset;
+var
+  I: Integer;
+begin
+  if FGlobaleSucheDataset = nil then
+  begin
+    FGlobaleSucheDataset := TAHW52BufDataset.Create(Self);
+    with FGlobaleSucheDataset.FieldDefs do
+    begin
+      Add('nummer', ftInteger);
+      Add('geschlecht', ftString, 1);
+      Add('name', ftString, 512);
+      Add('gebtag', ftString, 16);
+      Add('gebmonat', ftString, 16);
+      Add('gebjahr', ftString, 32);
+      Add('gebort', ftString, 512);
+      Add('sttag', ftString, 16);
+      Add('stmonat', ftString, 16);
+      Add('stjahr', ftString, 32);
+      Add('stort', ftString, 512);
+      Add('htag', ftString, 16);
+      Add('hmonat', ftString, 16);
+      Add('hjahr', ftString, 32);
+      Add('hort', ftString, 512);
+      Add('hname', ftString, 512);
+    end;
+    FGlobaleSucheDataset.CreateDataset;
+    FGlobaleSucheDataset.Open;
+  end;
+  FGlobaleSucheDataset.DisableControls;
+  try
+    FGlobaleSucheDataset.ReadOnly := False;
+    FGlobaleSucheDataset.First;
+    while not FGlobaleSucheDataset.EOF do
+      FGlobaleSucheDataset.Delete;
+    for I := 0 to High(FGlobaleSucheErgebnisse) do
+    begin
+      FGlobaleSucheDataset.Append;
+      FGlobaleSucheDataset.FieldByName('nummer').AsInteger :=
+        FGlobaleSucheErgebnisse[I].Nummer;
+      FGlobaleSucheDataset.FieldByName('geschlecht').AsString :=
+        FGlobaleSucheErgebnisse[I].Geschlecht;
+      FGlobaleSucheDataset.FieldByName('name').AsString :=
+        FGlobaleSucheErgebnisse[I].Name;
+      FGlobaleSucheDataset.FieldByName('gebtag').AsString :=
+        FGlobaleSucheErgebnisse[I].Gebtag;
+      FGlobaleSucheDataset.FieldByName('gebmonat').AsString :=
+        FGlobaleSucheErgebnisse[I].Gebmonat;
+      FGlobaleSucheDataset.FieldByName('gebjahr').AsString :=
+        FGlobaleSucheErgebnisse[I].Gebjahr;
+      FGlobaleSucheDataset.FieldByName('gebort').AsString :=
+        FGlobaleSucheErgebnisse[I].Gebort;
+      FGlobaleSucheDataset.FieldByName('sttag').AsString :=
+        FGlobaleSucheErgebnisse[I].Sttag;
+      FGlobaleSucheDataset.FieldByName('stmonat').AsString :=
+        FGlobaleSucheErgebnisse[I].Stmonat;
+      FGlobaleSucheDataset.FieldByName('stjahr').AsString :=
+        FGlobaleSucheErgebnisse[I].Stjahr;
+      FGlobaleSucheDataset.FieldByName('stort').AsString :=
+        FGlobaleSucheErgebnisse[I].Stort;
+      FGlobaleSucheDataset.FieldByName('htag').AsString :=
+        FGlobaleSucheErgebnisse[I].Htag;
+      FGlobaleSucheDataset.FieldByName('hmonat').AsString :=
+        FGlobaleSucheErgebnisse[I].Hmonat;
+      FGlobaleSucheDataset.FieldByName('hjahr').AsString :=
+        FGlobaleSucheErgebnisse[I].Hjahr;
+      FGlobaleSucheDataset.FieldByName('hort').AsString :=
+        FGlobaleSucheErgebnisse[I].Hort;
+      FGlobaleSucheDataset.FieldByName('hname').AsString :=
+        FGlobaleSucheErgebnisse[I].Hname;
+      FGlobaleSucheDataset.Post;
+    end;
+    FGlobaleSucheDataset.First;
+  finally
+    FGlobaleSucheDataset.ReadOnly := True;
+    FGlobaleSucheDataset.EnableControls;
+  end;
+end;
+
+function TDataModule2.FuehreGlobaleSucheAus(
+  const AAuftrag: TGlobaleSucheAuftrag): Integer;
+var
+  Persons: TGlobaleSuchePersonen;
+  Marriages: TGlobaleSucheEhen;
+  Results: TGlobaleSucheErgebnisse;
+  Person: TGlobaleSuchePerson;
+  Ehe: TGlobaleSucheEhe;
+  Ergebnis: TGlobaleSucheErgebnis;
+  NumberIndex: specialize TDictionary<LongInt, Integer>;
+  I, J, Count, PartnerIndex, FirstMarriage: Integer;
+  BrauchtEhe, Passt, HatEhe, HatPartner: Boolean;
+  Partner: TGlobaleSuchePerson;
+  Verbindung, Kennung: string;
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDatabaseError.Create('Die Personentabelle ist nicht verfügbar.');
+  Persons := LadeGlobaleSuchePersonen(FParadoxConnection, FParadoxTransaction,
+    Table17.TableName);
+  Marriages := nil;
+  if (Table5 <> nil) and (Table5.TableName <> '') then
+    Marriages := LadeGlobaleSucheEhen(FParadoxConnection, FParadoxTransaction,
+      Table5.TableName);
+  SortiereGlobaleSuchePersonen(Persons);
+  NumberIndex := specialize TDictionary<LongInt, Integer>.Create;
+  try
+    for I := 0 to High(Persons) do
+      if not NumberIndex.ContainsKey(Persons[I].Nummer) then
+        NumberIndex.Add(Persons[I].Nummer, I);
+    BrauchtEhe := GlobaleSucheBrauchtEhe(AAuftrag);
+    Results := nil;
+    Count := 0;
+    for I := 0 to High(Persons) do
+    begin
+      Person := Persons[I];
+      HatEhe := False;
+      FirstMarriage := -1;
+      for J := 0 to High(Marriages) do
+        if Marriages[J].Nummer = Person.Nummer then
+        begin
+          if FirstMarriage < 0 then FirstMarriage := J;
+          HatEhe := True;
+        end;
+      if BrauchtEhe and not HatEhe then Continue;
+      Passt := False;
+      if HatEhe then
+      begin
+        for J := 0 to High(Marriages) do
+          if Marriages[J].Nummer = Person.Nummer then
+          begin
+            if GlobaleSucheAuftragPasst(Person, Marriages[J], AAuftrag) then
+            begin
+              Passt := True;
+              Break;
+            end;
+          end;
+      end
+      else
+      begin
+        Ehe := Default(TGlobaleSucheEhe);
+        Ehe.Nummer := Person.Nummer;
+        Passt := GlobaleSucheAuftragPasst(Person, Ehe, AAuftrag);
+      end;
+      if not Passt then Continue;
+
+      HatPartner := Trim(AAuftrag.PartnerName) <> '';
+      if HatPartner then
+      begin
+        if FirstMarriage < 0 then Continue;
+        if not NumberIndex.TryGetValue(Marriages[FirstMarriage].Epnum,
+          PartnerIndex) then
+          Continue;
+        Partner := Persons[PartnerIndex];
+        if not GlobaleSuchePartnerPasst(AAuftrag.PartnerName,
+          AAuftrag.PartnerBedingung, Partner.Name) then
+          Continue;
+      end;
+
+      Ergebnis := Default(TGlobaleSucheErgebnis);
+      Ergebnis.Nummer := Person.Nummer;
+      Ergebnis.Geschlecht := Person.Geschlecht;
+      Ergebnis.Name := Person.Name + ' ' + Person.Vornamen;
+      if (Trim(Person.Gebjahr) <> '') or (Trim(Person.Gebort) <> '') then
+      begin
+        Ergebnis.Gebtag := '*' + Person.Gebtag;
+        Ergebnis.Gebmonat := Person.Gebmonat;
+        Ergebnis.Gebjahr := Person.Gebjahr;
+        Ergebnis.Gebort := Person.Gebort;
+      end
+      else if (Trim(Person.Taufjahr) <> '') or (Trim(Person.Taufort) <> '') then
+      begin
+        Ergebnis.Gebtag := '~' + Person.Tauftag;
+        Ergebnis.Gebmonat := Person.Taufmonat;
+        Ergebnis.Gebjahr := Person.Taufjahr;
+        Ergebnis.Gebort := Person.Taufort;
+      end;
+      if (Trim(Person.Stjahr) <> '') or (Trim(Person.Stort) <> '') then
+      begin
+        Ergebnis.Sttag := '+' + Person.Sttag;
+        Ergebnis.Stmonat := Person.Stmonat;
+        Ergebnis.Stjahr := Person.Stjahr;
+        Ergebnis.Stort := Person.Stort;
+      end
+      else if (Trim(Person.Begjahr) <> '') or (Trim(Person.Begort) <> '') then
+      begin
+        Ergebnis.Sttag := '#' + Person.Begtag;
+        Ergebnis.Stmonat := Person.Begmonat;
+        Ergebnis.Stjahr := Person.Begjahr;
+        Ergebnis.Stort := Person.Begort;
+      end;
+
+      FirstMarriage := -1;
+      for J := 0 to High(Marriages) do
+        if (Marriages[J].Nummer = Person.Nummer) and
+           (Marriages[J].Epnum > 0) then
+        begin
+          FirstMarriage := J;
+          Break;
+        end;
+      if FirstMarriage >= 0 then
+      begin
+        Ehe := Marriages[FirstMarriage];
+        Verbindung := Ehe.Verbind;
+        if Pos('Ehes', Verbindung) > 0 then
+          Kennung := 'oo'
+        else
+          Kennung := 'o-o';
+        if (Trim(Ehe.Hort) <> '') or (Trim(Ehe.Hjahr) <> '') then
+        begin
+          Ergebnis.Htag := Copy(Kennung + 'K', 1, 3) + ' ' + Ehe.Htag;
+          Ergebnis.Hmonat := Ehe.Hmonat;
+          Ergebnis.Hjahr := Ehe.Hjahr;
+          Ergebnis.Hort := Ehe.Hort;
+          if NumberIndex.TryGetValue(Ehe.Epnum, PartnerIndex) then
+            Ergebnis.Hname := Persons[PartnerIndex].Name + ' ' +
+              Persons[PartnerIndex].Vornamen;
+        end
+        else if (Trim(Ehe.Saort) <> '') or (Trim(Ehe.Sajahr) <> '') then
+        begin
+          Ergebnis.Htag := Copy(Kennung + 'S', 1, 3) + ' ' + Ehe.Satag;
+          Ergebnis.Hmonat := Ehe.Samonat;
+          Ergebnis.Hjahr := Ehe.Sajahr;
+          Ergebnis.Hort := Ehe.Saort;
+          if NumberIndex.TryGetValue(Ehe.Epnum, PartnerIndex) then
+            Ergebnis.Hname := Persons[PartnerIndex].Name + ' ' +
+              Persons[PartnerIndex].Vornamen;
+        end
+        else if NumberIndex.TryGetValue(Ehe.Epnum, PartnerIndex) and
+          ((Trim(Persons[PartnerIndex].Vornamen) <> '') or
+           (Trim(Persons[PartnerIndex].Name) <> '')) then
+        begin
+          Ergebnis.Htag := 'oo';
+          Ergebnis.Hname := Persons[PartnerIndex].Name + ' ' +
+            Persons[PartnerIndex].Vornamen;
+        end;
+      end;
+
+      if Count = Length(Results) then
+      begin
+        if Count = 0 then SetLength(Results, 16)
+        else SetLength(Results, Count * 2);
+      end;
+      Results[Count] := Ergebnis;
+      Inc(Count);
+      if (Count and 255) = 0 then AHW52Pump;
+    end;
+    SetLength(Results, Count);
+    FGlobaleSucheErgebnisse := Results;
+    AktualisiereGlobaleSucheDataset;
+    Result := Count;
+  finally
+    NumberIndex.Free;
+  end;
+end;
+
+function TDataModule2.GlobaleSuchergebnisseAnzahl: Integer;
+begin
+  Result := Length(FGlobaleSucheErgebnisse);
+end;
+
+procedure TDataModule2.LeseGlobaleSuchergebnisse(
+  out AErgebnisse: TGlobaleSucheErgebnisse);
+begin
+  AErgebnisse := FGlobaleSucheErgebnisse;
+end;
+
+function TDataModule2.GlobaleSuchergebnisseDaten: TDataSet;
+begin
+  if FGlobaleSucheDataset = nil then
+    AktualisiereGlobaleSucheDataset;
+  Result := FGlobaleSucheDataset;
+end;
+
+procedure TDataModule2.OeffneGlobaleSuchergebnisse;
+begin
+  if FGlobaleSucheDataset = nil then
+    AktualisiereGlobaleSucheDataset
+  else if not FGlobaleSucheDataset.Active then
+    FGlobaleSucheDataset.Open;
+end;
+
+function TDataModule2.SchreibeAdressenExport(const ADateiname: string;
+  AJahr: Integer; AFortschritt: TAdressenExportFortschritt): Integer;
+type
+  TAdressenPerson = record
+    Nummer: Integer;
+    Name, Vornamen, Geschlecht, Lebt, Adr1, Adr2, PLZ, OrtKey, Adrzus,
+      Gebjahr, Taufjahr, Indj, Indm, Indt: string;
+  end;
+  TAdressenPersonen = array of TAdressenPerson;
+var
+  Persons: TAdressenPersonen;
+  Person: TAdressenPerson;
+  PersonQuery, PlaceQuery: TSQLQuery;
+  Places: TStringList;
+  Directory, PlaceTable: string;
+  Count, I, Satz, Index: Integer;
+  PersonDaten: TAdressenExportPerson;
+  Datei: TextFile;
+  Schreiber: TAdressenExportSchreiber;
+  Anzahl: Integer;
+
+  function ComparePersons(const ALeft, ARight: TAdressenPerson): Integer;
+  begin
+    Result := ConfiguredListTextCompare(ALeft.Name, ARight.Name);
+    if Result <> 0 then Exit;
+    Result := ConfiguredListTextCompare(ALeft.Vornamen, ARight.Vornamen);
+    if Result <> 0 then Exit;
+    Result := ConfiguredListTextCompare(ALeft.Gebjahr, ARight.Gebjahr);
+    if Result <> 0 then Exit;
+    Result := ConfiguredListTextCompare(ALeft.Indj, ARight.Indj);
+    if Result <> 0 then Exit;
+    Result := ConfiguredListTextCompare(ALeft.Indm, ARight.Indm);
+    if Result <> 0 then Exit;
+    Result := ConfiguredListTextCompare(ALeft.Indt, ARight.Indt);
+    if Result <> 0 then Exit;
+    if ALeft.Nummer < ARight.Nummer then Result := -1
+    else if ALeft.Nummer > ARight.Nummer then Result := 1
+    else Result := 0;
+  end;
+
+  procedure SortPersons(ALeft, ARight: Integer);
+  var
+    L, R: Integer;
+    Pivot, Temp: TAdressenPerson;
+  begin
+    if ALeft >= ARight then Exit;
+    L := ALeft;
+    R := ARight;
+    Pivot := Persons[(ALeft + ARight) div 2];
+    repeat
+      while ComparePersons(Persons[L], Pivot) < 0 do Inc(L);
+      while ComparePersons(Persons[R], Pivot) > 0 do Dec(R);
+      if L <= R then
+      begin
+        Temp := Persons[L];
+        Persons[L] := Persons[R];
+        Persons[R] := Temp;
+        Inc(L);
+        Dec(R);
+      end;
+    until L > R;
+    if ALeft < R then SortPersons(ALeft, R);
+    if L < ARight then SortPersons(L, ARight);
+  end;
+
+begin
+  if not DataAccessGenerationAvailable or
+     not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant geöffnet.');
+  if Trim(ADateiname) = '' then
+    raise EDataModuleWriteRequestInvalid.Create('Der Dateiname fehlt.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDatabaseError.Create('Die Personentabelle ist nicht verfügbar.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+
+  Persons := nil;
+  Count := 0;
+  PersonQuery := TSQLQuery.Create(nil);
+  try
+    PersonQuery.SQLConnection := FParadoxConnection;
+    PersonQuery.SQLTransaction := FParadoxTransaction;
+    PersonQuery.ReadOnly := True;
+    PersonQuery.SQL.Text := 'SELECT * FROM ' + Table17.TableName;
+    PersonQuery.Open;
+    while not PersonQuery.EOF do
+    begin
+      Person := Default(TAdressenPerson);
+      Person.Nummer := PlausFieldInt(PersonQuery, 'Nummer');
+      Person.Name := PlausFieldText(PersonQuery, 'Name');
+      Person.Vornamen := PlausFieldText(PersonQuery, 'Vornamen');
+      Person.Geschlecht := PlausFieldText(PersonQuery, 'Geschlecht');
+      Person.Lebt := PlausFieldText(PersonQuery, 'Lebt');
+      Person.Adr1 := PlausFieldText(PersonQuery, 'Adr1');
+      Person.Adr2 := PlausFieldText(PersonQuery, 'Adr2');
+      Person.PLZ := PlausFieldText(PersonQuery, 'PLZ');
+      Person.OrtKey := PlausFieldText(PersonQuery, 'Ort');
+      Person.Adrzus := PlausFieldText(PersonQuery, 'Adrzus');
+      Person.Gebjahr := PlausFieldText(PersonQuery, 'Gebjahr');
+      Person.Taufjahr := PlausFieldText(PersonQuery, 'Taufjahr');
+      Person.Indj := PlausFieldText(PersonQuery, 'Indj');
+      Person.Indm := PlausFieldText(PersonQuery, 'Indm');
+      Person.Indt := PlausFieldText(PersonQuery, 'Indt');
+      if (AJahr > 1) and
+         (not DatenschutzJahrPasst(Person.Gebjahr, AJahr) or
+          not DatenschutzJahrPasst(Person.Taufjahr, AJahr)) then
+      begin
+        PersonQuery.Next;
+        Continue;
+      end;
+      if Count = Length(Persons) then
+      begin
+        if Count = 0 then SetLength(Persons, 16)
+        else SetLength(Persons, Count * 2);
+      end;
+      Persons[Count] := Person;
+      Inc(Count);
+      PersonQuery.Next;
+    end;
+    PersonQuery.Close;
+  finally
+    PersonQuery.Free;
+  end;
+  SetLength(Persons, Count);
+  if Length(Persons) > 1 then
+    SortPersons(0, High(Persons));
+
+  Places := TStringList.Create;
+  try
+    Places.Sorted := True;
+    Places.CaseSensitive := False;
+    Places.Duplicates := dupIgnore;
+    if Directory <> '' then
+    begin
+      PlaceTable := ResolveTenantTableName(Directory, 'LOC.db', False);
+      if PlaceTable <> '' then
+      begin
+        PlaceQuery := TSQLQuery.Create(nil);
+        try
+          PlaceQuery.SQLConnection := FParadoxConnection;
+          PlaceQuery.SQLTransaction := FParadoxTransaction;
+          PlaceQuery.ReadOnly := True;
+          PlaceQuery.SQL.Text := 'SELECT * FROM ' + PlaceTable;
+          PlaceQuery.Open;
+          while not PlaceQuery.EOF do
+          begin
+            if TrimRight(PlausFieldText(PlaceQuery, 'Ort')) <> '' then
+              Places.Add(TrimRight(PlausFieldText(PlaceQuery, 'Ort')));
+            PlaceQuery.Next;
+          end;
+          PlaceQuery.Close;
+        finally
+          PlaceQuery.Free;
+        end;
+      end;
+    end;
+
+    AssignFile(Datei, ADateiname);
+    Rewrite(Datei);
+    Anzahl := 0;
+    try
+      Schreiber := TAdressenExportSchreiber.Create(Datei);
+      try
+        Satz := 1;
+        for I := 0 to High(Persons) do
+        begin
+          if Assigned(AFortschritt) then AFortschritt(Satz);
+          Person := Persons[I];
+          if TrimRight(Person.Lebt) = 'j' then
+          begin
+            PersonDaten := Default(TAdressenExportPerson);
+            PersonDaten.Ort := '';
+            if TrimRight(Person.OrtKey) <> '' then
+            begin
+              Index := Places.IndexOf(TrimRight(Person.OrtKey));
+              if Index >= 0 then PersonDaten.Ort := Places[Index];
+            end;
+            PersonDaten.Adresse1 := Person.Adr1;
+            PersonDaten.Adresse2 := Person.Adr2;
+            PersonDaten.PLZ := Person.PLZ;
+            PersonDaten.Zusatz := Person.Adrzus;
+            if PersonDaten.Adresse1 + PersonDaten.Adresse2 + PersonDaten.PLZ +
+               PersonDaten.Ort + PersonDaten.Zusatz <> '' then
+            begin
+              PersonDaten.Geschlecht := Person.Geschlecht;
+              PersonDaten.Vornamen := Person.Vornamen;
+              PersonDaten.Name := Person.Name;
+              Schreiber.Schreibe(PersonDaten);
+            end;
+          end;
+          Inc(Satz);
+        end;
+        Anzahl := Schreiber.Anzahl;
+      finally
+        Schreiber.Free;
+      end;
+    finally
+      CloseFile(Datei);
+    end;
+    Result := Anzahl;
+  finally
+    Places.Free;
+  end;
+end;
+
+procedure TDataModule2.SchreibeGlobaleSucheExport(const ADateiname: string);
+var
+  Datei: TextFile;
+  I: Integer;
+  Zeile, NummerText, Datum: string;
+begin
+  if Trim(ADateiname) = '' then
+    raise EDataModuleWriteRequestInvalid.Create('Der Dateiname fehlt.');
+  AssignFile(Datei, ADateiname);
+  Rewrite(Datei);
+  try
+    Writeln(Datei, 'Nr.'#9'Name'#9'geb.am'#9'in'#9'gest.am'#9'in'#9'geh.am'#9'in'#9'den/...');
+    Writeln(Datei, ' ');
+    for I := 0 to High(FGlobaleSucheErgebnisse) do
+    begin
+      if FGlobaleSucheErgebnisse[I].Nummer = 0 then
+        NummerText := Format('%5s', [''])
+      else
+        NummerText := Format('%5s', [IntToStr(FGlobaleSucheErgebnisse[I].Nummer)]);
+      Zeile := NummerText + #9 + FGlobaleSucheErgebnisse[I].Name + #9 +
+        FGlobaleSucheErgebnisse[I].Gebtag + '.' +
+        FGlobaleSucheErgebnisse[I].Gebmonat + '.' +
+        FGlobaleSucheErgebnisse[I].Gebjahr + #9 +
+        FGlobaleSucheErgebnisse[I].Gebort + #9;
+      Datum := FGlobaleSucheErgebnisse[I].Sttag + '.' +
+        FGlobaleSucheErgebnisse[I].Stmonat + '.' +
+        FGlobaleSucheErgebnisse[I].Stjahr;
+      Zeile := Zeile + GlobaleSucheExportDatum(Datum) + #9 +
+        FGlobaleSucheErgebnisse[I].Stort + #9 +
+        FGlobaleSucheErgebnisse[I].Htag + '.' +
+        FGlobaleSucheErgebnisse[I].Hmonat + '.' +
+        FGlobaleSucheErgebnisse[I].Hjahr + #9 +
+        FGlobaleSucheErgebnisse[I].Hort + #9 +
+        FGlobaleSucheErgebnisse[I].Hname;
+      Writeln(Datei, Zeile);
+    end;
+  finally
+    CloseFile(Datei);
+  end;
 end;
 
 procedure TDataModule2.ReloadConfiguredPersonSelection(ASource: TDataSource);
@@ -7947,6 +9934,7 @@ var
   Table: TSQLTable;
   Query: TSQLQuery;
 begin
+  AHW52ProfilLog('CloseDataAccess start');
   if FDataAccessGeneration = High(QWord) then
     FDataAccessGenerationExhausted := True
   else
@@ -7961,6 +9949,8 @@ begin
   FreeAndNil(FBerichtsZeilen);
   FreeAndNil(FConfiguredListSource);
   FreeAndNil(FConfiguredListDataset);
+  FGlobaleSucheErgebnisse := nil;
+  FreeAndNil(FGlobaleSucheDataset);
   FConfiguredListSortField := '';
   FConfiguredListSortDescending := False;
   if FConfiguredSelectionSource <> nil then
@@ -7996,25 +9986,33 @@ begin
         Query.SQLConnection := nil;
       end;
     end;
+  AHW52ProfilLog('CloseDataAccess before rollback/disconnect');
   if Assigned(FParadoxTransaction) and FParadoxTransaction.Active then
     FParadoxTransaction.Rollback;
+  AHW52ProfilLog('CloseDataAccess before Connected:=False');
   if FParadoxConnection.Connected then
     FParadoxConnection.Connected := False;
+  AHW52ProfilLog('CloseDataAccess before FreeAndNil transaction');
   FreeAndNil(FParadoxTransaction);
+  AHW52ProfilLog('CloseDataAccess before FreeAndNil connection');
   FreeAndNil(FParadoxConnection);
+  AHW52ProfilLog('CloseDataAccess done');
 end;
 
 destructor TDataModule2.Destroy;
 begin
+  AHW52ProfilLog('DataModule.Destroy start');
   if DataModule2 = Self then
     DataModule2 := nil;
   try
     CloseDataAccess;
   finally
+    AHW52ProfilLog('DataModule.Destroy before inherited');
     FreeAndNil(FSurnameChanges);
     FreeAndNil(FProfessionChanges);
     FreeAndNil(FHouseNameChanges);
     inherited Destroy;
+    AHW52ProfilLog('DataModule.Destroy done');
   end;
 end;
 
