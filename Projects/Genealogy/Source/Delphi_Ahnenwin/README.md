@@ -64,6 +64,41 @@ Verzeichnis=C:\ProgramData\AHNENWIN Test
 The directory can be changed with the environment variable
 `AHNENWIN_DATEN`.
 
+## Eingabeplatzhalter (TextHint)
+
+Die Platzhalter in leeren Eingabefeldern werden in einem dezenteren Grau
+gezeichnet. Um sie programmweit auszublenden, ergänze in `AHNWIN51.ini`
+neben der EXE:
+
+```ini
+[Anzeige]
+TextHints=0
+```
+
+`TextHints=1` (oder kein Eintrag) zeigt sie wieder an. Änderungen werden beim
+nächsten Programmstart übernommen. Eingabewerte und Tooltip-Hinweise bleiben
+unverändert.
+
+## Tabellen bei Inaktivität
+
+Nach 10 Minuten ohne Benutzereingabe – bei minimiertem Hauptfenster bereits
+nach 1 Minute – schließt AHNENWIN die geöffneten Paradox-Tabellen und BDE-
+Abfragen. Die nächste Eingabe oder Aktivierung öffnet sie wieder und stellt
+Index, Filter, Datensatzposition und einen unveränderten Bearbeitungszustand
+wieder her. Ungespeicherte Änderungen, offene modale Dialoge und laufende
+Programmarbeit (z. B. Sicherung, GEDCOM- oder OFB-Export) verhindern das
+Schließen. Das Wiederöffnen zählt nicht als Benutzereingabe; nach einer
+erneuten Ruhephase werden die Tabellen wieder geschlossen.
+
+Zum vollständigen Abschalten in `AHNWIN51.ini` neben der EXE:
+
+```ini
+[Anzeige]
+TabellenLeerlauf=0
+```
+
+`TabellenLeerlauf=1` (oder kein Eintrag) aktiviert die Funktion wieder.
+
 ## The directory of the data
 
 The program works with relative paths — the BDE alias, the picture

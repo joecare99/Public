@@ -18,7 +18,7 @@ type
 implementation
 
 uses
-  AHNAuswahl, ComCtrls, Forms, frmAhnenWinMain;
+  AHNAuswahl, ComCtrls, Forms, AHNHauptfenster;
 
 procedure TTestAHW52PersonSelectionFrame.TestFrameStreamsSelectionGridAndEvents;
 var
@@ -50,27 +50,15 @@ end;
 procedure TTestAHW52PersonSelectionFrame.
   TestMainFormBindsSelectionTabEventsThroughFrame;
 var
-  mainForm: TForm1;
-  pageControl: TPageControl;
+  mainForm: TAHNHauptfenster;
   selectionTab: TTabSheet;
   selectionFrame: TAuswahlFrame;
 begin
   Application.Initialize;
-  mainForm := TForm1.CreateNew(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
-    pageControl := TPageControl.Create(mainForm);
-    pageControl.Parent := mainForm;
-    selectionTab := TTabSheet.Create(mainForm);
-    selectionTab.PageControl := pageControl;
-    selectionFrame := TAuswahlFrame.Create(mainForm);
-    selectionFrame.Parent := selectionTab;
-    selectionFrame.Align := alClient;
-    mainForm.PageControl1 := pageControl;
-    mainForm.TabSheet1 := selectionTab;
-    mainForm.AuswahlFrame := selectionFrame;
-
-    mainForm.FormCreate(mainForm);
-
+    selectionTab := mainForm.Tabs[0];
+    selectionFrame := mainForm.AuswahlFrame;
     AssertTrue('The tab exit event should be owned by its frame.',
       selectionTab.OnExit = @selectionFrame.SelectionTabExit);
     AssertTrue('The tab mouse event should be owned by its frame.',
@@ -85,17 +73,17 @@ end;
 procedure TTestAHW52PersonSelectionFrame.
   TestMainFormStreamsSelectionFrameIntoSelectionTab;
 var
-  mainForm: TForm1;
+  mainForm: TAHNHauptfenster;
 begin
   Application.Initialize;
-  mainForm := TForm1.Create(nil);
+  mainForm := TAHNHauptfenster.Create(nil);
   try
     AssertTrue('The main form should stream the selection frame.',
       Assigned(mainForm.AuswahlFrame));
     AssertTrue('The frame should be parented by the selection tab.',
-      mainForm.AuswahlFrame.Parent = mainForm.TabSheet1);
+      mainForm.AuswahlFrame.Parent = mainForm.Tabs[0]);
     AssertEquals('The selection tab caption should remain unchanged.',
-      'Auswahl', mainForm.TabSheet1.Caption);
+      'Auswahl', mainForm.Tabs[0].Caption);
     AssertEquals('The streamed selection grid should retain its columns.',
       9, mainForm.AuswahlFrame.dbgPersonen.Columns.Count);
     AssertEquals('The original grid left position should remain unchanged.',
@@ -107,7 +95,7 @@ begin
     AssertEquals('The original grid height should remain unchanged.',
       640, mainForm.AuswahlFrame.dbgPersonen.Height);
     AssertTrue('The streamed tab lifecycle should route through the frame.',
-      mainForm.TabSheet1.OnShow =
+      mainForm.Tabs[0].OnShow =
         @mainForm.AuswahlFrame.SelectionTabShow);
   finally
     mainForm.Free;

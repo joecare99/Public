@@ -126,33 +126,37 @@ object OKBottomDlg1: TOKBottomDlg1
     Height = 13
     Caption = 'Email'
   end
-  object edtName: TEdit
+  object edtName: TTextHintEdit
     Left = 80
     Top = 22
     Width = 233
     Height = 21
     TabOrder = 0
+    TextHint = 'Vor- und Nachname'
   end
-  object edtVorname: TEdit
+  object edtVorname: TTextHintEdit
     Left = 80
     Top = 70
     Width = 233
     Height = 21
     TabOrder = 1
+    TextHint = 'Stra'#223'e und Hausnummer'
   end
-  object edtWert3: TEdit
+  object edtWert3: TTextHintEdit
     Left = 80
     Top = 102
     Width = 233
     Height = 21
     TabOrder = 2
+    TextHint = 'Postleitzahl eingeben'
   end
-  object edtWert4: TEdit
+  object edtWert4: TTextHintEdit
     Left = 80
     Top = 198
     Width = 233
     Height = 21
     TabOrder = 5
+    TextHint = 'Telefonnummer mit L'#228'ndervorwahl'
   end
   object panWert1: TPanel
     Left = 8
@@ -209,18 +213,20 @@ object OKBottomDlg1: TOKBottomDlg1
       Visible = False
     end
   end
-  object edtWert5: TEdit
+  object edtWert5: TTextHintEdit
     Left = 80
     Top = 134
     Width = 233
     Height = 21
     TabOrder = 3
+    TextHint = 'Ort eingeben'
   end
-  object edtWert6: TEdit
+  object edtWert6: TTextHintEdit
     Left = 80
     Top = 166
     Width = 233
     Height = 21
     TabOrder = 4
+    TextHint = 'name@beispiel.de'
   end
 end

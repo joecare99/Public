@@ -38,7 +38,7 @@ type
     edtWert12: TEdit;
     edtWert13: TEdit;
     sbtWert1: TSpeedButton;
-    /// Applies the recovered 640-by-800 scaling and 18-by-23 grid metrics on larger screens.
+    /// Applies the recovered 800-by-640 scaling and 18-by-23 grid metrics on larger screens.
     /// <param name="Sender">Form-create event source; retained for the LCL event signature.</param>
     procedure FormCreate(Sender : TObject);
     /// Clears all cells in each of the three calendar grids before a redraw.
@@ -113,7 +113,7 @@ begin
   if (Screen.Width <= 640) or (Screen.Height <= 480) then
     Exit;
 
-  ScaleBy(640, 800);
+  ScaleBy(800, 640);
 
   grdVerbindungen.DefaultRowHeight := Round(18.0);
   grdVerbindungen.DefaultColWidth := Round(23.0);

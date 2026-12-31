@@ -1,85 +1,84 @@
 object Form8: TForm8
   Left = 192
-  Height = 593
+  Height = 317
   Top = 114
-  Width = 1118
+  Width = 666
   BorderIcons = [biSystemMenu]
   Caption = 'Hallo, Grüß Gott'
-  ClientHeight = 593
-  ClientWidth = 1118
+  ClientHeight = 317
+  ClientWidth = 666
   Color = clBtnFace
-  DesignTimePPI = 168
   Font.Color = clWindowText
-  Font.Height = -26
+  Font.Height = -15
   Font.Name = 'MS Sans Serif'
   FormStyle = fsStayOnTop
   Position = poScreenCenter
   ShowInTaskBar = stNever
-  Visible = False
+  LCLVersion = '4.8.0.0'
   object lblProgrammname: TLabel
-    Left = 224
-    Height = 65
-    Top = 75
-    Width = 399
+    Left = 160
+    Height = 36
+    Top = 20
+    Width = 229
     Caption = 'AHNENWIN 5.2'
     Font.Color = clBlack
-    Font.Height = -56
+    Font.Height = -32
     Font.Name = 'Arial'
     ParentColor = False
     ParentFont = False
   end
   object lblAutor: TLabel
-    Left = 69
-    Height = 35
-    Top = 306
-    Width = 287
+    Left = 20
+    Height = 19
+    Top = 160
+    Width = 159
     Caption = 'Dr. Heribert Reitmeier'
     Font.Color = clBlack
-    Font.Height = -30
+    Font.Height = -17
     Font.Name = 'Arial'
     ParentColor = False
     ParentFont = False
   end
   object lblStrasse: TLabel
-    Left = 69
-    Height = 35
-    Top = 362
-    Width = 262
+    Left = 20
+    Height = 19
+    Top = 186
+    Width = 147
     Caption = 'Perlacher Str. 122 e'
     Font.Color = clBlack
-    Font.Height = -30
+    Font.Height = -17
     Font.Name = 'Arial'
     ParentColor = False
     ParentFont = False
   end
   object lblOrt: TLabel
-    Left = 69
-    Height = 35
-    Top = 418
-    Width = 249
+    Left = 20
+    Height = 19
+    Top = 218
+    Width = 135
     Caption = 'D-81539 München'
     Font.Color = clBlack
-    Font.Height = -30
+    Font.Height = -17
     Font.Name = 'Arial'
     ParentColor = False
     ParentFont = False
   end
   object lblEmail: TLabel
-    Left = 69
-    Height = 35
-    Top = 530
-    Width = 505
+    Left = 20
+    Height = 19
+    Top = 282
+    Width = 278
     Caption = 'e-mail: Reitmeier.Heribert@t-online.de'
     Font.Color = clBlack
-    Font.Height = -30
+    Font.Height = -17
     Font.Name = 'Arial'
     ParentColor = False
     ParentFont = False
   end
   object imgGalerie: TImage
-    Left = 69
+    Left = 20
     Height = 128
-    Top = 75
+    Top = 20
     Width = 128
     AutoSize = True
     Picture.Data = {
@@ -1626,22 +1625,26 @@ object Form8: TForm8
     Stretch = True
   end
   object lblCopyright: TLabel
-    Left = 69
-    Height = 35
-    Top = 250
-    Width = 176
+    Left = 160
+    Height = 19
+    Top = 129
+    Width = 96
     Caption = '© 1998-2014'
     Font.Color = clBlack
-    Font.Height = -30
+    Font.Height = -17
     Font.Name = 'Arial'
     ParentColor = False
     ParentFont = False
   end
   object imgPersonenbild: TImage
-    Left = 672
-    Height = 488
-    Top = 75
-    Width = 413
+    Left = 409
+    Height = 276
+    Top = 20
+    Width = 236
+    Anchors = [akTop, akRight, akBottom]
+    BorderSpacing.Top = 10
+    BorderSpacing.Right = 10
+    BorderSpacing.Bottom = 10
     Picture.Data = {
       0A544A706567496D6167658A6A0000FFD8FFE000104A46494600010101004800
       480000FFDB0043000503040404030504040405050506070C08070707070F0B0B
@@ -2502,7 +2505,7 @@ object Form8: TForm8
   object tmrWert1: TTimer
     Interval = 5000
     OnTimer = tmrWert1Timer
-    left = 426
-    top = 257
+    Left = 364
+    Top = 96
   end
 end

@@ -7,13 +7,14 @@ all protected values.
 
 ## Host and safety boundary
 
-`frmAhnenWinMain.lfm` contains the eight visible Lazarus frames plus the hidden
-related-person selection frame. `AhnWin52Application.pas` selects the legacy
-main form for a configured directory and the separate preview otherwise.
-The preview loads its own in-memory `TSearchPeople` snapshot; it does not
-bind the main form's global data module. The main form connects tab events
-and injects `ITextAktionen` into `PersonTextFrame`; its legacy adapter calls
-`speich1` only outside the configured read-only binding.
+`frmAhnenWinMain.lfm` was the legacy main form that contained the eight
+visible Lazarus frames plus the hidden related-person selection frame; it was
+removed in Slice 79. `Views/AHNHauptfenster.pas` (`TAHNHauptfenster`) now
+builds the production main window, connects the tab lifecycle events and binds
+the frames. `AhnWin52Application.pas` selects `TAHNHauptfenster` for a
+configured directory and the separate preview otherwise. The preview loads its
+own in-memory `TSearchPeople` snapshot; it does not bind the main form's global
+data module. The legacy `speich1` adapter no longer exists.
 
 `AHW52PersonDetailsFrame.DBComboBox7Exit` now uses an explicitly injected
 `IGenealogyDataModule` for the religion field and exits without a write in its
@@ -149,15 +150,17 @@ reads the `TX` association names from the configured tenant's `FKMG.DB`
 through the existing read-only connection. A missing or unreadable list is
 reported in the form. Creating a FOKO file remains disabled: the reference
 workflow clears and rewrites FOKO data and has not been ported or proven safe.
-`FOKO-Datei editieren` is a separate workflow. Its first safe 5.2 slice opens
-`AHW52FokoEditorForm`, sourced from
+`FOKO-Datei editieren` is a separate workflow. `TForm21`, sourced from
 `Delphi_Ahnenwin\Views\AHNFokoBearbeiten.pas` and
-`Forms\FokoBearbeiten.dfm`, and displays `FOKO.DBF` in an explicitly
-read-only grid through the strict CP437/schema-checked DBF reader. Edit, delete,
-sort, text export and print actions are not yet ported. Three focused Windows
-form tests passed; the product build passed. The full test-project build still
-stops at the unrelated missing `Unit13` dependency in
-`tst_AHW52_GraphicFormTests`. Linux and a full suite run remain outstanding.
+`Forms\FokoBearbeiten.dfm`, displays `FOKO.DBF` in an explicitly read-only
+display copy loaded through the strict CP437/schema-checked DBF reader.
+Sorting, text export, print preview and the reference finish prompt for missing
+postal codes are ported; the context-menu row delete marks the physical DBF
+row as deleted after confirmation when the tenant and `FOKO.DBF` are writable.
+Cell editing is still not enabled. The editor dataset carries the hidden
+physical record number `__FOKO_RECNO` so deletion remains correct after
+sorting. Windows and Linux full suites pass; the remaining FOKO gap is full
+cell editing and FOKO creation.
 
 The `OrtsfamilienbuchOptionsForm` now receives `IGenealogyDataModule`
 explicitly and requests its name, place and house-name lists and list refresh

@@ -1,7 +1,7 @@
 unit AHNKonfiguration;
 
 {-------------------------------------------------------------------------------
-  AHNKonfiguration - Fenstertitel als Pascal-String[50] in par.cfg.
+  AHNKonfiguration - Programmeinstellungen und Fenstertitel in par.cfg.
 -------------------------------------------------------------------------------}
 
 interface
@@ -13,6 +13,11 @@ const
   EigeneTiteldatei = 'AHNWIN51.rekonstruktion.cfg';
   MaxFenstertitelLaenge = 50;
 
+function ProgrammIniDatei: string;
+procedure LadeTextHintKonfiguration(const IniDatei: string);
+function TextHintsAktiv: Boolean;
+procedure LadeTabellenLeerlaufKonfiguration(const IniDatei: string);
+function TabellenLeerlaufAktiv: Boolean;
 function LadeFenstertitel(const Datenverzeichnis, TitelStandard: string): string;
 procedure SpeichereFenstertitelBeiAenderung(const Datenverzeichnis,
   AlterTitel, NeuerTitel: string);
@@ -20,13 +25,59 @@ procedure SpeichereFenstertitelBeiAenderung(const Datenverzeichnis,
 implementation
 
 uses
-  Classes, Windows;
+  Classes, Windows, IniFiles;
 
 type
   TTitelDatensatz = string[MaxFenstertitelLaenge];
 
 const
   AlterTitelMaxLaenge = 32;
+
+var
+  gTextHintsAktiv: Boolean = True;
+  gTabellenLeerlaufAktiv: Boolean = True;
+
+function ProgrammIniDatei: string;
+begin
+  Result := ExtractFilePath(ParamStr(0)) + 'AHNWIN51.ini';
+end;
+
+procedure LadeTextHintKonfiguration(const IniDatei: string);
+var
+  Ini: TIniFile;
+begin
+  Ini := TIniFile.Create(IniDatei);
+  try
+    { Nur eine explizite 0 schaltet die Hinweise aus. }
+    gTextHintsAktiv := Trim(Ini.ReadString('Anzeige', 'TextHints', '1')) <> '0';
+  finally
+    Ini.Free;
+  end;
+end;
+
+function TextHintsAktiv: Boolean;
+begin
+  Result := gTextHintsAktiv;
+end;
+
+procedure LadeTabellenLeerlaufKonfiguration(const IniDatei: string);
+var
+  Ini: TIniFile;
+begin
+  Ini := TIniFile.Create(IniDatei);
+  try
+    { Nur eine explizite 0 schaltet das automatische Schliessen aus. }
+    gTabellenLeerlaufAktiv :=
+      Trim(Ini.ReadString('Anzeige', 'TabellenLeerlauf', '1')) <> '0';
+  finally
+    Ini.Free;
+  end;
+end;
+
+function TabellenLeerlaufAktiv: Boolean;
+begin
+  Result := gTabellenLeerlaufAktiv;
+end;
 
 function LeseTiteldatei(const Dateiname: string; AltesFormatErlaubt: Boolean;
   var Titel: string): Boolean;

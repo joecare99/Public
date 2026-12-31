@@ -434,12 +434,13 @@ object Form30: TForm30
       0000}
     NumGlyphs = 2
   end
-  object dbeTitel: TDBEdit
+  object dbeTitel: TTextHintDBEdit
     Left = 96
     Top = 61
     Width = 289
     Height = 24
     DataField = 'Titel'
+    TextHint = 'Quellentitel eingeben'
     DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -449,12 +450,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 2
   end
-  object dbeAbk: TDBEdit
+  object dbeAbk: TTextHintDBEdit
     Left = 96
     Top = 89
     Width = 194
     Height = 24
     DataField = 'Abk'
+    TextHint = 'Abk'#252'rzung eingeben'
     DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -464,12 +466,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 3
   end
-  object dbeEreig: TDBEdit
+  object dbeEreig: TTextHintDBEdit
     Left = 96
     Top = 117
     Width = 289
     Height = 24
     DataField = 'Ereig'
+    TextHint = 'z. B. Taufe'
     DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -479,12 +482,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 4
   end
-  object dbeVon: TDBEdit
+  object dbeVon: TTextHintDBEdit
     Left = 96
     Top = 145
     Width = 113
     Height = 24
     DataField = 'Von'
+    TextHint = 'Beginn'
     DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -494,12 +498,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 5
   end
-  object dbeBis: TDBEdit
+  object dbeBis: TTextHintDBEdit
     Left = 96
     Top = 173
     Width = 113
     Height = 24
     DataField = 'Bis'
+    TextHint = 'Ende'
     DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -509,12 +514,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 6
   end
-  object dbeStandort: TDBComboBox
+  object dbeStandort: TTextHintDBComboBox
     Left = 96
     Top = 201
     Width = 289
     Height = 24
     DataField = 'Standort'
+    TextHint = 'Standort eingeben oder ausw'#228'hlen'
     DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -540,12 +546,13 @@ object Form30: TForm30
     ScrollBars = ssVertical
     TabOrder = 8
   end
-  object dbeRep: TDBEdit
+  object dbeRep: TTextHintDBEdit
     Left = 96
     Top = 277
     Width = 289
     Height = 24
     DataField = 'Rep'
+    TextHint = 'Archiv oder Aufbewahrungsstelle'
     DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -571,12 +578,13 @@ object Form30: TForm30
     ScrollBars = ssVertical
     TabOrder = 10
   end
-  object dbeBestand: TDBEdit
+  object dbeBestand: TTextHintDBEdit
     Left = 96
     Top = 357
     Width = 289
     Height = 24
     DataField = 'Bestand'
+    TextHint = 'Bestand oder Signatur'
     DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -586,12 +594,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 11
   end
-  object dbeMed: TDBEdit
+  object dbeMed: TTextHintDBEdit
     Left = 96
     Top = 385
     Width = 289
     Height = 24
     DataField = 'Med'
+    TextHint = 'z. B. Buch'
     DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText

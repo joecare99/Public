@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  AHNDatenmodul, AHNTextAktionen, AHW52FrameControlState;
+  AHNDatenmodul, AHNTextAktionen;
 
 type
   TPersonenKommentarMemo = class(TDBMemo)
@@ -45,7 +45,6 @@ type
     FReadOnlyText: TMemo;
     FTextStatus: TLabel;
     FTextStatusPanel: TPanel;
-    FReadOnlyControlState: TFrameControlState;
     procedure UpdateReadOnlyText(Sender: TObject);
     procedure UpdateEditableText(Sender: TObject);
   protected
@@ -150,9 +149,11 @@ begin
     FreeAndNil(FTextStatus);
     FreeAndNil(FTextStatusPanel);
     FreeAndNil(FReadOnlyText);
-    FReadOnlyControlState.Restore;
-    FreeAndNil(FReadOnlyControlState);
   end;
+  lblTextTitel.Visible := True;
+  dbmKommentar.Visible := True;
+  dbmKommentar.Enabled := True;
+  dbmKommentar.DataSource := dscKommentar;
   if FEditableLink = nil then
   begin
     FEditableLink := TPersonTextDataLink.Create;
@@ -194,8 +195,6 @@ begin
     FTextLink := TPersonTextDataLink.Create;
     FTextLink.ReadOnly := True;
     FTextLink.OnChange := @UpdateReadOnlyText;
-    FReadOnlyControlState := TFrameControlState.Create(Self);
-    FReadOnlyControlState.CaptureAndHide(Self, True);
     LineHeight := Abs(Screen.MenuFont.Height);
     if LineHeight < 12 then LineHeight := 16;
     FTextStatusPanel := TPanel.Create(Self);
@@ -203,6 +202,7 @@ begin
     FTextStatusPanel.Align := alTop;
     FTextStatusPanel.BevelOuter := bvNone;
     FTextStatusPanel.Height := LineHeight * 3;
+    FTextStatusPanel.Visible := False;
     FTextStatus := TLabel.Create(Self);
     FTextStatus.Name := 'ReadOnlyPersonTextStatus';
     FTextStatus.Parent := FTextStatusPanel;
@@ -219,10 +219,13 @@ begin
     FReadOnlyText.ScrollBars := ssAutoVertical;
     FReadOnlyText.Align := alClient;
     FReadOnlyText.BorderSpacing.Around := 12;
+    FReadOnlyText.Visible := False;
   end;
   if FEditableLink <> nil then FEditableLink.DataSource := nil;
   dscKommentar.DataSet := nil;
-  UpdateEditableText(Self);
+  lblTextTitel.Visible := True;
+  dbmKommentar.Visible := True;
+  dbmKommentar.Enabled := True;
   FTextLink.OnChange := nil;
   try
     FTextLink.DataSource := nil;
@@ -233,13 +236,14 @@ begin
   finally
     FTextLink.OnChange := @UpdateReadOnlyText;
   end;
+  dbmKommentar.ReadOnly := True;
   UpdateReadOnlyText(Self);
 end;
 
 procedure TTextFrame.UpdateReadOnlyText(Sender: TObject);
 var
   Field: TField;
-  Value: string;
+  Value, Titel: string;
 
   function Feldtext(const AName: string): string;
   var
@@ -251,42 +255,69 @@ var
   end;
 
 begin
-  if (FReadOnlyText = nil) or (FTextStatus = nil) then Exit;
-  FReadOnlyText.Clear;
-  FTextStatus.Caption := 'Personentext nicht verfügbar.';
+  if lblTextTitel = nil then Exit;
+  if (FTextLink <> nil) and (FTextLink.DataSet <> nil) and
+     (FTextLink.DataSet.FindField(dbmKommentar.DataField) <> nil) then
+  begin
+    if (FTextLink.DataSource <> nil) and
+       (dscKommentar.DataSet <> FTextLink.DataSource.DataSet) then
+      dscKommentar.DataSet := FTextLink.DataSource.DataSet;
+    dbmKommentar.DataSource := dscKommentar;
+  end
+  else
+  begin
+    dbmKommentar.DataSource := nil;
+    if (FTextLink <> nil) and (dscKommentar.DataSet <> nil) then
+      dscKommentar.DataSet := nil;
+  end;
+  lblTextTitel.Caption := '';
+  if FReadOnlyText <> nil then FReadOnlyText.Clear;
+  if FTextStatus <> nil then
+    FTextStatus.Caption := 'Personentext nicht verfügbar.';
   try
     if (FTextModule = nil) or (FTextLink = nil) or
        not FTextModule.IsConfiguredPersonSelection(FTextLink.DataSource) then Exit;
     if FTextLink.DataSet.IsEmpty then
     begin
-      FTextStatus.Caption := 'Keine Person ausgewählt.';
+      if FTextStatus <> nil then
+        FTextStatus.Caption := 'Keine Person ausgewählt.';
       Exit;
     end;
     Field := FTextLink.DataSet.FindField('Kommentar');
     if Field = nil then
     begin
-      FTextStatus.Caption := 'Das Feld Kommentar ist nicht verfügbar.';
+      if FTextStatus <> nil then
+        FTextStatus.Caption := 'Das Feld Kommentar ist nicht verfügbar.';
       Exit;
     end;
     if Field.DataType <> ftMemo then
     begin
-      FTextStatus.Caption := 'Der Feldtyp von Kommentar wird nicht unterstützt.';
+      if FTextStatus <> nil then
+        FTextStatus.Caption := 'Der Feldtyp von Kommentar wird nicht unterstützt.';
       Exit;
     end;
     if Field.IsNull then Value := ''
     else Value := SichtbarerKommentar(Field.AsString);
+    Titel := TTextViewModel.Titel(Feldtext('Name'), Feldtext('Vornamen'),
+      Feldtext('Gebjahr'), Feldtext('Taufjahr'), Feldtext('Stjahr'),
+      Feldtext('Begjahr'));
+    lblTextTitel.Caption := Titel;
     if Value = '' then
-      FTextStatus.Caption := 'Kein Personentext eingetragen.'
+    begin
+      if FTextStatus <> nil then
+        FTextStatus.Caption := 'Kein Personentext eingetragen.';
+    end
     else
     begin
-      FReadOnlyText.Text := Value;
-      FTextStatus.Caption := TTextViewModel.Titel(Feldtext('Name'),
-        Feldtext('Vornamen'), Feldtext('Gebjahr'), Feldtext('Taufjahr'),
-        Feldtext('Stjahr'), Feldtext('Begjahr')) + ' (nur Lesen)';
+      if FReadOnlyText <> nil then FReadOnlyText.Text := Value;
+      if FTextStatus <> nil then
+        FTextStatus.Caption := Titel + ' (nur Lesen)';
     end;
   except
-    FReadOnlyText.Clear;
-    FTextStatus.Caption := 'Personentext konnte nicht gelesen werden.';
+    lblTextTitel.Caption := '';
+    if FReadOnlyText <> nil then FReadOnlyText.Clear;
+    if FTextStatus <> nil then
+      FTextStatus.Caption := 'Personentext konnte nicht gelesen werden.';
   end;
 end;
 

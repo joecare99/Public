@@ -6,9 +6,28 @@ unit AHNPersonenDaten;
 interface
 
 type
+  TTaufortLesen = function: string of object;
+  TTaufortKorrektur = function(ALesen: TTaufortLesen;
+    out ANeuerOrt: string): Boolean;
+
+  TPersonennummerVergabe = (pnvKeine, pnvReserve, pnvNeu);
+  TPersonennummerVergaberegel = function(AHatReserve: Boolean;
+    AReservierteNummer: Integer): TPersonennummerVergabe;
+  TPersonennummerAktualisieren = procedure(AHatVornamen: Boolean;
+    ARegel: TPersonennummerVergaberegel) of object;
+
   { Empfaenger fuer die Suche nach nicht verknuepften Beziehungen. }
   TBeziehungsPersonEmpfaenger = procedure(ANummer: Integer;
     const AName, AVornamen: string) of object;
+
+  TPartnersucheDaten = record
+    Nummer: Integer;
+    Name, Vornamen, Gebjahr, Taufjahr, SaJahr, Verbindung, HJahr: string;
+  end;
+  TPartnersucheEmpfaenger = procedure(const ADaten: TPartnersucheDaten) of object;
+  TPartnersucheMannPruefen = function(const ASuche, AName,
+    AGeschlecht: string): Boolean;
+  TPartnersucheVornamePruefen = function(const ASuche, AVorname: string): Boolean;
 
   { Unveraenderlicher Wertesatz eines Personenentwurfs. Die Feldnamen
     entsprechen den Spalten der Personentabelle (AWD.DB). }

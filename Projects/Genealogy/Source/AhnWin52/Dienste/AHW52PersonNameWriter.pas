@@ -26,8 +26,8 @@ implementation
 
 uses
   DB, SQLDB, LazUTF8, DBParadoxConnection, DBParadoxComparator,
-  DBParadoxIntl850Experimental, DBParadoxIntlDriversExperimental,
-  DBParadoxDBWinUS0Experimental,
+  DBParadoxIntl850Comparator, DBParadoxIntlDriversComparator,
+  DBParadoxDBWinUS0Comparator, DBParadoxAsciiComparator,
   AHNDatenmodul;
 
 type
@@ -120,13 +120,15 @@ begin
   try
     Comparators := TDBParadoxComparatorFactory.Create;
     Comparators.RegisterComparatorForSortOrder('intl850',
-      TDBParadoxIntl850ExperimentalComparator.Create);
+      TDBParadoxIntl850Comparator.Create);
     Comparators.RegisterComparatorForSortOrder('intl',
-      TDBParadoxIntlExperimentalComparator.Create);
+      TDBParadoxIntlComparator.Create);
     Comparators.RegisterComparatorForSortOrder('ANSIINTL',
-      TDBParadoxAnsiIntlExperimentalComparator.Create);
+      TDBParadoxAnsiIntlComparator.Create);
     Comparators.RegisterComparatorForSortOrder('DBWINUS0',
-      TDBParadoxDBWinUS0ExperimentalComparator.Create);
+      TDBParadoxDBWinUS0Comparator.Create);
+    Comparators.RegisterComparatorForSortOrder('ascii',
+      TDBParadoxAsciiComparator.Create);
     Connection.SetSecondaryComparatorFactory(Comparators);
     Connection.DatabaseName := Directory;
     Connection.MemoReadCodePage := 850;

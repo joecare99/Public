@@ -11,6 +11,7 @@ type
   published
     procedure TestAnzeigeBewahrtGedcomAenderungszeit;
     procedure TestRufnameSpitznameUndTodesursache;
+    procedure TestVornamenMitKommaImport;
     procedure TestFehlerprotokollImAbbruchdialog;
     procedure TestFamilieAnBestehendeDatenAnfuegen;
     procedure TestFamilienwohnsitzOhneAufloesbarenPartner;
@@ -689,6 +690,48 @@ begin
   end;
 end;
 
+procedure TGedcomImportTests.TestVornamenMitKommaImport;
+var
+  Pfad: string;
+  Gedcom: TStringList;
+  Dokument: TGedcomDokument;
+  Modell: TGedcomModell;
+  Ergebnis: TGedcomImportErgebnis;
+  Nummer: Integer;
+begin
+  CheckEquals('', SetupFehler);
+  Pfad := TempDatenPfad + 'vornamen-komma-test.ged';
+  Gedcom := TStringList.Create;
+  Dokument := TGedcomDokument.Create;
+  Modell := nil;
+  Ergebnis := nil;
+  try
+    Gedcom.Text := '0 HEAD'#13#10'1 CHAR ANSI'#13#10 +
+      '0 @I1@ INDI'#13#10'1 NAME Max, Franz /Test/'#13#10 +
+      '2 GIVN Max,Franz'#13#10'2 SURN Test'#13#10 +
+      '0 @I2@ INDI'#13#10'1 NAME Anna, Maria /Test/'#13#10 +
+      '0 TRLR'#13#10;
+    Gedcom.SaveToFile(Pfad);
+    DataModule2.tblPersonen.CheckBrowseMode;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.Last;
+    Nummer := DataModule2.tblPersonenNummer.AsInteger;
+    Dokument.LadeDatei(Pfad);
+    Modell := TGedcomModell.Create(Dokument);
+    Ergebnis := ImportiereGedcomModell(Dokument, Modell);
+    Check(DataModule2.tblPersonen.FindKey([Nummer + 1]));
+    CheckEquals('Max Franz', DataModule2.tblPersonenVornamen.AsString);
+    Check(DataModule2.tblPersonen.FindKey([Nummer + 2]));
+    CheckEquals('Anna Maria', DataModule2.tblPersonenVornamen.AsString);
+  finally
+    Ergebnis.Free;
+    Modell.Free;
+    Dokument.Free;
+    Gedcom.Free;
+    if FileExists(Pfad) then DeleteFile(PChar(Pfad));
+  end;
+end;
+
 procedure TGedcomImportTests.TestAnzeigeBewahrtGedcomAenderungszeit;
 var
   Pfad, LogDatei: string;
@@ -1036,10 +1079,12 @@ var
   Pfad, Zeile, Kommentar: string;
   DialogAlt: TOpenDialog;
   DialogNeu: TTestOeffnenDialog;
+  EhenMaster: TDataSource;
   I, P, Anfang, Ende: Integer;
 begin
   CheckEquals('', SetupFehler);
   Pfad := TempDatenPfad + 'chan-wiederherstellung-test.hej';
+  EhenMaster := DataModule2.tblEhen.MasterSource;
   Quelle := TStringList.Create;
   Sicherung := TStringList.Create;
   DialogNeu := TTestOeffnenDialog.Create(nil);
@@ -1105,6 +1150,16 @@ begin
     Check(not HatPersonenCHAN(DataModule2.tblPersonenKommentar.AsString),
       'Fehlende Sicherungszeit bleibt unveraendert');
     Check(not DataModule2.PersonenLadevorgangAktiv, 'Lademodus beendet');
+    DataModule2.tblPersonen.IndexDefs.Update;
+    Check(DataModule2.tblPersonen.IndexDefs.Find('vat') <> nil,
+      'Sekundaerindex vat nach Wiederherstellung vorhanden');
+    Check(DataModule2.tblPersonen.IndexDefs.Find('gebo') <> nil,
+      'Sekundaerindex gebo nach Wiederherstellung vorhanden');
+    DataModule2.tblEhen.IndexDefs.Update;
+    Check(DataModule2.tblEhen.IndexDefs.Find('num') <> nil,
+      'Sekundaerindex num nach Wiederherstellung vorhanden');
+    Check(DataModule2.tblEhen.MasterSource = EhenMaster,
+      'Detailverknuepfung nach Wiederherstellung wiederhergestellt');
 
     DataModule2.tblPersonen.DisableControls;
     try
