@@ -32,12 +32,12 @@ end;
 
 procedure TBDEGrafikTextQuelle.Positioniere(ANummer: Integer);
 begin
-  FDaten.tblPersonen7.FindKey([ANummer]);
+  FDaten.Suche(FDaten.Personen7DataSet, [ANummer]);
 end;
 
 procedure TBDEGrafikTextQuelle.Standardindex;
 begin
-  FDaten.tblPersonen7.IndexName := '';
+  FDaten.Sortiere(FDaten.Personen7DataSet, soStandard);
 end;
 
 procedure TBDEGrafikTextQuelle.ErstelleTexte(APartner: Integer;

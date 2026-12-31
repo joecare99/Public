@@ -54,11 +54,15 @@ type
     SpinEdit2: TSpinEdit; //328
     sbtFertig: TSpeedButton; //32C
     sbtAbbruch: TSpeedButton; //330
+    chkZentriert: TCheckBox;
+    lblHalbspalten: TLabel;
+    cmbHalbspalten: TComboBox;
     procedure sbtAbbruchClick(Sender: TObject); //005627F8
     procedure sbtFertigClick(Sender: TObject); //00562814
     procedure radMarkierungenl246schenClick(Sender: TObject); //00562770
     procedure FormShow(Sender: TObject); //005625DC
     procedure radAllemarkierenClick(Sender: TObject); //005626E8
+    procedure chkZentriertClick(Sender: TObject);
   end;
 
 var
@@ -123,11 +127,31 @@ begin
     SpinEdit2.Visible := False;
   end;
 
+  { Neue Layout-Optionen nur fuer die vertikale Vorfahren-Grafik. }
+  chkZentriert.Visible := gModus = 'Vorgr2';
+  lblHalbspalten.Visible := gModus = 'Vorgr2';
+  cmbHalbspalten.Visible := gModus = 'Vorgr2';
+  if gModus = 'Vorgr2' then
+  begin
+    chkZentriert.Checked := gGrafikVorfahrenZentriert;
+    if (gGrafikVorfahrenLueckenHalbspalten >= 0) and
+       (gGrafikVorfahrenLueckenHalbspalten <= 2) then
+      cmbHalbspalten.ItemIndex := gGrafikVorfahrenLueckenHalbspalten
+    else
+      cmbHalbspalten.ItemIndex := 0;
+    cmbHalbspalten.Enabled := not chkZentriert.Checked;
+  end;
+
   { The listing evaluates Pos('Vorgr', ...) and then activates the spin
     edit for the number of generations. The result of the Pos call is not
     used for a branch - the flags it sets are never tested - so the
     activation is unconditional in the original as well. }
   ActiveControl := SpinEdit1;
+end;
+
+procedure TForm12.chkZentriertClick(Sender: TObject);
+begin
+  cmbHalbspalten.Enabled := not chkZentriert.Checked;
 end;
 
 // 005626E8
@@ -181,6 +205,16 @@ begin
     if chkHofname.Checked then gIntWert125 := 1;
     if chkBekenntnis.Checked then gIntWert126 := 1;
     if chkLeereBoxenzeichnen.Checked then gIntWert127 := 1;
+  end;
+  if gModus = 'Vorgr2' then
+  begin
+    gGrafikVorfahrenZentriert := chkZentriert.Checked;
+    if cmbHalbspalten.ItemIndex < 0 then
+      gGrafikVorfahrenLueckenHalbspalten := 0
+    else if cmbHalbspalten.ItemIndex > 2 then
+      gGrafikVorfahrenLueckenHalbspalten := 2
+    else
+      gGrafikVorfahrenLueckenHalbspalten := cmbHalbspalten.ItemIndex;
   end;
   if gIntWert121 <> 0 then
   begin

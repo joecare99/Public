@@ -25,22 +25,22 @@ end;
 
 procedure TBDEFaecherQuelle.Oeffne;
 begin
-  FDaten.tblPersonen7.Open;
-  FDaten.tblPersonen7.IndexName := '';
+  FDaten.Personen7DataSet.Open;
+  FDaten.Sortiere(FDaten.Personen7DataSet, soStandard);
 end;
 
 function TBDEFaecherQuelle.LesePerson(ANummer: Integer;
   out APerson: TFaecherPerson): Boolean;
 begin
-  Result := FDaten.tblPersonen7.FindKey([ANummer]);
+  Result := FDaten.Suche(FDaten.Personen7DataSet, [ANummer]);
   if not Result then Exit;
-  APerson.Nummer := FDaten.tblPersonen7Nummer.AsInteger;
-  APerson.Vater := FDaten.tblPersonen7Vater.AsInteger;
-  APerson.Mutter := FDaten.tblPersonen7Mutter.AsInteger;
-  APerson.Name := FDaten.tblPersonen7Name.AsString;
-  APerson.Vornamen := FDaten.tblPersonen7Vornamen.AsString;
-  APerson.Geburtsjahr := FDaten.tblPersonen7Gebjahr.AsString;
-  APerson.Sterbejahr := FDaten.tblPersonen7Stjahr.AsString;
+  APerson.Nummer := FDaten.Personen7DataSet.FieldByName('Nummer').AsInteger;
+  APerson.Vater := FDaten.Personen7DataSet.FieldByName('Vater').AsInteger;
+  APerson.Mutter := FDaten.Personen7DataSet.FieldByName('Mutter').AsInteger;
+  APerson.Name := FDaten.Personen7DataSet.FieldByName('Name').AsString;
+  APerson.Vornamen := FDaten.Personen7DataSet.FieldByName('Vornamen').AsString;
+  APerson.Geburtsjahr := FDaten.Personen7DataSet.FieldByName('Gebjahr').AsString;
+  APerson.Sterbejahr := FDaten.Personen7DataSet.FieldByName('Stjahr').AsString;
 end;
 
 end.

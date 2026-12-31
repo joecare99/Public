@@ -2,7 +2,7 @@ unit AHNGedcomSourceTitleRecordKopie;
 
 interface
 
-uses SysUtils, DBTables;
+uses SysUtils, DB;
 
 type
   TAhnenGedcomQuellentitelDatensatz = record
@@ -13,17 +13,18 @@ type
     Abk, Ereig, Von, Bis, Standort, Publ, Bestand, Bem, Med: AnsiString;
   end;
 
-procedure BeginneAhnenGedcomQuellentitel(AQuelle: TTable;
+procedure BeginneAhnenGedcomQuellentitel(AQuelle: TDataSet;
   const ATitel: AnsiString; var ADatensatz: TAhnenGedcomQuellentitelDatensatz);
 procedure LeseAhnenGedcomQuellentitelzeile(
   var ADatensatz: TAhnenGedcomQuellentitelDatensatz;
   const AZeile: AnsiString);
-procedure SchreibeAhnenGedcomQuellentitel(AQuelle: TTable;
+procedure SchreibeAhnenGedcomQuellentitel(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomQuellentitelDatensatz);
 
 implementation
 
-procedure BeginneAhnenGedcomQuellentitel(AQuelle: TTable;
+uses AHNDatenmodul;
+procedure BeginneAhnenGedcomQuellentitel(AQuelle: TDataSet;
   const ATitel: AnsiString; var ADatensatz: TAhnenGedcomQuellentitelDatensatz);
 begin
   ADatensatz.Titel := ATitel;
@@ -46,7 +47,7 @@ begin
   ADatensatz.Bem := '';
   ADatensatz.Med := '';
 
-  ADatensatz.Neu := not AQuelle.FindKey([ATitel]);
+  ADatensatz.Neu := not TDataModule2.DataSetFindKey(AQuelle, [ATitel]);
   if not ADatensatz.Neu then
   begin
     ADatensatz.Abk := AQuelle.FieldByName('Abk').AsString;
@@ -145,7 +146,7 @@ begin
   end;
 end;
 
-procedure SchreibeAhnenGedcomQuellentitel(AQuelle: TTable;
+procedure SchreibeAhnenGedcomQuellentitel(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomQuellentitelDatensatz);
 var
   Vorhanden: Boolean;
@@ -156,7 +157,7 @@ begin
     ADatensatz.HatMed) then
     Exit;
 
-  Vorhanden := AQuelle.FindKey([ADatensatz.Titel]);
+  Vorhanden := TDataModule2.DataSetFindKey(AQuelle, [ADatensatz.Titel]);
   if Vorhanden then
     AQuelle.Edit
   else

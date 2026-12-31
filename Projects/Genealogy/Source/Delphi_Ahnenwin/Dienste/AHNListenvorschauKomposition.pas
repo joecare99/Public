@@ -12,7 +12,7 @@ uses
 
 procedure ListenberichtVorbereiten(const ATitel, AUntertitel: string);
 begin
-  DataModule2.tblAusgabeZeilen.Close;
+  DataModule2.AusgabeZeilenDataSet.Close;
   DruckvorschauForm.ZeigeListenwerkzeuge;
   DruckvorschauForm.SetzeVorschaustandard;
   DataModule2.OeffneListenberichtDaten;

@@ -7,7 +7,7 @@ procedure GeschachtelteNachfahrenBefehlAusfuehren;
 implementation
 
 uses
-  SysUtils, Classes, Forms, Dialogs, AHNGlobals, AHNDatenmodul, AHNHauptfenster,
+  SysUtils, Classes, Forms, Dialogs, DB, AHNGlobals, AHNDatenmodul, AHNHauptfenster,
   AHNDruckvorschau, AHNInterneBerichtOptionen,
   AHNGeschachtelteNachfahrenVertrag, AHNGeschachtelteNachfahrenDienst,
   AHNGeschachtelteNachfahrenVM, AHNGeschachtelteNachfahrenFormat,
@@ -71,7 +71,9 @@ procedure TGeschachtelteNachfahrenDatenPort.ErzeugeListe(
   AStartNummer: Integer; const AGeschlecht: string; AZeilen: TStrings;
   out ATitel, AUntertitel: string);
 begin
-  ErzeugeGeschachtelteNachfahren(DataModule2, AStartNummer, AGeschlecht,
+  ErzeugeGeschachtelteNachfahren(DataModule2, DataModule2.PersonenDataSet,
+    DataModule2.Personen6DataSet, DataModule2.Personen7DataSet,
+    DataModule2.Ehen4DataSet, AStartNummer, AGeschlecht,
     AZeilen, FormatiereGeschachtelteStartperson,
     FormatiereGeschachteltePerson, GeschachtelteFormatRegeln,
     ATitel, AUntertitel);
@@ -138,15 +140,19 @@ var
   ansicht: IGeschachtelteNachfahrenAnsicht;
   dienst: TGeschachtelteNachfahrenDienst;
   viewModel: TGeschachtelteNachfahrenViewModel;
-  filter6, filter7, index6, index7: string;
+  filter6, filter7: string;
+  index6, index7: TSortierung;
   gefiltert6, gefiltert7: Boolean;
+  Personen6, Personen7: TDataSet;
 begin
-  filter6 := DataModule2.tblPersonen6.Filter;
-  filter7 := DataModule2.tblPersonen7.Filter;
-  gefiltert6 := DataModule2.tblPersonen6.Filtered;
-  gefiltert7 := DataModule2.tblPersonen7.Filtered;
-  index6 := DataModule2.tblPersonen6.IndexName;
-  index7 := DataModule2.tblPersonen7.IndexName;
+  Personen6 := DataModule2.Personen6DataSet;
+  Personen7 := DataModule2.Personen7DataSet;
+  filter6 := Personen6.Filter;
+  filter7 := Personen7.Filter;
+  gefiltert6 := Personen6.Filtered;
+  gefiltert7 := Personen7.Filtered;
+  index6 := DataModule2.AktuelleSortierung(Personen6);
+  index7 := DataModule2.AktuelleSortierung(Personen7);
   daten := TGeschachtelteNachfahrenDatenPort.Create;
   ansicht := TGeschachtelteNachfahrenAnsichtPort.Create;
   dienst := nil;
@@ -160,14 +166,14 @@ begin
     dienst.Free;
     ansicht := nil;
     daten := nil;
-    DataModule2.tblPersonen6.Filtered := False;
-    DataModule2.tblPersonen7.Filtered := False;
-    DataModule2.tblPersonen6.Filter := filter6;
-    DataModule2.tblPersonen7.Filter := filter7;
-    DataModule2.tblPersonen6.IndexName := index6;
-    DataModule2.tblPersonen7.IndexName := index7;
-    DataModule2.tblPersonen6.Filtered := gefiltert6;
-    DataModule2.tblPersonen7.Filtered := gefiltert7;
+    Personen6.Filtered := False;
+    Personen7.Filtered := False;
+    Personen6.Filter := filter6;
+    Personen7.Filter := filter7;
+    DataModule2.Sortiere(Personen6, index6);
+    DataModule2.Sortiere(Personen7, index7);
+    Personen6.Filtered := gefiltert6;
+    Personen7.Filtered := gefiltert7;
   end;
 end;
 

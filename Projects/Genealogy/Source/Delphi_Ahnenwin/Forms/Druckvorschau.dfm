@@ -235,6 +235,16 @@ object DruckvorschauForm: TDruckvorschauForm
       Visible = False
       OnClick = btnA3Click
     end
+    object chkFrei: TCheckBox
+      Left = 365
+      Top = 34
+      Width = 45
+      Height = 17
+      Caption = 'frei'
+      TabOrder = 12
+      Visible = False
+      OnClick = chkFreiClick
+    end
     object cmbWert1: TComboBox
       Left = 13
       Top = 24

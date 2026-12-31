@@ -33,6 +33,7 @@ const
   GedTagCONT = 'CONT';
   GedTagCREM = 'CREM';
   GedTagCTRY = 'CTRY';
+  GedTagDATA = 'DATA';
   GedTagDATE = 'DATE';
   GedTagDEAT = 'DEAT';
   GedTagDEST = 'DEST';
@@ -86,6 +87,7 @@ const
   GedTagPUBL = 'PUBL';
   GedTagREFN = 'REFN';
   GedTagRELI = 'RELI';
+  GedTagREPO = 'REPO';
   GedTagRESI = 'RESI';
   GedTagRETI = 'RETI';
   GedTagSEX = 'SEX';

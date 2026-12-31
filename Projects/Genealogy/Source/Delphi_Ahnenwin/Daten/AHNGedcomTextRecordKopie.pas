@@ -2,7 +2,7 @@ unit AHNGedcomTextRecordKopie;
 
 interface
 
-uses DBTables;
+uses DB;
 
 type
   TAhnenGedcomTextDatensatzArt = (gtdaRepository, gtdaNotiz);
@@ -13,12 +13,12 @@ type
     AlteKennung, Inhalt, Volltext: AnsiString;
   end;
 
-procedure SchreibeAhnenGedcomTextDatensatz(AZiel: TTable;
+procedure SchreibeAhnenGedcomTextDatensatz(AZiel: TDataSet;
   const ADatensatz: TAhnenGedcomTextDatensatz);
 
 implementation
 
-procedure SchreibeAhnenGedcomTextDatensatz(AZiel: TTable;
+procedure SchreibeAhnenGedcomTextDatensatz(AZiel: TDataSet;
   const ADatensatz: TAhnenGedcomTextDatensatz);
 begin
   AZiel.Append;

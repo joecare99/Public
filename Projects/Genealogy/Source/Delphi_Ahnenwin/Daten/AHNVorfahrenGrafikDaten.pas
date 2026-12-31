@@ -31,24 +31,24 @@ end;
 
 procedure TBDEVorfahrenGrafikQuelle.Oeffne;
 begin
-  FDaten.tblPersonen7.Open;
-  FDaten.tblPersonen7.IndexName := '';
-  FDaten.tblPersonen7.IndexName := '';
-  FDaten.tblPersonen7.First;
+  FDaten.Personen7DataSet.Open;
+  FDaten.Sortiere(FDaten.Personen7DataSet, soStandard);
+  FDaten.Sortiere(FDaten.Personen7DataSet, soStandard);
+  FDaten.Personen7DataSet.First;
 end;
 
 procedure TBDEVorfahrenGrafikQuelle.Positioniere(ANummer: Integer);
 begin
-  FDaten.tblPersonen7.FindKey([ANummer]);
+  FDaten.Suche(FDaten.Personen7DataSet, [ANummer]);
 end;
 
 function TBDEVorfahrenGrafikQuelle.AktuellePerson: TGrafikPersonStammdaten;
 begin
-  Result.Nummer := FDaten.tblPersonen7Nummer.AsInteger;
-  Result.Vater := FDaten.tblPersonen7Vater.AsInteger;
-  Result.Mutter := FDaten.tblPersonen7Mutter.AsInteger;
-  Result.ID := FDaten.tblPersonen7IDNR.AsString;
-  Result.Geschlecht := FDaten.tblPersonen7Geschlecht.AsString;
+  Result.Nummer := FDaten.Personen7DataSet.FieldByName('Nummer').AsInteger;
+  Result.Vater := FDaten.Personen7DataSet.FieldByName('Vater').AsInteger;
+  Result.Mutter := FDaten.Personen7DataSet.FieldByName('Mutter').AsInteger;
+  Result.ID := FDaten.Personen7DataSet.FieldByName('IDNR').AsString;
+  Result.Geschlecht := FDaten.Personen7DataSet.FieldByName('Geschlecht').AsString;
 end;
 
 function TBDEVorfahrenGrafikQuelle.Bildpfad(ANummer: Integer): AnsiString;

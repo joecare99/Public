@@ -2,7 +2,7 @@ unit AHNGedcomPersonContactKopie;
 
 interface
 
-uses DBTables;
+uses DB;
 
 type
   TAhnenGedcomPersonKontakt = record
@@ -17,7 +17,7 @@ procedure SetzeAhnenGedcomPersonTelefon(
   var ADatensatz: TAhnenGedcomPersonKontakt; const AWert: AnsiString);
 procedure SetzeAhnenGedcomPersonWebadresse(
   var ADatensatz: TAhnenGedcomPersonKontakt; const AWert: AnsiString);
-procedure SchreibeAhnenGedcomPersonKontakt(AQuelle: TTable;
+procedure SchreibeAhnenGedcomPersonKontakt(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomPersonKontakt);
 
 implementation
@@ -53,7 +53,7 @@ begin
   ADatensatz.UrVorhanden := True;
 end;
 
-procedure SchreibeAhnenGedcomPersonKontakt(AQuelle: TTable;
+procedure SchreibeAhnenGedcomPersonKontakt(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomPersonKontakt);
 begin
   if ADatensatz.EmaVorhanden then

@@ -16,7 +16,7 @@ unit AHNGlobals;
 interface
 
 uses
-  SysUtils, Classes, DB, DBTables, DBCommon, Controls, Graphics, Forms,
+  SysUtils, Classes, Controls, Graphics, Forms,
   AHNVerwandtschaftsLayout, AHNVorfahrenSpiegelQuelle, AHNNachfahrenSpiegelQuelle;
 
 type
@@ -179,6 +179,8 @@ var
   gIntWert125: Integer; //0061F2D0  used by Unit12, Unit13
   gIntWert126: Integer; //0061F2D4  used by Unit12, Unit13
   gIntWert127: Integer; //0061F2D8  used by Unit12
+  gGrafikVorfahrenZentriert: Boolean;
+  gGrafikVorfahrenLueckenHalbspalten: Integer;
   gIntWert13: Integer; //0061F2DC  used by Unit13
   gStrReserve3: AnsiString; //0061F2E0  used by Unit13
   gStrReserve4: AnsiString; //0061F2E4  used by Unit13
@@ -336,7 +338,6 @@ var
   gStrTextWert313: AnsiString; //02536854  used by Unit3
   gStrTextWert314: AnsiString; //02536858  used by Unit3
   gStrTextWert315: AnsiString; //0253685C  used by Unit3
-  gObjTextWert3: TTable; //02536860  used by Unit3
   gIntWert311: Integer; //02536864  used by Unit3
   gIntWert312: Integer; //02536868  used by Unit3
   gIntWert15: Integer; //0253686C  used by Unit1, Unit3

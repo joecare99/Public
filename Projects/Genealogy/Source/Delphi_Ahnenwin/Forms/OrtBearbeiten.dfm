@@ -239,7 +239,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'Abk'
     TextHint = 'Ortsabk'#252'rzung eingeben'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -255,7 +255,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'Gde'
     TextHint = 'Gemeinde eingeben'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -271,7 +271,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'Lkr'
     TextHint = 'Landkreis eingeben'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -287,7 +287,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'Bland'
     TextHint = 'Bundesland eingeben'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -303,7 +303,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'Land'
     TextHint = 'L'#228'nderk'#252'rzel eingeben'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -319,7 +319,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'Pfr'
     TextHint = 'Pfarrei oder Kirchspiel'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -335,7 +335,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'Lg'
     TextHint = 'L'#228'ngengrad eingeben'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -351,7 +351,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'Bg'
     TextHint = 'Breitengrad eingeben'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -367,7 +367,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'RegBez'
     TextHint = 'Regierungsbezirk eingeben'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -383,7 +383,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'PLZ'
     TextHint = 'Postleitzahl eingeben'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -518,7 +518,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'Gov'
     TextHint = 'GOV-Kennung eingeben'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -534,7 +534,7 @@ object Form33: TForm33
     Height = 24
     DataField = 'Maid'
     TextHint = 'Maidenhead-Kennung'
-    DataSource = DataModule2.dscOrte
+    DataSource = dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -542,5 +542,9 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
     TabOrder = 10
+  end
+  object dscOrte: TDataSource
+    Left = 8
+    Top = 8
   end
 end

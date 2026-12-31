@@ -2,7 +2,7 @@ unit AHNGedcomEheKopie;
 
 interface
 
-uses DBTables;
+uses DB;
 
 type
   TAhnenGedcomEhe = record
@@ -24,13 +24,13 @@ type
 
 procedure VerarbeiteAhnenGedcomEhe(var AEhe: TAhnenGedcomEhe;
   ADatumParser: TAhnenGedcomDatumParser);
-procedure SchreibeAhnenGedcomEhepaar(AZiel: TTable;
+procedure SchreibeAhnenGedcomEhepaar(AZiel: TDataSet;
   const AEhe: TAhnenGedcomEhe;
   AQuellenAufloeser: TAhnenGedcomQuellenAufloeser);
 
 implementation
 
-uses SysUtils, AHNEheDaten;
+uses SysUtils, AHNEheDaten, AHNDatenmodul;
 
 procedure ZerlegeDatum(const AText: AnsiString;
   ADatumParser: TAhnenGedcomDatumParser;
@@ -127,7 +127,7 @@ begin
     AEhe.ScheidungQuelle := '';
 end;
 
-procedure SchreibeQuellenfeld(AZiel: TTable; const AFeld: string;
+procedure SchreibeQuellenfeld(AZiel: TDataSet; const AFeld: string;
   const AReferenz: AnsiString;
   AQuellenAufloeser: TAhnenGedcomQuellenAufloeser);
 var
@@ -145,12 +145,12 @@ begin
     AZiel.FieldByName(AFeld).AsString := Text;
 end;
 
-procedure SchreibeAhnenGedcomEhe(AZiel: TTable; ANummer,
+procedure SchreibeAhnenGedcomEhe(AZiel: TDataSet; ANummer,
   APartnerNummer: Integer; const AEhe: TAhnenGedcomEhe;
   AQuellenAufloeser: TAhnenGedcomQuellenAufloeser;
   ASchreibeQuellen: Boolean);
 begin
-  if not AZiel.FindKey([ANummer]) then
+  if not TDataModule2.DataSetFindKey(AZiel, [ANummer]) then
   begin
     AZiel.Append;
     AZiel.FieldByName('Nummer').AsInteger := ANummer;
@@ -200,7 +200,7 @@ begin
   AZiel.Post;
 end;
 
-procedure SchreibeAhnenGedcomEhepaar(AZiel: TTable;
+procedure SchreibeAhnenGedcomEhepaar(AZiel: TDataSet;
   const AEhe: TAhnenGedcomEhe;
   AQuellenAufloeser: TAhnenGedcomQuellenAufloeser);
 begin

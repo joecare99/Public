@@ -2,7 +2,7 @@ unit AHNGedcomPersonAddressKopie;
 
 interface
 
-uses DBTables;
+uses DB;
 
 type
   TAhnenGedcomPersonAdresse = record
@@ -15,7 +15,7 @@ procedure LeereAhnenGedcomPersonAdresse(var ADatensatz: TAhnenGedcomPersonAdress
 function ErfasseAhnenGedcomPersonAdresszeile(
   var ADatensatz: TAhnenGedcomPersonAdresse; const AZeile: AnsiString;
   AFormat4: Boolean): Boolean;
-procedure SchreibeAhnenGedcomPersonAdresse(AQuelle: TTable;
+procedure SchreibeAhnenGedcomPersonAdresse(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomPersonAdresse);
 
 implementation
@@ -100,7 +100,7 @@ begin
     Result := False;
 end;
 
-procedure SchreibeAhnenGedcomPersonAdresse(AQuelle: TTable;
+procedure SchreibeAhnenGedcomPersonAdresse(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomPersonAdresse);
 begin
   if ADatensatz.Adr1Vorhanden then

@@ -101,6 +101,12 @@ end;
 function TFamilienblattDruckAnsichtPort.ZeigeParameter: Boolean;
 begin
   FPersonenbild.Assign(Form1.BearbeitenFrame.imgPersonenbild.Picture);
+  Form17.BindeDaten(DataModule2.AusgabeZeilenDataSet,
+    DataModule2.Personen2DataSet, DataModule2.Personen7DataSet,
+    DataModule2.PersonenDataSet, DataModule2.Ehen2DataSet,
+    DataModule2.Ehen3DataSet, DataModule2.Ehen4DataSet,
+    DataModule2.GedcomQuellenTitelDataSet, DataModule2.AdoptionenDataSet,
+    DataModule2.OrteDataSet);
   Result := Form17.ShowModal <> 2;
 end;
 

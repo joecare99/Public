@@ -95,7 +95,7 @@ begin
     Caption, Controls und ihren ShowModal-Aufrufern unveraendert. }
   Check(Assigned(Form3), 'Form3 existiert weiterhin');
   Check(Form3.Caption = 'Auswahl', 'Form3-Caption unveraendert');
-  CheckEquals(10, Form3.ComponentCount, 'Form3 hat weiter 10 Komponenten');
+  CheckEquals(9, Form3.ComponentCount, 'Form3 hat weiter 9 Komponenten');
   Check(Assigned(Form3.edtNameOderNummer), 'Erstes Edit bleibt in Form3');
   Check(Assigned(Form3.btnSuchen), 'suchen-Button bleibt in Form3');
 end;

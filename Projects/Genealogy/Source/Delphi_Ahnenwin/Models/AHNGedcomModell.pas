@@ -579,10 +579,10 @@ end;
 
 function TGedcomModell.LeseOrt(AKnoten: TGedcomKnoten): TGedcomOrt;
 var
-  Ziel, Map: TGedcomKnoten;
+  Ziel, Map, NameKnoten: TGedcomKnoten;
   BesuchteOrte: TStringList;
   P, I: Integer;
-  FormatText, Rest, Teil: string;
+  FormatText, Rest, Teil, NameAusLoc: string;
   Namen, Werte: TStringList;
 
   procedure OrtsnamenLesen(AOrt: TGedcomKnoten);
@@ -683,10 +683,24 @@ begin
   if (Ziel <> nil) and SameText(Ziel.Tag, GedTagExtLOC) then
   begin
     OrtsnamenLesen(Ziel);
-    if Result.Name = '' then Result.Name := Ziel.WertVon(GedTagNAME);
+    { Der _LOC-NAME ist der vollstaendige Ortsname. PLAC zerlegt seinen
+      Wert dagegen an jedem Komma; ein Komma im Ortsnamen wuerde sonst
+      den Namen abschneiden. }
+    NameKnoten := Ziel.Kind(GedTagNAME);
+    if NameKnoten <> nil then
+    begin
+      NameAusLoc := Trim(TextMitFortsetzung(NameKnoten));
+      if NameAusLoc <> '' then Result.Name := NameAusLoc;
+    end;
     Result.PLZ := Ziel.WertVon(GedTagExtPOST);
     if Result.PLZ = '' then
       Result.PLZ := Ziel.WertVon(GedTagExtFPOST);
+    if Trim(Ziel.WertVon(GedTagExtFCNTY)) <> '' then
+      Result.Kreis := Trim(Ziel.WertVon(GedTagExtFCNTY));
+    if Trim(Ziel.WertVon(GedTagExtFSTAE)) <> '' then
+      Result.Bundesland := Trim(Ziel.WertVon(GedTagExtFSTAE));
+    if Trim(Ziel.WertVon(GedTagExtFCTRY)) <> '' then
+      Result.Staat := Trim(Ziel.WertVon(GedTagExtFCTRY));
     Result.Gov := Ziel.WertVon(GedTagExtGOV);
     Result.Maid := Ziel.WertVon(GedTagExtMAIDENHEAD);
     Map := Ziel.Kind(GedTagMAP);

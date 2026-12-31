@@ -2,7 +2,7 @@ unit AHNGedcomPhase3EheKopie;
 
 interface
 
-uses DBTables;
+uses DB;
 
 type
   TAhnenGedcomPhase3Familie = record
@@ -16,17 +16,17 @@ type
     Kommentar: AnsiString;
   end;
 
-procedure SchreibeAhnenGedcomPhase3Ehepaar(AEhen, Personen: TTable;
+procedure SchreibeAhnenGedcomPhase3Ehepaar(AEhen, Personen: TDataSet;
   const AFamilie: TAhnenGedcomPhase3Familie);
 
 implementation
 
-uses SysUtils;
+uses SysUtils, AHNDatenmodul;
 
-procedure SchreibePersonenkommentar(Personen: TTable; ANummer: Integer;
+procedure SchreibePersonenkommentar(Personen: TDataSet; ANummer: Integer;
   const AKommentar: AnsiString);
 begin
-  Personen.FindKey([ANummer]);
+  TDataModule2.DataSetFindKey(Personen, [ANummer]);
   Personen.Edit;
   if Trim(AKommentar) <> '' then
     Personen.FieldByName('Kommentar').AsString :=
@@ -38,7 +38,7 @@ begin
   Personen.Edit;
 end;
 
-procedure SchreibeAhnenGedcomPhase3Ehe(AEhen, Personen: TTable;
+procedure SchreibeAhnenGedcomPhase3Ehe(AEhen, Personen: TDataSet;
   ANummer, APartner: Integer; const AFamilie: TAhnenGedcomPhase3Familie);
 begin
   AEhen.Append;
@@ -83,7 +83,7 @@ begin
   AEhen.Post;
 end;
 
-procedure SchreibeAhnenGedcomPhase3Ehepaar(AEhen, Personen: TTable;
+procedure SchreibeAhnenGedcomPhase3Ehepaar(AEhen, Personen: TDataSet;
   const AFamilie: TAhnenGedcomPhase3Familie);
 begin
   if (AFamilie.Ehemann <= 0) or (AFamilie.Ehefrau <= 0) then Exit;

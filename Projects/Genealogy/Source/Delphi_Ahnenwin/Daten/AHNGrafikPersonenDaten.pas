@@ -25,17 +25,17 @@ end;
 
 procedure TBDEGrafikPersonenQuelle.Positioniere(ANummer: Integer);
 begin
-  FDaten.tblPersonen7.FindKey([ANummer]);
+  FDaten.Suche(FDaten.Personen7DataSet, [ANummer]);
 end;
 
 function TBDEGrafikPersonenQuelle.Name: AnsiString;
 begin
-  Result := FDaten.tblPersonen7Name.AsString;
+  Result := FDaten.Personen7DataSet.FieldByName('Name').AsString;
 end;
 
 function TBDEGrafikPersonenQuelle.Vornamen: AnsiString;
 begin
-  Result := FDaten.tblPersonen7Vornamen.AsString;
+  Result := FDaten.Personen7DataSet.FieldByName('Vornamen').AsString;
 end;
 
 end.

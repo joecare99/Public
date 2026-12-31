@@ -31,30 +31,30 @@ end;
 
 procedure TBDENachfahrenSpiegelQuelle.Oeffne(ANummer: Integer);
 begin
-  FDaten.tblPersonen.IndexName := '';
-  FDaten.tblEhen2.IndexName := 'num';
-  FDaten.tblPersonen.FindKey([ANummer]);
-  FDaten.tblPersonen.DisableControls;
+  FDaten.Sortiere(FDaten.PersonenDataSet, soStandard);
+  FDaten.Sortiere(FDaten.Ehen2DataSet, soNummer);
+  FDaten.Suche(FDaten.PersonenDataSet, [ANummer]);
+  FDaten.PersonenDataSet.DisableControls;
 end;
 
 procedure TBDENachfahrenSpiegelQuelle.Schliesse(ANummer: Integer);
 begin
   try
-    FDaten.tblPersonen.IndexName := '';
-    FDaten.tblPersonen.FindKey([ANummer]);
+    FDaten.Sortiere(FDaten.PersonenDataSet, soStandard);
+    FDaten.Suche(FDaten.PersonenDataSet, [ANummer]);
   finally
-    FDaten.tblPersonen.EnableControls;
+    FDaten.PersonenDataSet.EnableControls;
   end;
 end;
 
 function TBDENachfahrenSpiegelQuelle.LesePerson(ANummer: Integer): TGrafikPersonStammdaten;
 begin
-  FDaten.tblPersonen.FindKey([ANummer]);
-  Result.Nummer := FDaten.tblPersonenNummer.AsInteger;
-  Result.Vater := FDaten.tblPersonenVater.AsInteger;
-  Result.Mutter := FDaten.tblPersonenMutter.AsInteger;
-  Result.ID := FDaten.tblPersonenIDNR.AsString;
-  Result.Geschlecht := FDaten.tblPersonenGeschlecht.AsString;
+  FDaten.Suche(FDaten.PersonenDataSet, [ANummer]);
+  Result.Nummer := FDaten.PersonenDataSet.FieldByName('Nummer').AsInteger;
+  Result.Vater := FDaten.PersonenDataSet.FieldByName('Vater').AsInteger;
+  Result.Mutter := FDaten.PersonenDataSet.FieldByName('Mutter').AsInteger;
+  Result.ID := FDaten.PersonenDataSet.FieldByName('IDNR').AsString;
+  Result.Geschlecht := FDaten.PersonenDataSet.FieldByName('Geschlecht').AsString;
 end;
 
 function TBDENachfahrenSpiegelQuelle.LeseVerbindungen(
@@ -63,23 +63,23 @@ var
   N: Integer;
 begin
   SetLength(Result, 0);
-  if FDaten.tblEhen2.FindKey([ANummer]) then
-    while (not FDaten.tblEhen2.Eof) and
-      (FDaten.tblEhen2Nummer.AsInteger = ANummer) do
+  if FDaten.Suche(FDaten.Ehen2DataSet, [ANummer]) then
+    while (not FDaten.Ehen2DataSet.Eof) and
+      (FDaten.Ehen2DataSet.FieldByName('Nummer').AsInteger = ANummer) do
     begin
       N := Length(Result);
       SetLength(Result, N + 1);
-      Result[N].Partner := FDaten.tblEhen2Epnum.AsInteger;
-      Result[N].Ereignis.Art := FDaten.tblEhen2Verbind.AsString;
-      Result[N].Ereignis.SaTag := FDaten.tblEhen2Satag.AsString;
-      Result[N].Ereignis.SaMonat := FDaten.tblEhen2Samonat.AsString;
-      Result[N].Ereignis.SaJahr := FDaten.tblEhen2Sajahr.AsString;
-      Result[N].Ereignis.SaOrt := FDaten.tblEhen2Saort.AsString;
-      Result[N].Ereignis.HTag := FDaten.tblEhen2Htag.AsString;
-      Result[N].Ereignis.HMonat := FDaten.tblEhen2Hmonat.AsString;
-      Result[N].Ereignis.HJahr := FDaten.tblEhen2Hjahr.AsString;
-      Result[N].Ereignis.HOrt := FDaten.tblEhen2Hort.AsString;
-      FDaten.tblEhen2.Next;
+      Result[N].Partner := FDaten.Ehen2DataSet.FieldByName('Epnum').AsInteger;
+      Result[N].Ereignis.Art := FDaten.Ehen2DataSet.FieldByName('Verbind').AsString;
+      Result[N].Ereignis.SaTag := FDaten.Ehen2DataSet.FieldByName('Satag').AsString;
+      Result[N].Ereignis.SaMonat := FDaten.Ehen2DataSet.FieldByName('Samonat').AsString;
+      Result[N].Ereignis.SaJahr := FDaten.Ehen2DataSet.FieldByName('Sajahr').AsString;
+      Result[N].Ereignis.SaOrt := FDaten.Ehen2DataSet.FieldByName('Saort').AsString;
+      Result[N].Ereignis.HTag := FDaten.Ehen2DataSet.FieldByName('Htag').AsString;
+      Result[N].Ereignis.HMonat := FDaten.Ehen2DataSet.FieldByName('Hmonat').AsString;
+      Result[N].Ereignis.HJahr := FDaten.Ehen2DataSet.FieldByName('Hjahr').AsString;
+      Result[N].Ereignis.HOrt := FDaten.Ehen2DataSet.FieldByName('Hort').AsString;
+      FDaten.Ehen2DataSet.Next;
     end;
 end;
 
@@ -91,26 +91,26 @@ var
 begin
   SetLength(Result, 0);
   Geschlecht := UpperCase(AGeschlecht);
-  if Geschlecht = 'M' then FDaten.tblPersonen.IndexName := 'vat'
-  else if Geschlecht = 'W' then FDaten.tblPersonen.IndexName := 'mut'
+  if Geschlecht = 'M' then FDaten.Sortiere(FDaten.PersonenDataSet, soVater)
+  else if Geschlecht = 'W' then FDaten.Sortiere(FDaten.PersonenDataSet, soMutter)
   else Exit;
   try
-    if FDaten.tblPersonen.FindKey([ANummer]) then
-      while not FDaten.tblPersonen.Eof do
+    if FDaten.Suche(FDaten.PersonenDataSet, [ANummer]) then
+      while not FDaten.PersonenDataSet.Eof do
       begin
-        if (Geschlecht = 'M') and (FDaten.tblPersonenVater.AsInteger <> ANummer) then Break;
-        if (Geschlecht = 'W') and (FDaten.tblPersonenMutter.AsInteger <> ANummer) then Break;
+        if (Geschlecht = 'M') and (FDaten.PersonenDataSet.FieldByName('Vater').AsInteger <> ANummer) then Break;
+        if (Geschlecht = 'W') and (FDaten.PersonenDataSet.FieldByName('Mutter').AsInteger <> ANummer) then Break;
         N := Length(Result);
         SetLength(Result, N + 1);
-        Result[N].Nummer := FDaten.tblPersonenNummer.AsInteger;
+        Result[N].Nummer := FDaten.PersonenDataSet.FieldByName('Nummer').AsInteger;
         if Geschlecht = 'M' then
-          Result[N].AndererElternteil := FDaten.tblPersonenMutter.AsInteger
+          Result[N].AndererElternteil := FDaten.PersonenDataSet.FieldByName('Mutter').AsInteger
         else
-          Result[N].AndererElternteil := FDaten.tblPersonenVater.AsInteger;
-        FDaten.tblPersonen.Next;
+          Result[N].AndererElternteil := FDaten.PersonenDataSet.FieldByName('Vater').AsInteger;
+        FDaten.PersonenDataSet.Next;
       end;
   finally
-    FDaten.tblPersonen.IndexName := '';
+    FDaten.Sortiere(FDaten.PersonenDataSet, soStandard);
   end;
 end;
 

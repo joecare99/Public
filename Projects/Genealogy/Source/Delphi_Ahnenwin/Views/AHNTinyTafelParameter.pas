@@ -18,6 +18,10 @@ uses
 
 type
   TOKBottomDlg = class(TForm)
+  private
+    FAusgabeZeilen: TDataSet;
+    FEhen3: TDataSet;
+    FPersonen6: TDataSet;
   published
     bvlWert2: TBevel; //2F0
     lblName: TLabel; //2F4
@@ -52,6 +56,8 @@ type
     sbtAbbruch: TSpeedButton; //368
     procedure sbtAbbruchClick(Sender: TObject); //0054F568
     procedure sbtFertigClick(Sender: TObject); //0054E0D4
+  public
+    procedure BindeDaten(AAusgabeZeilen, AEhen3, APersonen6: TDataSet);
   end;
 
 var
@@ -69,6 +75,14 @@ uses
   listings, method by method. The bodies that are still missing are
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
+
+procedure TOKBottomDlg.BindeDaten(AAusgabeZeilen, AEhen3,
+  APersonen6: TDataSet);
+begin
+  FAusgabeZeilen := AAusgabeZeilen;
+  FEhen3 := AEhen3;
+  FPersonen6 := APersonen6;
+end;
 
 procedure TOKBottomDlg.sbtAbbruchClick(Sender: TObject);
 begin
@@ -101,6 +115,9 @@ begin
   //0054E0D7-0054E0F3: mov ecx,25 = 37 -> 75 Slots [ebp-4]..[ebp-12C]
   //Nullschleife, push ecx/ebx/esi, Self nach EBX; SEH-Frame
   //(push 54F431), Handler 54F431 -> @HandleFinally.
+  if FAusgabeZeilen = nil then
+    BindeDaten(DataModule2.AusgabeZeilenDataSet, DataModule2.Ehen3DataSet,
+      DataModule2.Personen6DataSet);
   BeginneProgrammarbeit;
   try
     //0054E0F6-0054E100: durchlaufZaehler ([ebp-1C]) := 1, gruppenZaehler ([ebp-20]) := 0.
@@ -108,11 +125,11 @@ begin
     gruppenZaehler := 0;                                       //0054E100
     //0054E102-0054E14A: Table14 [0E0] Open/Close/EmptyTable/Open;
     //Table15 [0E8].Open.
-    DataModule2.tblAusgabeZeilen.Open;                          //0054E10F
-    DataModule2.tblAusgabeZeilen.Close;                         //0054E121
-    DataModule2.tblAusgabeZeilen.EmptyTable;                    //0054E133
-    DataModule2.tblAusgabeZeilen.Open;                          //0054E145
-    DataModule2.tblEhen3.Open;                          //0054E157
+    FAusgabeZeilen.Open;                          //0054E10F
+    FAusgabeZeilen.Close;                         //0054E121
+    DataModule2.LeereTabelle(FAusgabeZeilen);                    //0054E133
+    FAusgabeZeilen.Open;                          //0054E145
+    FEhen3.Open;                          //0054E157
     //0054E15C-0054E167: Screen.Cursor := crHourGlass (dx=0FFF5).
     Screen.Cursor := crHourGlass;
     //0054E16C-0054E177: INNERER Exception-Frame (push 54F001,
@@ -130,83 +147,83 @@ begin
       //Table14.Append, Zeile (1E8) := 'N ' (54F46C) + Text, Post.
       if Trim(edtName.Text) <> '' then
       begin
-        DataModule2.tblAusgabeZeilen.Append;                    //0054E1D2
-        DataModule2.tblAusgabeZeilenZeile.AsString := 'N ' + edtName.Text; //0054E1F0 (@LStrCat3)
-        DataModule2.tblAusgabeZeilen.Post;                      //0054E21C
+        FAusgabeZeilen.Append;                    //0054E1D2
+        FAusgabeZeilen.FieldByName('Zeile').AsString := 'N ' + edtName.Text; //0054E1F0 (@LStrCat3)
+        FAusgabeZeilen.Post;                      //0054E21C
       end;
       //0054E222-0054E293: Edit2 (330) mit 'A ' (54F478).
       if edtVorname.Text <> '' then
       begin
-        DataModule2.tblAusgabeZeilen.Append;                    //0054E243
-        DataModule2.tblAusgabeZeilenZeile.AsString := 'A ' + edtVorname.Text; //0054E261
-        DataModule2.tblAusgabeZeilen.Post;                      //0054E28D
+        FAusgabeZeilen.Append;                    //0054E243
+        FAusgabeZeilen.FieldByName('Zeile').AsString := 'A ' + edtVorname.Text; //0054E261
+        FAusgabeZeilen.Post;                      //0054E28D
       end;
       //0054E293-0054E304: Edit3 (334) mit 'A '.
       if edtWert3.Text <> '' then
       begin
-        DataModule2.tblAusgabeZeilen.Append;                    //0054E2B4
-        DataModule2.tblAusgabeZeilenZeile.AsString := 'A ' + edtWert3.Text; //0054E2D2
-        DataModule2.tblAusgabeZeilen.Post;                      //0054E2FE
+        FAusgabeZeilen.Append;                    //0054E2B4
+        FAusgabeZeilen.FieldByName('Zeile').AsString := 'A ' + edtWert3.Text; //0054E2D2
+        FAusgabeZeilen.Post;                      //0054E2FE
       end;
       //0054E304-0054E375: Edit4 (338) mit 'A '.
       if edtWert4.Text <> '' then
       begin
-        DataModule2.tblAusgabeZeilen.Append;                    //0054E325
-        DataModule2.tblAusgabeZeilenZeile.AsString := 'A ' + edtWert4.Text; //0054E343
-        DataModule2.tblAusgabeZeilen.Post;                      //0054E36F
+        FAusgabeZeilen.Append;                    //0054E325
+        FAusgabeZeilen.FieldByName('Zeile').AsString := 'A ' + edtWert4.Text; //0054E343
+        FAusgabeZeilen.Post;                      //0054E36F
       end;
       //0054E375-0054E3E6: Edit5 (33C) mit 'A ' (54F478).
       if edtWert5.Text <> '' then
       begin
-        DataModule2.tblAusgabeZeilen.Append;                    //0054E396
-        DataModule2.tblAusgabeZeilenZeile.AsString := 'A ' + edtWert5.Text; //0054E3B4 (@LStrCat3)
-        DataModule2.tblAusgabeZeilen.Post;                      //0054E3E0
+        FAusgabeZeilen.Append;                    //0054E396
+        FAusgabeZeilen.FieldByName('Zeile').AsString := 'A ' + edtWert5.Text; //0054E3B4 (@LStrCat3)
+        FAusgabeZeilen.Post;                      //0054E3E0
       end;
       //0054E3E6-0054E457: Edit6 (340) mit 'A '.
       if edtWert6.Text <> '' then
       begin
-        DataModule2.tblAusgabeZeilen.Append;                    //0054E407
-        DataModule2.tblAusgabeZeilenZeile.AsString := 'A ' + edtWert6.Text; //0054E425
-        DataModule2.tblAusgabeZeilen.Post;                      //0054E451
+        FAusgabeZeilen.Append;                    //0054E407
+        FAusgabeZeilen.FieldByName('Zeile').AsString := 'A ' + edtWert6.Text; //0054E425
+        FAusgabeZeilen.Post;                      //0054E451
       end;
       //0054E457-0054E4C8: Edit7 (344) mit 'T ' (54F484).
       if edtWert7.Text <> '' then
       begin
-        DataModule2.tblAusgabeZeilen.Append;                    //0054E478
-        DataModule2.tblAusgabeZeilenZeile.AsString := 'T ' + edtWert7.Text; //0054E496
-        DataModule2.tblAusgabeZeilen.Post;                      //0054E4C2
+        FAusgabeZeilen.Append;                    //0054E478
+        FAusgabeZeilen.FieldByName('Zeile').AsString := 'T ' + edtWert7.Text; //0054E496
+        FAusgabeZeilen.Post;                      //0054E4C2
       end;
       //0054E4C8-0054E5C2: Edit8 (348), Edit9 (34C), Edit10 (350)
       //je mit 'S ' (54F490).
       if edtWert8.Text <> '' then
       begin
-        DataModule2.tblAusgabeZeilen.Append;                    //0054E4E9
-        DataModule2.tblAusgabeZeilenZeile.AsString := 'S ' + edtWert8.Text; //0054E50D
-        DataModule2.tblAusgabeZeilen.Post;                      //0054E539
+        FAusgabeZeilen.Append;                    //0054E4E9
+        FAusgabeZeilen.FieldByName('Zeile').AsString := 'S ' + edtWert8.Text; //0054E50D
+        FAusgabeZeilen.Post;                      //0054E539
       end;
       if edtWert9.Text <> '' then
       begin
-        DataModule2.tblAusgabeZeilen.Append;                    //0054E566
-        DataModule2.tblAusgabeZeilenZeile.AsString := 'S ' + edtWert9.Text; //0054E58D
-        DataModule2.tblAusgabeZeilen.Post;                      //0054E5BC
+        FAusgabeZeilen.Append;                    //0054E566
+        FAusgabeZeilen.FieldByName('Zeile').AsString := 'S ' + edtWert9.Text; //0054E58D
+        FAusgabeZeilen.Post;                      //0054E5BC
       end;
       if edtWert10.Text <> '' then
       begin
-        DataModule2.tblAusgabeZeilen.Append;                    //0054E5E9
-        DataModule2.tblAusgabeZeilenZeile.AsString := 'S ' + edtWert10.Text; //0054E610
-        DataModule2.tblAusgabeZeilen.Post;                      //0054E63F
+        FAusgabeZeilen.Append;                    //0054E5E9
+        FAusgabeZeilen.FieldByName('Zeile').AsString := 'S ' + edtWert10.Text; //0054E610
+        FAusgabeZeilen.Post;                      //0054E63F
       end;
       //0054E645-0054E64A: der Dialog schliesst sich (Original ruft
       //Close ueber die globale Instanz [0061EFF4]).
       Close;                                           //0054E64A
       //0054E64F-0054E68A: Abschluss-Kennzeile der Eingabe-Phase.
-      DataModule2.tblAusgabeZeilen.Append;                      //0054E65C
-      DataModule2.tblAusgabeZeilenZeile.AsString := 'F ' + ProgrammName; //0054E675 (54F49C)
-      DataModule2.tblAusgabeZeilen.Post;                        //0054E68A
+      FAusgabeZeilen.Append;                      //0054E65C
+      FAusgabeZeilen.FieldByName('Zeile').AsString := 'F ' + ProgrammName; //0054E675 (54F49C)
+      FAusgabeZeilen.Post;                        //0054E68A
       //0054E690-0054E697: Form1.Label19 (+404) mit 'Tiny-Tafel erstellen'.
       Form1.BearbeitenFrame.ZeigeTinyTafelFortschritt;   //0054E6A2-0054E6AE
       //0054E6B3-0054E6C5: Table9.IndexName := 'namgeb' (54F4D4).
-      DataModule2.tblPersonen6.IndexName := 'namgeb';        //0054E6C5
+      DataModule2.Sortiere(FPersonen6, soNameGeburt);        //0054E6C5
       //0054E6CA-0054EFAB: drei Durchlaeufe (durchlaufZaehler = 1..3). Der erste
       //zaehlt die Gruppen nur, die beiden anderen schreiben die Zeilen.
       repeat
@@ -217,21 +234,21 @@ begin
         textB := '';                                      //0054E6EF
         //0054E6F4-0054E74A: Table9.First; Saetze mit leerem Namen
         //werden NUR AM ANFANG des Durchlaufs uebersprungen (Quirk).
-        DataModule2.tblPersonen6.First;                      //0054E701
-        while (not DataModule2.tblPersonen6.EOF) and
-              (Trim(DataModule2.tblPersonen6Name.AsString) = '') do
-          DataModule2.tblPersonen6.Next;                     //0054E708
-        if not DataModule2.tblPersonen6.EOF then
+        FPersonen6.First;                      //0054E701
+        while (not FPersonen6.EOF) and
+              (Trim(FPersonen6.FieldByName('Name').AsString) = '') do
+          FPersonen6.Next;                     //0054E708
+        if not FPersonen6.EOF then
         begin
-          alterName := DataModule2.tblPersonen6Name.AsString;     //0054E74C -> [ebp-4]
-          while not DataModule2.tblPersonen6.EOF do
+          alterName := FPersonen6.FieldByName('Name').AsString;     //0054E74C -> [ebp-4]
+          while not FPersonen6.EOF do
           begin
             //0054E766-0054E793: Fortschrittsanzeige (esi div 2).
             Inc(fortschrittIndex);                                  //0054E766
             Form1.BearbeitenFrame.SetzeFortschrittswert(
               IntToStr(fortschrittIndex div 2));                    //0054E77B-0054E7A0
-            personenNummer := DataModule2.tblPersonen6Nummer.AsInteger;  //0054E7B7 -> EBX (874)
-            aktuellerName := DataModule2.tblPersonen6Name.AsString;   //0054E7B9 -> [ebp-8]
+            personenNummer := FPersonen6.FieldByName('Nummer').AsInteger;  //0054E7B7 -> EBX (874)
+            aktuellerName := FPersonen6.FieldByName('Name').AsString;   //0054E7B9 -> [ebp-8]
             //0054E7D4-0054E8D3: bei Namenswechsel wird die abgeschlossene
             //Gruppe (wenn sie Datumsbereich UND Ortspaar hat) geschrieben
             //bzw. im ersten Durchlauf nur gezaehlt.
@@ -250,9 +267,9 @@ begin
                   textPuffer2 := UmlautObercase(aktuellerName);            //0054E86D -> [ebp-0B4]
                   zeilenText := textPuffer1 + ' ' + sMax + ':' + sMin + '  ' +
                           textPuffer2 + '\' + textA + '/' + textB; //0054E88E (@LStrCatN)
-                  DataModule2.tblAusgabeZeilen.Append;         //0054E81B
-                  DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText; //0054E8AD
-                  DataModule2.tblAusgabeZeilen.Post;           //0054E8C2
+                  FAusgabeZeilen.Append;         //0054E81B
+                  FAusgabeZeilen.FieldByName('Zeile').AsString := zeilenText; //0054E8AD
+                  FAusgabeZeilen.Post;           //0054E8C2
                 end
                 else
                   Inc(gruppenZaehler);                         //0054E8CA
@@ -266,118 +283,118 @@ begin
             //0054E902-0054E9F0: Geburtsjahr (89C) / Geburtsort (8A0).
             //sMin speichert das groesste, sMax das kleinste Jahr; die
             //jeweiligen Orte wandern nach textB bzw. textA (Namen vertauscht).
-            if (DataModule2.tblPersonen6Gebort.AsString <> '') and
-               (DataModule2.tblPersonen6Gebjahr.AsString <> '') then
+            if (FPersonen6.FieldByName('Gebort').AsString <> '') and
+               (FPersonen6.FieldByName('Gebjahr').AsString <> '') then
             begin
-              if DataModule2.tblPersonen6Gebjahr.AsString > sMin then
+              if FPersonen6.FieldByName('Gebjahr').AsString > sMin then
               begin
-                sMin := DataModule2.tblPersonen6Gebjahr.AsString; //0054E974
-                textB := DataModule2.tblPersonen6Gebort.AsString;    //0054E989
+                sMin := FPersonen6.FieldByName('Gebjahr').AsString; //0054E974
+                textB := FPersonen6.FieldByName('Gebort').AsString;    //0054E989
               end;
-              if DataModule2.tblPersonen6Gebjahr.AsString < sMax then
+              if FPersonen6.FieldByName('Gebjahr').AsString < sMax then
               begin
-                sMax := DataModule2.tblPersonen6Gebjahr.AsString; //0054E9C6
-                textA := DataModule2.tblPersonen6Gebort.AsString;    //0054E9DB
+                sMax := FPersonen6.FieldByName('Gebjahr').AsString; //0054E9C6
+                textA := FPersonen6.FieldByName('Gebort').AsString;    //0054E9DB
               end;
             end;
             //0054E9F0-0054EADE: Taufjahr (8AC) / Taufort (8B0).
-            if (DataModule2.tblPersonen6Taufort.AsString <> '') and
-               (DataModule2.tblPersonen6Taufjahr.AsString <> '') then
+            if (FPersonen6.FieldByName('Taufort').AsString <> '') and
+               (FPersonen6.FieldByName('Taufjahr').AsString <> '') then
             begin
-              if DataModule2.tblPersonen6Taufjahr.AsString > sMin then
+              if FPersonen6.FieldByName('Taufjahr').AsString > sMin then
               begin
-                sMin := DataModule2.tblPersonen6Taufjahr.AsString; //0054EA62
-                textB := DataModule2.tblPersonen6Taufort.AsString;    //0054EA77
+                sMin := FPersonen6.FieldByName('Taufjahr').AsString; //0054EA62
+                textB := FPersonen6.FieldByName('Taufort').AsString;    //0054EA77
               end;
-              if DataModule2.tblPersonen6Taufjahr.AsString < sMax then
+              if FPersonen6.FieldByName('Taufjahr').AsString < sMax then
               begin
-                sMax := DataModule2.tblPersonen6Taufjahr.AsString; //0054EAB4
-                textA := DataModule2.tblPersonen6Taufort.AsString;    //0054EAC9
+                sMax := FPersonen6.FieldByName('Taufjahr').AsString; //0054EAB4
+                textA := FPersonen6.FieldByName('Taufort').AsString;    //0054EAC9
               end;
             end;
             //0054EADE-0054EBCC: Sterbejahr (8C4) / Sterbeort (8C8).
-            if (DataModule2.tblPersonen6Stort.AsString <> '') and
-               (DataModule2.tblPersonen6Stjahr.AsString <> '') then
+            if (FPersonen6.FieldByName('Stort').AsString <> '') and
+               (FPersonen6.FieldByName('Stjahr').AsString <> '') then
             begin
-              if DataModule2.tblPersonen6Stjahr.AsString > sMin then
+              if FPersonen6.FieldByName('Stjahr').AsString > sMin then
               begin
-                sMin := DataModule2.tblPersonen6Stjahr.AsString;   //0054EB50
-                textB := DataModule2.tblPersonen6Stort.AsString;      //0054EB65
+                sMin := FPersonen6.FieldByName('Stjahr').AsString;   //0054EB50
+                textB := FPersonen6.FieldByName('Stort').AsString;      //0054EB65
               end;
-              if DataModule2.tblPersonen6Stjahr.AsString < sMax then
+              if FPersonen6.FieldByName('Stjahr').AsString < sMax then
               begin
-                sMax := DataModule2.tblPersonen6Stjahr.AsString;   //0054EBA2
-                textA := DataModule2.tblPersonen6Stort.AsString;      //0054EBB7
+                sMax := FPersonen6.FieldByName('Stjahr').AsString;   //0054EBA2
+                textA := FPersonen6.FieldByName('Stort').AsString;      //0054EBB7
               end;
             end;
             //0054EBCC-0054ECBA: Beginnjahr (8D8) / Beginnort (8DC).
-            if (DataModule2.tblPersonen6Begort.AsString <> '') and
-               (DataModule2.tblPersonen6Begjahr.AsString <> '') then
+            if (FPersonen6.FieldByName('Begort').AsString <> '') and
+               (FPersonen6.FieldByName('Begjahr').AsString <> '') then
             begin
-              if DataModule2.tblPersonen6Begjahr.AsString > sMin then
+              if FPersonen6.FieldByName('Begjahr').AsString > sMin then
               begin
-                sMin := DataModule2.tblPersonen6Begjahr.AsString;  //0054EC3E
-                textB := DataModule2.tblPersonen6Begort.AsString;     //0054EC53
+                sMin := FPersonen6.FieldByName('Begjahr').AsString;  //0054EC3E
+                textB := FPersonen6.FieldByName('Begort').AsString;     //0054EC53
               end;
-              if DataModule2.tblPersonen6Begjahr.AsString < sMax then
+              if FPersonen6.FieldByName('Begjahr').AsString < sMax then
               begin
-                sMax := DataModule2.tblPersonen6Begjahr.AsString;  //0054EC90
-                textA := DataModule2.tblPersonen6Begort.AsString;     //0054ECA5
+                sMax := FPersonen6.FieldByName('Begjahr').AsString;  //0054EC90
+                textA := FPersonen6.FieldByName('Begort').AsString;     //0054ECA5
               end;
             end;
             //0054ECBA-0054ECE3: die Ehe-Eintraege der Person in Table15
             //finden (FindKey([personenNummer]) mit Variant-Temp [ebp-0FC], Typbyte 0
             //= varEmpty statt varInteger - Quirk ohne sichtbare Wirkung).
-            if DataModule2.tblEhen3.FindKey([personenNummer]) then
+            if DataModule2.Suche(FEhen3, [personenNummer]) then
             begin
-              if DataModule2.tblEhen3Nummer.AsInteger = personenNummer then //0054EEF2
+              if FEhen3.FieldByName('Nummer').AsInteger = personenNummer then //0054EEF2
               repeat
                 //0054ECEE-0054EDDC: Hjahr (47C) / Hort (480).
-                if (DataModule2.tblEhen3Hort.AsString <> '') and
-                   (DataModule2.tblEhen3Hjahr.AsString <> '') then
+                if (FEhen3.FieldByName('Hort').AsString <> '') and
+                   (FEhen3.FieldByName('Hjahr').AsString <> '') then
                 begin
-                  if DataModule2.tblEhen3Hjahr.AsString > sMin then
+                  if FEhen3.FieldByName('Hjahr').AsString > sMin then
                   begin
-                    sMin := DataModule2.tblEhen3Hjahr.AsString; //0054ED60
-                    textB := DataModule2.tblEhen3Hort.AsString;    //0054ED75
+                    sMin := FEhen3.FieldByName('Hjahr').AsString; //0054ED60
+                    textB := FEhen3.FieldByName('Hort').AsString;    //0054ED75
                   end;
-                  if DataModule2.tblEhen3Hjahr.AsString < sMax then
+                  if FEhen3.FieldByName('Hjahr').AsString < sMax then
                   begin
-                    sMax := DataModule2.tblEhen3Hjahr.AsString; //0054EDB2
-                    textA := DataModule2.tblEhen3Hort.AsString;    //0054EDC7
+                    sMax := FEhen3.FieldByName('Hjahr').AsString; //0054EDB2
+                    textA := FEhen3.FieldByName('Hort').AsString;    //0054EDC7
                   end;
                 end;
                 //0054EDDC-0054EECA: Sajahr (490) / Saort (494).
-                if (DataModule2.tblEhen3Saort.AsString <> '') and
-                   (DataModule2.tblEhen3Sajahr.AsString <> '') then
+                if (FEhen3.FieldByName('Saort').AsString <> '') and
+                   (FEhen3.FieldByName('Sajahr').AsString <> '') then
                 begin
-                  if DataModule2.tblEhen3Sajahr.AsString > sMin then
+                  if FEhen3.FieldByName('Sajahr').AsString > sMin then
                   begin
-                    sMin := DataModule2.tblEhen3Sajahr.AsString; //0054EE4E
-                    textB := DataModule2.tblEhen3Saort.AsString;    //0054EE63
+                    sMin := FEhen3.FieldByName('Sajahr').AsString; //0054EE4E
+                    textB := FEhen3.FieldByName('Saort').AsString;    //0054EE63
                   end;
-                  if DataModule2.tblEhen3Sajahr.AsString < sMax then
+                  if FEhen3.FieldByName('Sajahr').AsString < sMax then
                   begin
-                    sMax := DataModule2.tblEhen3Sajahr.AsString; //0054EEA0
-                    textA := DataModule2.tblEhen3Saort.AsString;    //0054EEB5
+                    sMax := FEhen3.FieldByName('Sajahr').AsString; //0054EEA0
+                    textA := FEhen3.FieldByName('Saort').AsString;    //0054EEB5
                   end;
                 end;
-                DataModule2.tblEhen3.Next;                     //0054EED7
-              until DataModule2.tblEhen3.EOF or
-                    (DataModule2.tblEhen3Nummer.AsInteger <> personenNummer); //0054EF04
+                FEhen3.Next;                     //0054EED7
+              until FEhen3.EOF or
+                    (FEhen3.FieldByName('Nummer').AsInteger <> personenNummer); //0054EF04
             end;
             //0054EF0C-0054EF19: naechster Personensatz (der EOF-Test
             //steht wieder am Schleifenkopf 0054EF1E).
-            DataModule2.tblPersonen6.Next;                        //0054EF19
+            FPersonen6.Next;                        //0054EF19
           end;
         end;
         //0054EF38-0054EF9E: nur im ERSTEN Durchlauf wird die Anzahl
         //der gruppierten Namen als 'Z  '-Zeile eingetragen.
         if durchlaufZaehler = 1 then
         begin
-          DataModule2.tblAusgabeZeilen.Append;                    //0054EF4B
-          DataModule2.tblAusgabeZeilenZeile.AsString := 'Z  ' + IntToStr(gruppenZaehler); //0054EF6F (54F520)
-          DataModule2.tblAusgabeZeilen.Post;                      //0054EF9E
+          FAusgabeZeilen.Append;                    //0054EF4B
+          FAusgabeZeilen.FieldByName('Zeile').AsString := 'Z  ' + IntToStr(gruppenZaehler); //0054EF6F (54F520)
+          FAusgabeZeilen.Post;                      //0054EF9E
         end;
         Inc(durchlaufZaehler);                                       //0054EFA4
       until durchlaufZaehler = 3;                                    //0054EFAB
@@ -392,15 +409,15 @@ begin
     end;
     //Resume-Punkt 0054F008 hinter dem inneren Frame: Abschlusszeile
     //und Vorbereitung der internen Vorschau.
-    DataModule2.tblAusgabeZeilen.Append;                        //0054F015
+    FAusgabeZeilen.Append;                        //0054F015
     //0054F01A-0054F047: 'W ' + FormatDateTime('dd mmm yyyy', Date)
     //(Datum via call Date / fstp qword [esp]).
-    DataModule2.tblAusgabeZeilenZeile.AsString :=
+    FAusgabeZeilen.FieldByName('Zeile').AsString :=
       'W ' + FormatDateTime('dd mmm yyyy', Date);      //0054F04C (54F52C/54F540)
-    DataModule2.tblAusgabeZeilen.Post;                          //0054F076
-    DataModule2.tblAusgabeZeilen.Close;                         //0054F08C
-    DataModule2.tblAusgabeZeilen.Open;                          //0054F223
-    BereiteTinyTafelVorschauVor(DruckvorschauForm, DataModule2.tblAusgabeZeilen,
+    FAusgabeZeilen.Post;                          //0054F076
+    FAusgabeZeilen.Close;                         //0054F08C
+    FAusgabeZeilen.Open;                          //0054F223
+    BereiteTinyTafelVorschauVor(DruckvorschauForm, FAusgabeZeilen,
       gStrWert1, gUntertitel);
     DruckvorschauForm.VerbergeTinyTafelVorschauwerkzeuge;
     DruckvorschauForm.Show;

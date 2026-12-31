@@ -441,7 +441,7 @@ object Form30: TForm30
     Height = 24
     DataField = 'Titel'
     TextHint = 'Quellentitel eingeben'
-    DataSource = DataModule2.dscGedcomQuellenTitel
+    DataSource = dscQuelle
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -457,7 +457,7 @@ object Form30: TForm30
     Height = 24
     DataField = 'Abk'
     TextHint = 'Abk'#252'rzung eingeben'
-    DataSource = DataModule2.dscGedcomQuellenTitel
+    DataSource = dscQuelle
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -473,7 +473,7 @@ object Form30: TForm30
     Height = 24
     DataField = 'Ereig'
     TextHint = 'z. B. Taufe'
-    DataSource = DataModule2.dscGedcomQuellenTitel
+    DataSource = dscQuelle
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -489,7 +489,7 @@ object Form30: TForm30
     Height = 24
     DataField = 'Von'
     TextHint = 'Beginn'
-    DataSource = DataModule2.dscGedcomQuellenTitel
+    DataSource = dscQuelle
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -505,7 +505,7 @@ object Form30: TForm30
     Height = 24
     DataField = 'Bis'
     TextHint = 'Ende'
-    DataSource = DataModule2.dscGedcomQuellenTitel
+    DataSource = dscQuelle
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -521,7 +521,7 @@ object Form30: TForm30
     Height = 24
     DataField = 'Standort'
     TextHint = 'Standort eingeben oder ausw'#228'hlen'
-    DataSource = DataModule2.dscGedcomQuellenTitel
+    DataSource = dscQuelle
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -536,7 +536,7 @@ object Form30: TForm30
     Width = 289
     Height = 41
     DataField = 'Publ'
-    DataSource = DataModule2.dscGedcomQuellenTitel
+    DataSource = dscQuelle
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -553,7 +553,7 @@ object Form30: TForm30
     Height = 24
     DataField = 'Rep'
     TextHint = 'Archiv oder Aufbewahrungsstelle'
-    DataSource = DataModule2.dscGedcomQuellenTitel
+    DataSource = dscQuelle
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -568,7 +568,7 @@ object Form30: TForm30
     Width = 289
     Height = 41
     DataField = 'Bem'
-    DataSource = DataModule2.dscGedcomQuellenTitel
+    DataSource = dscQuelle
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -585,7 +585,7 @@ object Form30: TForm30
     Height = 24
     DataField = 'Bestand'
     TextHint = 'Bestand oder Signatur'
-    DataSource = DataModule2.dscGedcomQuellenTitel
+    DataSource = dscQuelle
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -601,7 +601,7 @@ object Form30: TForm30
     Height = 24
     DataField = 'Med'
     TextHint = 'z. B. Buch'
-    DataSource = DataModule2.dscGedcomQuellenTitel
+    DataSource = dscQuelle
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -609,5 +609,9 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
     TabOrder = 12
+  end
+  object dscQuelle: TDataSource
+    Left = 8
+    Top = 8
   end
 end

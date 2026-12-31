@@ -30,47 +30,47 @@ end;
 
 procedure TBDEVerwandtschaftsQuelle.Oeffne;
 begin
-  FDaten.tblPersonen7.Open;
-  FDaten.tblPersonen7.IndexName := '';
-  FDaten.tblEhen4.Open;
-  FDaten.tblEhen4.IndexName := 'num';
+  FDaten.Personen7DataSet.Open;
+  FDaten.Sortiere(FDaten.Personen7DataSet, soStandard);
+  FDaten.Ehen4DataSet.Open;
+  FDaten.Sortiere(FDaten.Ehen4DataSet, soNummer);
 end;
 
 function TBDEVerwandtschaftsQuelle.SuchePerson(ANummer: Integer;
   out APerson: TVerwandtschaftPerson): Boolean;
 begin
-  Result := FDaten.tblPersonen7.FindKey([ANummer]);
+  Result := FDaten.Suche(FDaten.Personen7DataSet, [ANummer]);
   if Result then
   begin
-    APerson.Nummer := FDaten.tblPersonen7Nummer.AsInteger;
-    APerson.Vater := FDaten.tblPersonen7Vater.AsInteger;
-    APerson.Mutter := FDaten.tblPersonen7Mutter.AsInteger;
+    APerson.Nummer := FDaten.Personen7DataSet.FieldByName('Nummer').AsInteger;
+    APerson.Vater := FDaten.Personen7DataSet.FieldByName('Vater').AsInteger;
+    APerson.Mutter := FDaten.Personen7DataSet.FieldByName('Mutter').AsInteger;
   end;
 end;
 
 function TBDEVerwandtschaftsQuelle.SucheVerbindungen(ANummer: Integer): Boolean;
 begin
-  Result := FDaten.tblEhen4.FindKey([ANummer]);
+  Result := FDaten.Suche(FDaten.Ehen4DataSet, [ANummer]);
 end;
 
 function TBDEVerwandtschaftsQuelle.VerbindungVerfuegbar: Boolean;
 begin
-  Result := not FDaten.tblEhen4.Eof;
+  Result := not FDaten.Ehen4DataSet.Eof;
 end;
 
 function TBDEVerwandtschaftsQuelle.VerbindungsPerson: Integer;
 begin
-  Result := FDaten.tblEhen4Nummer.AsInteger;
+  Result := FDaten.Ehen4DataSet.FieldByName('Nummer').AsInteger;
 end;
 
 function TBDEVerwandtschaftsQuelle.VerbindungsPartner: Integer;
 begin
-  Result := FDaten.tblEhen4Epnum.AsInteger;
+  Result := FDaten.Ehen4DataSet.FieldByName('Epnum').AsInteger;
 end;
 
 procedure TBDEVerwandtschaftsQuelle.NaechsteVerbindung;
 begin
-  FDaten.tblEhen4.Next;
+  FDaten.Ehen4DataSet.Next;
 end;
 
 end.

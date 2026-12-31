@@ -28,6 +28,8 @@ uses
   TestBild in 'TestBild.pas',
   TestStart in 'TestStart.pas',
   TestKonfiguration in 'TestKonfiguration.pas',
+  TestArchitektur in 'TestArchitektur.pas',
+  TestFilterDaten in 'TestFilterDaten.pas',
   TestTabellenLeerlauf in 'TestTabellenLeerlauf.pas',
   TestDialogDienst in 'TestDialogDienst.pas',
   TestSicherung in 'TestSicherung.pas',

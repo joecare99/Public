@@ -6,7 +6,7 @@ implementation
 
 uses
   Windows, SysUtils, Classes, DB, DBClient, DBTables, TestFramework,
-  AHNOSBKopie, AHNAltImportDaten, AHNZeichenHelfer;
+  AHNOSBKopie, AHNDatenmodul, AHNZeichenHelfer;
 
 type
   TOSBPersonKopieTests = class(TTestCase)
@@ -553,7 +553,7 @@ begin
     Alt.Open;
     Neu.Open;
     Fuellen(Quelle);
-    CheckEquals(3, OeffneOSBImportQuelle(Quelle,
+    CheckEquals(3, TDataModule2.OeffneOSBImportQuelleTabelle(Quelle,
       IncludeTrailingPathDelimiter(Verzeichnis) + 'kibu.dbf'));
     CheckEquals(1, Quelle.FieldByName('num').AsInteger);
     while not Quelle.Eof do

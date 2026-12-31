@@ -25,7 +25,7 @@ program AHNWIN51;
 -------------------------------------------------------------------------------}
 
 uses
-  SysUtils, Classes, Forms, DBTables,
+  SysUtils, Classes, Forms,
   AHNStart, AHNKonfiguration, AHNProgrammUIStrings,
   { The JPEG unit registers the JPEG graphic format at run time. A graphic
     that is stored in a DFM as "Picture.Data" is loaded through
