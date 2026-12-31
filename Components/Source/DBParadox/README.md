@@ -121,6 +121,23 @@ und Eindeutigkeit. Im SQLDB-Schreibpfad wird die Factory aus
 weitergegeben; `StrictAlphaCodePageWrites` akzeptiert nun auch `ascii`
 (CP437).
 
+## Tabellenfamilien komplett ersetzen und Cache freigeben
+
+`TDBParadoxConnection.ReplaceTableData(ATableName, AColumnNames, ARows)`
+veröffentlicht alle Zeilen einer bestehenden Tabelle in einem Schritt über
+Snapshot, Family-Builder, Validator und `PublishFamily`. Die Verbindung muss
+schreibbar sein und darf keine aktive SQLDB-Transaktion haben; `AColumnNames`
+wählt die gelieferten Spalten, nicht gelieferte Felder bleiben leer. Ein
+Autoincrement-Primärschlüssel wird fortlaufend mit `1..n` vergeben und darf in
+`ARows` nicht angegeben werden. Leere Tabellen werden wegen der bestehenden
+DBParadox-Grenze (mindestens eine Zeile) abgewiesen; Aufrufer müssen leere
+Sicherungssektionen überspringen. `ReleaseTableCache` gibt die geparsten
+Read-only-Tabellenbilder frei, ohne offene Cursor zu schließen;
+`OpenCursorCount` meldet die noch offenen Tabellen-Cursor. Beim
+`DoInternalDisconnect` wird der Tabellen-Cache jetzt ebenfalls geleert, damit
+ein Ruhemodus die DB-Dateien schließen und beim Aufwachen frisch einlesen
+kann.
+
 ## Tests
 
 ```powershell

@@ -51,6 +51,7 @@ type
     FirstKey: TBytes;
     LastKey: TBytes;
     RecordCount: Integer;
+    Used: Boolean;
   end;
 
   TSecondaryBlockSummaries = array of TSecondaryBlockSummary;
@@ -61,6 +62,7 @@ type
     FYgFile: TBytes;
     FYgEncryption: Cardinal;
     FXgSummaries: TSecondaryBlockSummaries;
+    FYgUsed: TBlockVisited;
     FVisitedYg: TBlockVisited;
     FVisitedXg: TBlockVisited;
     FKeyLength: Integer;
@@ -209,9 +211,12 @@ begin
     raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
       'The %s field descriptors exceed its header.', [ADescription]);
   if not AAllowEmptyTemplate and
-    ((ReadUInt16LE(AData, $0A) <> Result.BlockCount) or
+    ((ReadUInt16LE(AData, $0A) = 0) or
+     (ReadUInt16LE(AData, $0A) > Result.BlockCount) or
      (ReadUInt16LE(AData, $0E) <> 1) or
-     (ReadUInt16LE(AData, $10) <> Result.BlockCount)) then
+     (ReadUInt16LE(AData, $10) = 0) or
+     (ReadUInt16LE(AData, $10) > Result.BlockCount) or
+     (ReadUInt16LE(AData, $3A) <> Result.BlockCount)) then
     raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
       'The %s block-count metadata is inconsistent.', [ADescription]);
 end;
@@ -223,32 +228,50 @@ begin
     Result := ReadUInt32LE(AData, $5C);
 end;
 
-procedure ValidateBlockChain(const AData: TBytes;
-  const AHeader: TSidecarHeader; const ADescription: string);
+function CollectBlockChain(const AData: TBytes;
+  const AHeader: TSidecarHeader; const ADescription: string;
+  out AUsed: TBlockVisited): Integer;
 var
-  BlockNumber, BlockOffset, ExpectedNext, ExpectedPrevious: SizeInt;
+  CurrentBlock, NextBlock, PreviousBlock, BlockOffset: SizeInt;
   BlockData: TBytes;
   Encryption: Cardinal;
 begin
   Encryption := ReadFileEncryption(AData);
-  for BlockNumber := 1 to AHeader.BlockCount do
+  SetLength(AUsed, AHeader.BlockCount + 1);
+  for CurrentBlock := 0 to AHeader.BlockCount do
+    AUsed[CurrentBlock] := False;
+  CurrentBlock := 1;
+  PreviousBlock := 0;
+  Result := 0;
+  while CurrentBlock <> 0 do
   begin
+    if (CurrentBlock < 1) or (CurrentBlock > AHeader.BlockCount) then
+      raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
+        'The %s block chain references nonexistent block %d.',
+        [ADescription, CurrentBlock]);
+    if AUsed[CurrentBlock] then
+      raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
+        'The %s block chain contains a cycle at block %d.',
+        [ADescription, CurrentBlock]);
+    AUsed[CurrentBlock] := True;
+    Inc(Result);
     BlockOffset := AHeader.HeaderSize +
-      (BlockNumber - 1) * AHeader.BlockSize;
+      (CurrentBlock - 1) * AHeader.BlockSize;
     SetLength(BlockData, AHeader.BlockSize);
     Move(AData[BlockOffset], BlockData[0], AHeader.BlockSize);
     if Encryption <> 0 then
-      TBlockCipher.DecryptDatabaseBlock(BlockData, Encryption, BlockNumber);
-    if BlockNumber < AHeader.BlockCount then
-      ExpectedNext := BlockNumber + 1
-    else
-      ExpectedNext := 0;
-    ExpectedPrevious := BlockNumber - 1;
-    if (ReadUInt16LE(BlockData, 0) <> ExpectedNext) or
-      (ReadUInt16LE(BlockData, 2) <> ExpectedPrevious) then
+      TBlockCipher.DecryptDatabaseBlock(BlockData, Encryption, CurrentBlock);
+    NextBlock := ReadUInt16LE(BlockData, 0);
+    if (NextBlock < 0) or (NextBlock > AHeader.BlockCount) then
       raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
         'The %s block %d has an invalid forward or backward link.',
-        [ADescription, BlockNumber]);
+        [ADescription, CurrentBlock]);
+    if ReadUInt16LE(BlockData, 2) <> PreviousBlock then
+      raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
+        'The %s block %d has an invalid forward or backward link.',
+        [ADescription, CurrentBlock]);
+    PreviousBlock := CurrentBlock;
+    CurrentBlock := NextBlock;
   end;
 end;
 
@@ -297,6 +320,7 @@ var
   Key, PreviousKey, BlockData: TBytes;
   SourceBlock: Integer;
   Encryption: Cardinal;
+  UsedBlocks: TBlockVisited;
 begin
   Result := nil;
   if Length(ATemplate) < DataHeaderSize then
@@ -359,12 +383,24 @@ begin
     raise EDBParadoxSecondaryIndexValidationError.Create(
       'The XG primary revision or table block count is invalid.');
 
-  ValidateBlockChain(AXgFile, AHeader, 'XG');
+  UsedBlocks := nil;
+  if CollectBlockChain(AXgFile, AHeader, 'XG', UsedBlocks) <>
+    ReadUInt16LE(AXgFile, $0A) then
+    raise EDBParadoxSecondaryIndexValidationError.Create(
+      'The XG block chain does not match its used-block count.');
   SetLength(Result, AHeader.BlockCount);
+  for BlockNumber := 0 to High(Result) do
+  begin
+    Result[BlockNumber].FirstKey := nil;
+    Result[BlockNumber].LastKey := nil;
+    Result[BlockNumber].RecordCount := 0;
+    Result[BlockNumber].Used := False;
+  end;
   TotalRecordCount := 0;
   Key := nil;
   PreviousKey := nil;
-  for BlockNumber := 1 to AHeader.BlockCount do
+  BlockNumber := 1;
+  while BlockNumber <> 0 do
   begin
     BlockOffset := AHeader.HeaderSize +
       (BlockNumber - 1) * AHeader.BlockSize;
@@ -400,6 +436,8 @@ begin
       Inc(RecordOffset, AHeader.RecordSize);
     end;
     Result[BlockNumber - 1].RecordCount := BlockRecordCount;
+    Result[BlockNumber - 1].Used := True;
+    BlockNumber := ReadUInt16LE(BlockData, 0);
   end;
   if TotalRecordCount <> AHeader.RecordCount then
     raise EDBParadoxSecondaryIndexValidationError.Create(
@@ -410,6 +448,8 @@ constructor TSecondaryTreeWalker.Create(const AYgFile: TBytes;
   const AXgSummaries: TSecondaryBlockSummaries;
   const AYgHeader: TSidecarHeader; AKeyLength, AXgRecordCount: Integer;
   AComparator: TDBParadoxSecondaryKeyComparator);
+var
+  BlockNumber: SizeInt;
 begin
   inherited Create;
   FYgFile := AYgFile;
@@ -420,6 +460,9 @@ begin
   FXgRecordCount := AXgRecordCount;
   FYgRecordCount := 0;
   FComparator := AComparator;
+  SetLength(FYgUsed, FYgHeader.BlockCount + 1);
+  for BlockNumber := 0 to FYgHeader.BlockCount do
+    FYgUsed[BlockNumber] := False;
   SetLength(FVisitedYg, FYgHeader.BlockCount + 1);
   SetLength(FVisitedXg, Length(FXgSummaries) + 1);
 end;
@@ -436,6 +479,9 @@ begin
   if (ABlockNumber < 1) or (ABlockNumber > FYgHeader.BlockCount) then
     raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
       'The YG tree references nonexistent block %d.', [ABlockNumber]);
+  if not FYgUsed[ABlockNumber] then
+    raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
+      'The YG tree references unused block %d.', [ABlockNumber]);
   if FVisitedYg[ABlockNumber] then
     raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
       'The YG tree references block %d more than once or contains a cycle.',
@@ -483,6 +529,10 @@ begin
         raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
           'The YG leaf references nonexistent XG block %d.',
           [ChildBlockNumber]);
+      if not FXgSummaries[ChildBlockNumber - 1].Used then
+        raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
+          'The YG leaf references unused XG block %d.',
+          [ChildBlockNumber]);
       if FVisitedXg[ChildBlockNumber] then
         raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
           'The YG tree references XG block %d more than once.',
@@ -521,6 +571,7 @@ procedure TSecondaryTreeWalker.Validate;
 var
   RootSummary: TSecondaryBlockSummary;
   BlockNumber: SizeInt;
+  UsedYg: TBlockVisited;
 begin
   if (FYgHeader.RootBlock < 1) or
     (FYgHeader.RootBlock > FYgHeader.BlockCount) or
@@ -528,14 +579,20 @@ begin
     (FYgHeader.TreeLevels > FYgHeader.BlockCount) then
     raise EDBParadoxSecondaryIndexValidationError.Create(
       'The YG root block or tree level count is invalid.');
-  ValidateBlockChain(FYgFile, FYgHeader, 'YG');
+  UsedYg := nil;
+  if CollectBlockChain(FYgFile, FYgHeader, 'YG', UsedYg) <>
+    ReadUInt16LE(FYgFile, $0A) then
+    raise EDBParadoxSecondaryIndexValidationError.Create(
+      'The YG block chain does not match its used-block count.');
+  FYgUsed := UsedYg;
   RootSummary := WalkNode(FYgHeader.RootBlock, FYgHeader.TreeLevels);
   for BlockNumber := 1 to FYgHeader.BlockCount do
-    if not FVisitedYg[BlockNumber] then
+    if FYgUsed[BlockNumber] and not FVisitedYg[BlockNumber] then
       raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
         'The YG block %d is unreachable from the root.', [BlockNumber]);
   for BlockNumber := 1 to Length(FXgSummaries) do
-    if not FVisitedXg[BlockNumber] then
+    if FXgSummaries[BlockNumber - 1].Used and
+      not FVisitedXg[BlockNumber] then
       raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
         'The YG tree does not reference XG block %d.', [BlockNumber]);
   if (FYgRecordCount <> FYgHeader.RecordCount) or

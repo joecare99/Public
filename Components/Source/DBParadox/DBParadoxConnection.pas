@@ -6,7 +6,8 @@ interface
 
 uses
   SysUtils, Types, Classes, DB, BufDataset, SQLDB, DBParadoxFamilyPublisher,
-  DBParadoxComparator, DBParadoxFileReader;
+  DBParadoxComparator, DBParadoxFileReader, DBParadoxRecordEncoder,
+  DBParadoxTableFileBuilder;
 
 type
   EDBParadoxProviderError = class(EDatabaseError);
@@ -86,6 +87,18 @@ type
     destructor Destroy; override;
     procedure SetSecondaryComparatorFactory(
       AFactory: TDBParadoxComparatorFactory);
+    { Replaces all rows of one existing table family in a single publication.
+      AColumnNames selects the supplied columns; omitted fields stay empty.
+      An autoincrement primary key is assigned sequentially (1..n) and must
+      be omitted or empty in ARows. The connection must be writable and have
+      no active SQLDB transaction. }
+    procedure ReplaceTableData(const ATableName: string;
+      const AColumnNames: array of string;
+      const ARows: TDBParadoxTableRows);
+    { Releases parsed read-only table images kept in memory. Open cursors are
+      not affected; subsequent statements read the files again. }
+    procedure ReleaseTableCache;
+    property OpenCursorCount: Integer read FOpenDocumentCount;
   published
     // Callers must exclude writers that do not use DBParadox family locks.
     property ReadOnlyAccess: Boolean read FReadOnlyAccess
@@ -103,7 +116,6 @@ uses
   {$IFDEF LINUX}BaseUnix, {$ENDIF}
   DBParadoxSQLParser, DBParadoxMemo,
   DBParadoxFamilyJournal, DBParadoxFamilyLock, DBParadoxFamilySnapshot,
-  DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
   DBParadoxStagedTable, DBParadoxDMLExecutor,
   DBParadoxPrimaryFamilyAdapter,
   DBParadoxSecondaryFamilyAdapter, charset, cp437, cp850, cp1252;
@@ -1008,6 +1020,188 @@ begin
     raise EDBParadoxProviderError.CreateFmt(
       'Cannot disconnect while %d Paradox table cursor(s) remain open.',
       [FOpenDocumentCount]);
+  ClearTableCache;
+end;
+
+procedure TDBParadoxConnection.ReleaseTableCache;
+begin
+  ClearTableCache;
+end;
+
+procedure TDBParadoxConnection.ReplaceTableData(const ATableName: string;
+  const AColumnNames: array of string;
+  const ARows: TDBParadoxTableRows);
+var
+  TableFileName: string;
+  Snapshot: TDBParadoxFamilySnapshot;
+  SnapshotFields: TDBParadoxFileFields;
+  RecordFields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  ColumnIndexes: array of SizeInt;
+  DatabaseTemplate, PrimaryIndexTemplate, MemoFile: TBytes;
+  SecondaryIndexes: TDBParadoxSecondaryFamilyIndexes;
+  ExpectedMembers: TDBParadoxExpectedFamilyMembers;
+  Builder: IDBParadoxFamilyStageBuilder;
+  Validator: IDBParadoxFamilyValidator;
+  RowIndex, FieldIndex, ColumnIndex: SizeInt;
+  AutoIncrementFieldIndex: SizeInt;
+  AlphaCodePage, WriteAlphaCodePage: Word;
+  Encryption: Cardinal;
+begin
+  if ReadOnlyAccess then
+    raise EDBParadoxProviderError.Create(
+      'DBParadox read-only access does not permit data changes.');
+  if Assigned(Transaction) and Transaction.Active then
+    raise EDBParadoxProviderError.Create(
+      'ReplaceTableData requires an inactive SQLDB transaction.');
+  if Length(ARows) = 0 then
+    raise EDBParadoxUnsupportedFeature.Create(
+      'ReplaceTableData cannot publish an empty table.');
+
+  TableFileName := ResolveTableFileName(Self, ATableName);
+  Snapshot := TDBParadoxFamilySnapshot.Capture(TableFileName,
+    FSecondaryComparatorFactory);
+  try
+    if not Snapshot.MatchesCurrentFiles then
+      raise EDBParadoxProviderError.Create(
+        'The table family changed after the DBParadox snapshot.');
+    SnapshotFields := Snapshot.CopyFields;
+    RecordFields := SnapshotFieldsAsRecordFields(SnapshotFields);
+    AlphaCodePage := SortOrderCodePage(Snapshot.SortOrder);
+    WriteAlphaCodePage := 0;
+    if StrictAlphaCodePageWrites then
+    begin
+      if (Snapshot.SortOrder <> 'intl850') and
+        (Snapshot.SortOrder <> 'intl') and
+        (Snapshot.SortOrder <> 'ANSIINTL') and
+        (Snapshot.SortOrder <> 'ascii') then
+        RaiseUnsupported('unverified table alpha code page');
+      WriteAlphaCodePage := AlphaCodePage;
+    end;
+
+    SetLength(ColumnIndexes, Length(AColumnNames));
+    for ColumnIndex := 0 to High(AColumnNames) do
+    begin
+      ColumnIndexes[ColumnIndex] := -1;
+      for FieldIndex := 0 to High(RecordFields) do
+        if SameText(RecordFields[FieldIndex].Name,
+          AColumnNames[ColumnIndex]) then
+        begin
+          ColumnIndexes[ColumnIndex] := FieldIndex;
+          Break;
+        end;
+      if ColumnIndexes[ColumnIndex] < 0 then
+        raise EDBParadoxProviderError.CreateFmt(
+          'Column "%s" does not exist in table "%s".',
+          [AColumnNames[ColumnIndex], TableFileName]);
+      for FieldIndex := 0 to ColumnIndex - 1 do
+        if ColumnIndexes[FieldIndex] = ColumnIndexes[ColumnIndex] then
+          raise EDBParadoxProviderError.CreateFmt(
+            'Column "%s" was supplied more than once.',
+            [AColumnNames[ColumnIndex]]);
+    end;
+
+    AutoIncrementFieldIndex := -1;
+    for FieldIndex := 0 to High(RecordFields) do
+      if RecordFields[FieldIndex].TypeCode = pxfAutoIncrement then
+      begin
+        if AutoIncrementFieldIndex >= 0 then
+          RaiseUnsupported('tables with multiple autoincrement fields');
+        AutoIncrementFieldIndex := FieldIndex;
+        if FieldIndex <> Snapshot.PrimaryKeyFieldIndex then
+          RaiseUnsupported('tables with a non-primary autoincrement field');
+      end;
+
+    SetLength(Rows, Length(ARows));
+    for RowIndex := 0 to High(ARows) do
+    begin
+      if Length(ARows[RowIndex]) <> Length(AColumnNames) then
+        raise EDBParadoxProviderError.CreateFmt(
+          'Row %d has %d values; expected %d.',
+          [RowIndex + 1, Length(ARows[RowIndex]), Length(AColumnNames)]);
+      SetLength(Rows[RowIndex], Length(RecordFields));
+      for FieldIndex := 0 to High(RecordFields) do
+        Rows[RowIndex][FieldIndex] := '';
+      for ColumnIndex := 0 to High(ColumnIndexes) do
+        Rows[RowIndex][ColumnIndexes[ColumnIndex]] :=
+          ARows[RowIndex][ColumnIndex];
+      if AutoIncrementFieldIndex >= 0 then
+      begin
+        if Trim(Rows[RowIndex][AutoIncrementFieldIndex]) <> '' then
+          raise EDBParadoxProviderError.CreateFmt(
+            'Autoincrement column "%s" must be omitted or empty.',
+            [RecordFields[AutoIncrementFieldIndex].Name]);
+        Rows[RowIndex][AutoIncrementFieldIndex] :=
+          UnicodeString(IntToStr(RowIndex + 1));
+      end;
+      for FieldIndex := 0 to High(RecordFields) do
+      begin
+        if RecordFields[FieldIndex].TypeCode = pxfAlpha then
+        begin
+          if Length(Rows[RowIndex][FieldIndex]) >
+            RecordFields[FieldIndex].Length then
+            raise EDBParadoxProviderError.CreateFmt(
+              'Value for field "%s" exceeds its physical width (%d > %d) in row %d.',
+              [RecordFields[FieldIndex].Name,
+               Length(Rows[RowIndex][FieldIndex]),
+               RecordFields[FieldIndex].Length, RowIndex + 1]);
+          if (Length(Rows[RowIndex][FieldIndex]) > 0) and
+            (Rows[RowIndex][FieldIndex][Length(Rows[RowIndex][FieldIndex])] =
+              ' ') then
+            raise EDBParadoxProviderError.CreateFmt(
+              'Value for field "%s" ends with spaces and cannot be round-tripped.',
+              [RecordFields[FieldIndex].Name]);
+        end;
+      end;
+      if (RecordFields[Snapshot.PrimaryKeyFieldIndex].TypeCode <>
+          pxfAutoIncrement) and
+        (Rows[RowIndex][Snapshot.PrimaryKeyFieldIndex] = '') then
+        raise EDBParadoxProviderError.Create(
+          'The primary key cannot be NULL or empty.');
+    end;
+
+    DatabaseTemplate := Snapshot.CopyDatabaseTemplate;
+    if AutoIncrementFieldIndex >= 0 then
+      AdvanceDBParadoxAutoIncrementCounter(DatabaseTemplate,
+        Cardinal(Length(Rows)));
+    Encryption := ReadDBParadoxEncryption(DatabaseTemplate);
+    PrimaryIndexTemplate := Snapshot.CopyPrimaryIndexTemplate;
+    SecondaryIndexes := Snapshot.CopySecondaryIndexes;
+    MemoFile := Snapshot.CopyMemoFile;
+    if not Snapshot.HasMemoFile and NeedsMemoSidecar(RecordFields, Rows) then
+      MemoFile := NewDBParadoxMemoImage(Encryption);
+    ExpectedMembers := Snapshot.CopyExpectedFamilyMembers;
+
+    if Length(SecondaryIndexes) = 0 then
+    begin
+      Builder := TDBParadoxPrimaryFamilyStageBuilder.Create(
+        DatabaseTemplate, PrimaryIndexTemplate, RecordFields,
+        Snapshot.PrimaryKeyFieldIndex, Rows, MemoFile, WriteAlphaCodePage,
+        FSecondaryComparatorFactory);
+      Validator := TDBParadoxPrimaryFamilyValidator.Create(RecordFields,
+        Snapshot.PrimaryKeyFieldIndex, Rows, MemoFile, WriteAlphaCodePage);
+    end
+    else
+    begin
+      Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+        DatabaseTemplate, PrimaryIndexTemplate, RecordFields,
+        Snapshot.PrimaryKeyFieldIndex, Rows, SecondaryIndexes, MemoFile,
+        WriteAlphaCodePage, FSecondaryComparatorFactory);
+      Validator := TDBParadoxSecondaryFamilyValidator.Create(
+        DatabaseTemplate, PrimaryIndexTemplate, RecordFields,
+        Snapshot.PrimaryKeyFieldIndex, Rows, SecondaryIndexes, MemoFile,
+        WriteAlphaCodePage, FSecondaryComparatorFactory);
+    end;
+    try
+      PublishFamily(Snapshot.TableFileName, Builder, Validator,
+        ExpectedMembers);
+    finally
+      Validator := nil;
+      Builder := nil;
+    end;
+  finally
+    Snapshot.Free;
+  end;
 end;
 
 procedure TDBParadoxConnection.CursorOpened;
