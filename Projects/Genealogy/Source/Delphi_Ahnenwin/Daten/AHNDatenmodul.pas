@@ -20,7 +20,8 @@ uses
   AHNGedcomExportVertrag, AHNDatumsDaten, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,
   AHNOFBArbeitsvertrag, AHNAdoptionVertrag, AHNPlausibilitaetsVertrag,
   AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag,
-  AHNListenFortschrittVertrag, AHNSicherungVertrag, AHNExcelVertrag;
+  AHNListenFortschrittVertrag, AHNSicherungVertrag, AHNExcelVertrag,
+  AHNSicherungStream;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -37,6 +38,7 @@ type
   TVorfahrenZeileVerarbeiten = function: Boolean of object;
   TGedcomVorbereitungFortschritt = procedure(ANummer: Integer) of object;
   TGedcomPaarFortschritt = procedure(ANummer, AGesamt: Integer) of object;
+  TSicherungsStatus = procedure(const AText: string) of object;
   TOFBOrtszeilenFormatierer = function(const AAbkuerzung,
     AOrt: AnsiString): AnsiString;
   TPersonenAnzeigeKopf = record
@@ -86,6 +88,9 @@ type
     FSpitzbasisTable9Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable18Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable24Zustand: TSpitzbasisTabellenZustand;
+    FLeerlaufGeschlossen: Boolean;
+    FLeerlaufZustaende: TList;
+    FLeerlaufFehler: string;
     procedure BenennungErsetzen(const AAlt, ANeu, AListenindex: string;
       AListe: TTable; AListenfeld, APersonenfeld: TField);
     procedure LeseGeschwisterFuerElternteil(ANummer, AAndererElternteil,
@@ -1111,7 +1116,8 @@ type
     procedure BeginneEhequelle(ADaten: TDataSet);
     procedure SpeichereEhequelle(ADaten: TDataSet; AFeld: TQuellenEingabefeld;
       const AWert: string);
-    procedure AktualisiereListenTabellen(ANamen, AQuellentitel: TListenwertEmpfaenger);
+    procedure AktualisiereListenTabellen(ANamen, AQuellentitel: TListenwertEmpfaenger;
+      AFortschritt: TListenFortschritt = nil);
     function BereiteIDAktualisierungVor: Integer;
     function LeseIDNummernfeld(AFeld: TIDNummernFeld): string;
     procedure AktualisiereIDs(Aktion: TIDNummernAktion;
@@ -1127,6 +1133,10 @@ type
     procedure OeffneWeitereStarttabellen;
     procedure OeffneStartNamensliste;
     procedure LeseStartNamensliste(AName: TListenwertEmpfaenger);
+    procedure Namensvorschlaege(const AFilter: string; AErgebnis: TStrings;
+      AGrenze: Integer = 20);
+    procedure QuellenVorschlaege(const AFilter: string; AErgebnis: TStrings;
+      AGrenze: Integer = 20);
     procedure LeseNachnamenliste(AWerte: TStrings);
     procedure ErgaenzeLeerenNachnamen;
     procedure LeseBerufsliste(AWerte: TStrings);
@@ -1250,13 +1260,22 @@ type
     function LesePersonenbezug: TPersonenBezug;
     function LeseVorfahrentitelDaten: TVorfahrentitelDaten;
     procedure SchreibeSicherungsNachtabellen(var ADatei: TextFile;
-      var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
+      var ALaufnummer: Integer; AFortschritt: TListenFortschritt); overload;
+    procedure SchreibeSicherungsNachtabellen(ASchreiber: TSicherungsSchreiber;
+      var ALaufnummer: Integer; AFortschritt: TListenFortschritt); overload;
     procedure SchreibeSicherungsPersonen(var ADatei: TextFile;
       var ALaufnummer: Integer; AFortschritt: TListenFortschritt;
       AVorbereiten: TSicherungsKommentarVorbereiten;
-      AKommentar: TSicherungsKommentarZeilen);
+      AKommentar: TSicherungsKommentarZeilen); overload;
+    procedure SchreibeSicherungsPersonen(ASchreiber: TSicherungsSchreiber;
+      var ALaufnummer: Integer; AFortschritt: TListenFortschritt;
+      AVorbereiten: TSicherungsKommentarVorbereiten;
+      AKommentar: TSicherungsKommentarZeilen); overload;
     procedure LeseSicherungsDatei(var ADatei: TextFile;
       AFortschritt: TListenFortschritt);
+    procedure WiederherstellenAusSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt;
+      AStatus: TSicherungsStatus = nil);
     function BereiteNamenstageVor: Integer;
     function LeseNamenstag(ANummer: Integer): TNamenstag;
     procedure TrenneFamilienbeziehung(ABezug, AZiel: Integer;
@@ -1274,7 +1293,13 @@ type
     function PersonenLadevorgangAktiv: Boolean;
     procedure BeginneSicherungsWiederherstellung;
     procedure BeendeSicherungsWiederherstellung;
+    function SchliesseTabellenLeerlauf: Boolean;
+    function OeffneTabellenLeerlauf: Boolean;
+    function TabellenLeerlaufGeschlossen: Boolean;
+    function LeerlaufFehler: string;
   end;
+
+procedure AHNRestoreTrace(const AText: string);
 
 var
   DataModule2: TDataModule2;
@@ -1285,9 +1310,365 @@ uses AHNHelpers, AHNPersonenNummern, AHNVirtuelleFelder,
   AHNAdoptionDatenzugriff, StrUtils,
   AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
-  AHNZeichenHelfer, AHNSicherungFormat, AHNNamenstageDaten, AHNProfil;
+  AHNZeichenHelfer, AHNSicherungFormat, AHNNamenstageDaten, AHNProfil,
+  AHNTabellenLeerlauf, Forms, Variants;
 
 {$R ..\Forms\Datenmodul.DFM}
+
+const
+  BdeTabellenpasswort = 'hheerrii';
+
+var
+  GTraceLock: TRTLCriticalSection;
+  GTracePfad: string = '';
+
+function RestoreTracePfad: string;
+begin
+  if GTracePfad = '' then
+    GTracePfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+      'AHNWIN_restore.log';
+  Result := GTracePfad;
+end;
+
+function DateiVersion(const APfad: string): string;
+var
+  Dummy, Len: DWORD;
+  Buf: Pointer;
+  Info: PVSFixedFileInfo;
+  InfoLen: UINT;
+begin
+  Result := '';
+  Len := GetFileVersionInfoSize(PChar(APfad), Dummy);
+  if Len = 0 then Exit;
+  GetMem(Buf, Len);
+  try
+    if GetFileVersionInfo(PChar(APfad), 0, Len, Buf) and
+       VerQueryValue(Buf, '\', Pointer(Info), InfoLen) and (Info <> nil) then
+      Result := Format('%d.%d.%d.%d', [HiWord(Info.dwFileVersionMS),
+        LoWord(Info.dwFileVersionMS), HiWord(Info.dwFileVersionLS),
+        LoWord(Info.dwFileVersionLS)]);
+  finally
+    FreeMem(Buf);
+  end;
+end;
+
+procedure RestoreTraceSchreibe(const AText: string; ANeu: Boolean);
+var
+  Stream: TFileStream;
+  S: AnsiString;
+  Pfad: string;
+begin
+  try
+    EnterCriticalSection(GTraceLock);
+    try
+      Pfad := RestoreTracePfad;
+      S := AnsiString(AText + #13#10);
+      if ANeu then
+        Stream := TFileStream.Create(Pfad, fmCreate)
+      else if FileExists(Pfad) then
+        Stream := TFileStream.Create(Pfad, fmOpenReadWrite or fmShareDenyNone)
+      else
+        Stream := TFileStream.Create(Pfad, fmCreate);
+      try
+        if not ANeu then Stream.Seek(0, soEnd);
+        if Length(S) > 0 then
+          Stream.WriteBuffer(S[1], Length(S));
+      finally
+        Stream.Free;
+      end;
+    finally
+      LeaveCriticalSection(GTraceLock);
+    end;
+  except
+  end;
+end;
+
+procedure RestoreTrace(const AText: string);
+begin
+  RestoreTraceSchreibe(FormatDateTime('hh:nn:ss.zzz', Now) + ' [' +
+    IntToStr(GetCurrentThreadId) + '] ' + AText, False);
+end;
+
+procedure AHNRestoreTrace(const AText: string);
+begin
+  RestoreTrace(AText);
+end;
+
+procedure RestoreTraceStart(const ADatei: string);
+var
+  ExePfad, DatenPfad, Text, VersionText: string;
+  OS: TOSVersionInfo;
+  F: TFileStream;
+  Groesse: Int64;
+begin
+  ExePfad := ParamStr(0);
+  VersionText := DateiVersion(ExePfad);
+  if VersionText = '' then
+    VersionText := '(keine Versionsressource)';
+  Text := '=== AHNENWIN Restore-Trace ' + FormatDateTime('yyyy-mm-dd hh:nn:ss', Now) + ' ===' + #13#10;
+  Text := Text + 'Programm: ' + ExePfad + #13#10;
+  Text := Text + 'Version: ' + VersionText + #13#10;
+  try
+    F := TFileStream.Create(ExePfad, fmOpenRead or fmShareDenyNone);
+    try
+      Groesse := F.Size;
+    finally
+      F.Free;
+    end;
+    Text := Text + 'Programmdatei: ' + IntToStr(Groesse) + ' Bytes, geaendert ' +
+      DateTimeToStr(FileDateToDateTime(FileAge(ExePfad))) + #13#10;
+  except
+  end;
+  Text := Text + 'Restore-Datei: ' + ADatei + #13#10;
+  try
+    F := TFileStream.Create(ADatei, fmOpenRead or fmShareDenyNone);
+    try
+      Groesse := F.Size;
+    finally
+      F.Free;
+    end;
+    Text := Text + 'Restore-Dateigroesse: ' + IntToStr(Groesse) + ' Bytes' + #13#10;
+  except
+  end;
+  DatenPfad := Session.NetFileDir;
+  if DatenPfad = '' then DatenPfad := '(NetFileDir leer)';
+  Text := Text + 'BDE-NetFileDir: ' + DatenPfad + #13#10;
+  Text := Text + 'Arbeitsverzeichnis: ' + GetCurrentDir + #13#10;
+  Text := Text + 'TEMP: ' + GetEnvironmentVariable('TEMP') + #13#10;
+  Text := Text + 'Benutzer: ' + GetEnvironmentVariable('USERNAME') +
+    ' Rechner: ' + GetEnvironmentVariable('COMPUTERNAME') + #13#10;
+  OS.dwOSVersionInfoSize := SizeOf(OS);
+  if GetVersionEx(OS) then
+    Text := Text + Format('Windows: %d.%d.%d Build %d' + #13#10,
+      [OS.dwMajorVersion, OS.dwMinorVersion, OS.dwBuildNumber, OS.dwPlatformId]);
+  RestoreTraceSchreibe(Text, True);
+end;
+
+type
+  TLeerlaufDataSet = class
+  private
+    FDataSet: TDataSet;
+    FIndexName: string;
+    FIndexFieldNames: string;
+    FFilter: string;
+    FFiltered: Boolean;
+    FFilterOptions: TFilterOptions;
+    FKeyFields: string;
+    FKeyValues: Variant;
+    FKeyGueltig: Boolean;
+    FWarEdit: Boolean;
+    FWarLeer: Boolean;
+    FWiederOffen: Boolean;
+    function GetName: string;
+    procedure Merken;
+  public
+    constructor Create(ADataSet: TDataSet);
+    function KannSchliessen: Boolean;
+    procedure Schliessen;
+    procedure Oeffnen;
+    property Name: string read GetName;
+  end;
+
+function FeldAlsSchluesselGeeignet(AFeld: TField): Boolean;
+begin
+  Result := AFeld <> nil;
+  if not Result then Exit;
+  case AFeld.DataType of
+    ftUnknown, ftMemo, ftFmtMemo, ftGraphic, ftBlob, ftTypedBinary,
+    ftBytes, ftVarBytes, ftParadoxOle, ftDBaseOle, ftCursor, ftADT,
+    ftArray, ftReference, ftDataSet, ftOraBlob, ftOraClob, ftVariant,
+    ftInterface, ftIDispatch:
+      Result := False;
+  end;
+end;
+
+constructor TLeerlaufDataSet.Create(ADataSet: TDataSet);
+begin
+  inherited Create;
+  FDataSet := ADataSet;
+  FKeyValues := Null;
+  FWiederOffen := True;
+end;
+
+function TLeerlaufDataSet.GetName: string;
+begin
+  Result := FDataSet.Name;
+end;
+
+function TLeerlaufDataSet.KannSchliessen: Boolean;
+begin
+  Result := FDataSet.Active and (FDataSet.State in [dsBrowse, dsEdit]) and
+    not ((FDataSet.State = dsEdit) and FDataSet.Modified);
+end;
+
+function Schluesselfelder(ADataSet: TDataSet): string;
+var
+  T: TTable;
+  I: Integer;
+  Def: TIndexDef;
+begin
+  Result := '';
+  if not (ADataSet is TTable) then Exit;
+  T := TTable(ADataSet);
+  if T.IndexDefs = nil then Exit;
+  T.IndexDefs.Update;
+  for I := 0 to T.IndexDefs.Count - 1 do
+  begin
+    Def := T.IndexDefs[I];
+    if (ixPrimary in Def.Options) and (Def.Fields <> '') then
+    begin
+      Result := Def.Fields;
+      Exit;
+    end;
+  end;
+end;
+
+procedure TLeerlaufDataSet.Merken;
+var
+  I, Anzahl: Integer;
+  Feld: TField;
+  Felder: TStringList;
+  Schluessel, Rest, Name: string;
+  P: Integer;
+
+  procedure UebernehmeFelder;
+  var
+    J: Integer;
+    F: TField;
+  begin
+    FKeyValues := VarArrayCreate([0, Felder.Count - 1], varVariant);
+    for J := 0 to Felder.Count - 1 do
+    begin
+      F := TField(Felder.Objects[J]);
+      if FKeyFields <> '' then FKeyFields := FKeyFields + ';';
+      FKeyFields := FKeyFields + F.FieldName;
+      VarArrayPut(FKeyValues, F.Value, [J]);
+    end;
+    FKeyGueltig := True;
+  end;
+
+begin
+  FFilter := FDataSet.Filter;
+  FFiltered := FDataSet.Filtered;
+  FFilterOptions := FDataSet.FilterOptions;
+  FWarEdit := FDataSet.State = dsEdit;
+  FWarLeer := FDataSet.IsEmpty;
+  if FDataSet is TTable then
+  begin
+    FIndexName := TTable(FDataSet).IndexName;
+    FIndexFieldNames := TTable(FDataSet).IndexFieldNames;
+  end;
+  FKeyGueltig := False;
+  FKeyFields := '';
+  if FWarLeer then Exit;
+
+  { Zuerst den Primaerschluessel verwenden: das Wiedereroeffnen findet den
+    Datensatz dann ueber einen Index statt ueber einen Tabellendurchlauf. }
+  Schluessel := Schluesselfelder(FDataSet);
+  Felder := TStringList.Create;
+  try
+    if Schluessel <> '' then
+    begin
+      Rest := Schluessel;
+      while Rest <> '' do
+      begin
+        P := Pos(';', Rest);
+        if P = 0 then
+        begin
+          Name := Rest;
+          Rest := '';
+        end
+        else
+        begin
+          Name := Copy(Rest, 1, P - 1);
+          Rest := Copy(Rest, P + 1, MaxInt);
+        end;
+        Feld := FDataSet.FindField(Trim(Name));
+        if FeldAlsSchluesselGeeignet(Feld) then
+          Felder.AddObject(Feld.FieldName, Feld)
+        else
+        begin
+          Felder.Clear;
+          Break;
+        end;
+      end;
+    end;
+    if Felder.Count > 0 then
+    begin
+      UebernehmeFelder;
+      Exit;
+    end;
+
+    { Tabellen ohne Primaerschluessel oder Abfragen: alle einfachen Felder
+      als exakten Schluessel merken. }
+    Anzahl := 0;
+    for I := 0 to FDataSet.FieldCount - 1 do
+      if FeldAlsSchluesselGeeignet(FDataSet.Fields[I]) then
+        Inc(Anzahl);
+    if Anzahl = 0 then Exit;
+    for I := 0 to FDataSet.FieldCount - 1 do
+    begin
+      Feld := FDataSet.Fields[I];
+      if FeldAlsSchluesselGeeignet(Feld) then
+        Felder.AddObject(Feld.FieldName, Feld);
+    end;
+    UebernehmeFelder;
+  finally
+    Felder.Free;
+  end;
+end;
+
+procedure TLeerlaufDataSet.Schliessen;
+begin
+  if not FDataSet.Active then
+  begin
+    FWiederOffen := True;
+    Exit;
+  end;
+  FDataSet.Close;
+  FWiederOffen := False;
+end;
+
+procedure TLeerlaufDataSet.Oeffnen;
+begin
+  if FWiederOffen then Exit;
+  if not FDataSet.Active then
+  begin
+    if FDataSet is TTable then
+    begin
+      if FIndexName <> '' then
+        TTable(FDataSet).IndexName := FIndexName
+      else
+      begin
+        TTable(FDataSet).IndexName := '';
+        if FIndexFieldNames <> '' then
+          TTable(FDataSet).IndexFieldNames := FIndexFieldNames;
+      end;
+    end;
+    FDataSet.Filter := FFilter;
+    FDataSet.FilterOptions := FFilterOptions;
+    FDataSet.Filtered := FFiltered;
+    FDataSet.Open;
+  end;
+  if not FWarLeer then
+  begin
+    if FKeyGueltig then
+    begin
+      if Pos(';', FKeyFields) = 0 then
+      begin
+        if not FDataSet.Locate(FKeyFields, VarArrayGet(FKeyValues, [0]), []) then
+          FDataSet.First;
+      end
+      else if not FDataSet.Locate(FKeyFields, FKeyValues, []) then
+        FDataSet.First;
+    end
+    else
+      FDataSet.First;
+  end;
+  if FWarEdit then
+    FDataSet.Edit;
+  FWiederOffen := True;
+end;
 
 procedure TDataModule2.SpeichereEheVerbindungsart(AFeld: TField;
   const AWert: string);
@@ -1305,8 +1686,16 @@ begin
 end;
 
 destructor TDataModule2.Destroy;
+var
+  I: Integer;
 begin
   StoppeOrtsvorschlaege;
+  if FLeerlaufZustaende <> nil then
+  begin
+    for I := 0 to FLeerlaufZustaende.Count - 1 do
+      TObject(FLeerlaufZustaende[I]).Free;
+    FreeAndNil(FLeerlaufZustaende);
+  end;
   inherited Destroy;
 end;
 
@@ -1525,7 +1914,7 @@ end;
 
 class procedure TDataModule2.InitialisiereTabellenpasswort;
 begin
-  Session.AddPassword('hheerrii');
+  Session.AddPassword(BdeTabellenpasswort);
 end;
 
 procedure TDataModule2.SetzeTabellenDatenbank(const AName: AnsiString);
@@ -2158,11 +2547,41 @@ procedure TDataModule2.LeseSicherungsDatei(var ADatei: TextFile;
   AFortschritt: TListenFortschritt);
 var
   laufNummer, i, positionsIndex, alterWert: Integer;
-  zeile, trennzeichen, pufferText, text1, text2: string;
+  zeile, pufferText, text1, text2: string;
+
+  { Liefert das naechste #$0F-getrennte Feld und entfernt es samt Trenner
+    aus der Zeile. Bei fehlendem Trenner bleibt das Ergebnis wie im
+    bisherigen Code leer (Copy(zeile, 1, -1) = '') und die Zeile
+    unveraendert. Pos wird nur noch einmal je Feld berechnet; das
+    bisherige Muster scannte mit Pos/Copy je Feld zweimal und legte
+    dabei zwei Kopien der Zeile an. }
+  function NaechstesFeld(var AZeile: string): string;
+  var
+    trennPos: Integer;
+  begin
+    trennPos := Pos(#$0F, AZeile);
+    Result := Copy(AZeile, 1, trennPos - 1);
+    if trennPos > 0 then
+      Delete(AZeile, 1, trennPos);
+  end;
+
 begin
   laufNummer := 0;
   alterWert := 0;
   zeile := '';
+  { BDE kennt keinen Sammel-Import aus Textzeilen: jeder Satz muss
+    einzeln angefuegt und gepostet werden, damit die Paradox-Indizes
+    konsistent bleiben. Die datengebundenen Kontexte sind deshalb fuer
+    die Dauer der Wiederherstellung getrennt; DisableControls ist pro
+    Tabelle gezaehlt und bleibt mit den Enable-Aufrufen am Ende und mit
+    den vorhandenen Aufrufen in TForm1.Sikoein abgeglichen. }
+  tblPersonen.DisableControls;
+  tblEhen.DisableControls;
+  tblAdoptionen.DisableControls;
+  tblOrte.DisableControls;
+  tblGedcomQuellenTitel.DisableControls;
+  tblNummernReserve.DisableControls;
+  try
       // Personensaetze
       while zeile <> SicherungEhen do
       begin
@@ -2173,7 +2592,7 @@ begin
         if laufNummer = 1 then tblPersonen.Edit
         else tblPersonen.Append;
 
-        tblPersonenNummer.AsInteger := StrToInt(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
+        tblPersonenNummer.AsInteger := StrToInt(NaechstesFeld(zeile));
         if tblPersonenNummer.AsInteger > alterWert + 1 then
           for i := alterWert + 1 to tblPersonenNummer.AsInteger - 1 do
           begin
@@ -2182,76 +2601,47 @@ begin
             tblNummernReserve.Post;
           end;
         alterWert := tblPersonenNummer.AsInteger;
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
 
-        if Trim(Copy(zeile, 1, Pos(#$0F, zeile) - 1)) <> '' then
-          tblPersonenVater.AsInteger := StrToInt(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        if Trim(Copy(zeile, 1, Pos(#$0F, zeile) - 1)) <> '' then
-          tblPersonenMutter.AsInteger := StrToInt(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        pufferText := NaechstesFeld(zeile);
+        if Trim(pufferText) <> '' then
+          tblPersonenVater.AsInteger := StrToInt(pufferText);
+        pufferText := NaechstesFeld(zeile);
+        if Trim(pufferText) <> '' then
+          tblPersonenMutter.AsInteger := StrToInt(pufferText);
 
-        tblPersonenName.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenVornamen.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenGeschlecht.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenReligion.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenBeruf.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenGebtag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenGebmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenGebjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenGebort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenTauftag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenTaufmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenTaufjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenTaufort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenTaufpat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenLebensort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenSttag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenStmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenStjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenStort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenTodesurs.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenBegtag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenBegmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenBegjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenBegort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenQuelleg.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenQuellet.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenQuelles.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenQuelleb.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        tblPersonenName.AsString := NaechstesFeld(zeile);
+        tblPersonenVornamen.AsString := NaechstesFeld(zeile);
+        tblPersonenGeschlecht.AsString := NaechstesFeld(zeile);
+        tblPersonenReligion.AsString := NaechstesFeld(zeile);
+        tblPersonenBeruf.AsString := NaechstesFeld(zeile);
+        tblPersonenGebtag.AsString := NaechstesFeld(zeile);
+        tblPersonenGebmonat.AsString := NaechstesFeld(zeile);
+        tblPersonenGebjahr.AsString := NaechstesFeld(zeile);
+        tblPersonenGebort.AsString := NaechstesFeld(zeile);
+        tblPersonenTauftag.AsString := NaechstesFeld(zeile);
+        tblPersonenTaufmonat.AsString := NaechstesFeld(zeile);
+        tblPersonenTaufjahr.AsString := NaechstesFeld(zeile);
+        tblPersonenTaufort.AsString := NaechstesFeld(zeile);
+        tblPersonenTaufpat.AsString := NaechstesFeld(zeile);
+        tblPersonenLebensort.AsString := NaechstesFeld(zeile);
+        tblPersonenSttag.AsString := NaechstesFeld(zeile);
+        tblPersonenStmonat.AsString := NaechstesFeld(zeile);
+        tblPersonenStjahr.AsString := NaechstesFeld(zeile);
+        tblPersonenStort.AsString := NaechstesFeld(zeile);
+        tblPersonenTodesurs.AsString := NaechstesFeld(zeile);
+        tblPersonenBegtag.AsString := NaechstesFeld(zeile);
+        tblPersonenBegmonat.AsString := NaechstesFeld(zeile);
+        tblPersonenBegjahr.AsString := NaechstesFeld(zeile);
+        tblPersonenBegort.AsString := NaechstesFeld(zeile);
+        tblPersonenQuelleg.AsString := NaechstesFeld(zeile);
+        tblPersonenQuellet.AsString := NaechstesFeld(zeile);
+        tblPersonenQuelles.AsString := NaechstesFeld(zeile);
+        tblPersonenQuelleb.AsString := NaechstesFeld(zeile);
 
         if Pos(#$10, zeile) > 0 then
         begin
-          zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
           text1 := '';
-          text2 := Trim(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
+          text2 := Trim(NaechstesFeld(zeile));
           if (text2 <> '') and (text2[1] = #$10) then
             Delete(text2, 1, 1);
           while Pos(#$10, text2) > 0 do
@@ -2260,53 +2650,34 @@ begin
               text1 := text1 + #13#10
             else
               text1 := text1 + Copy(text2, 1, Pos(#$10, text2) - 1) + #13#10;
-            text2 := Copy(text2, Pos(#$10, text2) + 1, Length(text2));
+            Delete(text2, 1, Pos(#$10, text2));
           end;
           tblPersonenKommentar.AsString := text1 + text2;
         end
         else
           tblPersonenKommentar.Clear;
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
 
-        tblPersonenLebt.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenNamex.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenIDNR.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenKistat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenHausname.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenAdr1.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenAdr2.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenPLZ.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenOrt.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenAdrzus.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenIndj.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenIndm.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenIndt.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenAlter.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenTel.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenEma.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblPersonenUr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenLebt.AsString := NaechstesFeld(zeile);
+        tblPersonenNamex.AsString := NaechstesFeld(zeile);
+        tblPersonenIDNR.AsString := NaechstesFeld(zeile);
+        tblPersonenKistat.AsString := NaechstesFeld(zeile);
+        tblPersonenHausname.AsString := NaechstesFeld(zeile);
+        tblPersonenAdr1.AsString := NaechstesFeld(zeile);
+        tblPersonenAdr2.AsString := NaechstesFeld(zeile);
+        tblPersonenPLZ.AsString := NaechstesFeld(zeile);
+        tblPersonenOrt.AsString := NaechstesFeld(zeile);
+        tblPersonenAdrzus.AsString := NaechstesFeld(zeile);
+        tblPersonenIndj.AsString := NaechstesFeld(zeile);
+        tblPersonenIndm.AsString := NaechstesFeld(zeile);
+        tblPersonenIndt.AsString := NaechstesFeld(zeile);
+        tblPersonenAlter.AsString := NaechstesFeld(zeile);
+        tblPersonenTel.AsString := NaechstesFeld(zeile);
+        tblPersonenEma.AsString := NaechstesFeld(zeile);
+        tblPersonenUr.AsString := NaechstesFeld(zeile);
 
         if Pos(#$0F, zeile) > 0 then
         begin
-          tblPersonenQuelle.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-          zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+          tblPersonenQuelle.AsString := NaechstesFeld(zeile);
           tblPersonenRufname.AsString := zeile;
         end
         else
@@ -2325,53 +2696,31 @@ begin
         if Pos(SicherungOrte, zeile) > 0 then Break;
         if Pos(SicherungQuellen, zeile) > 0 then Break;
         tblEhen.Append;
-        tblEhenNummer.AsInteger := StrToInt(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenEpnum.AsInteger := StrToInt(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenHtag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenHmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenHjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenHort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenTrauz.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenSatag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenSamonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenSajahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenSaort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenSatrauz.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenVerbind.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenSchtag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenSchmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenSchjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenSchort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenHqu.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenSaqu.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
-        tblEhenSchqu.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
-        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenNummer.AsInteger := StrToInt(NaechstesFeld(zeile));
+        tblEhenEpnum.AsInteger := StrToInt(NaechstesFeld(zeile));
+        tblEhenHtag.AsString := NaechstesFeld(zeile);
+        tblEhenHmonat.AsString := NaechstesFeld(zeile);
+        tblEhenHjahr.AsString := NaechstesFeld(zeile);
+        tblEhenHort.AsString := NaechstesFeld(zeile);
+        tblEhenTrauz.AsString := NaechstesFeld(zeile);
+        tblEhenSatag.AsString := NaechstesFeld(zeile);
+        tblEhenSamonat.AsString := NaechstesFeld(zeile);
+        tblEhenSajahr.AsString := NaechstesFeld(zeile);
+        tblEhenSaort.AsString := NaechstesFeld(zeile);
+        tblEhenSatrauz.AsString := NaechstesFeld(zeile);
+        tblEhenVerbind.AsString := NaechstesFeld(zeile);
+        tblEhenSchtag.AsString := NaechstesFeld(zeile);
+        tblEhenSchmonat.AsString := NaechstesFeld(zeile);
+        tblEhenSchjahr.AsString := NaechstesFeld(zeile);
+        tblEhenSchort.AsString := NaechstesFeld(zeile);
+        tblEhenHqu.AsString := NaechstesFeld(zeile);
+        tblEhenSaqu.AsString := NaechstesFeld(zeile);
+        tblEhenSchqu.AsString := NaechstesFeld(zeile);
         // Quirk des Originals: Indj (460) wird uebersprungen, Indm
         // uebernimmt dessen Token; das letzte Token entfaellt.
-        tblEhenIndm.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        tblEhenIndm.AsString := NaechstesFeld(zeile);
         tblEhen.Post;
       end;
-
-      trennzeichen := #$0F;
 
       // Adoptionen (adop)
       if Trim(zeile) = SicherungAdoptionen then
@@ -2384,10 +2733,10 @@ begin
           Inc(laufNummer);
           AFortschritt(laufNummer);
           tblAdoptionen.Append;
-          tblAdoptionenNummer.AsInteger := StrToInt(Copy(zeile, 1, Pos(trennzeichen, zeile) - 1));
-          zeile := Trim(Copy(zeile, Pos(trennzeichen, zeile) + 1, Length(zeile)));
-          tblAdoptionenAv.AsInteger := StrToInt(Copy(zeile, 1, Pos(trennzeichen, zeile) - 1));
-          zeile := Trim(Copy(zeile, Pos(trennzeichen, zeile) + 1, Length(zeile)));
+          tblAdoptionenNummer.AsInteger := StrToInt(NaechstesFeld(zeile));
+          zeile := Trim(zeile);
+          tblAdoptionenAv.AsInteger := StrToInt(NaechstesFeld(zeile));
+          zeile := Trim(zeile);
           tblAdoptionenAm.AsInteger := StrToInt(zeile);
           tblAdoptionen.Post;
           if Eof(ADatei) then Break;
@@ -2395,30 +2744,26 @@ begin
         end;
       end;
 
-      // Orte (ortv)
+      // Orte (ortv). Korrektur: das fruehere doppelte ReadLn verschluckte
+      // den ersten Ortssatz; die Originaldateien (Data.hej/Test.hej)
+      // beginnen direkt nach der Marke mit dem ersten Ortssatz.
       if Trim(zeile) = SicherungOrte then
       begin
         tblOrte.Open;
-        tblOrte.IndexName := DSIndexOrt;
-        ReadLn(ADatei, zeile);
+        tblOrte.IndexName := '';
         ReadLn(ADatei, zeile);
         while Trim(zeile) <> SicherungQuellen do
         begin
           Inc(laufNummer);
           AFortschritt(laufNummer);
           tblOrte.Append;
-          pufferText := '';
           positionsIndex := 0;
-          for i := 1 to Length(zeile) do
-            if Copy(zeile, i, 1) = trennzeichen then
-            begin
-              tblOrte.Fields[positionsIndex].AsString := pufferText;
-              Inc(positionsIndex);
-              pufferText := '';
-            end
-            else
-              pufferText := pufferText + Copy(zeile, i, 1);
-          tblOrte.Fields[positionsIndex].AsString := pufferText;
+          while Pos(#$0F, zeile) > 0 do
+          begin
+            tblOrte.Fields[positionsIndex].AsString := NaechstesFeld(zeile);
+            Inc(positionsIndex);
+          end;
+          tblOrte.Fields[positionsIndex].AsString := zeile;
           tblOrte.Post;
           if Eof(ADatei) then Break;
           ReadLn(ADatei, zeile);
@@ -2429,31 +2774,1073 @@ begin
       if Trim(zeile) = SicherungQuellen then
       begin
         tblGedcomQuellenTitel.Open;
-        tblGedcomQuellenTitel.IndexName := DSIndexTitel;
+        tblGedcomQuellenTitel.IndexName := '';
         ReadLn(ADatei, zeile);
         while True do
         begin
           Inc(laufNummer);
           AFortschritt(laufNummer);
           tblGedcomQuellenTitel.Append;
-          pufferText := '';
           positionsIndex := 1;
-          for i := 1 to Length(zeile) do
-            if Copy(zeile, i, 1) = trennzeichen then
-            begin
-              tblGedcomQuellenTitel.Fields[positionsIndex].AsString := pufferText;
-              Inc(positionsIndex);
-              pufferText := '';
-            end
-            else
-              pufferText := pufferText + Copy(zeile, i, 1);
-          tblGedcomQuellenTitel.Fields[positionsIndex].AsString := pufferText;
+          while Pos(#$0F, zeile) > 0 do
+          begin
+            tblGedcomQuellenTitel.Fields[positionsIndex].AsString :=
+              NaechstesFeld(zeile);
+            Inc(positionsIndex);
+          end;
+          tblGedcomQuellenTitel.Fields[positionsIndex].AsString := zeile;
           tblGedcomQuellenTitel.Post;
           if Eof(ADatei) then Break;
           ReadLn(ADatei, zeile);
         end;
       end;
 
+  finally
+    tblNummernReserve.EnableControls;
+    tblGedcomQuellenTitel.EnableControls;
+    tblOrte.EnableControls;
+    tblAdoptionen.EnableControls;
+    tblEhen.EnableControls;
+    tblPersonen.EnableControls;
+  end;
+end;
+
+type
+  TSicherungsIndexSicherung = record
+    Tabelle: TTable;
+    TabellenNr: Integer;
+    Name: string;
+    Felder: string;
+    Optionen: TIndexOptions;
+    DescFields: string;
+    Entfernt: Boolean;
+    WiederAngelegt: Boolean;
+  end;
+  TSicherungsIndexSicherungArray = array of TSicherungsIndexSicherung;
+
+  { Baut die entfernten Sekundaerindizes in einem eigenen Thread mit
+    eigener BDE-Session auf, damit der UI-Thread waehrenddessen die
+    Nachrichtenschleife weiter bedienen kann. }
+  TSicherungsIndexThread = class(TThread)
+  private
+    FPfad: string;
+    FNetFileDir: string;
+    FDatabaseName: string;
+    FTabellenNamen: array of string;
+    FIndizes: TSicherungsIndexSicherungArray;
+  protected
+    procedure Execute; override;
+  public
+    Fgesamt: Integer;
+    Ferledigt: Integer;
+    FfehlerText: string;
+    constructor Create(const APfad, ANetFileDir, ADatabaseName: string;
+      const ATabellenNamen: array of string;
+      const AIndizes: TSicherungsIndexSicherungArray);
+  end;
+
+function SicherungsIndexVorhanden(ATabelle: TTable;
+  const AName: string): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if ATabelle.IndexDefs = nil then Exit;
+  ATabelle.IndexDefs.Update;
+  for I := 0 to ATabelle.IndexDefs.Count - 1 do
+    if SameText(ATabelle.IndexDefs[I].Name, AName) then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+constructor TSicherungsIndexThread.Create(const APfad, ANetFileDir,
+  ADatabaseName: string; const ATabellenNamen: array of string;
+  const AIndizes: TSicherungsIndexSicherungArray);
+var
+  I: Integer;
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  FPfad := APfad;
+  FNetFileDir := ANetFileDir;
+  FDatabaseName := ADatabaseName;
+  SetLength(FTabellenNamen, Length(ATabellenNamen));
+  for I := 0 to High(ATabellenNamen) do
+    FTabellenNamen[I] := ATabellenNamen[I];
+  FIndizes := AIndizes;
+  Fgesamt := 0;
+  for I := 0 to High(FIndizes) do
+    if FIndizes[I].Entfernt and not FIndizes[I].WiederAngelegt then
+      Inc(Fgesamt);
+end;
+
+procedure TSicherungsIndexThread.Execute;
+var
+  T: TTable;
+  TIdx, K: Integer;
+  HatJob: Boolean;
+begin
+  try
+    RestoreTrace('Worker: Start Execute, DatabaseName=' + FDatabaseName);
+    for TIdx := 0 to High(FTabellenNamen) do
+    begin
+      HatJob := False;
+      for K := 0 to High(FIndizes) do
+        if FIndizes[K].Entfernt and not FIndizes[K].WiederAngelegt and
+           (FIndizes[K].TabellenNr = TIdx) then
+        begin
+          HatJob := True;
+          Break;
+        end;
+      if not HatJob then Continue;
+
+      try
+        T := TTable.Create(nil);
+        try
+          RestoreTrace('Worker: oeffne Tabelle ' + FTabellenNamen[TIdx]);
+          T.SessionName := '';
+          T.DatabaseName := FDatabaseName;
+          T.TableName := FTabellenNamen[TIdx];
+          T.AutoRefresh := False;
+          T.Exclusive := True;
+          T.Open;
+          RestoreTrace('Worker: Tabelle offen ' + FTabellenNamen[TIdx]);
+          for K := 0 to High(FIndizes) do
+            if FIndizes[K].Entfernt and not FIndizes[K].WiederAngelegt and
+               (FIndizes[K].TabellenNr = TIdx) then
+            begin
+              RestoreTrace('Worker: vor Index ' + FIndizes[K].Name);
+              if not SicherungsIndexVorhanden(T, FIndizes[K].Name) then
+                T.AddIndex(FIndizes[K].Name, FIndizes[K].Felder,
+                  FIndizes[K].Optionen, FIndizes[K].DescFields);
+              FIndizes[K].WiederAngelegt := True;
+              InterlockedIncrement(Ferledigt);
+              RestoreTrace('Worker: nach Index ' + FIndizes[K].Name);
+            end;
+          T.Close;
+        finally
+          T.Free;
+        end;
+      except
+        on E: Exception do
+        begin
+          RestoreTrace('Worker: Fehler ' + E.ClassName + ': ' + E.Message);
+          if FfehlerText = '' then
+            FfehlerText := E.ClassName + ': ' + E.Message;
+        end;
+      end;
+    end;
+  except
+    on E: Exception do
+    begin
+      RestoreTrace('Worker: Fehler aussen ' + E.ClassName + ': ' + E.Message);
+      if FfehlerText = '' then
+        FfehlerText := E.ClassName + ': ' + E.Message;
+    end;
+  end;
+end;
+
+procedure TDataModule2.WiederherstellenAusSicherung(const ADateiname: string;
+  AFortschritt: TListenFortschritt; AStatus: TSicherungsStatus);
+const
+  ZielAnzahl = 6;
+  PersonenFeldNamen: array[0..49] of string = (
+    'Nummer', 'Vater', 'Mutter', 'Name', 'Vornamen', 'Geschlecht', 'Religion',
+    'Beruf', 'Gebtag', 'Gebmonat', 'Gebjahr', 'Gebort', 'Tauftag', 'Taufmonat',
+    'Taufjahr', 'Taufort', 'Taufpat', 'Lebensort', 'Sttag', 'Stmonat', 'Stjahr',
+    'Stort', 'Todesurs', 'Begtag', 'Begmonat', 'Begjahr', 'Begort', 'Quelleg',
+    'Quellet', 'Quelles', 'Quelleb', 'Lebt', 'Namex', 'IDNR', 'Kistat',
+    'Hausname', 'Adr1', 'Adr2', 'PLZ', 'Ort', 'Adrzus', 'Indj', 'Indm', 'Indt',
+    'Alter', 'Tel', 'Ema', 'Ur', 'Quelle', 'Rufname');
+  EhenFeldNamen: array[0..21] of string = (
+    'Nummer', 'Epnum', 'Htag', 'Hmonat', 'Hjahr', 'Hort', 'Trauz', 'Satag',
+    'Samonat', 'Sajahr', 'Saort', 'Satrauz', 'Verbind', 'Schtag', 'Schmonat',
+    'Schjahr', 'Schort', 'Hqu', 'Saqu', 'Schqu', 'Indj', 'Indm');
+  AdoptionFeldNamen: array[0..2] of string = ('Nummer', 'Av', 'Am');
+  OrteFeldNamen: array[0..12] of string = (
+    'Ort', 'PLZ', 'Land', 'RegBez', 'Gov', 'Bland', 'Gde', 'Pfr', 'Lkr',
+    'Abk', 'Lg', 'Bg', 'Maid');
+  QuellenFeldNamen: array[0..10] of string = (
+    'Titel', 'Abk', 'Ereig', 'Von', 'Bis', 'Standort', 'Publ', 'Rep', 'Bem',
+    'Bestand', 'Med');
+var
+  Gesperrte: TList;
+  Ziel: array[0..ZielAnzahl - 1] of TTable;
+  Kanal: array[0..ZielAnzahl - 1] of TTable;
+  KanalAnzahl: Integer;
+  Indizes: TSicherungsIndexSicherungArray;
+  IndexAnzahl: Integer;
+  PF: array[0..49] of TField;
+  PFKommentar: TField;
+  EF: array[0..21] of TField;
+  AF: array[0..2] of TField;
+  OrtF: array[0..12] of TField;
+  QF: array[0..10] of TField;
+  RF: TField;
+  FehlerText: string;
+  F: TextFile;
+  I, J: Integer;
+  HatJobs: Boolean;
+  OrtScanWarAktiv: Boolean;
+  Def: TIndexDef;
+  Komp: TComponent;
+  DS: TDataSet;
+  Z: TLeerlaufDataSet;
+
+  function KanalFeld(ATabelle: TTable; const AName: string): TField;
+  begin
+    Result := ATabelle.FindField(AName);
+    if Result = nil then
+      raise Exception.CreateFmt('Feld "%s" in Tabelle "%s" fehlt.',
+        [AName, ATabelle.TableName]);
+  end;
+
+  function OeffneKanalTabelle(AQuelle: TTable): TTable;
+  begin
+    Result := TTable.Create(nil);
+    try
+      Result.SessionName := AQuelle.SessionName;
+      Result.DatabaseName := AQuelle.DatabaseName;
+      Result.TableName := AQuelle.TableName;
+      Result.AutoRefresh := False;
+      Result.Exclusive := True;
+      Result.Open;
+    except
+      Result.Free;
+      raise;
+    end;
+  end;
+
+  function DatenbankPfad(ATabelle: TTable): string;
+  var
+    Params: TStringList;
+  begin
+    if DirectoryExists(ATabelle.DatabaseName) then
+    begin
+      Result := ATabelle.DatabaseName;
+      Exit;
+    end;
+    Result := '';
+    Params := TStringList.Create;
+    try
+      try
+        Session.GetAliasParams(ATabelle.DatabaseName, Params);
+        Result := Params.Values['PATH'];
+      except
+        Result := '';
+      end;
+    finally
+      Params.Free;
+    end;
+    if Result = '' then
+      Result := Session.NetFileDir;
+  end;
+
+  procedure LeereHilfstabelle(ATabelle: TTable);
+  var
+    T: TTable;
+  begin
+    T := TTable.Create(nil);
+    try
+      T.SessionName := ATabelle.SessionName;
+      T.DatabaseName := ATabelle.DatabaseName;
+      T.TableName := ATabelle.TableName;
+      T.AutoRefresh := False;
+      T.Exclusive := True;
+      T.Open;
+      T.EmptyTable;
+      T.Close;
+    finally
+      T.Free;
+    end;
+  end;
+
+  procedure SchliesseKanalTabellen;
+  var
+    K: Integer;
+  begin
+    for K := KanalAnzahl - 1 downto 0 do
+      if (Kanal[K] <> nil) and Kanal[K].Active then
+      begin
+        if Kanal[K].State in [dsEdit, dsInsert] then
+          Kanal[K].Cancel;
+        Kanal[K].Close;
+      end;
+  end;
+
+  procedure OeffneKanalTabellen;
+  var
+    K: Integer;
+  begin
+    for K := 0 to KanalAnzahl - 1 do
+      if (Kanal[K] <> nil) and not Kanal[K].Active then
+      begin
+        Kanal[K].IndexName := '';
+        Kanal[K].Exclusive := True;
+        Kanal[K].Open;
+      end;
+  end;
+
+  procedure SammleDatasets(AOwner: TComponent);
+  var
+    K: Integer;
+  begin
+    if AOwner = nil then Exit;
+    for K := 0 to AOwner.ComponentCount - 1 do
+    begin
+      Komp := AOwner.Components[K];
+      if not ((Komp is TTable) or (Komp is TQuery)) then Continue;
+      DS := TDataSet(Komp);
+      if not DS.Active then Continue;
+      if (DS.State in [dsEdit, dsInsert]) and DS.Modified then
+        DS.Cancel;
+      Z := TLeerlaufDataSet.Create(DS);
+      try
+        Z.Merken;
+      except
+        Z.Free;
+        raise;
+      end;
+      Gesperrte.Add(Z);
+    end;
+  end;
+
+  procedure StelleIndizesWiederHer;
+  var
+    K: Integer;
+  begin
+    for K := 0 to IndexAnzahl - 1 do
+      if Indizes[K].Entfernt and not Indizes[K].WiederAngelegt then
+      begin
+        if not Indizes[K].Tabelle.Active then Continue;
+        if Assigned(AStatus) then AStatus('Indizes aufbauen');
+        if not SicherungsIndexVorhanden(Indizes[K].Tabelle,
+          Indizes[K].Name) then
+          Indizes[K].Tabelle.AddIndex(Indizes[K].Name,
+            Indizes[K].Felder, Indizes[K].Optionen,
+            Indizes[K].DescFields);
+        Indizes[K].WiederAngelegt := True;
+        if Assigned(AStatus) then AStatus('Indizes aufbauen');
+      end;
+  end;
+
+  procedure BaueIndizesImHintergrund;
+  var
+    K: Integer;
+    HatJobs: Boolean;
+    TabellenNamen: array[0..ZielAnzahl - 1] of string;
+    Pfad, NetFileDir: string;
+    Thread: TSicherungsIndexThread;
+    WaitRes: DWORD;
+    LetzterStand: Integer;
+    WarteRunden: Integer;
+  begin
+    HatJobs := False;
+    for K := 0 to IndexAnzahl - 1 do
+      if Indizes[K].Entfernt and not Indizes[K].WiederAngelegt then
+      begin
+        HatJobs := True;
+        Break;
+      end;
+    if not HatJobs then Exit;
+
+    Pfad := DatenbankPfad(Ziel[0]);
+    RestoreTrace('BaueIndizes: Pfad=' + Pfad + ' NetFileDir=' + Session.NetFileDir);
+    if Pfad = '' then Exit;
+    NetFileDir := Session.NetFileDir;
+
+    SchliesseKanalTabellen;
+    RestoreTrace('BaueIndizes: Kanal geschlossen');
+
+    for K := 0 to ZielAnzahl - 1 do
+      TabellenNamen[K] := Ziel[K].TableName;
+
+    Thread := TSicherungsIndexThread.Create(Pfad, NetFileDir,
+      Ziel[0].DatabaseName, TabellenNamen, Indizes);
+    try
+      Thread.Resume;
+      RestoreTrace('BaueIndizes: Thread gestartet');
+      LetzterStand := -1;
+      WarteRunden := 0;
+      repeat
+        Inc(WarteRunden);
+        if Assigned(AStatus) then
+        begin
+          if Thread.Ferledigt <> LetzterStand then
+          begin
+            LetzterStand := Thread.Ferledigt;
+            if Thread.Fgesamt > 0 then
+            begin
+              RestoreTrace('vor AStatus ' + IntToStr(LetzterStand) + '/' +
+                IntToStr(Thread.Fgesamt));
+              AStatus(Format('Indizes aufbauen (%d/%d)',
+                [LetzterStand, Thread.Fgesamt]));
+              RestoreTrace('nach AStatus');
+            end
+            else
+            begin
+              RestoreTrace('vor AStatus ohne Zaehler');
+              AStatus('Indizes aufbauen');
+              RestoreTrace('nach AStatus');
+            end;
+          end
+          else
+          begin
+            if (WarteRunden mod 50) = 0 then
+              RestoreTrace('vor AStatus leer, Runde ' + IntToStr(WarteRunden));
+            AStatus('');
+            if (WarteRunden mod 50) = 0 then
+              RestoreTrace('nach AStatus leer');
+          end;
+        end;
+        WaitRes := WaitForSingleObject(Thread.Handle, 20);
+      until WaitRes = WAIT_OBJECT_0;
+      RestoreTrace('BaueIndizes: Thread fertig, erledigt=' +
+        IntToStr(Thread.Ferledigt) + '/' + IntToStr(Thread.Fgesamt) +
+        ' Fehler=' + Thread.FfehlerText);
+      if Assigned(AStatus) then
+        AStatus(Format('Indizes aufbauen (%d/%d)',
+          [Thread.Ferledigt, Thread.Fgesamt]));
+      if (Thread.FfehlerText <> '') and (FehlerText = '') then
+        FehlerText := Thread.FfehlerText;
+    finally
+      Thread.Free;
+    end;
+
+    HatJobs := False;
+    for K := 0 to IndexAnzahl - 1 do
+      if Indizes[K].Entfernt and not Indizes[K].WiederAngelegt then
+      begin
+        HatJobs := True;
+        Break;
+      end;
+    if HatJobs then
+    begin
+      { Fallback: verbliebene Indizes im Hauptthread aufbauen. }
+      try
+        RestoreTrace('Fallback: oeffne Kanal');
+        OeffneKanalTabellen;
+        RestoreTrace('Fallback: stelle Indizes her');
+        StelleIndizesWiederHer;
+        RestoreTrace('Fallback: schliesse Kanal');
+        SchliesseKanalTabellen;
+      except
+        on E: Exception do
+        begin
+          RestoreTrace('Fallback Fehler: ' + E.ClassName + ': ' + E.Message);
+          if FehlerText = '' then
+            FehlerText := E.ClassName + ': ' + E.Message;
+        end;
+      end;
+    end;
+  end;
+
+  procedure LeseKanal(var ADatei: TextFile);
+  var
+    laufNummer, i, positionsIndex, alterWert: Integer;
+    zeile, pufferText, text1, text2: string;
+
+    function NaechstesFeld(var AZeile: string): string;
+    var
+      trennPos: Integer;
+    begin
+      trennPos := Pos(#$0F, AZeile);
+      Result := Copy(AZeile, 1, trennPos - 1);
+      if trennPos > 0 then
+        Delete(AZeile, 1, trennPos);
+    end;
+
+  begin
+    laufNummer := 0;
+    alterWert := 0;
+    zeile := '';
+    { Personensaetze }
+    while zeile <> SicherungEhen do
+    begin
+      Inc(laufNummer);
+      AFortschritt(laufNummer);
+      ReadLn(ADatei, zeile);
+      if Trim(zeile) = SicherungEhen then Break;
+      if laufNummer = 1 then Kanal[0].Edit else Kanal[0].Append;
+
+      PF[0].AsInteger := StrToInt(NaechstesFeld(zeile));
+      if PF[0].AsInteger > alterWert + 1 then
+        for i := alterWert + 1 to PF[0].AsInteger - 1 do
+        begin
+          Kanal[5].Append;
+          RF.AsInteger := i;
+          Kanal[5].Post;
+        end;
+      alterWert := PF[0].AsInteger;
+
+      pufferText := NaechstesFeld(zeile);
+      if Trim(pufferText) <> '' then PF[1].AsInteger := StrToInt(pufferText);
+      pufferText := NaechstesFeld(zeile);
+      if Trim(pufferText) <> '' then PF[2].AsInteger := StrToInt(pufferText);
+
+      for i := 3 to 30 do
+        PF[i].AsString := NaechstesFeld(zeile);
+
+      if Pos(#$10, zeile) > 0 then
+      begin
+        text1 := '';
+        text2 := Trim(NaechstesFeld(zeile));
+        if (text2 <> '') and (text2[1] = #$10) then
+          Delete(text2, 1, 1);
+        while Pos(#$10, text2) > 0 do
+        begin
+          if Copy(text2, 1, 1) = #$10 then
+            text1 := text1 + #13#10
+          else
+            text1 := text1 + Copy(text2, 1, Pos(#$10, text2) - 1) + #13#10;
+          Delete(text2, 1, Pos(#$10, text2));
+        end;
+        PFKommentar.AsString := NormalisiereVirtuelleFelder(text1 + text2);
+      end
+      else
+        PFKommentar.Clear;
+
+      for i := 31 to 47 do
+        PF[i].AsString := NaechstesFeld(zeile);
+
+      if Pos(#$0F, zeile) > 0 then
+      begin
+        PF[48].AsString := NaechstesFeld(zeile);
+        PF[49].AsString := zeile;
+      end
+      else
+        PF[48].AsString := zeile;
+      Kanal[0].Post;
+    end;
+    if Assigned(AStatus) then AStatus('Sich.einlesen');
+
+    { Eheschliessungen (mrg) }
+    while not Eof(ADatei) do
+    begin
+      Inc(laufNummer);
+      AFortschritt(laufNummer);
+      ReadLn(ADatei, zeile);
+      if Eof(ADatei) then Break;
+      if Pos(SicherungAdoptionen, zeile) > 0 then Break;
+      if Pos(SicherungOrte, zeile) > 0 then Break;
+      if Pos(SicherungQuellen, zeile) > 0 then Break;
+      Kanal[1].Append;
+      EF[0].AsInteger := StrToInt(NaechstesFeld(zeile));
+      EF[1].AsInteger := StrToInt(NaechstesFeld(zeile));
+      for i := 2 to 19 do
+        EF[i].AsString := NaechstesFeld(zeile);
+      { Quirk des Originals: Indj wird uebersprungen, Indm uebernimmt
+        dessen Token; das letzte Token entfaellt. }
+      EF[21].AsString := NaechstesFeld(zeile);
+      Kanal[1].Post;
+    end;
+    if Assigned(AStatus) then AStatus('Sich.einlesen');
+
+    { Adoptionen (adop) }
+    if Trim(zeile) = SicherungAdoptionen then
+    begin
+      ReadLn(ADatei, zeile);
+      while (Trim(zeile) <> SicherungOrte) and
+        (Trim(zeile) <> SicherungQuellen) do
+      begin
+        Inc(laufNummer);
+        AFortschritt(laufNummer);
+        Kanal[2].Append;
+        AF[0].AsInteger := StrToInt(NaechstesFeld(zeile));
+        zeile := Trim(zeile);
+        AF[1].AsInteger := StrToInt(NaechstesFeld(zeile));
+        zeile := Trim(zeile);
+        AF[2].AsInteger := StrToInt(zeile);
+        Kanal[2].Post;
+        if Eof(ADatei) then Break;
+        ReadLn(ADatei, zeile);
+      end;
+    end;
+    if Assigned(AStatus) then AStatus('Sich.einlesen');
+
+    { Orte (ortv) }
+    if Trim(zeile) = SicherungOrte then
+    begin
+      ReadLn(ADatei, zeile);
+      while Trim(zeile) <> SicherungQuellen do
+      begin
+        Inc(laufNummer);
+        AFortschritt(laufNummer);
+        Kanal[3].Append;
+        positionsIndex := 0;
+        while Pos(#$0F, zeile) > 0 do
+        begin
+          OrtF[positionsIndex].AsString := NaechstesFeld(zeile);
+          Inc(positionsIndex);
+        end;
+        if positionsIndex <= 12 then
+          OrtF[positionsIndex].AsString := zeile;
+        Kanal[3].Post;
+        if Eof(ADatei) then Break;
+        ReadLn(ADatei, zeile);
+      end;
+    end;
+    if Assigned(AStatus) then AStatus('Sich.einlesen');
+
+    { Quellen (quellv) }
+    if Trim(zeile) = SicherungQuellen then
+    begin
+      ReadLn(ADatei, zeile);
+      while True do
+      begin
+        Inc(laufNummer);
+        AFortschritt(laufNummer);
+        Kanal[4].Append;
+        positionsIndex := 0;
+        while Pos(#$0F, zeile) > 0 do
+        begin
+          QF[positionsIndex].AsString := NaechstesFeld(zeile);
+          Inc(positionsIndex);
+        end;
+        if positionsIndex <= 10 then
+          QF[positionsIndex].AsString := zeile;
+        Kanal[4].Post;
+        if Eof(ADatei) then Break;
+        ReadLn(ADatei, zeile);
+      end;
+    end;
+    if Assigned(AStatus) then AStatus('Sich.einlesen');
+  end;
+
+begin
+  RestoreTraceStart(ADateiname);
+  RestoreTrace('WiederherstellenAusSicherung betreten');
+  Ziel[0] := tblPersonen;
+  Ziel[1] := tblEhen;
+  Ziel[2] := tblAdoptionen;
+  Ziel[3] := tblOrte;
+  Ziel[4] := tblGedcomQuellenTitel;
+  Ziel[5] := tblNummernReserve;
+  for I := 0 to ZielAnzahl - 1 do
+    Kanal[I] := nil;
+  KanalAnzahl := 0;
+  Gesperrte := TList.Create;
+  IndexAnzahl := 0;
+  FehlerText := '';
+  OrtScanWarAktiv := False;
+  try
+    try
+      { Der Orts-Scan haelt eigene, dynamisch erzeugte Tabellen und einen
+        aktiven Timer. Waehrend des Index-Neuaufbaus im Hintergrundthread
+        wuerde der Timer sonst beim ProcessMessages auf dieselben, dort
+        exklusiv geoeffneten Tabellen zugreifen. }
+      if FOrtScan <> nil then
+      begin
+        OrtScanWarAktiv := True;
+        RestoreTrace('OrtsScan war aktiv, wird gestoppt');
+        StoppeOrtsvorschlaege;
+      end;
+      RestoreTrace('OrtsScan-Status geklaert');
+
+      { Alle offenen Tabellen und Abfragen schliessen, damit die
+        Zieldateien exklusiv geoeffnet werden koennen. }
+      SammleDatasets(Self);
+      if Screen <> nil then
+        for I := 0 to Screen.FormCount - 1 do
+          SammleDatasets(Screen.Forms[I]);
+      RestoreTrace('Datasets gesammelt: ' + IntToStr(Gesperrte.Count));
+      for I := Gesperrte.Count - 1 downto 0 do
+        TLeerlaufDataSet(Gesperrte[I]).Schliessen;
+      RestoreTrace('UI-Datasets geschlossen');
+
+      { Frueher leerte Datenlschen1 die Haupttabellen mit ihren
+        DataSources. Die abgeleiteten Hilfstabellen werden jetzt ueber
+        eigene, exklusiv geoeffnete Tabellenobjekte geleert. }
+      try LeereHilfstabelle(tblFokoMitglieder); except end;
+      try LeereHilfstabelle(tblGedcomQuellen); except end;
+      try LeereHilfstabelle(tblNachnamen); except end;
+      try LeereHilfstabelle(tblAusgabeZeilen); except end;
+      try LeereHilfstabelle(tblGedcomHeader); except end;
+      try LeereHilfstabelle(tblGedcomRepos); except end;
+      try LeereHilfstabelle(tblBerufe); except end;
+      RestoreTrace('Hilfstabellen geleert');
+
+      { Separater Restore-Kanal ohne DataSources/Controls und ohne
+        Master-Detail-Bindungen. }
+      for I := 0 to ZielAnzahl - 1 do
+      begin
+        RestoreTrace('oeffne Kanal ' + IntToStr(I) + ': ' + Ziel[I].TableName);
+        Kanal[I] := OeffneKanalTabelle(Ziel[I]);
+        KanalAnzahl := I + 1;
+      end;
+      RestoreTrace('Kanal geoeffnet');
+
+      for I := 0 to 49 do
+        PF[I] := KanalFeld(Kanal[0], PersonenFeldNamen[I]);
+      PFKommentar := KanalFeld(Kanal[0], 'Kommentar');
+      for I := 0 to 21 do
+        EF[I] := KanalFeld(Kanal[1], EhenFeldNamen[I]);
+      for I := 0 to 2 do
+        AF[I] := KanalFeld(Kanal[2], AdoptionFeldNamen[I]);
+      for I := 0 to 12 do
+        OrtF[I] := KanalFeld(Kanal[3], OrteFeldNamen[I]);
+      for I := 0 to 10 do
+        QF[I] := KanalFeld(Kanal[4], QuellenFeldNamen[I]);
+      RF := KanalFeld(Kanal[5], 'Num');
+      RestoreTrace('Felder zugeordnet');
+
+      { Sekundaerindizes merken und entfernen: waehrend des Einlesens wird
+        nur der Primaerschluessel gepflegt, danach werden alle Indizes in
+        einem Durchgang neu aufgebaut. }
+      for I := 0 to KanalAnzahl - 1 do
+      begin
+        if Kanal[I].IndexDefs = nil then Continue;
+        Kanal[I].IndexDefs.Update;
+        for J := 0 to Kanal[I].IndexDefs.Count - 1 do
+        begin
+          Def := Kanal[I].IndexDefs[J];
+          if ixPrimary in Def.Options then Continue;
+          SetLength(Indizes, IndexAnzahl + 1);
+          Indizes[IndexAnzahl].Tabelle := Kanal[I];
+          Indizes[IndexAnzahl].TabellenNr := I;
+          Indizes[IndexAnzahl].Name := Def.Name;
+          Indizes[IndexAnzahl].Felder := Def.Fields;
+          Indizes[IndexAnzahl].Optionen := Def.Options;
+          Indizes[IndexAnzahl].DescFields := Def.DescFields;
+          Indizes[IndexAnzahl].Entfernt := False;
+          Indizes[IndexAnzahl].WiederAngelegt := False;
+          Inc(IndexAnzahl);
+        end;
+      end;
+      RestoreTrace('Indizes gesammelt: ' + IntToStr(IndexAnzahl));
+      for I := 0 to IndexAnzahl - 1 do
+      begin
+        Indizes[I].Tabelle.DeleteIndex(Indizes[I].Name);
+        Indizes[I].Entfernt := True;
+      end;
+      RestoreTrace('Indizes entfernt');
+
+      { Paradox-Truncate (DbiEmptyTable) ueber den Kanal: leert die
+        Zieldateien schnell und ohne UI-/DataSource-Beteiligung. }
+      for I := 0 to KanalAnzahl - 1 do
+        Kanal[I].EmptyTable;
+      RestoreTrace('Kanal geleert');
+
+      BeginneSicherungsWiederherstellung;
+      try
+        AssignFile(F, ADateiname);
+        Reset(F);
+        RestoreTrace('Lesen start');
+        try
+          LeseKanal(F);
+        finally
+          CloseFile(F);
+        end;
+        RestoreTrace('Lesen fertig');
+      finally
+        BeendeSicherungsWiederherstellung;
+      end;
+
+    except
+      on E: Exception do
+        FehlerText := E.ClassName + ': ' + E.Message;
+    end;
+
+    try
+      BaueIndizesImHintergrund;
+    except
+      on E: Exception do
+        if FehlerText = '' then
+          FehlerText := E.ClassName + ': ' + E.Message;
+    end;
+  finally
+    try
+      RestoreTrace('finally betreten, FehlerText=' + FehlerText);
+      { Letzte Absicherung: noch fehlende Indizes synchron nachholen. }
+      try
+        HatJobs := False;
+        for I := 0 to IndexAnzahl - 1 do
+          if Indizes[I].Entfernt and not Indizes[I].WiederAngelegt then
+          begin
+            HatJobs := True;
+            Break;
+          end;
+        if HatJobs and (KanalAnzahl > 0) then
+        begin
+          OeffneKanalTabellen;
+          StelleIndizesWiederHer;
+        end;
+      except
+        on E: Exception do
+          if FehlerText = '' then
+            FehlerText := E.ClassName + ': ' + E.Message;
+      end;
+
+      for I := KanalAnzahl - 1 downto 0 do
+        if Kanal[I] <> nil then
+          try
+            if Kanal[I].Active then
+            begin
+              if Kanal[I].State in [dsEdit, dsInsert] then
+                Kanal[I].Cancel;
+              Kanal[I].Close;
+            end;
+          except
+            on E: Exception do
+              if FehlerText = '' then
+                FehlerText := E.ClassName + ': ' + E.Message;
+          end;
+      for I := 0 to ZielAnzahl - 1 do
+        FreeAndNil(Kanal[I]);
+
+      for I := 0 to Gesperrte.Count - 1 do
+        try
+          TLeerlaufDataSet(Gesperrte[I]).Oeffnen;
+        except
+          on E: Exception do
+            if FehlerText = '' then
+              FehlerText := E.ClassName + ': ' + E.Message;
+        end;
+
+      { Nach der Wiederherstellung sind alte Bearbeitungsstaende der
+        UI-Zieldatensaetze ungueltig; sie werden im Browse-Modus geoeffnet. }
+      for I := 0 to ZielAnzahl - 1 do
+        if Ziel[I].Active and (Ziel[I].State in [dsEdit, dsInsert]) then
+          try
+            Ziel[I].Cancel;
+          except
+          end;
+
+      RestoreTrace('UI-Datasets wieder geoeffnet');
+      if OrtScanWarAktiv then
+        try
+          StarteOrtsvorschlaege;
+        except
+        end;
+      RestoreTrace('Restore abgeschlossen');
+    finally
+      for I := 0 to Gesperrte.Count - 1 do
+        TObject(Gesperrte[I]).Free;
+      Gesperrte.Free;
+    end;
+  end;
+
+  if FehlerText <> '' then
+    raise Exception.Create(FehlerText);
+end;
+
+procedure TDataModule2.SchreibeSicherungsPersonen(
+  ASchreiber: TSicherungsSchreiber; var ALaufnummer: Integer;
+  AFortschritt: TListenFortschritt;
+  AVorbereiten: TSicherungsKommentarVorbereiten;
+  AKommentar: TSicherungsKommentarZeilen);
+var
+  i: Integer;
+  KommentarZeilen: TStrings;
+begin
+  while not tblPersonen.Eof do
+  begin
+    if tblPersonenNummer.AsInteger > 0 then
+    begin
+      AFortschritt(ALaufnummer);
+      ASchreiber.Schreibe(IntToStr(tblPersonenNummer.AsInteger));
+      ASchreiber.SchreibeFeld(IntToStr(tblPersonenVater.AsInteger));
+      ASchreiber.SchreibeFeld(IntToStr(tblPersonenMutter.AsInteger));
+      ASchreiber.SchreibeFeld(tblPersonenName.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenVornamen.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenGeschlecht.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenReligion.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenBeruf.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenGebtag.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenGebmonat.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenGebjahr.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenGebort.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenTauftag.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenTaufmonat.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenTaufjahr.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenTaufort.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenTaufpat.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenLebensort.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenSttag.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenStmonat.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenStjahr.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenStort.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenTodesurs.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenBegtag.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenBegmonat.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenBegjahr.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenBegort.AsString);
+      if Trim(tblPersonenQuelleg.AsString) = '' then
+        ASchreiber.SchreibeFeld('')
+      else
+        ASchreiber.SchreibeFeld(tblPersonenQuelleg.AsString);
+      if Trim(tblPersonenQuellet.AsString) = '' then
+        ASchreiber.SchreibeFeld('')
+      else
+        ASchreiber.SchreibeFeld(tblPersonenQuellet.AsString);
+      if Trim(tblPersonenQuelles.AsString) = '' then
+        ASchreiber.SchreibeFeld('')
+      else
+        ASchreiber.SchreibeFeld(tblPersonenQuelles.AsString);
+      if Trim(tblPersonenQuelleb.AsString) = '' then
+        ASchreiber.SchreibeFeld('')
+      else
+        ASchreiber.SchreibeFeld(tblPersonenQuelleb.AsString);
+      AVorbereiten;
+      if Trim(tblPersonenKommentar.AsString) <> '' then
+      begin
+        ASchreiber.SchreibeFeld('');
+        ASchreiber.SchreibeZeichen(#$10);
+        KommentarZeilen := AKommentar;
+        for i := 0 to KommentarZeilen.Count - 1 do
+        begin
+          ASchreiber.Schreibe(KommentarZeilen[i]);
+          ASchreiber.SchreibeZeichen(#$10);
+        end;
+      end;
+      ASchreiber.SchreibeFeld(tblPersonenLebt.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenNamex.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenIDNR.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenKistat.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenHausname.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenAdr1.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenAdr2.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenPLZ.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenOrt.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenAdrzus.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenIndj.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenIndm.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenIndt.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenAlter.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenTel.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenEma.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenUr.AsString);
+      ASchreiber.SchreibeFeld(tblPersonenQuelle.AsString);
+      if Trim(tblPersonenRufname.AsString) = '' then
+        ASchreiber.SchreibeFeldZeile('')
+      else
+        ASchreiber.SchreibeFeldZeile(tblPersonenRufname.AsString);
+    end;
+    tblPersonen.Next;
+    Inc(ALaufnummer);
+  end;
+end;
+
+procedure TDataModule2.SchreibeSicherungsNachtabellen(
+  ASchreiber: TSicherungsSchreiber; var ALaufnummer: Integer;
+  AFortschritt: TListenFortschritt);
+begin
+  tblEhen4.Open;
+  tblEhen4.IndexName := DSIndexNummer;
+  tblEhen4.First;
+  ASchreiber.SchreibeZeile(SicherungEhen);
+  while not tblEhen4.Eof do
+  begin
+    AFortschritt(ALaufnummer);
+    ASchreiber.Schreibe(IntToStr(tblEhen4Nummer.AsInteger));
+    ASchreiber.SchreibeFeld(IntToStr(tblEhen4Epnum.AsInteger));
+    ASchreiber.SchreibeFeld(tblEhen4Htag.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Hmonat.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Hjahr.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Hort.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Trauz.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Satag.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Samonat.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Sajahr.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Saort.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Satrauz.AsString);
+    if tblEhen4Verbind.AsString = 'Eheschlie' + #223 + 'ung' then
+      ASchreiber.SchreibeFeld('Eheschliessung')
+    else
+      ASchreiber.SchreibeFeld(tblEhen4Verbind.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Schtag.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Schmonat.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Schjahr.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Schort.AsString);
+    if Trim(tblEhen4Hqu.AsString) = '' then
+      ASchreiber.SchreibeFeld('')
+    else
+      ASchreiber.SchreibeFeld(tblEhen4Hqu.AsString);
+    if Trim(tblEhen4Saqu.AsString) = '' then
+      ASchreiber.SchreibeFeld('')
+    else
+      ASchreiber.SchreibeFeld(tblEhen4Saqu.AsString);
+    if Trim(tblEhen4Schqu.AsString) = '' then
+      ASchreiber.SchreibeFeld('')
+    else
+      ASchreiber.SchreibeFeld(tblEhen4Schqu.AsString);
+    ASchreiber.SchreibeFeld(tblEhen4Indj.AsString);
+    ASchreiber.SchreibeFeldZeile(tblEhen4Indm.AsString);
+    tblEhen4.Next;
+    if tblEhen4.Eof then Break;
+    Inc(ALaufnummer);
+  end;
+
+  tblAdoptionen.Open;
+  ASchreiber.SchreibeZeile(SicherungAdoptionen);
+  if tblAdoptionen.RecordCount > 0 then
+  begin
+    tblAdoptionen.IndexName := '';
+    tblAdoptionen.First;
+    while not tblAdoptionen.Eof do
+    begin
+      AFortschritt(ALaufnummer);
+      ASchreiber.Schreibe(IntToStr(tblAdoptionenNummer.AsInteger));
+      ASchreiber.SchreibeFeld(IntToStr(tblAdoptionenAv.AsInteger));
+      ASchreiber.SchreibeFeldZeile(IntToStr(tblAdoptionenAm.AsInteger));
+      tblAdoptionen.Next;
+      Inc(ALaufnummer);
+    end;
+  end;
+
+  tblOrte.Open;
+  ASchreiber.SchreibeZeile(SicherungOrte);
+  if tblOrte.RecordCount > 0 then
+  begin
+    tblOrte.IndexName := '';
+    tblOrte.First;
+    while not tblOrte.Eof do
+    begin
+      AFortschritt(ALaufnummer);
+      ASchreiber.Schreibe(tblOrteOrt.AsString);
+      ASchreiber.SchreibeFeld(tblOrtePLZ.AsString);
+      ASchreiber.SchreibeFeld(tblOrteLand.AsString);
+      ASchreiber.SchreibeFeld(tblOrteRegBez.AsString);
+      ASchreiber.SchreibeFeld(tblOrteGov.AsString);
+      ASchreiber.SchreibeFeld(tblOrteBland.AsString);
+      ASchreiber.SchreibeFeld(tblOrteGde.AsString);
+      ASchreiber.SchreibeFeld(tblOrtePfr.AsString);
+      ASchreiber.SchreibeFeld(tblOrteLkr.AsString);
+      ASchreiber.SchreibeFeld(tblOrteAbk.AsString);
+      ASchreiber.SchreibeFeld(tblOrteLg.AsString);
+      ASchreiber.SchreibeFeld(tblOrteBg.AsString);
+      ASchreiber.SchreibeFeldZeile(tblOrteMaid.AsString);
+      tblOrte.Next;
+      Inc(ALaufnummer);
+    end;
+  end;
+
+  tblGedcomQuellenTitel.Open;
+  ASchreiber.SchreibeZeile(SicherungQuellen);
+  if tblGedcomQuellenTitel.RecordCount > 0 then
+  begin
+    tblGedcomQuellenTitel.IndexName := '';
+    tblGedcomQuellenTitel.First;
+    while not tblGedcomQuellenTitel.Eof do
+    begin
+      AFortschritt(ALaufnummer);
+      ASchreiber.Schreibe(tblGedcomQuellenTitelTitel.AsString);
+      ASchreiber.SchreibeFeld(tblGedcomQuellenTitelAbk.AsString);
+      ASchreiber.SchreibeFeld(tblGedcomQuellenTitelEreig.AsString);
+      ASchreiber.SchreibeFeld(tblGedcomQuellenTitelVon.AsString);
+      ASchreiber.SchreibeFeld(tblGedcomQuellenTitelBis.AsString);
+      ASchreiber.SchreibeFeld(tblGedcomQuellenTitelStandort.AsString);
+      ASchreiber.SchreibeFeld(tblGedcomQuellenTitelPubl.AsString);
+      ASchreiber.SchreibeFeld(tblGedcomQuellenTitelRep.AsString);
+      ASchreiber.SchreibeFeld(tblGedcomQuellenTitelBem.AsString);
+      ASchreiber.SchreibeFeld(tblGedcomQuellenTitelBestand.AsString);
+      ASchreiber.SchreibeFeldZeile(tblGedcomQuellenTitelMed.AsString);
+      tblGedcomQuellenTitel.Next;
+      Inc(ALaufnummer);
+    end;
+  end;
 end;
 
 procedure TDataModule2.SchreibeSicherungsPersonen(var ADatei: TextFile;
@@ -4643,6 +6030,136 @@ begin
   tblBerufe.Close;
 end;
 
+function TDataModule2.SchliesseTabellenLeerlauf: Boolean;
+var
+  Liste, Geschlossen: TList;
+  I: Integer;
+  Abbruch: Boolean;
+  Zustand: TLeerlaufDataSet;
+
+  procedure Sammle(AOwner: TComponent);
+  var
+    J: Integer;
+    Komponente: TComponent;
+  begin
+    if (AOwner = nil) or Abbruch then Exit;
+    for J := 0 to AOwner.ComponentCount - 1 do
+    begin
+      Komponente := AOwner.Components[J];
+      if not ((Komponente is TTable) or (Komponente is TQuery)) then
+        Continue;
+      if not TDataSet(Komponente).Active then Continue;
+      Zustand := TLeerlaufDataSet.Create(TDataSet(Komponente));
+      if not Zustand.KannSchliessen then
+      begin
+        Zustand.Free;
+        Abbruch := True;
+        Exit;
+      end;
+      Liste.Add(Zustand);
+    end;
+  end;
+
+begin
+  Result := False;
+  if FLeerlaufGeschlossen or (FLeerlaufZustaende <> nil) then Exit;
+  if ProgrammarbeitAktiv or (FPersonenLadevorgangTiefe > 0) or
+     (FSicherungsWiederherstellungTiefe > 0) or
+     FSpitzbasisScanAktiv or FOrtAktiv or (FOrtScan <> nil) then Exit;
+  for I := 0 to Session.DatabaseCount - 1 do
+    if Session.Databases[I].InTransaction then Exit;
+
+  Liste := TList.Create;
+  try
+    Abbruch := False;
+    Sammle(Self);
+    if not Abbruch and (Screen <> nil) then
+      for I := 0 to Screen.FormCount - 1 do
+      begin
+        Sammle(Screen.Forms[I]);
+        if Abbruch then Break;
+      end;
+    if Abbruch then Exit;
+
+    for I := 0 to Liste.Count - 1 do
+      TLeerlaufDataSet(Liste[I]).Merken;
+
+    Geschlossen := TList.Create;
+    try
+      try
+        { Abhaengige Tabellen vor ihren Master-Tabellen schliessen. }
+        for I := Liste.Count - 1 downto 0 do
+        begin
+          TLeerlaufDataSet(Liste[I]).Schliessen;
+          Geschlossen.Add(Liste[I]);
+        end;
+      except
+        { Bei einem Fehler den bisherigen Zustand wiederherstellen. }
+        for I := Geschlossen.Count - 1 downto 0 do
+          try
+            TLeerlaufDataSet(Geschlossen[I]).Oeffnen;
+          except
+          end;
+        Exit;
+      end;
+      FLeerlaufZustaende := Liste;
+      Liste := nil;
+      FLeerlaufGeschlossen := True;
+      Result := True;
+    finally
+      Geschlossen.Free;
+    end;
+  finally
+    if Liste <> nil then
+    begin
+      for I := 0 to Liste.Count - 1 do
+        TLeerlaufDataSet(Liste[I]).Free;
+      Liste.Free;
+    end;
+  end;
+end;
+
+function TDataModule2.OeffneTabellenLeerlauf: Boolean;
+var
+  I: Integer;
+  FehlerText: string;
+begin
+  Result := True;
+  FLeerlaufFehler := '';
+  if not FLeerlaufGeschlossen then Exit;
+  FehlerText := '';
+  if FLeerlaufZustaende <> nil then
+  begin
+    for I := 0 to FLeerlaufZustaende.Count - 1 do
+      try
+        TLeerlaufDataSet(FLeerlaufZustaende[I]).Oeffnen;
+      except
+        on E: Exception do
+          if FehlerText = '' then
+            FehlerText := TLeerlaufDataSet(FLeerlaufZustaende[I]).Name + ': ' +
+              E.ClassName + ': ' + E.Message;
+      end;
+  end;
+  if FehlerText <> '' then
+  begin
+    FLeerlaufFehler := FehlerText;
+    Result := False;
+    Exit;
+  end;
+  FreeAndNil(FLeerlaufZustaende);
+  FLeerlaufGeschlossen := False;
+end;
+
+function TDataModule2.TabellenLeerlaufGeschlossen: Boolean;
+begin
+  Result := FLeerlaufGeschlossen;
+end;
+
+function TDataModule2.LeerlaufFehler: string;
+begin
+  Result := FLeerlaufFehler;
+end;
+
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);
 begin
   if not tblNachnamen.FindKey([AName]) then
@@ -5234,6 +6751,50 @@ begin
   end;
   AHNProfilLog(Format('  LeseStartNamensliste: %d ms, %d Eintraege',
     [GetTickCount - T, Anzahl]));
+end;
+
+procedure TDataModule2.Namensvorschlaege(const AFilter: string;
+  AErgebnis: TStrings; AGrenze: Integer);
+var
+  Filter, Wert: string;
+begin
+  if AErgebnis = nil then Exit;
+  AErgebnis.Clear;
+  if AGrenze <= 0 then Exit;
+  Filter := LowerCase(Trim(AFilter));
+  tblNachnamen.Open;
+  tblNachnamen.IndexName := DSIndexNachname;
+  tblNachnamen.First;
+  while (not tblNachnamen.Eof) and (AErgebnis.Count < AGrenze) do
+  begin
+    Wert := Trim(tblNachnamenName.AsString);
+    if (Wert <> '') and
+       ((Filter = '') or (Pos(Filter, LowerCase(Wert)) > 0)) then
+      AErgebnis.Add(Wert);
+    tblNachnamen.Next;
+  end;
+end;
+
+procedure TDataModule2.QuellenVorschlaege(const AFilter: string;
+  AErgebnis: TStrings; AGrenze: Integer);
+var
+  Filter, Wert: string;
+begin
+  if AErgebnis = nil then Exit;
+  AErgebnis.Clear;
+  if AGrenze <= 0 then Exit;
+  Filter := LowerCase(Trim(AFilter));
+  tblGedcomQuellenTitel.Open;
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
+  tblGedcomQuellenTitel.First;
+  while (not tblGedcomQuellenTitel.Eof) and (AErgebnis.Count < AGrenze) do
+  begin
+    Wert := Trim(tblGedcomQuellenTitelTitel.AsString);
+    if (Wert <> '') and
+       ((Filter = '') or (Pos(Filter, LowerCase(Wert)) > 0)) then
+      AErgebnis.Add(Wert);
+    tblGedcomQuellenTitel.Next;
+  end;
 end;
 
 procedure TDataModule2.LeseBerufsliste(AWerte: TStrings);
@@ -6268,8 +7829,14 @@ begin
 end;
 
 procedure TDataModule2.AktualisiereListenTabellen(
-  ANamen, AQuellentitel: TListenwertEmpfaenger);
+  ANamen, AQuellentitel: TListenwertEmpfaenger;
+  AFortschritt: TListenFortschritt);
+var
+  FortschrittWert: Integer;
 begin
+  FortschrittWert := 0;
+  if Assigned(AFortschritt) then AFortschritt(FortschrittWert);
+
   tblNachnamen.Close;
   tblNachnamen.EmptyTable;
   tblNachnamen.Open;
@@ -6324,6 +7891,8 @@ begin
   //uebernehmen (Namen zusaetzlich in die Namens-Comboboxen).
   while not tblPersonen7.Eof do
   begin
+    Inc(FortschrittWert);
+    if Assigned(AFortschritt) then AFortschritt(FortschrittWert);
     if Trim(tblPersonen7Name.AsString) <> '' then
       if not tblNachnamen.FindKey([Trim(tblPersonen7Name.AsString)]) then
       begin
@@ -6430,6 +7999,8 @@ begin
   //005F1B76: dasselbe fuer die Orts- und Quellenfelder von Table18.
   while not tblEhen4.Eof do
   begin
+    Inc(FortschrittWert);
+    if Assigned(AFortschritt) then AFortschritt(FortschrittWert);
     if Trim(tblEhen4Hort.AsString) <> '' then
       if not tblOrte.FindKey([Trim(tblEhen4Hort.AsString)]) then
       begin
@@ -6487,6 +8058,8 @@ begin
   //ebenfalls ohne Pruefung auf Leerstring.
   while not tblGedcomQuellenTitel.Eof do
   begin
+    Inc(FortschrittWert);
+    if Assigned(AFortschritt) then AFortschritt(FortschrittWert);
     AQuellentitel(Trim(tblGedcomQuellenTitelTitel.AsString));
     tblGedcomQuellenTitel.Next;
   end;
@@ -6880,6 +8453,7 @@ end;
 procedure TDataModule2.BeginnePersonenLadevorgang;
 begin
   Inc(FPersonenLadevorgangTiefe);
+  BeginneProgrammarbeit;
 end;
 
 procedure TDataModule2.BeendePersonenLadevorgang;
@@ -6887,6 +8461,7 @@ begin
   if FPersonenLadevorgangTiefe <= 0 then
     raise Exception.Create(DMLademodusNichtAktiv);
   Dec(FPersonenLadevorgangTiefe);
+  BeendeProgrammarbeit;
 end;
 
 function TDataModule2.PersonenLadevorgangAktiv: Boolean;
@@ -6919,7 +8494,12 @@ begin
 
   if DataSet.State = dsInsert then
   begin
-    Kommentar.AsString := PersonenUIDErgaenzen(Kommentar.AsString);
+    { Waehrend der .hej-Wiederherstellung werden Kommentare und Zeiten
+      wie im Original unveraendert uebernommen: keine neue UID und keine
+      neue Aenderungszeit (wie bei CHAN dokumentiert). GEDCOM-Import und
+      neue Personen im Editor laufen mit Tiefe 0 und erhalten die UID. }
+    if FSicherungsWiederherstellungTiefe = 0 then
+      Kommentar.AsString := PersonenUIDErgaenzen(Kommentar.AsString);
     if (FSicherungsWiederherstellungTiefe = 0) and
       not HatPersonenCHAN(Kommentar.AsString) then
       Kommentar.AsString := PersonenCHANSetzen(Kommentar.AsString, Now);
@@ -7473,6 +9053,7 @@ procedure TDataModule2.BereiteSpitzbasisScanVor(AProbandenAhnen: Boolean;
   AJahresfilter: Integer; out AGesamt: Integer);
 begin
   FSpitzbasisScanAktiv := True;
+  BeginneProgrammarbeit;
   try
     FSpitzbasisZustandGesichert := False;
     FSpitzbasisTable8Zustand.Erfasst := False;
@@ -7731,6 +9312,7 @@ begin
     if FSpitzbasisZustandGesichert then
       StelleSpitzbasisScanIndizesZurueck;
     FSpitzbasisScanAktiv := False;
+    BeendeProgrammarbeit;
   end;
 end;
 
@@ -9857,5 +11439,11 @@ procedure TDataModule2.OeffneBerichtsdaten;
 begin
   tblAusgabeZeilen.Open;
 end;
+
+initialization
+  InitializeCriticalSection(GTraceLock);
+
+finalization
+  DeleteCriticalSection(GTraceLock);
 
 end.

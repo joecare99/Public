@@ -26,7 +26,7 @@ uses
   AHNNamenUmbenennen, AHNBerufUmbenennen, AHNHofnamenUmbenennen,
   AHNKindEinfuegen, AHNGedcomSchreiben, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNFokoAbkuerzungen, AHNImportExport,
-  AHNGlobaleSuche, AHNTextHint;
+  AHNGlobaleSuche, AHNTextHint, AHNGedcomParameter, AHNTinyTafelParameter;
 
 type
   TKomponentenNamenTests = class(TTestCase)
@@ -55,6 +55,8 @@ type
     procedure TestForm38FokoAbkuerzungenNamen;
     procedure TestForm3ImportExportNamen;
     procedure TestGlobaleSucheTextHints;
+    procedure TestGedcomAdresseTextHints;
+    procedure TestTinyTafelTextHints;
     procedure TestEventnamenFolgenElementnamen;
     procedure TestKeineKryptischenKomponentennamen;
     procedure TestFachlicheTabellennamen;
@@ -715,6 +717,53 @@ begin
       'btnSuchen.OnClick verdrahtet');
   finally
     f.Free;
+  end;
+end;
+
+procedure TKomponentenNamenTests.TestGedcomAdresseTextHints;
+var
+  Dialog: TOKBottomDlg1;
+  I: Integer;
+  Edit: TTextHintEdit;
+begin
+  Dialog := TOKBottomDlg1.Create(nil);
+  try
+    for I := 0 to Dialog.ComponentCount - 1 do
+      if Dialog.Components[I] is TEdit then
+      begin
+        Check(Dialog.Components[I] is TTextHintEdit, Dialog.Components[I].Name);
+        Edit := TTextHintEdit(Dialog.Components[I]);
+        Check(Edit.TextHint <> '', Edit.Name + ': Platzhalter fehlt');
+        CheckEquals('', Edit.Text, Edit.Name + ': Platzhalter ist kein Feldwert');
+      end;
+    CheckEquals('Vor- und Nachname', Dialog.edtName.TextHint);
+    CheckEquals('Stra' + #223 + 'e und Hausnummer', Dialog.edtVorname.TextHint);
+    CheckEquals('name@beispiel.de', Dialog.edtWert6.TextHint);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TKomponentenNamenTests.TestTinyTafelTextHints;
+var
+  Dialog: TOKBottomDlg;
+  I: Integer;
+  Edit: TTextHintEdit;
+begin
+  Dialog := TOKBottomDlg.Create(nil);
+  try
+    for I := 0 to Dialog.ComponentCount - 1 do
+      if Dialog.Components[I] is TEdit then
+      begin
+        Check(Dialog.Components[I] is TTextHintEdit, Dialog.Components[I].Name);
+        Edit := TTextHintEdit(Dialog.Components[I]);
+        Check(Edit.TextHint <> '', Edit.Name + ': Platzhalter fehlt');
+        CheckEquals('', Edit.Text, Edit.Name + ': Platzhalter ist kein Feldwert');
+      end;
+    CheckEquals('Anschrift eingeben', Dialog.edtVorname.TextHint);
+    CheckEquals('name@beispiel.de', Dialog.edtWert8.TextHint);
+  finally
+    Dialog.Free;
   end;
 end;
 

@@ -16,7 +16,7 @@ program AHNGoldenTests;
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, Classes, Windows, Forms, Controls, Dialogs, DBTables, IniFiles,
+  SysUtils, Classes, Windows, Forms, Controls, Dialogs, DB, DBTables, IniFiles,
   TestFramework, TextTestRunner,
   GoldenKontext in 'GoldenKontext.pas',
   TestGolden in 'TestGolden.pas',
@@ -34,6 +34,9 @@ uses
   AHNGlobals in '..\Infrastruktur\AHNGlobals.pas',
   AHNDialogDienst in '..\Infrastruktur\AHNDialogDienst.pas',
   AHNSicherung in '..\Dienste\AHNSicherung.pas',
+  AHNSicherungStream in '..\Formatierung\AHNSicherungStream.pas',
+  AHNSicherungVertrag in '..\Vertraege\AHNSicherungVertrag.pas',
+  AHNListenFortschrittVertrag in '..\Vertraege\AHNListenFortschrittVertrag.pas',
   AHNDatenmodul in '..\Daten\AHNDatenmodul.pas',
   AHNHauptfenster in '..\Views\AHNHauptfenster.pas',
   AHNBearbeiten in '..\Views\AHNBearbeiten.pas',
@@ -94,9 +97,256 @@ type
     procedure KontrollierterFehler;
   end;
 
+  { Rueckgabekontext fuer den Wiederherstellungs-Roundtrip: Fortschritt
+    und Kommentarzeilen mit derselben Semantik wie das Hauptfenster. }
+  TRestoreKontext = class
+  public
+    Zeilen: TStringList;
+    Fortschritte: Integer;
+    constructor Create;
+    destructor Destroy; override;
+    procedure Fortschritt(AWert: Integer);
+    procedure Vorbereiten;
+    function Kommentar: TStrings;
+  end;
+
 procedure TGoldenFailureProbe.KontrollierterFehler;
 begin
   Fail('Kontrollierter Fehler zum Testen des Runner-Fehlerpfads.');
+end;
+
+constructor TRestoreKontext.Create;
+begin
+  inherited Create;
+  Zeilen := TStringList.Create;
+  Fortschritte := 0;
+end;
+
+destructor TRestoreKontext.Destroy;
+begin
+  Zeilen.Free;
+  inherited Destroy;
+end;
+
+procedure TRestoreKontext.Fortschritt(AWert: Integer);
+begin
+  Inc(Fortschritte);
+end;
+
+procedure TRestoreKontext.Vorbereiten;
+begin
+  { Das Original (TForm1.BereiteSicherungsKommentarVor) setzt nur die
+    Breite des Kommentar-Memos; auf die geschriebenen Bytes hat das
+    keinen Einfluss. }
+end;
+
+function TRestoreKontext.Kommentar: TStrings;
+begin
+  { Gleiche Semantik wie TForm1.SicherungsKommentarZeilen: die Zeilen
+    des Kommentarfelds des jeweils aktuellen Personensatzes. }
+  Zeilen.Assign(DataModule2.tblPersonenKommentar);
+  Result := Zeilen;
+end;
+
+procedure WischeWiederherstellungstabelle(ATabelle: TTable);
+begin
+  if not ATabelle.Active then
+    ATabelle.Open;
+  if ATabelle.State in [dsEdit, dsInsert] then
+    ATabelle.Cancel;
+  ATabelle.Filtered := False;
+  ATabelle.First;
+  while not ATabelle.Eof do
+    ATabelle.Delete;
+end;
+
+procedure WischeWiederherstellungstabellen;
+begin
+  { Nur die Tabellen, die eine .hej wieder aufbaut; alle anderen
+    Tabellen der Wegwerfkopie bleiben unberuehrt. }
+  WischeWiederherstellungstabelle(DataModule2.tblPersonen);
+  WischeWiederherstellungstabelle(DataModule2.tblEhen);
+  WischeWiederherstellungstabelle(DataModule2.tblAdoptionen);
+  WischeWiederherstellungstabelle(DataModule2.tblOrte);
+  WischeWiederherstellungstabelle(DataModule2.tblGedcomQuellenTitel);
+  WischeWiederherstellungstabelle(DataModule2.tblNummernReserve);
+end;
+
+function StelleWiederHer(const ADatei: string; AKontext: TRestoreKontext;
+  out AMeldung: string): Boolean;
+var
+  f: TextFile;
+begin
+  Result := False;
+  DataModule2.BeginneSicherungsWiederherstellung;
+  try
+    AssignFile(f, ADatei);
+    {$I-}
+    Reset(f);
+    {$I+}
+    if IOResult <> 0 then
+    begin
+      AMeldung := 'Wiederherstellung: Oeffnen fehlgeschlagen: ' + ADatei;
+      Exit;
+    end;
+    try
+      DataModule2.LeseSicherungsDatei(f, AKontext.Fortschritt);
+    finally
+      CloseFile(f);
+    end;
+  finally
+    DataModule2.BeendeSicherungsWiederherstellung;
+  end;
+  Result := True;
+end;
+
+function SchreibeSicherungStream(const AZiel: string;
+  AKontext: TRestoreKontext): Boolean;
+var
+  Schreiber: TSicherungsSchreiber;
+  Laufnummer: Integer;
+begin
+  Result := False;
+  DataModule2.tblPersonen.Filtered := False;
+  DataModule2.tblPersonen.IndexName := '';
+  DataModule2.tblPersonen.First;
+  Laufnummer := 0;
+  Schreiber := TSicherungsSchreiber.CreateDatei(AZiel);
+  try
+    DataModule2.SchreibeSicherungsPersonen(Schreiber, Laufnummer,
+      AKontext.Fortschritt, AKontext.Vorbereiten, AKontext.Kommentar);
+    DataModule2.SchreibeSicherungsNachtabellen(Schreiber, Laufnummer,
+      AKontext.Fortschritt);
+    Schreiber.Schliesse;
+  finally
+    Schreiber.Free;
+  end;
+  Result := True;
+end;
+
+function SchreibeSicherungText(const AZiel: string;
+  AKontext: TRestoreKontext): Boolean;
+var
+  f: TextFile;
+  Laufnummer: Integer;
+begin
+  Result := False;
+  DataModule2.tblPersonen.Filtered := False;
+  DataModule2.tblPersonen.IndexName := '';
+  DataModule2.tblPersonen.First;
+  Laufnummer := 0;
+  AssignFile(f, AZiel);
+  {$I-}
+  Rewrite(f);
+  {$I+}
+  if IOResult <> 0 then
+    Exit;
+  try
+    DataModule2.SchreibeSicherungsPersonen(f, Laufnummer,
+      AKontext.Fortschritt, AKontext.Vorbereiten, AKontext.Kommentar);
+    DataModule2.SchreibeSicherungsNachtabellen(f, Laufnummer,
+      AKontext.Fortschritt);
+  finally
+    CloseFile(f);
+  end;
+  Result := True;
+end;
+
+function WiederherstellungsProbe(var AMeldung: string): Boolean;
+var
+  Kontext: TRestoreKontext;
+  ZielStream, ZielText, ZielKommentar, ZielKommentarZwei: string;
+  ProbeNummer, Erste: Integer;
+begin
+  Result := False;
+  if not GoldenVergleichErgebnis then
+  begin
+    { Ohne bytegleiches golden.hej prueft TestGoldenByteGleich den
+      Schreiblauf bereits als Fehler; ein Roundtrip haette dann keine
+      gueltige Referenz. }
+    WriteLn('RESTORE UEBERSPRUNGEN: golden.hej war nicht bytegleich');
+    Result := True;
+    Exit;
+  end;
+  ZielStream := ZielDatei + '.r1';
+  ZielText := ZielDatei + '.r2';
+  ZielKommentar := ZielDatei + '.r3';
+  ZielKommentarZwei := ZielDatei + '.r4';
+  Kontext := TRestoreKontext.Create;
+  try
+    try
+      { 1. Grund-Roundtrip: die wiederherstellbaren Tabellen leeren,
+        golden.hej ueber den Produktionsleser neu aufbauen und beide
+        Schreibwege gegen die unveraenderliche Test.hej vergleichen. }
+      WischeWiederherstellungstabellen;
+      if not StelleWiederHer(ZielDatei, Kontext, AMeldung) then
+        Exit;
+      if not SchreibeSicherungStream(ZielStream, Kontext) then
+      begin
+        AMeldung := 'Stream-Schreiblauf nach Wiederherstellung fehlgeschlagen';
+        Exit;
+      end;
+      if not DateienGleich(ZielStream, FixturePfad + 'Test.hej', Erste) then
+      begin
+        AMeldung := 'Stream-Roundtrip weicht von Test.hej ab bei Position ' +
+          IntToStr(Erste);
+        Exit;
+      end;
+      if not SchreibeSicherungText(ZielText, Kontext) then
+      begin
+        AMeldung := 'TextFile-Schreiblauf nach Wiederherstellung fehlgeschlagen';
+        Exit;
+      end;
+      if not DateienGleich(ZielText, FixturePfad + 'Test.hej', Erste) then
+      begin
+        AMeldung := 'TextFile-Paritaet weicht von Test.hej ab bei Position ' +
+          IntToStr(Erste);
+        Exit;
+      end;
+
+      { 2. Kommentar-Roundtrip: eine fortlaufende ProbePerson mit
+        zweizeiligem Kommentar sichern, wiederherstellen und erneut
+        sichern; beide Dateien muessen bytegleich sein. }
+      DataModule2.tblPersonen.Last;
+      ProbeNummer := DataModule2.tblPersonenNummer.AsInteger + 1;
+      DataModule2.tblPersonen.Append;
+      DataModule2.tblPersonenNummer.AsInteger := ProbeNummer;
+      DataModule2.tblPersonenName.AsString := 'Sonderrunde';
+      DataModule2.tblPersonenKommentar.AsString :=
+        'Zeile eins' + #13#10 + 'Zeile zwei';
+      DataModule2.tblPersonen.Post;
+      if not SchreibeSicherungStream(ZielKommentar, Kontext) then
+      begin
+        AMeldung := 'Stream-Schreiblauf der ProbePerson fehlgeschlagen';
+        Exit;
+      end;
+      WischeWiederherstellungstabellen;
+      if not StelleWiederHer(ZielKommentar, Kontext, AMeldung) then
+        Exit;
+      if not SchreibeSicherungStream(ZielKommentarZwei, Kontext) then
+      begin
+        AMeldung :=
+          'Stream-Schreiblauf nach Kommentar-Wiederherstellung fehlgeschlagen';
+        Exit;
+      end;
+      if not DateienGleich(ZielKommentarZwei, ZielKommentar, Erste) then
+      begin
+        AMeldung := 'Kommentar-Roundtrip weicht ab bei Position ' +
+          IntToStr(Erste);
+        Exit;
+      end;
+      WriteLn('RESTORE ZEILEN=' + IntToStr(Kontext.Fortschritte));
+      Result := True;
+    except
+      on E: Exception do
+      begin
+        AMeldung := E.ClassName + ': ' + E.Message;
+        Result := False;
+      end;
+    end;
+  finally
+    Kontext.Free;
+  end;
 end;
 
 function FindeFixture: string;
@@ -190,6 +440,7 @@ var
   groessenStream: TFileStream;
   erste, fehlerAnzahl: Integer;
   testergebnis: TTestResult;
+  wiederherstellungsMeldung: string;
 
 begin
   iniOriginal := TMemoryStream.Create;
@@ -285,6 +536,20 @@ begin
       { Der Import veraendert die Wegwerfkopie und laeuft deshalb zuletzt. }
       testergebnis := RunTest(TGedcomImportTests.Suite, rxbContinue);
       Inc(fehlerAnzahl, testergebnis.ErrorCount + testergebnis.FailureCount);
+    end;
+
+    { Wiederherstellungs-Roundtrip danach: die wiederherstellbaren
+      Tabellen der Wegwerfkopie werden geleert, aus golden.hej ueber den
+      Produktionsleser neu aufgebaut und mit beiden Schreibwegen
+      bytegenau gegen Test.hej geprueft; zusaetzlich ein Kommentar-
+      Roundtrip. Laeuft nach allen Suiten, weil es den Datenbestand
+      neu aufbaut, und zaehlt direkt auf den Exitcode. }
+    WriteLn('Wiederherstellungs-Roundtrip ...');
+    wiederherstellungsMeldung := '';
+    if not WiederherstellungsProbe(wiederherstellungsMeldung) then
+    begin
+      WriteLn('RESTORE FEHLER: ' + wiederherstellungsMeldung);
+      Inc(fehlerAnzahl);
     end;
   finally
     testergebnis.Free;

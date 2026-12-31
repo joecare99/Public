@@ -1079,10 +1079,12 @@ var
   Pfad, Zeile, Kommentar: string;
   DialogAlt: TOpenDialog;
   DialogNeu: TTestOeffnenDialog;
+  EhenMaster: TDataSource;
   I, P, Anfang, Ende: Integer;
 begin
   CheckEquals('', SetupFehler);
   Pfad := TempDatenPfad + 'chan-wiederherstellung-test.hej';
+  EhenMaster := DataModule2.tblEhen.MasterSource;
   Quelle := TStringList.Create;
   Sicherung := TStringList.Create;
   DialogNeu := TTestOeffnenDialog.Create(nil);
@@ -1148,6 +1150,16 @@ begin
     Check(not HatPersonenCHAN(DataModule2.tblPersonenKommentar.AsString),
       'Fehlende Sicherungszeit bleibt unveraendert');
     Check(not DataModule2.PersonenLadevorgangAktiv, 'Lademodus beendet');
+    DataModule2.tblPersonen.IndexDefs.Update;
+    Check(DataModule2.tblPersonen.IndexDefs.Find('vat') <> nil,
+      'Sekundaerindex vat nach Wiederherstellung vorhanden');
+    Check(DataModule2.tblPersonen.IndexDefs.Find('gebo') <> nil,
+      'Sekundaerindex gebo nach Wiederherstellung vorhanden');
+    DataModule2.tblEhen.IndexDefs.Update;
+    Check(DataModule2.tblEhen.IndexDefs.Find('num') <> nil,
+      'Sekundaerindex num nach Wiederherstellung vorhanden');
+    Check(DataModule2.tblEhen.MasterSource = EhenMaster,
+      'Detailverknuepfung nach Wiederherstellung wiederhergestellt');
 
     DataModule2.tblPersonen.DisableControls;
     try

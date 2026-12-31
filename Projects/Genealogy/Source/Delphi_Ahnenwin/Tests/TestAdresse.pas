@@ -29,7 +29,7 @@ implementation
 
 uses
   Windows, Messages, SysUtils, Graphics, DB, DBClient, AHNTextHint,
-  AHNCodeCombo, AHNEhe;
+  AHNCodeCombo, AHNEhe, AHNKonfiguration, IniFiles;
 
 type
   TAdresseAktionenProbe = class(TInterfacedObject, IAdresseAktionen)
@@ -285,6 +285,33 @@ var
     end;
   end;
 
+  procedure PruefeAusgeschalteteHinweise;
+  var
+    TempPath, TempDatei: array[0..MAX_PATH] of Char;
+    Ini: TIniFile;
+  begin
+    if GetTempPath(Length(TempPath), TempPath) = 0 then RaiseLastOSError;
+    if GetTempFileName(TempPath, 'ahn', 0, TempDatei) = 0 then RaiseLastOSError;
+    try
+      Ini := TIniFile.Create(TempDatei);
+      try
+        Ini.WriteString('Anzeige', 'TextHints', '0');
+      finally
+        Ini.Free;
+      end;
+      LadeTextHintKonfiguration(TempDatei);
+      InvalidateRect(FFrame.dbeAnschrift1.Handle, nil, True);
+      InvalidateRect(EditFenster, nil, True);
+      Check(not HinweisSichtbar(FFrame.dbeAnschrift1), 'DBEdit ohne Hinweis');
+      Check(not HinweisSichtbar(FFrame.cmbAdressort), 'DBComboBox ohne Hinweis');
+      Check(FFrame.dbeAnschrift1.TextHint <> '');
+      CheckEquals('Ort eingeben', FFrame.cmbAdressort.TextHint);
+    finally
+      SysUtils.DeleteFile(TempDatei);
+      LadeTextHintKonfiguration(TempDatei);
+    end;
+  end;
+
 begin
   AktivesFenster := GetActiveWindow;
   Fokus := GetFocus;
@@ -341,6 +368,7 @@ begin
     InvalidateRect(EditFenster, nil, True);
     UpdateWindow(EditFenster);
     Check(HinweisSichtbar(FFrame.cmbAdressort), 'Abbrechen zeigt den Hinweis erneut');
+    PruefeAusgeschalteteHinweise;
     Check(Daten.FieldByName('Adr1').IsNull);
     Check(Daten.FieldByName('Ort').IsNull);
     Check(Daten.State = dsBrowse);

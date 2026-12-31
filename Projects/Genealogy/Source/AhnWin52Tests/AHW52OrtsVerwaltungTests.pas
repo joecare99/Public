@@ -20,19 +20,32 @@ type
     procedure TestForm33SaveFailureKeepsFormOpen;
     procedure TestForm33ReadOnlyDisablesEditing;
     procedure TestAdapterPlaceListSortedAndPositioned;
-    procedure TestConfiguredRepositoryAndViewModelReadOnly;
+    procedure TestConfiguredRepositoryEditsPlaceInPlace;
+    procedure TestConfiguredRepositoryRenamesCurrentPersonAndMarriages;
+    procedure TestConfiguredRepositoryRenamesAllOccurrences;
+    procedure TestConfiguredRepositoryFillsOnlyEmptyFieldsOfExistingPlace;
+    procedure TestConfiguredRepositoryRoundTripsUmlautPlace;
+    procedure TestConfiguredRepositoryRejectsReadOnlyAndInvalidRequests;
+    procedure TestOrtWriterCompensatesOnMrgFailure;
+    procedure TestOrtWriterCompensatesOnAwdFailure;
+    procedure TestForm14RefreshesAfterPlaceSave;
+    procedure TestForm33SavesThroughConfiguredRepository;
     procedure TestMainWindowOrtsDateiMenu;
   end;
 
 implementation
 
 uses
-  Classes, SysUtils, DB, Forms, StdCtrls, Buttons, ExtCtrls, Controls, Dialogs,
-  Menus, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
+  Classes, SysUtils, DB, SQLDB, Forms, StdCtrls, Buttons, ExtCtrls, Controls,
+  Dialogs, Menus, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
+  DBParadoxConnection, DBParadoxFamilyPublisher, DBParadoxComparator,
+  DBParadoxIntl850Comparator, DBParadoxIntlDriversComparator,
+  DBParadoxDBWinUS0Comparator, DBParadoxAsciiComparator,
   GenealogyDataModuleAccess, AHNDatenmodul, ConfiguredTenantSession,
   AHW52OrtslisteContracts, AHW52ConfiguredOrtslisteRepository,
   AHW52OrtslisteViewModel, AHNOrtsliste, AHNOrtBearbeiten, AHW52ChangeEvents,
-  AHNHauptfenster;
+  AHW52OrtWriter, AHNHauptfenster
+  {$IFDEF UNIX}, BaseUnix{$ENDIF};
 
 type
   TSyntheticRow = array of string;
@@ -103,6 +116,17 @@ type
     procedure FehlerMelden(const AText: string); override;
   end;
 
+  TFailingOrtConnection = class(TDBParadoxConnection)
+  public
+    FailArmed: Boolean;
+    FailTableFileName: string;
+  protected
+    procedure PublishFamily(const ATableFileName: string;
+      const ABuilder: IDBParadoxFamilyStageBuilder;
+      const AValidator: IDBParadoxFamilyValidator;
+      const AExpectedMembers: TDBParadoxExpectedFamilyMembers); override;
+  end;
+
 function SyntheticDetails: TAHW52OrtDetails;
 begin
   Result := Default(TAHW52OrtDetails);
@@ -124,7 +148,7 @@ end;
 procedure WriteSyntheticTable(const AFileName, ATableName: string;
   const AFieldNames: array of string; const AFieldTypes: array of Byte;
   const AFieldWidths: array of Byte; APrimaryIndex: Integer;
-  const ARows: TSyntheticRows);
+  const ARows: TSyntheticRows; const ASortOrder: string = 'intl850');
 var
   Template, IndexTemplate: TBytes;
   Fields: TDBParadoxRecordFields;
@@ -163,7 +187,7 @@ begin
     Inc(FieldNamesOffset, Length(AFieldNames[I]) + 1);
   end;
   Inc(FieldNamesOffset, Length(AFieldNames) * SizeOf(Word));
-  Move('intl850', Template[FieldNamesOffset], Length('intl850'));
+  Move(ASortOrder[1], Template[FieldNamesOffset], Length(ASortOrder));
 
   SetLength(IndexTemplate, $800);
   FillChar(IndexTemplate[0], Length(IndexTemplate), 0);
@@ -311,12 +335,13 @@ begin
 
   WriteSyntheticTable(IncludeTrailingPathDelimiter(ATenant) + 'AWD.DB',
     'SyntheticPlacePerson', PersonFields, PersonTypes, PersonWidths, 0,
-    PersonRows);
+    PersonRows, 'intl850');
   WriteSyntheticTable(IncludeTrailingPathDelimiter(ATenant) + 'MRG.DB',
     'SyntheticPlaceMarriage', MarriageFields, MarriageTypes, MarriageWidths, 0,
-    MarriageRows);
+    MarriageRows, 'intl');
   WriteSyntheticTable(IncludeTrailingPathDelimiter(ATenant) + 'LOC.db',
-    'SyntheticPlace', PlaceFields, PlaceTypes, PlaceWidths, 0, PlaceRows);
+    'SyntheticPlace', PlaceFields, PlaceTypes, PlaceWidths, 0, PlaceRows,
+    'ascii');
 end;
 
 procedure RemoveSyntheticTenant(const ARoot, ATenant: string);
@@ -481,6 +506,163 @@ procedure TTestForm33.FehlerMelden(const AText: string);
 begin
   Inc(ErrorCalls);
   LastError := AText;
+end;
+
+{ TFailingOrtConnection }
+
+procedure TFailingOrtConnection.PublishFamily(const ATableFileName: string;
+  const ABuilder: IDBParadoxFamilyStageBuilder;
+  const AValidator: IDBParadoxFamilyValidator;
+  const AExpectedMembers: TDBParadoxExpectedFamilyMembers);
+begin
+  if FailArmed and SameText(ExtractFileName(ATableFileName),
+    FailTableFileName) then
+  begin
+    FailArmed := False;
+    raise EDBParadoxPublicationError.Create(
+      'Injected publication failure for place-write compensation test.');
+  end;
+  inherited PublishFamily(ATableFileName, ABuilder, AValidator,
+    AExpectedMembers);
+end;
+
+procedure RegisterOrtComparators(AFactory: TDBParadoxComparatorFactory);
+begin
+  AFactory.RegisterComparatorForSortOrder('intl850',
+    TDBParadoxIntl850Comparator.Create);
+  AFactory.RegisterComparatorForSortOrder('intl',
+    TDBParadoxIntlComparator.Create);
+  AFactory.RegisterComparatorForSortOrder('ANSIINTL',
+    TDBParadoxAnsiIntlComparator.Create);
+  AFactory.RegisterComparatorForSortOrder('DBWINUS0',
+    TDBParadoxDBWinUS0Comparator.Create);
+  AFactory.RegisterComparatorForSortOrder('ascii',
+    TDBParadoxAsciiComparator.Create);
+end;
+
+procedure PrepareOrtWriteConnection(AConnection: TDBParadoxConnection;
+  const ATenant: string; out ATransaction: TSQLTransaction;
+  out AComparators: TDBParadoxComparatorFactory);
+begin
+  AComparators := TDBParadoxComparatorFactory.Create;
+  RegisterOrtComparators(AComparators);
+  AConnection.SetSecondaryComparatorFactory(AComparators);
+  AConnection.DatabaseName := ATenant;
+  AConnection.MemoReadCodePage := 850;
+  AConnection.StrictAlphaCodePageWrites := True;
+  ATransaction := TSQLTransaction.Create(nil);
+  AConnection.Transaction := ATransaction;
+  ATransaction.Database := AConnection;
+  AConnection.Connected := True;
+end;
+
+function ReadStringValue(const ATenant, ASQL, AField: string;
+  AKey: Integer): string;
+var
+  Factory: TDBParadoxComparatorFactory;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+begin
+  Result := '';
+  Factory := TDBParadoxComparatorFactory.Create;
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    RegisterOrtComparators(Factory);
+    Connection.SetSecondaryComparatorFactory(Factory);
+    Connection.DatabaseName := ATenant;
+    Connection.MemoReadCodePage := 850;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Query.ReadOnly := True;
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := ASQL;
+    Query.ParamByName('key').AsInteger := AKey;
+    Query.Open;
+    if not Query.IsEmpty then
+      Result := Query.FieldByName(AField).AsUTF8String;
+    Query.Close;
+    Transaction.Rollback;
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    Factory.Free;
+  end;
+end;
+
+function ReadPersonPlace(const ATenant: string; ANumber: Integer;
+  const AField: string): string;
+begin
+  Result := ReadStringValue(ATenant,
+    'SELECT ' + AField + ' FROM AWD WHERE Nummer = :key', AField, ANumber);
+end;
+
+function ReadMarriagePlace(const ATenant: string; ANummer: Integer;
+  const AField: string): string;
+begin
+  Result := ReadStringValue(ATenant,
+    'SELECT ' + AField + ' FROM MRG WHERE Nummer = :key', AField, ANummer);
+end;
+
+function ReadPlaceDetails(const ATenant, AOrt: string;
+  out ADetails: TAHW52OrtDetails): Boolean;
+var
+  Module: TDataModule2;
+begin
+  ADetails := Default(TAHW52OrtDetails);
+  Module := TDataModule2.PrepareConfiguredTenant(nil, ATenant);
+  try
+    Result := Module.LeseOrtDetails(AOrt, ADetails);
+  finally
+    Module.Free;
+  end;
+end;
+
+function ReadPlaceList(const ATenant: string): TStringList;
+var
+  Module: TDataModule2;
+begin
+  Result := TStringList.Create;
+  Module := TDataModule2.PrepareConfiguredTenant(nil, ATenant);
+  try
+    Module.LeseOrtsliste(Result);
+  finally
+    Module.Free;
+  end;
+end;
+
+procedure SetTenantFileReadOnly(const AFileName: string; AReadOnly: Boolean);
+{$IFDEF WINDOWS}
+var
+  Attributes: Integer;
+{$ENDIF}
+begin
+  {$IFDEF WINDOWS}
+  Attributes := FileGetAttr(AFileName);
+  if Attributes < 0 then
+    raise Exception.Create('Could not read file attributes.');
+  if AReadOnly then
+    Attributes := Attributes or SysUtils.faReadOnly
+  else
+    Attributes := Attributes and not SysUtils.faReadOnly;
+  if FileSetAttr(AFileName, Attributes) <> 0 then
+    raise Exception.Create('Could not set file attributes.');
+  {$ELSE}
+  if AReadOnly then
+  begin
+    if fpChmod(PChar(AFileName), &444) <> 0 then
+      raise Exception.Create('Could not set file mode.');
+  end
+  else if fpChmod(PChar(AFileName), &644) <> 0 then
+    raise Exception.Create('Could not restore file mode.');
+  {$ENDIF}
 end;
 
 { Tests }
@@ -812,7 +994,7 @@ begin
   end;
 end;
 
-procedure TTestAHW52OrtsVerwaltung.TestConfiguredRepositoryAndViewModelReadOnly;
+procedure TTestAHW52OrtsVerwaltung.TestConfiguredRepositoryEditsPlaceInPlace;
 var
   Root, Tenant: string;
   Owner: TComponent;
@@ -820,12 +1002,11 @@ var
   Repo: IAHW52OrtslisteRepository;
   VM: IAHW52OrtslisteViewModel;
   Items: TAHW52OrtslisteItems;
-  Details: TAHW52OrtDetails;
-  Rejected: Boolean;
+  Details, After: TAHW52OrtDetails;
 begin
   Application.Initialize;
   Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
-    'AHW52OrteRepo-' + IntToStr(GetTickCount64);
+    'AHW52OrteEdit-' + IntToStr(GetTickCount64);
   Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
   CreateSyntheticPlaceTenant(Tenant);
   Owner := TComponent.Create(nil);
@@ -833,8 +1014,7 @@ begin
     Session := PrepareConfiguredTenantSession(Owner, Tenant);
     Repo := CreateAHW52ConfiguredOrtslisteRepository(Session);
     VM := CreateAHW52OrtslisteViewModel(Repo, 10);
-    AssertFalse('Place editing stays disabled until DBParadox supports LOC.db writes.',
-      VM.CanEdit);
+    AssertTrue('Writable tenant enables place editing.', VM.CanEdit);
     VM.Refresh;
     Items := VM.Orte;
     AssertEquals(3, Length(Items));
@@ -846,18 +1026,599 @@ begin
     AssertTrue(VM.LeseOrtsdetails('Bonn', Details));
     AssertEquals('53111', Details.PLZ);
     AssertEquals('BN', Details.Abk);
-    Rejected := False;
-    try
-      VM.SpeichereOrt('Bonn', 'Bonn-Neu', Details, False);
-    except
-      on E: EInvalidOperation do Rejected := True;
-    end;
-    AssertTrue('The read-only place repository must reject writes.', Rejected);
+    Details.PLZ := '99999';
+    Details.Abk := 'XX';
+    VM.SpeichereOrt('Bonn', 'Bonn', Details, False);
+    VM.Refresh;
+    Items := VM.Orte;
+    AssertEquals(3, Length(Items));
+    AssertEquals('Bonn', Items[1]);
+    AssertTrue(VM.LeseOrtsdetails('Bonn', After));
+    AssertEquals('99999', After.PLZ);
+    AssertEquals('XX', After.Abk);
+    AssertEquals('Deutschland', After.Land);
+    AssertEquals('JO30', After.Maid);
   finally
     VM := nil;
     Repo := nil;
     Session := nil;
     Owner.Free;
+  end;
+  try
+    AssertTrue('The edited place must be persisted.',
+      ReadPlaceDetails(Tenant, 'Bonn', After));
+    AssertEquals('99999', After.PLZ);
+    AssertEquals('XX', After.Abk);
+    AssertEquals('Deutschland', After.Land);
+    AssertEquals('JO30', After.Maid);
+    AssertEquals('Bonn', ReadPersonPlace(Tenant, 10, 'Gebort'));
+  finally
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
+procedure TTestAHW52OrtsVerwaltung.
+  TestConfiguredRepositoryRenamesCurrentPersonAndMarriages;
+var
+  Root, Tenant: string;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Repo: IAHW52OrtslisteRepository;
+  VM: IAHW52OrtslisteViewModel;
+  Items: TAHW52OrtslisteItems;
+  Details, After: TAHW52OrtDetails;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52OrteCurrent-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  CreateSyntheticPlaceTenant(Tenant);
+  Owner := TComponent.Create(nil);
+  try
+    Session := PrepareConfiguredTenantSession(Owner, Tenant);
+    Repo := CreateAHW52ConfiguredOrtslisteRepository(Session);
+    VM := CreateAHW52OrtslisteViewModel(Repo, 10);
+    VM.Refresh;
+    AssertTrue(VM.LeseOrtsdetails('Bonn', Details));
+    Details.PLZ := '77777';
+    VM.SpeichereOrt('Bonn', 'Bonn-Neu', Details, False);
+    VM.Refresh;
+    Items := VM.Orte;
+    AssertEquals(4, Length(Items));
+    AssertEquals('Berlin', Items[0]);
+    AssertEquals('Bonn', Items[1]);
+    AssertEquals('Bonn-Neu', Items[2]);
+    AssertEquals('Koeln', Items[3]);
+  finally
+    VM := nil;
+    Repo := nil;
+    Session := nil;
+    Owner.Free;
+  end;
+  try
+    AssertTrue(ReadPlaceDetails(Tenant, 'Bonn', After));
+    AssertEquals('53111', After.PLZ);
+    AssertTrue(ReadPlaceDetails(Tenant, 'Bonn-Neu', After));
+    AssertEquals('77777', After.PLZ);
+    AssertEquals('Bonn-Neu', ReadPersonPlace(Tenant, 10, 'Gebort'));
+    AssertEquals('Koeln', ReadPersonPlace(Tenant, 10, 'Taufort'));
+    AssertEquals('Bonn', ReadPersonPlace(Tenant, 30, 'Gebort'));
+    AssertEquals('Bonn', ReadPersonPlace(Tenant, 30, 'Begort'));
+    AssertEquals('Berlin', ReadPersonPlace(Tenant, 20, 'Gebort'));
+    AssertEquals('Bonn-Neu', ReadMarriagePlace(Tenant, 10, 'Hort'));
+    AssertEquals('Koeln', ReadMarriagePlace(Tenant, 10, 'Saort'));
+    AssertEquals('Bonn-Neu', ReadMarriagePlace(Tenant, 10, 'Schort'));
+    AssertEquals('Berlin', ReadMarriagePlace(Tenant, 20, 'Hort'));
+  finally
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
+procedure TTestAHW52OrtsVerwaltung.TestConfiguredRepositoryRenamesAllOccurrences;
+var
+  Root, Tenant: string;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Repo: IAHW52OrtslisteRepository;
+  VM: IAHW52OrtslisteViewModel;
+  Items: TAHW52OrtslisteItems;
+  Details, After: TAHW52OrtDetails;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52OrteAll-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  CreateSyntheticPlaceTenant(Tenant);
+  Owner := TComponent.Create(nil);
+  try
+    Session := PrepareConfiguredTenantSession(Owner, Tenant);
+    Repo := CreateAHW52ConfiguredOrtslisteRepository(Session);
+    VM := CreateAHW52OrtslisteViewModel(Repo, 10);
+    VM.Refresh;
+    AssertTrue(VM.LeseOrtsdetails('Bonn', Details));
+    Details.PLZ := '66666';
+    VM.SpeichereOrt('Bonn', 'Bonn-Neu', Details, True);
+    VM.Refresh;
+    Items := VM.Orte;
+    AssertEquals(3, Length(Items));
+    AssertEquals('Berlin', Items[0]);
+    AssertEquals('Bonn-Neu', Items[1]);
+    AssertEquals('Koeln', Items[2]);
+  finally
+    VM := nil;
+    Repo := nil;
+    Session := nil;
+    Owner.Free;
+  end;
+  try
+    AssertFalse('The old place row must be removed.',
+      ReadPlaceDetails(Tenant, 'Bonn', After));
+    AssertTrue(ReadPlaceDetails(Tenant, 'Bonn-Neu', After));
+    AssertEquals('66666', After.PLZ);
+    AssertEquals('Bonn-Neu', ReadPersonPlace(Tenant, 10, 'Gebort'));
+    AssertEquals('Bonn-Neu', ReadPersonPlace(Tenant, 30, 'Gebort'));
+    AssertEquals('Bonn-Neu', ReadPersonPlace(Tenant, 30, 'Begort'));
+    AssertEquals('Berlin', ReadPersonPlace(Tenant, 20, 'Gebort'));
+    AssertEquals('Bonn-Neu', ReadMarriagePlace(Tenant, 10, 'Hort'));
+    AssertEquals('Bonn-Neu', ReadMarriagePlace(Tenant, 10, 'Schort'));
+  finally
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
+procedure TTestAHW52OrtsVerwaltung.
+  TestConfiguredRepositoryFillsOnlyEmptyFieldsOfExistingPlace;
+var
+  Root, Tenant: string;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Repo: IAHW52OrtslisteRepository;
+  VM: IAHW52OrtslisteViewModel;
+  Items: TAHW52OrtslisteItems;
+  Details, After: TAHW52OrtDetails;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52OrteMerge-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  CreateSyntheticPlaceTenant(Tenant);
+  Owner := TComponent.Create(nil);
+  try
+    Session := PrepareConfiguredTenantSession(Owner, Tenant);
+    Repo := CreateAHW52ConfiguredOrtslisteRepository(Session);
+    VM := CreateAHW52OrtslisteViewModel(Repo, 10);
+    VM.Refresh;
+    AssertTrue(VM.LeseOrtsdetails('Bonn', Details));
+    VM.SpeichereOrt('Bonn', 'Berlin', Details, False);
+    VM.Refresh;
+    Items := VM.Orte;
+    AssertEquals(3, Length(Items));
+    AssertEquals('Berlin', Items[0]);
+    AssertEquals('Bonn', Items[1]);
+    AssertEquals('Koeln', Items[2]);
+  finally
+    VM := nil;
+    Repo := nil;
+    Session := nil;
+    Owner.Free;
+  end;
+  try
+    AssertTrue(ReadPlaceDetails(Tenant, 'Berlin', After));
+    AssertEquals('10115', After.PLZ);
+    AssertEquals('B', After.Abk);
+    AssertEquals('Deutschland', After.Land);
+    AssertEquals('Koeln', After.RegBez);
+    AssertEquals('DEU', After.Gov);
+    AssertEquals('NRW', After.Bland);
+    AssertEquals('Bonn', After.Gde);
+    AssertEquals('St. Martin', After.Pfr);
+    AssertEquals('Rhein-Sieg', After.Lkr);
+    AssertEquals('7.10', After.Lg);
+    AssertEquals('50.73', After.Bg);
+    AssertEquals('JO30', After.Maid);
+    AssertTrue(ReadPlaceDetails(Tenant, 'Bonn', After));
+    AssertEquals('53111', After.PLZ);
+    AssertEquals('BN', After.Abk);
+    AssertEquals('Berlin', ReadPersonPlace(Tenant, 10, 'Gebort'));
+    AssertEquals('Bonn', ReadPersonPlace(Tenant, 30, 'Gebort'));
+    AssertEquals('Berlin', ReadMarriagePlace(Tenant, 10, 'Hort'));
+    AssertEquals('Berlin', ReadMarriagePlace(Tenant, 10, 'Schort'));
+  finally
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
+procedure TTestAHW52OrtsVerwaltung.
+  TestConfiguredRepositoryRoundTripsUmlautPlace;
+var
+  Root, Tenant: string;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Repo: IAHW52OrtslisteRepository;
+  VM: IAHW52OrtslisteViewModel;
+  Items: TAHW52OrtslisteItems;
+  Details, After: TAHW52OrtDetails;
+  Found: Boolean;
+  I: Integer;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52OrteUmlaut-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  CreateSyntheticPlaceTenant(Tenant);
+  Owner := TComponent.Create(nil);
+  try
+    Session := PrepareConfiguredTenantSession(Owner, Tenant);
+    Repo := CreateAHW52ConfiguredOrtslisteRepository(Session);
+    VM := CreateAHW52OrtslisteViewModel(Repo, 10);
+    VM.Refresh;
+    AssertTrue(VM.LeseOrtsdetails('Bonn', Details));
+    Details.PLZ := '55555';
+    VM.SpeichereOrt('Bonn', 'Köln-Neu', Details, True);
+    VM.Refresh;
+    Items := VM.Orte;
+    AssertEquals(3, Length(Items));
+    Found := False;
+    for I := 0 to High(Items) do
+      if Items[I] = string('Köln-Neu') then Found := True;
+    AssertTrue('The umlaut place name must appear in the list.', Found);
+  finally
+    VM := nil;
+    Repo := nil;
+    Session := nil;
+    Owner.Free;
+  end;
+  try
+    AssertFalse('The old place row must be removed.',
+      ReadPlaceDetails(Tenant, 'Bonn', After));
+    AssertTrue(ReadPlaceDetails(Tenant, 'Köln-Neu', After));
+    AssertEquals('55555', After.PLZ);
+    AssertEquals('Köln-Neu', ReadPersonPlace(Tenant, 10, 'Gebort'));
+    AssertEquals('Köln-Neu', ReadPersonPlace(Tenant, 30, 'Gebort'));
+    AssertEquals('Köln-Neu', ReadMarriagePlace(Tenant, 10, 'Hort'));
+    AssertEquals('Köln-Neu', ReadMarriagePlace(Tenant, 10, 'Schort'));
+  finally
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
+procedure TTestAHW52OrtsVerwaltung.
+  TestConfiguredRepositoryRejectsReadOnlyAndInvalidRequests;
+var
+  Root, Tenant, PlaceFile: string;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Repo: IAHW52OrtslisteRepository;
+  VM: IAHW52OrtslisteViewModel;
+  Details: TAHW52OrtDetails;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52OrteReject-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  PlaceFile := IncludeTrailingPathDelimiter(Tenant) + 'LOC.db';
+  CreateSyntheticPlaceTenant(Tenant);
+  Details := SyntheticDetails;
+  Owner := TComponent.Create(nil);
+  try
+    SetTenantFileReadOnly(PlaceFile, True);
+    try
+      Session := PrepareConfiguredTenantSession(Owner, Tenant);
+      Repo := CreateAHW52ConfiguredOrtslisteRepository(Session);
+      VM := CreateAHW52OrtslisteViewModel(Repo, 10);
+      AssertFalse('Read-only place files must disable place editing.',
+        VM.CanEdit);
+      Rejected := False;
+      try
+        VM.SpeichereOrt('Bonn', 'Bonn-Neu', Details, False);
+      except
+        on E: EInvalidOperation do Rejected := True;
+      end;
+      AssertTrue('The read-only place repository must reject writes.',
+        Rejected);
+      VM := nil;
+      Repo := nil;
+      Session := nil;
+    finally
+      SetTenantFileReadOnly(PlaceFile, False);
+    end;
+  finally
+    Owner.Free;
+  end;
+
+  Owner := TComponent.Create(nil);
+  try
+    Session := PrepareConfiguredTenantSession(Owner, Tenant);
+    Repo := CreateAHW52ConfiguredOrtslisteRepository(Session);
+    VM := CreateAHW52OrtslisteViewModel(Repo, 10);
+    VM.Refresh;
+    AssertTrue(VM.LeseOrtsdetails('Bonn', Details));
+
+    Rejected := False;
+    try
+      VM.SpeichereOrt('', 'Bonn-Neu', Details, False);
+    except
+      on E: EDataModuleWriteRequestInvalid do Rejected := True;
+    end;
+    AssertTrue('An empty old place name must be rejected.', Rejected);
+
+    Rejected := False;
+    try
+      VM.SpeichereOrt('Bonn', '', Details, False);
+    except
+      on E: EDataModuleWriteRequestInvalid do Rejected := True;
+    end;
+    AssertTrue('An empty new place name must be rejected.', Rejected);
+
+    Rejected := False;
+    try
+      VM.SpeichereOrt('Bonn', 'Bonn ', Details, False);
+    except
+      on E: EDataModuleWriteRequestInvalid do Rejected := True;
+    end;
+    AssertTrue('A trailing space in the new name must be rejected.', Rejected);
+
+    Rejected := False;
+    try
+      VM.SpeichereOrt('Bonn',
+        'Ortsname der die Feldlaenge vierzig Zeichen ueberschreitet',
+        Details, False);
+    except
+      on E: EDataModuleWriteRequestInvalid do Rejected := True;
+    end;
+    AssertTrue('An overlong new place name must be rejected.', Rejected);
+
+    Details.PLZ := '12345678901';
+    Rejected := False;
+    try
+      VM.SpeichereOrt('Bonn', 'Bonn', Details, False);
+    except
+      on E: EDataModuleWriteRequestInvalid do Rejected := True;
+    end;
+    AssertTrue('An overlong PLZ value must be rejected.', Rejected);
+
+    VM.Refresh;
+    AssertEquals(3, Length(VM.Orte));
+  finally
+    VM := nil;
+    Repo := nil;
+    Session := nil;
+    Owner.Free;
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
+procedure TTestAHW52OrtsVerwaltung.TestOrtWriterCompensatesOnMrgFailure;
+var
+  Root, Tenant: string;
+  Connection: TFailingOrtConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  Details: TAHW52OrtDetails;
+  List: TStringList;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52OrteCompMrg-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  CreateSyntheticPlaceTenant(Tenant);
+  Connection := nil;
+  Transaction := nil;
+  Comparators := nil;
+  List := nil;
+  Details := SyntheticDetails;
+  try
+    Connection := TFailingOrtConnection.Create(nil);
+    PrepareOrtWriteConnection(Connection, Tenant, Transaction, Comparators);
+    Connection.FailTableFileName := 'MRG.DB';
+    Connection.FailArmed := True;
+    Rejected := False;
+    try
+      SpeichereOrtDetails(Connection, 'LOC.db', 'AWD.DB', 'MRG.DB',
+        'Bonn', 'Bonn-Neu', Details, False, 10);
+    except
+      on E: Exception do Rejected := True;
+    end;
+    AssertTrue('The injected MRG publication failure must abort saving.',
+      Rejected);
+    AssertFalse('The injected failure must have fired.', Connection.FailArmed);
+    Transaction.Free;
+    Transaction := nil;
+    Connection.Free;
+    Connection := nil;
+    Comparators.Free;
+    Comparators := nil;
+
+    List := ReadPlaceList(Tenant);
+    AssertEquals(3, List.Count);
+    AssertEquals('Berlin', List[0]);
+    AssertEquals('Bonn', List[1]);
+    AssertEquals('Koeln', List[2]);
+    AssertTrue(ReadPlaceDetails(Tenant, 'Bonn', Details));
+    AssertEquals('53111', Details.PLZ);
+    AssertFalse(ReadPlaceDetails(Tenant, 'Bonn-Neu', Details));
+    AssertEquals('Bonn', ReadPersonPlace(Tenant, 10, 'Gebort'));
+    AssertEquals('Bonn', ReadMarriagePlace(Tenant, 10, 'Hort'));
+  finally
+    List.Free;
+    if Transaction <> nil then Transaction.Free;
+    if Connection <> nil then Connection.Free;
+    Comparators.Free;
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
+procedure TTestAHW52OrtsVerwaltung.TestOrtWriterCompensatesOnAwdFailure;
+var
+  Root, Tenant: string;
+  Connection: TFailingOrtConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  Details: TAHW52OrtDetails;
+  List: TStringList;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52OrteCompAwd-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  CreateSyntheticPlaceTenant(Tenant);
+  Connection := nil;
+  Transaction := nil;
+  Comparators := nil;
+  List := nil;
+  Details := SyntheticDetails;
+  try
+    Connection := TFailingOrtConnection.Create(nil);
+    PrepareOrtWriteConnection(Connection, Tenant, Transaction, Comparators);
+    Connection.FailTableFileName := 'AWD.DB';
+    Connection.FailArmed := True;
+    Rejected := False;
+    try
+      SpeichereOrtDetails(Connection, 'LOC.db', 'AWD.DB', 'MRG.DB',
+        'Bonn', 'Bonn-Neu', Details, True, 10);
+    except
+      on E: Exception do Rejected := True;
+    end;
+    AssertTrue('The injected AWD publication failure must abort saving.',
+      Rejected);
+    AssertFalse('The injected failure must have fired.', Connection.FailArmed);
+    Transaction.Free;
+    Transaction := nil;
+    Connection.Free;
+    Connection := nil;
+    Comparators.Free;
+    Comparators := nil;
+
+    List := ReadPlaceList(Tenant);
+    AssertEquals(3, List.Count);
+    AssertEquals('Berlin', List[0]);
+    AssertEquals('Bonn', List[1]);
+    AssertEquals('Koeln', List[2]);
+    AssertTrue(ReadPlaceDetails(Tenant, 'Bonn', Details));
+    AssertEquals('53111', Details.PLZ);
+    AssertEquals('Deutschland', Details.Land);
+    AssertFalse(ReadPlaceDetails(Tenant, 'Bonn-Neu', Details));
+    AssertEquals('Bonn', ReadPersonPlace(Tenant, 10, 'Gebort'));
+    AssertEquals('Bonn', ReadPersonPlace(Tenant, 30, 'Gebort'));
+    AssertEquals('Berlin', ReadPersonPlace(Tenant, 20, 'Gebort'));
+    AssertEquals('Bonn', ReadMarriagePlace(Tenant, 10, 'Hort'));
+  finally
+    List.Free;
+    if Transaction <> nil then Transaction.Free;
+    if Connection <> nil then Connection.Free;
+    Comparators.Free;
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
+procedure TTestAHW52OrtsVerwaltung.TestForm14RefreshesAfterPlaceSave;
+var
+  Root, Tenant: string;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Repo: IAHW52OrtslisteRepository;
+  VM: IAHW52OrtslisteViewModel;
+  Form: TForm14;
+  Details: TAHW52OrtDetails;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52OrteForm14Write-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  CreateSyntheticPlaceTenant(Tenant);
+  Owner := TComponent.Create(nil);
+  Form := nil;
+  try
+    Session := PrepareConfiguredTenantSession(Owner, Tenant);
+    Repo := CreateAHW52ConfiguredOrtslisteRepository(Session);
+    VM := CreateAHW52OrtslisteViewModel(Repo, 10);
+    Form := TForm14.Create(nil);
+    Form.SetViewModel(VM);
+    AssertEquals(3, Form.lstOrte.Items.Count);
+    AssertTrue(VM.LeseOrtsdetails('Bonn', Details));
+    Details.PLZ := '44444';
+    VM.SpeichereOrt('Bonn', 'Bonn-Neu', Details, True);
+    AssertEquals(3, Form.lstOrte.Items.Count);
+    AssertEquals('Berlin', Form.lstOrte.Items[0]);
+    AssertEquals('Bonn-Neu', Form.lstOrte.Items[1]);
+    AssertEquals('Koeln', Form.lstOrte.Items[2]);
+  finally
+    Form.Free;
+    VM := nil;
+    Repo := nil;
+    Session := nil;
+    Owner.Free;
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
+procedure TTestAHW52OrtsVerwaltung.TestForm33SavesThroughConfiguredRepository;
+var
+  Root, Tenant: string;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Repo: IAHW52OrtslisteRepository;
+  VM: IAHW52OrtslisteViewModel;
+  Form: TTestForm33;
+  Details, After: TAHW52OrtDetails;
+  Data: TDataSet;
+  List: TStringList;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52OrteForm33Write-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  CreateSyntheticPlaceTenant(Tenant);
+  Owner := TComponent.Create(nil);
+  Form := nil;
+  List := nil;
+  try
+    Session := PrepareConfiguredTenantSession(Owner, Tenant);
+    Repo := CreateAHW52ConfiguredOrtslisteRepository(Session);
+    VM := CreateAHW52OrtslisteViewModel(Repo, 10);
+    VM.Refresh;
+    AssertTrue(VM.LeseOrtsdetails('Bonn', Details));
+    Form := TTestForm33.Create(nil);
+    Form.SetViewModel(VM);
+    Form.SetzeOrt('Bonn', Details, VM.CanEdit);
+    AssertFalse(Form.edtName.ReadOnly);
+    AssertTrue(Form.bbtFertig.Enabled);
+    Data := Form.dscOrte.DataSet;
+    Data.Edit;
+    Data.FieldByName('PLZ').AsString := '33333';
+    Data.FieldByName('Abk').AsString := 'YY';
+    Data.Post;
+    Form.edtName.Text := 'Bonn-Neu';
+    Form.radAlleVorkommen228ndern.Checked := True;
+    Form.bbtFertigClick(nil);
+    AssertEquals('', Form.LastError);
+    AssertEquals(0, Form.ErrorCalls);
+    AssertEquals(Ord(mrOk), Ord(Form.ModalResult));
+  finally
+    Form.Free;
+    VM := nil;
+    Repo := nil;
+    Session := nil;
+    Owner.Free;
+  end;
+  try
+    List := ReadPlaceList(Tenant);
+    AssertEquals(3, List.Count);
+    AssertEquals('Berlin', List[0]);
+    AssertEquals('Bonn-Neu', List[1]);
+    AssertEquals('Koeln', List[2]);
+    AssertTrue(ReadPlaceDetails(Tenant, 'Bonn-Neu', After));
+    AssertEquals('33333', After.PLZ);
+    AssertEquals('YY', After.Abk);
+    AssertEquals('Deutschland', After.Land);
+    AssertEquals('Bonn-Neu', ReadPersonPlace(Tenant, 10, 'Gebort'));
+    AssertEquals('Bonn-Neu', ReadPersonPlace(Tenant, 30, 'Gebort'));
+    AssertEquals('Bonn-Neu', ReadMarriagePlace(Tenant, 10, 'Hort'));
+  finally
+    List.Free;
     RemoveSyntheticTenant(Root, Tenant);
   end;
 end;

@@ -13,7 +13,8 @@ unit AHNTinyTafelParameter;
 interface
 
 uses
-  SysUtils, Classes, ExtCtrls, StdCtrls, Buttons, Forms, Controls, Grids, DB;
+  SysUtils, Classes, ExtCtrls, StdCtrls, Buttons, Forms, Controls, Grids, DB,
+  AHNTextHint;
 
 type
   TOKBottomDlg = class(TForm)
@@ -33,20 +34,20 @@ type
     lblText1: TLabel; //320
     lblText2: TLabel; //324
     lblText3: TLabel; //328
-    edtName: TEdit; //32C
-    edtVorname: TEdit; //330
-    edtWert3: TEdit; //334
-    edtWert4: TEdit; //338
-    edtWert5: TEdit; //33C
-    edtWert6: TEdit; //340
-    edtWert7: TEdit; //344
-    edtWert8: TEdit; //348
-    edtWert9: TEdit; //34C
-    edtWert10: TEdit; //350
-    edtWert11: TEdit; //354
-    edtWert12: TEdit; //358
-    edtWert13: TEdit; //35C
-    edtWert14: TEdit; //360
+    edtName: TTextHintEdit; //32C
+    edtVorname: TTextHintEdit; //330
+    edtWert3: TTextHintEdit; //334
+    edtWert4: TTextHintEdit; //338
+    edtWert5: TTextHintEdit; //33C
+    edtWert6: TTextHintEdit; //340
+    edtWert7: TTextHintEdit; //344
+    edtWert8: TTextHintEdit; //348
+    edtWert9: TTextHintEdit; //34C
+    edtWert10: TTextHintEdit; //350
+    edtWert11: TTextHintEdit; //354
+    edtWert12: TTextHintEdit; //358
+    edtWert13: TTextHintEdit; //35C
+    edtWert14: TTextHintEdit; //360
     sbtFertig: TSpeedButton; //364
     sbtAbbruch: TSpeedButton; //368
     procedure sbtAbbruchClick(Sender: TObject); //0054F568
@@ -62,7 +63,7 @@ implementation
 
 uses
   AHNHauptfenster, AHNDatenmodul, AHNDruckvorschau, AHNGlobals,
-  AHNTinyTafelVorschau, AHNHelpers, AHNProgrammUIStrings;
+  AHNTinyTafelVorschau, AHNHelpers, AHNProgrammUIStrings, AHNTabellenLeerlauf;
 
 { The method bodies of this unit are reconstructed from the IDR
   listings, method by method. The bodies that are still missing are
@@ -100,6 +101,7 @@ begin
   //0054E0D7-0054E0F3: mov ecx,25 = 37 -> 75 Slots [ebp-4]..[ebp-12C]
   //Nullschleife, push ecx/ebx/esi, Self nach EBX; SEH-Frame
   //(push 54F431), Handler 54F431 -> @HandleFinally.
+  BeginneProgrammarbeit;
   try
     //0054E0F6-0054E100: durchlaufZaehler ([ebp-1C]) := 1, gruppenZaehler ([ebp-20]) := 0.
     durchlaufZaehler := 1;                                         //0054E0F6
@@ -423,6 +425,7 @@ begin
     //kommentarbewehrter leerer finally (KONVENTION).
     //Handler 54F431 -> @HandleFinally, Rueckweg 54F436 -> 0054F317,
     //Epilog 0054F43B-0054F440.
+    BeendeProgrammarbeit;
   end;
 end;
 

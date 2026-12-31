@@ -93,13 +93,12 @@ begin
 end;
 
 function TConfiguredOrtslisteRepository.CanEdit: Boolean;
+var
+  Module: TDataModule2;
 begin
-  { Die Ortsdatei (LOC.db) hat einen Alpha-Primaerschluessel (Ort) und
-    einen fallfaltenden Sekundaerindex (ort_). DBParadox kann solche
-    Tabellen derzeit nicht sicher veroeffentlichen
-    (Alpha-Primaerschluessel mit expliziter Sortierkollation). Bis die
-    Komponente das unterstuetzt, bleibt die Orts-Verwaltung lesend. }
-  Result := False;
+  Module := ActiveModule;
+  Result := (Module <> nil) and FSession.Capabilities.CanEdit and
+    Module.CanEditConfiguredPlaces;
 end;
 
 function TConfiguredOrtslisteRepository.ReadOrte: TAHW52OrtslisteItems;
@@ -138,13 +137,18 @@ procedure TConfiguredOrtslisteRepository.SpeichereOrt(
   const AAlterName, ANeuerName: string;
   const ADetails: TAHW52OrtDetails; AAlleVorkommen: Boolean;
   AAktuellePersonNummer: LongInt);
+var
+  Module: TDataModule2;
 begin
-  if (AAlterName = AAlterName) and (ANeuerName = ANeuerName) and
-     (AAlleVorkommen = AAlleVorkommen) and
-     (AAktuellePersonNummer = AAktuellePersonNummer) then ;
-  if not (ADetails.Ort = ADetails.Ort) then ;
-  raise EInvalidOperation.Create(
-    'Die Ortsdatei kann in dieser Portierung noch nicht geändert werden.');
+  Module := ActiveModule;
+  if Module = nil then
+    raise EInvalidOperation.Create('Kein aktiver Mandant verfügbar.');
+  if not FSession.Capabilities.CanEdit or
+     not Module.CanEditConfiguredPlaces then
+    raise EInvalidOperation.Create('Der Mandant ist schreibgeschützt.');
+  Module.SpeichereOrt(AAlterName, ANeuerName, ADetails, AAlleVorkommen,
+    AAktuellePersonNummer);
+  FChanges.Notify(Self);
 end;
 
 procedure TConfiguredOrtslisteRepository.SubscribeChanged(AHandler: TNotifyEvent);

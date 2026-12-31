@@ -14,7 +14,7 @@ interface
 
 uses
   SysUtils, Classes, StdCtrls, ExtCtrls, Buttons, DBCtrls, Forms, Controls, Grids, DB, DBTables, Windows, Messages,
-  AHNGlobals, AHNDatenmodul;
+  AHNGlobals, AHNDatenmodul, AHNTextHint;
 
 type
   TForm30 = class(TForm)
@@ -27,27 +27,27 @@ type
     bbtAbbruch: TBitBtn; //304
     bbtFertig: TBitBtn; //308
     shpWert3: TShape; //30C
-    dbeTitel: TDBEdit; //310
+    dbeTitel: TTextHintDBEdit; //310
     lblAbk: TLabel; //314
-    dbeAbk: TDBEdit; //318
+    dbeAbk: TTextHintDBEdit; //318
     lblEreignis: TLabel; //31C
-    dbeEreig: TDBEdit; //320
+    dbeEreig: TTextHintDBEdit; //320
     lblVon: TLabel; //324
     lblBis: TLabel; //328
-    dbeVon: TDBEdit; //32C
-    dbeBis: TDBEdit; //330
+    dbeVon: TTextHintDBEdit; //32C
+    dbeBis: TTextHintDBEdit; //330
     lblStandort: TLabel; //334
-    dbeStandort: TDBComboBox; //338
+    dbeStandort: TTextHintDBComboBox; //338
     lblWert9: TLabel; //33C
     dbmPubl: TDBMemo; //340
     lblRep: TLabel; //344
-    dbeRep: TDBEdit; //348
+    dbeRep: TTextHintDBEdit; //348
     lblBemerkung: TLabel; //34C
     dbmBem: TDBMemo; //350
     lblBestand: TLabel; //354
-    dbeBestand: TDBEdit; //358
+    dbeBestand: TTextHintDBEdit; //358
     lblMedium: TLabel; //35C
-    dbeMed: TDBEdit; //360
+    dbeMed: TTextHintDBEdit; //360
     shpWert4: TShape; //364
     lblWert15: TLabel; //368
     lblWert16: TLabel; //36C

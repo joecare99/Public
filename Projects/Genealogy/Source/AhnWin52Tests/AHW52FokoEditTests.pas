@@ -13,17 +13,24 @@ type
   TTestAHW52FokoEdit = class(TTestCase)
   published
     procedure TestHauptfensterFokoDateiEditieren;
+    procedure TestConfiguredRepositoryDeletesFokoRow;
+    procedure TestConfiguredFokoRepositoryRejectsReadOnlyDeletion;
+    procedure TestFormDeletesCurrentFokoRowAfterConfirmation;
   end;
 
 implementation
 
 uses
-  Classes, SysUtils, Forms, Menus, AHNHauptfenster, AHNFokoBearbeiten,
-  DBParadoxRecordEncoder, DBParadoxTableFileBuilder;
+  Classes, SysUtils, DB, BufDataset, Forms, Menus, AHNHauptfenster,
+  AHNFokoBearbeiten, AHNFokoDaten, AHNDatenmodul, ConfiguredTenantSession,
+  AHW52FokoEditorRepository, DBParadoxRecordEncoder,
+  DBParadoxTableFileBuilder
+  {$IFDEF UNIX}, BaseUnix{$ENDIF};
 
 type
   TSyntheticRow = array of string;
   TSyntheticRows = array of TSyntheticRow;
+  TByteHeader = array[0..31] of Byte;
 
   TTestHauptfenster = class(TAHNHauptfenster)
   public
@@ -31,10 +38,21 @@ type
     FokoEintraege: Integer;
     FokoStatus: string;
     FokoReadOnly: Boolean;
+    FokoLoeschenAktiv: Boolean;
     FokoHinweis: string;
   protected
     procedure ZeigeFokoBearbeiten(AForm: TForm21); override;
     procedure ZeigeFokoHinweis(const AText: string); override;
+  end;
+
+  TTestFokoForm = class(TForm21)
+  public
+    LoeschenAntwort: Boolean;
+    FrageLoeschenAufgerufen: Boolean;
+    Fehlermeldung: string;
+  protected
+    function FrageZeileLoeschen: Boolean; override;
+    procedure FehlerMelden(const AText: string); override;
   end;
 
 const
@@ -77,11 +95,23 @@ begin
     (AForm.dbgFoko.DataSource <> nil) and
     (AForm.dbgFoko.DataSource.DataSet <> nil) and
     not AForm.dbgFoko.DataSource.DataSet.CanModify;
+  FokoLoeschenAktiv := AForm.mnuZeileLoeschen.Enabled;
 end;
 
 procedure TTestHauptfenster.ZeigeFokoHinweis(const AText: string);
 begin
   FokoHinweis := AText;
+end;
+
+function TTestFokoForm.FrageZeileLoeschen: Boolean;
+begin
+  FrageLoeschenAufgerufen := True;
+  Result := LoeschenAntwort;
+end;
+
+procedure TTestFokoForm.FehlerMelden(const AText: string);
+begin
+  Fehlermeldung := AText;
 end;
 
 procedure WriteSyntheticTable(const AFileName, ATableName: string;
@@ -384,6 +414,219 @@ begin
   RemoveDir(ExcludeTrailingPathDelimiter(ARoot));
 end;
 
+function ReadFokoDeletionFlag(const AFileName: string;
+  ARecordNumber: Integer): Char;
+var
+  Stream: TFileStream;
+  Header: TByteHeader;
+  HeaderLength, RecordLength: Word;
+  Flag: Byte;
+begin
+  Header := Default(TByteHeader);
+  Flag := 0;
+  Stream := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
+  try
+    Stream.ReadBuffer(Header, SizeOf(Header));
+    HeaderLength := Word(Header[8]) or (Word(Header[9]) shl 8);
+    RecordLength := Word(Header[10]) or (Word(Header[11]) shl 8);
+    Stream.Position := Int64(HeaderLength) +
+      Int64(ARecordNumber - 1) * Int64(RecordLength);
+    Stream.ReadBuffer(Flag, 1);
+    Result := Chr(Flag);
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure SetFokoFileReadOnly(const AFileName: string; AReadOnly: Boolean);
+{$IFDEF WINDOWS}
+var
+  Attributes: Integer;
+{$ENDIF}
+begin
+  {$IFDEF WINDOWS}
+  Attributes := FileGetAttr(AFileName);
+  if Attributes < 0 then
+    raise Exception.Create('Could not read file attributes.');
+  if AReadOnly then
+    Attributes := Attributes or SysUtils.faReadOnly
+  else
+    Attributes := Attributes and not SysUtils.faReadOnly;
+  if FileSetAttr(AFileName, Attributes) <> 0 then
+    raise Exception.Create('Could not set file attributes.');
+  {$ELSE}
+  if AReadOnly then
+  begin
+    if fpChmod(PChar(AFileName), &444) <> 0 then
+      raise Exception.Create('Could not set file mode.');
+  end
+  else if fpChmod(PChar(AFileName), &644) <> 0 then
+    raise Exception.Create('Could not restore file mode.');
+  {$ENDIF}
+end;
+
+procedure TTestAHW52FokoEdit.TestConfiguredRepositoryDeletesFokoRow;
+var
+  Root, Tenant, FokoDatei: string;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Repository: IAHW52FokoEditorRepository;
+  Rows: TBufDataset;
+  RecordNumberField: TField;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52FokoDelete-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  CreateSyntheticTenant(Tenant);
+  FokoDatei := IncludeTrailingPathDelimiter(Tenant) + 'FOKO.DBF';
+  WriteSyntheticFokoDbf(FokoDatei, 2);
+  Owner := TComponent.Create(nil);
+  try
+    Session := PrepareConfiguredTenantSession(Owner, Tenant);
+    Repository := CreateAHW52ConfiguredFokoEditorRepository(Session);
+    AssertTrue('Writable FOKO file enables deletion.',
+      Repository.CanDelete);
+    Rows := Repository.OpenRows;
+    try
+      AssertEquals(2, Rows.RecordCount);
+      RecordNumberField := Rows.FindField(FokoRecordNumberField);
+      AssertNotNull('Editor rows must expose the internal record number.',
+        RecordNumberField);
+      AssertFalse('The internal record number must stay hidden.',
+        RecordNumberField.Visible);
+      AssertEquals(1, RecordNumberField.AsInteger);
+      Repository.DeleteRow(RecordNumberField.AsInteger);
+    finally
+      Rows.Free;
+    end;
+    Rows := Repository.OpenRows;
+    try
+      AssertEquals(1, Rows.RecordCount);
+      AssertEquals('Beispielverein', Rows.FieldByName('NAME').AsString);
+      AssertEquals(2,
+        Rows.FieldByName(FokoRecordNumberField).AsInteger);
+    finally
+      Rows.Free;
+    end;
+  finally
+    Repository := nil;
+    Session := nil;
+    Owner.Free;
+  end;
+  try
+    AssertEquals('*', ReadFokoDeletionFlag(FokoDatei, 1));
+    AssertEquals(' ', ReadFokoDeletionFlag(FokoDatei, 2));
+  finally
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
+procedure TTestAHW52FokoEdit.TestConfiguredFokoRepositoryRejectsReadOnlyDeletion;
+var
+  Root, Tenant, FokoDatei: string;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Repository: IAHW52FokoEditorRepository;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52FokoReadOnly-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  CreateSyntheticTenant(Tenant);
+  FokoDatei := IncludeTrailingPathDelimiter(Tenant) + 'FOKO.DBF';
+  WriteSyntheticFokoDbf(FokoDatei, 2);
+  Owner := TComponent.Create(nil);
+  try
+    SetFokoFileReadOnly(FokoDatei, True);
+    try
+      Session := PrepareConfiguredTenantSession(Owner, Tenant);
+      Repository := CreateAHW52ConfiguredFokoEditorRepository(Session);
+      AssertFalse('A read-only FOKO file disables deletion.',
+        Repository.CanDelete);
+      Rejected := False;
+      try
+        Repository.DeleteRow(1);
+      except
+        on E: EInvalidOperation do Rejected := True;
+      end;
+      AssertTrue('Deleting from a read-only FOKO file must be rejected.',
+        Rejected);
+    finally
+      Repository := nil;
+      Session := nil;
+      SetFokoFileReadOnly(FokoDatei, False);
+    end;
+  finally
+    Owner.Free;
+  end;
+  try
+    AssertEquals(' ', ReadFokoDeletionFlag(FokoDatei, 1));
+    AssertEquals(' ', ReadFokoDeletionFlag(FokoDatei, 2));
+  finally
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
+procedure TTestAHW52FokoEdit.TestFormDeletesCurrentFokoRowAfterConfirmation;
+var
+  Root, Tenant, FokoDatei: string;
+  Owner: TComponent;
+  Session: IConfiguredTenantSession;
+  Repository: IAHW52FokoEditorRepository;
+  Form: TTestFokoForm;
+begin
+  Application.Initialize;
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52FokoFormDelete-' + IntToStr(GetTickCount64);
+  Tenant := IncludeTrailingPathDelimiter(Root) + 'Mandant';
+  CreateSyntheticTenant(Tenant);
+  FokoDatei := IncludeTrailingPathDelimiter(Tenant) + 'FOKO.DBF';
+  WriteSyntheticFokoDbf(FokoDatei, 2);
+  Owner := TComponent.Create(nil);
+  Form := nil;
+  try
+    Session := PrepareConfiguredTenantSession(Owner, Tenant);
+    Repository := CreateAHW52ConfiguredFokoEditorRepository(Session);
+    Form := TTestFokoForm.Create(nil);
+    Form.SetRepository(Repository);
+    AssertEquals(2, Form.EintraegeAnzahl);
+    AssertEquals('2 Einträge.', Form.lblStatus.Caption);
+    AssertTrue(Form.mnuZeileLoeschen.Enabled);
+
+    Form.LoeschenAntwort := False;
+    Form.mnuZeileLoeschenClick(nil);
+    AssertTrue(Form.FrageLoeschenAufgerufen);
+    AssertEquals(2, Form.EintraegeAnzahl);
+    AssertEquals(' ', ReadFokoDeletionFlag(FokoDatei, 1));
+
+    Form.FrageLoeschenAufgerufen := False;
+    Form.SortiereListe(fsName);
+    AssertEquals('Beispielverein',
+      Form.dbgFoko.DataSource.DataSet.FieldByName('NAME').AsString);
+    Form.LoeschenAntwort := True;
+    Form.mnuZeileLoeschenClick(nil);
+    AssertTrue(Form.FrageLoeschenAufgerufen);
+    AssertEquals(1, Form.EintraegeAnzahl);
+    AssertEquals('1 Eintrag.', Form.lblStatus.Caption);
+    AssertEquals('Musterverein',
+      Form.dbgFoko.DataSource.DataSet.FieldByName('NAME').AsString);
+    AssertEquals('', Form.Fehlermeldung);
+  finally
+    Form.Free;
+    Repository := nil;
+    Session := nil;
+    Owner.Free;
+  end;
+  try
+    AssertEquals(' ', ReadFokoDeletionFlag(FokoDatei, 1));
+    AssertEquals('*', ReadFokoDeletionFlag(FokoDatei, 2));
+  finally
+    RemoveSyntheticTenant(Root, Tenant);
+  end;
+end;
+
 procedure TTestAHW52FokoEdit.TestHauptfensterFokoDateiEditieren;
 var
   Root, Tenant, FokoDatei: string;
@@ -412,8 +655,9 @@ begin
     Item.OnClick(Item);
     AssertTrue(Main.FokoAngezeigt);
     AssertEquals(2, Main.FokoEintraege);
-    AssertEquals('2 Einträge (nur Lesen).', Main.FokoStatus);
+    AssertEquals('2 Einträge.', Main.FokoStatus);
     AssertTrue(Main.FokoReadOnly);
+    AssertTrue(Main.FokoLoeschenAktiv);
     AssertEquals('', Main.FokoHinweis);
 
     Main.FokoAngezeigt := False;

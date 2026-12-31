@@ -10,7 +10,7 @@ uses
   SysUtils, Dialogs, Graphics, AHNGlobals, AHNDatenmodul, AHNHauptfenster,
   AHNFamilienblattParameter, AHNDruckvorschau,
   AHNFamilienblattDruckDienst, AHNFamilienblattDruckVM,
-  AHNInterneBerichtOptionen;
+  AHNInterneBerichtOptionen, AHNTabellenLeerlauf;
 
 type
   TFamilienblattDruckDatenPort = class(TInterfacedObject,
@@ -135,6 +135,8 @@ var
   dienst: TFamilienblattDruckDienst;
   viewModel: TFamilienblattDruckViewModel;
 begin
+  BeginneProgrammarbeit;
+  try
   daten := TFamilienblattDruckDatenPort.Create;
   ansicht := TFamilienblattDruckAnsichtPort.Create;
   dienst := nil;
@@ -148,6 +150,9 @@ begin
     dienst.Free;
     ansicht := nil;
     daten := nil;
+  end;
+  finally
+    BeendeProgrammarbeit;
   end;
 end;
 

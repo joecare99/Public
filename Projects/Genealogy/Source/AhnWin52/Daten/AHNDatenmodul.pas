@@ -868,6 +868,10 @@ type
   public
     destructor Destroy; override;
     class function OpenFokoReportData(const AFileName: string): TDataSet; static;
+    class function OpenFokoEditorData(const AFileName: string): TDataSet; static;
+    class function CanWriteFokoFile(const AFileName: string): Boolean; static;
+    class procedure DeleteFokoRow(const AFileName: string;
+      ARecordNumber: Integer); static;
     class procedure CopySourceTitles(ADataSet: TDataSet; AValues: TStrings); static;
     procedure ReadConfiguredSourceTitles(AValues: TStrings);
     procedure ReadConfiguredFokoAssociations(AValues: TStrings);
@@ -881,6 +885,10 @@ type
     procedure PositioniereListenort(const AOrt: string);
     function LeseOrtDetails(const AOrt: string;
       out ADetails: TAHW52OrtDetails): Boolean;
+    function CanEditConfiguredPlaces: Boolean;
+    procedure SpeichereOrt(const AAlterName, ANeuerName: string;
+      const ADetails: TAHW52OrtDetails; AAlleVorkommen: Boolean;
+      AAktuellePersonNummer: LongInt);
     procedure RefreshConfiguredDerivedLists;
     function PrepareNameDays: Integer;
     function ReadNameDay(ANumber: Integer): TNameDay;
@@ -1100,7 +1108,7 @@ implementation
 uses LazUTF8, Generics.Collections, AHW52SurnameRenameSQL, AHW52NameDays,
   AHW52PictureGalleryRepository, AHW52MarriageWriter, AHW52SourceRegistryWriter,
   AHW52PersonDraft, AHW52PersonDraftWriter, AHW52FamilyRelationWriter,
-  AHW52PersonIdWriter, AHW52FamilyOrderWriter, AHNGlobaleSucheModell,
+  AHW52PersonIdWriter, AHW52FamilyOrderWriter, AHW52OrtWriter, AHNGlobaleSucheModell,
   AHNAdressenExport, AHNVerwandtschaftsPruefDienst,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNExcelExport,
@@ -1116,6 +1124,25 @@ class function TDataModule2.OpenFokoReportData(
   const AFileName: string): TDataSet;
 begin
   Result := FokoDbfReportDataSet.CreateFokoDbfReportDataSet(AFileName);
+end;
+
+class function TDataModule2.OpenFokoEditorData(
+  const AFileName: string): TDataSet;
+begin
+  Result := FokoDbfReportDataSet.CreateFokoDbfEditorDataSet(AFileName);
+end;
+
+class function TDataModule2.CanWriteFokoFile(
+  const AFileName: string): Boolean;
+begin
+  Result := (Trim(AFileName) <> '') and FileExists(AFileName) and
+    PathSupportsWrite(AFileName);
+end;
+
+class procedure TDataModule2.DeleteFokoRow(const AFileName: string;
+  ARecordNumber: Integer);
+begin
+  FokoDbfReportDataSet.DeleteFokoDbfRow(AFileName, ARecordNumber);
 end;
 
 class procedure TDataModule2.CopySourceTitles(ADataSet: TDataSet;
@@ -4910,6 +4937,37 @@ begin
   Result := PathSupportsWrite(TableName);
 end;
 
+function TDataModule2.CanEditConfiguredPlaces: Boolean;
+var
+  Directory, TableName: string;
+
+  function ExistingTableWritable(ATable: TSQLTable): Boolean;
+  begin
+    Result := True;
+    if (ATable = nil) or (ATable.TableName = '') then Exit;
+    TableName := ATable.TableName;
+    if (ExtractFileName(TableName) <> TableName) then Exit(False);
+    if ExtractFileExt(TableName) = '' then TableName := TableName + '.DB';
+    TableName := IncludeTrailingPathDelimiter(Directory) + TableName;
+    if not FileExists(TableName) then Exit(True);
+    Result := PathSupportsWrite(TableName);
+  end;
+
+begin
+  Result := False;
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if (Directory = '') or (Table13 = nil) or (Table13.TableName = '') then Exit;
+  TableName := Table13.TableName;
+  if ExtractFileName(TableName) <> TableName then Exit;
+  if ExtractFileExt(TableName) = '' then TableName := TableName + '.DB';
+  TableName := IncludeTrailingPathDelimiter(Directory) + TableName;
+  if not FileExists(TableName) then Exit;
+  if not PathSupportsWrite(TableName) then Exit;
+  if not ExistingTableWritable(Table17) then Exit;
+  if not ExistingTableWritable(Table5) then Exit;
+  Result := True;
+end;
+
 procedure TDataModule2.SaveConfiguredPartnership(ASource: TDataSource;
   AGeneration: QWord; ARecordNumber, APersonNumber, APartnerNumber: LongInt;
   const AExpected, ADetails: TMarriageDetails);
@@ -5093,6 +5151,50 @@ begin
     FreeAndNil(Result);
     FreeAndNil(AComparators);
     raise;
+  end;
+end;
+
+procedure TDataModule2.SpeichereOrt(const AAlterName, ANeuerName: string;
+  const ADetails: TAHW52OrtDetails; AAlleVorkommen: Boolean;
+  AAktuellePersonNummer: LongInt);
+var
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  Directory, PlaceTable, PersonTable, MarriageTable: string;
+begin
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if not IsConfiguredTenantWritable or not CanEditConfiguredPlaces then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Ortsdatei ist schreibgeschützt.');
+  if (Directory = '') or (Table13 = nil) or (Table13.TableName = '') then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Ortsdatei ist nicht verfügbar.');
+  if (Table17 = nil) or (Table17.TableName = '') then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Personentabelle ist nicht verfügbar.');
+  PlaceTable := Table13.TableName;
+  PersonTable := Table17.TableName;
+  MarriageTable := '';
+  if (Table5 <> nil) and (Table5.TableName <> '') then
+    MarriageTable := Table5.TableName;
+  Comparators := nil;
+  Connection := OpenConfiguredWriteConnection(Directory, Transaction,
+    Comparators);
+  try
+    if ReadOnlyPersonSelectionDirectory <> Directory then
+      raise EDataModuleWriteUnavailable.Create(
+        'Der Mandant ist nicht mehr verfügbar.');
+    AHW52OrtWriter.SpeichereOrtDetails(Connection, PlaceTable, PersonTable,
+      MarriageTable, AAlterName, ANeuerName, ADetails, AAlleVorkommen,
+      AAktuellePersonNummer);
+    InvalidateConfiguredDerivedCaches;
+    FDerivedCacheStampValid := False;
+    FDerivedListsValid := False;
+  finally
+    Transaction.Free;
+    Connection.Free;
+    Comparators.Free;
   end;
 end;
 
