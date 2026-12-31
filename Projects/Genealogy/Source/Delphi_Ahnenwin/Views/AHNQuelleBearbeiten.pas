@@ -13,12 +13,18 @@ unit AHNQuelleBearbeiten;
 interface
 
 uses
-  SysUtils, Classes, StdCtrls, ExtCtrls, Buttons, DBCtrls, Forms, Controls, Grids, DB, DBTables, Windows, Messages,
+  SysUtils, Classes, StdCtrls, ExtCtrls, Buttons, DBCtrls, Forms, Controls, Grids, DB, Windows, Messages,
   AHNGlobals, AHNDatenmodul, AHNTextHint;
 
 type
   TForm30 = class(TForm)
+  private
+    FQuelle: TDataSet;
+    procedure SicherstellenDaten;
+  public
+    procedure BindeDaten(AQuelle: TDataSet);
   published
+    dscQuelle: TDataSource;
     lblNeueQuelle: TLabel; //2F0
     shpWert1: TShape; //2F4
     shpWert2: TShape; //2F8
@@ -84,6 +90,18 @@ uses
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
+procedure TForm30.BindeDaten(AQuelle: TDataSet);
+begin
+  FQuelle := AQuelle;
+  dscQuelle.DataSet := FQuelle;
+end;
+
+procedure TForm30.SicherstellenDaten;
+begin
+  if (FQuelle = nil) and (DataModule2 <> nil) then
+    BindeDaten(DataModule2.GedcomQuellenTitelDataSet);
+end;
+
 procedure TForm30.FormKeyPress(Sender: TObject; var Key: Char);
 begin
   { The return key is passed on to the form. }
@@ -96,6 +114,7 @@ end;
 
 procedure TForm30.FormShow(Sender: TObject);
 begin
+  SicherstellenDaten;
   if not DataModule2.OeffneQuellenbearbeitung(gListBoxAuswahl) then
     raise Exception.Create(DMQuelleNichtGefunden);
   lblWert15.Caption := 'Matrikel Tegernsee';

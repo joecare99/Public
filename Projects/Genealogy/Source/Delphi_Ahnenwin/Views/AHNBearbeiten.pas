@@ -21,6 +21,8 @@ type
   TLebensstatusAktualisieren = procedure of object;
 
   TBearbeitenFrame = class(TFrame)
+  private
+    FAdoptivQuelle: TDataSource;
   published
     dscBearbeitenPerson: TDataSource;
     lblName: TLabel; //358
@@ -185,6 +187,7 @@ type
     property VerbindungsSprungdaten: TPersonenSprungdaten read FVerbindungsSprungdaten;
     property ElternSprungdaten: TPersonenSprungdaten read FElternSprungdaten;
     procedure BindePersonenDaten(ADataSet: TDataSet);
+    procedure BindeAdoptivelternDaten(ADataSet: TDataSet);
     procedure SetzeDatumAktionen(AWochentag: TPersonenWochentagAbfrage;
       AAlter: TNotifyEvent; AID: TPersonenIDUebernahme);
     procedure SetzeBerufRegistrieren(ARegistrieren: TBerufRegistrieren);
@@ -632,6 +635,14 @@ function TBearbeitenFrame.ListenSprungnummer(AZeile: Integer;
   out ANummer: Integer): Boolean;
 begin
   Result := FListenSprungdaten.Nummer(AZeile, ANummer);
+end;
+
+procedure TBearbeitenFrame.BindeAdoptivelternDaten(ADataSet: TDataSet);
+begin
+  if FAdoptivQuelle = nil then
+    FAdoptivQuelle := TDataSource.Create(Self);
+  FAdoptivQuelle.DataSet := ADataSet;
+  dbgPersonen.DataSource := FAdoptivQuelle;
 end;
 
 procedure TBearbeitenFrame.BindePersonenDaten(ADataSet: TDataSet);

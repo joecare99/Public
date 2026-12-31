@@ -207,7 +207,7 @@ begin
     if viewModel.Druckbefehl(APersonenlistenArt) = pldeBerichtVorbereitet then
     begin
       BereiteAusgabezeilenVorschauVor(DruckvorschauForm,
-        DataModule2.tblAusgabeZeilen, ansichtObjekt.FTitel,
+        DataModule2.AusgabeZeilenDataSet, ansichtObjekt.FTitel,
         ansichtObjekt.FUntertitel);
       DruckvorschauForm.Show;
     end;

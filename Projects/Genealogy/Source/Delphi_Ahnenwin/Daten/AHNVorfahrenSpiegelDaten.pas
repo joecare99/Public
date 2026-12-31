@@ -27,53 +27,53 @@ end;
 
 procedure TBDEVorfahrenSpiegelQuelle.Oeffne(ANummer: Integer);
 begin
-  FDaten.tblPersonen.Open;
-  FDaten.tblPersonen.IndexName := '';
-  FDaten.tblPersonen.FindKey([ANummer]);
-  FDaten.tblEhen2.Open;
-  FDaten.tblEhen2.IndexName := 'num';
+  FDaten.PersonenDataSet.Open;
+  FDaten.Sortiere(FDaten.PersonenDataSet, soStandard);
+  FDaten.Suche(FDaten.PersonenDataSet, [ANummer]);
+  FDaten.Ehen2DataSet.Open;
+  FDaten.Sortiere(FDaten.Ehen2DataSet, soNummer);
 end;
 
 procedure TBDEVorfahrenSpiegelQuelle.Positioniere(ANummer: Integer);
 begin
-  FDaten.tblPersonen.FindKey([ANummer]);
+  FDaten.Suche(FDaten.PersonenDataSet, [ANummer]);
 end;
 
 function TBDEVorfahrenSpiegelQuelle.LesePerson(ANummer: Integer): TSpiegelPerson;
 begin
   Positioniere(ANummer);
-  Result.Nummer := FDaten.tblPersonenNummer.AsInteger;
-  Result.Vater := FDaten.tblPersonenVater.AsInteger;
-  Result.Mutter := FDaten.tblPersonenMutter.AsInteger;
-  Result.Geschlecht := FDaten.tblPersonenGeschlecht.AsString;
-  Result.ID := FDaten.tblPersonenIDNR.AsString;
-  Result.Religion := FDaten.tblPersonenReligion.AsString;
+  Result.Nummer := FDaten.PersonenDataSet.FieldByName('Nummer').AsInteger;
+  Result.Vater := FDaten.PersonenDataSet.FieldByName('Vater').AsInteger;
+  Result.Mutter := FDaten.PersonenDataSet.FieldByName('Mutter').AsInteger;
+  Result.Geschlecht := FDaten.PersonenDataSet.FieldByName('Geschlecht').AsString;
+  Result.ID := FDaten.PersonenDataSet.FieldByName('IDNR').AsString;
+  Result.Religion := FDaten.PersonenDataSet.FieldByName('Religion').AsString;
 end;
 
 function TBDEVorfahrenSpiegelQuelle.LeseVerbindung(ANummer, APartner: Integer;
   out AVerbindung: TSpiegelVerbindung): Boolean;
 begin
   Result := False;
-  FDaten.tblEhen2.First;
-  if FDaten.tblEhen2.FindKey([ANummer]) then
-    while (not FDaten.tblEhen2.Eof) and
-      (FDaten.tblEhen2Nummer.AsInteger = ANummer) do
+  FDaten.Ehen2DataSet.First;
+  if FDaten.Suche(FDaten.Ehen2DataSet, [ANummer]) then
+    while (not FDaten.Ehen2DataSet.Eof) and
+      (FDaten.Ehen2DataSet.FieldByName('Nummer').AsInteger = ANummer) do
     begin
-      if FDaten.tblEhen2Epnum.AsInteger = APartner then
+      if FDaten.Ehen2DataSet.FieldByName('Epnum').AsInteger = APartner then
       begin
-        AVerbindung.Art := FDaten.tblEhen2Verbind.AsString;
-        AVerbindung.SaTag := FDaten.tblEhen2Satag.AsString;
-        AVerbindung.SaMonat := FDaten.tblEhen2Samonat.AsString;
-        AVerbindung.SaJahr := FDaten.tblEhen2Sajahr.AsString;
-        AVerbindung.SaOrt := FDaten.tblEhen2Saort.AsString;
-        AVerbindung.HTag := FDaten.tblEhen2Htag.AsString;
-        AVerbindung.HMonat := FDaten.tblEhen2Hmonat.AsString;
-        AVerbindung.HJahr := FDaten.tblEhen2Hjahr.AsString;
-        AVerbindung.HOrt := FDaten.tblEhen2Hort.AsString;
+        AVerbindung.Art := FDaten.Ehen2DataSet.FieldByName('Verbind').AsString;
+        AVerbindung.SaTag := FDaten.Ehen2DataSet.FieldByName('Satag').AsString;
+        AVerbindung.SaMonat := FDaten.Ehen2DataSet.FieldByName('Samonat').AsString;
+        AVerbindung.SaJahr := FDaten.Ehen2DataSet.FieldByName('Sajahr').AsString;
+        AVerbindung.SaOrt := FDaten.Ehen2DataSet.FieldByName('Saort').AsString;
+        AVerbindung.HTag := FDaten.Ehen2DataSet.FieldByName('Htag').AsString;
+        AVerbindung.HMonat := FDaten.Ehen2DataSet.FieldByName('Hmonat').AsString;
+        AVerbindung.HJahr := FDaten.Ehen2DataSet.FieldByName('Hjahr').AsString;
+        AVerbindung.HOrt := FDaten.Ehen2DataSet.FieldByName('Hort').AsString;
         Result := True;
         Break;
       end;
-      FDaten.tblEhen2.Next;
+      FDaten.Ehen2DataSet.Next;
     end;
 end;
 

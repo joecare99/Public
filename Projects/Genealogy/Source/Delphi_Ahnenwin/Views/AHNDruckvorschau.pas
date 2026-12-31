@@ -81,6 +81,11 @@ type
     FAlteSchriftSichtbar: Boolean;
     FAlteSchriftTasteSichtbar: Boolean;
     FAusgabeeinstellungenGeaendert: TAusgabeeinstellungenGeaendert;
+    FAusgabeZeilen: TDataSet;
+    FNummernZusaetze: TDataSet;
+    FAlphabetListe: TDataSet;
+    FWeiterePersonen: TDataSet;
+    procedure SicherstellenDaten;
     function Ausgabeeinstellungen: TVorschauAusgabeeinstellungen;
     procedure AktualisiereGeneratorLayout;
     procedure SynchronisiereAusrichtungswahl;
@@ -169,6 +174,8 @@ type
   public
     Zaehler: Integer; //39C - Zaehler von Quickreport1NeedData
     destructor Destroy; override;
+    procedure BindeDaten(AAusgabeZeilen, ANummernZusaetze, AAlphabetListe,
+      AWeiterePersonen: TDataSet);
     property FamilienblattVorschauAktiv: Boolean read FFamilienblattAktiv;
     property FamilienblattSeitenzahl: Integer read GetFamilienblattSeitenzahl;
     property ListenTitel: string read FListenTitel;
@@ -314,6 +321,23 @@ begin
     FDrucker.Orientation := FAlteAusrichtung;
   end;
   inherited Destroy;
+end;
+
+procedure TDruckvorschauForm.BindeDaten(AAusgabeZeilen, ANummernZusaetze,
+  AAlphabetListe, AWeiterePersonen: TDataSet);
+begin
+  FAusgabeZeilen := AAusgabeZeilen;
+  FNummernZusaetze := ANummernZusaetze;
+  FAlphabetListe := AAlphabetListe;
+  FWeiterePersonen := AWeiterePersonen;
+end;
+
+procedure TDruckvorschauForm.SicherstellenDaten;
+begin
+  if (FAusgabeZeilen = nil) and (DataModule2 <> nil) then
+    BindeDaten(DataModule2.AusgabeZeilenDataSet,
+      DataModule2.NummernZusaetzeDataSet, DataModule2.AlphabetListeDataSet,
+      DataModule2.WeiterePersonenDataSet);
 end;
 
 procedure TDruckvorschauForm.GeneratorWerkzeugResize(Sender: TObject);
@@ -991,6 +1015,7 @@ var
   tab: AnsiString;           //[ebp-0C]  #9 (55CF84) Spaltentrenner der Datenzeilen
   cap: AnsiString;           //Form15.QRLabel3.Caption (Kopf-Variante)
 begin
+  SicherstellenDaten;
   if (FTabellenSeiten <> nil) and FTabellenSeiten.IstFoko then
     Exit;
   { (0055BDB0) Bericht als Textdatei sichern: der SaveDialog liefert den
@@ -1210,30 +1235,30 @@ begin
               //0055CAA8-0055CB6A: Table22 [1B4] open/first; der
               //EOF-Test steht doppelt (Schleifenkopf 0055CB6A und
               //Rueckweg 0055CB7E) - wie in Unit18/Unit19 uebernommen.
-              DataModule2.tblNummernZusaetze.Open;                     //0055CAA8
-              DataModule2.tblNummernZusaetze.First;                    //0055CABA
-              while not DataModule2.tblNummernZusaetze.EOF do
+              FNummernZusaetze.Open;                     //0055CAA8
+              FNummernZusaetze.First;                    //0055CABA
+              while not FNummernZusaetze.EOF do
               begin
                 //0055CAD1-0055CB39: @LStrCatN(4) in Push-Reihenfolge
                 //= No (1BC) + #9 ([ebp-0C]) + Zus (1C0) + s ([ebp-8]).
-                Writeln(F, DataModule2.tblNummernZusaetzeNo.AsString + tab +
-                           DataModule2.tblNummernZusaetzeZus.AsString + s);
-                DataModule2.tblNummernZusaetze.Next;                   //0055CB3E
+                Writeln(F, FNummernZusaetze.FieldByName('No').AsString + tab +
+                           FNummernZusaetze.FieldByName('Zus').AsString + s);
+                FNummernZusaetze.Next;                   //0055CB3E
               end;
             end
             else
             begin
               //0055CB89-0055CC45: Table14 [0E0] open/first, mit
               //demselben doppelten EOF-Test (0055CC45/0055CC59).
-              DataModule2.tblAusgabeZeilen.Open;                     //0055CB89
-              DataModule2.tblAusgabeZeilen.First;                    //0055CB9B
-              while not DataModule2.tblAusgabeZeilen.EOF do
+              FAusgabeZeilen.Open;                     //0055CB89
+              FAusgabeZeilen.First;                    //0055CB9B
+              while not FAusgabeZeilen.EOF do
               begin
                 //0055CBB2-0055CC14: CatN(4) = Zeile (1E8) + #9 +
                 //Nm (1EC) + s.
-                Writeln(F, DataModule2.tblAusgabeZeilenZeile.AsString + tab +
-                           DataModule2.tblAusgabeZeilenNm.AsString + s);
-                DataModule2.tblAusgabeZeilen.Next;                   //0055CC19
+                Writeln(F, FAusgabeZeilen.FieldByName('Zeile').AsString + tab +
+                           FAusgabeZeilen.FieldByName('Nm').AsString + s);
+                FAusgabeZeilen.Next;                   //0055CC19
               end;
             end;
           end
@@ -1246,14 +1271,14 @@ begin
             begin
               //0055CC92-0055CD25: Table27 [1F8] open/first; der
               //EOF-Test steht wieder doppelt (0055CCB6/0055CD39).
-              DataModule2.tblAlphabetListe.Open;                     //0055CC92
-              DataModule2.tblAlphabetListe.First;                    //0055CCA4
-              while not DataModule2.tblAlphabetListe.EOF do
+              FAlphabetListe.Open;                     //0055CC92
+              FAlphabetListe.First;                    //0055CCA4
+              while not FAlphabetListe.EOF do
               begin
                 //0055CCB8-0055CCEF: @LStrCat haengt s ([ebp-8]) an
                 //Namvorn (20C) an - nur zwei Operanden, kein Tab.
-                Writeln(F, DataModule2.tblAlphabetListeNamvorn.AsString + s);
-                DataModule2.tblAlphabetListe.Next;                   //0055CCF9
+                Writeln(F, FAlphabetListe.FieldByName('Namvorn').AsString + s);
+                FAlphabetListe.Next;                   //0055CCF9
               end;
             end
             else
@@ -1262,13 +1287,13 @@ begin
               //Table14 [0E0]; ACHTUNG: hier ist die Reihenfolge der
               //CatN(4)-Pushes Nm + #9 + Zeile + s - im Gegensatz zum
               //Nach/Vorf/OFB-Zweig oben (Zeile + #9 + Nm + s).
-              DataModule2.tblAusgabeZeilen.Open;                     //0055CD44
-              DataModule2.tblAusgabeZeilen.First;                    //0055CD56
-              while not DataModule2.tblAusgabeZeilen.EOF do
+              FAusgabeZeilen.Open;                     //0055CD44
+              FAusgabeZeilen.First;                    //0055CD56
+              while not FAusgabeZeilen.EOF do
               begin
-                Writeln(F, DataModule2.tblAusgabeZeilenNm.AsString + tab +
-                           DataModule2.tblAusgabeZeilenZeile.AsString + s); //0055CD6D-0055CDCB
-                DataModule2.tblAusgabeZeilen.Next;                   //0055CDDA
+                Writeln(F, FAusgabeZeilen.FieldByName('Nm').AsString + tab +
+                           FAusgabeZeilen.FieldByName('Zeile').AsString + s); //0055CD6D-0055CDCB
+                FAusgabeZeilen.Next;                   //0055CDDA
               end;
             end;
           end;
@@ -1517,6 +1542,7 @@ procedure TDruckvorschauForm.sbtWert6Click(Sender: TObject);
 var
   F: TextFile;
 begin
+  SicherstellenDaten;
   { (0055DCC4) Alle bersichtsseiten als HTML-Datei speichern: nur im
     OFB-Modus wird der Speichern-Dialog angeboten, danach schreibt die
     Methode eine HTML-Datei (DOCTYPE, ofb.css-Verweis, Ueberschrift aus
@@ -1550,27 +1576,27 @@ begin
           gNamensZeile := '              ';
           Writeln(F, '<BODY>');                    //0055DE0C-DE21
           Writeln(F, '<B>' + gStrWert16 + '</B><HR>'); //0055DE26-DE5D (@LStrCatN 3)
-          DataModule2.tblAusgabeZeilen.Open;                //0055DE62-DE6F
-          DataModule2.tblAusgabeZeilen.First;               //0055DE74-DE81
+          FAusgabeZeilen.Open;                //0055DE62-DE6F
+          FAusgabeZeilen.First;               //0055DE74-DE81
           Writeln(F, '<OL>');                      //0055DE86-DE9B
           //0055DEA0: Schleifenkopf - der FEOF-Test steht doppelt (der
           //Rueckweg prueft @0055DFAD und springt bei EOF nach 55DFDD in
           //die Folge, die Bedingung @0055DFC3 springt bei nicht-EOF in
           //den Koerper 55DEA5); identisch zur Table16-Schleife in Unit18.
-          while not DataModule2.tblAusgabeZeilen.EOF do
+          while not FAusgabeZeilen.EOF do
           begin
             //0055DEA5-0055DED5: Ortsnamen-Teil nur bei nicht leerem
             //Table14Nm (jbe 55DEF1), sonst ohne "<li>"-Start.
-            if Trim(DataModule2.tblAusgabeZeilenNm.AsString) <> '' then
+            if Trim(FAusgabeZeilen.FieldByName('Nm').AsString) <> '' then
               Writeln(F, '<p></p><li>');           //0055DED7-DEEC
             //0055DEF1-0055DF21: Personenzeile mit "<br>"-Umbruch, wenn
             //Table14Zeile Text enthaelt; der else-Zweig @0055DF68
             //schreibt dieselbe Zeile ohne Anhaengsel.
-            if Trim(DataModule2.tblAusgabeZeilenZeile.AsString) <> '' then
-              Writeln(F, DataModule2.tblAusgabeZeilenZeile.AsString + '<br>') //0055DF23-DF66
+            if Trim(FAusgabeZeilen.FieldByName('Zeile').AsString) <> '' then
+              Writeln(F, FAusgabeZeilen.FieldByName('Zeile').AsString + '<br>') //0055DF23-DF66
             else
-              Writeln(F, DataModule2.tblAusgabeZeilenZeile.AsString);         //0055DF68-DF96
-            DataModule2.tblAusgabeZeilen.Next;               //0055DF9B-DFA8
+              Writeln(F, FAusgabeZeilen.FieldByName('Zeile').AsString);         //0055DF68-DF96
+            FAusgabeZeilen.Next;               //0055DF9B-DFA8
           end;
           Writeln(F, '</li></OL>');                 //0055DFDD-DFF2
           Writeln(F, '<HR>');                       //0055DFF7-E00C
@@ -1631,6 +1657,7 @@ end;
 
 procedure TDruckvorschauForm.FormShow(Sender: TObject);
 begin
+  SicherstellenDaten;
   { (0055BA2C) Die Form skaliert sich nicht mit, die benoetigten
     Tabellen (14, 16 und 22) werden geoeffnet und die Vorschau auf
     100 % mit dem Icon "Seitenbreite" initialisiert. }
@@ -1638,9 +1665,9 @@ begin
   if not ((FListenAktiv and FListenOhneArbeitstabellen) or
     (FTabellenSeiten <> nil) or (FGrafik <> nil)) then
   begin
-    DataModule2.tblAusgabeZeilen.Open;
-    DataModule2.tblWeiterePersonen.Open;
-    DataModule2.tblNummernZusaetze.Open;
+    FAusgabeZeilen.Open;
+    FWeiterePersonen.Open;
+    FNummernZusaetze.Open;
   end;
   FVorschauZoom := 100;
   cmbWert1.ItemIndex := 0;

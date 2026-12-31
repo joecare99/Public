@@ -43,56 +43,56 @@ var
 begin
   if AJahresfilter > 1 then
   begin
-    FDaten.tblPersonen7.Filter := jahrFilterText(AJahresfilter);
-    FDaten.tblPersonen7.Filtered := True;
+    FDaten.Personen7DataSet.Filter := jahrFilterText(AJahresfilter);
+    FDaten.Personen7DataSet.Filtered := True;
   end;
-  FDaten.tblPersonen7.FindKey([ANummer]);
-  Geschlecht := UpperCase(FDaten.tblPersonen7Geschlecht.AsString);
-  if Geschlecht = 'M' then FDaten.tblPersonen7.IndexName := 'vat';
-  if Geschlecht = 'W' then FDaten.tblPersonen7.IndexName := 'mut';
-  FDaten.tblPersonen7.FindKey([ANummer]);
-  Result := FDaten.tblPersonen7.FindKey([ANummer]);
+  FDaten.Suche(FDaten.Personen7DataSet, [ANummer]);
+  Geschlecht := UpperCase(FDaten.Personen7DataSet.FieldByName('Geschlecht').AsString);
+  if Geschlecht = 'M' then FDaten.Sortiere(FDaten.Personen7DataSet, soVater);
+  if Geschlecht = 'W' then FDaten.Sortiere(FDaten.Personen7DataSet, soMutter);
+  FDaten.Suche(FDaten.Personen7DataSet, [ANummer]);
+  Result := FDaten.Suche(FDaten.Personen7DataSet, [ANummer]);
 end;
 
 procedure TBDENachfahrenGrafikQuelle.Standardindex;
 begin
-  FDaten.tblPersonen7.IndexName := '';
+  FDaten.Sortiere(FDaten.Personen7DataSet, soStandard);
 end;
 
 function TBDENachfahrenGrafikQuelle.Positioniere(ANummer: Integer): Boolean;
 begin
-  Result := FDaten.tblPersonen7.FindKey([ANummer]);
+  Result := FDaten.Suche(FDaten.Personen7DataSet, [ANummer]);
 end;
 
 function TBDENachfahrenGrafikQuelle.AktuellePerson: TGrafikPersonStammdaten;
 begin
-  Result.Nummer := FDaten.tblPersonen7Nummer.AsInteger;
-  Result.Vater := FDaten.tblPersonen7Vater.AsInteger;
-  Result.Mutter := FDaten.tblPersonen7Mutter.AsInteger;
-  Result.ID := FDaten.tblPersonen7IDNR.AsString;
-  Result.Geschlecht := FDaten.tblPersonen7Geschlecht.AsString;
+  Result.Nummer := FDaten.Personen7DataSet.FieldByName('Nummer').AsInteger;
+  Result.Vater := FDaten.Personen7DataSet.FieldByName('Vater').AsInteger;
+  Result.Mutter := FDaten.Personen7DataSet.FieldByName('Mutter').AsInteger;
+  Result.ID := FDaten.Personen7DataSet.FieldByName('IDNR').AsString;
+  Result.Geschlecht := FDaten.Personen7DataSet.FieldByName('Geschlecht').AsString;
 end;
 
 function TBDENachfahrenGrafikQuelle.StarteVerbindungen(ANummer: Integer): Boolean;
 begin
-  FDaten.tblEhen4.IndexName := 'num';
-  Result := FDaten.tblEhen4.FindKey([ANummer]);
+  FDaten.Sortiere(FDaten.Ehen4DataSet, soNummer);
+  Result := FDaten.Suche(FDaten.Ehen4DataSet, [ANummer]);
 end;
 
 function TBDENachfahrenGrafikQuelle.VerbindungAktiv(ANummer: Integer): Boolean;
 begin
-  Result := (not FDaten.tblEhen4.Eof) and
-    (FDaten.tblEhen4Nummer.AsInteger = ANummer);
+  Result := (not FDaten.Ehen4DataSet.Eof) and
+    (FDaten.Ehen4DataSet.FieldByName('Nummer').AsInteger = ANummer);
 end;
 
 function TBDENachfahrenGrafikQuelle.Partnernummer: Integer;
 begin
-  Result := FDaten.tblEhen4Epnum.AsInteger;
+  Result := FDaten.Ehen4DataSet.FieldByName('Epnum').AsInteger;
 end;
 
 procedure TBDENachfahrenGrafikQuelle.NaechsteVerbindung;
 begin
-  FDaten.tblEhen4.Next;
+  FDaten.Ehen4DataSet.Next;
 end;
 
 function TBDENachfahrenGrafikQuelle.KinderZuPartner(ANummer: Integer;
@@ -103,26 +103,26 @@ var
 begin
   SetLength(Result, 0);
   Geschlecht := UpperCase(APartnerGeschlecht);
-  if Geschlecht = 'M' then FDaten.tblPersonen7.IndexName := 'vat'
-  else if Geschlecht = 'W' then FDaten.tblPersonen7.IndexName := 'mut'
+  if Geschlecht = 'M' then FDaten.Sortiere(FDaten.Personen7DataSet, soVater)
+  else if Geschlecht = 'W' then FDaten.Sortiere(FDaten.Personen7DataSet, soMutter)
   else
   begin
     Standardindex;
     Exit;
   end;
-  if FDaten.tblPersonen7.FindKey([ANummer]) then
-    while not FDaten.tblPersonen7.Eof do
+  if FDaten.Suche(FDaten.Personen7DataSet, [ANummer]) then
+    while not FDaten.Personen7DataSet.Eof do
     begin
-      if (Geschlecht = 'M') and (FDaten.tblPersonen7Vater.AsInteger <> ANummer) then Break;
-      if (Geschlecht = 'W') and (FDaten.tblPersonen7Mutter.AsInteger <> ANummer) then Break;
+      if (Geschlecht = 'M') and (FDaten.Personen7DataSet.FieldByName('Vater').AsInteger <> ANummer) then Break;
+      if (Geschlecht = 'W') and (FDaten.Personen7DataSet.FieldByName('Mutter').AsInteger <> ANummer) then Break;
       N := Length(Result);
       SetLength(Result, N + 1);
-      Result[N].Nummer := FDaten.tblPersonen7Nummer.AsInteger;
+      Result[N].Nummer := FDaten.Personen7DataSet.FieldByName('Nummer').AsInteger;
       if Geschlecht = 'M' then
-        Result[N].AndererElternteil := FDaten.tblPersonen7Mutter.AsInteger
+        Result[N].AndererElternteil := FDaten.Personen7DataSet.FieldByName('Mutter').AsInteger
       else
-        Result[N].AndererElternteil := FDaten.tblPersonen7Vater.AsInteger;
-      FDaten.tblPersonen7.Next;
+        Result[N].AndererElternteil := FDaten.Personen7DataSet.FieldByName('Vater').AsInteger;
+      FDaten.Personen7DataSet.Next;
     end;
   Standardindex;
 end;

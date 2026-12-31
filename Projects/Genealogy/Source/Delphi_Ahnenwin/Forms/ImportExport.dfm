@@ -81,10 +81,6 @@ object Form3: TForm3
     TabOrder = 2
     OnClick = btnSuchenClick
   end
-  object qryAuswahl: TQuery
-    Left = 8
-    Top = 104
-  end
   object dlgOeffnen: TOpenDialog
     Left = 40
     Top = 103

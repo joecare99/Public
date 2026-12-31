@@ -11,17 +11,17 @@ implementation
 
 function AktuelleGrafikperson(ADaten: TDataModule2): Integer;
 begin
-  Result := ADaten.tblPersonenNummer.AsInteger;
+  Result := ADaten.PersonenDataSet.FieldByName('Nummer').AsInteger;
 end;
 
 procedure BereiteGrafikdatenVor(ADaten: TDataModule2; AAngezeigtePerson: Integer);
 begin
-  ADaten.tblPersonen7.Open;
-  ADaten.tblPersonen7.IndexName := '';
-  ADaten.tblEhen4.Open;
+  ADaten.Personen7DataSet.Open;
+  ADaten.Sortiere(ADaten.Personen7DataSet, soStandard);
+  ADaten.Ehen4DataSet.Open;
   if (AAngezeigtePerson > 0) and
     (AAngezeigtePerson <> AktuelleGrafikperson(ADaten)) then
-    ADaten.tblPersonen.FindKey([AAngezeigtePerson]);
+    ADaten.Suche(ADaten.PersonenDataSet, [AAngezeigtePerson]);
 end;
 
 end.

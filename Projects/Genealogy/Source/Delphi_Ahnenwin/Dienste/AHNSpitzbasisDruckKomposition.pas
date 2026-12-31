@@ -145,8 +145,8 @@ begin
     sbaProbandenSpitzenAhnen:
       begin
         gStrWert1 := 'Spitzen-Ahnen von ' +
-          AHNHelpers.UmlautObercase(DataModule2.tblPersonenName.AsString) + ' ' +
-          DataModule2.tblPersonenVornamen.AsString;
+          AHNHelpers.UmlautObercase(DataModule2.PersonenDataSet.FieldByName('Name').AsString) + ' ' +
+          DataModule2.PersonenDataSet.FieldByName('Vornamen').AsString;
         FAktuellesLabel := 'Spitzenahnen erm.';
       end;
   else
@@ -191,18 +191,18 @@ var
 begin
   zeilen := TStringList.Create;
   try
-    DataModule2.tblAlphabetListe.First;
-    while not DataModule2.tblAlphabetListe.Eof do
+    DataModule2.AlphabetListeDataSet.First;
+    while not DataModule2.AlphabetListeDataSet.Eof do
     begin
-      nummer := Trim(DataModule2.tblAlphabetListeKn.AsString);
-      name := Trim(DataModule2.tblAlphabetListeNamvorn.AsString);
+      nummer := Trim(DataModule2.AlphabetListeDataSet.FieldByName('Kn').AsString);
+      name := Trim(DataModule2.AlphabetListeDataSet.FieldByName('Namvorn').AsString);
       if name <> '' then
       begin
         if nummer <> '' then
           name := nummer + ' ' + name;
         zeilen.Add(name);
       end;
-      DataModule2.tblAlphabetListe.Next;
+      DataModule2.AlphabetListeDataSet.Next;
     end;
     if zeilen.Count = 0 then
     begin

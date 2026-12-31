@@ -18,6 +18,11 @@ uses
 
 type
   TForm32 = class(TForm)
+  private
+    FAusgabeZeilen: TDataSet;
+    procedure SicherstellenDaten;
+  public
+    procedure BindeDaten(AAusgabeZeilen: TDataSet);
   published
     imgPersonenbild: TImage; //2F0
     imgGalerie: TImage; //2F4
@@ -53,6 +58,17 @@ implementation
   listings, method by method. The bodies that are still missing are
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
+
+procedure TForm32.BindeDaten(AAusgabeZeilen: TDataSet);
+begin
+  FAusgabeZeilen := AAusgabeZeilen;
+end;
+
+procedure TForm32.SicherstellenDaten;
+begin
+  if (FAusgabeZeilen = nil) and (DataModule2 <> nil) then
+    BindeDaten(DataModule2.AusgabeZeilenDataSet);
+end;
 
 procedure TForm32.imgPersonenbildDblClick(Sender: TObject);
 var
@@ -153,6 +169,7 @@ var
   W, H: Integer;
   Ratio: Double;
 begin
+  SicherstellenDaten;
   { Labels ausblenden }
   lblProband.Visible := False;
   lblVerbindung1.Visible := False;
@@ -195,10 +212,10 @@ begin
   sPath := gDatenPfad + 'Bilder/';
 
   { Tabelle öffnen }
-  DataModule2.tblAusgabeZeilen.IndexName := 'namgeb';
-  DataModule2.tblAusgabeZeilen.Open;
-  DataModule2.tblAusgabeZeilen.IndexName := 'num';
-  DataModule2.tblAusgabeZeilen.First;
+  DataModule2.Sortiere(FAusgabeZeilen, soNameGeburt);
+  FAusgabeZeilen.Open;
+  DataModule2.Sortiere(FAusgabeZeilen, soNummer);
+  FAusgabeZeilen.First;
 
   { Für jeden Bildsatz (61-65) }
   for i := 61 to 65 do

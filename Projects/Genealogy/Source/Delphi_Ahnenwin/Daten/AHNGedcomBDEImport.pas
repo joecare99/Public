@@ -23,9 +23,24 @@ function ImportiereGedcomModell(ADokument: TGedcomDokument;
 
 implementation
 
-uses Windows, DB, DBTables, Variants, StrUtils, AHNDatenmodul, AHNHelpers,
-  AHNVirtuelleFelder, AHNCodeCombo, AHNEheDaten, BDE, AHNImportExportUIStrings,
+uses Windows, DB, Variants, StrUtils, AHNDatenmodul, AHNHelpers,
+  AHNVirtuelleFelder, AHNCodeCombo, AHNEheDaten, AHNImportExportUIStrings,
   AHNGedcomModellStrings;
+
+var
+  FPersonen: TDataSet;
+  FEhen: TDataSet;
+  FAdoptionen: TDataSet;
+
+procedure SicherstellenDaten;
+begin
+  if (FPersonen = nil) and (DataModule2 <> nil) then
+  begin
+    FPersonen := DataModule2.PersonenDataSet;
+    FEhen := DataModule2.EhenDataSet;
+    FAdoptionen := DataModule2.AdoptionenDataSet;
+  end;
+end;
 
 constructor TGedcomImportErgebnis.Create;
 begin
@@ -155,17 +170,19 @@ procedure KommentarErgaenzen(const AText: string);
 var
   Virtuell, Sichtbar: string;
 begin
+  SicherstellenDaten;
   if AText = '' then Exit;
-  TrenneKommentar(DataModule2.tblPersonenKommentar.AsString, Virtuell, Sichtbar);
+  TrenneKommentar(FPersonen.FieldByName('Kommentar').AsString, Virtuell, Sichtbar);
   if Sichtbar <> '' then Sichtbar := Sichtbar + #13#10#13#10;
-  DataModule2.tblPersonenKommentar.AsString :=
-    KommentarMitText(DataModule2.tblPersonenKommentar.AsString, Sichtbar + AText);
+  FPersonen.FieldByName('Kommentar').AsString :=
+    KommentarMitText(FPersonen.FieldByName('Kommentar').AsString, Sichtbar + AText);
 end;
 
 procedure VirtuellenKommentarErgaenzen(const AText: string);
 begin
-  DataModule2.tblPersonenKommentar.AsString :=
-    KommentarVirtuellErgaenzen(DataModule2.tblPersonenKommentar.AsString, AText);
+  SicherstellenDaten;
+  FPersonen.FieldByName('Kommentar').AsString :=
+    KommentarVirtuellErgaenzen(FPersonen.FieldByName('Kommentar').AsString, AText);
 end;
 
 procedure NotizenInKommentar(ANotizen: TObjectList; const AFamilie: string);
@@ -511,6 +528,7 @@ procedure FaktInPersonSchreiben(AFakt: TGedcomFakt;
 var
   Besitz, Kuerzel, Zeit: string;
 begin
+  SicherstellenDaten;
   if SameText(AFakt.Tag, 'ADDR') then
     Exit
   else if SameText(AFakt.Tag, 'UID') or SameText(AFakt.Tag, '_UID') then
@@ -534,9 +552,9 @@ begin
   end
   else if SameText(AFakt.Tag, 'REFN') then
   begin
-    if (DataModule2.tblPersonenIDNR.AsString = '') and (Trim(AFakt.Wert) <> '') then
-      DataModule2.tblPersonenIDNR.AsString :=
-        Copy(AFakt.Wert, 1, DataModule2.tblPersonenIDNR.Size)
+    if (FPersonen.FieldByName('IDNR').AsString = '') and (Trim(AFakt.Wert) <> '') then
+      FPersonen.FieldByName('IDNR').AsString :=
+        Copy(AFakt.Wert, 1, FPersonen.FieldByName('IDNR').Size)
     else
     begin
       KommentarErgaenzen(FaktNotiz(AFakt));
@@ -544,7 +562,7 @@ begin
       AErgebnis.Protokoll.Hinweis(AFakt.Knoten, 'Feld bereits belegt oder Wert leer; siehe Personenkommentar.');
       Exit;
     end;
-    if (Length(AFakt.Wert) > DataModule2.tblPersonenIDNR.Size) or
+    if (Length(AFakt.Wert) > FPersonen.FieldByName('IDNR').Size) or
       (AFakt.Unterstruktur <> '') then
     begin
       KommentarErgaenzen(FaktNotiz(AFakt));
@@ -555,11 +573,11 @@ begin
   else if SameText(AFakt.Tag, 'PROP') then
   begin
     Besitz := StringReplace(AFakt.Wert, #13#10, ' ', [rfReplaceAll]);
-    if (DataModule2.tblPersonenHausname.AsString = '') and (Trim(Besitz) <> '') then
+    if (FPersonen.FieldByName('Hausname').AsString = '') and (Trim(Besitz) <> '') then
     begin
-      DataModule2.tblPersonenHausname.AsString :=
-        Copy(Besitz, 1, DataModule2.tblPersonenHausname.Size);
-      if (Length(Besitz) > DataModule2.tblPersonenHausname.Size) or
+      FPersonen.FieldByName('Hausname').AsString :=
+        Copy(Besitz, 1, FPersonen.FieldByName('Hausname').Size);
+      if (Length(Besitz) > FPersonen.FieldByName('Hausname').Size) or
         (Besitz <> AFakt.Wert) or (AFakt.Unterstruktur <> '') then
       begin
         KommentarErgaenzen(FaktNotiz(AFakt));
@@ -577,10 +595,10 @@ begin
   else if SameText(AFakt.Tag, 'RELI') then
   begin
     Kuerzel := BekenntnisKuerzel(AFakt.Wert);
-    if (Kuerzel <> '') and (DataModule2.tblPersonenReligion.AsString = '') then
-      DataModule2.tblPersonenReligion.AsString := Kuerzel
+    if (Kuerzel <> '') and (FPersonen.FieldByName('Religion').AsString = '') then
+      FPersonen.FieldByName('Religion').AsString := Kuerzel
     else if (Kuerzel = '') or
-      not SameText(DataModule2.tblPersonenReligion.AsString, Kuerzel) then
+      not SameText(FPersonen.FieldByName('Religion').AsString, Kuerzel) then
     begin
       KommentarErgaenzen(FaktNotiz(AFakt));
       Inc(AErgebnis.Hinweise);
@@ -640,16 +658,17 @@ end;
 
 function AdoptionVorhanden(ANummer: Integer): Boolean;
 begin
+  SicherstellenDaten;
   Result := False;
-  DataModule2.tblAdoptionen.First;
-  while not DataModule2.tblAdoptionen.Eof do
+  FAdoptionen.First;
+  while not FAdoptionen.Eof do
   begin
-    if DataModule2.tblAdoptionenNummer.AsInteger = ANummer then
+    if FAdoptionen.FieldByName('Nummer').AsInteger = ANummer then
     begin
       Result := True;
       Exit;
     end;
-    DataModule2.tblAdoptionen.Next;
+    FAdoptionen.Next;
   end;
 end;
 
@@ -712,6 +731,7 @@ var
   end;
 
 begin
+  SicherstellenDaten;
   if (AE.Tag = 'BIRT') or (AE.Tag = 'BAPM') or (AE.Tag = 'BAP') or
     (AE.Tag = 'CHR') or SameText(AE.Tag, 'DEAT') or (AE.Tag = 'BURI') or
     (AE.Tag = 'CREM') then
@@ -725,53 +745,38 @@ begin
     end;
   if AE.Tag = 'BIRT' then
   begin
-    DatumWennLeer(DataModule2.tblPersonenGebtag,
-      DataModule2.tblPersonenGebmonat, DataModule2.tblPersonenGebjahr);
-    OrtWennLeer(DataModule2.tblPersonenGebort);
+    DatumWennLeer(FPersonen.FieldByName('Gebtag'),
+      FPersonen.FieldByName('Gebmonat'), FPersonen.FieldByName('Gebjahr'));
+    OrtWennLeer(FPersonen.FieldByName('Gebort'));
   end
   else if (AE.Tag = 'BAPM') or (AE.Tag = 'BAP') or (AE.Tag = 'CHR') then
   begin
-    DatumWennLeer(DataModule2.tblPersonenTauftag,
-      DataModule2.tblPersonenTaufmonat, DataModule2.tblPersonenTaufjahr);
-    OrtWennLeer(DataModule2.tblPersonenTaufort);
+    DatumWennLeer(FPersonen.FieldByName('Tauftag'),
+      FPersonen.FieldByName('Taufmonat'), FPersonen.FieldByName('Taufjahr'));
+    OrtWennLeer(FPersonen.FieldByName('Taufort'));
   end
   else if SameText(AE.Tag, 'DEAT') then
   begin
-    DatumWennLeer(DataModule2.tblPersonenSttag,
-      DataModule2.tblPersonenStmonat, DataModule2.tblPersonenStjahr);
-    OrtWennLeer(DataModule2.tblPersonenStort);
-    TextfaktenInFeld(AE.Todesursachen, DataModule2.tblPersonenTodesurs,
+    DatumWennLeer(FPersonen.FieldByName('Sttag'),
+      FPersonen.FieldByName('Stmonat'), FPersonen.FieldByName('Stjahr'));
+    OrtWennLeer(FPersonen.FieldByName('Stort'));
+    TextfaktenInFeld(AE.Todesursachen, FPersonen.FieldByName('Todesurs'),
       'Todesursache', AErgebnis);
   end
   else if (AE.Tag = 'BURI') or (AE.Tag = 'CREM') then
   begin
-    DatumWennLeer(DataModule2.tblPersonenBegtag,
-      DataModule2.tblPersonenBegmonat, DataModule2.tblPersonenBegjahr);
-    OrtWennLeer(DataModule2.tblPersonenBegort);
+    DatumWennLeer(FPersonen.FieldByName('Begtag'),
+      FPersonen.FieldByName('Begmonat'), FPersonen.FieldByName('Begjahr'));
+    OrtWennLeer(FPersonen.FieldByName('Begort'));
   end
   else if AE.Tag = 'RESI' then
   begin
-    OrtWennLeer(DataModule2.tblPersonenLebensort);
+    OrtWennLeer(FPersonen.FieldByName('Lebensort'));
   end
   else if AE.Tag = 'OCCU' then
   begin
-    if DataModule2.tblPersonenBeruf.AsString = '' then
-      DataModule2.tblPersonenBeruf.AsString := AE.Beschreibung;
-  end;
-end;
-
-function KopieTabelle(AOriginal: TTable; const AIndex: string): TTable;
-begin
-  Result := TTable.Create(nil);
-  try
-    Result.SessionName := AOriginal.SessionName;
-    Result.DatabaseName := AOriginal.DatabaseName;
-    Result.TableName := AOriginal.TableName;
-    Result.IndexName := AIndex;
-    Result.Open;
-  except
-    Result.Free;
-    raise;
+    if FPersonen.FieldByName('Beruf').AsString = '' then
+      FPersonen.FieldByName('Beruf').AsString := AE.Beschreibung;
   end;
 end;
 
@@ -804,204 +809,22 @@ begin
     end;
 end;
 
-function PruefeBDEZeichenkodierung(AModell: TGedcomModell): Boolean;
-var
-  PersonenTabelle, EhenTabelle, QuellenTabelle, OrteTabelle: TTable;
-  I, J: Integer;
-  P: TGedcomPerson;
-  F: TGedcomFamilie;
-
-  function Lesetabelle(AOriginal: TTable): TTable;
-  begin
-    Result := TTable.Create(nil);
-    try
-      Result.SessionName := AOriginal.SessionName;
-      Result.DatabaseName := AOriginal.DatabaseName;
-      Result.TableName := AOriginal.TableName;
-      Result.ReadOnly := True;
-      Result.Open;
-      if Result.Locale = nil then
-        raise Exception.Create('BDE-Sprachtreiber nicht verfuegbar. ' +
-          'Es wurden keine Daten importiert.');
-    except
-      Result.Free;
-      raise;
-    end;
-  end;
-
-  procedure PruefeText(ATabelle: TTable; const AText: string);
-  var
-    AnsiText, NativeText, RueckText: AnsiString;
-    Verlust: LongBool;
-    Status: DBIResult;
-  begin
-    if AText = '' then Exit;
-    AnsiText := AnsiString(AText);
-    SetLength(NativeText, Length(AnsiText));
-    SetLength(RueckText, Length(AnsiText));
-    Verlust := False;
-    Status := DbiAnsiToNative(ATabelle.Locale, PAnsiChar(NativeText),
-      PAnsiChar(AnsiText), Length(AnsiText), Verlust);
-    if (Status = 0) and not Verlust then
-      Status := DbiNativeToAnsi(ATabelle.Locale, PAnsiChar(RueckText),
-        PAnsiChar(NativeText), Length(NativeText), Verlust);
-    if Status <> 0 then
-      raise Exception.Create('BDE-Zeichenpruefung fehlgeschlagen. ' +
-        'Es wurden keine Daten importiert.');
-    if Verlust or (AnsiText <> RueckText) then Result := True;
-  end;
-
-  procedure PruefeListe(AListe: TStrings);
-  var N: Integer;
-  begin
-    for N := 0 to AListe.Count - 1 do PruefeText(PersonenTabelle, AListe[N]);
-  end;
-
-  procedure PruefeNotizen(AListe: TObjectList);
-  var N: Integer; Notiz: TGedcomNotiz;
-  begin
-    for N := 0 to AListe.Count - 1 do
-    begin
-      Notiz := TGedcomNotiz(AListe[N]);
-      PruefeText(PersonenTabelle, Notiz.Kontext);
-      PruefeText(PersonenTabelle, Notiz.Text);
-    end;
-  end;
-
-  procedure PruefeFakten(AListe: TObjectList);
-  var N: Integer; Fakt: TGedcomFakt;
-  begin
-    for N := 0 to AListe.Count - 1 do
-    begin
-      Fakt := TGedcomFakt(AListe[N]);
-      PruefeText(PersonenTabelle, Fakt.Tag);
-      PruefeText(PersonenTabelle, Fakt.Wert);
-      PruefeText(PersonenTabelle, Fakt.Unterstruktur);
-      PruefeText(PersonenTabelle, Fakt.AenderungsDatum);
-      PruefeText(PersonenTabelle, Fakt.AenderungsZeit);
-    end;
-  end;
-
-  procedure PruefeQuellen(AListe: TObjectList; AFamilie: Boolean);
-  var N: Integer; Quelle: TGedcomQuelle;
-  begin
-    for N := 0 to AListe.Count - 1 do
-    begin
-      Quelle := TGedcomQuelle(AListe[N]);
-      PruefeText(PersonenTabelle, Quelle.Kontext);
-      PruefeText(PersonenTabelle, Quelle.Titel);
-      PruefeText(PersonenTabelle, Quelle.Seite);
-      if Length(Trim(Quelle.Titel)) <= QuellenTabelle.FieldByName('Titel').Size then
-        PruefeText(QuellenTabelle, Trim(Quelle.Titel));
-      if AFamilie and ((Quelle.Kontext = 'MARR') or
-        (Quelle.Kontext = 'DIV') or (Quelle.Kontext = 'DIVF')) then
-        PruefeText(EhenTabelle, Trim(Quelle.Titel));
-    end;
-  end;
-
-  procedure PruefeEreignisse(AListe: TObjectList; AFamilie: Boolean);
-  var N, J: Integer; Ereignis: TGedcomEreignis; Ort: TGedcomOrt;
-    Ortsname: TGedcomOrtsname;
-  begin
-    for N := 0 to AListe.Count - 1 do
-    begin
-      Ereignis := TGedcomEreignis(AListe[N]);
-      PruefeText(PersonenTabelle, Ereignis.Tag);
-      PruefeText(PersonenTabelle, Ereignis.Typ);
-      PruefeText(PersonenTabelle, Ereignis.Datum);
-      PruefeText(PersonenTabelle, Ereignis.Ort);
-      PruefeText(PersonenTabelle, Ereignis.Beschreibung);
-      PruefeText(PersonenTabelle, Ereignis.Religion);
-      PruefeText(PersonenTabelle, Ereignis.Adresse);
-      PruefeFakten(Ereignis.Todesursachen);
-      PruefeNotizen(Ereignis.Notizen);
-      Ort := Ereignis.Ortsdaten;
-      if Ort <> nil then
-      begin
-        PruefeText(PersonenTabelle, Ort.Original);
-        PruefeText(PersonenTabelle, Ort.Name);
-        PruefeText(OrteTabelle, Ort.Name);
-        PruefeText(OrteTabelle, Ort.PLZ);
-        PruefeText(OrteTabelle, Ort.Gov);
-        PruefeText(OrteTabelle, Ort.Breite);
-        PruefeText(OrteTabelle, Ort.Laenge);
-        PruefeText(OrteTabelle, Ort.Maid);
-        PruefeText(OrteTabelle, Ort.Kreis);
-        PruefeText(OrteTabelle, Ort.Bundesland);
-        PruefeText(OrteTabelle, Ort.Staat);
-        PruefeText(OrteTabelle, Ort.Regierungsbezirk);
-        for J := 0 to Ort.Ortsnamen.Count - 1 do
-        begin
-          Ortsname := TGedcomOrtsname(Ort.Ortsnamen[J]);
-          PruefeText(PersonenTabelle, Ortsname.Wert);
-          PruefeText(PersonenTabelle, Ortsname.Sprache);
-          PruefeText(PersonenTabelle, Ortsname.Typ);
-        end;
-        if AFamilie and (SameText(Ereignis.Tag, 'MARR') or
-          SameText(Ereignis.Tag, 'DIV') or SameText(Ereignis.Tag, 'DIVF')) then
-          PruefeText(EhenTabelle, Ort.Name);
-      end;
-    end;
-  end;
-
-begin
-  Result := False;
-  PersonenTabelle := nil;
-  EhenTabelle := nil;
-  QuellenTabelle := nil;
-  OrteTabelle := nil;
-  try
-    PersonenTabelle := Lesetabelle(DataModule2.tblPersonen);
-    EhenTabelle := Lesetabelle(DataModule2.tblEhen);
-    QuellenTabelle := Lesetabelle(DataModule2.tblGedcomQuellenTitel);
-    OrteTabelle := Lesetabelle(DataModule2.tblOrte);
-    for I := 0 to AModell.Personen.Count - 1 do
-    begin
-      P := TGedcomPerson(AModell.Personen[I]);
-      PruefeText(PersonenTabelle, P.Name);
-      PruefeText(PersonenTabelle, P.Vornamen);
-      PruefeText(PersonenTabelle, P.Geschlecht);
-      PruefeListe(P.AlternativeNamen);
-      PruefeFakten(P.Rufnamen);
-      PruefeFakten(P.Spitznamen);
-      PruefeNotizen(P.Notizen);
-      PruefeFakten(P.Fakten);
-      PruefeQuellen(P.Quellen, False);
-      PruefeEreignisse(P.Ereignisse, False);
-    end;
-    for I := 0 to AModell.Familien.Count - 1 do
-    begin
-      F := TGedcomFamilie(AModell.Familien[I]);
-      PruefeNotizen(F.Notizen);
-      for J := 0 to F.Fakten.Count - 1 do
-        if SameText(TGedcomFakt(F.Fakten[J]).Tag, 'ADDR') then
-          PruefeText(PersonenTabelle, TGedcomFakt(F.Fakten[J]).Wert);
-      PruefeQuellen(F.Quellen, True);
-      PruefeEreignisse(F.Ereignisse, True);
-    end;
-  finally
-    OrteTabelle.Free;
-    QuellenTabelle.Free;
-    EhenTabelle.Free;
-    PersonenTabelle.Free;
-  end;
-end;
-
 procedure NamenUebernehmen(APerson: TGedcomPerson;
   AErgebnis: TGedcomImportErgebnis);
 var
   I: Integer;
   Wert, Neu: string;
 begin
+  SicherstellenDaten;
   for I := 0 to APerson.AlternativeNamen.Count - 1 do
   begin
     Wert := APerson.AlternativeNamen[I];
     if SameText(Wert, Trim(APerson.Vornamen + ' ' + APerson.Name)) then Continue;
-    Neu := DataModule2.tblPersonenNamex.AsString;
+    Neu := FPersonen.FieldByName('Namex').AsString;
     if Neu <> '' then Neu := Neu + '; ';
     Neu := Neu + Wert;
-    if Length(Neu) <= DataModule2.tblPersonenNamex.Size then
-      DataModule2.tblPersonenNamex.AsString := Neu
+    if Length(Neu) <= FPersonen.FieldByName('Namex').Size then
+      FPersonen.FieldByName('Namex').AsString := Neu
     else
     begin
       KommentarErgaenzen('GEDCOM weiterer Name: ' + Wert);
@@ -1018,11 +841,11 @@ begin
   end;
 end;
 
-procedure QuelleAnlegen(ATabelle: TTable; const ATitel: string);
+procedure QuelleAnlegen(ATabelle: TDataSet; const ATitel: string);
 begin
   if (ATitel = '') or (Length(ATitel) > ATabelle.FieldByName('Titel').Size) then
     Exit;
-  if not ATabelle.FindKey([ATitel]) then
+  if not TDataModule2.DataSetFindKey(ATabelle, [ATitel]) then
   begin
     ATabelle.Append;
     ATabelle.FieldByName('Titel').AsString := ATitel;
@@ -1031,7 +854,7 @@ begin
 end;
 
 procedure QuellenUebernehmen(AQuellen: TObjectList; AFamilie: Boolean;
-  ATabelle: TTable; ANotizen, AWeitereNotizen: TStrings; AErgebnis: TGedcomImportErgebnis;
+  ATabelle: TDataSet; ANotizen, AWeitereNotizen: TStrings; AErgebnis: TGedcomImportErgebnis;
   AZaehlen, OhneFeld: Boolean);
 var
   I: Integer;
@@ -1051,6 +874,7 @@ var
       Ziel.Add(Notiz);
   end;
 begin
+  SicherstellenDaten;
   for I := 0 to AQuellen.Count - 1 do
   begin
     Q := TGedcomQuelle(AQuellen[I]);
@@ -1065,20 +889,20 @@ begin
     begin
       if Q.Kontext = 'MARR' then
       begin
-        if SameText(Q.Typ, 'CIVIL') then Feld := DataModule2.tblEhenSaqu
-        else Feld := DataModule2.tblEhenHqu;
+        if SameText(Q.Typ, 'CIVIL') then Feld := FEhen.FieldByName('Saqu')
+        else Feld := FEhen.FieldByName('Hqu');
       end
       else if (Q.Kontext = 'DIV') or (Q.Kontext = 'DIVF') then
-        Feld := DataModule2.tblEhenSchqu;
+        Feld := FEhen.FieldByName('Schqu');
     end
     else if (Q.Kontext = '') or (Q.Kontext = 'NAME') then
-      Feld := DataModule2.tblPersonenQuelle
-    else if Q.Kontext = 'BIRT' then Feld := DataModule2.tblPersonenQuelleg
+      Feld := FPersonen.FieldByName('Quelle')
+    else if Q.Kontext = 'BIRT' then Feld := FPersonen.FieldByName('Quelleg')
     else if (Q.Kontext = 'BAPM') or (Q.Kontext = 'BAP') or (Q.Kontext = 'CHR') then
-      Feld := DataModule2.tblPersonenQuellet
-    else if Q.Kontext = 'DEAT' then Feld := DataModule2.tblPersonenQuelles
+      Feld := FPersonen.FieldByName('Quellet')
+    else if Q.Kontext = 'DEAT' then Feld := FPersonen.FieldByName('Quelles')
     else if (Q.Kontext = 'BURI') or (Q.Kontext = 'CREM') then
-      Feld := DataModule2.tblPersonenQuelleb;
+      Feld := FPersonen.FieldByName('Quelleb');
     Titel := Trim(Q.Titel);
     QuelleAnlegen(ATabelle, Titel);
     Notiz := 'GEDCOM ';
@@ -1129,7 +953,7 @@ begin
   end;
 end;
 
-function OrtUebernehmen(AE: TGedcomEreignis; ATabelle: TTable;
+function OrtUebernehmen(AE: TGedcomEreignis; ATabelle: TDataSet;
   ANotizen, AWeitereNotizen: TStrings; AErgebnis: TGedcomImportErgebnis;
   AZaehlen, AInFeld, AAlsGruppe: Boolean): string;
 var
@@ -1178,7 +1002,7 @@ begin
   NichtErgaenzt := False;
   if (O.Name = '') or (Length(O.Name) > ATabelle.FieldByName('Ort').Size) then
     Konflikt := True
-  else if ATabelle.FindKey([O.Name]) then
+  else if TDataModule2.DataSetFindKey(ATabelle, [O.Name]) then
   begin
     WertPruefen('PLZ', O.PLZ);
     WertPruefen('Gov', O.Gov);
@@ -1250,69 +1074,22 @@ var
   Adoption, HatAdoptivEreignis, BDEVerlust: Boolean;
   Rolle, Ortsname: string;
   Ereignis: TGedcomEreignis;
-  QuellTabelle, OrtTabelle: TTable;
+  QuellTabelle, OrtTabelle: TDataSet;
   Notizen, WeitereNotizen: TStringList;
-  AlterEhenIndex, AlterPersonenIndex, AltePersonenIndexfelder: string;
-  AlterEhenMaster: TDataSource;
-  Datenbank: TDatabase;
-  AlteIsolation: TTransIsolation;
-  Zurueckgerollt, EhenWiederhergestellt: Boolean;
+  Zurueckgerollt: Boolean;
   Abbruchfehler: string;
-
-  procedure VerwerfeTabellenaenderung(ATabelle: TTable);
-  begin
-    try
-      if (ATabelle <> nil) and (ATabelle.State in [dsEdit, dsInsert]) then
-        ATabelle.Cancel;
-    except
-      on E: Exception do
-        Abbruchfehler := Abbruchfehler + #13#10 + ATabelle.TableName +
-          ': ' + E.Message;
-    end;
-  end;
-
-  procedure PruefeImportTabellen;
-  var
-    N: Integer;
-    Tabelle: TDBDataSet;
-    procedure PruefeDatenbank(ATabelle: TTable);
-    begin
-      if (CompareText(ATabelle.DatabaseName,
-          DataModule2.tblPersonen.DatabaseName) <> 0) or
-        (CompareText(ATabelle.SessionName,
-          DataModule2.tblPersonen.SessionName) <> 0) then
-        raise Exception.Create(IEGedcomDatenbankenVerschieden);
-    end;
-  begin
-    PruefeDatenbank(DataModule2.tblEhen);
-    PruefeDatenbank(DataModule2.tblAdoptionen);
-    PruefeDatenbank(DataModule2.tblGedcomQuellenTitel);
-    PruefeDatenbank(DataModule2.tblOrte);
-    for N := 0 to DataModule2.ComponentCount - 1 do
-      if DataModule2.Components[N] is TDBDataSet then
-      begin
-        Tabelle := TDBDataSet(DataModule2.Components[N]);
-        if Tabelle.Active and (Tabelle.State in [dsEdit, dsInsert]) and
-          (CompareText(Tabelle.DatabaseName,
-            DataModule2.tblPersonen.DatabaseName) = 0) and
-          (CompareText(Tabelle.SessionName,
-            DataModule2.tblPersonen.SessionName) = 0) then
-          raise Exception.Create(IEGedcomOffeneAenderungen + ' (' +
-            Tabelle.Name + ')');
-      end;
-  end;
 
   procedure AdoptivElternMerken(AVater, AMutter: Integer; const AKennung: string);
   begin
     if ((AVater > 0) and (AdoptivVater > 0) and (AdoptivVater <> AVater)) or
       ((AMutter > 0) and (AdoptivMutter > 0) and (AdoptivMutter <> AMutter)) then
     begin
-      if DataModule2.tblPersonen.FindKey([Kind]) then
+      if DataModule2.PersonPositionieren(Kind) then
       begin
-        DataModule2.tblPersonen.Edit;
+        FPersonen.Edit;
         KommentarErgaenzen('GEDCOM Adoption: weitere Adoptiveltern ' +
           IntToStr(AVater) + '/' + IntToStr(AMutter));
-        DataModule2.tblPersonen.Post;
+        FPersonen.Post;
       end;
       Inc(Result.Hinweise);
       Result.Protokoll.Hinweis(P.Knoten,
@@ -1343,11 +1120,11 @@ var
   procedure FamiliennotizenSchreiben(ANummer: Integer);
   begin
     if (ANummer <= 0) or (F.Notizen.Count = 0) then Exit;
-    if DataModule2.tblPersonen.FindKey([ANummer]) then
+    if DataModule2.PersonPositionieren(ANummer) then
     begin
-      DataModule2.tblPersonen.Edit;
+      FPersonen.Edit;
       NotizenInKommentar(F.Notizen, F.Kennung);
-      DataModule2.tblPersonen.Post;
+      FPersonen.Post;
     end;
   end;
 
@@ -1407,15 +1184,15 @@ var
       if SameText(Bezug.Kennung, AFamilie.Kennung) then Exit;
     end;
     KindNummer := PersonenNummer(Nummern, AKennung);
-    if (KindNummer <= 0) or not DataModule2.tblPersonen.FindKey([KindNummer]) then
+    if (KindNummer <= 0) or not DataModule2.PersonPositionieren(KindNummer) then
     begin
       Inc(Result.Hinweise);
       Result.Protokoll.Hinweis(Knoten,
         'Kind nicht importiert; Eltern nicht zugeordnet.');
       Exit;
     end;
-    BisherigerVater := DataModule2.tblPersonenVater.AsInteger;
-    BisherigeMutter := DataModule2.tblPersonenMutter.AsInteger;
+    BisherigerVater := FPersonen.FieldByName('Vater').AsInteger;
+    BisherigeMutter := FPersonen.FieldByName('Mutter').AsInteger;
     Widerspruch :=
       ((AVater > 0) and (BisherigerVater > 0) and
        (AVater <> BisherigerVater)) or
@@ -1432,12 +1209,12 @@ var
       ((BisherigeMutter = 0) and (AMutter > 0));
     if Aendern then
     begin
-      DataModule2.tblPersonen.Edit;
+      FPersonen.Edit;
       if (BisherigerVater = 0) and (AVater > 0) then
-        DataModule2.tblPersonenVater.AsInteger := AVater;
+        FPersonen.FieldByName('Vater').AsInteger := AVater;
       if (BisherigeMutter = 0) and (AMutter > 0) then
-        DataModule2.tblPersonenMutter.AsInteger := AMutter;
-      DataModule2.tblPersonen.Post;
+        FPersonen.FieldByName('Mutter').AsInteger := AMutter;
+      FPersonen.Post;
     end;
   end;
 
@@ -1451,9 +1228,9 @@ var
     if (ANummer <= 0) or (APartner <= 0) then Exit;
     Notizen := TStringList.Create;
     try
-    DataModule2.tblEhen.Append;
-    DataModule2.tblEhenNummer.AsInteger := ANummer;
-    DataModule2.tblEhenEpnum.AsInteger := APartner;
+    FEhen.Append;
+    FEhen.FieldByName('Nummer').AsInteger := ANummer;
+    FEhen.FieldByName('Epnum').AsInteger := APartner;
     for K := 0 to F.Ereignisse.Count - 1 do
     begin
       Ereignis := TGedcomEreignis(F.Ereignisse[K]);
@@ -1465,8 +1242,8 @@ var
         Notizen.Add('GEDCOM ' + Ereignis.Tag + ' RELI ' + Ereignis.Religion);
       if SameText(Ereignis.Tag, 'ENGA') then
       begin
-        if DataModule2.tblEhenVerbind.AsString = '' then
-          DataModule2.tblEhenVerbind.AsString := EheVerbindungVerlobung;
+        if FEhen.FieldByName('Verbind').AsString = '' then
+          FEhen.FieldByName('Verbind').AsString := EheVerbindungVerlobung;
         if Ereignis.Datum <> '' then Notizen.Add(DatumsNotiz(Ereignis));
       end;
       if SameText(Ereignis.Tag, 'MARR') then
@@ -1483,20 +1260,20 @@ var
                 'Heiratsdatum nur teilweise oder nicht im Datumsfeld; siehe Kommentar.');
           end;
         end;
-        DataModule2.tblEhenVerbind.AsString := EheVerbindungEheschliessung;
+        FEhen.FieldByName('Verbind').AsString := EheVerbindungEheschliessung;
         if SameText(Ereignis.Typ, 'CIVIL') then
         begin
-          DataModule2.tblEhenSatag.AsString := Tag;
-          DataModule2.tblEhenSamonat.AsString := Monat;
-          DataModule2.tblEhenSajahr.AsString := Jahr;
-          if Ortsname <> '' then DataModule2.tblEhenSaort.AsString := Ortsname;
+          FEhen.FieldByName('Satag').AsString := Tag;
+          FEhen.FieldByName('Samonat').AsString := Monat;
+          FEhen.FieldByName('Sajahr').AsString := Jahr;
+          if Ortsname <> '' then FEhen.FieldByName('Saort').AsString := Ortsname;
         end
         else
         begin
-          DataModule2.tblEhenHtag.AsString := Tag;
-          DataModule2.tblEhenHmonat.AsString := Monat;
-          DataModule2.tblEhenHjahr.AsString := Jahr;
-          if Ortsname <> '' then DataModule2.tblEhenHort.AsString := Ortsname;
+          FEhen.FieldByName('Htag').AsString := Tag;
+          FEhen.FieldByName('Hmonat').AsString := Monat;
+          FEhen.FieldByName('Hjahr').AsString := Jahr;
+          if Ortsname <> '' then FEhen.FieldByName('Hort').AsString := Ortsname;
         end;
       end
       else if SameText(Ereignis.Tag, 'DIV') or SameText(Ereignis.Tag, 'DIVF') then
@@ -1513,21 +1290,21 @@ var
                 'Scheidungsdatum nur teilweise oder nicht im Datumsfeld; siehe Kommentar.');
           end;
         end;
-        DataModule2.tblEhenSchtag.AsString := Tag;
-        DataModule2.tblEhenSchmonat.AsString := Monat;
-        DataModule2.tblEhenSchjahr.AsString := Jahr;
-        if Ortsname <> '' then DataModule2.tblEhenSchort.AsString := Ortsname;
+        FEhen.FieldByName('Schtag').AsString := Tag;
+        FEhen.FieldByName('Schmonat').AsString := Monat;
+        FEhen.FieldByName('Schjahr').AsString := Jahr;
+        if Ortsname <> '' then FEhen.FieldByName('Schort').AsString := Ortsname;
       end;
     end;
     QuellenUebernehmen(F.Quellen, True, QuellTabelle, Notizen, Notizen, Result,
       AZaehleHinweise, False);
-    DataModule2.tblEhen.Post;
-    if (Notizen.Count > 0) and DataModule2.tblPersonen.FindKey([ANummer]) then
+    FEhen.Post;
+    if (Notizen.Count > 0) and DataModule2.PersonPositionieren(ANummer) then
     begin
-      DataModule2.tblPersonen.Edit;
+      FPersonen.Edit;
       for K := 0 to Notizen.Count - 1 do
         VirtuellenKommentarErgaenzen('Familie: ' + Notizen[K]);
-      DataModule2.tblPersonen.Post;
+      FPersonen.Post;
     end;
     finally
       Notizen.Free;
@@ -1556,12 +1333,12 @@ var
       QuellenUebernehmen(F.Quellen, True, QuellTabelle, Texte, Texte, Result,
         AZaehleHinweise, True);
       if (ANummer > 0) and (Texte.Count > 0) and
-        DataModule2.tblPersonen.FindKey([ANummer]) then
+        DataModule2.PersonPositionieren(ANummer) then
       begin
-        DataModule2.tblPersonen.Edit;
+        FPersonen.Edit;
         for K := 0 to Texte.Count - 1 do
           VirtuellenKommentarErgaenzen('Familie: ' + Texte[K]);
-        DataModule2.tblPersonen.Post;
+        FPersonen.Post;
       end
       else if (ANummer = 0) and AZaehleHinweise then
         Inc(Result.Hinweise, Texte.Count);
@@ -1624,13 +1401,13 @@ var
         end;
         if Zeilen.Count = 0 then Continue;
         Nummer := PersonenNummer(Nummern, Person.Kennung);
-        if (Nummer <= 0) or not DataModule2.tblPersonen.FindKey([Nummer]) then Continue;
+        if (Nummer <= 0) or not DataModule2.PersonPositionieren(Nummer) then Continue;
         Abschnitt := 'Wohnort (Familie):';
         for N := 0 to Zeilen.Count - 1 do
           Abschnitt := Abschnitt + #13#10 + Zeilen[N];
-        DataModule2.tblPersonen.Edit;
+        FPersonen.Edit;
         KommentarErgaenzen(Abschnitt);
-        DataModule2.tblPersonen.Post;
+        FPersonen.Post;
       end;
     finally
       Zeilen.Free;
@@ -1638,6 +1415,7 @@ var
   end;
 
 begin
+  SicherstellenDaten;
   if GetACP = 65001 then
     raise Exception.Create('Die BDE-Zeichenkodierung ist bei aktivem UTF-8 ' +
       'als Windows-Systemcodepage nicht ausreichend geprueft. Es wurden keine Daten importiert.');
@@ -1645,15 +1423,8 @@ begin
     raise EBDEZeichenverlust.Create(
       'Die GEDCOM-Datei enthaelt Zeichen ausserhalb der lokalen ANSI-Zeichenkodierung. ' +
       'Es wurden keine Daten importiert.');
-  PruefeImportTabellen;
-  Datenbank := DataModule2.tblPersonen.OpenDatabase;
-  try
-    if Datenbank.InTransaction then
-      raise Exception.Create(IEGedcomTransaktionAktiv);
-  finally
-    DataModule2.tblPersonen.CloseDatabase(Datenbank);
-  end;
-  BDEVerlust := PruefeBDEZeichenkodierung(AModell);
+  DataModule2.PruefeGedcomImportVorbedingungen;
+  BDEVerlust := DataModule2.PruefeGedcomBdeZeichenkodierung(AModell);
   Result := TGedcomImportErgebnis.Create;
   try
   Result.Protokoll.PruefeDokument(ADokument);
@@ -1666,41 +1437,24 @@ begin
   QuellTabelle := nil;
   OrtTabelle := nil;
   Zurueckgerollt := False;
-  EhenWiederhergestellt := False;
-  AlterEhenIndex := DataModule2.tblEhen.IndexName;
-  AlterPersonenIndex := DataModule2.tblPersonen.IndexName;
-  AltePersonenIndexfelder := DataModule2.tblPersonen.IndexFieldNames;
-  AlterEhenMaster := DataModule2.tblEhen.MasterSource;
   try
     DataModule2.BeginnePersonenLadevorgang;
     try
-      DataModule2.tblPersonen.Open;
-      DataModule2.tblEhen.MasterSource := nil;
-      DataModule2.tblEhen.Open;
-      DataModule2.tblAdoptionen.Open;
-      QuellTabelle := KopieTabelle(DataModule2.tblGedcomQuellenTitel, 'tit');
-      OrtTabelle := KopieTabelle(DataModule2.tblOrte, 'ort_');
-      DataModule2.tblPersonen.DisableControls;
+      DataModule2.GedcomImportTabellenOeffnen;
+      QuellTabelle := DataModule2.GedcomImportQuellTabelle;
+      OrtTabelle := DataModule2.GedcomImportOrtTabelle;
       try
-        DataModule2.tblEhen.DisableControls;
+        DataModule2.GedcomImportTransaktionBeginnen;
         try
-      Datenbank := DataModule2.tblPersonen.OpenDatabase;
-      try
-        if Datenbank.InTransaction then
-          raise Exception.Create(IEGedcomTransaktionAktiv);
-        AlteIsolation := Datenbank.TransIsolation;
-        Datenbank.TransIsolation := tiDirtyRead;
-        try
-          Datenbank.StartTransaction;
           try
       Hoechste := 0;
-      DataModule2.tblPersonen.IndexName := '';
-      DataModule2.tblPersonen.First;
-      while not DataModule2.tblPersonen.Eof do
+      DataModule2.PersonenIndexZuruecksetzen;
+      FPersonen.First;
+      while not FPersonen.Eof do
       begin
-        if DataModule2.tblPersonenNummer.AsInteger > Hoechste then
-          Hoechste := DataModule2.tblPersonenNummer.AsInteger;
-        DataModule2.tblPersonen.Next;
+        if FPersonen.FieldByName('Nummer').AsInteger > Hoechste then
+          Hoechste := FPersonen.FieldByName('Nummer').AsInteger;
+        FPersonen.Next;
       end;
 
       for I := 0 to AModell.Personen.Count - 1 do
@@ -1708,21 +1462,21 @@ begin
         P := TGedcomPerson(AModell.Personen[I]);
         Inc(Hoechste);
         Nummern.Add(P.Kennung + '=' + IntToStr(Hoechste));
-        DataModule2.tblPersonen.Append;
-        DataModule2.tblPersonenNummer.AsInteger := Hoechste;
-        DataModule2.tblPersonenName.AsString := P.Name;
-        DataModule2.tblPersonenVornamen.AsString := P.Vornamen;
-        DataModule2.tblPersonenGeschlecht.AsString := LowerCase(
+        FPersonen.Append;
+        FPersonen.FieldByName('Nummer').AsInteger := Hoechste;
+        FPersonen.FieldByName('Name').AsString := P.Name;
+        FPersonen.FieldByName('Vornamen').AsString := P.Vornamen;
+        FPersonen.FieldByName('Geschlecht').AsString := LowerCase(
           Copy(P.Geschlecht, 1, 1));
         if SameText(P.Geschlecht, 'F') then
-          DataModule2.tblPersonenGeschlecht.AsString := 'w'
+          FPersonen.FieldByName('Geschlecht').AsString := 'w'
         else if SameText(P.Geschlecht, 'U') then
-          DataModule2.tblPersonenGeschlecht.AsString := 'x';
+          FPersonen.FieldByName('Geschlecht').AsString := 'x';
         NamenUebernehmen(P, Result);
         NotizenInKommentar(P.Notizen, '');
-        TextfaktenInFeld(P.Rufnamen, DataModule2.tblPersonenRufname,
+        TextfaktenInFeld(P.Rufnamen, FPersonen.FieldByName('Rufname'),
           'Rufname', Result);
-        TextfaktenInFeld(P.Spitznamen, DataModule2.tblPersonenNamex,
+        TextfaktenInFeld(P.Spitznamen, FPersonen.FieldByName('Namex'),
           'Spitzname', Result);
         Notizen.Clear;
         WeitereNotizen.Clear;
@@ -1744,8 +1498,8 @@ begin
         for J := 0 to P.Fakten.Count - 1 do
           FaktInPersonSchreiben(TGedcomFakt(P.Fakten[J]), Result);
         FehlendeNotizreferenzenZaehlen(P.Notizen);
-        DataModule2.tblPersonenLebt.AsString := 'n';
-        DataModule2.tblPersonen.Post;
+        FPersonen.FieldByName('Lebt').AsString := 'n';
+        FPersonen.Post;
         Inc(Result.Personen);
       end;
 
@@ -1823,12 +1577,12 @@ begin
           end
           else if (Mann > 0) or (Frau > 0) then
           begin
-            if DataModule2.tblPersonen.FindKey([Kind]) then
+            if DataModule2.PersonPositionieren(Kind) then
             begin
-              DataModule2.tblPersonen.Edit;
-              DataModule2.tblPersonenVater.AsInteger := Mann;
-              DataModule2.tblPersonenMutter.AsInteger := Frau;
-              DataModule2.tblPersonen.Post;
+              FPersonen.Edit;
+              FPersonen.FieldByName('Vater').AsInteger := Mann;
+              FPersonen.FieldByName('Mutter').AsInteger := Frau;
+              FPersonen.Post;
             end;
           end;
         end;
@@ -1865,19 +1619,19 @@ begin
           end
           else
           begin
-            DataModule2.tblAdoptionen.Append;
-            DataModule2.tblAdoptionenNummer.AsInteger := Kind;
-            DataModule2.tblAdoptionenAv.AsInteger := AdoptivVater;
-            DataModule2.tblAdoptionenAm.AsInteger := AdoptivMutter;
-            DataModule2.tblAdoptionen.Post;
-            if DataModule2.tblPersonen.FindKey([Kind]) then
+            FAdoptionen.Append;
+            FAdoptionen.FieldByName('Nummer').AsInteger := Kind;
+            FAdoptionen.FieldByName('Av').AsInteger := AdoptivVater;
+            FAdoptionen.FieldByName('Am').AsInteger := AdoptivMutter;
+            FAdoptionen.Post;
+            if DataModule2.PersonPositionieren(Kind) then
             begin
-              DataModule2.tblPersonen.Edit;
-              if AdoptivVater > 0 then DataModule2.tblPersonenKistat.AsString := 'V';
+              FPersonen.Edit;
+              if AdoptivVater > 0 then FPersonen.FieldByName('Kistat').AsString := 'V';
               if AdoptivMutter > 0 then
-                DataModule2.tblPersonenKistat.AsString :=
-                  DataModule2.tblPersonenKistat.AsString + 'M';
-              DataModule2.tblPersonen.Post;
+                FPersonen.FieldByName('Kistat').AsString :=
+                  FPersonen.FieldByName('Kistat').AsString + 'M';
+              FPersonen.Post;
             end;
             Inc(Result.Adoptionen);
           end;
@@ -1892,22 +1646,14 @@ begin
         for J := 0 to F.Kinder.Count - 1 do
           CHILVerweisUebernehmen(F, F.Kinder[J], Mann, Frau);
       end;
-            Datenbank.Commit;
+            DataModule2.GedcomImportCommit;
           except
             on E: Exception do
             begin
-              Abbruchfehler := '';
-              VerwerfeTabellenaenderung(DataModule2.tblPersonen);
-              VerwerfeTabellenaenderung(DataModule2.tblEhen);
-              VerwerfeTabellenaenderung(DataModule2.tblAdoptionen);
-              VerwerfeTabellenaenderung(QuellTabelle);
-              VerwerfeTabellenaenderung(OrtTabelle);
+              Abbruchfehler := DataModule2.GedcomImportAenderungenVerwerfen;
               try
-                if Datenbank.InTransaction then
-                begin
-                  Datenbank.Rollback;
+                if DataModule2.GedcomImportRollback then
                   Zurueckgerollt := True;
-                end;
               except
                 on R: Exception do
                   raise Exception.Create(E.Message + #13#10 +
@@ -1920,62 +1666,32 @@ begin
             end;
           end;
         finally
-          Datenbank.TransIsolation := AlteIsolation;
+          DataModule2.GedcomImportTransaktionSchliessen;
         end;
       finally
-        DataModule2.tblPersonen.CloseDatabase(Datenbank);
+        DataModule2.GedcomImportZustandWiederherstellen(Zurueckgerollt);
       end;
-        finally
-          try
-            try
-              if Zurueckgerollt then
-              begin
-                DataModule2.tblPersonen.Refresh;
-                if AltePersonenIndexfelder <> '' then
-                  DataModule2.tblPersonen.IndexFieldNames := AltePersonenIndexfelder
-                else
-                  DataModule2.tblPersonen.IndexName := AlterPersonenIndex;
-              end;
-            finally
-              try
-                DataModule2.tblEhen.IndexName := AlterEhenIndex;
-              finally
-                DataModule2.tblEhen.MasterSource := AlterEhenMaster;
-              end;
-              EhenWiederhergestellt := True;
-            end;
-          finally
-            DataModule2.tblEhen.EnableControls;
-          end;
-        end;
-      finally
-        DataModule2.tblPersonen.EnableControls;
-      end;
+      Result.Meldung := Format(
+        '%d Personen, %d Familien und %d Adoptionen eingelesen.' +
+        #13#10 + '%d weitere Eintr' + #228 +
+        'ge sind noch nicht auf Tabellenfelder abgebildet.',
+        [Result.Personen, Result.Familien, Result.Adoptionen, Result.Hinweise]);
+      if Result.DatumsHinweise > 0 then
+        Result.Meldung := Result.Meldung + #13#10 + Format(
+          '%d Datumsangaben sind nur teilweise oder nicht abgebildet; ' +
+          'die GEDCOM-Originalwerte stehen im Personenkommentar.',
+          [Result.DatumsHinweise]);
+      if AErlaubeBDEZeichenverlust then
+        Result.Meldung := Result.Meldung + #13#10 +
+          'Achtung: Der Import mit nicht darstellbaren ANSI-Zeichen wurde bestaetigt.';
     finally
-      if not EhenWiederhergestellt then
-        try
-          DataModule2.tblEhen.IndexName := AlterEhenIndex;
-        finally
-          DataModule2.tblEhen.MasterSource := AlterEhenMaster;
-        end;
+      try
+        DataModule2.BeendePersonenLadevorgang;
+      finally
+        DataModule2.GedcomImportKopienFreigeben;
+      end;
     end;
-    Result.Meldung := Format(
-      '%d Personen, %d Familien und %d Adoptionen eingelesen.' +
-      #13#10 + '%d weitere Eintr' + #228 +
-      'ge sind noch nicht auf Tabellenfelder abgebildet.',
-      [Result.Personen, Result.Familien, Result.Adoptionen, Result.Hinweise]);
-    if Result.DatumsHinweise > 0 then
-      Result.Meldung := Result.Meldung + #13#10 + Format(
-        '%d Datumsangaben sind nur teilweise oder nicht abgebildet; ' +
-        'die GEDCOM-Originalwerte stehen im Personenkommentar.',
-        [Result.DatumsHinweise]);
-    if AErlaubeBDEZeichenverlust then
-      Result.Meldung := Result.Meldung + #13#10 +
-        'Achtung: Der Import mit nicht darstellbaren ANSI-Zeichen wurde bestaetigt.';
   finally
-    DataModule2.BeendePersonenLadevorgang;
-    OrtTabelle.Free;
-    QuellTabelle.Free;
     WeitereNotizen.Free;
     Notizen.Free;
     Nummern.Free;

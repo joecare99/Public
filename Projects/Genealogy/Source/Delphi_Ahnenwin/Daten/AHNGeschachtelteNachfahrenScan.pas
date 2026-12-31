@@ -2,9 +2,10 @@ unit AHNGeschachtelteNachfahrenScan;
 
 interface
 
-uses Classes, AHNDatenmodul, AHNGeschachtelteNachfahrenDaten;
+uses Classes, DB, AHNDatenmodul, AHNGeschachtelteNachfahrenDaten;
 
 procedure ErzeugeGeschachtelteNachfahren(ADaten: TDataModule2;
+  APersonen, APersonen6, APersonen7, AEhen4: TDataSet;
   AStartNummer: Integer; const AGeschlecht: string; AZeilen: TStrings;
   AStartpersonFormatieren: TGeschachtelteStartpersonFormatieren;
   APersonFormatieren: TGeschachteltePersonFormatieren;
@@ -13,9 +14,10 @@ procedure ErzeugeGeschachtelteNachfahren(ADaten: TDataModule2;
 
 implementation
 
-uses SysUtils, DB, AHNDatenSchema, AHNDatenmodulUIStrings;
+uses SysUtils, AHNDatenSchema, AHNDatenmodulUIStrings;
 
 procedure ErzeugeGeschachtelteNachfahren(ADaten: TDataModule2;
+  APersonen, APersonen6, APersonen7, AEhen4: TDataSet;
   AStartNummer: Integer;
   const AGeschlecht: string; AZeilen: TStrings;
   AStartpersonFormatieren: TGeschachtelteStartpersonFormatieren;
@@ -32,49 +34,49 @@ var
     Partner: TGeschachteltePartnerDaten;
   begin
     Result := '';
-    ADaten.tblEhen4.IndexName := DSIndexNummer;
-    if not ADaten.tblEhen4.FindKey([ANummer]) then Exit;
-    while not ADaten.tblEhen4.Eof do
+    ADaten.Sortiere(AEhen4, soNummer);
+    if not ADaten.Suche(AEhen4, [ANummer]) then Exit;
+    while not AEhen4.Eof do
     begin
-      if ADaten.tblEhen4Nummer.AsInteger <> ANummer then
+      if AEhen4.FieldByName('Nummer').AsInteger <> ANummer then
         Break;
-      if ADaten.tblEhen4Epnum.AsInteger > 0 then
+      if AEhen4.FieldByName('Epnum').AsInteger > 0 then
       begin
-        Partner.Nummer := ADaten.tblEhen4Epnum.AsInteger;
-        Partner.Satag := ADaten.tblEhen4Satag.AsString;
-        Partner.Samonat := ADaten.tblEhen4Samonat.AsString;
-        Partner.Sajahr := ADaten.tblEhen4Sajahr.AsString;
-        Partner.Saort := ADaten.tblEhen4Saort.AsString;
-        Partner.Htag := ADaten.tblEhen4Htag.AsString;
-        Partner.Hmonat := ADaten.tblEhen4Hmonat.AsString;
-        Partner.Hjahr := ADaten.tblEhen4Hjahr.AsString;
-        Partner.Verbindung := ADaten.tblEhen4Verbind.AsString;
+        Partner.Nummer := AEhen4.FieldByName('Epnum').AsInteger;
+        Partner.Satag := AEhen4.FieldByName('Satag').AsString;
+        Partner.Samonat := AEhen4.FieldByName('Samonat').AsString;
+        Partner.Sajahr := AEhen4.FieldByName('Sajahr').AsString;
+        Partner.Saort := AEhen4.FieldByName('Saort').AsString;
+        Partner.Htag := AEhen4.FieldByName('Htag').AsString;
+        Partner.Hmonat := AEhen4.FieldByName('Hmonat').AsString;
+        Partner.Hjahr := AEhen4.FieldByName('Hjahr').AsString;
+        Partner.Verbindung := AEhen4.FieldByName('Verbind').AsString;
         Result := AFormatRegeln.Ergaenzen(Result, Partner);
       end;
-      ADaten.tblEhen4.Next;
+      AEhen4.Next;
     end;
   end;
 
   function LeseAktuellePerson: TGeschachteltePerson;
   begin
-    Result.Name := ADaten.tblPersonen7Name.AsString;
-    Result.Vornamen := ADaten.tblPersonen7Vornamen.AsString;
-    Result.Gebtag := ADaten.tblPersonen7Gebtag.AsString;
-    Result.Gebmonat := ADaten.tblPersonen7Gebmonat.AsString;
-    Result.Gebjahr := ADaten.tblPersonen7Gebjahr.AsString;
-    Result.Gebort := ADaten.tblPersonen7Gebort.AsString;
-    Result.Tauftag := ADaten.tblPersonen7Tauftag.AsString;
-    Result.Taufmonat := ADaten.tblPersonen7Taufmonat.AsString;
-    Result.Taufjahr := ADaten.tblPersonen7Taufjahr.AsString;
-    Result.Taufort := ADaten.tblPersonen7Taufort.AsString;
-    Result.Sttag := ADaten.tblPersonen7Sttag.AsString;
-    Result.Stmonat := ADaten.tblPersonen7Stmonat.AsString;
-    Result.Stjahr := ADaten.tblPersonen7Stjahr.AsString;
-    Result.Stort := ADaten.tblPersonen7Stort.AsString;
-    Result.Begtag := ADaten.tblPersonen7Begtag.AsString;
-    Result.Begmonat := ADaten.tblPersonen7Begmonat.AsString;
-    Result.Begjahr := ADaten.tblPersonen7Begjahr.AsString;
-    Result.Begort := ADaten.tblPersonen7Begort.AsString;
+    Result.Name := APersonen7.FieldByName('Name').AsString;
+    Result.Vornamen := APersonen7.FieldByName('Vornamen').AsString;
+    Result.Gebtag := APersonen7.FieldByName('Gebtag').AsString;
+    Result.Gebmonat := APersonen7.FieldByName('Gebmonat').AsString;
+    Result.Gebjahr := APersonen7.FieldByName('Gebjahr').AsString;
+    Result.Gebort := APersonen7.FieldByName('Gebort').AsString;
+    Result.Tauftag := APersonen7.FieldByName('Tauftag').AsString;
+    Result.Taufmonat := APersonen7.FieldByName('Taufmonat').AsString;
+    Result.Taufjahr := APersonen7.FieldByName('Taufjahr').AsString;
+    Result.Taufort := APersonen7.FieldByName('Taufort').AsString;
+    Result.Sttag := APersonen7.FieldByName('Sttag').AsString;
+    Result.Stmonat := APersonen7.FieldByName('Stmonat').AsString;
+    Result.Stjahr := APersonen7.FieldByName('Stjahr').AsString;
+    Result.Stort := APersonen7.FieldByName('Stort').AsString;
+    Result.Begtag := APersonen7.FieldByName('Begtag').AsString;
+    Result.Begmonat := APersonen7.FieldByName('Begmonat').AsString;
+    Result.Begjahr := APersonen7.FieldByName('Begjahr').AsString;
+    Result.Begort := APersonen7.FieldByName('Begort').AsString;
   end;
 
   procedure ZeileAktuellePerson(const AEinschub: string);
@@ -85,8 +87,8 @@ var
   procedure ZeilePartner(ANummer: Integer; const AKette: string;
     AIndex: Integer; const AEinschub: string);
   begin
-    ADaten.tblPersonen7.IndexName := '';
-    if ADaten.tblPersonen7.FindKey([ANummer]) then
+    ADaten.Sortiere(APersonen7, soStandard);
+    if ADaten.Suche(APersonen7, [ANummer]) then
       AZeilen.Add(APersonFormatieren(LeseAktuellePerson, AEinschub,
         AFormatRegeln.Marke(AKette, AIndex),
         AFormatRegeln.Datum(AKette, AIndex), True));
@@ -97,74 +99,74 @@ var
     vaterIstElternteil := True;
     if UpperCase(AGeschlecht) = 'M' then
     begin
-      ADaten.tblPersonen7.IndexName := DSIndexVater;
+      ADaten.Sortiere(APersonen7, soVater);
     end
     else if UpperCase(AGeschlecht) = 'W' then
     begin
-      ADaten.tblPersonen7.IndexName := DSIndexMutter;
+      ADaten.Sortiere(APersonen7, soMutter);
       vaterIstElternteil := False;
     end;
     if (UpperCase(AGeschlecht) <> 'M') and
        (UpperCase(AGeschlecht) <> 'W') then
-      ADaten.tblPersonen7.IndexName := '';
+      ADaten.Sortiere(APersonen7, soStandard);
   end;
 
   procedure SetzeTable9KinderIndex(const APartnerGeschlecht: string);
   begin
     if UpperCase(APartnerGeschlecht) = 'M' then
     begin
-      ADaten.tblPersonen6.IndexName := DSIndexMutter;
+      ADaten.Sortiere(APersonen6, soMutter);
       vaterIstElternteil := False;
     end
     else if UpperCase(APartnerGeschlecht) = 'W' then
     begin
-      ADaten.tblPersonen6.IndexName := DSIndexVater;
+      ADaten.Sortiere(APersonen6, soVater);
       vaterIstElternteil := True;
     end;
   end;
 
-  function Elternteil7: TIntegerField;
+  function Elternteil7: TField;
   begin
-    if vaterIstElternteil then Result := ADaten.tblPersonen7Vater
-    else Result := ADaten.tblPersonen7Mutter;
+    if vaterIstElternteil then Result := APersonen7.FieldByName('Vater')
+    else Result := APersonen7.FieldByName('Mutter');
   end;
 
-  function Fehlend7: TIntegerField;
+  function Fehlend7: TField;
   begin
-    if vaterIstElternteil then Result := ADaten.tblPersonen7Mutter
-    else Result := ADaten.tblPersonen7Vater;
+    if vaterIstElternteil then Result := APersonen7.FieldByName('Mutter')
+    else Result := APersonen7.FieldByName('Vater');
   end;
 
-  function Elternteil6: TIntegerField;
+  function Elternteil6: TField;
   begin
-    if vaterIstElternteil then Result := ADaten.tblPersonen6Vater
-    else Result := ADaten.tblPersonen6Mutter;
+    if vaterIstElternteil then Result := APersonen6.FieldByName('Vater')
+    else Result := APersonen6.FieldByName('Mutter');
   end;
 
-  function Fehlend6: TIntegerField;
+  function Fehlend6: TField;
   begin
-    if vaterIstElternteil then Result := ADaten.tblPersonen6Mutter
-    else Result := ADaten.tblPersonen6Vater;
+    if vaterIstElternteil then Result := APersonen6.FieldByName('Mutter')
+    else Result := APersonen6.FieldByName('Vater');
   end;
 
   procedure FuegeEinelternKinderHinzu(ANummer, AEbene: Integer);
   var
     personGeschlecht: string;
   begin
-    if not ADaten.tblPersonen7.FindKey([ANummer]) then
+    if not ADaten.Suche(APersonen7, [ANummer]) then
       Exit;
-    personGeschlecht := UpperCase(ADaten.tblPersonen7Geschlecht.AsString);
+    personGeschlecht := UpperCase(APersonen7.FieldByName('Geschlecht').AsString);
     SetzeTable17KinderIndex(personGeschlecht);
-    if ADaten.tblPersonen7.FindKey([ANummer]) then
+    if ADaten.Suche(APersonen7, [ANummer]) then
       while Elternteil7.AsInteger = ANummer do
       begin
         if Fehlend7.AsInteger = 0 then
           ZeileAktuellePerson(AFormatRegeln.Einrueckung(AEbene));
-        ADaten.tblPersonen7.Next;
-        if ADaten.tblPersonen7.Eof then
+        APersonen7.Next;
+        if APersonen7.Eof then
           Break;
       end;
-    ADaten.tblPersonen7.IndexName := '';
+    ADaten.Sortiere(APersonen7, soStandard);
   end;
 
   procedure VerarbeitePaar(ANummer, APartnerNummer, AEbene: Integer);
@@ -176,27 +178,27 @@ var
   begin
     if AEbene >= 3 then
       Exit;
-    if not ADaten.tblPersonen7.FindKey([APartnerNummer]) then
+    if not ADaten.Suche(APersonen7, [APartnerNummer]) then
       Exit;
-    partnerGeschlecht := UpperCase(ADaten.tblPersonen7Geschlecht.AsString);
+    partnerGeschlecht := UpperCase(APersonen7.FieldByName('Geschlecht').AsString);
     SetzeTable9KinderIndex(partnerGeschlecht);
     kinder := TStringList.Create;
     try
-      if ADaten.tblPersonen6.FindKey([ANummer]) then
+      if ADaten.Suche(APersonen6, [ANummer]) then
         while Elternteil6.AsInteger = ANummer do
         begin
           if Fehlend6.AsInteger = APartnerNummer then
-            kinder.Add(IntToStr(ADaten.tblPersonen6Nummer.AsInteger));
-          ADaten.tblPersonen6.Next;
-          if ADaten.tblPersonen6.Eof then
+            kinder.Add(IntToStr(APersonen6.FieldByName('Nummer').AsInteger));
+          APersonen6.Next;
+          if APersonen6.Eof then
             Break;
         end;
 
       for i := 0 to kinder.Count - 1 do
       begin
         kindNummer := StrToInt(kinder[i]);
-        ADaten.tblPersonen7.IndexName := '';
-        if not ADaten.tblPersonen7.FindKey([kindNummer]) then
+        ADaten.Sortiere(APersonen7, soStandard);
+        if not ADaten.Suche(APersonen7, [kindNummer]) then
           Continue;
         ZeileAktuellePerson(AFormatRegeln.Einrueckung(AEbene + 1));
         FuegeEinelternKinderHinzu(kindNummer, AEbene + 2);
@@ -234,43 +236,43 @@ var
   end;
 
 begin
-  if not ADaten.tblPersonen.FindKey([AStartNummer]) then
+  if not ADaten.Suche(APersonen, [AStartNummer]) then
     raise Exception.Create(DMAusgewaehltePersonFehlt);
   AZeilen.Clear;
-  ADaten.tblPersonen6.Open;
-  ADaten.tblPersonen7.Open;
-  ADaten.tblEhen4.Open;
+  APersonen6.Open;
+  APersonen7.Open;
+  AEhen4.Open;
 
-  startperson.Name := ADaten.tblPersonenName.AsString;
-  startperson.Vornamen := ADaten.tblPersonenVornamen.AsString;
-  startperson.Beruf := ADaten.tblPersonenBeruf.AsString;
-  startperson.Religion := ADaten.tblPersonenReligion.AsString;
-  startperson.Gebtag := ADaten.tblPersonenGebtag.AsString;
-  startperson.Gebmonat := ADaten.tblPersonenGebmonat.AsString;
-  startperson.Gebjahr := ADaten.tblPersonenGebjahr.AsString;
-  startperson.Tauftag := ADaten.tblPersonenTauftag.AsString;
-  startperson.Taufmonat := ADaten.tblPersonenTaufmonat.AsString;
-  startperson.Taufjahr := ADaten.tblPersonenTaufjahr.AsString;
-  startperson.Sttag := ADaten.tblPersonenSttag.AsString;
-  startperson.Stmonat := ADaten.tblPersonenStmonat.AsString;
-  startperson.Stjahr := ADaten.tblPersonenStjahr.AsString;
+  startperson.Name := APersonen.FieldByName('Name').AsString;
+  startperson.Vornamen := APersonen.FieldByName('Vornamen').AsString;
+  startperson.Beruf := APersonen.FieldByName('Beruf').AsString;
+  startperson.Religion := APersonen.FieldByName('Religion').AsString;
+  startperson.Gebtag := APersonen.FieldByName('Gebtag').AsString;
+  startperson.Gebmonat := APersonen.FieldByName('Gebmonat').AsString;
+  startperson.Gebjahr := APersonen.FieldByName('Gebjahr').AsString;
+  startperson.Tauftag := APersonen.FieldByName('Tauftag').AsString;
+  startperson.Taufmonat := APersonen.FieldByName('Taufmonat').AsString;
+  startperson.Taufjahr := APersonen.FieldByName('Taufjahr').AsString;
+  startperson.Sttag := APersonen.FieldByName('Sttag').AsString;
+  startperson.Stmonat := APersonen.FieldByName('Stmonat').AsString;
+  startperson.Stjahr := APersonen.FieldByName('Stjahr').AsString;
   AStartpersonFormatieren(startperson, zeilenText, ATitel, AUntertitel);
   AZeilen.Add(zeilenText);
 
-  ADaten.tblEhen4.IndexName := DSIndexNummer;
-  ADaten.tblPersonen7.IndexName := '';
-  ADaten.tblPersonen6.IndexName := '';
+  ADaten.Sortiere(AEhen4, soNummer);
+  ADaten.Sortiere(APersonen7, soStandard);
+  ADaten.Sortiere(APersonen6, soStandard);
   SetzeTable17KinderIndex(AGeschlecht);
-  if ADaten.tblPersonen7.FindKey([AStartNummer]) then
+  if ADaten.Suche(APersonen7, [AStartNummer]) then
     while Elternteil7.AsInteger = AStartNummer do
     begin
       if Fehlend7.AsInteger = 0 then
         ZeileAktuellePerson(AFormatRegeln.Einrueckung(1));
-      ADaten.tblPersonen7.Next;
-      if ADaten.tblPersonen7.Eof then
+      APersonen7.Next;
+      if APersonen7.Eof then
         Break;
     end;
-  ADaten.tblPersonen7.IndexName := '';
+  ADaten.Sortiere(APersonen7, soStandard);
   VerarbeiteStartpartner(AStartNummer);
 end;
 

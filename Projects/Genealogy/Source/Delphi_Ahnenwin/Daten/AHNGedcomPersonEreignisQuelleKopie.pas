@@ -2,7 +2,7 @@ unit AHNGedcomPersonEreignisQuelleKopie;
 
 interface
 
-uses DBTables;
+uses DB;
 
 type
   TAhnenGedcomPersonQuellenart = (
@@ -27,7 +27,7 @@ procedure FuegeAhnenGedcomPersonEreignisquelleHinzu(
   var AEreignisquellen: TAhnenGedcomPersonEreignisquellen;
   AQuellenart: TAhnenGedcomPersonQuellenart;
   const AQuellentext: AnsiString);
-procedure SchreibeAhnenGedcomPersonEreignisquellen(ATabelle: TTable;
+procedure SchreibeAhnenGedcomPersonEreignisquellen(ATabelle: TDataSet;
   const AEreignisquellen: TAhnenGedcomPersonEreignisquellen);
 
 implementation
@@ -80,7 +80,7 @@ begin
   AEreignisquellen.Werte[AQuellenart].Geaendert := True;
 end;
 
-procedure SchreibeAhnenGedcomPersonEreignisquellen(ATabelle: TTable;
+procedure SchreibeAhnenGedcomPersonEreignisquellen(ATabelle: TDataSet;
   const AEreignisquellen: TAhnenGedcomPersonEreignisquellen);
 begin
   if AEreignisquellen.Werte[pgqGeburt].Geaendert then

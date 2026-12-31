@@ -68,7 +68,7 @@ begin
   if AArt in [olaOrteFuerName, olaOrteFuerAllePersonen] then
   begin
     Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
-    APersonNummer := DataModule2.tblPersonenNummer.AsInteger;
+    APersonNummer := DataModule2.PersonenDataSet.FieldByName('Nummer').AsInteger;
     Form1.aus1Click(nil);
     Form1.speich1;
     if AArt = olaOrteFuerAllePersonen then
@@ -132,7 +132,7 @@ end;
 procedure TOrtslistenDruckPort.StelleBezugspersonWiederHer(
   APersonNummer: Integer);
 begin
-  DataModule2.tblPersonen.FindKey([APersonNummer]);
+  DataModule2.Suche(DataModule2.PersonenDataSet, [APersonNummer]);
 end;
 
 function TOrtslistenDruckPort.FrageOrt(const ATitel: string;

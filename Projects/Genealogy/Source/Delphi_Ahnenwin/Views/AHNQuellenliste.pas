@@ -84,6 +84,7 @@ begin
   Form30.lblWert3.Caption := 'Aktuelle Quelle: ' + gListBoxAuswahl;
   Form1.OrtEingabe.RegistriereOrtsfeld(Form30.dbeStandort);
   Form30.dbeStandort.OnExit := Form1.OrtEingabe.OrtsvorschlagVerlassen;
+  Form30.BindeDaten(DataModule2.GedcomQuellenTitelDataSet);
   Form30.ShowModal;
 end;
 

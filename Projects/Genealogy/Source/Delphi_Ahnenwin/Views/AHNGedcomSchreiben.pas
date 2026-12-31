@@ -17,6 +17,11 @@ uses
 
 type
   TForm26 = class(TForm)
+  private
+    FPersonen: TDataSet;
+    FPersonen6: TDataSet;
+    FEhen: TDataSet;
+    FVorfahren: TDataSet;
   published
     grpUmfang: TGroupBox; //2F0
     radVorfahren: TRadioButton; //2F4
@@ -32,6 +37,8 @@ type
     procedure sbtNichtsDergleichenClick(Sender: TObject); //0054F9FC
   public
     Mode: Integer; //24C
+    procedure BindeDaten(APersonen, APersonen6, AEhen,
+      AVorfahren: TDataSet);
   end;
 
 var
@@ -49,6 +56,15 @@ uses
   listings, method by method. The bodies that are still missing are
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
+
+procedure TForm26.BindeDaten(APersonen, APersonen6, AEhen,
+  AVorfahren: TDataSet);
+begin
+  FPersonen := APersonen;
+  FPersonen6 := APersonen6;
+  FEhen := AEhen;
+  FVorfahren := AVorfahren;
+end;
 
 procedure TForm26.radNachfahrenClick(Sender: TObject);
 var
@@ -88,9 +104,12 @@ var
   end;
 
 begin
+  if FPersonen = nil then
+    BindeDaten(DataModule2.PersonenDataSet, DataModule2.Personen6DataSet,
+      DataModule2.EhenDataSet, DataModule2.VorfahrenDataSet);
   //0054FC40: Nachfahren-Ausgabe in Gedcom via Table24 sammeln.
-  nummer := DataModule2.tblPersonenNummer.AsInteger;
-  DataModule2.tblPersonen.IndexName := '';
+  nummer := FPersonen.FieldByName('Nummer').AsInteger;
+  DataModule2.Sortiere(FPersonen, soStandard);
   eingabeText := '1';
   gIntWert262 := 0;
   if not InputQuery('Nachfahren - Gedcom', 'Wieviele Generationen ? ', eingabeText) then
@@ -106,21 +125,21 @@ begin
   if gJahresFilter > 1 then
   begin
     text1 := jahrFilterText(gJahresFilter);
-    DataModule2.tblPersonen.Filter := text1;
-    DataModule2.tblPersonen.Filtered := True;
-    DataModule2.tblPersonen6.Filter := text1;
-    DataModule2.tblPersonen6.Filtered := True;
+    FPersonen.Filter := text1;
+    FPersonen.Filtered := True;
+    FPersonen6.Filter := text1;
+    FPersonen6.Filtered := True;
     Form1.BearbeitenFrame.dbtNummer.Color := clYellow;
   end;
-  DataModule2.tblPersonen.FindKey([nummer]);
+  DataModule2.Suche(FPersonen, [nummer]);
   generation := 1;
   zaehler := 1;
-  DataModule2.tblVorfahren.Open;
-  DataModule2.tblVorfahren.Close;
-  DataModule2.tblVorfahren.EmptyTable;
-  DataModule2.tblVorfahren.IndexName := 'laufNummer';
-  DataModule2.tblVorfahren.Open;
-  frontierListe := Code(DataModule2.tblPersonenNummer.AsInteger) + '*';
+  FVorfahren.Open;
+  FVorfahren.Close;
+  DataModule2.LeereTabelle(FVorfahren);
+  DataModule2.Sortiere(FVorfahren, soLaufnummer);
+  FVorfahren.Open;
+  frontierListe := Code(FPersonen.FieldByName('Nummer').AsInteger) + '*';
   naechsteListe := '';
   erledigteListe := '';
   stufennr := StrToInt(eingabeText);
@@ -134,55 +153,55 @@ begin
         for i := 1 to anzahl do
         begin
           schluessel := StrToInt(Copy(frontierListe, (i - 1) * 7 + 1, 6));
-          DataModule2.tblPersonen.FindKey([schluessel]);
-          text1 := Code(DataModule2.tblPersonenNummer.AsInteger) + '*';
+          DataModule2.Suche(FPersonen, [schluessel]);
+          text1 := Code(FPersonen.FieldByName('Nummer').AsInteger) + '*';
           if Pos(text1, erledigteListe) = 0 then
           begin
             zaehler := zaehler + 1;
-            erledigteListe := erledigteListe + Code(DataModule2.tblPersonenNummer.AsInteger) + '*';
-            if DataModule2.tblEhen.RecordCount > 0 then
+            erledigteListe := erledigteListe + Code(FPersonen.FieldByName('Nummer').AsInteger) + '*';
+            if FEhen.RecordCount > 0 then
             begin
-              DataModule2.tblEhen.First;
-              while not DataModule2.tblEhen.EOF do
+              FEhen.First;
+              while not FEhen.EOF do
               begin
-                text1 := Code(DataModule2.tblEhenEpnum.AsInteger) + '*';
+                text1 := Code(FEhen.FieldByName('Epnum').AsInteger) + '*';
                 if Pos(text1, erledigteListe) = 0 then
                 begin
                   zaehler := zaehler + 1;
                   erledigteListe := erledigteListe +
-                    Code(DataModule2.tblEhenEpnum.AsInteger) + '*';
-                  text2 := UpperCase(DataModule2.tblPersonenGeschlecht.AsString);
+                    Code(FEhen.FieldByName('Epnum').AsInteger) + '*';
+                  text2 := UpperCase(FPersonen.FieldByName('Geschlecht').AsString);
                   if text2 = 'M' then
                   begin
-                    DataModule2.tblPersonen6.IndexName := 'vat';
-                    schluessel := DataModule2.tblPersonenNummer.AsInteger;
-                    if DataModule2.tblPersonen6.FindKey([schluessel]) then
+                    DataModule2.Sortiere(FPersonen6, soVater);
+                    schluessel := FPersonen.FieldByName('Nummer').AsInteger;
+                    if DataModule2.Suche(FPersonen6, [schluessel]) then
                     begin
                       repeat
                         naechsteListe := naechsteListe +
-                          Code(DataModule2.tblPersonen6Nummer.AsInteger) + '*';
-                        DataModule2.tblPersonen6.Next;
-                      until DataModule2.tblPersonen6.EOF or
-                        (DataModule2.tblPersonen6Vater.AsInteger <> schluessel);
+                          Code(FPersonen6.FieldByName('Nummer').AsInteger) + '*';
+                        FPersonen6.Next;
+                      until FPersonen6.EOF or
+                        (FPersonen6.FieldByName('Vater').AsInteger <> schluessel);
                     end;
                   end;
-                  text2 := UpperCase(DataModule2.tblPersonenGeschlecht.AsString);
+                  text2 := UpperCase(FPersonen.FieldByName('Geschlecht').AsString);
                   if text2 = 'W' then
                   begin
-                    DataModule2.tblPersonen6.IndexName := 'mut';
-                    schluessel := DataModule2.tblPersonenNummer.AsInteger;
-                    if DataModule2.tblPersonen6.FindKey([schluessel]) then
+                    DataModule2.Sortiere(FPersonen6, soMutter);
+                    schluessel := FPersonen.FieldByName('Nummer').AsInteger;
+                    if DataModule2.Suche(FPersonen6, [schluessel]) then
                     begin
                       repeat
                         naechsteListe := naechsteListe +
-                          Code(DataModule2.tblPersonen6Nummer.AsInteger) + '*';
-                        DataModule2.tblPersonen6.Next;
-                      until DataModule2.tblPersonen6.EOF or
-                        (DataModule2.tblPersonen6Mutter.AsInteger <> schluessel);
+                          Code(FPersonen6.FieldByName('Nummer').AsInteger) + '*';
+                        FPersonen6.Next;
+                      until FPersonen6.EOF or
+                        (FPersonen6.FieldByName('Mutter').AsInteger <> schluessel);
                     end;
                   end;
                 end;
-                DataModule2.tblEhen.Next;
+                FEhen.Next;
               end;
             end;
           end;
@@ -203,15 +222,15 @@ begin
     for i := 1 to anzahl do
     begin
       laufNummer := laufNummer + 1;
-      DataModule2.tblVorfahren.Append;
-      DataModule2.tblVorfahrenLfdn.AsInteger := laufNummer;
-      DataModule2.tblVorfahrenPp.AsInteger := laufNummer;
-      DataModule2.tblVorfahrenNummer.AsInteger :=
+      FVorfahren.Append;
+      FVorfahren.FieldByName('Lfdn').AsInteger := laufNummer;
+      FVorfahren.FieldByName('Pp').AsInteger := laufNummer;
+      FVorfahren.FieldByName('Nummer').AsInteger :=
         StrToInt(Copy(erledigteListe, (i - 1) * 7 + 1, 6));
-      DataModule2.tblVorfahren.Post;
+      FVorfahren.Post;
     end;
   end;
-  DataModule2.tblPersonen.FindKey([nummer]);
+  DataModule2.Suche(FPersonen, [nummer]);
   ShowMessage(IntToStr(generation - 1) + ' Generation(en) / ' +
     IntToStr(zaehler - 1) + ' Person(en) gefunden.');
 end;

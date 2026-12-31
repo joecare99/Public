@@ -2,7 +2,7 @@ unit AHNGedcomPlaceRecordKopie;
 
 interface
 
-uses DBTables;
+uses DB;
 
 type
   TAhnenGedcomReferenzortDatensatz = record
@@ -13,17 +13,18 @@ type
     Abk, Bg, Lg, Bland, Land, Lkr, PLZ, Maid, Gov: AnsiString;
   end;
 
-procedure BeginneAhnenGedcomReferenzort(AQuelle: TTable;
+procedure BeginneAhnenGedcomReferenzort(AQuelle: TDataSet;
   const AOrt: AnsiString; var ADatensatz: TAhnenGedcomReferenzortDatensatz);
 procedure LeseAhnenGedcomReferenzortzeile(
   var ADatensatz: TAhnenGedcomReferenzortDatensatz;
   const AZeile: AnsiString);
-procedure SchreibeAhnenGedcomReferenzort(AQuelle: TTable;
+procedure SchreibeAhnenGedcomReferenzort(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomReferenzortDatensatz);
 
 implementation
 
-procedure BeginneAhnenGedcomReferenzort(AQuelle: TTable;
+uses AHNDatenmodul;
+procedure BeginneAhnenGedcomReferenzort(AQuelle: TDataSet;
   const AOrt: AnsiString; var ADatensatz: TAhnenGedcomReferenzortDatensatz);
 begin
   ADatensatz.Ort := AOrt;
@@ -46,7 +47,7 @@ begin
   ADatensatz.Maid := '';
   ADatensatz.Gov := '';
 
-  ADatensatz.Neu := not AQuelle.FindKey([AOrt]);
+  ADatensatz.Neu := not TDataModule2.DataSetFindKey(AQuelle, [AOrt]);
   if not ADatensatz.Neu then
   begin
     ADatensatz.Abk := AQuelle.FieldByName('Abk').AsString;
@@ -122,7 +123,7 @@ begin
   end;
 end;
 
-procedure SchreibeAhnenGedcomReferenzort(AQuelle: TTable;
+procedure SchreibeAhnenGedcomReferenzort(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomReferenzortDatensatz);
 var
   Vorhanden: Boolean;
@@ -133,7 +134,7 @@ begin
     ADatensatz.HatGov) then
     Exit;
 
-  Vorhanden := AQuelle.FindKey([ADatensatz.Ort]);
+  Vorhanden := TDataModule2.DataSetFindKey(AQuelle, [ADatensatz.Ort]);
   if Vorhanden then
     AQuelle.Edit
   else
