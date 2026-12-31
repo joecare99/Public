@@ -87,6 +87,8 @@ begin
       ShowMessage('Der leere Eintrag kann nicht ge' + #228 + 'ndert werden.');
       Exit;
     end;
+    Form33.BindeDaten(DataModule2.OrteDataSet, DataModule2.PersonenDataSet,
+      DataModule2.EhenDataSet);
     Form33.lblWert12.Caption := 'Aktueller Orts-Name: ' + gListBoxText;
     Form33.Show;
   end;
@@ -118,6 +120,8 @@ begin
     ShowMessage('Der leere Eintrag kann nicht ge' + #228 + 'ndert werden.');
     Exit;
   end;
+  Form33.BindeDaten(DataModule2.OrteDataSet, DataModule2.PersonenDataSet,
+    DataModule2.EhenDataSet);
   Form33.lblWert12.Caption := 'Aktueller Orts-Name: ' + gListBoxText;
   Form33.Show;
 end;

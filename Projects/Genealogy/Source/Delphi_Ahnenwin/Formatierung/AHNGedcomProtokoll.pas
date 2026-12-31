@@ -180,7 +180,7 @@ begin
         Hinweis(K, 'Ereignistyp wird nicht vollstaendig als Fachfeld gespeichert.');
     end
     else if ElternTag = 'NAME' then
-      Bekannt := IstEines(Tag, 'SURN|GIVN|NPFX|SPFX|NSFX|NOTE|SOUR|CONT|CONC') or
+      Bekannt := IstEines(Tag, 'TYPE|SURN|GIVN|NPFX|SPFX|NSFX|NOTE|SOUR|CONT|CONC') or
         (IstEines(Tag, '_RUFNAME|NICK') and (AKnoten.Level = 1) and
          (AKnoten.Eltern <> nil) and SameText(AKnoten.Eltern.Tag, 'INDI'))
     else if ElternTag = 'PLAC' then

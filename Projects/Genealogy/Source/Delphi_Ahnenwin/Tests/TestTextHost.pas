@@ -13,6 +13,7 @@ type
   published
     procedure TestFrameDfmUndDatenbindung;
     procedure TestTabEintrittSetztTitel;
+    procedure TestFormKeyPressUebergibtEnterAnControl;
     procedure TestKommentarExitErreichtSpeicherpfad;
     procedure TestLegacyWrapperErreichtSpeicherpfad;
   end;
@@ -50,6 +51,15 @@ begin
     DataModule2.tblPersonenBegjahr.AsString);
   CheckEquals(erwartet, Form1.TextFrame.lblTextTitel.Caption,
     'Titel aus den echten BDE-Daten');
+end;
+
+procedure TTextHostTests.TestFormKeyPressUebergibtEnterAnControl;
+var
+  Key: Char;
+begin
+  Key := #13;
+  Form1.FormKeyPress(Form1, Key);
+  CheckEquals(#13, Key, 'Enter wird nicht abgefangen oder neu gepostet');
 end;
 
 procedure TTextHostTests.StoppePosting(ADataSet: TDataSet);

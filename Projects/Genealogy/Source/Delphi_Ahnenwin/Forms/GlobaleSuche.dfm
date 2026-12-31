@@ -1255,10 +1255,6 @@ object Form18: TForm18
     TabStop = False
     OnClick = btnGedcomschrClick
   end
-  object qryWert1: TQuery
-    Left = 560
-    Top = 72
-  end
   object dlgWert1: TSaveDialog
     Filter = 'Textdateien (*.txt)|*.txt'
     Left = 600

@@ -79,7 +79,7 @@ begin
     if viewModel.Druckbefehl = qldeVorschauVorbereitet then
     begin
       BereiteAusgabezeilenVorschauVor(DruckvorschauForm,
-        DataModule2.tblAusgabeZeilen, gStrWert1, gUntertitel);
+        DataModule2.AusgabeZeilenDataSet, gStrWert1, gUntertitel);
       DruckvorschauForm.Show;
     end;
   finally

@@ -15,23 +15,23 @@ implementation
 function AktuelleVerwandtschaftsperson(
   ADaten: TDataModule2): TVerwandtschaftAnzeigePerson;
 begin
-  Result.Nummer := ADaten.tblPersonenNummer.AsInteger;
-  Result.Name := ADaten.tblPersonenName.AsString;
-  Result.Vornamen := ADaten.tblPersonenVornamen.AsString;
-  Result.Geburtsjahr := ADaten.tblPersonenGebjahr.AsString;
-  Result.Taufjahr := ADaten.tblPersonenTaufjahr.AsString;
+  Result.Nummer := ADaten.PersonenDataSet.FieldByName('Nummer').AsInteger;
+  Result.Name := ADaten.PersonenDataSet.FieldByName('Name').AsString;
+  Result.Vornamen := ADaten.PersonenDataSet.FieldByName('Vornamen').AsString;
+  Result.Geburtsjahr := ADaten.PersonenDataSet.FieldByName('Gebjahr').AsString;
+  Result.Taufjahr := ADaten.PersonenDataSet.FieldByName('Taufjahr').AsString;
 end;
 
 function SucheVerwandtschaftsperson(ADaten: TDataModule2; ANummer: Integer;
   out APerson: TVerwandtschaftAnzeigePerson): Boolean;
 begin
-  Result := ADaten.tblPersonen.FindKey([ANummer]);
+  Result := ADaten.Suche(ADaten.PersonenDataSet, [ANummer]);
   if Result then APerson := AktuelleVerwandtschaftsperson(ADaten);
 end;
 
 function VerwandtschaftspersonenAnzahl(ADaten: TDataModule2): Integer;
 begin
-  Result := ADaten.tblPersonen.RecordCount;
+  Result := ADaten.PersonenDataSet.RecordCount;
 end;
 
 end.

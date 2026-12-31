@@ -54,6 +54,7 @@ type
     procedure TestGedcomElternBeziehung;
     procedure TestGedcomExportJahresfilter;
     procedure TestGedcomPaaraufbau;
+    procedure TestGedcomOrtsPositionierung;
     procedure TestEinzelpersonenScan;
     procedure TestSpitzbasisScanDaten;
     procedure TestSpitzVorfahrenStandesamtBeschreibung;
@@ -1313,7 +1314,7 @@ var
           '1 MARR'#13#10'2 TYPE CIVIL'#13#10'2 DATE 1901'#13#10 +
           '1 DIV'#13#10'2 DATE 1902'#13#10 +
           '2 SOUR @S' + string(Quellennummer) + '@'#13#10 +
-          '2 NOTE not marr'#13#10, Zeilen.Text);
+          '1 NOTE not marr'#13#10, Zeilen.Text);
         CheckEquals(string(Zahl6(StrToInt(Ortsnummer)) + '*'), string(Ortsliste));
         CheckEquals(string(Zahl6(StrToInt(Quellennummer)) + '*' +
           Zahl6(StrToInt(Quellennummer)) + '*'), string(Quellenliste));
@@ -1383,7 +1384,7 @@ var
           '1 DIV'#13#10'2 DATE 1902'#13#10 +
           '2 PLAC ' + string(FehlenderOrtswert) + #13#10 +
           '2 SOUR @S' + string(Quellennummer) + '@'#13#10 +
-          '2 NOTE not marr'#13#10, Zeilen.Text);
+          '1 NOTE not marr'#13#10, Zeilen.Text);
         CheckEquals(string(Zahl6(StrToInt(Ortsnummer)) + '*'), string(Ortsliste));
       finally
         Zeilen.Free;
@@ -1712,6 +1713,74 @@ begin
   finally
     FilterDienst.Free;
     Fortschritt.Free;
+    TestDaten.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestGedcomOrtsPositionierung;
+const
+  OrtA = 'ZZPositionsortA930998';
+  OrtB = 'ZZPositionsortB930998';
+var
+  TestDaten: TDataModule2;
+  Ordner: string;
+  NummerA, NummerB: Integer;
+  ExportOrt: TGedcomExportOrt;
+begin
+  { Der PLAC-Export sammelt die Satznummern der _LOC-Verweise und muss die
+    Ortstabelle vor dem Schreiben jedes _LOC-Satzes wieder auf die Nummer
+    positionieren (Original: tblOrte.RecNo := StrToInt(Nummer)). }
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'gedcomort_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  TestDaten := TDataModule2.Create(nil);
+  try
+    TestDaten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    TestDaten.tblOrte.EmptyTable;
+    TestDaten.tblOrte.Open;
+    TestDaten.tblOrte.IndexName := 'ort_';
+    TestDaten.tblOrte.Append;
+    TestDaten.tblOrteOrt.AsString := OrtA;
+    TestDaten.tblOrteLkr.AsString := 'KA';
+    TestDaten.tblOrteLand.AsString := 'LA';
+    TestDaten.tblOrte.Post;
+    NummerA := TestDaten.tblOrte.RecNo;
+    TestDaten.tblOrte.Append;
+    TestDaten.tblOrteOrt.AsString := OrtB;
+    TestDaten.tblOrteLkr.AsString := 'KB';
+    TestDaten.tblOrteLand.AsString := 'LB';
+    TestDaten.tblOrte.Post;
+    NummerB := TestDaten.tblOrte.RecNo;
+    Check(NummerA <> NummerB, 'verschiedene Satznummern');
+    Check(TestDaten.SucheGedcomEreignisOrt(OrtA));
+    CheckEquals(NummerA, TestDaten.GedcomEreignisOrtSatznummer);
+    Check(TestDaten.SucheGedcomEreignisOrt(OrtB));
+    TestDaten.PositioniereGedcomEreignisOrt(NummerA);
+    ExportOrt := TestDaten.LeseGedcomExportOrt;
+    CheckEquals(OrtA, string(ExportOrt.Name));
+    CheckEquals('KA', string(ExportOrt.Kreis));
+    CheckEquals('LA', string(ExportOrt.Land));
+    TestDaten.PositioniereGedcomEreignisOrt(NummerB);
+    ExportOrt := TestDaten.LeseGedcomExportOrt;
+    CheckEquals(OrtB, string(ExportOrt.Name));
+    CheckEquals('KB', string(ExportOrt.Kreis));
+    CheckEquals('LB', string(ExportOrt.Land));
+    TestDaten.BeginneGedcomExport;
+    try
+      Check(TestDaten.SucheGedcomEreignisOrt(OrtB));
+      CheckEquals(NummerB, TestDaten.GedcomEreignisOrtSatznummer);
+      TestDaten.PositioniereGedcomEreignisOrt(NummerA);
+      ExportOrt := TestDaten.LeseGedcomExportOrt;
+      CheckEquals(OrtA, string(ExportOrt.Name));
+      CheckEquals('LA', string(ExportOrt.Land));
+      TestDaten.PositioniereGedcomEreignisOrt(NummerB);
+      ExportOrt := TestDaten.LeseGedcomExportOrt;
+      CheckEquals(OrtB, string(ExportOrt.Name));
+      CheckEquals('LB', string(ExportOrt.Land));
+    finally
+      TestDaten.BeendeGedcomExport;
+    end;
+  finally
     TestDaten.Free;
   end;
 end;

@@ -17,6 +17,13 @@ uses
 
 type
   TForm20 = class(TForm)
+  private
+    FVereinQuelle: TDataSource;
+    FPersonen: TDataSet;
+    FEhen: TDataSet;
+    FOrte: TDataSet;
+    FFokoHofdaten: TDataSet;
+    FFokoMitglieder: TDataSet;
   published
     panDaten: TPanel; //2F0
     lblVerein: TLabel; //2F4
@@ -29,6 +36,9 @@ type
     procedure bbtFertigClick(Sender: TObject); //005CC5DC
     procedure lkcVereinClick(Sender: TObject); //005CC5A4
     procedure FormActivate(Sender: TObject); //005CC5B0
+  public
+    procedure BindeDaten(APersonen, AEhen, AOrte, AFokoHofdaten,
+      AFokoMitglieder, AFokoAbkuerzungen: TDataSet);
   end;
 
 var
@@ -45,6 +55,20 @@ uses
   listings, method by method. The bodies that are still missing are
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
+
+procedure TForm20.BindeDaten(APersonen, AEhen, AOrte, AFokoHofdaten,
+  AFokoMitglieder, AFokoAbkuerzungen: TDataSet);
+begin
+  FPersonen := APersonen;
+  FEhen := AEhen;
+  FOrte := AOrte;
+  FFokoHofdaten := AFokoHofdaten;
+  FFokoMitglieder := AFokoMitglieder;
+  if FVereinQuelle = nil then
+    FVereinQuelle := TDataSource.Create(Self);
+  FVereinQuelle.DataSet := AFokoAbkuerzungen;
+  lkcVerein.ListSource := FVereinQuelle;
+end;
 
 procedure TForm20.bbtAbbruchClick(Sender: TObject);
 begin
@@ -71,37 +95,42 @@ begin
   //005CC5F5-005CC5FE: SEH-Frame (push 5CD672), Handler 5CD672 ->
   //@HandleFinally; Finally-Koerper 005CD644-005CD671 raeumt nur
   //verwaltete Slots (siehe unten).
+  if FPersonen = nil then
+    BindeDaten(DataModule2.PersonenDataSet, DataModule2.EhenDataSet,
+      DataModule2.OrteDataSet, DataModule2.FokoHofdatenDataSet,
+      DataModule2.FokoMitgliederDataSet,
+      DataModule2.FokoAbkuerzungenDataSet);
   BeginneProgrammarbeit;
   try
     //005CC601-005CC608: Form1.Refresh ([0061DBD4] = Form1).
     Form1.Refresh;
     //005CC60D-005CC61A: Nummer der aktuellen Person merken (vtbl+58).
-    oldNum := DataModule2.tblPersonenNummer.AsInteger;
+    oldNum := FPersonen.FieldByName('Nummer').AsInteger;
     //005CC61D-005CC63B: Table13.Open, IndexName := '' (xor edx,edx).
-    DataModule2.tblOrte.Open;                          //005CC632
-    DataModule2.tblOrte.IndexName := '';               //005CC634
+    FOrte.Open;                          //005CC632
+    DataModule2.Sortiere(FOrte, soStandard);               //005CC634
     //005CC639-005CC69C: Table20 [158] und Table21 [198] leeren:
     //Open/Close/EmptyTable/Open; danach Table21.IndexName := 'NamOrt'.
-    DataModule2.tblFokoMitglieder.Open;                          //005CC641
-    DataModule2.tblFokoMitglieder.Close;                         //005CC64E
-    DataModule2.tblFokoMitglieder.EmptyTable;                    //005CC65B
-    DataModule2.tblFokoMitglieder.Open;                          //005CC668
-    DataModule2.tblFokoHofdaten.Open;                          //005CC675
-    DataModule2.tblFokoHofdaten.Close;                         //005CC682
-    DataModule2.tblFokoHofdaten.EmptyTable;                    //005CC68F
-    DataModule2.tblFokoHofdaten.Open;                          //005CC69C
-    DataModule2.tblFokoHofdaten.IndexName := 'NamOrt';         //005CC6AE (5CD688)
+    FFokoMitglieder.Open;                          //005CC641
+    FFokoMitglieder.Close;                         //005CC64E
+    DataModule2.LeereTabelle(FFokoMitglieder);                    //005CC65B
+    FFokoMitglieder.Open;                          //005CC668
+    FFokoHofdaten.Open;                          //005CC675
+    FFokoHofdaten.Close;                         //005CC682
+    DataModule2.LeereTabelle(FFokoHofdaten);                    //005CC68F
+    FFokoHofdaten.Open;                          //005CC69C
+    DataModule2.Sortiere(FFokoHofdaten, soNamOrt);         //005CC6AE (5CD688)
     //005CC6B3-005CC6BE: Screen.Cursor := crHourGlass (dx=0FFF5).
     Screen.Cursor := crHourGlass;
     //005CC6C3-005CC726: Table1.First und Fortschritts-UI.
-    DataModule2.tblPersonen.First;                          //005CC6C8
+    FPersonen.First;                          //005CC6C8
     Form1.lab18ein;                                    //005CC6D4
     Form1.BearbeitenFrame.SetzeFOKOStartanzeige;          //005CC6EB-005CC726
     //005CC72B-005CC740: total := Table1.RecordCount (vtbl+14C), i := 0,
     //Sprung zum Schleifenkopf 005CCFA3 (doppelter EOF-Test).
-    total := DataModule2.tblPersonen.RecordCount;           //005CC738
+    total := FPersonen.RecordCount;           //005CC738
     i := 0;                                            //005CC73D
-    while not DataModule2.tblPersonen.EOF do
+    while not FPersonen.EOF do
     begin
       //005CC745-005CC791: Fortschritt Round(i/total*100) (fild/fild/
       //fdivp/fmul 100:Single/@ROUND) -> IntToStr + ' %' (5CD6C8)
@@ -112,91 +141,91 @@ begin
       //nicht leer UND <> 'NN' (5CD6D4), Gebort (560) und Gebjahr (55C)
       //getrimmt nicht leer; Append in Table21 und Name/Religion/Ort/
       //Jahr; Post.
-      if (Trim(DataModule2.tblPersonenName.AsString) <> '') and
-         (DataModule2.tblPersonenName.AsString <> 'NN') and
-         (Trim(DataModule2.tblPersonenGebort.AsString) <> '') and
-         (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') then
+      if (Trim(FPersonen.FieldByName('Name').AsString) <> '') and
+         (FPersonen.FieldByName('Name').AsString <> 'NN') and
+         (Trim(FPersonen.FieldByName('Gebort').AsString) <> '') and
+         (Trim(FPersonen.FieldByName('Gebjahr').AsString) <> '') then
       begin
-        DataModule2.tblFokoHofdaten.Append;                    //005CC82A
-        DataModule2.tblFokoHofdatenName.AsString := DataModule2.tblPersonenName.AsString; //005CC852
-        DataModule2.tblFokoHofdatenBekenn.AsString := DataModule2.tblPersonenReligion.AsString; //005CC875
-        DataModule2.tblFokoHofdatenOrt.AsString := DataModule2.tblPersonenGebort.AsString; //005CC898
-        DataModule2.tblFokoHofdatenZeit.AsString := DataModule2.tblPersonenGebjahr.AsString; //005CC8BB
-        DataModule2.tblFokoHofdaten.Post;                      //005CC8CB
+        FFokoHofdaten.Append;                    //005CC82A
+        FFokoHofdaten.FieldByName('Name').AsString := FPersonen.FieldByName('Name').AsString; //005CC852
+        FFokoHofdaten.FieldByName('Bekenn').AsString := FPersonen.FieldByName('Religion').AsString; //005CC875
+        FFokoHofdaten.FieldByName('Ort').AsString := FPersonen.FieldByName('Gebort').AsString; //005CC898
+        FFokoHofdaten.FieldByName('Zeit').AsString := FPersonen.FieldByName('Gebjahr').AsString; //005CC8BB
+        FFokoHofdaten.Post;                      //005CC8CB
       end;
       //005CC8D1-005CC9C4: Taufort-Zeile (570/56C), ohne 'NN'-Test.
-      if (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') and
-         (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') then
+      if (Trim(FPersonen.FieldByName('Taufort').AsString) <> '') and
+         (Trim(FPersonen.FieldByName('Taufjahr').AsString) <> '') then
       begin
-        DataModule2.tblFokoHofdaten.Append;                    //005CC923
-        DataModule2.tblFokoHofdatenName.AsString := DataModule2.tblPersonenName.AsString; //005CC945
-        DataModule2.tblFokoHofdatenBekenn.AsString := DataModule2.tblPersonenReligion.AsString; //005CC968
-        DataModule2.tblFokoHofdatenOrt.AsString := DataModule2.tblPersonenTaufort.AsString; //005CC98B
-        DataModule2.tblFokoHofdatenZeit.AsString := DataModule2.tblPersonenTaufjahr.AsString; //005CC9AE
-        DataModule2.tblFokoHofdaten.Post;                      //005CC9BE
+        FFokoHofdaten.Append;                    //005CC923
+        FFokoHofdaten.FieldByName('Name').AsString := FPersonen.FieldByName('Name').AsString; //005CC945
+        FFokoHofdaten.FieldByName('Bekenn').AsString := FPersonen.FieldByName('Religion').AsString; //005CC968
+        FFokoHofdaten.FieldByName('Ort').AsString := FPersonen.FieldByName('Taufort').AsString; //005CC98B
+        FFokoHofdaten.FieldByName('Zeit').AsString := FPersonen.FieldByName('Taufjahr').AsString; //005CC9AE
+        FFokoHofdaten.Post;                      //005CC9BE
       end;
       //005CC9C4-005CCADB: Sterbeort-Zeile (588/584).
-      if (Trim(DataModule2.tblPersonenStort.AsString) <> '') and
-         (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') then
+      if (Trim(FPersonen.FieldByName('Stort').AsString) <> '') and
+         (Trim(FPersonen.FieldByName('Stjahr').AsString) <> '') then
       begin
-        DataModule2.tblFokoHofdaten.Append;                    //005CCA22
-        DataModule2.tblFokoHofdatenName.AsString := DataModule2.tblPersonenName.AsString; //005CCA4A
-        DataModule2.tblFokoHofdatenBekenn.AsString := DataModule2.tblPersonenReligion.AsString; //005CCA73
-        DataModule2.tblFokoHofdatenOrt.AsString := DataModule2.tblPersonenStort.AsString; //005CCA9C
-        DataModule2.tblFokoHofdatenZeit.AsString := DataModule2.tblPersonenStjahr.AsString; //005CCAC5
-        DataModule2.tblFokoHofdaten.Post;                      //005CCAD5
+        FFokoHofdaten.Append;                    //005CCA22
+        FFokoHofdaten.FieldByName('Name').AsString := FPersonen.FieldByName('Name').AsString; //005CCA4A
+        FFokoHofdaten.FieldByName('Bekenn').AsString := FPersonen.FieldByName('Religion').AsString; //005CCA73
+        FFokoHofdaten.FieldByName('Ort').AsString := FPersonen.FieldByName('Stort').AsString; //005CCA9C
+        FFokoHofdaten.FieldByName('Zeit').AsString := FPersonen.FieldByName('Stjahr').AsString; //005CCAC5
+        FFokoHofdaten.Post;                      //005CCAD5
       end;
       //005CCADB-005CCBFE: Beginnort-Zeile (59C/598).
-      if (Trim(DataModule2.tblPersonenBegort.AsString) <> '') and
-         (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') then
+      if (Trim(FPersonen.FieldByName('Begort').AsString) <> '') and
+         (Trim(FPersonen.FieldByName('Begjahr').AsString) <> '') then
       begin
-        DataModule2.tblFokoHofdaten.Append;                    //005CCB45
-        DataModule2.tblFokoHofdatenName.AsString := DataModule2.tblPersonenName.AsString; //005CCB6D
-        DataModule2.tblFokoHofdatenBekenn.AsString := DataModule2.tblPersonenReligion.AsString; //005CCB96
-        DataModule2.tblFokoHofdatenOrt.AsString := DataModule2.tblPersonenBegort.AsString; //005CCBBF
-        DataModule2.tblFokoHofdatenZeit.AsString := DataModule2.tblPersonenBegjahr.AsString; //005CCBE8
-        DataModule2.tblFokoHofdaten.Post;                      //005CCBF8
+        FFokoHofdaten.Append;                    //005CCB45
+        FFokoHofdaten.FieldByName('Name').AsString := FPersonen.FieldByName('Name').AsString; //005CCB6D
+        FFokoHofdaten.FieldByName('Bekenn').AsString := FPersonen.FieldByName('Religion').AsString; //005CCB96
+        FFokoHofdaten.FieldByName('Ort').AsString := FPersonen.FieldByName('Begort').AsString; //005CCBBF
+        FFokoHofdaten.FieldByName('Zeit').AsString := FPersonen.FieldByName('Begjahr').AsString; //005CCBE8
+        FFokoHofdaten.Post;                      //005CCBF8
       end;
       //005CCBFE-005CCF81: Table5 [80] - RecordCount nach ESI holen
       //(vtbl+14C) und genau n-mal denselben Satz verarbeiten: das
       //Original hat in dieser Schleife KEIN Table5.Next (Quirk).
-      n := DataModule2.tblEhen.RecordCount;              //005CCC0E
+      n := FEhen.RecordCount;              //005CCC0E
       if n > 0 then
       begin
         while n > 0 do
         begin
           //005CCC18-005CCD3B: Heiratsort (424/420).
-          if (Trim(DataModule2.tblEhenHort.AsString) <> '') and
-             (Trim(DataModule2.tblEhenHjahr.AsString) <> '') then
+          if (Trim(FEhen.FieldByName('Hort').AsString) <> '') and
+             (Trim(FEhen.FieldByName('Hjahr').AsString) <> '') then
           begin
-            DataModule2.tblFokoHofdaten.Append;                //005CCC82
-            DataModule2.tblFokoHofdatenName.AsString := DataModule2.tblPersonenName.AsString; //005CCCAA
-            DataModule2.tblFokoHofdatenBekenn.AsString := DataModule2.tblPersonenReligion.AsString; //005CCCD3
-            DataModule2.tblFokoHofdatenOrt.AsString := DataModule2.tblEhenHort.AsString; //005CCCFC
-            DataModule2.tblFokoHofdatenZeit.AsString := DataModule2.tblEhenHjahr.AsString; //005CCD25
-            DataModule2.tblFokoHofdaten.Post;                  //005CCD35
+            FFokoHofdaten.Append;                //005CCC82
+            FFokoHofdaten.FieldByName('Name').AsString := FPersonen.FieldByName('Name').AsString; //005CCCAA
+            FFokoHofdaten.FieldByName('Bekenn').AsString := FPersonen.FieldByName('Religion').AsString; //005CCCD3
+            FFokoHofdaten.FieldByName('Ort').AsString := FEhen.FieldByName('Hort').AsString; //005CCCFC
+            FFokoHofdaten.FieldByName('Zeit').AsString := FEhen.FieldByName('Hjahr').AsString; //005CCD25
+            FFokoHofdaten.Post;                  //005CCD35
           end;
           //005CCD3B-005CCE5E: Saeuglings-/Taufort (438/434).
-          if (Trim(DataModule2.tblEhenSaort.AsString) <> '') and
-             (Trim(DataModule2.tblEhenSajahr.AsString) <> '') then
+          if (Trim(FEhen.FieldByName('Saort').AsString) <> '') and
+             (Trim(FEhen.FieldByName('Sajahr').AsString) <> '') then
           begin
-            DataModule2.tblFokoHofdaten.Append;                //005CCDA5
-            DataModule2.tblFokoHofdatenName.AsString := DataModule2.tblPersonenName.AsString; //005CCDCD
-            DataModule2.tblFokoHofdatenBekenn.AsString := DataModule2.tblPersonenReligion.AsString; //005CCDF6
-            DataModule2.tblFokoHofdatenOrt.AsString := DataModule2.tblEhenSaort.AsString; //005CCE1F
-            DataModule2.tblFokoHofdatenZeit.AsString := DataModule2.tblEhenSajahr.AsString; //005CCE48
-            DataModule2.tblFokoHofdaten.Post;                  //005CCE58
+            FFokoHofdaten.Append;                //005CCDA5
+            FFokoHofdaten.FieldByName('Name').AsString := FPersonen.FieldByName('Name').AsString; //005CCDCD
+            FFokoHofdaten.FieldByName('Bekenn').AsString := FPersonen.FieldByName('Religion').AsString; //005CCDF6
+            FFokoHofdaten.FieldByName('Ort').AsString := FEhen.FieldByName('Saort').AsString; //005CCE1F
+            FFokoHofdaten.FieldByName('Zeit').AsString := FEhen.FieldByName('Sajahr').AsString; //005CCE48
+            FFokoHofdaten.Post;                  //005CCE58
           end;
           //005CCE5E-005CCF81: Schulort (450/44C).
-          if (Trim(DataModule2.tblEhenSchort.AsString) <> '') and
-             (Trim(DataModule2.tblEhenSchjahr.AsString) <> '') then
+          if (Trim(FEhen.FieldByName('Schort').AsString) <> '') and
+             (Trim(FEhen.FieldByName('Schjahr').AsString) <> '') then
           begin
-            DataModule2.tblFokoHofdaten.Append;                //005CCEC8
-            DataModule2.tblFokoHofdatenName.AsString := DataModule2.tblPersonenName.AsString; //005CCEF0
-            DataModule2.tblFokoHofdatenBekenn.AsString := DataModule2.tblPersonenReligion.AsString; //005CCF19
-            DataModule2.tblFokoHofdatenOrt.AsString := DataModule2.tblEhenSchort.AsString; //005CCF42
-            DataModule2.tblFokoHofdatenZeit.AsString := DataModule2.tblEhenSchjahr.AsString; //005CCF6B
-            DataModule2.tblFokoHofdaten.Post;                  //005CCF7B
+            FFokoHofdaten.Append;                //005CCEC8
+            FFokoHofdaten.FieldByName('Name').AsString := FPersonen.FieldByName('Name').AsString; //005CCEF0
+            FFokoHofdaten.FieldByName('Bekenn').AsString := FPersonen.FieldByName('Religion').AsString; //005CCF19
+            FFokoHofdaten.FieldByName('Ort').AsString := FEhen.FieldByName('Schort').AsString; //005CCF42
+            FFokoHofdaten.FieldByName('Zeit').AsString := FEhen.FieldByName('Schjahr').AsString; //005CCF6B
+            FFokoHofdaten.Post;                  //005CCF7B
           end;
           Dec(n);                                      //005CCF81
         end;
@@ -204,104 +233,104 @@ begin
       //005CCF88-005CCFA3: Zaehler erhoehen und Table1.Next; der
       //Schleifenkopf prueft EOF erneut (005CCFA3/005CCFAF).
       Inc(i);                                          //005CCF88
-      DataModule2.tblPersonen.Next;                         //005CCF90
+      FPersonen.Next;                         //005CCF90
     end;
     //005CCFB5-005CD025: Gruppierungsphase. Table21.First; die
     //Jahr-Grenzen starten mit '9999' (5CD6E0) und vier Leerzeichen
     //(5CD6F0); der Schluessel ist Name + Ort (Cat3, [ebp-0C]).
-    DataModule2.tblFokoHofdaten.First;                         //005CCFBD
+    FFokoHofdaten.First;                         //005CCFBD
     jahrMin := '9999';                                   //005CCFCA
     jahrMax := '    ';                                   //005CCFD7
-    gruppenSchluessel := DataModule2.tblFokoHofdatenName.AsString +
-            DataModule2.tblFokoHofdatenOrt.AsString;           //005CD013 (@LStrCat3)
-    DataModule2.tblOrte.IndexName := 'ort_';           //005CD025 (5CD700)
+    gruppenSchluessel := FFokoHofdaten.FieldByName('Name').AsString +
+            FFokoHofdaten.FieldByName('Ort').AsString;           //005CD013 (@LStrCat3)
+    DataModule2.Sortiere(FOrte, soOrt);           //005CD025 (5CD700)
     //005CD02A-005CD438: Schleife ueber Table21 (doppelter EOF-Test
     //005CD429/005CD438).
-    while not DataModule2.tblFokoHofdaten.EOF do
+    while not FFokoHofdaten.EOF do
     begin
-      nameText := DataModule2.tblFokoHofdatenName.AsString;       //005CD0A9 -> [ebp-4]
-      ortText := DataModule2.tblFokoHofdatenOrt.AsString;         //005CD0B9 -> [ebp-8]
+      nameText := FFokoHofdaten.FieldByName('Name').AsString;       //005CD0A9 -> [ebp-4]
+      ortText := FFokoHofdaten.FieldByName('Ort').AsString;         //005CD0B9 -> [ebp-8]
       //005CD03F-005CD096: aktueller Schluessel Name+Ort ([ebp-124],
       //@LStrCat) mit dem gemerkten gruppenSchluessel vergleichen.
-      if (DataModule2.tblFokoHofdatenName.AsString +
-          DataModule2.tblFokoHofdatenOrt.AsString) = gruppenSchluessel then
+      if (FFokoHofdaten.FieldByName('Name').AsString +
+          FFokoHofdaten.FieldByName('Ort').AsString) = gruppenSchluessel then
       begin
         //005CD0E9-005CD184: gleiche Gruppe - Jahr (Zeit, 1A8)
         //getrimmt nicht leer: kleiner als '9999' -> neues Minimum,
         //groesser als '    ' -> neues Maximum. Die Namen sind im
         //Original vertauscht (jahrMin startet hoch, jahrMax niedrig).
-        if (Trim(DataModule2.tblFokoHofdatenZeit.AsString) <> '') and
-           (DataModule2.tblFokoHofdatenZeit.AsString < jahrMin) then
-          jahrMin := DataModule2.tblFokoHofdatenZeit.AsString;   //005CD10C
-        if (Trim(DataModule2.tblFokoHofdatenZeit.AsString) <> '') and
-           (DataModule2.tblFokoHofdatenZeit.AsString > jahrMax) then
-          jahrMax := DataModule2.tblFokoHofdatenZeit.AsString;   //005CD174
+        if (Trim(FFokoHofdaten.FieldByName('Zeit').AsString) <> '') and
+           (FFokoHofdaten.FieldByName('Zeit').AsString < jahrMin) then
+          jahrMin := FFokoHofdaten.FieldByName('Zeit').AsString;   //005CD10C
+        if (Trim(FFokoHofdaten.FieldByName('Zeit').AsString) <> '') and
+           (FFokoHofdaten.FieldByName('Zeit').AsString > jahrMax) then
+          jahrMax := FFokoHofdaten.FieldByName('Zeit').AsString;   //005CD174
       end
       else
       begin
         //005CD189-005CD2B9: Gruppenwechsel - zuerst die abgeschlossene
         //Gruppe nach Table20 schreiben.
-        DataModule2.tblFokoMitglieder.Append;                    //005CD191
-        DataModule2.tblFokoMitgliederNAME.AsString := nameText;     //005CD1A3 ([168])
-        DataModule2.tblFokoMitgliederBEKENN.AsString := DataModule2.tblFokoHofdatenBekenn.AsString; //005CD1CC ([16C])
-        DataModule2.tblFokoMitgliederORT.AsString := ortText;       //005CD1DF ([178])
+        FFokoMitglieder.Append;                    //005CD191
+        FFokoMitglieder.FieldByName('NAME').AsString := nameText;     //005CD1A3 ([168])
+        FFokoMitglieder.FieldByName('BEKENN').AsString := FFokoHofdaten.FieldByName('Bekenn').AsString; //005CD1CC ([16C])
+        FFokoMitglieder.FieldByName('ORT').AsString := ortText;       //005CD1DF ([178])
         //005CD1E5-005CD283: den Ortsnamen in Table13 (Index 'ort_')
         //nachschlagen und Land/PLZ/Bundesland uebernehmen.
-        if DataModule2.tblOrte.FindKey([ortText]) then
+        if DataModule2.Suche(FOrte, [ortText]) then
         begin
-          DataModule2.tblFokoMitgliederSTAAT.AsString := DataModule2.tblOrteLand.AsString; //005CD231 ([170] <- A4C)
-          DataModule2.tblFokoMitgliederPLZ_KZ.AsString := DataModule2.tblOrtePLZ.AsString; //005CD25A ([174] <- A48)
-          DataModule2.tblFokoMitgliederTER.AsString := DataModule2.tblOrteBland.AsString;  //005CD283 ([17C] <- A58)
+          FFokoMitglieder.FieldByName('STAAT').AsString := FOrte.FieldByName('Land').AsString; //005CD231 ([170] <- A4C)
+          FFokoMitglieder.FieldByName('PLZ_KZ').AsString := FOrte.FieldByName('PLZ').AsString; //005CD25A ([174] <- A48)
+          FFokoMitglieder.FieldByName('TER').AsString := FOrte.FieldByName('Bland').AsString;  //005CD283 ([17C] <- A58)
         end;
-        DataModule2.tblFokoMitgliederVON.AsString := jahrMin;      //005CD296 ([184])
-        DataModule2.tblFokoMitgliederBIS.AsString := jahrMax;      //005CD2A9 ([188])
-        DataModule2.tblFokoMitglieder.Post;                      //005CD2B9
+        FFokoMitglieder.FieldByName('VON').AsString := jahrMin;      //005CD296 ([184])
+        FFokoMitglieder.FieldByName('BIS').AsString := jahrMax;      //005CD2A9 ([188])
+        FFokoMitglieder.Post;                      //005CD2B9
         //005CD2BF-005CD406: fuer die NEUE Gruppe Name/Ort merken,
         //Jahr-Grenzen zuruecksetzen und aus dem aktuellen Satz neu
         //setzen (Minimum/Maximum wie oben).
-        nameText := DataModule2.tblFokoHofdatenName.AsString;     //005CD2CC
-        ortText := DataModule2.tblFokoHofdatenOrt.AsString;       //005CD2DC
+        nameText := FFokoHofdaten.FieldByName('Name').AsString;     //005CD2CC
+        ortText := FFokoHofdaten.FieldByName('Ort').AsString;       //005CD2DC
         jahrMin := '9999';                               //005CD2E7
         jahrMax := '    ';                               //005CD2F4
-        if (Trim(DataModule2.tblFokoHofdatenZeit.AsString) <> '') and
-           (DataModule2.tblFokoHofdatenZeit.AsString < jahrMin) then
-          jahrMin := DataModule2.tblFokoHofdatenZeit.AsString;   //005CD349
-        if (Trim(DataModule2.tblFokoHofdatenZeit.AsString) <> '') and
-           (DataModule2.tblFokoHofdatenZeit.AsString > jahrMax) then
-          jahrMax := DataModule2.tblFokoHofdatenZeit.AsString;   //005CD3B6
+        if (Trim(FFokoHofdaten.FieldByName('Zeit').AsString) <> '') and
+           (FFokoHofdaten.FieldByName('Zeit').AsString < jahrMin) then
+          jahrMin := FFokoHofdaten.FieldByName('Zeit').AsString;   //005CD349
+        if (Trim(FFokoHofdaten.FieldByName('Zeit').AsString) <> '') and
+           (FFokoHofdaten.FieldByName('Zeit').AsString > jahrMax) then
+          jahrMax := FFokoHofdaten.FieldByName('Zeit').AsString;   //005CD3B6
         //005CD3B9-005CD3F0: neuen Schluessel Name+Ort bauen und die
         //Jahr-Grenzen in [ebp-14]/[ebp-1C] sichern (die werden beim
         //letzten Satz nach der Schleife benutzt).
-        gruppenSchluessel := DataModule2.tblFokoHofdatenName.AsString +
-                DataModule2.tblFokoHofdatenOrt.AsString;       //005CD3F0 (@LStrCat3)
+        gruppenSchluessel := FFokoHofdaten.FieldByName('Name').AsString +
+                FFokoHofdaten.FieldByName('Ort').AsString;       //005CD3F0 (@LStrCat3)
         jahrText := jahrMin;                                   //005CD3FB
         jahrText2 := jahrMax;                                  //005CD406
       end;
-      DataModule2.tblFokoHofdaten.Next;                        //005CD40B
+      FFokoHofdaten.Next;                        //005CD40B
     end;
     //005CD43E-005CD58E: die letzte Gruppe (die nach der Schleife
     //noch nicht geschrieben wurde) nach Table20 - diesmal mit den
     //gesicherten Jahr-Grenzen [ebp-14]/[ebp-1C].
-    nameText := DataModule2.tblFokoHofdatenName.AsString;         //005CD44B
-    ortText := DataModule2.tblFokoHofdatenOrt.AsString;           //005CD45B
-    DataModule2.tblFokoMitglieder.Append;                        //005CD466
-    DataModule2.tblFokoMitgliederNAME.AsString := nameText;         //005CD478
-    DataModule2.tblFokoMitgliederBEKENN.AsString := DataModule2.tblFokoHofdatenBekenn.AsString; //005CD4A1
-    DataModule2.tblFokoMitgliederORT.AsString := ortText;           //005CD4B4
-    if DataModule2.tblOrte.FindKey([ortText]) then
+    nameText := FFokoHofdaten.FieldByName('Name').AsString;         //005CD44B
+    ortText := FFokoHofdaten.FieldByName('Ort').AsString;           //005CD45B
+    FFokoMitglieder.Append;                        //005CD466
+    FFokoMitglieder.FieldByName('NAME').AsString := nameText;         //005CD478
+    FFokoMitglieder.FieldByName('BEKENN').AsString := FFokoHofdaten.FieldByName('Bekenn').AsString; //005CD4A1
+    FFokoMitglieder.FieldByName('ORT').AsString := ortText;           //005CD4B4
+    if DataModule2.Suche(FOrte, [ortText]) then
     begin
-      DataModule2.tblFokoMitgliederSTAAT.AsString := DataModule2.tblOrteLand.AsString; //005CD506
-      DataModule2.tblFokoMitgliederPLZ_KZ.AsString := DataModule2.tblOrtePLZ.AsString; //005CD52F
-      DataModule2.tblFokoMitgliederTER.AsString := DataModule2.tblOrteBland.AsString;  //005CD558
+      FFokoMitglieder.FieldByName('STAAT').AsString := FOrte.FieldByName('Land').AsString; //005CD506
+      FFokoMitglieder.FieldByName('PLZ_KZ').AsString := FOrte.FieldByName('PLZ').AsString; //005CD52F
+      FFokoMitglieder.FieldByName('TER').AsString := FOrte.FieldByName('Bland').AsString;  //005CD558
     end;
-    DataModule2.tblFokoMitgliederVON.AsString := jahrText;             //005CD56B ([184])
-    DataModule2.tblFokoMitgliederBIS.AsString := jahrText2;            //005CD57E ([188])
-    DataModule2.tblFokoMitglieder.Post;                          //005CD58E
+    FFokoMitglieder.FieldByName('VON').AsString := jahrText;             //005CD56B ([184])
+    FFokoMitglieder.FieldByName('BIS').AsString := jahrText2;            //005CD57E ([188])
+    FFokoMitglieder.Post;                          //005CD58E
     //005CD594-005CD5B6: Table21 wird nochmals geleert (Open/Close/
     //EmptyTable) - als Arbeitstabelle fuer die spaetere Bearbeitung.
-    DataModule2.tblFokoHofdaten.Open;                          //005CD59C
-    DataModule2.tblFokoHofdaten.Close;                         //005CD5A9
-    DataModule2.tblFokoHofdaten.EmptyTable;                    //005CD5B6
+    FFokoHofdaten.Open;                          //005CD59C
+    FFokoHofdaten.Close;                         //005CD5A9
+    DataModule2.LeereTabelle(FFokoHofdaten);                    //005CD5B6
     //005CD5BB-005CD5E8: Cursor zurueck, Fortschritts-Labels ausblenden.
     Screen.Cursor := crDefault;                        //005CD5C4
     Form1.BearbeitenFrame.lblWert18.Hide;                                //005CD5D6
@@ -309,12 +338,13 @@ begin
     //005CD5ED-005CD60A: zur gemerkten Person zurueckkehren
     //(FindKey(Table1, [oldNum]) mit Variant-Temp, Typbyte 0 statt
     //varInteger - Quirk ohne sichtbare Wirkung).
-    DataModule2.tblPersonen.FindKey([oldNum]);              //005CD60A
+    DataModule2.Suche(FPersonen, [oldNum]);              //005CD60A
     // EmptyTable leaves the work table closed; First requires it open.
-    DataModule2.tblFokoHofdaten.Open;
-    DataModule2.tblFokoHofdaten.First;                         //005CD617
+    FFokoHofdaten.Open;
+    FFokoHofdaten.First;                         //005CD617
     //005CD61C-005CD625: Form21.ShowModal (vtbl+E8, Präzedenz
     //Unit1.FOKODateieditieren1Click 005FC6C3).
+    Form21.BindeDaten(FFokoMitglieder);
     Form21.ShowModal;                                  //005CD625
     //005CD62B-005CD632: Form1.anzeigen.
     Form1.anzeigen;                                    //005CD632
@@ -336,7 +366,12 @@ end;
 
 procedure TForm20.FormActivate(Sender: TObject);
 begin
-  lkcVerein.ListSource := DataModule2.dscFokoAbkuerzungen;
+  if FPersonen = nil then
+    BindeDaten(DataModule2.PersonenDataSet, DataModule2.EhenDataSet,
+      DataModule2.OrteDataSet, DataModule2.FokoHofdatenDataSet,
+      DataModule2.FokoMitgliederDataSet,
+      DataModule2.FokoAbkuerzungenDataSet);
+  lkcVerein.ListSource := FVereinQuelle;
 end;
 
 

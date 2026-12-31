@@ -2,7 +2,7 @@ unit AHNGedcomPersonStartKopie;
 
 interface
 
-uses DBTables;
+uses DB;
 
 type
   TAhnenGedcomPersonStart = record
@@ -17,9 +17,9 @@ type
     Lebt: AnsiString;
   end;
 
-procedure SchreibeAhnenGedcomPersonStart(AHeader, Personen: TTable;
+procedure SchreibeAhnenGedcomPersonStart(AHeader, Personen: TDataSet;
   const ADatensatz: TAhnenGedcomPersonStart);
-procedure BeginneAhnenGedcomPhase2Person(AQuelle: TTable;
+procedure BeginneAhnenGedcomPhase2Person(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomPhase2PersonStart);
 function GedcomGeschlecht(const AWert, ABisher: AnsiString): AnsiString;
 
@@ -41,7 +41,7 @@ begin
     Result := 'x';
 end;
 
-procedure SchreibeAhnenGedcomPersonStart(AHeader, Personen: TTable;
+procedure SchreibeAhnenGedcomPersonStart(AHeader, Personen: TDataSet;
   const ADatensatz: TAhnenGedcomPersonStart);
 begin
   AHeader.Append;
@@ -60,7 +60,7 @@ begin
   Personen.FieldByName('Lebt').AsString := ADatensatz.Lebt;
 end;
 
-procedure BeginneAhnenGedcomPhase2Person(AQuelle: TTable;
+procedure BeginneAhnenGedcomPhase2Person(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomPhase2PersonStart);
 begin
   if (AQuelle.RecordCount = 1) and (ADatensatz.Nummer = 1) then

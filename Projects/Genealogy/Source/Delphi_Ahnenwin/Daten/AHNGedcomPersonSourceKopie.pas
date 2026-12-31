@@ -2,7 +2,7 @@ unit AHNGedcomPersonSourceKopie;
 
 interface
 
-uses DBTables;
+uses DB;
 
 type
   TAhnenGedcomPersonQuelle = record
@@ -14,7 +14,7 @@ procedure BeginneAhnenGedcomPersonQuelle(const ABisher: AnsiString;
   var ADatensatz: TAhnenGedcomPersonQuelle);
 procedure FuegeAhnenGedcomPersonQuelleHinzu(
   var ADatensatz: TAhnenGedcomPersonQuelle; const AQuellentext: AnsiString);
-procedure SchreibeAhnenGedcomPersonQuelle(AQuelle: TTable;
+procedure SchreibeAhnenGedcomPersonQuelle(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomPersonQuelle);
 
 implementation
@@ -41,7 +41,7 @@ begin
   ADatensatz.Geaendert := True;
 end;
 
-procedure SchreibeAhnenGedcomPersonQuelle(AQuelle: TTable;
+procedure SchreibeAhnenGedcomPersonQuelle(AQuelle: TDataSet;
   const ADatensatz: TAhnenGedcomPersonQuelle);
 begin
   if ADatensatz.Geaendert then

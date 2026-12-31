@@ -2,34 +2,50 @@ unit AHNGedcomExportDienst;
 
 interface
 
-uses AHNDatenmodul, AHNGedcomExportVertrag;
+uses AHNDatenmodul, AHNGedcomExportVertrag, AHNGedcomExportSchreiber;
 
 type
   PGedcomQuellenliste = ^AnsiString;
 
 procedure SchreibeGedcomVorfahrenEhe(ADaten: TDataModule2;
+  ADatei: TGedcomDatei; const AEhe: TGedcomExportEhe;
+  const AEintrag: AnsiString; var AOrtsliste, AQuellenliste: AnsiString;
+  AUtf8: Boolean); overload;
+procedure SchreibeGedcomVorfahrenEhe(ADaten: TDataModule2;
   var ADatei: TextFile; const AEhe: TGedcomExportEhe;
   const AEintrag: AnsiString; var AOrtsliste, AQuellenliste: AnsiString;
-  AUtf8: Boolean);
+  AUtf8: Boolean); overload;
+procedure SchreibeGedcomPaarEreignisse(ADaten: TDataModule2;
+  ADatei: TGedcomDatei; const APaar: TGedcomExportPaar;
+  var AOrtsliste: AnsiString; AUtf8: Boolean); overload;
 procedure SchreibeGedcomPaarEreignisse(ADaten: TDataModule2;
   var ADatei: TextFile; const APaar: TGedcomExportPaar;
-  var AOrtsliste: AnsiString; AUtf8: Boolean);
+  var AOrtsliste: AnsiString; AUtf8: Boolean); overload;
+procedure SchreibeGefundenenGedcomQuellenverweis(ADaten: TDataModule2;
+  ADatei: TGedcomDatei; const ATitel: AnsiString; APerson: Boolean;
+  AQuellenliste: PGedcomQuellenliste); overload;
 procedure SchreibeGefundenenGedcomQuellenverweis(ADaten: TDataModule2;
   var ADatei: TextFile; const ATitel: AnsiString; APerson: Boolean;
-  AQuellenliste: PGedcomQuellenliste);
+  AQuellenliste: PGedcomQuellenliste); overload;
+procedure SchreibeGedcomEreignisOrtMitVerweis(ADaten: TDataModule2;
+  ADatei: TGedcomDatei; const AOrt: AnsiString; var AOrtsliste: AnsiString;
+  AUtf8: Boolean); overload;
 procedure SchreibeGedcomEreignisOrtMitVerweis(ADaten: TDataModule2;
   var ADatei: TextFile; const AOrt: AnsiString; var AOrtsliste: AnsiString;
-  AUtf8: Boolean);
+  AUtf8: Boolean); overload;
+procedure SchreibeGedcomGefundenenEreignisOrt(ADaten: TDataModule2;
+  ADatei: TGedcomDatei; const AOrt: AnsiString; var AOrtsliste: AnsiString;
+  AUtf8: Boolean); overload;
 procedure SchreibeGedcomGefundenenEreignisOrt(ADaten: TDataModule2;
   var ADatei: TextFile; const AOrt: AnsiString; var AOrtsliste: AnsiString;
-  AUtf8: Boolean);
+  AUtf8: Boolean); overload;
 
 implementation
 
-uses SysUtils, AHNHelpers, AHNGedcomExportSchreiber;
+uses SysUtils, AHNHelpers;
 
 procedure SchreibeGedcomPaarEreignisse(ADaten: TDataModule2;
-  var ADatei: TextFile; const APaar: TGedcomExportPaar;
+  ADatei: TGedcomDatei; const APaar: TGedcomExportPaar;
   var AOrtsliste: AnsiString; AUtf8: Boolean);
 
   procedure SchreibeHeiratsdetails(const AEreignis: TGedcomPaarEreignis);
@@ -66,7 +82,7 @@ begin
 end;
 
 procedure SchreibeGedcomVorfahrenEhe(ADaten: TDataModule2;
-  var ADatei: TextFile; const AEhe: TGedcomExportEhe;
+  ADatei: TGedcomDatei; const AEhe: TGedcomExportEhe;
   const AEintrag: AnsiString; var AOrtsliste, AQuellenliste: AnsiString;
   AUtf8: Boolean);
 
@@ -101,7 +117,7 @@ begin
 end;
 
 procedure SchreibeGefundenenGedcomQuellenverweis(ADaten: TDataModule2;
-  var ADatei: TextFile; const ATitel: AnsiString; APerson: Boolean;
+  ADatei: TGedcomDatei; const ATitel: AnsiString; APerson: Boolean;
   AQuellenliste: PGedcomQuellenliste);
 var
   Nummer: Integer;
@@ -115,7 +131,7 @@ begin
 end;
 
 procedure SchreibeGedcomGefundenenEreignisOrt(ADaten: TDataModule2;
-  var ADatei: TextFile; const AOrt: AnsiString; var AOrtsliste: AnsiString;
+  ADatei: TGedcomDatei; const AOrt: AnsiString; var AOrtsliste: AnsiString;
   AUtf8: Boolean);
 begin
   if Trim(AOrt) = '' then Exit;
@@ -128,7 +144,7 @@ begin
 end;
 
 procedure SchreibeGedcomEreignisOrtMitVerweis(ADaten: TDataModule2;
-  var ADatei: TextFile; const AOrt: AnsiString; var AOrtsliste: AnsiString;
+  ADatei: TGedcomDatei; const AOrt: AnsiString; var AOrtsliste: AnsiString;
   AUtf8: Boolean);
 begin
   if Trim(AOrt) = '' then Exit;
@@ -137,6 +153,81 @@ begin
   if ADaten.SucheGedcomEreignisOrt(AOrt) then
     SchreibeGedcomEreignisOrtVerweis(ADatei, ADaten.GedcomEreignisOrtSatznummer,
       AOrtsliste);
+end;
+
+procedure SchreibeGedcomPaarEreignisse(ADaten: TDataModule2;
+  var ADatei: TextFile; const APaar: TGedcomExportPaar;
+  var AOrtsliste: AnsiString; AUtf8: Boolean);
+var
+  TextDatei: TGedcomTextDatei;
+begin
+  TextDatei := TGedcomTextDatei.Create(ADatei);
+  try
+    SchreibeGedcomPaarEreignisse(ADaten, TextDatei, APaar, AOrtsliste, AUtf8);
+  finally
+    TextDatei.Free;
+  end;
+end;
+
+procedure SchreibeGedcomVorfahrenEhe(ADaten: TDataModule2;
+  var ADatei: TextFile; const AEhe: TGedcomExportEhe;
+  const AEintrag: AnsiString; var AOrtsliste, AQuellenliste: AnsiString;
+  AUtf8: Boolean);
+var
+  TextDatei: TGedcomTextDatei;
+begin
+  TextDatei := TGedcomTextDatei.Create(ADatei);
+  try
+    SchreibeGedcomVorfahrenEhe(ADaten, TextDatei, AEhe, AEintrag,
+      AOrtsliste, AQuellenliste, AUtf8);
+  finally
+    TextDatei.Free;
+  end;
+end;
+
+procedure SchreibeGefundenenGedcomQuellenverweis(ADaten: TDataModule2;
+  var ADatei: TextFile; const ATitel: AnsiString; APerson: Boolean;
+  AQuellenliste: PGedcomQuellenliste);
+var
+  TextDatei: TGedcomTextDatei;
+begin
+  TextDatei := TGedcomTextDatei.Create(ADatei);
+  try
+    SchreibeGefundenenGedcomQuellenverweis(ADaten, TextDatei, ATitel,
+      APerson, AQuellenliste);
+  finally
+    TextDatei.Free;
+  end;
+end;
+
+procedure SchreibeGedcomEreignisOrtMitVerweis(ADaten: TDataModule2;
+  var ADatei: TextFile; const AOrt: AnsiString; var AOrtsliste: AnsiString;
+  AUtf8: Boolean);
+var
+  TextDatei: TGedcomTextDatei;
+begin
+  TextDatei := TGedcomTextDatei.Create(ADatei);
+  try
+    SchreibeGedcomEreignisOrtMitVerweis(ADaten, TextDatei, AOrt, AOrtsliste,
+      AUtf8);
+  finally
+    TextDatei.Free;
+  end;
+end;
+
+procedure SchreibeGedcomGefundenenEreignisOrt(ADaten: TDataModule2;
+  var ADatei: TextFile; const AOrt: AnsiString; var AOrtsliste: AnsiString;
+  AUtf8: Boolean);
+var
+  TextDatei: TGedcomTextDatei;
+begin
+  TextDatei := TGedcomTextDatei.Create(ADatei);
+  try
+    SchreibeGedcomGefundenenEreignisOrt(ADaten, TextDatei, AOrt, AOrtsliste,
+      AUtf8);
+  finally
+    TextDatei.Free;
+  end;
 end;
 
 end.

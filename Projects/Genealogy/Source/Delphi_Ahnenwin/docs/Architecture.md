@@ -2929,3 +2929,38 @@ dem Schraegstrich. `GedcomExportVornamen` normalisiert den Exportwert nach
 der bisherigen `!`-Behandlung, sodass deren historisches Verhalten erhalten
 bleibt. Modell-, BDE-Import- und Helper-/Exporttests decken beide Richtungen
 ab.
+
+## Entkopplung von BDE-Tabellen und Datenquellen (2026-12-31)
+
+`Daten\AHNDatenmodul.pas` ist die einzige Produktionsdatei mit BDE-Typen und
+-units. Nach aussen exportiert das Datenmodul nur noch `TDataSet`-Accessoren
+(z. B. `PersonenDataSet`, `Personen7DataSet`, `EhenDataSet`, `OrteDataSet`);
+die internen `TTable`-/`TQuery`-/`TDataSource`-Felder bleiben ausschliesslich
+fuer DFM-Streaming, Master-Detail-Verknuepfungen und die Datenmodul-Logik
+erhalten.
+
+Formulare, Frames und Datenhelfer arbeiten mit injizierten `TDataSet`s und
+lokalen `TDataSource`-Komponenten. Die Hosts uebergeben die DataSets ueber
+`BindeDaten`; Methoden mit direktem Aufrufpfad (z. B. aus Tests oder
+Menue-Handlern) sichern die Bindung ueber `SicherstellenDaten` ab. Kein
+Produktionscode ausserhalb des Datenmoduls greift mehr direkt auf
+`DataModule2.tbl...`, `DataModule2.dsc...` oder `DataModule2.qry...` zu.
+Sortieren und Suchen erfolgen ueber die Gateway-Methoden `Sortiere`,
+`Suche`, `SucheMitSortierung`, `LeereTabelle` und `SetzeTabellenName`; weder
+`IndexName` noch `FindKey` werden ausserhalb des Datenmoduls verwendet.
+
+`Tests\TestArchitektur.pas` sichert dies dauerhaft ab:
+
+- `TestNurDatenmodulKenntBde` (BDE-Typen/Units nur im Datenmodul)
+- `TestKeineIndexZugriffeAusserhalbDatenmodul`
+- `TestKeineNeuenDirektenTabellenzugriffe` (keine `.tbl`-Zugriffe mehr)
+- `TestKeineDatenquellenDesDatenmodulsAusserhalb` (keine `DataModule2.dsc`,
+  `.tbl` oder `.qry` in Produktions-`.pas` und `Forms/*.dfm`)
+
+Der oeffentliche Methoden-Interface des Datenmoduls enthaelt keine
+`TTable`-/`TQuery`-Parameter mehr; die drei ehemaligen Tabellenhelfer
+(`ErstelleAhnenDOSHilfstabelleTabelle`, `OeffneOSBImportQuelleTabelle`,
+`OeffneAhnenDOSImportQuelleTabelle`) nehmen `TDataSet` entgegen und casten
+intern auf `TTable`. Die verbleibenden `published`-Felder des Datenmoduls
+sind fuer das DFM-Streaming erforderlich und werden von Produktionscode nicht
+mehr direkt referenziert.

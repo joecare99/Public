@@ -22,6 +22,7 @@ type
   TVorschauAusgabeeinstellungen = record
     A3: Boolean;
     Querformat: Boolean;
+    Frei: Boolean;
   end;
   TAusgabeeinstellungenGeaendert = procedure(
     const AAlt, ANeu: TVorschauAusgabeeinstellungen) of object;
@@ -32,12 +33,17 @@ type
     FModus: THandle;
     FAlteFelder: DWORD;
     FAltesPapier: Smallint;
+    FAltesPapierLaenge: Smallint;
+    FAltesPapierBreite: Smallint;
     FAlteAusrichtung: TPrinterOrientation;
     FGeaendert: Boolean;
   public
     class function PapierformatStimmt(ABreite, AHoehe, ADpiX, ADpiY: Integer;
       AA3, AQuerformat: Boolean): Boolean;
+    class function PapierformatStimmtFrei(ABreite, AHoehe, ADpiX, ADpiY,
+      ABreiteMM, AHoeheMM: Integer): Boolean;
     constructor Create(ADrucker: TPrinter; AA3, AQuerformat: Boolean);
+    constructor CreateFrei(ADrucker: TPrinter; ABreiteMM, AHoeheMM: Integer);
     destructor Destroy; override;
   end;
 
@@ -72,6 +78,7 @@ type
     FVorschauSpalten: Integer;
     FVorschauA3: Boolean;
     FVorschauQuerformat: Boolean;
+    FVorschauFrei: Boolean;
     FGeneratorOptionenHost: TPanel;
     FGeneratorOptionenAktiv: Boolean;
     FGeneratorLayoutAktiv: Boolean;
@@ -81,6 +88,11 @@ type
     FAlteSchriftSichtbar: Boolean;
     FAlteSchriftTasteSichtbar: Boolean;
     FAusgabeeinstellungenGeaendert: TAusgabeeinstellungenGeaendert;
+    FAusgabeZeilen: TDataSet;
+    FNummernZusaetze: TDataSet;
+    FAlphabetListe: TDataSet;
+    FWeiterePersonen: TDataSet;
+    procedure SicherstellenDaten;
     function Ausgabeeinstellungen: TVorschauAusgabeeinstellungen;
     procedure AktualisiereGeneratorLayout;
     procedure SynchronisiereAusrichtungswahl;
@@ -123,6 +135,7 @@ type
     btnA: TButton; //358
     lblSchriftart: TLabel; //35C
     btnA3: TButton; //360
+    chkFrei: TCheckBox;
     sbtXML: TSpeedButton; //364
     lblAnzeige: TLabel; //368
     lblZoom: TLabel;
@@ -141,6 +154,7 @@ type
     procedure btnAClick(Sender: TObject); //0055D7D0
     procedure bildneu; //0055D790
     procedure btnA3Click(Sender: TObject); //0055DA68
+    procedure chkFreiClick(Sender: TObject);
     procedure Speichernunter1Click; //0055BDB0
     procedure sbtWert1Click(Sender: TObject); //0055D394
     procedure btnWert1Click(Sender: TObject); //0055D774
@@ -169,6 +183,8 @@ type
   public
     Zaehler: Integer; //39C - Zaehler von Quickreport1NeedData
     destructor Destroy; override;
+    procedure BindeDaten(AAusgabeZeilen, ANummernZusaetze, AAlphabetListe,
+      AWeiterePersonen: TDataSet);
     property FamilienblattVorschauAktiv: Boolean read FFamilienblattAktiv;
     property FamilienblattSeitenzahl: Integer read GetFamilienblattSeitenzahl;
     property ListenTitel: string read FListenTitel;
@@ -189,6 +205,7 @@ type
     procedure SetzeVorschauSpalten(ASpalten: Integer);
     procedure SetzeListenSpaltenFuerLayout(ASpalten: Integer);
     procedure SetzeVorschauPapierformat(AA3: Boolean);
+    procedure SetzeVorschauFrei(AFrei: Boolean);
     procedure SetzeVorschauAusrichtung(AQuerformat: Boolean);
     procedure SetzeVorschauSchrift(ASchrift: TFont);
     procedure ZeigeListenwerkzeuge;
@@ -252,6 +269,17 @@ begin
     (Abs(AHoehe * 25.4 / ADpiY - ErwarteteHoehe) <= 3);
 end;
 
+class function TDruckerPapierEinstellung.PapierformatStimmtFrei(ABreite,
+  AHoehe, ADpiX, ADpiY, ABreiteMM, AHoeheMM: Integer): Boolean;
+begin
+  Result := False;
+  if (ABreite <= 0) or (AHoehe <= 0) or (ADpiX <= 0) or (ADpiY <= 0) or
+    (ABreiteMM <= 0) or (AHoeheMM <= 0) then
+    Exit;
+  Result := (Abs(ABreite * 25.4 / ADpiX - ABreiteMM) <= 5) and
+    (Abs(AHoehe * 25.4 / ADpiY - AHoeheMM) <= 5);
+end;
+
 constructor TDruckerPapierEinstellung.Create(ADrucker: TPrinter;
   AA3, AQuerformat: Boolean);
 var
@@ -273,6 +301,8 @@ begin
   try
     FAlteFelder := Modus^.dmFields;
     FAltesPapier := Modus^.dmPaperSize;
+    FAltesPapierLaenge := Modus^.dmPaperLength;
+    FAltesPapierBreite := Modus^.dmPaperWidth;
     FGeaendert := True;
     Modus^.dmFields := (Modus^.dmFields or DM_PAPERSIZE) and
       not (DM_PAPERLENGTH or DM_PAPERWIDTH or DM_FORMNAME);
@@ -296,6 +326,50 @@ begin
       'Das gewaehlte Papierformat wird vom Drucker nicht unterstuetzt oder nicht gemeldet.');
 end;
 
+constructor TDruckerPapierEinstellung.CreateFrei(ADrucker: TPrinter;
+  ABreiteMM, AHoeheMM: Integer);
+var
+  Geraet, Treiber, Anschluss: array[0..255] of Char;
+  Modus: PDeviceMode;
+  DruckerDC: HDC;
+begin
+  inherited Create;
+  if ADrucker = nil then
+    raise Exception.Create('Es ist kein Drucker verfuegbar.');
+  if (ABreiteMM <= 0) or (AHoeheMM <= 0) then
+    raise Exception.Create('Das freie Papierformat ist ungueltig.');
+  FDrucker := ADrucker;
+  FAlteAusrichtung := FDrucker.Orientation;
+  FDrucker.GetPrinter(Geraet, Treiber, Anschluss, FModus);
+  if FModus = 0 then
+    raise Exception.Create('Die Drucker-Papiereinstellung ist nicht verfuegbar.');
+  Modus := GlobalLock(FModus);
+  if Modus = nil then
+    RaiseLastOSError;
+  try
+    FAlteFelder := Modus^.dmFields;
+    FAltesPapier := Modus^.dmPaperSize;
+    FAltesPapierLaenge := Modus^.dmPaperLength;
+    FAltesPapierBreite := Modus^.dmPaperWidth;
+    FGeaendert := True;
+    Modus^.dmFields := (Modus^.dmFields or DM_PAPERSIZE or
+      DM_PAPERLENGTH or DM_PAPERWIDTH) and not DM_FORMNAME;
+    Modus^.dmPaperSize := DMPAPER_USER;
+    Modus^.dmPaperLength := Round(AHoeheMM * 10);
+    Modus^.dmPaperWidth := Round(ABreiteMM * 10);
+  finally
+    GlobalUnlock(FModus);
+  end;
+  FDrucker.Orientation := poPortrait;
+  DruckerDC := FDrucker.Handle;
+  if not PapierformatStimmtFrei(GetDeviceCaps(DruckerDC, PHYSICALWIDTH),
+    GetDeviceCaps(DruckerDC, PHYSICALHEIGHT),
+    GetDeviceCaps(DruckerDC, LOGPIXELSX), GetDeviceCaps(DruckerDC, LOGPIXELSY),
+    ABreiteMM, AHoeheMM) then
+    raise Exception.Create(
+      'Das freie Papierformat wird vom Drucker nicht unterstuetzt oder nicht gemeldet.');
+end;
+
 destructor TDruckerPapierEinstellung.Destroy;
 var
   Modus: PDeviceMode;
@@ -308,12 +382,31 @@ begin
     try
       Modus^.dmFields := FAlteFelder;
       Modus^.dmPaperSize := FAltesPapier;
+      Modus^.dmPaperLength := FAltesPapierLaenge;
+      Modus^.dmPaperWidth := FAltesPapierBreite;
     finally
       GlobalUnlock(FModus);
     end;
     FDrucker.Orientation := FAlteAusrichtung;
   end;
   inherited Destroy;
+end;
+
+procedure TDruckvorschauForm.BindeDaten(AAusgabeZeilen, ANummernZusaetze,
+  AAlphabetListe, AWeiterePersonen: TDataSet);
+begin
+  FAusgabeZeilen := AAusgabeZeilen;
+  FNummernZusaetze := ANummernZusaetze;
+  FAlphabetListe := AAlphabetListe;
+  FWeiterePersonen := AWeiterePersonen;
+end;
+
+procedure TDruckvorschauForm.SicherstellenDaten;
+begin
+  if (FAusgabeZeilen = nil) and (DataModule2 <> nil) then
+    BindeDaten(DataModule2.AusgabeZeilenDataSet,
+      DataModule2.NummernZusaetzeDataSet, DataModule2.AlphabetListeDataSet,
+      DataModule2.WeiterePersonenDataSet);
 end;
 
 procedure TDruckvorschauForm.GeneratorWerkzeugResize(Sender: TObject);
@@ -425,6 +518,9 @@ begin
   btnA3.Caption := 'A 3';
   btnA3.Visible := True;
   btnA.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
 end;
 
 procedure TDruckvorschauForm.SetzeVorschauSpalten(ASpalten: Integer);
@@ -445,6 +541,7 @@ function TDruckvorschauForm.Ausgabeeinstellungen: TVorschauAusgabeeinstellungen;
 begin
   Result.A3 := FVorschauA3;
   Result.Querformat := FVorschauQuerformat;
+  Result.Frei := FVorschauFrei;
 end;
 
 procedure TDruckvorschauForm.MeldeAusgabeeinstellungen(
@@ -467,6 +564,25 @@ begin
     Exit;
   Alt := Ausgabeeinstellungen;
   FVorschauA3 := AA3;
+  MeldeAusgabeeinstellungen(Alt);
+  if FFamilienblattAktiv then
+    bildneu;
+end;
+
+procedure TDruckvorschauForm.SetzeVorschauFrei(AFrei: Boolean);
+var
+  Alt: TVorschauAusgabeeinstellungen;
+begin
+  if FVorschauFrei = AFrei then
+  begin
+    if chkFrei.Checked <> AFrei then
+      chkFrei.Checked := AFrei;
+    Exit;
+  end;
+  Alt := Ausgabeeinstellungen;
+  FVorschauFrei := AFrei;
+  if chkFrei.Checked <> AFrei then
+    chkFrei.Checked := AFrei;
   MeldeAusgabeeinstellungen(Alt);
   if FFamilienblattAktiv then
     bildneu;
@@ -515,6 +631,9 @@ begin
   lblSchriftart.Visible := False;
   btnA.Visible := False;
   btnA3.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
   sbtWert6.Enabled := False;
   sbtWert1.Enabled := True;
   sbtWert3.Visible := True;
@@ -557,6 +676,9 @@ begin
   lblSchriftart.Visible := False;
   btnA.Visible := False;
   btnA3.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
   sbtWert6.Enabled := False;
   sbtWert1.Enabled := True;
   sbtWert3.Visible := False;
@@ -613,6 +735,9 @@ begin
   SynchronisiereAusrichtungswahl;
   btnA3.Caption := 'A 3';
   btnA3.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := True;
   lblSchriftart.Visible := False;
   btnA.Visible := False;
   sbtWert3.Visible := False;
@@ -640,6 +765,9 @@ begin
   lblSchriftart.Visible := True;
   btnA.Visible := True;
   btnA3.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
   sbtWert3.Visible := True;
   sbtWert6.Visible := False;
   ErzeugeFamilienblattseiten;
@@ -673,6 +801,9 @@ begin
   lblSchriftart.Visible := True;
   btnA.Visible := True;
   btnA3.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
   sbtWert3.Visible := True;
   sbtWert6.Visible := False;
   ErzeugeFamilienblattseiten;
@@ -730,6 +861,13 @@ begin
 
   if FGrafik <> nil then
   begin
+    if FVorschauFrei then
+    begin
+      seitenBreite := FGrafikBereich.Right - FGrafikBereich.Left;
+      seitenHoehe := FGrafikBereich.Bottom - FGrafikBereich.Top;
+      if seitenBreite < 1 then seitenBreite := 1;
+      if seitenHoehe < 1 then seitenHoehe := 1;
+    end;
     FreeAndNil(FGrafikSeitenbild);
     FGrafikSeitenbild := TBitmap.Create;
     FGrafikSeitenbild.Width := seitenBreite;
@@ -822,8 +960,16 @@ begin
   begin
     if AIndex <> 0 then
       raise Exception.Create('Ungueltige Grafikseite.');
-    RandX := ABreite div 25;
-    RandY := AHoehe div 25;
+    if FVorschauFrei then
+    begin
+      RandX := 0;
+      RandY := 0;
+    end
+    else
+    begin
+      RandX := ABreite div 25;
+      RandY := AHoehe div 25;
+    end;
     InhaltBreite := FGrafikBereich.Right - FGrafikBereich.Left;
     InhaltHoehe := FGrafikBereich.Bottom - FGrafikBereich.Top;
     Faktor := (ABreite - 2 * RandX) / InhaltBreite;
@@ -860,19 +1006,32 @@ begin
   try
     if FGrafik <> nil then
     begin
-      pdfBreite := Round(FGrafikSeitenbild.Width * 72 / 96);
-      pdfHoehe := Round(FGrafikSeitenbild.Height * 72 / 96);
       GrafikBreite := FGrafikBereich.Right - FGrafikBereich.Left;
       GrafikHoehe := FGrafikBereich.Bottom - FGrafikBereich.Top;
-      RandX := pdfBreite div 25;
-      RandY := pdfHoehe div 25;
-      Faktor := (pdfBreite - 2 * RandX) / GrafikBreite;
-      if (pdfHoehe - 2 * RandY) / GrafikHoehe < Faktor then
-        Faktor := (pdfHoehe - 2 * RandY) / GrafikHoehe;
-      GrafikX := (pdfBreite - GrafikBreite * Faktor) / 2 -
-        FGrafikBereich.Left * Faktor;
-      GrafikY := (pdfHoehe - GrafikHoehe * Faktor) / 2 -
-        FGrafikBereich.Top * Faktor;
+      if FVorschauFrei then
+      begin
+        pdfBreite := Round(GrafikBreite * 72 / 96);
+        pdfHoehe := Round(GrafikHoehe * 72 / 96);
+        if pdfBreite < 1 then pdfBreite := 1;
+        if pdfHoehe < 1 then pdfHoehe := 1;
+        Faktor := 72 / 96;
+        GrafikX := -FGrafikBereich.Left * Faktor;
+        GrafikY := -FGrafikBereich.Top * Faktor;
+      end
+      else
+      begin
+        pdfBreite := Round(FGrafikSeitenbild.Width * 72 / 96);
+        pdfHoehe := Round(FGrafikSeitenbild.Height * 72 / 96);
+        RandX := pdfBreite div 25;
+        RandY := pdfHoehe div 25;
+        Faktor := (pdfBreite - 2 * RandX) / GrafikBreite;
+        if (pdfHoehe - 2 * RandY) / GrafikHoehe < Faktor then
+          Faktor := (pdfHoehe - 2 * RandY) / GrafikHoehe;
+        GrafikX := (pdfBreite - GrafikBreite * Faktor) / 2 -
+          FGrafikBereich.Left * Faktor;
+        GrafikY := (pdfHoehe - GrafikHoehe * Faktor) / 2 -
+          FGrafikBereich.Top * Faktor;
+      end;
       WPPDFPrinter1.AddMetafilePage(FGrafik, pdfBreite, pdfHoehe,
         Faktor, GrafikX, GrafikY);
       WPPDFPrinter1.FinishDocument;
@@ -967,6 +1126,8 @@ end;
 procedure TDruckvorschauForm.btnA3Click(Sender: TObject);
 begin
   { (0055DA68) Papierformat fuer die Ausgabe umschalten. }
+  if FVorschauFrei then
+    SetzeVorschauFrei(False);
   if btnA3.Caption = 'A 3' then
   begin
     SetzeVorschauPapierformat(True);
@@ -977,6 +1138,11 @@ begin
     SetzeVorschauPapierformat(False);
     btnA3.Caption := 'A 3';
   end;
+end;
+
+procedure TDruckvorschauForm.chkFreiClick(Sender: TObject);
+begin
+  SetzeVorschauFrei(chkFrei.Checked);
 end;
 
 procedure TDruckvorschauForm.Speichernunter1Click;
@@ -991,6 +1157,7 @@ var
   tab: AnsiString;           //[ebp-0C]  #9 (55CF84) Spaltentrenner der Datenzeilen
   cap: AnsiString;           //Form15.QRLabel3.Caption (Kopf-Variante)
 begin
+  SicherstellenDaten;
   if (FTabellenSeiten <> nil) and FTabellenSeiten.IstFoko then
     Exit;
   { (0055BDB0) Bericht als Textdatei sichern: der SaveDialog liefert den
@@ -1210,30 +1377,30 @@ begin
               //0055CAA8-0055CB6A: Table22 [1B4] open/first; der
               //EOF-Test steht doppelt (Schleifenkopf 0055CB6A und
               //Rueckweg 0055CB7E) - wie in Unit18/Unit19 uebernommen.
-              DataModule2.tblNummernZusaetze.Open;                     //0055CAA8
-              DataModule2.tblNummernZusaetze.First;                    //0055CABA
-              while not DataModule2.tblNummernZusaetze.EOF do
+              FNummernZusaetze.Open;                     //0055CAA8
+              FNummernZusaetze.First;                    //0055CABA
+              while not FNummernZusaetze.EOF do
               begin
                 //0055CAD1-0055CB39: @LStrCatN(4) in Push-Reihenfolge
                 //= No (1BC) + #9 ([ebp-0C]) + Zus (1C0) + s ([ebp-8]).
-                Writeln(F, DataModule2.tblNummernZusaetzeNo.AsString + tab +
-                           DataModule2.tblNummernZusaetzeZus.AsString + s);
-                DataModule2.tblNummernZusaetze.Next;                   //0055CB3E
+                Writeln(F, FNummernZusaetze.FieldByName('No').AsString + tab +
+                           FNummernZusaetze.FieldByName('Zus').AsString + s);
+                FNummernZusaetze.Next;                   //0055CB3E
               end;
             end
             else
             begin
               //0055CB89-0055CC45: Table14 [0E0] open/first, mit
               //demselben doppelten EOF-Test (0055CC45/0055CC59).
-              DataModule2.tblAusgabeZeilen.Open;                     //0055CB89
-              DataModule2.tblAusgabeZeilen.First;                    //0055CB9B
-              while not DataModule2.tblAusgabeZeilen.EOF do
+              FAusgabeZeilen.Open;                     //0055CB89
+              FAusgabeZeilen.First;                    //0055CB9B
+              while not FAusgabeZeilen.EOF do
               begin
                 //0055CBB2-0055CC14: CatN(4) = Zeile (1E8) + #9 +
                 //Nm (1EC) + s.
-                Writeln(F, DataModule2.tblAusgabeZeilenZeile.AsString + tab +
-                           DataModule2.tblAusgabeZeilenNm.AsString + s);
-                DataModule2.tblAusgabeZeilen.Next;                   //0055CC19
+                Writeln(F, FAusgabeZeilen.FieldByName('Zeile').AsString + tab +
+                           FAusgabeZeilen.FieldByName('Nm').AsString + s);
+                FAusgabeZeilen.Next;                   //0055CC19
               end;
             end;
           end
@@ -1246,14 +1413,14 @@ begin
             begin
               //0055CC92-0055CD25: Table27 [1F8] open/first; der
               //EOF-Test steht wieder doppelt (0055CCB6/0055CD39).
-              DataModule2.tblAlphabetListe.Open;                     //0055CC92
-              DataModule2.tblAlphabetListe.First;                    //0055CCA4
-              while not DataModule2.tblAlphabetListe.EOF do
+              FAlphabetListe.Open;                     //0055CC92
+              FAlphabetListe.First;                    //0055CCA4
+              while not FAlphabetListe.EOF do
               begin
                 //0055CCB8-0055CCEF: @LStrCat haengt s ([ebp-8]) an
                 //Namvorn (20C) an - nur zwei Operanden, kein Tab.
-                Writeln(F, DataModule2.tblAlphabetListeNamvorn.AsString + s);
-                DataModule2.tblAlphabetListe.Next;                   //0055CCF9
+                Writeln(F, FAlphabetListe.FieldByName('Namvorn').AsString + s);
+                FAlphabetListe.Next;                   //0055CCF9
               end;
             end
             else
@@ -1262,13 +1429,13 @@ begin
               //Table14 [0E0]; ACHTUNG: hier ist die Reihenfolge der
               //CatN(4)-Pushes Nm + #9 + Zeile + s - im Gegensatz zum
               //Nach/Vorf/OFB-Zweig oben (Zeile + #9 + Nm + s).
-              DataModule2.tblAusgabeZeilen.Open;                     //0055CD44
-              DataModule2.tblAusgabeZeilen.First;                    //0055CD56
-              while not DataModule2.tblAusgabeZeilen.EOF do
+              FAusgabeZeilen.Open;                     //0055CD44
+              FAusgabeZeilen.First;                    //0055CD56
+              while not FAusgabeZeilen.EOF do
               begin
-                Writeln(F, DataModule2.tblAusgabeZeilenNm.AsString + tab +
-                           DataModule2.tblAusgabeZeilenZeile.AsString + s); //0055CD6D-0055CDCB
-                DataModule2.tblAusgabeZeilen.Next;                   //0055CDDA
+                Writeln(F, FAusgabeZeilen.FieldByName('Nm').AsString + tab +
+                           FAusgabeZeilen.FieldByName('Zeile').AsString + s); //0055CD6D-0055CDCB
+                FAusgabeZeilen.Next;                   //0055CDDA
               end;
             end;
           end;
@@ -1442,6 +1609,7 @@ begin
   FVorschauSpalten := 1;
   FVorschauA3 := False;
   FVorschauQuerformat := False;
+  FVorschauFrei := False;
   SynchronisiereAusrichtungswahl;
   FListenZeilen := TStringList.Create;
   FFamilienblattText := TStringList.Create;
@@ -1507,6 +1675,9 @@ begin
   end;
   FVorschauA3 := False;
   FVorschauQuerformat := False;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
   SynchronisiereAusrichtungswahl;
   btnA3.Caption := 'A 3';
   if gJahresFilter > 1 then
@@ -1517,6 +1688,7 @@ procedure TDruckvorschauForm.sbtWert6Click(Sender: TObject);
 var
   F: TextFile;
 begin
+  SicherstellenDaten;
   { (0055DCC4) Alle bersichtsseiten als HTML-Datei speichern: nur im
     OFB-Modus wird der Speichern-Dialog angeboten, danach schreibt die
     Methode eine HTML-Datei (DOCTYPE, ofb.css-Verweis, Ueberschrift aus
@@ -1550,27 +1722,27 @@ begin
           gNamensZeile := '              ';
           Writeln(F, '<BODY>');                    //0055DE0C-DE21
           Writeln(F, '<B>' + gStrWert16 + '</B><HR>'); //0055DE26-DE5D (@LStrCatN 3)
-          DataModule2.tblAusgabeZeilen.Open;                //0055DE62-DE6F
-          DataModule2.tblAusgabeZeilen.First;               //0055DE74-DE81
+          FAusgabeZeilen.Open;                //0055DE62-DE6F
+          FAusgabeZeilen.First;               //0055DE74-DE81
           Writeln(F, '<OL>');                      //0055DE86-DE9B
           //0055DEA0: Schleifenkopf - der FEOF-Test steht doppelt (der
           //Rueckweg prueft @0055DFAD und springt bei EOF nach 55DFDD in
           //die Folge, die Bedingung @0055DFC3 springt bei nicht-EOF in
           //den Koerper 55DEA5); identisch zur Table16-Schleife in Unit18.
-          while not DataModule2.tblAusgabeZeilen.EOF do
+          while not FAusgabeZeilen.EOF do
           begin
             //0055DEA5-0055DED5: Ortsnamen-Teil nur bei nicht leerem
             //Table14Nm (jbe 55DEF1), sonst ohne "<li>"-Start.
-            if Trim(DataModule2.tblAusgabeZeilenNm.AsString) <> '' then
+            if Trim(FAusgabeZeilen.FieldByName('Nm').AsString) <> '' then
               Writeln(F, '<p></p><li>');           //0055DED7-DEEC
             //0055DEF1-0055DF21: Personenzeile mit "<br>"-Umbruch, wenn
             //Table14Zeile Text enthaelt; der else-Zweig @0055DF68
             //schreibt dieselbe Zeile ohne Anhaengsel.
-            if Trim(DataModule2.tblAusgabeZeilenZeile.AsString) <> '' then
-              Writeln(F, DataModule2.tblAusgabeZeilenZeile.AsString + '<br>') //0055DF23-DF66
+            if Trim(FAusgabeZeilen.FieldByName('Zeile').AsString) <> '' then
+              Writeln(F, FAusgabeZeilen.FieldByName('Zeile').AsString + '<br>') //0055DF23-DF66
             else
-              Writeln(F, DataModule2.tblAusgabeZeilenZeile.AsString);         //0055DF68-DF96
-            DataModule2.tblAusgabeZeilen.Next;               //0055DF9B-DFA8
+              Writeln(F, FAusgabeZeilen.FieldByName('Zeile').AsString);         //0055DF68-DF96
+            FAusgabeZeilen.Next;               //0055DF9B-DFA8
           end;
           Writeln(F, '</li></OL>');                 //0055DFDD-DFF2
           Writeln(F, '<HR>');                       //0055DFF7-E00C
@@ -1631,6 +1803,7 @@ end;
 
 procedure TDruckvorschauForm.FormShow(Sender: TObject);
 begin
+  SicherstellenDaten;
   { (0055BA2C) Die Form skaliert sich nicht mit, die benoetigten
     Tabellen (14, 16 und 22) werden geoeffnet und die Vorschau auf
     100 % mit dem Icon "Seitenbreite" initialisiert. }
@@ -1638,9 +1811,9 @@ begin
   if not ((FListenAktiv and FListenOhneArbeitstabellen) or
     (FTabellenSeiten <> nil) or (FGrafik <> nil)) then
   begin
-    DataModule2.tblAusgabeZeilen.Open;
-    DataModule2.tblWeiterePersonen.Open;
-    DataModule2.tblNummernZusaetze.Open;
+    FAusgabeZeilen.Open;
+    FWeiterePersonen.Open;
+    FNummernZusaetze.Open;
   end;
   FVorschauZoom := 100;
   cmbWert1.ItemIndex := 0;
@@ -1649,6 +1822,9 @@ begin
   FVorschauSeite := 1;
   showpagenumber;
   FVorschauA3 := False;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := FGrafik <> nil;
   if FGrafik <> nil then
     FVorschauQuerformat := FGrafikBereich.Right - FGrafikBereich.Left >
       FGrafikBereich.Bottom - FGrafikBereich.Top
@@ -1693,7 +1869,7 @@ end;
 
 procedure TDruckvorschauForm.Drucken1Click;
 var
-  i, ersteSeite, letzteSeite: Integer;
+  i, ersteSeite, letzteSeite, BreiteMM, HoeheMM: Integer;
   Papier: TDruckerPapierEinstellung;
 begin
   if FFamilienblattAktiv then
@@ -1713,8 +1889,18 @@ begin
       (ersteSeite > letzteSeite) then
       raise Exception.Create('Der ausgewaehlte Druckseitenbereich ist ungueltig.');
 
-    Papier := TDruckerPapierEinstellung.Create(Printer, FVorschauA3,
-      FVorschauQuerformat);
+    if FVorschauFrei and (FGrafik <> nil) then
+    begin
+      BreiteMM := Round((FGrafikBereich.Right - FGrafikBereich.Left) *
+        25.4 / 96);
+      HoeheMM := Round((FGrafikBereich.Bottom - FGrafikBereich.Top) *
+        25.4 / 96);
+      Papier := TDruckerPapierEinstellung.CreateFrei(Printer, BreiteMM,
+        HoeheMM);
+    end
+    else
+      Papier := TDruckerPapierEinstellung.Create(Printer, FVorschauA3,
+        FVorschauQuerformat);
     try
       Printer.BeginDoc;
       try

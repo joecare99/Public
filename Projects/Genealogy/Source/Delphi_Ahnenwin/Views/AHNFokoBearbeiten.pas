@@ -20,7 +20,11 @@ type
   TForm21 = class(TForm)
   private
     FExportdatei: TextFile;
+    FQuelle: TDataSource;
+    FMitglieder: TDataSet;
     procedure SchreibeExportzeile(const AZeile: TFokoExportzeile);
+  public
+    procedure BindeDaten(AMitglieder: TDataSet);
   published
     dbgFoko: TDBGrid; //2F0
     lblSortierhinweis: TLabel; //2F4
@@ -50,6 +54,15 @@ uses AHNDruckvorschau, AHNGlobals, AHNFokoText;
   listings, method by method. The bodies that are still missing are
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
+
+procedure TForm21.BindeDaten(AMitglieder: TDataSet);
+begin
+  FMitglieder := AMitglieder;
+  if FQuelle = nil then
+    FQuelle := TDataSource.Create(Self);
+  FQuelle.DataSet := FMitglieder;
+  dbgFoko.DataSource := FQuelle;
+end;
 
 procedure TForm21.sbtDruckenClick(Sender: TObject);
 var

@@ -52,6 +52,8 @@ begin
   Result.MitNummer := gIntWert122 = 1;
   Result.MitID := gIntWert123 = 1;
   Result.MitBild := gSuchZaehler = 1;
+  Result.Halbspalten := gGrafikVorfahrenZentriert or
+    (gGrafikVorfahrenLueckenHalbspalten > 0);
 end;
 
 procedure SchreibeGrafikZeichnenAltzustand(const AZustand: TGrafikZeichnenZustand;
@@ -78,6 +80,8 @@ begin
   Result.Hausname := gIntWert125 = 1;
   Result.Zusatzbreite := gIntWert1312;
   Result.TextAnzahl := gIntWert1321;
+  Result.Zentriert := gGrafikVorfahrenZentriert;
+  Result.LueckenHalbspalten := gGrafikVorfahrenLueckenHalbspalten;
 end;
 
 procedure SchreibeGrafikLayoutAltzustand(const AZustand: TGrafikLayoutZustand;
@@ -169,6 +173,8 @@ end;
 
 procedure InitialisiereGrafikAltzustand;
 begin
+  gGrafikVorfahrenZentriert := False;
+  gGrafikVorfahrenLueckenHalbspalten := 0;
   gIntWert1323 := $35C;
   gIntWert1324 := $258;
   gIntWert136 := 0;

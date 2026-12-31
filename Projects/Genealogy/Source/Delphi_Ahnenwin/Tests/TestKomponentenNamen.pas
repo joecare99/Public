@@ -658,9 +658,9 @@ end;
 
 procedure TKomponentenNamenTests.TestForm3ImportExportNamen;
 const
-  alte: array[0..9] of string =
+  alte: array[0..8] of string =
     ('Label1', 'Label3', 'Label2', 'Edit1', 'BitBtn2', 'Edit2', 'Button1',
-     'Query1', 'OpenDialog1', 'SaveDialog1');
+     'OpenDialog1', 'SaveDialog1');
 var
   f: TForm3;
   i: Integer;
@@ -669,7 +669,7 @@ begin
   f := TForm3.Create(nil);
   try
     CheckEquals('Auswahl', f.Caption, 'Form3-DFM gestreamt');
-    CheckEquals(10, f.ComponentCount, 'zehn Komponenten benannt');
+    CheckEquals(9, f.ComponentCount, 'neun Komponenten benannt');
     Check(KomponentVon(f, 'lblNameOder') is TLabel, 'lblNameOder ist TLabel');
     Check(KomponentVon(f, 'lblDatensatzNr') is TLabel,
       'lblDatensatzNr ist TLabel');
@@ -681,7 +681,6 @@ begin
     Check(KomponentVon(f, 'bbtSchonGefunden') is TBitBtn,
       'bbtSchonGefunden ist TBitBtn');
     Check(KomponentVon(f, 'btnSuchen') is TButton, 'btnSuchen ist TButton');
-    Check(KomponentVon(f, 'qryAuswahl') is TQuery, 'qryAuswahl ist TQuery');
     Check(KomponentVon(f, 'dlgOeffnen') is TOpenDialog,
       'dlgOeffnen ist TOpenDialog');
     Check(KomponentVon(f, 'dlgSpeichern') is TSaveDialog,

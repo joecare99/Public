@@ -2,7 +2,7 @@ unit AHNGedcomExtendedLocationKopie;
 
 interface
 
-uses DBTables;
+uses DB;
 
 type
   TAhnenGedcomErweiterterOrt = record
@@ -13,11 +13,12 @@ type
 
 procedure LeseAhnenGedcomOrtsangabe(
   var ADatensatz: TAhnenGedcomErweiterterOrt; const AZeile: AnsiString);
-procedure SchreibeAhnenGedcomErweitertenOrt(AZiel: TTable;
+procedure SchreibeAhnenGedcomErweitertenOrt(AZiel: TDataSet;
   const ADatensatz: TAhnenGedcomErweiterterOrt);
 
 implementation
 
+uses AHNDatenmodul;
 procedure LeseAhnenGedcomOrtsangabe(
   var ADatensatz: TAhnenGedcomErweiterterOrt; const AZeile: AnsiString);
 begin
@@ -53,10 +54,10 @@ begin
   end;
 end;
 
-procedure SchreibeAhnenGedcomErweitertenOrt(AZiel: TTable;
+procedure SchreibeAhnenGedcomErweitertenOrt(AZiel: TDataSet;
   const ADatensatz: TAhnenGedcomErweiterterOrt);
 begin
-  if AZiel.FindKey([ADatensatz.Ort]) then
+  if TDataModule2.DataSetFindKey(AZiel, [ADatensatz.Ort]) then
     AZiel.Edit
   else
     AZiel.Append;

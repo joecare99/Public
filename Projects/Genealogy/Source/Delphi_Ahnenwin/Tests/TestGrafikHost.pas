@@ -31,6 +31,7 @@ type
     procedure TestQuellenlisteOeffnetVorschau;
     procedure TestSicherungEnthaeltVerborgenePersonenfelder;
     procedure TestGrafikdatenquelleKannEingesetztWerden;
+    procedure TestGrafikOptionenLayoutSteuerung;
     procedure TestFaecherMenueUndAusgabe;
     procedure TestSplashUndUeberTexte;
     procedure TestProgrammInfoMenue;
@@ -215,6 +216,42 @@ begin
     on E: Exception do FFaecherFehler := E.Message;
   end;
   DruckvorschauForm.Close;
+end;
+
+procedure TGrafikHostTests.TestGrafikOptionenLayoutSteuerung;
+var
+  Optionen: TForm12;
+  AlterModus: string;
+  AltZentriert: Boolean;
+  AltHalbspalten: Integer;
+begin
+  AlterModus := gModus;
+  AltZentriert := gGrafikVorfahrenZentriert;
+  AltHalbspalten := gGrafikVorfahrenLueckenHalbspalten;
+  Optionen := TForm12.Create(nil);
+  try
+    gModus := 'Vorgr2';
+    gGrafikVorfahrenZentriert := False;
+    gGrafikVorfahrenLueckenHalbspalten := 1;
+    Optionen.FormShow(nil);
+    Check(Optionen.chkZentriert.Visible);
+    Check(Optionen.cmbHalbspalten.Visible);
+    Check(not Optionen.chkZentriert.Checked);
+    CheckEquals(1, Optionen.cmbHalbspalten.ItemIndex);
+    Check(Optionen.cmbHalbspalten.Enabled);
+    Optionen.chkZentriert.Checked := True;
+    Optionen.chkZentriertClick(nil);
+    Check(not Optionen.cmbHalbspalten.Enabled);
+    gModus := 'Vorgr1';
+    Optionen.FormShow(nil);
+    Check(not Optionen.chkZentriert.Visible);
+    Check(not Optionen.cmbHalbspalten.Visible);
+  finally
+    Optionen.Free;
+    gModus := AlterModus;
+    gGrafikVorfahrenZentriert := AltZentriert;
+    gGrafikVorfahrenLueckenHalbspalten := AltHalbspalten;
+  end;
 end;
 
 procedure TGrafikHostTests.TestFaecherMenueUndAusgabe;

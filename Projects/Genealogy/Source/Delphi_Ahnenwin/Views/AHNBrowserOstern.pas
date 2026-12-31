@@ -80,7 +80,7 @@ implementation
 
 uses
   AHNGlobals, AHNHelpers, AHNViewModel, AHNBrowserOsternVM, AHNHauptfenster,
-  AHNFamilienblattBilder, AHNProgrammAusgabe;
+  AHNFamilienblattBilder, AHNProgrammAusgabe, AHNDatenmodul;
 
 {$R ..\Forms\BrowserOstern.DFM}
 
@@ -206,6 +206,7 @@ end;
 procedure TForm10.sbtAlleClick(Sender: TObject);
 begin
   { The list of the person is shown. }
+  Form32.BindeDaten(DataModule2.AusgabeZeilenDataSet);
   Form32.Show;
 end;
 

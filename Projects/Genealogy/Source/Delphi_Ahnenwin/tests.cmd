@@ -33,7 +33,7 @@ if errorlevel 1 goto :fail
 
 cd /d "%OUT%"
 echo [tests] compiling test units from source ...
-for %%T in (TestOrtVorschlaege TestHelpers TestDatum TestWochentag TestZahl25 TestEheVM TestEheFrame TestFrameGrafik TestEheHost TestAuswahl TestAuswahlVM TestViewModel TestAnzeige TestBild TestStart TestKonfiguration TestTabellenLeerlauf TestDialogDienst TestSicherung TestSicherungsSchreiber TestBilderGalerie TestBilderGalerieVM TestGeschwister TestText TestVirtuelleFelder TestSuche TestAdresse TestPersonenEntwurf GoldenKontext TestGolden TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestAuswahlHost TestKomponentenNamen TestKalender TestFamilienblatt TestAhnenDOSKopie TestGedcomBaum TestGedcomModell TestGedcomEheKopie TestGedcomPhase3EheKopie TestGedcomTextRecordKopie TestGedcomPersonStartKopie TestGedcomPersonContactKopie TestGedcomPersonAddressKopie TestGedcomPersonSourceKopie TestGedcomPersonEreignisQuelleKopie TestGedcomExtendedLocationKopie TestGedcomSourceTitleRecordKopie TestGedcomNoteRecordKopie TestGedcomPlaceRecordKopie TestOSBPersonKopie TestOSBEhenKopie TestListenvorschau TestGlobaleSucheDruck TestQuellenlisteDruck TestOrtslisteDruck TestPersonenlisteDruck TestFamilienblattDruck TestSpitzbasisDruck TestGeschachtelteNachfahren TestSmoke TestFpPdf) do (
+for %%T in (TestOrtVorschlaege TestHelpers TestDatum TestWochentag TestZahl25 TestEheVM TestEheFrame TestFrameGrafik TestEheHost TestAuswahl TestAuswahlVM TestViewModel TestAnzeige TestBild TestStart TestKonfiguration TestArchitektur TestFilterDaten TestTabellenLeerlauf TestDialogDienst TestSicherung TestSicherungsSchreiber TestBilderGalerie TestBilderGalerieVM TestGeschwister TestText TestVirtuelleFelder TestSuche TestAdresse TestPersonenEntwurf GoldenKontext TestGolden TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestAuswahlHost TestKomponentenNamen TestKalender TestFamilienblatt TestAhnenDOSKopie TestGedcomBaum TestGedcomModell TestGedcomEheKopie TestGedcomPhase3EheKopie TestGedcomTextRecordKopie TestGedcomPersonStartKopie TestGedcomPersonContactKopie TestGedcomPersonAddressKopie TestGedcomPersonSourceKopie TestGedcomPersonEreignisQuelleKopie TestGedcomExtendedLocationKopie TestGedcomSourceTitleRecordKopie TestGedcomNoteRecordKopie TestGedcomPlaceRecordKopie TestOSBPersonKopie TestOSBEhenKopie TestListenvorschau TestGlobaleSucheDruck TestQuellenlisteDruck TestOrtslisteDruck TestPersonenlisteDruck TestFamilienblattDruck TestSpitzbasisDruck TestGeschachtelteNachfahren TestSmoke TestFpPdf) do (
   "%DCC%" -B -Q -N0"%DCU%" -E"%OUT%" -U"%U%" "%ROOT%Tests\%%T.pas"
   if errorlevel 1 goto :fail
 )
@@ -67,3 +67,5 @@ exit /b 0
 :fail
 echo [tests] FAILED
 exit /b 1
+
+

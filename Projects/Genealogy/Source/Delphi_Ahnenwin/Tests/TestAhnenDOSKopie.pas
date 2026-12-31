@@ -6,7 +6,7 @@ implementation
 
 uses
   Windows, SysUtils, Classes, DB, DBClient, DBTables, TestFramework,
-  AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNAltImportDaten, AHNOSBKopie,
+  AHNAhnenDOSKopie, AHNDatenmodul, AHNOSBKopie,
   AHNZeichenHelfer;
 
 const
@@ -510,7 +510,7 @@ begin
         Quelle.FieldDefs.Add(Feldnamen[i], ftString, Feldgroessen[i]);
       end;
     Quelle.CreateTable;
-    ErstelleAhnenDOSHilfstabelle(Ziel, Verzeichnis);
+    TDataModule2.ErstelleAhnenDOSHilfstabelleTabelle(Ziel, Verzeichnis);
     CheckEquals(43, Ziel.FieldDefs.Count);
     CheckEquals('ein', Ziel.IndexName);
     Ehe.CreateTable;
@@ -531,7 +531,7 @@ begin
     end;
     Quelle.FieldByName('code').AsString := '0000000000000002 0000 0007 ';
     Quelle.Post;
-    OeffneAhnenDOSImportQuelle(Quelle,
+    TDataModule2.OeffneAhnenDOSImportQuelleTabelle(Quelle,
       IncludeTrailingPathDelimiter(Verzeichnis) + 'ahnen.dbf');
     CheckEquals(42, Quelle.FieldByName('num').AsInteger);
     for i := Low(Feldnamen) to High(Feldnamen) do

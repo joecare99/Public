@@ -12,6 +12,7 @@ type
     procedure TestAnzeigeBewahrtGedcomAenderungszeit;
     procedure TestRufnameSpitznameUndTodesursache;
     procedure TestVornamenMitKommaImport;
+    procedure TestOrtsnameMitKommaImport;
     procedure TestFehlerprotokollImAbbruchdialog;
     procedure TestFamilieAnBestehendeDatenAnfuegen;
     procedure TestFamilienwohnsitzOhneAufloesbarenPartner;
@@ -723,6 +724,56 @@ begin
     CheckEquals('Max Franz', DataModule2.tblPersonenVornamen.AsString);
     Check(DataModule2.tblPersonen.FindKey([Nummer + 2]));
     CheckEquals('Anna Maria', DataModule2.tblPersonenVornamen.AsString);
+  finally
+    Ergebnis.Free;
+    Modell.Free;
+    Dokument.Free;
+    Gedcom.Free;
+    if FileExists(Pfad) then DeleteFile(PChar(Pfad));
+  end;
+end;
+
+procedure TGedcomImportTests.TestOrtsnameMitKommaImport;
+var
+  Pfad: string;
+  Gedcom: TStringList;
+  Dokument: TGedcomDokument;
+  Modell: TGedcomModell;
+  Ergebnis: TGedcomImportErgebnis;
+  Nummer: Integer;
+begin
+  CheckEquals('', SetupFehler);
+  Pfad := TempDatenPfad + 'ortsname-komma-test.ged';
+  Gedcom := TStringList.Create;
+  Dokument := TGedcomDokument.Create;
+  Modell := nil;
+  Ergebnis := nil;
+  try
+    Gedcom.Text := '0 HEAD'#13#10'1 CHAR ANSI'#13#10 +
+      '1 PLAC'#13#10'2 FORM place, county, state, country'#13#10 +
+      '0 @I1@ INDI'#13#10'1 NAME Max /Test/'#13#10 +
+      '1 BIRT'#13#10'2 PLAC Kommaort, Oberteil'#13#10 +
+      '3 _LOC @P1@'#13#10 +
+      '0 @P1@ _LOC'#13#10'1 NAME Kommaort, Oberteil'#13#10 +
+      '1 _FCNTY Testkreis'#13#10'1 _FSTAE Testland'#13#10 +
+      '1 _FCTRY DE'#13#10'0 TRLR'#13#10;
+    Gedcom.SaveToFile(Pfad);
+    DataModule2.tblPersonen.CheckBrowseMode;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.Last;
+    Nummer := DataModule2.tblPersonenNummer.AsInteger;
+    Dokument.LadeDatei(Pfad);
+    Modell := TGedcomModell.Create(Dokument);
+    Ergebnis := ImportiereGedcomModell(Dokument, Modell);
+    Check(DataModule2.tblPersonen.FindKey([Nummer + 1]));
+    CheckEquals('Kommaort, Oberteil',
+      DataModule2.tblPersonenGebort.AsString,
+      'Komma im Ortsnamen bleibt im Personenfeld erhalten');
+    Check(DataModule2.tblOrte.FindKey(['Kommaort, Oberteil']),
+      'Ortsdatensatz mit Komma im Namen wird angelegt');
+    CheckEquals('Testkreis', DataModule2.tblOrteLkr.AsString);
+    CheckEquals('Testland', DataModule2.tblOrteBland.AsString);
+    CheckEquals('DE', DataModule2.tblOrteLand.AsString);
   finally
     Ergebnis.Free;
     Modell.Free;
