@@ -14,7 +14,7 @@ type
     Masse: TGrafikRasterMasse;
     GrafikSkala, Skala: Extended;
     Anzahl, Proband, Generationen, RasterMaximum, MaxX, MaxY: Integer;
-    MitKekule, MitNummer, MitID, MitBild: Boolean;
+    MitKekule, MitNummer, MitID, MitBild, Halbspalten: Boolean;
   end;
 
 procedure ZeichneGrafikSitzung(ACanvas: TCanvas; AQuelle: TGrafikPersonenQuelle;
@@ -42,6 +42,7 @@ begin
     Vorfahren.Personen.MitNummer := AZustand.MitNummer;
     Vorfahren.Personen.MitID := AZustand.MitID;
     Vorfahren.Personen.MitBild := AZustand.MitBild;
+    Vorfahren.Personen.Halbspalten := AZustand.Halbspalten and AVertikal;
     Vorfahren.Personen.Vertikal := AVertikal;
     Vorfahren.Proband := AZustand.Proband;
     Vorfahren.Generationen := AZustand.Generationen;

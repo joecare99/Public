@@ -10,7 +10,8 @@ uses
   AHNPersonenDaten, AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag,
   AHNPersonenlisteVertrag, AHNExcelVertrag, AHNListenFortschrittVertrag,
   AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung,
-  AHNVerwandtschaftsQuelle;
+  AHNVerwandtschaftsQuelle, AHNSicherungStream, AHNSicherungVertrag,
+  AHNGedcomExportVertrag, AHW52GedcomExportVertrag;
 
 type
   EFokoDbfDataSetError = FokoDbfReportDataSet.EFokoDbfDataSetError;
@@ -816,6 +817,9 @@ type
     FPreviewPersonQuery, FPreviewMarriageQuery,
       FPreviewSourceQuery: TSQLQuery;
     FBerichtsZeilen: TStringList;
+    FGedcomOrte: TAHW52GedcomExportOrte;
+    FGedcomQuellen: TAHW52GedcomExportQuellen;
+    FGedcomOrtSatznummer: Integer;
     FPersonenlistenAktuell: TPersonenlistenPersonRow;
     FSurnameChanges: TAHW52ChangeEvents;
     FProfessionChanges, FHouseNameChanges: TAHW52ChangeEvents;
@@ -838,6 +842,18 @@ type
     FDerivedConnection: TSQLConnection;
     FDerivedTransaction: TSQLTransaction;
     FDerivedPersonTable: string;
+    FLeerlaufGeschlossen: Boolean;
+    FLeerlaufZustaende: TList;
+    FLeerlaufFehler: string;
+    function EnsureConfiguredConnection: Boolean;
+    function SicherungsPersonTable: string;
+    function SicherungsMarriageTable: string;
+    function SicherungsAdoptionTable: string;
+    function SicherungsPlaceTable: string;
+    function SicherungsSourceTable: string;
+    function SicherungsReserveTable: string;
+    function OpenSicherungsQuery(const ATableName, AOrderBy: string): TSQLQuery;
+    procedure InvalidateAfterSicherung;
     function GetDataAccessGenerationAvailable: Boolean;
     class procedure CopyTextFieldValues(ADataSet: TDataSet; AValues: TStrings;
       const AFieldName, ADescription: string); static;
@@ -872,6 +888,21 @@ type
     class function CanWriteFokoFile(const AFileName: string): Boolean; static;
     class procedure DeleteFokoRow(const AFileName: string;
       ARecordNumber: Integer); static;
+    procedure SchreibeSicherung(const AZielDatei: string;
+      AFortschritt: TListenFortschritt = nil);
+    procedure SchreibeSicherungsPersonen(ASchreiber: TSicherungsSchreiber;
+      var ALaufnummer: Integer; AFortschritt: TListenFortschritt;
+      AVorbereiten: TSicherungsKommentarVorbereiten;
+      AKommentar: TSicherungsKommentarZeilen);
+    procedure SchreibeSicherungsNachtabellen(ASchreiber: TSicherungsSchreiber;
+      var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
+    procedure WiederherstellenAusSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt = nil;
+      AStatus: TSicherungsStatus = nil);
+    function SchliesseTabellenLeerlauf: Boolean;
+    function OeffneTabellenLeerlauf: Boolean;
+    function TabellenLeerlaufGeschlossen: Boolean;
+    function LeerlaufFehler: string;
     class procedure CopySourceTitles(ADataSet: TDataSet; AValues: TStrings); static;
     procedure ReadConfiguredSourceTitles(AValues: TStrings);
     procedure ReadConfiguredFokoAssociations(AValues: TStrings);
@@ -1071,6 +1102,21 @@ type
     procedure ReadConfiguredGraphicSnapshot(ASource: TDataSource;
       out APeople: TAHW52GraphicPeople;
       out AMarriages: TAHW52GraphicMarriages);
+    function ReadConfiguredGedcomDaten(
+      out APersonen: TAHW52GedcomExportPersonen;
+      out AEhen: TAHW52GedcomExportEhen;
+      out AOrte: TAHW52GedcomExportOrte;
+      out AQuellen: TAHW52GedcomExportQuellen;
+      out AAdoptionen: TAHW52GedcomExportAdoptionen): Boolean;
+    function GedcomQuellenAnzahl: Integer;
+    function GedcomNamensHinweis(const AZeichen: string): string;
+    function SucheGedcomQuellentitel(const ATitel: AnsiString;
+      out ASatznummer: Integer): Boolean;
+    function SucheGedcomEreignisOrt(const AOrt: AnsiString): Boolean;
+    function LeseGedcomEreignisOrt: TGedcomEreignisOrt;
+    function GedcomEreignisOrtSatznummer: Integer;
+    function LeseGedcomExportOrt(ASatznummer: Integer): TGedcomExportOrt;
+    function LeseGedcomExportQuelle(ASatznummer: Integer): TGedcomExportQuelle;
     procedure CloseDataAccess;
     property DataAccessGeneration: QWord read FDataAccessGeneration;
     property DataAccessGenerationAvailable: Boolean
@@ -1105,20 +1151,26 @@ function CreateConfiguredPictureDataModuleAdapter(
 
 implementation
 
-uses LazUTF8, Generics.Collections, AHW52SurnameRenameSQL, AHW52NameDays,
+uses LazUTF8, Generics.Collections, Variants, AHW52SurnameRenameSQL, AHW52NameDays,
   AHW52PictureGalleryRepository, AHW52MarriageWriter, AHW52SourceRegistryWriter,
   AHW52PersonDraft, AHW52PersonDraftWriter, AHW52FamilyRelationWriter,
   AHW52PersonIdWriter, AHW52FamilyOrderWriter, AHW52OrtWriter, AHNGlobaleSucheModell,
   AHNAdressenExport, AHNVerwandtschaftsPruefDienst,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
-  AHNExcelExport,
-  DBParadoxComparator,
+  AHNExcelExport, AHNSicherungFormat, AHNTabellenLeerlauf,
+  AHNVirtuelleFelder, AHNGedcomExportModell, LConvEncoding,
+  DBParadoxComparator, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
   DBParadoxIntl850Comparator, DBParadoxIntlDriversComparator,
   DBParadoxDBWinUS0Comparator, DBParadoxAsciiComparator
   {$IFDEF MSWINDOWS}, Windows{$ELSE}, BaseUnix{$ENDIF}, AHW52BufDataset,
   AHW52Profil;
 function PathSupportsWrite(const APath: string;
   ADirectory: Boolean = False): Boolean; forward;
+
+function OpenConfiguredWriteConnection(const ADirectory: string;
+  out ATransaction: TSQLTransaction;
+  out AComparators: TDBParadoxComparatorFactory): TDBParadoxConnection;
+  forward;
 
 class function TDataModule2.OpenFokoReportData(
   const AFileName: string): TDataSet;
@@ -1143,6 +1195,1584 @@ class procedure TDataModule2.DeleteFokoRow(const AFileName: string;
   ARecordNumber: Integer);
 begin
   FokoDbfReportDataSet.DeleteFokoDbfRow(AFileName, ARecordNumber);
+end;
+
+type
+  TLeerlaufDataSet = class
+  private
+    FDataSet: TDataSet;
+    FIndexName: string;
+    FIndexFieldNames: string;
+    FFilter: string;
+    FFiltered: Boolean;
+    FFilterOptions: TFilterOptions;
+    FKeyFields: string;
+    FKeyValues: Variant;
+    FKeyGueltig: Boolean;
+    FWarEdit: Boolean;
+    FWarLeer: Boolean;
+    FWiederOffen: Boolean;
+    function GetName: string;
+    procedure Merken;
+  public
+    constructor Create(ADataSet: TDataSet);
+    function KannSchliessen: Boolean;
+    procedure Schliessen;
+    procedure Oeffnen;
+    property Name: string read GetName;
+    property DataSet: TDataSet read FDataSet;
+  end;
+
+const
+  SicherungsPersonSpalten: array[0..50] of string = (
+    'Nummer', 'Vater', 'Mutter', 'Name', 'Vornamen', 'Geschlecht', 'Religion',
+    'Beruf', 'Gebtag', 'Gebmonat', 'Gebjahr', 'Gebort', 'Tauftag', 'Taufmonat',
+    'Taufjahr', 'Taufort', 'Taufpat', 'Lebensort', 'Sttag', 'Stmonat', 'Stjahr',
+    'Stort', 'Todesurs', 'Begtag', 'Begmonat', 'Begjahr', 'Begort', 'Quelleg',
+    'Quellet', 'Quelles', 'Quelleb', 'Kommentar', 'Lebt', 'Namex', 'IDNR',
+    'Kistat', 'Hausname', 'Adr1', 'Adr2', 'PLZ', 'Ort', 'Adrzus', 'Indj',
+    'Indm', 'Indt', 'Alter', 'Tel', 'Ema', 'Ur', 'Quelle', 'Rufname');
+  SicherungsEhenSpalten: array[0..20] of string = (
+    'Nummer', 'Epnum', 'Htag', 'Hmonat', 'Hjahr', 'Hort', 'Trauz', 'Satag',
+    'Samonat', 'Sajahr', 'Saort', 'Satrauz', 'Verbind', 'Schtag', 'Schmonat',
+    'Schjahr', 'Schort', 'Hqu', 'Saqu', 'Schqu', 'Indm');
+  SicherungsAdoptionSpalten: array[0..2] of string =
+    ('Nummer', 'Av', 'Am');
+  SicherungsOrteSpalten: array[0..12] of string = (
+    'Ort', 'PLZ', 'Land', 'RegBez', 'Gov', 'Bland', 'Gde', 'Pfr', 'Lkr',
+    'Abk', 'Lg', 'Bg', 'Maid');
+  SicherungsQuellenSpalten: array[0..10] of string = (
+    'Titel', 'Abk', 'Ereig', 'Von', 'Bis', 'Standort', 'Publ', 'Rep', 'Bem',
+    'Bestand', 'Med');
+  SicherungsReserveSpalten: array[0..0] of string = ('Num');
+
+function SicherungsAnsi(const AText: string): AnsiString;
+var
+  Index: Integer;
+begin
+  for Index := 1 to Length(AText) do
+    if Ord(AText[Index]) >= 128 then
+      Exit(AnsiString(UTF8ToCP1252(AText)));
+  Result := AnsiString(AText);
+end;
+
+type
+  TSicherungsFeldCache = class
+  private
+    FQuery: TDataSet;
+    FNames: array of string;
+    FFields: array of TField;
+    FBuckets: array[0..127] of Integer;
+    function HashName(const AName: string): Integer;
+  public
+    procedure Bauen(ADataSet: TDataSet);
+    function Find(const ADataSet: TDataSet; const AName: string): TField;
+  end;
+
+var
+  SicherungsFeldCache: TSicherungsFeldCache = nil;
+
+function TSicherungsFeldCache.HashName(const AName: string): Integer;
+var
+  I: Integer;
+begin
+  Result := 0;
+  for I := 1 to Length(AName) do
+    Result := (Result * 31 + Ord(UpCase(AName[I]))) and 127;
+end;
+
+procedure TSicherungsFeldCache.Bauen(ADataSet: TDataSet);
+var
+  I, H: Integer;
+begin
+  FQuery := ADataSet;
+  SetLength(FNames, 0);
+  SetLength(FFields, 0);
+  FillChar(FBuckets, SizeOf(FBuckets), 0);
+  if ADataSet = nil then Exit;
+  SetLength(FNames, ADataSet.FieldCount);
+  SetLength(FFields, ADataSet.FieldCount);
+  for I := 0 to ADataSet.FieldCount - 1 do
+  begin
+    FNames[I] := ADataSet.Fields[I].FieldName;
+    FFields[I] := ADataSet.Fields[I];
+    H := HashName(FNames[I]);
+    while FBuckets[H] <> 0 do
+      H := (H + 1) and 127;
+    FBuckets[H] := I + 1;
+  end;
+end;
+
+function TSicherungsFeldCache.Find(const ADataSet: TDataSet;
+  const AName: string): TField;
+var
+  H, Steps: Integer;
+begin
+  if (ADataSet = nil) or (FQuery <> ADataSet) then
+    Exit(ADataSet.FindField(AName));
+  H := HashName(AName);
+  for Steps := 0 to 127 do
+  begin
+    if FBuckets[H] = 0 then Exit(nil);
+    if SameText(FNames[FBuckets[H] - 1], AName) then
+      Exit(FFields[FBuckets[H] - 1]);
+    H := (H + 1) and 127;
+  end;
+  Result := nil;
+end;
+
+function SicherungsFeldText(ADataSet: TDataSet; const AName: string): string;
+var
+  Field: TField;
+begin
+  Result := '';
+  if ADataSet = nil then Exit;
+  if SicherungsFeldCache = nil then
+    Field := ADataSet.FindField(AName)
+  else
+    Field := SicherungsFeldCache.Find(ADataSet, AName);
+  if (Field = nil) or Field.IsNull then Exit;
+  if Field is TStringField then
+    Result := Field.AsUTF8String
+  else if Field is TMemoField then
+    Result := UTF8Encode(Field.AsUnicodeString)
+  else if Field is TWideStringField then
+    Result := UTF8Encode(Field.AsWideString)
+  else
+    Result := Field.AsString;
+end;
+
+function SicherungsFeldInt(ADataSet: TDataSet; const AName: string): Integer;
+var
+  Field: TField;
+begin
+  Result := 0;
+  if ADataSet = nil then Exit;
+  if SicherungsFeldCache = nil then
+    Field := ADataSet.FindField(AName)
+  else
+    Field := SicherungsFeldCache.Find(ADataSet, AName);
+  if (Field = nil) or Field.IsNull then Exit;
+  Result := Field.AsInteger;
+end;
+
+function SicherungsFeldBereinigt(ADataSet: TDataSet;
+  const AName: string): string;
+begin
+  Result := SicherungsFeldText(ADataSet, AName);
+  if Trim(Result) = '' then Result := '';
+end;
+
+procedure SicherungsKommentarZeilenAusText(const AText: string;
+  ALines: TStrings);
+var
+  I, Start: Integer;
+begin
+  ALines.Clear;
+  Start := 1;
+  I := 1;
+  while I <= Length(AText) do
+  begin
+    if AText[I] in [#10, #13] then
+    begin
+      ALines.Add(Copy(AText, Start, I - Start));
+      if (AText[I] = #13) and (I < Length(AText)) and
+         (AText[I + 1] = #10) then
+        Inc(I);
+      Start := I + 1;
+    end;
+    Inc(I);
+  end;
+  if Start <= Length(AText) then
+    ALines.Add(Copy(AText, Start, Length(AText) - Start + 1));
+end;
+
+function SicherungsNaechstesFeld(var AZeile: string): string;
+var
+  TrennPos: Integer;
+begin
+  TrennPos := Pos(#$0F, AZeile);
+  Result := Copy(AZeile, 1, TrennPos - 1);
+  if TrennPos > 0 then
+    Delete(AZeile, 1, TrennPos);
+end;
+
+function SicherungsAnzahlTrennzeichen(const AText: string): Integer;
+var
+  Index: Integer;
+begin
+  Result := 0;
+  for Index := 1 to Length(AText) do
+    if AText[Index] = #$0F then
+      Inc(Result);
+end;
+
+function SicherungsEncodingScore(const AUtf8: string): Integer;
+var
+  Text: UnicodeString;
+  Index: Integer;
+  Ch: WideChar;
+begin
+  Result := 0;
+  Text := UTF8Decode(AUtf8);
+  for Index := 1 to Length(Text) do
+  begin
+    Ch := Text[Index];
+    case Ch of
+      #$00E4, #$00F6, #$00FC, #$00C4, #$00D6, #$00DC, #$00DF:
+        Inc(Result, 2);
+    else
+      if (Ch >= #$0080) and (Ch <= #$009F) then
+        Dec(Result, 4)
+      else if (Ch >= #$2500) and (Ch <= #$259F) then
+        Dec(Result, 6)
+      else if (Ch >= #$2200) and (Ch <= #$22FF) then
+        Dec(Result, 3);
+    end;
+  end;
+end;
+
+function SicherungsZeileIstMarker(const AData: RawByteString;
+  AStart, AEnd: Integer; const AMarker: string): Boolean;
+var
+  S, E: Integer;
+begin
+  S := AStart;
+  E := AEnd;
+  while (S <= E) and (AData[S] in [' ', #9]) do Inc(S);
+  while (E >= S) and (AData[E] in [' ', #9]) do Dec(E);
+  Result := (E - S + 1 = Length(AMarker)) and
+    (Copy(AData, S, E - S + 1) = AMarker);
+end;
+
+function SicherungsZeilenLaden(const ADateiname: string): TStringList;
+type
+  TSicherungsBereich = record
+    Start: Integer;
+    Len: Integer;
+    Score850: Int64;
+    Score1252: Int64;
+  end;
+var
+  Stream: TFileStream;
+  Data, Teil: RawByteString;
+  Ergebnis, S: string;
+  Bereiche: array[0..4] of TSicherungsBereich;
+  ByteScore850, ByteScore437, ByteScore1252: array[0..255] of Integer;
+  DataLen, LineStart, Scan, Bereich, MarkerBereich, B, I: Integer;
+  LegacyScore: Int64;
+begin
+  Data := '';
+  if not FileExists(ADateiname) then
+    raise EFOpenError.CreateFmt('Sicherungsdatei nicht gefunden: "%s".',
+      [ADateiname]);
+  Stream := TFileStream.Create(ADateiname, fmOpenRead or fmShareDenyNone);
+  try
+    SetLength(Data, Stream.Size);
+    if Stream.Size > 0 then
+      Stream.ReadBuffer(Data[1], Stream.Size);
+  finally
+    Stream.Free;
+  end;
+
+  { Die Sicherung enthaelt Abschnitte mit unterschiedlichen Quell-Codepages:
+    Personen/Ehen/Orte stammen aus BDE-Tabellen (CP850 bzw. CP437), Quellen
+    aus einer ANSIINTL-Tabelle (CP1252). Neuere Sicherungen sind durchgehend
+    CP1252. Deshalb wird jeder Abschnitt gegen seine Legacy-Codepage und
+    CP1252 bewertet und dann passend dekodiert. }
+  for B := 128 to 255 do
+  begin
+    S := '';
+    SetLength(S, 1);
+    S[1] := AnsiChar(B);
+    ByteScore850[B] := SicherungsEncodingScore(CP850ToUTF8(S));
+    ByteScore437[B] := SicherungsEncodingScore(CP437ToUTF8(S));
+    ByteScore1252[B] := SicherungsEncodingScore(CP1252ToUTF8(S));
+  end;
+  for I := 0 to 4 do
+  begin
+    Bereiche[I].Start := 0;
+    Bereiche[I].Len := 0;
+    Bereiche[I].Score850 := 0;
+    Bereiche[I].Score1252 := 0;
+  end;
+  DataLen := Length(Data);
+  Bereich := 0;
+  Bereiche[0].Start := 1;
+  LineStart := 1;
+  while LineStart <= DataLen do
+  begin
+    Scan := LineStart;
+    while (Scan <= DataLen) and (Data[Scan] <> #13) and (Data[Scan] <> #10) do
+      Inc(Scan);
+    MarkerBereich := -1;
+    if SicherungsZeileIstMarker(Data, LineStart, Scan - 1, SicherungEhen) then
+      MarkerBereich := 1
+    else if SicherungsZeileIstMarker(Data, LineStart, Scan - 1,
+      SicherungAdoptionen) then
+      MarkerBereich := 2
+    else if SicherungsZeileIstMarker(Data, LineStart, Scan - 1,
+      SicherungOrte) then
+      MarkerBereich := 3
+    else if SicherungsZeileIstMarker(Data, LineStart, Scan - 1,
+      SicherungQuellen) then
+      MarkerBereich := 4;
+    if MarkerBereich > Bereich then
+    begin
+      Bereiche[Bereich].Len := LineStart - Bereiche[Bereich].Start;
+      Bereich := MarkerBereich;
+      Bereiche[Bereich].Start := LineStart;
+    end;
+    for B := LineStart to Scan - 1 do
+      if Ord(Data[B]) >= 128 then
+      begin
+        case Bereich of
+          0: Inc(Bereiche[Bereich].Score850,
+               ByteScore850[Ord(Data[B])]);
+          4: Inc(Bereiche[Bereich].Score850,
+               ByteScore1252[Ord(Data[B])]);
+        else
+          Inc(Bereiche[Bereich].Score850,
+            ByteScore437[Ord(Data[B])]);
+        end;
+        Inc(Bereiche[Bereich].Score1252, ByteScore1252[Ord(Data[B])]);
+      end;
+    if (Scan <= DataLen) and (Data[Scan] = #13) then Inc(Scan);
+    if (Scan <= DataLen) and (Data[Scan] = #10) then Inc(Scan);
+    LineStart := Scan;
+  end;
+  if DataLen > 0 then
+    Bereiche[Bereich].Len := DataLen + 1 - Bereiche[Bereich].Start;
+
+  Ergebnis := '';
+  for I := 0 to 4 do
+    if Bereiche[I].Len > 0 then
+    begin
+      Teil := Copy(Data, Bereiche[I].Start, Bereiche[I].Len);
+      LegacyScore := Bereiche[I].Score850;
+      if LegacyScore > Bereiche[I].Score1252 then
+      begin
+        if I = 0 then
+          Ergebnis := Ergebnis + CP850ToUTF8(Teil)
+        else if I = 4 then
+          Ergebnis := Ergebnis + CP1252ToUTF8(Teil)
+        else
+          Ergebnis := Ergebnis + CP437ToUTF8(Teil);
+      end
+      else
+        Ergebnis := Ergebnis + CP1252ToUTF8(Teil);
+    end;
+
+  Result := TStringList.Create;
+  try
+    Result.Text := Ergebnis;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+function FeldAlsSchluesselGeeignet(AFeld: TField): Boolean;
+begin
+  Result := AFeld <> nil;
+  if not Result then Exit;
+  case AFeld.DataType of
+    ftUnknown, ftMemo, ftFmtMemo, ftGraphic, ftBlob, ftTypedBinary,
+    ftBytes, ftVarBytes, ftParadoxOle, ftDBaseOle, ftCursor, ftADT,
+    ftArray, ftReference, ftDataSet, ftOraBlob, ftOraClob, ftVariant,
+    ftInterface, ftIDispatch:
+      Result := False;
+  end;
+end;
+
+constructor TLeerlaufDataSet.Create(ADataSet: TDataSet);
+begin
+  inherited Create;
+  FDataSet := ADataSet;
+  FKeyValues := Null;
+  FWiederOffen := True;
+end;
+
+function TLeerlaufDataSet.GetName: string;
+begin
+  Result := FDataSet.Name;
+end;
+
+function TLeerlaufDataSet.KannSchliessen: Boolean;
+begin
+  Result := FDataSet.Active and (FDataSet.State in [dsBrowse, dsEdit]) and
+    not ((FDataSet.State = dsEdit) and FDataSet.Modified);
+end;
+
+procedure TLeerlaufDataSet.Merken;
+var
+  I, Anzahl: Integer;
+  Feld: TField;
+  Felder: TStringList;
+
+  procedure UebernehmeFelder;
+  var
+    J: Integer;
+    F: TField;
+  begin
+    FKeyValues := VarArrayCreate([0, Felder.Count - 1], varVariant);
+    for J := 0 to Felder.Count - 1 do
+    begin
+      F := TField(Felder.Objects[J]);
+      if FKeyFields <> '' then FKeyFields := FKeyFields + ';';
+      FKeyFields := FKeyFields + F.FieldName;
+      VarArrayPut(FKeyValues, F.Value, [J]);
+    end;
+    FKeyGueltig := True;
+  end;
+
+  procedure FuegeFeldHinzu(const AName: string);
+  var
+    F: TField;
+  begin
+    F := FDataSet.FindField(AName);
+    if FeldAlsSchluesselGeeignet(F) then
+      Felder.AddObject(F.FieldName, F);
+  end;
+
+begin
+  FFilter := FDataSet.Filter;
+  FFiltered := FDataSet.Filtered;
+  FFilterOptions := FDataSet.FilterOptions;
+  FWarEdit := FDataSet.State = dsEdit;
+  FWarLeer := FDataSet.IsEmpty;
+  if FDataSet is TSQLTable then
+  begin
+    FIndexName := TSQLTable(FDataSet).IndexName;
+    FIndexFieldNames := TSQLTable(FDataSet).IndexFieldNames;
+  end;
+  FKeyGueltig := False;
+  FKeyFields := '';
+  if FWarLeer then Exit;
+
+  Felder := TStringList.Create;
+  try
+    { Bevorzugt eindeutige Schluesselfelder der AhnWin-Tabellen; sonst
+      alle einfachen Felder wie in der Referenz. }
+    if FDataSet.FindField('Numr') <> nil then
+      FuegeFeldHinzu('Numr')
+    else if FDataSet.FindField('Nummer') <> nil then
+      FuegeFeldHinzu('Nummer')
+    else if FDataSet.FindField('N') <> nil then
+      FuegeFeldHinzu('N')
+    else if FDataSet.FindField('Ort') <> nil then
+      FuegeFeldHinzu('Ort')
+    else if FDataSet.FindField('Num') <> nil then
+      FuegeFeldHinzu('Num');
+    if Felder.Count > 0 then
+    begin
+      UebernehmeFelder;
+      Exit;
+    end;
+
+    Anzahl := 0;
+    for I := 0 to FDataSet.FieldCount - 1 do
+      if FeldAlsSchluesselGeeignet(FDataSet.Fields[I]) then
+        Inc(Anzahl);
+    if Anzahl = 0 then Exit;
+    for I := 0 to FDataSet.FieldCount - 1 do
+    begin
+      Feld := FDataSet.Fields[I];
+      if FeldAlsSchluesselGeeignet(Feld) then
+        Felder.AddObject(Feld.FieldName, Feld);
+    end;
+    UebernehmeFelder;
+  finally
+    Felder.Free;
+  end;
+end;
+
+procedure TLeerlaufDataSet.Schliessen;
+begin
+  if not FDataSet.Active then
+  begin
+    FWiederOffen := True;
+    Exit;
+  end;
+  FDataSet.Close;
+  FWiederOffen := False;
+end;
+
+procedure TLeerlaufDataSet.Oeffnen;
+begin
+  if FWiederOffen then Exit;
+  if not FDataSet.Active then
+  begin
+    if FDataSet is TSQLTable then
+    begin
+      if FIndexName <> '' then
+        TSQLTable(FDataSet).IndexName := FIndexName
+      else
+      begin
+        TSQLTable(FDataSet).IndexName := '';
+        if FIndexFieldNames <> '' then
+          TSQLTable(FDataSet).IndexFieldNames := FIndexFieldNames;
+      end;
+    end;
+    FDataSet.Filter := FFilter;
+    FDataSet.FilterOptions := FFilterOptions;
+    FDataSet.Filtered := FFiltered;
+    FDataSet.Open;
+  end;
+  if not FWarLeer then
+  begin
+    if FKeyGueltig then
+    begin
+      if Pos(';', FKeyFields) = 0 then
+      begin
+        if not FDataSet.Locate(FKeyFields, VarArrayGet(FKeyValues, [0]), []) then
+          FDataSet.First;
+      end
+      else if not FDataSet.Locate(FKeyFields, FKeyValues, []) then
+        FDataSet.First;
+    end
+    else
+      FDataSet.First;
+  end;
+  if FWarEdit then
+    FDataSet.Edit;
+  FWiederOffen := True;
+end;
+
+function TDataModule2.EnsureConfiguredConnection: Boolean;
+begin
+  Result := False;
+  if not Assigned(FParadoxConnection) or not FParadoxConnection.ReadOnlyAccess or
+     not Assigned(FParadoxTransaction) or
+     (FParadoxTransaction.Database <> FParadoxConnection) then
+    Exit;
+  if not FParadoxConnection.Connected then
+    FParadoxConnection.Connected := True;
+  if not FParadoxTransaction.Active then
+    FParadoxTransaction.StartTransaction;
+  Result := FParadoxConnection.Connected and FParadoxTransaction.Active;
+end;
+
+function TDataModule2.SicherungsPersonTable: string;
+begin
+  if Table17 <> nil then Result := Table17.TableName else Result := '';
+end;
+
+function TDataModule2.SicherungsMarriageTable: string;
+begin
+  Result := '';
+  if Table18 <> nil then Result := Table18.TableName;
+  if Result = '' then
+    if Table5 <> nil then Result := Table5.TableName;
+end;
+
+function TDataModule2.SicherungsAdoptionTable: string;
+begin
+  if Table31 <> nil then Result := Table31.TableName else Result := '';
+end;
+
+function TDataModule2.SicherungsPlaceTable: string;
+begin
+  if Table13 <> nil then Result := Table13.TableName else Result := '';
+end;
+
+function TDataModule2.SicherungsSourceTable: string;
+begin
+  if Table38 <> nil then Result := Table38.TableName else Result := '';
+end;
+
+function TDataModule2.SicherungsReserveTable: string;
+begin
+  if Table4 <> nil then Result := Table4.TableName else Result := '';
+end;
+
+function TDataModule2.OpenSicherungsQuery(const ATableName,
+  AOrderBy: string): TSQLQuery;
+var
+  SQLText: string;
+begin
+  if Trim(ATableName) = '' then
+    raise EDataModuleWriteUnavailable.Create(
+      'Die Sicherungstabelle ist nicht verfuegbar.');
+  if not EnsureConfiguredConnection then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht verfuegbar.');
+  Result := TSQLQuery.Create(nil);
+  try
+    Result.SQLConnection := FParadoxConnection;
+    Result.SQLTransaction := FParadoxTransaction;
+    Result.ReadOnly := True;
+    SQLText := 'SELECT * FROM ' + ATableName;
+    if Trim(AOrderBy) <> '' then
+      SQLText := SQLText + ' ORDER BY ' + AOrderBy;
+    Result.SQL.Text := SQLText;
+    Result.Open;
+    if SicherungsFeldCache = nil then
+      SicherungsFeldCache := TSicherungsFeldCache.Create;
+    SicherungsFeldCache.Bauen(Result);
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure TDataModule2.InvalidateAfterSicherung;
+begin
+  InvalidateConfiguredDerivedCaches;
+  FDerivedListsValid := False;
+  FDerivedConnection := nil;
+  FDerivedTransaction := nil;
+  FDerivedPersonTable := '';
+  FDerivedCacheStampValid := False;
+end;
+
+procedure TDataModule2.SchreibeSicherungsPersonen(
+  ASchreiber: TSicherungsSchreiber; var ALaufnummer: Integer;
+  AFortschritt: TListenFortschritt;
+  AVorbereiten: TSicherungsKommentarVorbereiten;
+  AKommentar: TSicherungsKommentarZeilen);
+var
+  Query: TSQLQuery;
+  Kommentar: string;
+  KommentarZeilen: TStrings;
+  EigeneZeilen: TStringList;
+  I: Integer;
+begin
+  if ASchreiber = nil then
+    raise EArgumentNilException.Create('ASchreiber');
+  EigeneZeilen := nil;
+  Query := OpenSicherungsQuery(SicherungsPersonTable, 'Nummer');
+  try
+    Query.First;
+    while not Query.EOF do
+    begin
+      if SicherungsFeldInt(Query, 'Nummer') > 0 then
+      begin
+        if Assigned(AFortschritt) then AFortschritt(ALaufnummer);
+        ASchreiber.Schreibe(SicherungsAnsi(
+          IntToStr(SicherungsFeldInt(Query, 'Nummer'))));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          IntToStr(SicherungsFeldInt(Query, 'Vater'))));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          IntToStr(SicherungsFeldInt(Query, 'Mutter'))));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Name')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Vornamen')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Geschlecht')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Religion')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Beruf')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Gebtag')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Gebmonat')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Gebjahr')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Gebort')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Tauftag')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Taufmonat')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Taufjahr')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Taufort')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Taufpat')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Lebensort')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Sttag')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Stmonat')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Stjahr')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Stort')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Todesurs')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Begtag')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Begmonat')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Begjahr')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Begort')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldBereinigt(Query, 'Quelleg')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldBereinigt(Query, 'Quellet')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldBereinigt(Query, 'Quelles')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldBereinigt(Query, 'Quelleb')));
+        Kommentar := SicherungsFeldText(Query, 'Kommentar');
+        if Trim(Kommentar) <> '' then
+        begin
+          ASchreiber.SchreibeFeld('');
+          ASchreiber.SchreibeZeichen(#$10);
+          if Assigned(AVorbereiten) then AVorbereiten;
+          KommentarZeilen := nil;
+          if Assigned(AKommentar) then
+            KommentarZeilen := AKommentar();
+          if KommentarZeilen <> nil then
+          begin
+            for I := 0 to KommentarZeilen.Count - 1 do
+            begin
+              ASchreiber.Schreibe(SicherungsAnsi(KommentarZeilen[I]));
+              ASchreiber.SchreibeZeichen(#$10);
+            end;
+          end
+          else
+          begin
+            if EigeneZeilen = nil then
+              EigeneZeilen := TStringList.Create;
+            SicherungsKommentarZeilenAusText(Kommentar, EigeneZeilen);
+            for I := 0 to EigeneZeilen.Count - 1 do
+            begin
+              ASchreiber.Schreibe(SicherungsAnsi(EigeneZeilen[I]));
+              ASchreiber.SchreibeZeichen(#$10);
+            end;
+          end;
+        end;
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Lebt')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Namex')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'IDNR')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Kistat')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Hausname')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Adr1')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Adr2')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'PLZ')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Ort')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Adrzus')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Indj')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Indm')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Indt')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Alter')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Tel')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Ema')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Ur')));
+        ASchreiber.SchreibeFeld(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Quelle')));
+        ASchreiber.SchreibeFeldZeile(SicherungsAnsi(
+          SicherungsFeldBereinigt(Query, 'Rufname')));
+      end;
+      Query.Next;
+      Inc(ALaufnummer);
+    end;
+  finally
+    EigeneZeilen.Free;
+    Query.Free;
+  end;
+end;
+
+procedure TDataModule2.SchreibeSicherungsNachtabellen(
+  ASchreiber: TSicherungsSchreiber; var ALaufnummer: Integer;
+  AFortschritt: TListenFortschritt);
+var
+  Query: TSQLQuery;
+  Verbind: string;
+
+  procedure SchreibeTrenner;
+  begin
+    ASchreiber.SchreibeZeichen(#$0F);
+  end;
+
+begin
+  if ASchreiber = nil then
+    raise EArgumentNilException.Create('ASchreiber');
+
+  { Eheschliessungen (mrg) }
+  if SicherungsMarriageTable <> '' then
+  begin
+    Query := OpenSicherungsQuery(SicherungsMarriageTable, 'Nummer');
+    try
+      ASchreiber.SchreibeZeile(SicherungEhen);
+      Query.First;
+      while not Query.EOF do
+      begin
+        if Assigned(AFortschritt) then AFortschritt(ALaufnummer);
+        ASchreiber.Schreibe(SicherungsAnsi(
+          IntToStr(SicherungsFeldInt(Query, 'Nummer'))));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          IntToStr(SicherungsFeldInt(Query, 'Epnum'))));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Htag')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Hmonat')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Hjahr')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Hort')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Trauz')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Satag')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Samonat')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Sajahr')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Saort')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Satrauz')));
+        SchreibeTrenner;
+        Verbind := SicherungsFeldText(Query, 'Verbind');
+        if Verbind = 'Eheschließung' then
+          Verbind := 'Eheschliessung';
+        ASchreiber.Schreibe(SicherungsAnsi(Verbind));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Schtag')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Schmonat')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Schjahr')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Schort')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldBereinigt(Query, 'Hqu')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldBereinigt(Query, 'Saqu')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldBereinigt(Query, 'Schqu')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Indj')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Indm')));
+        ASchreiber.SchreibeZeichen(#$0D);
+        ASchreiber.SchreibeZeichen(#$0A);
+        Query.Next;
+        if Query.EOF then Break;
+        Inc(ALaufnummer);
+      end;
+    finally
+      Query.Free;
+    end;
+  end
+  else
+    ASchreiber.SchreibeZeile(SicherungEhen);
+
+  { Adoptionen (adop) }
+  ASchreiber.SchreibeZeile(SicherungAdoptionen);
+  if SicherungsAdoptionTable <> '' then
+  begin
+    Query := OpenSicherungsQuery(SicherungsAdoptionTable, '');
+    try
+      Query.First;
+      while not Query.EOF do
+      begin
+        if Assigned(AFortschritt) then AFortschritt(ALaufnummer);
+        ASchreiber.Schreibe(SicherungsAnsi(
+          IntToStr(SicherungsFeldInt(Query, 'Nummer'))));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          IntToStr(SicherungsFeldInt(Query, 'Av'))));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          IntToStr(SicherungsFeldInt(Query, 'Am'))));
+        ASchreiber.SchreibeZeichen(#$0D);
+        ASchreiber.SchreibeZeichen(#$0A);
+        Query.Next;
+        Inc(ALaufnummer);
+      end;
+    finally
+      Query.Free;
+    end;
+  end;
+
+  { Orte (ortv) }
+  ASchreiber.SchreibeZeile(SicherungOrte);
+  if SicherungsPlaceTable <> '' then
+  begin
+    Query := OpenSicherungsQuery(SicherungsPlaceTable, 'Ort');
+    try
+      Query.First;
+      while not Query.EOF do
+      begin
+        if Assigned(AFortschritt) then AFortschritt(ALaufnummer);
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Ort')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'PLZ')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Land')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'RegBez')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Gov')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Bland')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Gde')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Pfr')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Lkr')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Abk')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Lg')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Bg')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Maid')));
+        ASchreiber.SchreibeZeichen(#$0D);
+        ASchreiber.SchreibeZeichen(#$0A);
+        Query.Next;
+        Inc(ALaufnummer);
+      end;
+    finally
+      Query.Free;
+    end;
+  end;
+
+  { Quellen (quellv) }
+  ASchreiber.SchreibeZeile(SicherungQuellen);
+  if SicherungsSourceTable <> '' then
+  begin
+    Query := OpenSicherungsQuery(SicherungsSourceTable, '');
+    try
+      Query.First;
+      while not Query.EOF do
+      begin
+        if Assigned(AFortschritt) then AFortschritt(ALaufnummer);
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Titel')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Abk')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Ereig')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Von')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Bis')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Standort')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Publ')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Rep')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Bem')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Bestand')));
+        SchreibeTrenner;
+        ASchreiber.Schreibe(SicherungsAnsi(
+          SicherungsFeldText(Query, 'Med')));
+        ASchreiber.SchreibeZeichen(#$0D);
+        ASchreiber.SchreibeZeichen(#$0A);
+        Query.Next;
+        Inc(ALaufnummer);
+      end;
+    finally
+      Query.Free;
+    end;
+  end;
+end;
+
+procedure TDataModule2.SchreibeSicherung(const AZielDatei: string;
+  AFortschritt: TListenFortschritt);
+var
+  Schreiber: TSicherungsSchreiber;
+  Laufnummer: Integer;
+begin
+  if Trim(AZielDatei) = '' then
+    raise EDataModuleWriteRequestInvalid.Create('Der Dateiname fehlt.');
+  Schreiber := TSicherungsSchreiber.CreateDatei(AZielDatei);
+  try
+    Laufnummer := 0;
+    SchreibeSicherungsPersonen(Schreiber, Laufnummer, AFortschritt, nil, nil);
+    SchreibeSicherungsNachtabellen(Schreiber, Laufnummer, AFortschritt);
+    Schreiber.Schliesse;
+  finally
+    Schreiber.Free;
+  end;
+end;
+
+procedure TDataModule2.WiederherstellenAusSicherung(const ADateiname: string;
+  AFortschritt: TListenFortschritt; AStatus: TSicherungsStatus);
+var
+  Zeilen: TStringList;
+  PersonRows, EhenRows, AdoptionRows, OrteRows, QuellenRows,
+    ReserveRows: TDBParadoxTableRows;
+  Gesperrte: TList;
+  Directory: string;
+  PersonTable, MarriageTable, AdoptionTable, PlaceTable, SourceTable,
+    ReserveTable: string;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Comparators: TDBParadoxComparatorFactory;
+  FehlerText: string;
+  Zeile, PufferText, Text1, Text2: string;
+  LineIndex, LaufNummer, I, AlterWert, PositionsIndex, Nummer: Integer;
+  VerbindungWarOffen: Boolean;
+
+  procedure FuegeZeileHinzu(var ARows: TDBParadoxTableRows;
+    const AWerte: array of UnicodeString);
+  var
+    Index, K: Integer;
+  begin
+    Index := Length(ARows);
+    SetLength(ARows, Index + 1);
+    SetLength(ARows[Index], Length(AWerte));
+    for K := 0 to High(AWerte) do
+      ARows[Index][K] := AWerte[K];
+  end;
+
+  procedure SammleDatasets(AOwner: TComponent);
+  var
+    K: Integer;
+    Komp: TComponent;
+    DS: TDataSet;
+    Z: TLeerlaufDataSet;
+  begin
+    if AOwner = nil then Exit;
+    for K := 0 to AOwner.ComponentCount - 1 do
+    begin
+      Komp := AOwner.Components[K];
+      if not ((Komp is TSQLTable) or (Komp is TSQLQuery)) then Continue;
+      DS := TDataSet(Komp);
+      if not DS.Active then Continue;
+      if (DS.State in [dsEdit, dsInsert]) and DS.Modified then
+        DS.Cancel;
+      Z := TLeerlaufDataSet.Create(DS);
+      try
+        Z.Merken;
+      except
+        Z.Free;
+        raise;
+      end;
+      Gesperrte.Add(Z);
+    end;
+  end;
+
+  procedure ErsetzeTabelle(const ATableName: string;
+    const ASpalten: array of string; const ARows: TDBParadoxTableRows);
+  begin
+    if Length(ARows) = 0 then Exit;
+    if Trim(ATableName) = '' then
+      raise EDataModuleWriteUnavailable.Create(
+        'Die Zieltabelle ist nicht verfuegbar.');
+    if Assigned(AStatus) then AStatus('Indizes aufbauen');
+    Connection.ReplaceTableData(ATableName, ASpalten, ARows);
+  end;
+
+  procedure SchreibeFortschritt;
+  begin
+    if Assigned(AFortschritt) then AFortschritt(LaufNummer);
+  end;
+
+  procedure LiesPersonen;
+  var
+    Werte: TDBParadoxRecordValues;
+    Kommentar: string;
+    K: Integer;
+  begin
+    while LineIndex < Zeilen.Count do
+    begin
+      Inc(LaufNummer);
+      SchreibeFortschritt;
+      Zeile := Zeilen[LineIndex];
+      Inc(LineIndex);
+      if Trim(Zeile) = SicherungEhen then Break;
+      Werte := nil;
+      SetLength(Werte, Length(SicherungsPersonSpalten));
+      Nummer := StrToInt(SicherungsNaechstesFeld(Zeile));
+      Werte[0] := UTF8Decode(IntToStr(Nummer));
+      if Nummer > AlterWert + 1 then
+        for K := AlterWert + 1 to Nummer - 1 do
+        begin
+          PufferText := IntToStr(K);
+          FuegeZeileHinzu(ReserveRows, [UTF8Decode(PufferText)]);
+        end;
+      AlterWert := Nummer;
+
+      PufferText := SicherungsNaechstesFeld(Zeile);
+      if Trim(PufferText) <> '' then
+        Werte[1] := UTF8Decode(IntToStr(StrToInt(PufferText)));
+      PufferText := SicherungsNaechstesFeld(Zeile);
+      if Trim(PufferText) <> '' then
+        Werte[2] := UTF8Decode(IntToStr(StrToInt(PufferText)));
+
+      for K := 3 to 30 do
+        Werte[K] := UTF8Decode(SicherungsNaechstesFeld(Zeile));
+
+      Kommentar := '';
+      { Nach den Feldern 0..30 folgen entweder direkt die 19 Felder
+        Lebt..Rufname (18 Trennzeichen) oder zusaetzlich das Kommentarfeld
+        (19 Trennzeichen). Aeltere Sicherungen enthalten Kommentare auch
+        ohne #$10-Zeilenmarker. }
+      if SicherungsAnzahlTrennzeichen(Zeile) >= 19 then
+      begin
+        Text1 := '';
+        Text2 := Trim(SicherungsNaechstesFeld(Zeile));
+        if (Text2 <> '') and (Text2[1] = #$10) then
+          Delete(Text2, 1, 1);
+        while Pos(#$10, Text2) > 0 do
+        begin
+          if Copy(Text2, 1, 1) = #$10 then
+            Text1 := Text1 + #13#10
+          else
+            Text1 := Text1 + Copy(Text2, 1,
+              Pos(#$10, Text2) - 1) + #13#10;
+          Delete(Text2, 1, Pos(#$10, Text2));
+        end;
+        Kommentar := NormalisiereVirtuelleFelder(Text1 + Text2);
+      end;
+      Werte[31] := UTF8Decode(Kommentar);
+
+      for K := 32 to 48 do
+        Werte[K] := UTF8Decode(SicherungsNaechstesFeld(Zeile));
+
+      if Pos(#$0F, Zeile) > 0 then
+      begin
+        Werte[49] := UTF8Decode(SicherungsNaechstesFeld(Zeile));
+        Werte[50] := UTF8Decode(Zeile);
+      end
+      else
+      begin
+        Werte[49] := UTF8Decode(Zeile);
+        Werte[50] := '';
+      end;
+      FuegeZeileHinzu(PersonRows, Werte);
+    end;
+    if Assigned(AStatus) then AStatus('Sich.einlesen');
+  end;
+
+  procedure LiesEhen;
+  var
+    Werte: TDBParadoxRecordValues;
+    K: Integer;
+  begin
+    while LineIndex < Zeilen.Count do
+    begin
+      Inc(LaufNummer);
+      SchreibeFortschritt;
+      Zeile := Zeilen[LineIndex];
+      Inc(LineIndex);
+      if Pos(SicherungAdoptionen, Zeile) > 0 then Break;
+      if Pos(SicherungOrte, Zeile) > 0 then Break;
+      if Pos(SicherungQuellen, Zeile) > 0 then Break;
+      Werte := nil;
+      SetLength(Werte, Length(SicherungsEhenSpalten));
+      Werte[0] := UTF8Decode(IntToStr(
+        StrToInt(SicherungsNaechstesFeld(Zeile))));
+      Werte[1] := UTF8Decode(IntToStr(
+        StrToInt(SicherungsNaechstesFeld(Zeile))));
+      for K := 2 to 19 do
+        Werte[K] := UTF8Decode(SicherungsNaechstesFeld(Zeile));
+      { Quirk des Originals: Indj wird uebersprungen, Indm uebernimmt
+        dessen Token; das letzte Token entfaellt. }
+      Werte[20] := UTF8Decode(SicherungsNaechstesFeld(Zeile));
+      FuegeZeileHinzu(EhenRows, Werte);
+    end;
+    if Assigned(AStatus) then AStatus('Sich.einlesen');
+  end;
+
+  procedure LiesAdoptionen;
+  var
+    Werte: TDBParadoxRecordValues;
+  begin
+    while LineIndex < Zeilen.Count do
+    begin
+      Inc(LaufNummer);
+      SchreibeFortschritt;
+      Zeile := Zeilen[LineIndex];
+      Inc(LineIndex);
+      if (Trim(Zeile) = SicherungOrte) or
+         (Trim(Zeile) = SicherungQuellen) then Break;
+      Werte := nil;
+      SetLength(Werte, Length(SicherungsAdoptionSpalten));
+      Werte[0] := UTF8Decode(IntToStr(
+        StrToInt(SicherungsNaechstesFeld(Zeile))));
+      Zeile := Trim(Zeile);
+      Werte[1] := UTF8Decode(IntToStr(
+        StrToInt(SicherungsNaechstesFeld(Zeile))));
+      Zeile := Trim(Zeile);
+      Werte[2] := UTF8Decode(IntToStr(StrToInt(Zeile)));
+      FuegeZeileHinzu(AdoptionRows, Werte);
+    end;
+    if Assigned(AStatus) then AStatus('Sich.einlesen');
+  end;
+
+  procedure LiesOrte;
+  var
+    Werte: TDBParadoxRecordValues;
+  begin
+    while LineIndex < Zeilen.Count do
+    begin
+      Inc(LaufNummer);
+      SchreibeFortschritt;
+      Zeile := Zeilen[LineIndex];
+      Inc(LineIndex);
+      if Trim(Zeile) = SicherungQuellen then Break;
+      Werte := nil;
+      SetLength(Werte, Length(SicherungsOrteSpalten));
+      PositionsIndex := 0;
+      while Pos(#$0F, Zeile) > 0 do
+      begin
+        if PositionsIndex < Length(Werte) then
+          Werte[PositionsIndex] :=
+            UTF8Decode(SicherungsNaechstesFeld(Zeile))
+        else
+          SicherungsNaechstesFeld(Zeile);
+        Inc(PositionsIndex);
+      end;
+      if PositionsIndex < Length(Werte) then
+        Werte[PositionsIndex] := UTF8Decode(Zeile);
+      FuegeZeileHinzu(OrteRows, Werte);
+    end;
+    if Assigned(AStatus) then AStatus('Sich.einlesen');
+  end;
+
+  procedure LiesQuellen;
+  var
+    Werte: TDBParadoxRecordValues;
+  begin
+    while LineIndex < Zeilen.Count do
+    begin
+      Inc(LaufNummer);
+      SchreibeFortschritt;
+      Zeile := Zeilen[LineIndex];
+      Inc(LineIndex);
+      Werte := nil;
+      SetLength(Werte, Length(SicherungsQuellenSpalten));
+      PositionsIndex := 0;
+      while Pos(#$0F, Zeile) > 0 do
+      begin
+        if PositionsIndex < Length(Werte) then
+          Werte[PositionsIndex] :=
+            UTF8Decode(SicherungsNaechstesFeld(Zeile))
+        else
+          SicherungsNaechstesFeld(Zeile);
+        Inc(PositionsIndex);
+      end;
+      if PositionsIndex < Length(Werte) then
+        Werte[PositionsIndex] := UTF8Decode(Zeile);
+      FuegeZeileHinzu(QuellenRows, Werte);
+    end;
+    if Assigned(AStatus) then AStatus('Sich.einlesen');
+  end;
+
+begin
+  if Trim(ADateiname) = '' then
+    raise EDataModuleWriteRequestInvalid.Create('Der Dateiname fehlt.');
+  if not EnsureConfiguredConnection then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht verfuegbar.');
+  if not IsConfiguredTenantWritable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist schreibgeschuetzt.');
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if Directory = '' then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist nicht verfuegbar.');
+  PersonTable := SicherungsPersonTable;
+  MarriageTable := SicherungsMarriageTable;
+  AdoptionTable := SicherungsAdoptionTable;
+  PlaceTable := SicherungsPlaceTable;
+  SourceTable := SicherungsSourceTable;
+  ReserveTable := SicherungsReserveTable;
+
+  Zeilen := SicherungsZeilenLaden(ADateiname);
+  try
+    PersonRows := nil;
+    EhenRows := nil;
+    AdoptionRows := nil;
+    OrteRows := nil;
+    QuellenRows := nil;
+    ReserveRows := nil;
+    LineIndex := 0;
+    LaufNummer := 0;
+    AlterWert := 0;
+    Zeile := '';
+    LiesPersonen;
+    LiesEhen;
+    if Trim(Zeile) = SicherungAdoptionen then
+      LiesAdoptionen;
+    if Trim(Zeile) = SicherungOrte then
+      LiesOrte;
+    if Trim(Zeile) = SicherungQuellen then
+      LiesQuellen;
+  finally
+    Zeilen.Free;
+  end;
+
+  Gesperrte := TList.Create;
+  Connection := nil;
+  Transaction := nil;
+  Comparators := nil;
+  FehlerText := '';
+  VerbindungWarOffen := Assigned(FParadoxConnection) and
+    FParadoxConnection.Connected;
+  try
+    try
+      SammleDatasets(Self);
+      if Screen <> nil then
+        for I := 0 to Screen.FormCount - 1 do
+          SammleDatasets(Screen.Forms[I]);
+      for I := Gesperrte.Count - 1 downto 0 do
+        TLeerlaufDataSet(Gesperrte[I]).Schliessen;
+      if Assigned(FParadoxTransaction) and FParadoxTransaction.Active then
+        FParadoxTransaction.Rollback;
+      if Assigned(FParadoxConnection) and FParadoxConnection.Connected then
+        FParadoxConnection.Connected := False;
+
+      Connection := OpenConfiguredWriteConnection(Directory, Transaction,
+        Comparators);
+      ErsetzeTabelle(PersonTable, SicherungsPersonSpalten, PersonRows);
+      ErsetzeTabelle(MarriageTable, SicherungsEhenSpalten, EhenRows);
+      ErsetzeTabelle(AdoptionTable, SicherungsAdoptionSpalten, AdoptionRows);
+      ErsetzeTabelle(PlaceTable, SicherungsOrteSpalten, OrteRows);
+      ErsetzeTabelle(SourceTable, SicherungsQuellenSpalten, QuellenRows);
+      ErsetzeTabelle(ReserveTable, SicherungsReserveSpalten, ReserveRows);
+    except
+      on E: Exception do
+      begin
+        FehlerText := E.ClassName + ': ' + E.Message;
+        if E is EOutOfMemory then raise;
+      end;
+    end;
+  finally
+    if Assigned(Transaction) and Transaction.Active then
+      try
+        Transaction.Rollback;
+      except
+      end;
+    Connection.Free;
+    Transaction.Free;
+    Comparators.Free;
+    for I := 0 to Gesperrte.Count - 1 do
+      try
+        TLeerlaufDataSet(Gesperrte[I]).Oeffnen;
+      except
+        on E: Exception do
+          if FehlerText = '' then
+            FehlerText := E.ClassName + ': ' + E.Message;
+      end;
+    for I := 0 to Gesperrte.Count - 1 do
+      TLeerlaufDataSet(Gesperrte[I]).Free;
+    Gesperrte.Free;
+    if FehlerText = '' then
+    begin
+      try
+        EnsureConfiguredConnection;
+      except
+      end;
+      InvalidateAfterSicherung;
+    end
+    else if VerbindungWarOffen then
+    begin
+      try
+        EnsureConfiguredConnection;
+      except
+      end;
+    end;
+  end;
+  if FehlerText <> '' then
+    raise Exception.Create(FehlerText);
+end;
+
+function TDataModule2.SchliesseTabellenLeerlauf: Boolean;
+var
+  Liste, Geschlossen: TList;
+  I: Integer;
+  Abbruch: Boolean;
+  Zustand: TLeerlaufDataSet;
+
+  procedure Sammle(AOwner: TComponent);
+  var
+    J: Integer;
+    Komponente: TComponent;
+  begin
+    if (AOwner = nil) or Abbruch then Exit;
+    for J := 0 to AOwner.ComponentCount - 1 do
+    begin
+      Komponente := AOwner.Components[J];
+      if not ((Komponente is TSQLTable) or (Komponente is TSQLQuery)) then
+        Continue;
+      if not TDataSet(Komponente).Active then Continue;
+      Zustand := TLeerlaufDataSet.Create(TDataSet(Komponente));
+      if not Zustand.KannSchliessen then
+      begin
+        Zustand.Free;
+        Abbruch := True;
+        Exit;
+      end;
+      Liste.Add(Zustand);
+    end;
+  end;
+
+begin
+  Result := False;
+  if FLeerlaufGeschlossen or (FLeerlaufZustaende <> nil) then Exit;
+  if ProgrammarbeitAktiv or FConfiguredSelectionSearchActive then Exit;
+  if (FParadoxConnection = nil) or not FParadoxConnection.ReadOnlyAccess then
+    Exit;
+
+  Liste := TList.Create;
+  try
+    Abbruch := False;
+    Sammle(Self);
+    if not Abbruch and (Screen <> nil) then
+      for I := 0 to Screen.FormCount - 1 do
+      begin
+        Sammle(Screen.Forms[I]);
+        if Abbruch then Break;
+      end;
+    if Abbruch then Exit;
+
+    for I := 0 to Liste.Count - 1 do
+      TLeerlaufDataSet(Liste[I]).Merken;
+
+    Geschlossen := TList.Create;
+    try
+      try
+        for I := Liste.Count - 1 downto 0 do
+        begin
+          TLeerlaufDataSet(Liste[I]).Schliessen;
+          Geschlossen.Add(Liste[I]);
+        end;
+        if Assigned(FParadoxTransaction) and FParadoxTransaction.Active then
+          FParadoxTransaction.Rollback;
+        if Assigned(FParadoxConnection) and FParadoxConnection.Connected then
+          FParadoxConnection.Connected := False;
+      except
+        for I := Geschlossen.Count - 1 downto 0 do
+          try
+            TLeerlaufDataSet(Geschlossen[I]).Oeffnen;
+          except
+          end;
+        Exit;
+      end;
+      FLeerlaufZustaende := Liste;
+      Liste := nil;
+      FLeerlaufGeschlossen := True;
+      Result := True;
+    finally
+      Geschlossen.Free;
+    end;
+  finally
+    if Liste <> nil then
+    begin
+      for I := 0 to Liste.Count - 1 do
+        TLeerlaufDataSet(Liste[I]).Free;
+      Liste.Free;
+    end;
+  end;
+end;
+
+function TDataModule2.OeffneTabellenLeerlauf: Boolean;
+var
+  I: Integer;
+  FehlerText: string;
+begin
+  Result := True;
+  FLeerlaufFehler := '';
+  if not FLeerlaufGeschlossen then Exit;
+  FehlerText := '';
+  if FLeerlaufZustaende <> nil then
+  begin
+    for I := 0 to FLeerlaufZustaende.Count - 1 do
+      try
+        TLeerlaufDataSet(FLeerlaufZustaende[I]).Oeffnen;
+      except
+        on E: Exception do
+          if FehlerText = '' then
+            FehlerText := TLeerlaufDataSet(FLeerlaufZustaende[I]).Name + ': ' +
+              E.ClassName + ': ' + E.Message;
+      end;
+  end;
+  if FehlerText <> '' then
+  begin
+    FLeerlaufFehler := FehlerText;
+    Result := False;
+    Exit;
+  end;
+  if FLeerlaufZustaende <> nil then
+  begin
+    for I := 0 to FLeerlaufZustaende.Count - 1 do
+      TLeerlaufDataSet(FLeerlaufZustaende[I]).Free;
+    FreeAndNil(FLeerlaufZustaende);
+  end;
+  try
+    EnsureConfiguredConnection;
+  except
+  end;
+  FLeerlaufGeschlossen := False;
+end;
+
+function TDataModule2.TabellenLeerlaufGeschlossen: Boolean;
+begin
+  Result := FLeerlaufGeschlossen;
+end;
+
+function TDataModule2.LeerlaufFehler: string;
+begin
+  Result := FLeerlaufFehler;
 end;
 
 class procedure TDataModule2.CopySourceTitles(ADataSet: TDataSet;
@@ -1364,6 +2994,13 @@ type
     procedure SchreibeOrtsliste(AOrte: TStrings);
     procedure SchreibeExcelExport(const ADateiname: string;
       AFortschritt: TListenFortschritt);
+    procedure SchreibeSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
+    procedure WiederherstellenAusSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt; AStatus: TSicherungsStatus);
+    function SchliesseTabellenLeerlauf: Boolean;
+    function OeffneTabellenLeerlauf: Boolean;
+    function TabellenLeerlaufGeschlossen: Boolean;
     function BereiteIDAktualisierungVor: LongInt;
     procedure AktualisiereIDs(AAktion: TIDNummernAktion;
       AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
@@ -2150,6 +3787,81 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'Es ist kein Mandant geöffnet.');
   DataModule.SchreibeExcelExport(ADateiname, AFortschritt);
+end;
+
+procedure TGenealogyDataModuleAdapter.SchreibeSicherung(
+  const ADateiname: string; AFortschritt: TListenFortschritt);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant ge�ffnet.');
+  DataModule.SchreibeSicherung(ADateiname, AFortschritt);
+end;
+
+procedure TGenealogyDataModuleAdapter.WiederherstellenAusSicherung(
+  const ADateiname: string; AFortschritt: TListenFortschritt;
+  AStatus: TSicherungsStatus);
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  DataModule := RequireDataModule;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant ge�ffnet.');
+  if not DataModule.IsConfiguredTenantWritable then
+    raise EDataModuleWriteUnavailable.Create(
+      'Der Mandant ist schreibgesch�tzt.');
+  DataModule.WiederherstellenAusSicherung(ADateiname, AFortschritt, AStatus);
+  try
+    DataModule.ReloadConfiguredPersonSelection(Selection);
+    DataModule.RefreshConfiguredDerivedLists;
+  except
+    { Die Daten sind bereits wiederhergestellt; die Anzeige wird beim
+      naechsten Aktualisieren nachgezogen. }
+  end;
+end;
+
+function TGenealogyDataModuleAdapter.SchliesseTabellenLeerlauf: Boolean;
+var
+  DataModule: TDataModule2;
+  Selection: TDataSource;
+begin
+  Result := False;
+  DataModule := FDataModule;
+  if DataModule = nil then Exit;
+  Selection := DataModule.FConfiguredSelectionSource;
+  if not DataModule.IsConfiguredPersonSelection(Selection) or
+     not DataModule.DataAccessGenerationAvailable then Exit;
+  Result := DataModule.SchliesseTabellenLeerlauf;
+end;
+
+function TGenealogyDataModuleAdapter.OeffneTabellenLeerlauf: Boolean;
+var
+  DataModule: TDataModule2;
+begin
+  Result := False;
+  DataModule := FDataModule;
+  if DataModule = nil then Exit;
+  Result := DataModule.OeffneTabellenLeerlauf;
+end;
+
+function TGenealogyDataModuleAdapter.TabellenLeerlaufGeschlossen: Boolean;
+var
+  DataModule: TDataModule2;
+begin
+  Result := False;
+  DataModule := FDataModule;
+  if DataModule = nil then Exit;
+  Result := DataModule.TabellenLeerlaufGeschlossen;
 end;
 
 function TGenealogyDataModuleAdapter.BereiteIDAktualisierungVor: LongInt;
@@ -3840,6 +5552,21 @@ begin
   Result := True;
 end;
 
+function CreateConfiguredComparatorFactory: TDBParadoxComparatorFactory;
+begin
+  Result := TDBParadoxComparatorFactory.Create;
+  Result.RegisterComparatorForSortOrder('intl850',
+    TDBParadoxIntl850Comparator.Create);
+  Result.RegisterComparatorForSortOrder('intl',
+    TDBParadoxIntlComparator.Create);
+  Result.RegisterComparatorForSortOrder('ANSIINTL',
+    TDBParadoxAnsiIntlComparator.Create);
+  Result.RegisterComparatorForSortOrder('DBWINUS0',
+    TDBParadoxDBWinUS0Comparator.Create);
+  Result.RegisterComparatorForSortOrder('ascii',
+    TDBParadoxAsciiComparator.Create);
+end;
+
 procedure TDataModule2.InitializeDataAccess(const ADataDirectory: string);
 var
   DataDirectory: string;
@@ -3848,6 +5575,7 @@ var
   Query: TSQLQuery;
   ResolvedNames: array of string;
   Writable: Boolean;
+  Comparators: TDBParadoxComparatorFactory;
 begin
   if Trim(ADataDirectory) = '' then
     raise EFOpenError.Create(
@@ -3872,6 +5600,12 @@ begin
   try
     FParadoxConnection := TDBParadoxConnection.Create(Self);
     FParadoxTransaction := TSQLTransaction.Create(Self);
+    Comparators := CreateConfiguredComparatorFactory;
+    try
+      FParadoxConnection.SetSecondaryComparatorFactory(Comparators);
+    finally
+      Comparators.Free;
+    end;
     FParadoxConnection.ReadOnlyAccess := True;
     FParadoxConnection.MemoReadCodePage := 850;
     FParadoxConnection.DatabaseName := DataDirectory;
@@ -3905,6 +5639,7 @@ procedure TDataModule2.InitializeReadOnlyPersonSelection(
   const ADataDirectory: string);
 var
   DataDirectory, PersonTable, MarriageTable, SourceTable: string;
+  Comparators: TDBParadoxComparatorFactory;
 
   function OpenTableQuery(const TableName: string): TSQLQuery;
   begin
@@ -3941,6 +5676,12 @@ begin
     FPersonenEntwurfVaterNachnameUebernehmen := True;
     FParadoxConnection := TDBParadoxConnection.Create(Self);
     FParadoxTransaction := TSQLTransaction.Create(Self);
+    Comparators := CreateConfiguredComparatorFactory;
+    try
+      FParadoxConnection.SetSecondaryComparatorFactory(Comparators);
+    finally
+      Comparators.Free;
+    end;
     FParadoxConnection.ReadOnlyAccess := True;
     FParadoxConnection.MemoReadCodePage := 850;
     FParadoxConnection.DatabaseName := DataDirectory;
@@ -9951,6 +11692,432 @@ begin
   end;
 end;
 
+function TDataModule2.ReadConfiguredGedcomDaten(
+  out APersonen: TAHW52GedcomExportPersonen;
+  out AEhen: TAHW52GedcomExportEhen;
+  out AOrte: TAHW52GedcomExportOrte;
+  out AQuellen: TAHW52GedcomExportQuellen;
+  out AAdoptionen: TAHW52GedcomExportAdoptionen): Boolean;
+var
+  Directory, AwdTable, MarriageTable, PlaceTable, SourceTable,
+    AdoptionTable: string;
+  PeopleQuery, MarriageQuery, PlaceQuery, SourceQuery,
+    AdoptionQuery: TSQLQuery;
+  Person: TAHW52GedcomExportPerson;
+  Marriage: TAHW52GedcomExportEhe;
+  Place: TGedcomExportOrt;
+  Source: TGedcomExportQuelle;
+  Adoption: TAHW52GedcomExportAdoption;
+  PersonCount, MarriageCount, PlaceCount, SourceCount,
+    AdoptionCount: SizeInt;
+
+  function IntegerValue(AQuery: TDataSet; const AFieldName: string;
+    ARequired: Boolean): Int64;
+  var
+    Field: TField;
+  begin
+    Field := AQuery.FindField(AFieldName);
+    if Field = nil then
+    begin
+      if ARequired then
+        raise EDatabaseError.CreateFmt(
+          'Das GEDCOM-Datenfeld "%s" fehlt im Mandanten.', [AFieldName]);
+      Exit(0);
+    end;
+    if Field.IsNull then Exit(0);
+    Result := Field.AsLargeInt;
+  end;
+
+  function TextValue(AQuery: TDataSet; const AFieldName: string): string;
+  var
+    Field: TField;
+  begin
+    Field := AQuery.FindField(AFieldName);
+    if (Field = nil) or Field.IsNull then Exit('');
+    if Field is TMemoField then
+      Result := UTF8Encode(Field.AsUnicodeString)
+    else if Field is TWideStringField then
+      Result := UTF8Encode(Field.AsWideString)
+    else
+      Result := Field.AsString;
+    Result := TrimRight(Result);
+  end;
+
+  procedure ReadEvent(AQuery: TDataSet; AArt: TGedcomPersonEreignisArt;
+    const ATag, AMonat, AYear, APlace: string;
+    out AEvent: TGedcomPersonEreignis);
+  begin
+    AEvent.Art := AArt;
+    AEvent.Tag := TextValue(AQuery, ATag);
+    AEvent.Monat := TextValue(AQuery, AMonat);
+    AEvent.Jahr := TextValue(AQuery, AYear);
+    AEvent.Ort := TextValue(AQuery, APlace);
+  end;
+
+  function OpenQuery(const ATableName: string): TSQLQuery;
+  begin
+    Result := TSQLQuery.Create(nil);
+    try
+      Result.SQLConnection := FParadoxConnection;
+      Result.SQLTransaction := FParadoxTransaction;
+      Result.ReadOnly := True;
+      Result.SQL.Text := 'SELECT * FROM ' + ATableName;
+      Result.Open;
+    except
+      Result.Free;
+      raise;
+    end;
+  end;
+
+begin
+  APersonen := nil;
+  AEhen := nil;
+  AOrte := nil;
+  AQuellen := nil;
+  AAdoptionen := nil;
+  FGedcomOrte := nil;
+  FGedcomQuellen := nil;
+  FGedcomOrtSatznummer := 0;
+  Result := False;
+  if not EnsureConfiguredConnection then Exit;
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if Directory = '' then Exit;
+  AwdTable := ResolveTenantTableName(Directory, 'AWD.DB', True);
+  MarriageTable := ResolveTenantTableName(Directory, 'MRG.DB', False);
+  PlaceTable := ResolveTenantTableName(Directory, 'LOC.db', False);
+  SourceTable := ResolveTenantTableName(Directory, 'sour2.DB', False);
+  AdoptionTable := ResolveTenantTableName(Directory, 'adp.DB', False);
+
+  PeopleQuery := OpenQuery(AwdTable);
+  try
+    PersonCount := 0;
+    while not PeopleQuery.EOF do
+    begin
+      Person := Default(TAHW52GedcomExportPerson);
+      Person.Person.Nummer := IntegerValue(PeopleQuery, 'Nummer', True);
+      Person.Vater := IntegerValue(PeopleQuery, 'Vater', False);
+      Person.Mutter := IntegerValue(PeopleQuery, 'Mutter', False);
+      Person.Person.Vornamen := TextValue(PeopleQuery, 'Vornamen');
+      Person.Person.Name := TextValue(PeopleQuery, 'Name');
+      Person.Person.Namex := TextValue(PeopleQuery, 'Namex');
+      Person.Person.Rufname := TextValue(PeopleQuery, 'Rufname');
+      Person.Person.Hausname := TextValue(PeopleQuery, 'Hausname');
+      Person.Person.Geschlecht := TextValue(PeopleQuery, 'Geschlecht');
+      Person.Person.Beruf := TextValue(PeopleQuery, 'Beruf');
+      Person.Person.Religion := TextValue(PeopleQuery, 'Religion');
+      Person.Person.ID := TextValue(PeopleQuery, 'IDNR');
+      Person.Person.Lebt := TextValue(PeopleQuery, 'Lebt');
+      Person.Person.Taufpaten := TextValue(PeopleQuery, 'Taufpat');
+      Person.Person.Todesursache := TextValue(PeopleQuery, 'Todesurs');
+      Person.Person.Quelle := TextValue(PeopleQuery, 'Quelle');
+      Person.Person.Geburtsquelle := TextValue(PeopleQuery, 'Quelleg');
+      Person.Person.Taufquelle := TextValue(PeopleQuery, 'Quellet');
+      Person.Person.Sterbequelle := TextValue(PeopleQuery, 'Quelles');
+      Person.Person.Bestattungsquelle := TextValue(PeopleQuery, 'Quelleb');
+      Person.Person.Lebensort := TextValue(PeopleQuery, 'Lebensort');
+      Person.Person.Adresse1 := TextValue(PeopleQuery, 'Adr1');
+      Person.Person.Adresse2 := TextValue(PeopleQuery, 'Adr2');
+      Person.Person.Adresszusatz := TextValue(PeopleQuery, 'Adrzus');
+      Person.Person.PLZ := TextValue(PeopleQuery, 'PLZ');
+      Person.Person.Ort := TextValue(PeopleQuery, 'Ort');
+      Person.Person.Telefon := TextValue(PeopleQuery, 'Tel');
+      Person.Person.Email := TextValue(PeopleQuery, 'Ema');
+      Person.Person.Webseite := TextValue(PeopleQuery, 'Ur');
+      ReadEvent(PeopleQuery, gpeGeburt, 'Gebtag', 'Gebmonat', 'Gebjahr',
+        'Gebort', Person.Geburt);
+      ReadEvent(PeopleQuery, gpeTaufe, 'Tauftag', 'Taufmonat', 'Taufjahr',
+        'Taufort', Person.Taufe);
+      ReadEvent(PeopleQuery, gpeTod, 'Sttag', 'Stmonat', 'Stjahr', 'Stort',
+        Person.Tod);
+      ReadEvent(PeopleQuery, gpeBestattung, 'Begtag', 'Begmonat', 'Begjahr',
+        'Begort', Person.Bestattung);
+      Person.Kommentar := TextValue(PeopleQuery, 'Kommentar');
+      if PersonCount = 0 then
+        SetLength(APersonen, 128)
+      else if PersonCount = Length(APersonen) then
+        SetLength(APersonen, PersonCount * 2);
+      APersonen[PersonCount] := Person;
+      Inc(PersonCount);
+      PeopleQuery.Next;
+    end;
+    SetLength(APersonen, PersonCount);
+  finally
+    PeopleQuery.Free;
+  end;
+
+  if FileExists(IncludeTrailingPathDelimiter(Directory) + MarriageTable) then
+  begin
+    MarriageQuery := OpenQuery(MarriageTable);
+    try
+      MarriageCount := 0;
+      while not MarriageQuery.EOF do
+      begin
+        Marriage := Default(TAHW52GedcomExportEhe);
+        Marriage.Nummer := IntegerValue(MarriageQuery, 'Nummer', True);
+        Marriage.Epnum := IntegerValue(MarriageQuery, 'Epnum', False);
+        Marriage.Ehe.Verbindung := TextValue(MarriageQuery, 'Verbind');
+        Marriage.Ehe.Kirche.Tag := TextValue(MarriageQuery, 'Htag');
+        Marriage.Ehe.Kirche.Monat := TextValue(MarriageQuery, 'Hmonat');
+        Marriage.Ehe.Kirche.Jahr := TextValue(MarriageQuery, 'Hjahr');
+        Marriage.Ehe.Kirche.Ort := TextValue(MarriageQuery, 'Hort');
+        Marriage.Ehe.Kirche.Zeugen := TextValue(MarriageQuery, 'Trauz');
+        Marriage.Ehe.Standesamt.Tag := TextValue(MarriageQuery, 'Satag');
+        Marriage.Ehe.Standesamt.Monat := TextValue(MarriageQuery, 'Samonat');
+        Marriage.Ehe.Standesamt.Jahr := TextValue(MarriageQuery, 'Sajahr');
+        Marriage.Ehe.Standesamt.Ort := TextValue(MarriageQuery, 'Saort');
+        Marriage.Ehe.Standesamt.Zeugen := TextValue(MarriageQuery, 'Satrauz');
+        Marriage.Ehe.Scheidung.Tag := TextValue(MarriageQuery, 'Schtag');
+        Marriage.Ehe.Scheidung.Monat := TextValue(MarriageQuery, 'Schmonat');
+        Marriage.Ehe.Scheidung.Jahr := TextValue(MarriageQuery, 'Schjahr');
+        Marriage.Ehe.Scheidung.Ort := TextValue(MarriageQuery, 'Schort');
+        Marriage.Ehe.Scheidung.Zeugen := '';
+        Marriage.Ehe.Quellen.Kirche := TextValue(MarriageQuery, 'Hqu');
+        Marriage.Ehe.Quellen.Standesamt := TextValue(MarriageQuery, 'Saqu');
+        Marriage.Ehe.Quellen.Scheidung := TextValue(MarriageQuery, 'Schqu');
+        if MarriageCount = 0 then
+          SetLength(AEhen, 64)
+        else if MarriageCount = Length(AEhen) then
+          SetLength(AEhen, MarriageCount * 2);
+        AEhen[MarriageCount] := Marriage;
+        Inc(MarriageCount);
+        MarriageQuery.Next;
+      end;
+      SetLength(AEhen, MarriageCount);
+    finally
+      MarriageQuery.Free;
+    end;
+
+  end;
+
+  if FileExists(IncludeTrailingPathDelimiter(Directory) + PlaceTable) then
+  begin
+    PlaceQuery := OpenQuery(PlaceTable);
+    try
+      PlaceCount := 0;
+      while not PlaceQuery.EOF do
+      begin
+        Place := Default(TGedcomExportOrt);
+        Place.Name := TextValue(PlaceQuery, 'Ort');
+        Place.Abkuerzung := TextValue(PlaceQuery, 'Abk');
+        Place.PLZ := TextValue(PlaceQuery, 'PLZ');
+        Place.Kreis := TextValue(PlaceQuery, 'Lkr');
+        Place.Bundesland := TextValue(PlaceQuery, 'Bland');
+        Place.Land := TextValue(PlaceQuery, 'Land');
+        Place.GOV := TextValue(PlaceQuery, 'Gov');
+        Place.Maidenhead := TextValue(PlaceQuery, 'Maid');
+        Place.Breite := TextValue(PlaceQuery, 'Bg');
+        Place.Laenge := TextValue(PlaceQuery, 'Lg');
+        if PlaceCount = 0 then
+          SetLength(AOrte, 64)
+        else if PlaceCount = Length(AOrte) then
+          SetLength(AOrte, PlaceCount * 2);
+        AOrte[PlaceCount] := Place;
+        Inc(PlaceCount);
+        PlaceQuery.Next;
+      end;
+      SetLength(AOrte, PlaceCount);
+    finally
+      PlaceQuery.Free;
+    end;
+
+  end;
+
+  if FileExists(IncludeTrailingPathDelimiter(Directory) + SourceTable) then
+  begin
+    SourceQuery := OpenQuery(SourceTable);
+    try
+      SourceCount := 0;
+      while not SourceQuery.EOF do
+      begin
+        Source := Default(TGedcomExportQuelle);
+        Source.Satznummer := SourceCount + 1;
+        Source.Nummer := IntegerValue(SourceQuery, 'N', False);
+        if Source.Nummer <= 0 then
+          Source.Nummer := Source.Satznummer;
+        Source.Titel := TextValue(SourceQuery, 'Titel');
+        Source.Abkuerzung := TextValue(SourceQuery, 'Abk');
+        Source.Ereignis := TextValue(SourceQuery, 'Ereig');
+        Source.Von := TextValue(SourceQuery, 'Von');
+        Source.Bis := TextValue(SourceQuery, 'Bis');
+        Source.Standort := TextValue(SourceQuery, 'Standort');
+        Source.Publikation := TextValue(SourceQuery, 'Publ');
+        Source.Bestand := TextValue(SourceQuery, 'Bestand');
+        Source.Bemerkung := TextValue(SourceQuery, 'Bem');
+        Source.Medium := TextValue(SourceQuery, 'Med');
+        if SourceCount = 0 then
+          SetLength(AQuellen, 64)
+        else if SourceCount = Length(AQuellen) then
+          SetLength(AQuellen, SourceCount * 2);
+        AQuellen[SourceCount] := Source;
+        Inc(SourceCount);
+        SourceQuery.Next;
+      end;
+      SetLength(AQuellen, SourceCount);
+    finally
+      SourceQuery.Free;
+    end;
+
+  end;
+
+  if FileExists(IncludeTrailingPathDelimiter(Directory) + AdoptionTable) then
+  begin
+    AdoptionQuery := OpenQuery(AdoptionTable);
+    try
+      AdoptionCount := 0;
+      while not AdoptionQuery.EOF do
+      begin
+        Adoption := Default(TAHW52GedcomExportAdoption);
+        Adoption.Nummer := IntegerValue(AdoptionQuery, 'Nummer', False);
+        Adoption.Av := IntegerValue(AdoptionQuery, 'Av', False);
+        Adoption.Am := IntegerValue(AdoptionQuery, 'Am', False);
+        if Adoption.Nummer > 0 then
+        begin
+          if AdoptionCount = 0 then
+            SetLength(AAdoptionen, 16)
+          else if AdoptionCount = Length(AAdoptionen) then
+            SetLength(AAdoptionen, AdoptionCount * 2);
+          AAdoptionen[AdoptionCount] := Adoption;
+          Inc(AdoptionCount);
+        end;
+        AdoptionQuery.Next;
+      end;
+      SetLength(AAdoptionen, AdoptionCount);
+    finally
+      AdoptionQuery.Free;
+    end;
+  end;
+
+  FGedcomOrte := AOrte;
+  FGedcomQuellen := AQuellen;
+  Result := True;
+end;
+
+function TDataModule2.GedcomQuellenAnzahl: Integer;
+begin
+  Result := Length(FGedcomQuellen);
+end;
+
+function TDataModule2.GedcomNamensHinweis(const AZeichen: string): string;
+var
+  Query: TSQLQuery;
+  Directory, AwdTable, PersonName, Vorname, Feld: string;
+  Nummer, ZeichenPos: Integer;
+  Zeichen: Char;
+begin
+  Result := '';
+  if Trim(AZeichen) = '' then Exit;
+  if not EnsureConfiguredConnection then Exit;
+  Directory := ReadOnlyPersonSelectionDirectory;
+  if Directory = '' then Exit;
+  AwdTable := ResolveTenantTableName(Directory, 'AWD.DB', True);
+  Query := TSQLQuery.Create(nil);
+  try
+    Query.SQLConnection := FParadoxConnection;
+    Query.SQLTransaction := FParadoxTransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT Nummer, Name, Vornamen FROM ' + AwdTable;
+    Query.Open;
+    while not Query.EOF do
+    begin
+      Nummer := 0;
+      if (Query.FindField('Nummer') <> nil) and
+         not Query.FindField('Nummer').IsNull then
+        Nummer := Query.FindField('Nummer').AsInteger;
+      PersonName := '';
+      if (Query.FindField('Name') <> nil) and
+         not Query.FindField('Name').IsNull then
+        PersonName := TrimRight(Query.FindField('Name').AsString);
+      Vorname := '';
+      if (Query.FindField('Vornamen') <> nil) and
+         not Query.FindField('Vornamen').IsNull then
+        Vorname := TrimRight(Query.FindField('Vornamen').AsString);
+      if GedcomNamensSonderzeichen(PersonName, Vorname, AZeichen, Feld, Zeichen,
+        ZeichenPos) then
+      begin
+        Result := 'Hinweis: In Person ' + IntToStr(Nummer) + ' (' +
+          Trim(PersonName) + ', ' + Trim(Vorname) + ') enth' + #$C3#$A4 + 'lt ' +
+          Feld + ' ein "' + Zeichen + '" an Position ' +
+          IntToStr(ZeichenPos) + '.' + LineEnding +
+          'Das Zeichen wird beim GEDCOM-Export durch ein Leerzeichen ersetzt.';
+        Exit;
+      end;
+      Query.Next;
+    end;
+  finally
+    Query.Free;
+  end;
+end;
+
+function TDataModule2.SucheGedcomQuellentitel(const ATitel: AnsiString;
+  out ASatznummer: Integer): Boolean;
+var
+  Index: Integer;
+  Titel: string;
+begin
+  Result := False;
+  ASatznummer := 0;
+  Titel := Trim(string(ATitel));
+  if Titel = '' then Exit;
+  for Index := 0 to High(FGedcomQuellen) do
+    if SameText(Trim(FGedcomQuellen[Index].Titel), Titel) then
+    begin
+      ASatznummer := FGedcomQuellen[Index].Satznummer;
+      Result := True;
+      Exit;
+    end;
+end;
+
+function TDataModule2.SucheGedcomEreignisOrt(const AOrt: AnsiString): Boolean;
+var
+  Index: Integer;
+  Ort: string;
+begin
+  Result := False;
+  FGedcomOrtSatznummer := 0;
+  Ort := Trim(string(AOrt));
+  if Ort = '' then Exit;
+  for Index := 0 to High(FGedcomOrte) do
+    if SameText(Trim(FGedcomOrte[Index].Name), Ort) then
+    begin
+      FGedcomOrtSatznummer := Index + 1;
+      Result := True;
+      Exit;
+    end;
+end;
+
+function TDataModule2.LeseGedcomEreignisOrt: TGedcomEreignisOrt;
+var
+  Ort: TGedcomExportOrt;
+begin
+  Result := Default(TGedcomEreignisOrt);
+  if (FGedcomOrtSatznummer <= 0) or
+     (FGedcomOrtSatznummer > Length(FGedcomOrte)) then Exit;
+  Ort := FGedcomOrte[FGedcomOrtSatznummer - 1];
+  Result.Kreis := Ort.Kreis;
+  Result.Bundesland := Ort.Bundesland;
+  Result.Land := Ort.Land;
+end;
+
+function TDataModule2.GedcomEreignisOrtSatznummer: Integer;
+begin
+  Result := FGedcomOrtSatznummer;
+end;
+
+function TDataModule2.LeseGedcomExportOrt(ASatznummer: Integer): TGedcomExportOrt;
+begin
+  Result := Default(TGedcomExportOrt);
+  if (ASatznummer <= 0) or (ASatznummer > Length(FGedcomOrte)) then Exit;
+  Result := FGedcomOrte[ASatznummer - 1];
+end;
+
+function TDataModule2.LeseGedcomExportQuelle(
+  ASatznummer: Integer): TGedcomExportQuelle;
+begin
+  Result := Default(TGedcomExportQuelle);
+  if (ASatznummer <= 0) or (ASatznummer > Length(FGedcomQuellen)) then Exit;
+  Result := FGedcomQuellen[ASatznummer - 1];
+end;
+
 function TDataModule2.SelectConfiguredPersonName(ASource: TDataSource;
   const ASurname, AGivenNames: string; ANext: Boolean): TConfiguredPersonNameResult;
 var
@@ -10037,6 +12204,14 @@ var
   Query: TSQLQuery;
 begin
   AHW52ProfilLog('CloseDataAccess start');
+  if FLeerlaufZustaende <> nil then
+  begin
+    for Index := 0 to FLeerlaufZustaende.Count - 1 do
+      TLeerlaufDataSet(FLeerlaufZustaende[Index]).Free;
+    FreeAndNil(FLeerlaufZustaende);
+  end;
+  FLeerlaufGeschlossen := False;
+  FLeerlaufFehler := '';
   if FDataAccessGeneration = High(QWord) then
     FDataAccessGenerationExhausted := True
   else
@@ -10175,4 +12350,6 @@ begin
   FreeAndNil(Previous);
 end;
 
+finalization
+  SicherungsFeldCache.Free;
 end.

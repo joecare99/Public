@@ -14,6 +14,7 @@ type
     procedure SichtbarkeitWieDelphi;
     procedure MarkierungenUndGrenzen;
     procedure FaecherGrenzenUndAbbruch;
+    procedure LayoutSteuerung;
   end;
 
 implementation
@@ -139,6 +140,50 @@ begin
     AssertEquals(mrCancel, Form.ModalResult);
   finally
     Form.Free;
+  end;
+end;
+
+procedure TGrafikoptionenTests.LayoutSteuerung;
+var
+  Form: TForm12;
+  Fehler: string;
+  AltZentriert: Boolean;
+  AltHalbspalten: Integer;
+begin
+  Application.Initialize;
+  AltZentriert := gGrafikVorfahrenZentriert;
+  AltHalbspalten := gGrafikVorfahrenLueckenHalbspalten;
+  Form := TForm12.Create(nil);
+  try
+    gGrafikVorfahrenZentriert := False;
+    gGrafikVorfahrenLueckenHalbspalten := 1;
+    Form.Konfigurieren(gmVorfahrenVertikal);
+    Form.FormShow(nil);
+    AssertTrue(Form.chkZentriert.Visible);
+    AssertTrue(Form.lblHalbspalten.Visible);
+    AssertTrue(Form.cmbHalbspalten.Visible);
+    AssertFalse(Form.chkZentriert.Checked);
+    AssertEquals(1, Form.cmbHalbspalten.ItemIndex);
+    AssertTrue(Form.cmbHalbspalten.Enabled);
+    Form.chkZentriert.Checked := True;
+    Form.chkZentriertClick(nil);
+    AssertFalse(Form.cmbHalbspalten.Enabled);
+    AssertTrue(Form.Uebernehmen(Fehler));
+    AssertTrue(Form.Ergebnis.Zentriert);
+    AssertEquals(1, Form.Ergebnis.Halbspalten);
+    AssertTrue(gGrafikVorfahrenZentriert);
+    AssertEquals(1, gGrafikVorfahrenLueckenHalbspalten);
+    Form.Konfigurieren(gmVorfahrenHorizontal);
+    Form.FormShow(nil);
+    AssertFalse(Form.chkZentriert.Visible);
+    AssertFalse(Form.cmbHalbspalten.Visible);
+    AssertTrue(Form.Uebernehmen(Fehler));
+    AssertFalse(Form.Ergebnis.Zentriert);
+    AssertEquals(0, Form.Ergebnis.Halbspalten);
+  finally
+    Form.Free;
+    gGrafikVorfahrenZentriert := AltZentriert;
+    gGrafikVorfahrenLueckenHalbspalten := AltHalbspalten;
   end;
 end;
 

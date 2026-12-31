@@ -29,6 +29,39 @@ streaming one is not evidence that the original behavior has been migrated.
 Reuse requires explicit separation of read display, event handlers, global
 data bindings and file access, followed by behavior tests.
 
+## Backup, restore and table idle mode
+
+Slice 82 binds the `Sicherung` menu (`Datensichern1`, `SicherungsDateieinlesen2`)
+and `Datei > Ruhemodus` through the main-form ViewModel/Model chain to
+`IGenealogyDataModule`. The data module writes `.hej` files through the
+buffered `TSicherungsSchreiber` and restores them by replacing the
+`AWD.DB`/`MRG.DB`/`adp`/`LOC.db`/`sour2`/`NUMRES.DB` table families with
+DBParadox `ReplaceTableData`; open `TSQLTable`/`TSQLQuery` datasets are
+temporarily closed through the ported `TLeerlaufDataSet` and restored with
+their index, filter, position and edit state. The same dataset snapshot is used
+by `SchliesseTabellenLeerlauf`/`OeffneTabellenLeerlauf`: after 10 minutes
+without user input (or 1 minute while minimized), the configured read-only
+connection is disconnected and its DBParadox table cache released; the next
+LCL user-input event reconnects and reopens the datasets. Long-running main-form
+operations bracket their work with `BeginneProgrammarbeit`/`BeendeProgrammarbeit`,
+and the existing modal-dialog/cursor/visible-form guards prevent closing tables
+while a user interaction is still pending. The `[Anzeige] TabellenLeerlauf=0`
+setting in `AHNWIN51.ini` disables only the automatic timer; the manual
+`Ruhemodus` entry still works. Documented differences are the DBParadox
+per-table publication instead of the BDE background index-rebuild thread,
+skipping empty backup sections, no cross-table compensation during restore,
+LCL user-input hooks instead of VCL `Application.OnMessage`, and no
+`LockWindowUpdate` call on Linux.
+
+Legacy `.hej` files are decoded section by section (`persons`/`mrg`/`adop`/`ortv`
+as CP850 or CP1252 by score, `quellv` as CP1252) so old BDE backups and current
+CP1252 backups both restore without warnings. DBParadox maps undefined CP1252
+bytes to C1 controls and back, encodes memo text in the table code page, and
+compares/orders non-ASCII alpha values through the table-code-page bytes and
+the registered sort-order comparator; unrepresentable characters contribute
+their raw byte value. Empty secondary index files are accepted when the table
+itself is empty.
+
 ## Reference mapping
 
 `Delphi_Ahnenwin\Forms\Hauptfenster.dfm` and `Datenmodul.dfm` supply the

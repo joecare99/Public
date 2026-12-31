@@ -1,10 +1,10 @@
 unit AHNImportExportFormatStrings;
 
 {$mode objfpc}{$H+}
+{$codepage utf8}
 
 interface
 
-uses AHNGedcomTags;
 
 const
   IEOFBOrtsabkuerzungen = 'Orts-Abk'#195#188'rzungen: ';
@@ -33,113 +33,6 @@ const
   IEAhnenDOSDatei = 'ahnen.dbf';
   IEOSBDatei = 'kibu.dbf';
   IEAltImportNummer = 'num';
-  IEGedcomKopf = '0 ' + GedTagHEAD;
-  IEGedcomZeichensatzANSI = '1 ' + GedTagCHAR + ' ANSI';
-  IEGedcomZeichensatzUTF8 = '1 ' + GedTagCHAR + ' UTF-8';
-  IEGedcomZeichensatzUnicode = '1 ' + GedTagCHAR + ' Unicode';
-  IEGedcomQuelle = '1 ' + GedTagSOUR + ' AHNENWIN';
-  IEGedcomProgrammversion = '2 ' + GedTagVERS + ' 5.1';
-  IEGedcomZiel = '1 ' + GedTagDEST + ' OTHER';
-  IEGedcomDatum = '1 ' + GedTagDATE + ' ';
-  IEGedcomDatei = '1 ' + GedTagFILE + ' ';
-  IEGedcomAbsenderVerweis = '1 ' + GedTagSUBM + ' @S0@';
-  IEGedcomVersionKopf = '1 ' + GedTagGEDC;
-  IEGedcomVersion = '2 ' + GedTagVERS + ' 5.5.1';
-  IEGedcomForm = '2 ' + GedTagFORM + ' LINEAGE-LINKED';
-  IEGedcomOrtKopf = '1 ' + GedTagPLAC;
-  IEGedcomOrtForm = '2 ' + GedTagFORM + ' place, county, state, country';
-  IEGedcomSprache = '1 ' + GedTagLANG + ' German';
-  IEGedcomAbsender = '0 @S0@ ' + GedTagSUBM;
-  IEGedcomAbsenderUnbekannt = '1 ' + GedTagNAME + ' UNKNOWN';
-  IEGedcomAdresse = '1 ' + GedTagADDR;
-  IEGedcomAdresse1 = '2 ' + GedTagADR1 + ' ';
-  IEGedcomAdresse2 = '2 ' + GedTagADR2 + ' ';
-  IEGedcomPostleitzahl = '1 ' + GedTagPOST + ' ';
-  IEGedcomOrt = '1 ' + GedTagCITY + ' ';
-  IEGedcomTelefon = '1 ' + GedTagPHON + ' ';
-  IEGedcomEmail = '1 ' + GedTagEMAIL + ' ';
-  IEGedcomPerson = '0 @I';
-  IEGedcomPersonEnde = '@ ' + GedTagINDI;
-  IEGedcomName = '1 ' + GedTagNAME + ' ';
-  IEGedcomNameVariante = '2 ' + GedTagTYPE + ' variant';
-  IEGedcomNameHof = '2 ' + GedTagTYPE + ' estate';
-  IEGedcomRufname = '2 ' + GedTagExtRUFNAME + ' ';
-  IEGedcomSexF = '1 ' + GedTagSEX + ' F';
-  IEGedcomSexM = '1 ' + GedTagSEX + ' M';
-  IEGedcomSexU = '1 ' + GedTagSEX + ' U';
-  IEGedcomBeruf = '1 ' + GedTagOCCU + ' ';
-  IEGedcomReligion = '1 ' + GedTagRELI + ' ';
-  IEGedcomID = '1 ' + GedTagIDNO + ' ';
-  IEGedcomNotiz = '1 ' + GedTagNOTE + ' ';
-  IEGedcomNotizFortsetzung = '2 ' + GedTagCONT + ' ';
-  IEGedcomQuellenNotiz = '2 ' + GedTagNOTE + ' ';
-  IEGedcomQuellenNotizFortsetzung = '3 ' + GedTagCONC + ' ';
-  IEGedcomQuelleKennung = '0 @S';
-  IEGedcomQuelleKennungEnde = '@ ' + GedTagSOUR;
-  IEGedcomQuelleTitel = '1 ' + GedTagTITL + ' ';
-  IEGedcomQuelleAbkuerzung = '1 ' + GedTagABBR + ' ';
-  IEGedcomQuelleEreignis = '2 ' + GedTagEVEN + ' ';
-  IEGedcomQuelleVon = 'FROM ';
-  IEGedcomQuelleBis = ' TO ';
-  IEGedcomQuelleDatum = '3 ' + GedTagDATE + ' ';
-  IEGedcomQuelleStandort = '3 ' + GedTagPLAC + ' ';
-  IEGedcomQuellePublikation = '1 ' + GedTagPUBL + ' ';
-  IEGedcomQuelleBestand = '2 ' + GedTagCALN + ' ';
-  IEGedcomQuelleMedium = '3 ' + GedTagMEDI + ' ';
-  IEGedcomOrtKennung = '0 @P';
-  IEGedcomOrtKennungEnde = '@ ' + GedTagExtLOC;
-  IEGedcomOrtName = '1 ' + GedTagNAME + ' ';
-  IEGedcomOrtAbkuerzung = '1 ' + GedTagExtABBR + ' ';
-  IEGedcomOrtPLZ = '1 ' + GedTagExtFPOST + ' ';
-  IEGedcomOrtKreis = '1 ' + GedTagExtFCNTY + ' ';
-  IEGedcomOrtBundesland = '1 ' + GedTagExtFSTAE + ' ';
-  IEGedcomOrtLand = '1 ' + GedTagExtFCTRY + ' ';
-  IEGedcomOrtGOV = '1 ' + GedTagExtGOV + ' ';
-  IEGedcomOrtKarte = '1 ' + GedTagMAP;
-  IEGedcomOrtLaenge = '2 ' + GedTagLONG + ' ';
-  IEGedcomOrtBreite = '2 ' + GedTagLATI + ' ';
-  IEGedcomOrtMaidenhead = '1 ' + GedTagExtMAIDENHEAD + ' ';
-  IEGedcomOrtMaidenheadTyp = '2 ' + GedTagTYPE + ' MAIDENHEAD';
-  IEGedcomWohnsitz = '1 ' + GedTagRESI;
-  IEGedcomWohnsitzOrt = '2 ' + GedTagPLAC + ' ';
-  IEGedcomWohnsitzAdresse = '2 ' + GedTagADDR;
-  IEGedcomWohnsitzAdresse1 = '3 ' + GedTagADR1 + ' ';
-  IEGedcomWohnsitzAdresse2 = '3 ' + GedTagADR2 + ' ';
-  IEGedcomWohnsitzAdresse3 = '3 ' + GedTagADR3 + ' ';
-  IEGedcomWohnsitzPLZ = '3 ' + GedTagPOST + ' ';
-  IEGedcomWohnsitzStadt = '3 ' + GedTagCITY + ' ';
-  IEGedcomWohnsitzTelefon = '2 ' + GedTagPHON + ' ';
-  IEGedcomWohnsitzEmail = '2 ' + GedTagEMAIL + ' ';
-  IEGedcomWohnsitzWebseite = '2 ' + GedTagWWW + ' ';
-  IEGedcomFamilieAlsPartner = '1 ' + GedTagFAMS + ' @F';
-  IEGedcomFamilieAlsKind = '1 ' + GedTagFAMC + ' @F';
-  IEGedcomFamilieKennung = '0 @F';
-  IEGedcomFamilieKennungEnde = '@ ' + GedTagFAM;
-  IEGedcomFamilieVater = '1 ' + GedTagHUSB + ' @I';
-  IEGedcomFamilieMutter = '1 ' + GedTagWIFE + ' @I';
-  IEGedcomFamilieKind = '1 ' + GedTagCHIL + ' @I';
-  IEGedcomGeburt = '1 ' + GedTagBIRT;
-  IEGedcomTaufpaten = '2 ' + GedTagExtGODP + ' ';
-  IEGedcomTodesursache = '2 ' + GedTagCAUS + ' ';
-  IEGedcomPersonQuellenverweis = '1 ' + GedTagSOUR + ' @S';
-  IEGedcomEreignisQuellenverweis = '2 ' + GedTagSOUR + ' @S';
-  IEGedcomVerheiratet = '1 ' + GedTagExtSTAT + ' MARRIED';
-  IEGedcomNichtVerheiratet = '1 ' + GedTagExtSTAT + ' NOT MARRIED';
-  IEGedcomNichtVerheiratetNotiz = '2 ' + GedTagNOTE + ' not marr';
-  IEGedcomVerlobung = '1 ' + GedTagENGA;
-  IEGedcomHeirat = '1 ' + GedTagMARR;
-  IEGedcomScheidung = '1 ' + GedTagDIV;
-  IEGedcomHeiratKirchlich = '2 ' + GedTagTYPE + ' RELI';
-  IEGedcomHeiratStandesamt = '2 ' + GedTagTYPE + ' CIVIL';
-  IEGedcomTrauzeugen = '2 ' + GedTagExtWITN + ' ';
-  IEGedcomTaufe = '1 ' + GedTagCHR;
-  IEGedcomTod = '1 ' + GedTagDEAT;
-  IEGedcomBestattung = '1 ' + GedTagBURI;
-  IEGedcomEreignisDatum = '2 ' + GedTagDATE + ' ';
-  IEGedcomEreignisOrt = '2 ' + GedTagPLAC + ' ';
-  IEGedcomEreignisOrtVerweis = '3 ' + GedTagExtLOC + ' @P';
-  IEGedcomSchreibweise = 'Schrw.: ';
-  IEGedcomLebt = 'lebt: ';
 
 implementation
 

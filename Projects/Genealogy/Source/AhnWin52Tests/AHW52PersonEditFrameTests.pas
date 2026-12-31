@@ -6,7 +6,7 @@ interface
 
 uses
   AHNBearbeiten, AHW52LegacySharedState, AHNListenFortschrittVertrag,
-  AHNFamilienVerknuepfungVertrag, AHNPersonenDaten,
+  AHNFamilienVerknuepfungVertrag, AHNPersonenDaten, AHNSicherungVertrag,
   Classes, Controls, DB, DBGrids, DBCtrls, ComCtrls, fpcunit, testregistry;
 
 type
@@ -97,6 +97,13 @@ type
     procedure SchreibeOrtsliste(AOrte: TStrings);
     procedure SchreibeExcelExport(const ADateiname: string;
       AFortschritt: TListenFortschritt);
+    procedure SchreibeSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
+    procedure WiederherstellenAusSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt; AStatus: TSicherungsStatus);
+    function SchliesseTabellenLeerlauf: Boolean;
+    function OeffneTabellenLeerlauf: Boolean;
+    function TabellenLeerlaufGeschlossen: Boolean;
     function BereiteIDAktualisierungVor: LongInt;
     procedure AktualisiereIDs(AAktion: TIDNummernAktion;
       AFortschritt: TListenFortschritt; ARegel: TIDNummernRegel);
@@ -341,6 +348,38 @@ procedure TFakeGenealogyDataModule.SchreibeExcelExport(
 begin
   if ADateiname = '' then Exit;
   if Assigned(AFortschritt) then ;
+end;
+
+procedure TFakeGenealogyDataModule.SchreibeSicherung(
+  const ADateiname: string; AFortschritt: TListenFortschritt);
+begin
+  if (ADateiname = '') and (AFortschritt = nil) then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'Synthetic backup unavailable.');
+end;
+
+procedure TFakeGenealogyDataModule.WiederherstellenAusSicherung(
+  const ADateiname: string; AFortschritt: TListenFortschritt;
+  AStatus: TSicherungsStatus);
+begin
+  if (ADateiname = '') and (AFortschritt = nil) and (AStatus = nil) then ;
+  raise EDataModuleWriteUnavailable.Create(
+    'Synthetic restore unavailable.');
+end;
+
+function TFakeGenealogyDataModule.SchliesseTabellenLeerlauf: Boolean;
+begin
+  Result := False;
+end;
+
+function TFakeGenealogyDataModule.OeffneTabellenLeerlauf: Boolean;
+begin
+  Result := False;
+end;
+
+function TFakeGenealogyDataModule.TabellenLeerlaufGeschlossen: Boolean;
+begin
+  Result := False;
 end;
 
 function TFakeGenealogyDataModule.BereiteIDAktualisierungVor: LongInt;

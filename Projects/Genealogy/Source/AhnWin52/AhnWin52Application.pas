@@ -15,7 +15,7 @@ uses
   AHNUeber, AHNSplash, Dialogs, AHNProgrammUIStrings,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, ReadOnlyTenantSession,
   AHW52StartupDirectory, AHW52CredentialSetupDialog,
-  AHW52CredentialStore, AHW52Profil
+  AHW52CredentialStore, AHW52Profil, AHNKonfiguration
   {$IFDEF UNIX}, clocale{$ENDIF};
 {$WARN 5024 OFF}
 
@@ -101,6 +101,7 @@ var
   StartupLog: TStartupLog;
 begin
   LogStartup('RunAhnWin52 start; ParamCount=' + IntToStr(ParamCount));
+  LadeTabellenLeerlaufKonfiguration(ProgrammIniDatei);
   Application.Scaled := True;
   RequireDerivedFormResource := True;
   Application.Initialize;

@@ -25,7 +25,7 @@ procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
   var AMaxX: Integer);
 procedure BereiteVorfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile, AXStart: Integer;
-  const AMasse: TGrafikRasterMasse);
+  const AMasse: TGrafikRasterMasse; AHalbspalten: Boolean = False);
 procedure AktualisiereNachfahrenGrenzen(const ARaster: TChartRows;
   AZeile: Integer; const AMasse: TGrafikRasterMasse; AVertikal: Boolean;
   var AMaxX, AMaxY: Integer);
@@ -748,7 +748,7 @@ end;
 
 procedure BereiteVorfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile, AXStart: Integer;
-  const AMasse: TGrafikRasterMasse);
+  const AMasse: TGrafikRasterMasse; AHalbspalten: Boolean = False);
 begin
   AZiel[AZeile][2] := AOriginal[AZeile][2];
   AZiel[AZeile][3] := AOriginal[AZeile][3];
@@ -761,8 +761,14 @@ begin
   AZiel[AZeile][11] := AOriginal[AZeile][11];
   AZiel[AZeile][7] := AOriginal[AZeile][7];
   AZiel[AZeile][8] := AOriginal[AZeile][8];
-  AZiel[AZeile][0] := (AOriginal[AZeile][0] - AXStart) *
-    (AMasse.BoxBreite + AMasse.AbstandX) + AMasse.RandX - AMasse.ScrollX;
+  if AHalbspalten then
+    AZiel[AZeile][0] :=
+      ((AOriginal[AZeile][0] - 2 * AXStart) *
+        (AMasse.BoxBreite + AMasse.AbstandX)) div 2 +
+      AMasse.RandX - AMasse.ScrollX
+  else
+    AZiel[AZeile][0] := (AOriginal[AZeile][0] - AXStart) *
+      (AMasse.BoxBreite + AMasse.AbstandX) + AMasse.RandX - AMasse.ScrollX;
   AZiel[AZeile][1] := (AOriginal[AZeile][1] - 1) *
     (AMasse.Textzeilen * AMasse.Zeilenhoehe + AMasse.Zeilenhoehe +
     AMasse.Einzug + AMasse.AbstandY) + AMasse.RandY - AMasse.ScrollY;

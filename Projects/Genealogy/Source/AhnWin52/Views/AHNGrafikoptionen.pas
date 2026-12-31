@@ -17,6 +17,8 @@ type
     Generationen, KekuleStart: Integer;
     Bilder, Kekule, DatensatzNr, ID, Beruf, Hofname, Bekenntnis,
       LeereBoxen: Boolean;
+    Zentriert: Boolean;
+    Halbspalten: Integer;
   end;
 
   TForm12 = class(TForm)
@@ -37,11 +39,15 @@ type
     SpinEdit2: TSpinEdit;
     sbtFertig: TSpeedButton;
     sbtAbbruch: TSpeedButton;
+    chkZentriert: TCheckBox;
+    lblHalbspalten: TLabel;
+    cmbHalbspalten: TComboBox;
     procedure FormShow(Sender: TObject);
     procedure radAllemarkierenClick(Sender: TObject);
     procedure radMarkierungenl246schenClick(Sender: TObject);
     procedure sbtFertigClick(Sender: TObject);
     procedure sbtAbbruchClick(Sender: TObject);
+    procedure chkZentriertClick(Sender: TObject);
   private
     FModus: TGrafikmodus;
     FErgebnis: TGrafikoptionen;
@@ -54,6 +60,8 @@ type
 
 var
   gModus: string;
+  gGrafikVorfahrenZentriert: Boolean = False;
+  gGrafikVorfahrenLueckenHalbspalten: Integer = 0;
 
 implementation
 
@@ -78,7 +86,7 @@ end;
 
 procedure TForm12.FormShow(Sender: TObject);
 var
-  Faecher, Nachfahren: Boolean;
+  Faecher, Nachfahren, Vertikal: Boolean;
 begin
   Faecher := FModus = gmFaecher;
   Nachfahren := FModus in [gmNachfahrenHorizontal, gmNachfahrenVertikal];
@@ -93,7 +101,26 @@ begin
   chkBekenntnis.Visible := not Faecher;
   chkLeereBoxenzeichnen.Visible := False;
   panAllemarkieren.Visible := not Faecher;
+  Vertikal := FModus = gmVorfahrenVertikal;
+  chkZentriert.Visible := Vertikal;
+  lblHalbspalten.Visible := Vertikal;
+  cmbHalbspalten.Visible := Vertikal;
+  if Vertikal then
+  begin
+    chkZentriert.Checked := gGrafikVorfahrenZentriert;
+    if (gGrafikVorfahrenLueckenHalbspalten >= 0) and
+       (gGrafikVorfahrenLueckenHalbspalten <= 2) then
+      cmbHalbspalten.ItemIndex := gGrafikVorfahrenLueckenHalbspalten
+    else
+      cmbHalbspalten.ItemIndex := 0;
+    cmbHalbspalten.Enabled := not chkZentriert.Checked;
+  end;
   ActiveControl := SpinEdit1;
+end;
+
+procedure TForm12.chkZentriertClick(Sender: TObject);
+begin
+  cmbHalbspalten.Enabled := not chkZentriert.Checked;
 end;
 
 procedure TForm12.SetzeMarkierungen(AWert: Boolean);
@@ -145,6 +172,20 @@ begin
   Optionen.Hofname := (FModus <> gmFaecher) and chkHofname.Checked;
   Optionen.Bekenntnis := (FModus <> gmFaecher) and chkBekenntnis.Checked;
   Optionen.LeereBoxen := (FModus <> gmFaecher) and chkLeereBoxenzeichnen.Checked;
+  Optionen.Zentriert := False;
+  Optionen.Halbspalten := 0;
+  if FModus = gmVorfahrenVertikal then
+  begin
+    gGrafikVorfahrenZentriert := chkZentriert.Checked;
+    if cmbHalbspalten.ItemIndex < 0 then
+      gGrafikVorfahrenLueckenHalbspalten := 0
+    else if cmbHalbspalten.ItemIndex > 2 then
+      gGrafikVorfahrenLueckenHalbspalten := 2
+    else
+      gGrafikVorfahrenLueckenHalbspalten := cmbHalbspalten.ItemIndex;
+    Optionen.Zentriert := gGrafikVorfahrenZentriert;
+    Optionen.Halbspalten := gGrafikVorfahrenLueckenHalbspalten;
+  end;
   FErgebnis := Optionen;
 end;
 

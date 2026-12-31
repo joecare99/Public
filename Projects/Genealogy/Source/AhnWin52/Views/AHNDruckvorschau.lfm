@@ -151,6 +151,16 @@ object DruckvorschauForm: TDruckvorschauForm
       ShowHint = True
       OnClick = sbtWert1Click
     end
+    object chkFrei: TCheckBox
+      Left = 400
+      Top = 8
+      Width = 45
+      Height = 17
+      Caption = 'frei'
+      TabOrder = 6
+      Visible = False
+      OnClick = chkFreiClick
+    end
   end
   object panVorschau: TPanel
     Left = 0

@@ -132,4 +132,34 @@ object Form12: TForm12
     TabOrder = 10
     Value = 1
   end
+  object chkZentriert: TCheckBox
+    Left = 8
+    Top = 100
+    Width = 78
+    Height = 17
+    Caption = 'zentriert'
+    TabOrder = 11
+    OnClick = chkZentriertClick
+  end
+  object lblHalbspalten: TLabel
+    Left = 8
+    Top = 132
+    Width = 76
+    Height = 13
+    Caption = 'Halbspalten:'
+  end
+  object cmbHalbspalten: TComboBox
+    Left = 8
+    Top = 148
+    Width = 50
+    Height = 21
+    Style = csDropDownList
+    ItemHeight = 13
+    ItemIndex = 0
+    TabOrder = 12
+    Items.Strings = (
+      '0'
+      '1'
+      '2')
+  end
 end

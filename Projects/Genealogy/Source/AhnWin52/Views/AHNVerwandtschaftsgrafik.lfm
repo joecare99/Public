@@ -30,10 +30,22 @@ object Form13: TForm13
     object lblStatus: TLabel
       Left = 8
       Top = 5
-      Width = 760
+      Width = 420
       Height = 14
       AutoSize = False
       Caption = 'Grafik wird vorbereitet...'
+    end
+    object sbtPDF: TSpeedButton
+      Left = 441
+      Top = 0
+      Width = 39
+      Height = 25
+      Caption = 'PDF'
+      Font.Color = clRed
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+      OnClick = sbtPDFClick
     end
   end
   object scrHorizontal: TScrollBar

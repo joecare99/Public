@@ -41,6 +41,15 @@ type
       const APages: IReportPageSource; const AFileName: string);
   end;
 
+  { Seitenquelle, die zusaetzlich ein freies Papierformat anbietet (z. B.
+    die Grafikvorschau: Seitenformat = Zeichenbereich der Grafik). }
+  IAHW52FreeFormatPageSource = interface
+    ['{B7C2E4A1-5D3F-4E8B-9C61-2F0A8D4B7E13}']
+    function SupportsFreeFormat: Boolean;
+    procedure SetFreeFormat(AValue: Boolean);
+    function GetFreeFormatPageDefinition: TReportPageDefinition;
+  end;
+
   EReportPdfError = class(Exception);
   EReportPdfArgumentError = class(EReportPdfError);
   EReportPdfStateError = class(EReportPdfError);

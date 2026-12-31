@@ -8,7 +8,8 @@ uses
   Classes, DB, SysUtils, AHW52PictureGalleryContracts,
   AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag,
   AHNPersonenlisteVertrag, AHNPersonenDaten, AHNListenFortschrittVertrag,
-  AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung;
+  AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung,
+  AHNSicherungVertrag;
 
 type
   { Filter des Filter-Menues und des Datenschutzmodus. Die Werte entsprechen
@@ -192,6 +193,19 @@ type
       die aktuelle Personenauswahl wird nicht veraendert. }
     procedure SchreibeExcelExport(const ADateiname: string;
       AFortschritt: TListenFortschritt);
+    { Datensicherung: schreibt den vollstaendigen Mandanten als .hej-Datei
+      bzw. ersetzt ihn aus einer solchen Datei. Die Wiederherstellung ist
+      nur bei schreibbarem Mandanten zulaessig. }
+    procedure SchreibeSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
+    procedure WiederherstellenAusSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt; AStatus: TSicherungsStatus);
+    { Ruhemodus: schliesst alle offenen Tabellen/Abfragen des Mandanten und
+      oeffnet sie beim Aufwachen mit gespeichertem Index-, Filter- und
+      Positionszustand wieder. }
+    function SchliesseTabellenLeerlauf: Boolean;
+    function OeffneTabellenLeerlauf: Boolean;
+    function TabellenLeerlaufGeschlossen: Boolean;
     { ID-Aktionen: Die Regel wird aus dem Model uebergeben; das Datenmodul
       schreibt alle Personen-IDs in einer Transaktion und die View stellt
       die zuvor aktuelle Person nach dem Neuladen wieder ein. }

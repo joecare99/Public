@@ -9,7 +9,7 @@ type
   TVorfahrenPersonenOptionen = record
     RasterMasse: TGrafikRasterMasse;
     GrafikSkala, Skala: Extended;
-    MitKekule, MitNummer, MitID, MitBild, Vertikal: Boolean;
+    MitKekule, MitNummer, MitID, MitBild, Vertikal, Halbspalten: Boolean;
   end;
 
   TVorfahrenZeichenOptionen = record
@@ -56,7 +56,8 @@ begin
   while AOriginal[Zeile][2] > 0 do
   begin
     BereiteVorfahrenZeileVor(AOriginal, AZiel, Zeile, XStart,
-      AOptionen.Personen.RasterMasse);
+      AOptionen.Personen.RasterMasse,
+      AOptionen.Personen.Halbspalten and AOptionen.Personen.Vertikal);
     Inc(Zeile);
   end;
   if AOptionen.Personen.Vertikal then

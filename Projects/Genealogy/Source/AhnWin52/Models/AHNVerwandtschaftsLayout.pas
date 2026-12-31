@@ -28,6 +28,9 @@ procedure ZentriereVorfahren(var ARaster: TChartRows; AAnzahl, AModus, AGenerati
 procedure OrdneVorfahrenVersetzt(var ARaster: TChartRows; AGenerationen, AAnzahl, ABoxBreite, AAbstand: Integer);
 procedure NormalisiereVertikaleVorfahren(var ARaster: TChartRows);
 procedure NormalisiereHorizontaleVorfahren(var ARaster: TChartRows);
+procedure OrdneVorfahrenZentriert(var ARaster: TChartRows);
+procedure OrdneVorfahrenLueckenfuellung(var ARaster: TChartRows;
+  AHalbspalten: Integer);
 procedure OrdneHorizontaleVorfahren(var ARaster: TChartRows);
 procedure OrdneNachfahren(var ARaster: TChartRows; AAnzahl: Integer;
   Vertikal: Boolean);
@@ -37,6 +40,12 @@ implementation
 uses Math;
 
 type
+  TZentriertKontur = record
+    Hoehe: Integer;
+    Min: array[0..20] of Integer;
+    Max: array[0..20] of Integer;
+  end;
+
   TLayoutZeile = record
     ErsterPartner, LetzterPartner, NaechsterPartner: Integer;
     ErstesKind, LetztesKind, NaechstesKind, Gruppe: Integer;
@@ -865,6 +874,374 @@ begin
       ARaster[zeile][0] := 0;
       ARaster[zeile][1] := 0;
     end;
+  end;
+end;
+
+procedure OrdneVorfahrenZentriert(var ARaster: TChartRows);
+var
+  LetzteZeile, Zeile, MinPos: Integer;
+  Versatz, Pos2: array of Integer;
+  WurzelKontur: TZentriertKontur;
+
+  function IstVorhanden(ARow: Integer): Boolean;
+  begin
+    Result := (ARow > 0) and (ARow <= LetzteZeile) and
+      (ARaster[ARow][2] > 0) and (ARaster[ARow][3] > 0);
+  end;
+
+  function Kontur(ARow: Integer): TZentriertKontur;
+  var
+    VaterRow, MutterRow, d, common, need, sep, half, h, mn, mx: Integer;
+    LF, LM: TZentriertKontur;
+    HatVater, HatMutter: Boolean;
+  begin
+    Result := Default(TZentriertKontur);
+    VaterRow := ARaster[ARow][7];
+    MutterRow := ARaster[ARow][8];
+    HatVater := IstVorhanden(VaterRow);
+    HatMutter := IstVorhanden(MutterRow);
+    if not HatVater and not HatMutter then
+    begin
+      Result.Hoehe := 0;
+      Result.Min[0] := 0;
+      Result.Max[0] := 0;
+      Exit;
+    end;
+    if HatVater and not HatMutter then
+    begin
+      LF := Kontur(VaterRow);
+      Versatz[VaterRow] := 0;
+      Result.Hoehe := LF.Hoehe + 1;
+      Result.Min[0] := 0;
+      Result.Max[0] := 0;
+      for d := 0 to LF.Hoehe do
+      begin
+        Result.Min[d + 1] := LF.Min[d];
+        Result.Max[d + 1] := LF.Max[d];
+      end;
+      Exit;
+    end;
+    if HatMutter and not HatVater then
+    begin
+      LM := Kontur(MutterRow);
+      Versatz[MutterRow] := 0;
+      Result.Hoehe := LM.Hoehe + 1;
+      Result.Min[0] := 0;
+      Result.Max[0] := 0;
+      for d := 0 to LM.Hoehe do
+      begin
+        Result.Min[d + 1] := LM.Min[d];
+        Result.Max[d + 1] := LM.Max[d];
+      end;
+      Exit;
+    end;
+    LF := Kontur(VaterRow);
+    LM := Kontur(MutterRow);
+    sep := 2;
+    common := LF.Hoehe;
+    if LM.Hoehe < common then common := LM.Hoehe;
+    for d := 0 to common do
+    begin
+      need := LF.Max[d] - LM.Min[d] + 2;
+      if need > sep then sep := need;
+    end;
+    if Odd(sep) then Inc(sep);
+    half := sep div 2;
+    Versatz[VaterRow] := -half;
+    Versatz[MutterRow] := half;
+    h := LF.Hoehe;
+    if LM.Hoehe > h then h := LM.Hoehe;
+    Result.Hoehe := h + 1;
+    Result.Min[0] := 0;
+    Result.Max[0] := 0;
+    for d := 0 to h do
+    begin
+      mn := MaxInt;
+      mx := -MaxInt;
+      if d <= LF.Hoehe then
+      begin
+        if LF.Min[d] - half < mn then mn := LF.Min[d] - half;
+        if LF.Max[d] - half > mx then mx := LF.Max[d] - half;
+      end;
+      if d <= LM.Hoehe then
+      begin
+        if LM.Min[d] + half < mn then mn := LM.Min[d] + half;
+        if LM.Max[d] + half > mx then mx := LM.Max[d] + half;
+      end;
+      Result.Min[d + 1] := mn;
+      Result.Max[d + 1] := mx;
+    end;
+  end;
+
+  procedure SetzePosition(ARow, ABase2: Integer);
+  var
+    VaterRow, MutterRow: Integer;
+  begin
+    Pos2[ARow] := ABase2;
+    VaterRow := ARaster[ARow][7];
+    MutterRow := ARaster[ARow][8];
+    if IstVorhanden(VaterRow) then
+      SetzePosition(VaterRow, ABase2 + Versatz[VaterRow]);
+    if IstVorhanden(MutterRow) then
+      SetzePosition(MutterRow, ABase2 + Versatz[MutterRow]);
+  end;
+
+begin
+  Versatz := nil;
+  Pos2 := nil;
+  LetzteZeile := 0;
+  while (LetzteZeile < High(ARaster)) and
+    (ARaster[LetzteZeile + 1][2] > 0) do
+    Inc(LetzteZeile);
+  if LetzteZeile <= 0 then Exit;
+  SetLength(Versatz, LetzteZeile + 1);
+  SetLength(Pos2, LetzteZeile + 1);
+  for Zeile := 0 to LetzteZeile do
+  begin
+    Versatz[Zeile] := 0;
+    Pos2[Zeile] := 0;
+  end;
+  if not IstVorhanden(1) then Exit;
+  WurzelKontur := Kontur(1);
+  if WurzelKontur.Hoehe < 0 then Exit;
+  SetzePosition(1, 0);
+  MinPos := MaxInt;
+  for Zeile := 1 to LetzteZeile do
+    if IstVorhanden(Zeile) and (Pos2[Zeile] < MinPos) then
+      MinPos := Pos2[Zeile];
+  if MinPos = MaxInt then Exit;
+  for Zeile := 1 to LetzteZeile do
+    if IstVorhanden(Zeile) then
+      ARaster[Zeile][0] := Pos2[Zeile] - MinPos + 2;
+end;
+
+procedure OrdneVorfahrenLueckenfuellung(var ARaster: TChartRows;
+  AHalbspalten: Integer);
+var
+  LetzteZeile, Zeile, I, J, N, K, Gen, MaxGen, Quelle, Ziel, Gewicht: Integer;
+  Zeilen, Idx, ChildRow, Head: array of Integer;
+  KantenZiel, KantenNaechste, KantenGewicht: array of Integer;
+  KantenAnzahl: Integer;
+  Dist: array of Integer;
+  Benutzt: array of Boolean;
+  HeapKnoten, HeapDist: array of Integer;
+  HeapAnzahl: Integer;
+  GenZeilen: array of Integer;
+
+  procedure AddEdge(AVon, ANach, AGewicht: Integer);
+  begin
+    if KantenAnzahl >= Length(KantenZiel) then
+    begin
+      SetLength(KantenZiel, KantenAnzahl * 2 + 16);
+      SetLength(KantenNaechste, KantenAnzahl * 2 + 16);
+      SetLength(KantenGewicht, KantenAnzahl * 2 + 16);
+    end;
+    KantenZiel[KantenAnzahl] := ANach;
+    KantenGewicht[KantenAnzahl] := AGewicht;
+    KantenNaechste[KantenAnzahl] := Head[AVon];
+    Head[AVon] := KantenAnzahl;
+    Inc(KantenAnzahl);
+  end;
+
+  procedure HeapPush(AKnoten, ADist: Integer);
+  var
+    i, p, tK, tD: Integer;
+  begin
+    if HeapAnzahl >= Length(HeapKnoten) then
+    begin
+      SetLength(HeapKnoten, HeapAnzahl * 2 + 16);
+      SetLength(HeapDist, HeapAnzahl * 2 + 16);
+    end;
+    i := HeapAnzahl;
+    Inc(HeapAnzahl);
+    HeapKnoten[i] := AKnoten;
+    HeapDist[i] := ADist;
+    while i > 0 do
+    begin
+      p := (i - 1) div 2;
+      if HeapDist[p] <= HeapDist[i] then Break;
+      tK := HeapKnoten[p];
+      tD := HeapDist[p];
+      HeapKnoten[p] := HeapKnoten[i];
+      HeapDist[p] := HeapDist[i];
+      HeapKnoten[i] := tK;
+      HeapDist[i] := tD;
+      i := p;
+    end;
+  end;
+
+  function HeapPop(out AKnoten, ADist: Integer): Boolean;
+  var
+    i, l, r, smallest, tK, tD: Integer;
+  begin
+    Result := HeapAnzahl > 0;
+    if not Result then Exit;
+    AKnoten := HeapKnoten[0];
+    ADist := HeapDist[0];
+    Dec(HeapAnzahl);
+    if HeapAnzahl > 0 then
+    begin
+      HeapKnoten[0] := HeapKnoten[HeapAnzahl];
+      HeapDist[0] := HeapDist[HeapAnzahl];
+      i := 0;
+      while True do
+      begin
+        l := 2 * i + 1;
+        if l >= HeapAnzahl then Break;
+        r := l + 1;
+        smallest := l;
+        if (r < HeapAnzahl) and (HeapDist[r] < HeapDist[l]) then
+          smallest := r;
+        if HeapDist[i] <= HeapDist[smallest] then Break;
+        tK := HeapKnoten[i];
+        tD := HeapDist[i];
+        HeapKnoten[i] := HeapKnoten[smallest];
+        HeapDist[i] := HeapDist[smallest];
+        HeapKnoten[smallest] := tK;
+        HeapDist[smallest] := tD;
+        i := smallest;
+      end;
+    end;
+  end;
+
+begin
+  Zeilen := nil;
+  Idx := nil;
+  ChildRow := nil;
+  Head := nil;
+  KantenZiel := nil;
+  KantenNaechste := nil;
+  KantenGewicht := nil;
+  Dist := nil;
+  Benutzt := nil;
+  HeapKnoten := nil;
+  HeapDist := nil;
+  GenZeilen := nil;
+  NormalisiereHorizontaleVorfahren(ARaster);
+  if AHalbspalten <= 0 then Exit;
+  LetzteZeile := 0;
+  while (LetzteZeile < High(ARaster)) and
+    (ARaster[LetzteZeile + 1][2] > 0) do
+    Inc(LetzteZeile);
+  if LetzteZeile <= 0 then Exit;
+  SetLength(Idx, LetzteZeile + 1);
+  SetLength(ChildRow, LetzteZeile + 1);
+  for Zeile := 0 to LetzteZeile do
+  begin
+    Idx[Zeile] := -1;
+    ChildRow[Zeile] := 0;
+  end;
+  N := 0;
+  SetLength(Zeilen, 0);
+  for Zeile := 1 to LetzteZeile do
+    if ARaster[Zeile][3] > 0 then
+    begin
+      SetLength(Zeilen, N + 1);
+      Zeilen[N] := Zeile;
+      Idx[Zeile] := N;
+      Inc(N);
+    end;
+  if N = 0 then Exit;
+  for I := 0 to N - 1 do
+  begin
+    Zeile := Zeilen[I];
+    if (ARaster[Zeile][7] > 0) and (ARaster[Zeile][7] <= LetzteZeile) and
+      (ARaster[ARaster[Zeile][7]][3] > 0) then
+      ChildRow[ARaster[Zeile][7]] := Zeile;
+    if (ARaster[Zeile][8] > 0) and (ARaster[Zeile][8] <= LetzteZeile) and
+      (ARaster[ARaster[Zeile][8]][3] > 0) then
+      ChildRow[ARaster[Zeile][8]] := Zeile;
+  end;
+  SetLength(Head, N + 1);
+  for I := 0 to N do Head[I] := -1;
+  SetLength(KantenZiel, 0);
+  SetLength(KantenNaechste, 0);
+  SetLength(KantenGewicht, 0);
+  KantenAnzahl := 0;
+  for I := 0 to N - 1 do
+  begin
+    Zeile := Zeilen[I];
+    Gewicht := 2 * (ARaster[Zeile][0] - 1);
+    if Gewicht < 0 then Gewicht := 0;
+    AddEdge(N, I, Gewicht);
+    if ChildRow[Zeile] > 0 then
+    begin
+      J := Idx[ChildRow[Zeile]];
+      if J >= 0 then
+      begin
+        AddEdge(J, I, AHalbspalten);
+        AddEdge(I, J, 0);
+      end;
+    end;
+  end;
+  MaxGen := 0;
+  for I := 0 to N - 1 do
+    if ARaster[Zeilen[I]][5] > MaxGen then
+      MaxGen := ARaster[Zeilen[I]][5];
+  for Gen := 1 to MaxGen do
+  begin
+    K := 0;
+    SetLength(GenZeilen, 0);
+    for I := 0 to N - 1 do
+      if ARaster[Zeilen[I]][5] = Gen then
+      begin
+        SetLength(GenZeilen, K + 1);
+        GenZeilen[K] := Zeilen[I];
+        Inc(K);
+      end;
+    for I := 1 to K - 1 do
+    begin
+      Zeile := GenZeilen[I];
+      J := I - 1;
+      while (J >= 0) and (ARaster[GenZeilen[J]][0] > ARaster[Zeile][0]) do
+      begin
+        GenZeilen[J + 1] := GenZeilen[J];
+        Dec(J);
+      end;
+      GenZeilen[J + 1] := Zeile;
+    end;
+    for I := 1 to K - 1 do
+    begin
+      Gewicht := ARaster[GenZeilen[I]][0] -
+        ARaster[GenZeilen[I - 1]][0] - 1;
+      if Gewicht < 0 then Gewicht := 0;
+      AddEdge(Idx[GenZeilen[I - 1]], Idx[GenZeilen[I]], 2 * Gewicht);
+    end;
+  end;
+  SetLength(Dist, N + 1);
+  SetLength(Benutzt, N + 1);
+  for I := 0 to N do
+  begin
+    Dist[I] := MaxInt div 4;
+    Benutzt[I] := False;
+  end;
+  Dist[N] := 0;
+  SetLength(HeapKnoten, 16);
+  SetLength(HeapDist, 16);
+  HeapAnzahl := 0;
+  HeapPush(N, 0);
+  while HeapPop(Quelle, Gewicht) do
+  begin
+    if Benutzt[Quelle] then Continue;
+    if Gewicht <> Dist[Quelle] then Continue;
+    Benutzt[Quelle] := True;
+    K := Head[Quelle];
+    while K >= 0 do
+    begin
+      Ziel := KantenZiel[K];
+      if (not Benutzt[Ziel]) and
+        (Gewicht + KantenGewicht[K] < Dist[Ziel]) then
+      begin
+        Dist[Ziel] := Gewicht + KantenGewicht[K];
+        HeapPush(Ziel, Dist[Ziel]);
+      end;
+      K := KantenNaechste[K];
+    end;
+  end;
+  for I := 0 to N - 1 do
+  begin
+    Zeile := Zeilen[I];
+    ARaster[Zeile][0] := 2 * ARaster[Zeile][0] - Dist[I];
   end;
 end;
 

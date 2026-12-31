@@ -6,6 +6,10 @@ interface
 
 uses Graphics, AHNFaecherQuelle, AHNFaecherModell;
 
+const
+  FaecherExportBreite = 2400;
+  FaecherExportHoehe = 1700;
+
 procedure ZeichneFaecher(ACanvas: TCanvas; ABreite, AHoehe: Integer;
   const APersonen: TFaecherPersonen; AGenerationen: Integer;
   const ASchrift: AnsiString);

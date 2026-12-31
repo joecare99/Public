@@ -17,7 +17,8 @@ uses
   AHNOrtslisteDruckDienst,
   AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterViewModel,
   AHW52PictureGalleryContracts, AHNGlobaleSucheVertrag, ReportPdfContracts,
-  AHNSuche, AHNSucheAktionen, AHNVerwandtschaftsPruefung, AHNFokoBearbeiten;
+  AHNSuche, AHNSucheAktionen, AHNVerwandtschaftsPruefung, AHNFokoBearbeiten,
+  AHNTabellenLeerlauf, AHW52GedcomExport;
 
 type
   TAHW52MenuEintrag = class(TMenuItem)
@@ -49,14 +50,18 @@ type
     FMenuAnzeige: TAHW52HauptfensterMenuAnzeige;
     FPageControl: TPageControl;
     FTenantLabel: TLabel;
+    FTabellenLeerlauf: TTabellenLeerlauf;
+    FLeerlaufTimer: TTimer;
+    FLeerlaufGesperrt: Boolean;
     FSwitchItem, FCloseItem, FNameListItem, FSourceListItem,
       FProfessionItem, FHouseNameItem, FOrtsDateiItem, FVetternItem,
-      FBasenItem: TMenuItem;
+      FBasenItem, Datensichern1, SicherungsDateieinlesen2, Ruhemodus1:
+      TMenuItem;
     Listenaktualisieren1, Hilfe1, Fenstertitelndern1, Prfen1: TMenuItem;
     ExcelExport1, IDSatznr1, IDslschen1, EhenKiordnen1,
       Partnersuche1, GlobaleSuche1, LetzteSuche1, anzeigen1,
       drucken1, Druckereinstellung1, Bildschirmdrucken1,
-      Adressendateischreiben1, Verwandtschaft1,
+      Adressendateischreiben1, GedcomDateischreiben1, Verwandtschaft1,
       FOKODateieditieren1: TMenuItem;
     Einzelpersonen1, DoppelteEintrge1, nichtverknpfteBeziehungen1: TMenuItem;
     Filter1, ID1, Name1, Hausname1, aus1: TMenuItem;
@@ -132,6 +137,17 @@ type
     procedure ZeigePersonenlistenfortschritt(ANummer: Integer);
     procedure ZeigeExcelFortschritt(ANummer: Integer);
     procedure ExcelExport1Click(Sender: TObject);
+    procedure Datensichern1Click(Sender: TObject);
+    procedure SicherungsDateieinlesen1Click(Sender: TObject);
+    procedure Ruhemodus1Click(Sender: TObject);
+    procedure SicherungsStatusAnzeigen(const AText: string);
+    procedure TabellenLeerlaufStarten(AAuchOhneAutomatik: Boolean = False);
+    procedure TabellenLeerlaufBeenden;
+    procedure TabellenLeerlaufOeffnen;
+    procedure LeerlaufTimerTick(Sender: TObject);
+    procedure AnwendungsBenutzereingabe(Sender: TObject; Msg: Cardinal);
+    procedure HauptfensterShow(Sender: TObject);
+    procedure OeffneTabellenFallsNoetig;
     procedure ZeigePlausibilitaetsfortschritt(ABearbeitet, AGesamt: Integer);
     function ZeigePlausibilitaetszeile(ANummer: Integer;
       const AText: string): Integer;
@@ -187,6 +203,7 @@ type
     procedure Druckereinstellung1Click(Sender: TObject);
     procedure Bildschirmdrucken1Click(Sender: TObject);
     procedure Adressendateischreiben1Click(Sender: TObject);
+    procedure GedcomDateischreiben1Click(Sender: TObject);
     procedure ZeigeAdressenfortschritt(ANummer: Integer);
     procedure GregorianischerKalender1Click(Sender: TObject);
     procedure FrzRevolutionskalender1Click(Sender: TObject);
@@ -209,6 +226,11 @@ type
     procedure ZeigeFokoBearbeiten(AForm: TForm21); virtual;
     procedure ZeigeFokoHinweis(const AText: string); virtual;
     procedure ZeigeVerwandtschaftsMeldung(const AText: string); virtual;
+    function TabellenLeerlaufDarfSchliessen: Boolean; virtual;
+    procedure ZeigeRuhemodusHinweis(const AText: string); virtual;
+    procedure MinimiereAnwendung; virtual;
+    function SperreFensterFuerLeerlauf: Boolean; virtual;
+    procedure EntsperreFensterFuerLeerlauf; virtual;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -218,6 +240,13 @@ type
       const AExpectedName, AExpectedGiven, AName, AGiven: string);
     procedure DatenschutzEin(const AJahr: Integer);
     procedure ExcelExportieren(const ADateiname: string);
+    procedure SicherungSchreiben(const AZielDatei: string);
+    procedure SicherungEinlesen(const ADateiname: string);
+    function GedcomExportieren(const ADatei: string;
+      const AOptionen: TAHW52GedcomExportOptionen;
+      out AFehler: string): Boolean;
+    procedure TabellenLeerlaufAktivitaet;
+    procedure RuhemodusAusfuehren;
     procedure IDAktualisieren(AAktion: TIDNummernAktion);
     procedure EhenKinderOrdnen;
     procedure PartnersucheAusfuehren(const AName, AVorname: string);
@@ -280,8 +309,14 @@ uses
   PrivacyModeBehavior, PrivacyModeState, AHNOrtslisteDruckVM, AHW52Profil,
   AHNGlobaleSuche, AHW52GlobaleSucheViewModel, AHNGlobaleSucheDruckDienst,
   AHNGlobaleSucheDruckVM, AHNGlobaleSucheVorschauSeiten,
-  AHNImportExport, AHNHelpers, AHW52FokoEditorRepository;
+  AHNImportExport, AHNHelpers, AHW52FokoEditorRepository, AHNKonfiguration,
+  AHNGedcomSchreiben, AHNGedcomParameter;
 {$WARN 5024 OFF}
+
+{$IFDEF MSWINDOWS}
+function LockWindowUpdate(hWndLock: THandle): LongBool; stdcall;
+  external 'user32.dll' name 'LockWindowUpdate';
+{$ENDIF}
 
 type
   TAHW52SucheAktionen = class(TInterfacedObject, ISucheAktionen,
@@ -726,14 +761,16 @@ begin
   EhenKiordnen1 := AddItem(FileMenu, 'EhenKiordnen1', 'Ehen/Kinder ordnen',
     @EhenKiordnen1Click, False);
   AddSeparator(FileMenu, 'N28');
+  Ruhemodus1 := AddItem(FileMenu, 'Ruhemodus1', 'Ruhemodus',
+    @Ruhemodus1Click);
   AddItem(FileMenu, 'beenden1', 'beenden', @ExitClick);
 
   ExchangeMenu := TopMenu('Datenaustausch1', 'Datenaustausch');
   AddItem(ExchangeMenu, 'AHNENDOSeinlesen1', 'AHNEN DOS einlesen', nil,
     False).Visible := False;
   AddItem(ExchangeMenu, 'OSBeinlesen1', 'OSB einlesen', nil, False).Visible := False;
-  AddItem(ExchangeMenu, 'GedcomDateischreiben1', 'Gedcom-Datei schreiben', nil,
-    False);
+  GedcomDateischreiben1 := AddItem(ExchangeMenu, 'GedcomDateischreiben1',
+    'Gedcom-Datei schreiben', @GedcomDateischreiben1Click, False);
   AddItem(ExchangeMenu, 'GedcomDateieinlesen1', 'Gedcom-Datei einlesen', nil,
     False);
   AddSeparator(ExchangeMenu, 'N18');
@@ -912,9 +949,11 @@ begin
     'Fenstertitel ändern', @FensterTitelAendernClick);
 
   BackupMenu := TopMenu('Datensicherung1', 'Sicherung');
-  AddItem(BackupMenu, 'Datensichern1', 'Daten sichern', nil, False);
-  AddItem(BackupMenu, 'SicherungsDateieinlesen2',
-    'Sicherungs-Datei einlesen', nil, False);
+  Datensichern1 := AddItem(BackupMenu, 'Datensichern1', 'Daten sichern',
+    @Datensichern1Click, False);
+  SicherungsDateieinlesen2 := AddItem(BackupMenu,
+    'SicherungsDateieinlesen2', 'Sicherungs-Datei einlesen',
+    @SicherungsDateieinlesen1Click, False);
 
   { Kontextmenues der Bearbeiten-Ansicht (Referenznamen). }
   mnuVerbindungeinf252gen := TPopupMenu.Create(Self);
@@ -1225,6 +1264,13 @@ begin
     Probandenname1.Enabled := Anzeige.MandantOffen;
   if ExcelExport1 <> nil then
     ExcelExport1.Enabled := Anzeige.MandantOffen;
+  if Datensichern1 <> nil then
+    Datensichern1.Enabled := Anzeige.MandantOffen;
+  if SicherungsDateieinlesen2 <> nil then
+    SicherungsDateieinlesen2.Enabled := Anzeige.MandantOffen and
+      Anzeige.Schreibbar;
+  if Ruhemodus1 <> nil then
+    Ruhemodus1.Enabled := True;
   if IDSatznr1 <> nil then
     IDSatznr1.Enabled := Anzeige.MandantOffen and Anzeige.Schreibbar and
       Anzeige.PersonAktiv;
@@ -1920,6 +1966,155 @@ begin
     if Trim(Dialog.FileName) = '' then Exit;
     try
       ExcelExportieren(Dialog.FileName);
+    except
+      on E: Exception do
+        MessageDlg(E.Message, mtError, [mbOK], 0);
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TAHNHauptfenster.OeffneTabellenFallsNoetig;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  if FViewModel.TabellenLeerlaufGeschlossen then
+  begin
+    if FViewModel.OeffneTabellenLeerlauf then
+    begin
+      if FTabellenLeerlauf <> nil then
+        FTabellenLeerlauf.AlsOffenMarkieren;
+      EntsperreFensterFuerLeerlauf;
+    end;
+  end;
+end;
+
+procedure TAHNHauptfenster.SicherungsStatusAnzeigen(const AText: string);
+begin
+  if AText <> '' then
+  begin
+    if FBearbeitenFrame <> nil then
+    begin
+      FBearbeitenFrame.lblWert19.Caption := AText;
+      FBearbeitenFrame.lblWert19.Refresh;
+    end;
+  end;
+  Application.ProcessMessages;
+end;
+
+procedure TAHNHauptfenster.SicherungSchreiben(const AZielDatei: string);
+var
+  Nummer: LongInt;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) or
+     (Trim(AZielDatei) = '') then Exit;
+  ActivateTab(FTabs[1]);
+  OeffneTabellenFallsNoetig;
+  Nummer := FViewModel.AktuellePersonNummer;
+  BeginneProgrammarbeit;
+  try
+    FilterAusFuehren;
+    if FBearbeitenFrame <> nil then
+    begin
+      FBearbeitenFrame.ZeigeFortschritt;
+      FBearbeitenFrame.lblWert19.Caption := 'Sich. schreiben';
+      FBearbeitenFrame.lblWert19.Refresh;
+    end;
+    Screen.Cursor := crHourGlass;
+    try
+      FViewModel.SchreibeSicherung(AZielDatei, @ZeigeListenfortschritt);
+    finally
+      Screen.Cursor := crDefault;
+      if FBearbeitenFrame <> nil then
+        FBearbeitenFrame.VerbergeFortschritt;
+    end;
+  finally
+    if Nummer > 0 then
+    try
+      FViewModel.GeheZu(0, Nummer);
+    except
+    end;
+    RefreshMenu;
+    BeendeProgrammarbeit;
+  end;
+end;
+
+procedure TAHNHauptfenster.SicherungEinlesen(const ADateiname: string);
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) or
+     (Trim(ADateiname) = '') then Exit;
+  ActivateTab(FTabs[1]);
+  OeffneTabellenFallsNoetig;
+  BeginneProgrammarbeit;
+  try
+    if FBearbeitenFrame <> nil then
+    begin
+      FBearbeitenFrame.ZeigeFortschritt;
+      FBearbeitenFrame.lblWert18.Caption := '';
+      FBearbeitenFrame.lblWert18.Refresh;
+      FBearbeitenFrame.lblWert19.Caption := 'Sich.einlesen';
+      FBearbeitenFrame.lblWert19.Refresh;
+    end;
+    Screen.Cursor := crHourGlass;
+    try
+      FViewModel.WiederherstellenAusSicherung(ADateiname,
+        @ZeigeListenfortschritt, @SicherungsStatusAnzeigen);
+    finally
+      Screen.Cursor := crDefault;
+      if FBearbeitenFrame <> nil then
+        FBearbeitenFrame.VerbergeFortschritt;
+    end;
+    try
+      FViewModel.AktualisiereListen;
+    except
+    end;
+    RefreshMenu;
+  finally
+    BeendeProgrammarbeit;
+  end;
+end;
+
+procedure TAHNHauptfenster.Datensichern1Click(Sender: TObject);
+var
+  Dialog: TSaveDialog;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  if MessageDlg('Datensicherung ?', mtCustom, [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+  Dialog := TSaveDialog.Create(Self);
+  try
+    Dialog.FileName := '';
+    Dialog.DefaultExt := 'hej';
+    Dialog.Filter := 'Sicherungs-Dateien (*.hej)|*.hej';
+    Dialog.Options := [ofHideReadOnly];
+    if not Dialog.Execute then Exit;
+    if Trim(Dialog.FileName) <= '.hej' then Exit;
+    try
+      SicherungSchreiben(Dialog.FileName);
+    except
+      on E: Exception do
+        MessageDlg(E.Message, mtError, [mbOK], 0);
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TAHNHauptfenster.SicherungsDateieinlesen1Click(Sender: TObject);
+var
+  Dialog: TOpenDialog;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  ActivateTab(FTabs[1]);
+  Dialog := TOpenDialog.Create(Self);
+  try
+    Dialog.DefaultExt := 'hej';
+    Dialog.Filter := 'Sicherungs-Dateien (*.hej)|*.hej';
+    if not Dialog.Execute then Exit;
+    if Trim(Dialog.FileName) = '' then Exit;
+    try
+      SicherungEinlesen(Dialog.FileName);
     except
       on E: Exception do
         MessageDlg(E.Message, mtError, [mbOK], 0);
@@ -2664,12 +2859,14 @@ begin
   FViewModel := TAHW52HauptfensterViewModel.Create;
   FSelectionLink := TMenuSelectionLink.Create;
   BuildInterface;
+  OnShow := @HauptfensterShow;
   UpdateTenantDisplay;
 end;
 
 destructor TAHNHauptfenster.Destroy;
 begin
   AHW52ProfilLog('Hauptfenster.Destroy start');
+  TabellenLeerlaufBeenden;
   CloseTenant;
   AHW52ProfilLog('Hauptfenster.Destroy after CloseTenant');
   FreeAndNil(FSelectionLink);
@@ -3400,6 +3597,88 @@ begin
   end;
 end;
 
+function TAHNHauptfenster.GedcomExportieren(const ADatei: string;
+  const AOptionen: TAHW52GedcomExportOptionen;
+  out AFehler: string): Boolean;
+begin
+  AFehler := '';
+  if (FActiveModule = nil) or not FMenuAnzeige.MandantOffen then
+  begin
+    AFehler := 'Es ist kein Mandant geoeffnet.';
+    Exit(False);
+  end;
+  Result := SchreibeKonfigurierteGedcomDatei(FActiveModule, ADatei,
+    AOptionen, AFehler);
+end;
+
+procedure TAHNHauptfenster.GedcomDateischreiben1Click(Sender: TObject);
+var
+  Hinweis, Eingabe, Dateiname, Fehler: string;
+  UmfangForm: TForm26;
+  ParameterForm: TOKBottomDlg1;
+  Dialog: TSaveDialog;
+  Optionen: TAHW52GedcomExportOptionen;
+  Generationen: Integer;
+begin
+  if (FActiveModule = nil) or not FMenuAnzeige.MandantOffen then Exit;
+  try
+    ActivateTab(FTabs[1]);
+    Hinweis := FActiveModule.GedcomNamensHinweis('/');
+    if Hinweis <> '' then
+      ShowMessage(Hinweis);
+    Optionen := Default(TAHW52GedcomExportOptionen);
+    UmfangForm := TForm26.Create(Self);
+    try
+      if UmfangForm.ShowModal <> mrOk then Exit;
+      Optionen.Umfang := UmfangForm.Umfang;
+    finally
+      UmfangForm.Free;
+    end;
+    if Optionen.Umfang in [gguVorfahren, gguNachfahren] then
+    begin
+      Optionen.Proband := FActiveModule.AktuellePersonNummer;
+      if Optionen.Proband <= 0 then
+      begin
+        MessageDlg('Keine Person ausgewaehlt.', mtInformation, [mbOK], 0);
+        Exit;
+      end;
+      Eingabe := '1';
+      if not InputQuery('Gedcom schreiben', 'Wieviele Generationen ? ',
+        Eingabe) then Exit;
+      Generationen := StrToIntDef(Trim(Eingabe), 0);
+      if Generationen <= 0 then Exit;
+      Optionen.Generationen := Generationen;
+    end;
+    Dialog := TSaveDialog.Create(Self);
+    try
+      Dialog.DefaultExt := 'ged';
+      Dialog.Filter := 'Gedcom-Dateien (*.ged)|*.ged';
+      Dialog.Options := Dialog.Options + [ofOverwritePrompt];
+      if not Dialog.Execute then Exit;
+      Dateiname := Dialog.FileName;
+      if Trim(Dateiname) = '' then Exit;
+    finally
+      Dialog.Free;
+    end;
+    ParameterForm := TOKBottomDlg1.Create(Self);
+    try
+      if ParameterForm.ShowModal <> mrOk then Exit;
+      Optionen.Absender := ParameterForm.Absender;
+      Optionen.Utf8 := ParameterForm.Utf8;
+      Optionen.TexteAusschliessen := ParameterForm.TexteAusschliessen;
+    finally
+      ParameterForm.Free;
+    end;
+    if GedcomExportieren(Dateiname, Optionen, Fehler) then
+      ShowMessage('Gedcom-Datei geschrieben.')
+    else
+      MessageDlg(Fehler, mtError, [mbOK], 0);
+  except
+    on E: Exception do
+      MessageDlg(E.Message, mtError, [mbOK], 0);
+  end;
+end;
+
 procedure TAHNHauptfenster.GregorianischerKalender1Click(Sender: TObject);
 var
   Kalender: TForm6;
@@ -3586,6 +3865,8 @@ begin
     if GrafikFaecher <> nil then GrafikFaecher.Enabled := False;
     if GrafikI1 <> nil then GrafikI1.Enabled := False;
     if Grafikneu1 <> nil then Grafikneu1.Enabled := False;
+    if GedcomDateischreiben1 <> nil then
+      GedcomDateischreiben1.Enabled := False;
     if Listenaktualisieren1 <> nil then
       Listenaktualisieren1.Enabled := False;
   end
@@ -3610,6 +3891,8 @@ begin
     if GrafikFaecher <> nil then GrafikFaecher.Enabled := True;
     if GrafikI1 <> nil then GrafikI1.Enabled := True;
     if Grafikneu1 <> nil then Grafikneu1.Enabled := True;
+    if GedcomDateischreiben1 <> nil then
+      GedcomDateischreiben1.Enabled := True;
     if Listenaktualisieren1 <> nil then
       Listenaktualisieren1.Enabled := True;
   end;
@@ -3804,6 +4087,178 @@ begin
     on E: Exception do
       MessageDlg(string('Namensänderung: ') + E.Message, mtError, [mbOK], 0);
   end;
+end;
+
+procedure TAHNHauptfenster.HauptfensterShow(Sender: TObject);
+begin
+  TabellenLeerlaufStarten;
+end;
+
+procedure TAHNHauptfenster.TabellenLeerlaufStarten(
+  AAuchOhneAutomatik: Boolean = False);
+begin
+  if FTabellenLeerlauf <> nil then Exit;
+  if not TabellenLeerlaufAktiv and not AAuchOhneAutomatik then Exit;
+  FTabellenLeerlauf := TTabellenLeerlauf.Create(
+    TabellenLeerlaufZeitMs, TabellenLeerlaufMinimiertMs);
+  FTabellenLeerlauf.Starte(Cardinal(GetTickCount64));
+  if Application <> nil then
+    Application.AddOnUserInputHandler(@AnwendungsBenutzereingabe);
+  if not TabellenLeerlaufAktiv then Exit;
+  FLeerlaufTimer := TTimer.Create(Self);
+  FLeerlaufTimer.Interval := 1000;
+  FLeerlaufTimer.OnTimer := @LeerlaufTimerTick;
+  FLeerlaufTimer.Enabled := True;
+end;
+
+procedure TAHNHauptfenster.TabellenLeerlaufBeenden;
+begin
+  if FLeerlaufTimer <> nil then
+  begin
+    FLeerlaufTimer.Enabled := False;
+    FLeerlaufTimer.OnTimer := nil;
+    FreeAndNil(FLeerlaufTimer);
+  end;
+  if FTabellenLeerlauf <> nil then
+  begin
+    if Application <> nil then
+      Application.RemoveOnUserInputHandler(@AnwendungsBenutzereingabe);
+    FreeAndNil(FTabellenLeerlauf);
+  end;
+  EntsperreFensterFuerLeerlauf;
+end;
+
+procedure TAHNHauptfenster.TabellenLeerlaufAktivitaet;
+begin
+  if FTabellenLeerlauf = nil then Exit;
+  FTabellenLeerlauf.BenutzerAktivitaet(Cardinal(GetTickCount64));
+  if FTabellenLeerlauf.Geschlossen then
+    TabellenLeerlaufOeffnen;
+end;
+
+function TAHNHauptfenster.TabellenLeerlaufDarfSchliessen: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if (Application = nil) or (FViewModel = nil) or (FActiveModule = nil) or
+     (Screen = nil) then Exit;
+  if not Visible then Exit;
+  if Application.ModalLevel > 0 then Exit;
+  if Screen.Cursor <> crDefault then Exit;
+  for I := 0 to Screen.FormCount - 1 do
+    if (Screen.Forms[I] <> Self) and Screen.Forms[I].Visible then Exit;
+  Result := True;
+end;
+
+procedure TAHNHauptfenster.TabellenLeerlaufOeffnen;
+begin
+  if (FTabellenLeerlauf = nil) or not FTabellenLeerlauf.Geschlossen then Exit;
+  try
+    if (FViewModel = nil) or FViewModel.OeffneTabellenLeerlauf then
+      FTabellenLeerlauf.AlsOffenMarkieren;
+  finally
+    EntsperreFensterFuerLeerlauf;
+  end;
+end;
+
+procedure TAHNHauptfenster.LeerlaufTimerTick(Sender: TObject);
+var
+  Jetzt: Cardinal;
+  Beschaeftigt: Boolean;
+begin
+  if (FTabellenLeerlauf = nil) or FTabellenLeerlauf.Geschlossen then Exit;
+  if not Visible then Exit;
+  Jetzt := Cardinal(GetTickCount64);
+  Beschaeftigt := ProgrammarbeitAktiv or (Screen.Cursor <> crDefault);
+  if not FTabellenLeerlauf.SollSchliessen(Jetzt, WindowState = wsMinimized,
+    Beschaeftigt, LetzteProgrammarbeit) then Exit;
+  if not TabellenLeerlaufDarfSchliessen then Exit;
+  if not SperreFensterFuerLeerlauf then Exit;
+  FLeerlaufGesperrt := True;
+  if (FViewModel <> nil) and FViewModel.SchliesseTabellenLeerlauf then
+    FTabellenLeerlauf.AlsGeschlossenMarkieren
+  else
+    EntsperreFensterFuerLeerlauf;
+end;
+
+procedure TAHNHauptfenster.AnwendungsBenutzereingabe(Sender: TObject;
+  Msg: Cardinal);
+begin
+  if Sender = nil then ;
+  if Msg = 0 then ;
+  TabellenLeerlaufAktivitaet;
+end;
+
+function TAHNHauptfenster.SperreFensterFuerLeerlauf: Boolean;
+begin
+  Result := False;
+  if Handle = 0 then Exit;
+  {$IFDEF MSWINDOWS}
+  Result := LockWindowUpdate(Handle);
+  {$ELSE}
+  Result := True;
+  {$ENDIF}
+end;
+
+procedure TAHNHauptfenster.EntsperreFensterFuerLeerlauf;
+begin
+  if not FLeerlaufGesperrt then Exit;
+  {$IFDEF MSWINDOWS}
+  LockWindowUpdate(0);
+  {$ENDIF}
+  FLeerlaufGesperrt := False;
+end;
+
+procedure TAHNHauptfenster.ZeigeRuhemodusHinweis(const AText: string);
+begin
+  ShowMessage(AText);
+end;
+
+procedure TAHNHauptfenster.MinimiereAnwendung;
+begin
+  if Application <> nil then
+    Application.Minimize;
+end;
+
+procedure TAHNHauptfenster.RuhemodusAusfuehren;
+begin
+  if (FViewModel = nil) or (FActiveModule = nil) then Exit;
+  if FTabellenLeerlauf = nil then
+    TabellenLeerlaufStarten(True);
+  if FViewModel.TabellenLeerlaufGeschlossen then
+  begin
+    if FTabellenLeerlauf <> nil then
+      FTabellenLeerlauf.AlsGeschlossenMarkieren;
+    MinimiereAnwendung;
+    Exit;
+  end;
+  if not TabellenLeerlaufDarfSchliessen then
+  begin
+    ZeigeRuhemodusHinweis('Ruhemodus ist zurzeit nicht möglich.');
+    Exit;
+  end;
+  if not SperreFensterFuerLeerlauf then
+  begin
+    ZeigeRuhemodusHinweis('Ruhemodus konnte nicht gestartet werden.');
+    Exit;
+  end;
+  FLeerlaufGesperrt := True;
+  if not FViewModel.SchliesseTabellenLeerlauf then
+  begin
+    EntsperreFensterFuerLeerlauf;
+    ZeigeRuhemodusHinweis('Ruhemodus nicht möglich: Bitte zuerst Eingaben ' +
+      'speichern und geöffnete Dialoge schließen.');
+    Exit;
+  end;
+  if FTabellenLeerlauf <> nil then
+    FTabellenLeerlauf.AlsGeschlossenMarkieren;
+  MinimiereAnwendung;
+end;
+
+procedure TAHNHauptfenster.Ruhemodus1Click(Sender: TObject);
+begin
+  RuhemodusAusfuehren;
 end;
 
 procedure TAHNHauptfenster.SwitchTenantClick(Sender: TObject);

@@ -29,6 +29,7 @@ type
     sbtPDF: TSpeedButton;
     sbtWert1: TSpeedButton;
     imgVorschau: TImage;
+    chkFrei: TCheckBox;
     procedure SpinEdit1Change(Sender: TObject);
     procedure btnWert1Click(Sender: TObject);
     procedure btnWert2Click(Sender: TObject);
@@ -38,12 +39,15 @@ type
     procedure sbtWert3Click(Sender: TObject);
     procedure sbtPDFClick(Sender: TObject);
     procedure sbtWert1Click(Sender: TObject);
+    procedure chkFreiClick(Sender: TObject);
   private
     FPages: IReportPageSource;
     FWriter: IReportPdfWriter;
     FPrinter: IAHW52ReportPrinter;
     FPage: Integer;
     FTitle: string;
+    FFreeSource: IAHW52FreeFormatPageSource;
+    FFreeFormat: Boolean;
     procedure UpdatePage;
   public
     constructor CreatePreview(AOwner: TComponent; const ATitle: string;
@@ -51,12 +55,16 @@ type
       const APrinter: IAHW52ReportPrinter);
     procedure SetPage(AIndex: Integer);
     procedure SetZoom(APercent: Integer);
+    procedure SetFreeFormat(AValue: Boolean);
+    function FreeFormatPossible: Boolean;
     procedure ExportPdf(const AFileName: string);
     function PrintReport: Boolean;
     property PageIndex: Integer read FPage;
+    property FreeFormat: Boolean read FFreeFormat;
     property StatusLabel: TLabel read lblWert2;
     property PrintButton: TSpeedButton read sbtWert2;
     property PdfButton: TSpeedButton read sbtPDF;
+    property FreeFormatCheckBox: TCheckBox read chkFrei;
   end;
 
 implementation
@@ -79,10 +87,52 @@ begin
   FPrinter := APrinter;
   FTitle := ATitle;
   Caption := 'Druckvorschau';
+  FFreeSource := nil;
+  FFreeFormat := False;
+  if Supports(FPages, IAHW52FreeFormatPageSource, FFreeSource) and
+     FFreeSource.SupportsFreeFormat then
+  begin
+    chkFrei.Checked := False;
+    chkFrei.Visible := True;
+  end
+  else
+  begin
+    FFreeSource := nil;
+    chkFrei.Checked := False;
+    chkFrei.Visible := False;
+  end;
   sbtWert2.Enabled := FPrinter <> nil;
   sbtWert3.Enabled := FWriter <> nil;
   sbtPDF.Enabled := FWriter <> nil;
   UpdatePage;
+end;
+
+function TDruckvorschauForm.FreeFormatPossible: Boolean;
+begin
+  Result := FFreeSource <> nil;
+end;
+
+procedure TDruckvorschauForm.SetFreeFormat(AValue: Boolean);
+begin
+  if FFreeSource = nil then
+  begin
+    if chkFrei.Checked <> AValue then chkFrei.Checked := AValue;
+    Exit;
+  end;
+  if FFreeFormat = AValue then
+  begin
+    if chkFrei.Checked <> AValue then chkFrei.Checked := AValue;
+    Exit;
+  end;
+  FFreeFormat := AValue;
+  FFreeSource.SetFreeFormat(AValue);
+  if chkFrei.Checked <> AValue then chkFrei.Checked := AValue;
+  UpdatePage;
+end;
+
+procedure TDruckvorschauForm.chkFreiClick(Sender: TObject);
+begin
+  SetFreeFormat(chkFrei.Checked);
 end;
 
 procedure TDruckvorschauForm.UpdatePage;

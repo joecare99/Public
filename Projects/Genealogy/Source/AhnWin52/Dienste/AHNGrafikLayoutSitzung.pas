@@ -19,6 +19,8 @@ type
     Modus, Schrift: AnsiString;
     Religion, Beruf, Hausname: Boolean;
     Zusatzbreite, TextAnzahl: Integer;
+    Zentriert: Boolean;
+    LueckenHalbspalten: Integer;
   end;
 
 procedure BereiteGrafikSitzungVor(AAusgabe, AVorschau, ADrucker: TCanvas;
@@ -74,6 +76,8 @@ begin
   Optionen.Generationen := AZustand.Zeichnen.Generationen;
   Optionen.Anzahl := AZustand.Zeichnen.Anzahl;
   Optionen.Zeilenhoehe := AZustand.Zeichnen.Masse.Zeilenhoehe;
+  Optionen.Zentriert := AZustand.Zentriert;
+  Optionen.LueckenHalbspalten := AZustand.LueckenHalbspalten;
   if AVorfahren then
   begin
     if AVertikal then Optionen.Text.Folgezeilen := 13

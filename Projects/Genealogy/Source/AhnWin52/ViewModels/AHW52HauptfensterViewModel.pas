@@ -10,7 +10,8 @@ uses
   AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
   AHNListenFortschrittVertrag, AHNWinModel, AHNFamilienMenueVM,
   AHW52HauptfensterModel, AHW52PictureGalleryContracts,
-  AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung;
+  AHNGlobaleSucheVertrag, AHNAdressenVertrag, AHNVerwandtschaftsPruefung,
+  AHNSicherungVertrag;
 
 type
   TAHW52HauptfensterMenuAnzeige = record
@@ -63,6 +64,13 @@ type
     procedure SchreibeOrtsliste(AOrte: TStrings);
     procedure SchreibeExcelExport(const ADateiname: string;
       AFortschritt: TListenFortschritt);
+    procedure SchreibeSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
+    procedure WiederherstellenAusSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt; AStatus: TSicherungsStatus);
+    function SchliesseTabellenLeerlauf: Boolean;
+    function OeffneTabellenLeerlauf: Boolean;
+    function TabellenLeerlaufGeschlossen: Boolean;
     function BereiteIDAktualisierungVor: LongInt;
     procedure AktualisiereIDs(AAktion: TIDNummernAktion;
       AFortschritt: TListenFortschritt);
@@ -343,6 +351,34 @@ procedure TAHW52HauptfensterViewModel.SchreibeExcelExport(
   const ADateiname: string; AFortschritt: TListenFortschritt);
 begin
   FModel.SchreibeExcelExport(ADateiname, AFortschritt);
+end;
+
+procedure TAHW52HauptfensterViewModel.SchreibeSicherung(
+  const ADateiname: string; AFortschritt: TListenFortschritt);
+begin
+  FModel.SchreibeSicherung(ADateiname, AFortschritt);
+end;
+
+procedure TAHW52HauptfensterViewModel.WiederherstellenAusSicherung(
+  const ADateiname: string; AFortschritt: TListenFortschritt;
+  AStatus: TSicherungsStatus);
+begin
+  FModel.WiederherstellenAusSicherung(ADateiname, AFortschritt, AStatus);
+end;
+
+function TAHW52HauptfensterViewModel.SchliesseTabellenLeerlauf: Boolean;
+begin
+  Result := FModel.SchliesseTabellenLeerlauf;
+end;
+
+function TAHW52HauptfensterViewModel.OeffneTabellenLeerlauf: Boolean;
+begin
+  Result := FModel.OeffneTabellenLeerlauf;
+end;
+
+function TAHW52HauptfensterViewModel.TabellenLeerlaufGeschlossen: Boolean;
+begin
+  Result := FModel.TabellenLeerlaufGeschlossen;
 end;
 
 function TAHW52HauptfensterViewModel.BereiteIDAktualisierungVor: LongInt;

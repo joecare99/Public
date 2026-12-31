@@ -10,7 +10,7 @@ uses
   AHNPlausibilitaetsVertrag, AHNPersonenlisteVertrag, AHNPersonenDaten,
   AHNListenFortschrittVertrag, AHNWinModel, PrivacyModeState,
   AHW52PictureGalleryContracts, AHNGlobaleSucheVertrag, AHNAdressenVertrag,
-  AHNVerwandtschaftsPruefung;
+  AHNVerwandtschaftsPruefung, AHNSicherungVertrag;
 
 type
   TAHW52GrafikArt = (gaVorfahrenHorizontal, gaVorfahrenVertikal,
@@ -70,6 +70,13 @@ type
     procedure SchreibeOrtsliste(AOrte: TStrings);
     procedure SchreibeExcelExport(const ADateiname: string;
       AFortschritt: TListenFortschritt);
+    procedure SchreibeSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt);
+    procedure WiederherstellenAusSicherung(const ADateiname: string;
+      AFortschritt: TListenFortschritt; AStatus: TSicherungsStatus);
+    function SchliesseTabellenLeerlauf: Boolean;
+    function OeffneTabellenLeerlauf: Boolean;
+    function TabellenLeerlaufGeschlossen: Boolean;
     function BereiteIDAktualisierungVor: LongInt;
     procedure AktualisiereIDs(AAktion: TIDNummernAktion;
       AFortschritt: TListenFortschritt);
@@ -353,6 +360,43 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'Es ist kein Mandant geöffnet.');
   FData.SchreibeExcelExport(ADateiname, AFortschritt);
+end;
+
+procedure TAHW52HauptfensterModel.SchreibeSicherung(
+  const ADateiname: string; AFortschritt: TListenFortschritt);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant ge�ffnet.');
+  FData.SchreibeSicherung(ADateiname, AFortschritt);
+end;
+
+procedure TAHW52HauptfensterModel.WiederherstellenAusSicherung(
+  const ADateiname: string; AFortschritt: TListenFortschritt;
+  AStatus: TSicherungsStatus);
+begin
+  if FData = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'Es ist kein Mandant ge�ffnet.');
+  FData.WiederherstellenAusSicherung(ADateiname, AFortschritt, AStatus);
+end;
+
+function TAHW52HauptfensterModel.SchliesseTabellenLeerlauf: Boolean;
+begin
+  if FData = nil then Exit(False);
+  Result := FData.SchliesseTabellenLeerlauf;
+end;
+
+function TAHW52HauptfensterModel.OeffneTabellenLeerlauf: Boolean;
+begin
+  if FData = nil then Exit(False);
+  Result := FData.OeffneTabellenLeerlauf;
+end;
+
+function TAHW52HauptfensterModel.TabellenLeerlaufGeschlossen: Boolean;
+begin
+  if FData = nil then Exit(False);
+  Result := FData.TabellenLeerlaufGeschlossen;
 end;
 
 function TAHW52HauptfensterModel.BereiteIDAktualisierungVor: LongInt;

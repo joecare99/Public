@@ -38,6 +38,9 @@ uses
   AHW52FaecherModellTests,
   AHW52FaecherZeichnenTests,
   AHW52VorfahrenGrafikModellTests,
+  AHW52VorfahrenGrafikLayoutTests,
+  AHW52GraphicVorschauTests,
+  AHW52GedcomExportTests,
   AHW52NachfahrenGrafikModellTests,
   AHW52GrafikoptionenTests,
   AHW52GrafikTextRasterTests,
@@ -124,7 +127,8 @@ uses
   AHW52ScreenPrintTests,
   AHW52AddressExportTests,
   AHW52VerwandtschaftTests,
-  AHW52FokoEditTests;
+  AHW52FokoEditTests,
+  AHW52SicherungTests;
 
 var
   TestRunner: TTestRunner;

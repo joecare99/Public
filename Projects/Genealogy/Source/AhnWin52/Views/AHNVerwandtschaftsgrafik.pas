@@ -7,6 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls,
+  Buttons,
   AHNGrafikoptionen, AHW52ConfiguredGraphicSources,
   AHNGrafikErmittlungSitzung, AHNGrafikLayoutSitzung,
   AHNGrafikZeichnenSitzung, AHNVerwandtschaftsRaster,
@@ -29,6 +30,7 @@ type
     procedure BuildChart;
     procedure UpdateScrollBars(const ABounds: TGrafikScrollGrenzen);
     procedure ScrollChanged(Sender: TObject);
+    procedure ZeigeGrafikvorschau;
   published
     pntGrafik: TPaintBox;
     panSteuerung: TPanel;
@@ -36,20 +38,25 @@ type
     scrVertikal: TScrollBar;
     memNotizen: TMemo;
     lblStatus: TLabel;
+    sbtPDF: TSpeedButton;
     procedure pntGrafikPaint(Sender: TObject);
     procedure scrHorizontalChange(Sender: TObject);
     procedure scrVertikalChange(Sender: TObject);
+    procedure sbtPDFClick(Sender: TObject);
   public
     constructor CreateChart(AOwner: TComponent;
       ASources: TAHW52ConfiguredGraphicSources;
       const AOptions: TGrafikoptionen);
     destructor Destroy; override;
+    function ErzeugeGrafikBitmap: TBitmap;
   end;
 
 implementation
 
 uses
-  Math, AHNGrafikVorbereitungModell, AHNFaecherZeichnen;
+  Math, Dialogs, Types, AHNGrafikVorbereitungModell, AHNFaecherZeichnen,
+  AHW52GraphicVorschauSeiten, AHNDruckvorschau, AHW52ReportPrinter,
+  FpPdfReportWriter, ReportPdfContracts;
 
 {$R *.lfm}
 {$WARN 5024 OFF}
@@ -91,6 +98,10 @@ begin
   FState.Layout.Zeichnen.MitNummer := FOptions.DatensatzNr;
   FState.Layout.Zeichnen.MitID := FOptions.ID;
   FState.Layout.Zeichnen.MitBild := FOptions.Bilder;
+  FState.Layout.Zentriert := FOptions.Zentriert;
+  FState.Layout.LueckenHalbspalten := FOptions.Halbspalten;
+  FState.Layout.Zeichnen.Halbspalten := FOptions.Zentriert or
+    (FOptions.Halbspalten > 0);
   FState.WunschGenerationen := FOptions.Generationen;
   FState.Verschiebung := FOptions.KekuleStart;
   FState.Jahresfilter := 0;
@@ -235,6 +246,88 @@ begin
       pntGrafik.Canvas.FillRect(pntGrafik.ClientRect);
     end;
   end;
+end;
+
+function TForm13.ErzeugeGrafikBitmap: TBitmap;
+var
+  IsAncestor, IsVertical: Boolean;
+  Bounds: TGrafikScrollGrenzen;
+  Bitmap: TBitmap;
+  W, H: Integer;
+begin
+  Result := nil;
+  BuildChart;
+  if FOptions.Modus = gmFaecher then
+  begin
+    Bitmap := TBitmap.Create;
+    try
+      Bitmap.PixelFormat := pf24bit;
+      Bitmap.SetSize(FaecherExportBreite, FaecherExportHoehe);
+      ZeichneFaecher(Bitmap.Canvas, Bitmap.Width, Bitmap.Height, FFanPersons,
+        FOptions.Generationen, FState.Layout.Schrift);
+    except
+      Bitmap.Free;
+      raise;
+    end;
+    Exit(Bitmap);
+  end;
+  if not FState.Gefunden then Exit;
+  IsAncestor := FOptions.Modus in [gmVorfahrenHorizontal,
+    gmVorfahrenVertikal];
+  IsVertical := FOptions.Modus in [gmVorfahrenVertikal,
+    gmNachfahrenVertikal];
+  BereiteGrafikSitzungVor(FMeasureBitmap.Canvas, FMeasureBitmap.Canvas,
+    FMeasureBitmap.Canvas, FTextSource, IsAncestor, IsVertical, False, 0, 0,
+    FState.Layout);
+  ZeichneGrafikSitzung(FMeasureBitmap.Canvas, FPersonSource, IsAncestor,
+    IsVertical, False, FState.Layout.Zeichnen, Bounds);
+  W := Max(1, Bounds.X);
+  H := Max(1, Bounds.Y);
+  Bitmap := TBitmap.Create;
+  try
+    Bitmap.PixelFormat := pf24bit;
+    Bitmap.SetSize(W, H);
+    Bitmap.Canvas.Brush.Color := clWhite;
+    Bitmap.Canvas.FillRect(Rect(0, 0, W, H));
+    BereiteGrafikSitzungVor(Bitmap.Canvas, Bitmap.Canvas,
+      FMeasureBitmap.Canvas, FTextSource, IsAncestor, IsVertical, False, 0, 0,
+      FState.Layout);
+    ZeichneGrafikSitzung(Bitmap.Canvas, FPersonSource, IsAncestor,
+      IsVertical, False, FState.Layout.Zeichnen, Bounds);
+  except
+    Bitmap.Free;
+    raise;
+  end;
+  Result := Bitmap;
+end;
+
+procedure TForm13.ZeigeGrafikvorschau;
+var
+  Bitmap: TBitmap;
+  Seiten: IReportPageSource;
+  Vorschau: TDruckvorschauForm;
+begin
+  Bitmap := ErzeugeGrafikBitmap;
+  try
+    if Bitmap = nil then
+      raise Exception.Create('Die Grafik konnte nicht erzeugt werden.');
+    Seiten := CreateAHW52GraphicVorschauSeiten(Bitmap, Bitmap.Width,
+      Bitmap.Height);
+  finally
+    Bitmap.Free;
+  end;
+  Vorschau := TDruckvorschauForm.CreatePreview(Self, Caption, Seiten,
+    TFpPdfReportWriter.Create, CreateAHW52ReportPrinter);
+  try
+    Vorschau.ShowModal;
+  finally
+    Vorschau.Free;
+  end;
+end;
+
+procedure TForm13.sbtPDFClick(Sender: TObject);
+begin
+  ZeigeGrafikvorschau;
 end;
 
 end.

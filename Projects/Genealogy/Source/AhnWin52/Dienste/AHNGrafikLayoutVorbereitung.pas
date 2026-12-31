@@ -8,8 +8,8 @@ uses Graphics, AHNVerwandtschaftsLayout, AHNGrafikTextQuelle,
 type
   TGrafikLayoutOptionen = record
     Text: TGrafikTextVorbereitungsOptionen;
-    Vertikal, MitBild: Boolean;
-    Generationen, Anzahl, Zeilenhoehe: Integer;
+    Vertikal, MitBild, Zentriert: Boolean;
+    Generationen, Anzahl, Zeilenhoehe, LueckenHalbspalten: Integer;
   end;
 
 procedure BereiteNachfahrenLayoutVor(var ARaster: TChartRows; var ATexte: TChartTexts; var APersonen: TChartPersons;
@@ -58,7 +58,12 @@ begin
   UebertrageVorfahrenKoordinaten(ARaster, AKoordinaten);
   if AOptionen.Vertikal then
   begin
-    NormalisiereHorizontaleVorfahren(ARaster);
+    if AOptionen.Zentriert then
+      OrdneVorfahrenZentriert(ARaster)
+    else if AOptionen.LueckenHalbspalten > 0 then
+      OrdneVorfahrenLueckenfuellung(ARaster, AOptionen.LueckenHalbspalten)
+    else
+      NormalisiereHorizontaleVorfahren(ARaster);
     AMaximum := VorfahrenRasterMaximum(ARaster, 0);
   end
   else
