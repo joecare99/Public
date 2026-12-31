@@ -9,7 +9,7 @@ implementation
 uses
   SysUtils, Forms, Controls, Dialogs, AHNGlobals, AHNDatenmodul,
   AHNDruckvorschau, AHNAusgabezeilenVorschau, AHNQuellenlisteDruckDienst,
-  AHNQuellenlisteDruckVM;
+  AHNQuellenlisteDruckVM, AHNTabellenLeerlauf;
 
 type
   TQuellenlisteDruckPort = class(TInterfacedObject, IQuellenlisteDruckPort)
@@ -66,6 +66,8 @@ var
   dienst: TQuellenlisteDruckDienst;
   viewModel: TQuellenlisteDruckViewModel;
 begin
+  BeginneProgrammarbeit;
+  try
   if (DruckvorschauForm = nil) or DruckvorschauForm.Visible then
     raise Exception.Create('Die Druckvorschau ist nicht verfuegbar.');
   port := TQuellenlisteDruckPort.Create;
@@ -85,6 +87,9 @@ begin
     viewModel.Free;
     dienst.Free;
     port := nil;
+  end;
+  finally
+    BeendeProgrammarbeit;
   end;
 end;
 

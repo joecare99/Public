@@ -28,12 +28,12 @@ unit AHNNamenUmbenennen;
 interface
 
 uses
-  SysUtils, Classes, ExtCtrls, StdCtrls, Buttons, Forms, Controls;
+  SysUtils, Classes, ExtCtrls, StdCtrls, Buttons, Forms, Controls, AHNTextHint;
 
 type
   TForm34 = class(TForm)
   published
-    edtNeuerName: TEdit; //2F0
+    edtNeuerName: TTextHintEdit; //2F0
     lblNeuerName: TLabel; //2F4
     shpTrennlinieUnten: TShape; //2F8
     shpTrennlinieOben: TShape; //2FC

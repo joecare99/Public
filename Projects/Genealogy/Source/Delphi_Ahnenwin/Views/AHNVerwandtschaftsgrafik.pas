@@ -595,7 +595,11 @@ begin
     raise Exception.Create('Die Druckvorschau ist bereits geoeffnet.');
   AlterModus := gModus;
   try
-    Grafik := ErzeugeGrafikMetadatei(ZeichneExportGrafik);
+    if gModus = 'VorgrFaecher' then
+      Grafik := ErzeugeGrafikMetadateiMitGroesse(ZeichneExportGrafik,
+        FaecherExportBreite, FaecherExportHoehe)
+    else
+      Grafik := ErzeugeGrafikMetadatei(ZeichneExportGrafik);
     try
       DruckvorschauForm.BereiteGrafikVorschauVor(Grafik, Caption);
       DruckvorschauForm.ShowModal;

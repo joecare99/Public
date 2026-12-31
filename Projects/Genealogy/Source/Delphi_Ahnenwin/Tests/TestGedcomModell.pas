@@ -15,8 +15,10 @@ type
     procedure TestPersonenFaktenMitUnterstruktur;
     procedure TestNotizenMitKontextUndReferenzen;
     procedure TestAliasQuellenUndOrtsdaten;
+    procedure TestOriginalOrtsformatUndFPOST;
     procedure TestFamilienWohnortUndAdresse;
     procedure TestRufnameSpitznameUndTodesursache;
+    procedure TestVornamenMitKomma;
     procedure TestTagKontexteUndNamensfakten;
   private
     FDatei: string;
@@ -120,6 +122,43 @@ begin
   end;
 end;
 
+procedure TGedcomModellTests.TestVornamenMitKomma;
+var
+  D: TGedcomDokument;
+  M: TGedcomModell;
+  P: TGedcomPerson;
+begin
+  Schreibe('0 @I1@ INDI'#13#10 +
+    '1 NAME Max, Franz /Muster/'#13#10 +
+    '2 GIVN Max,Franz'#13#10 +
+    '2 SURN Muster'#13#10 +
+    '0 @I2@ INDI'#13#10 +
+    '1 NAME Anna, Maria /Muster/'#13#10 +
+    '0 @I3@ INDI'#13#10 +
+    '1 NAME Otto /Muster/'#13#10 +
+    '2 GIVN Otto,  Emil,,'#13#10 +
+    '2 SURN Muster'#13#10 +
+    '0 TRLR'#13#10);
+  D := TGedcomDokument.Create;
+  M := nil;
+  try
+    D.LadeDatei(FDatei);
+    M := TGedcomModell.Create(D);
+    P := M.Person('@I1@');
+    CheckEquals('Max Franz', P.Vornamen);
+    CheckEquals('Muster', P.Name);
+    P := M.Person('@I2@');
+    CheckEquals('Anna Maria', P.Vornamen);
+    CheckEquals('Muster', P.Name);
+    P := M.Person('@I3@');
+    CheckEquals('Otto Emil', P.Vornamen);
+    CheckEquals('Muster', P.Name);
+  finally
+    M.Free;
+    D.Free;
+  end;
+end;
+
 procedure TGedcomModellTests.TestTagKontexteUndNamensfakten;
 var
   D: TGedcomDokument;
@@ -155,6 +194,44 @@ begin
     CheckEquals(2, P.Notizen.Count);
     CheckEquals('NAME/NPFX', TGedcomNotiz(P.Notizen[0]).Kontext);
     CheckEquals('BIRT/PLAC', TGedcomNotiz(P.Notizen[1]).Kontext);
+  finally
+    M.Free;
+    D.Free;
+  end;
+end;
+
+procedure TGedcomModellTests.TestOriginalOrtsformatUndFPOST;
+var
+  D: TGedcomDokument;
+  M: TGedcomModell;
+  P: TGedcomPerson;
+  E: TGedcomEreignis;
+begin
+  Schreibe(
+    '0 HEAD'#13#10'1 PLAC'#13#10'2 FORM place, county, state, country'#13#10 +
+    '0 @I1@ INDI'#13#10'1 NAME Max /Muster/'#13#10 +
+    '1 BIRT'#13#10'2 PLAC Brosowo,Kulm,Danzig-Westpreussen,Deutsches Reich'#13#10 +
+    '3 _LOC @P3@'#13#10 +
+    '0 @P3@ _LOC'#13#10'1 NAME Brosowo'#13#10'1 _FPOST PL-86-200'#13#10 +
+    '1 _FCNTY Kulm'#13#10'1 _FSTAE Danzig-Westpreussen'#13#10 +
+    '1 _FCTRY Deutsches Reich'#13#10'1 _GOV BROOWOJO93FH'#13#10 +
+    '1 MAP'#13#10'2 LONG E18.420000'#13#10'2 LATI N53.320000'#13#10 +
+    '0 TRLR'#13#10);
+  D := TGedcomDokument.Create;
+  M := nil;
+  try
+    D.LadeDatei(FDatei);
+    M := TGedcomModell.Create(D);
+    P := M.Person('@I1@');
+    E := TGedcomEreignis(P.Ereignisse[0]);
+    CheckEquals('Brosowo', E.Ortsdaten.Name);
+    CheckEquals('Kulm', E.Ortsdaten.Kreis);
+    CheckEquals('Danzig-Westpreussen', E.Ortsdaten.Bundesland);
+    CheckEquals('Deutsches Reich', E.Ortsdaten.Staat);
+    CheckEquals('PL-86-200', E.Ortsdaten.PLZ);
+    CheckEquals('BROOWOJO93FH', E.Ortsdaten.Gov);
+    CheckEquals('N53.320000', E.Ortsdaten.Breite);
+    CheckEquals('E18.420000', E.Ortsdaten.Laenge);
   finally
     M.Free;
     D.Free;

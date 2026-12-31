@@ -28,7 +28,7 @@ uses
   AHW52ConfiguredSourceListRepository, AHW52SourceListViewModel,
   AHNQuellenliste, AHW52NameListContracts,
   AHW52ConfiguredNameListRepository, AHW52NameListViewModel, AHNNamensliste,
-  frmAhnenWinMain, AHNOFBParameter, AHW52BufDataset;
+  AHNOFBParameter, AHW52BufDataset;
 type
   TInactiveSession = class(TInterfacedObject, IConfiguredTenantSession)
     function ActiveModule: TDataModule2;
@@ -166,7 +166,6 @@ var
   NameRepository: IAHW52NameListRepository;
   NameViewModel: IAHW52NameListViewModel;
   NameForm: TForm28;
-  MainForm: TForm1;
   OptionsForm: TForm24;
   PreviousModule: TDataModule2;
   DataModuleAdapter: IGenealogyDataModule;
@@ -207,8 +206,10 @@ begin
   Fixture := GetEnvironmentVariable('AHN_GOLDEN_DIR');
   if Fixture = '' then Ignore('Set AHN_GOLDEN_DIR to the Delphi M12 fixture.');
   Fixture := IncludeTrailingPathDelimiter(ExpandFileName(Fixture));
-  AssertTrue(FileExists(Fixture + 'AWD.DB'));
-  AssertTrue(FileExists(Fixture + 'sour2.DB'));
+  AssertTrue('The golden fixture must contain AWD.DB.',
+    FileExists(Fixture + 'AWD.DB'));
+  AssertTrue('The golden fixture must contain sour2.DB.',
+    FileExists(Fixture + 'sour2.DB'));
   AssertEquals('0699a874907c99da402e30a776cb4e51',
     MD5Print(MD5File(Fixture + 'Test.hej')));
   AssertEquals(0, CreateGUID(Id));
@@ -222,7 +223,6 @@ begin
   Owner := TComponent.Create(nil);
   Form := nil;
   NameForm := nil;
-  MainForm := nil;
   OptionsForm := nil;
   PreviousModule := DataModule2;
   DataModuleAdapter := nil;
@@ -258,9 +258,12 @@ begin
       FindClose(Entry);
     end;
     Session := PrepareConfiguredTenantSession(Owner, Directory);
-    AssertFalse(FileExists(Directory + 'NM.db'));
-    AssertFalse(FileExists(Directory + 'occ.db'));
-    AssertFalse(FileExists(Directory + 'ndh.db'));
+    AssertFalse('NM.db must not be created.',
+      FileExists(Directory + 'NM.db'));
+    AssertFalse('occ.db must not be created.',
+      FileExists(Directory + 'occ.db'));
+    AssertFalse('ndh.db must not be created.',
+      FileExists(Directory + 'ndh.db'));
     Query := TSQLQuery.Create(nil);
     Query.SQLConnection := TSQLConnection(Session.ActiveModule.Table17.Database);
     Query.SQLTransaction := TSQLTransaction(Session.ActiveModule.Table17.Transaction);
@@ -298,9 +301,11 @@ begin
       Form.lstQuellen.Count);
     AssertEquals(Length(ViewModel.Titles), Form.lstQuellen.Count);
     for I := 0 to High(ViewModel.Titles) do
-      AssertTrue(Form.lstQuellen.Items.IndexOf(ViewModel.Titles[I]) >= 0);
+      AssertTrue('Source title missing: ' + ViewModel.Titles[I],
+        Form.lstQuellen.Items.IndexOf(ViewModel.Titles[I]) >= 0);
     NameRepository := CreateAHW52ConfiguredNameListRepository(Session);
-    AssertFalse(NameRepository.CanRename);
+    AssertFalse('The read-only golden tenant must reject renaming.',
+      NameRepository.CanRename);
     try
       NameRepository.RenameName('Alt', 'Neu');
       Fail('The read-only golden tenant must reject renaming.');
@@ -314,13 +319,14 @@ begin
     AssertTrue('The M12 persons must yield names.', NameForm.lstNamen.Count > 0);
     AssertEquals(Length(NameViewModel.Names), NameForm.lstNamen.Count);
     for I := 0 to High(NameViewModel.Names) do
-      AssertTrue(NameForm.lstNamen.Items.IndexOf(NameViewModel.Names[I]) >= 0);
+      AssertTrue('Name missing: ' + NameViewModel.Names[I],
+        NameForm.lstNamen.Items.IndexOf(NameViewModel.Names[I]) >= 0);
     NameForm.lstNamen.Clear;
-    MainForm := TForm1.Create(nil);
-    MainForm.BindConfiguredTenant(Session);
-    MainForm.Listenaktualisieren1Click(nil);
-    AssertEquals(Length(NameViewModel.Names), NameForm.lstNamen.Count);
-    AssertTrue(NameForm.lstNamen.Count > 0);
+    NameForm.RefreshNames;
+    AssertEquals('Refreshed name count', Length(NameViewModel.Names),
+      NameForm.lstNamen.Count);
+    AssertTrue('Refreshed name list must not be empty.',
+      NameForm.lstNamen.Count > 0);
     DataModuleAdapter :=
       CreateGenealogyDataModuleAdapter(Session.ActiveModule);
     DataModule2 := nil;
@@ -336,7 +342,6 @@ begin
     FreeAndNil(OptionsForm);
     DataModuleAdapter := nil;
     DataModule2 := PreviousModule;
-    FreeAndNil(MainForm);
     FreeAndNil(NameForm);
     NameViewModel := nil;
     NameRepository := nil;
@@ -358,7 +363,6 @@ begin
     OptionsForm.Free;
     DataModuleAdapter := nil;
     DataModule2 := PreviousModule;
-    MainForm.Free;
     NameForm.Free;
     NameViewModel := nil;
     NameRepository := nil;

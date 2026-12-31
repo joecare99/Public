@@ -64,7 +64,7 @@ object Form20: TForm20
       TabOrder = 0
       OnClick = lkcVereinClick
     end
-    object edtMitgliedsnummer: TEdit
+    object edtMitgliedsnummer: TTextHintEdit
       Left = 8
       Top = 112
       Width = 49
@@ -76,6 +76,7 @@ object Form20: TForm20
       Font.Style = []
       ParentFont = False
       TabOrder = 1
+      TextHint = 'z. B. 123'
     end
   end
   object bbtFertig: TBitBtn

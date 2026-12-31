@@ -8,8 +8,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  AHNDatenmodul, AHNAdresseAktionen, AHW52FrameControlState,
-  AHNTextHint;
+  AHNDatenmodul, AHNAdresseAktionen, AHNTextHint;
 
 type
   TAddressDataLink = class(TDataLink)
@@ -62,7 +61,6 @@ type
     FEditableLink: TAddressDataLink;
     FAddressModule: TDataModule2;
     FAddressView: TMemo;
-    FReadOnlyControlState: TFrameControlState;
     procedure UpdateReadOnlyAddress(Sender: TObject);
     procedure UpdateEditableAddress(Sender: TObject);
   protected
@@ -128,9 +126,18 @@ begin
     if FAddressModule <> nil then FAddressModule.RemoveFreeNotification(Self);
     FAddressModule := nil;
     FreeAndNil(FAddressView);
-    FReadOnlyControlState.Restore;
-    FreeAndNil(FReadOnlyControlState);
   end;
+  panAdresse.Visible := True;
+  panAdresse.Enabled := True;
+  lblAdresseTitel.Visible := True;
+  dbeAnschrift1.DataSource := dscAdresse;
+  dbeAnschrift2.DataSource := dscAdresse;
+  dbePostleitzahl.DataSource := dscAdresse;
+  dbeAdresszusatz.DataSource := dscAdresse;
+  dbeTelefon.DataSource := dscAdresse;
+  dbeEmail.DataSource := dscAdresse;
+  dbeWebAdresse.DataSource := dscAdresse;
+  cmbAdressort.DataSource := dscAdresse;
   if FEditableLink = nil then
   begin
     FEditableLink := TAddressDataLink.Create;
@@ -189,8 +196,6 @@ begin
     FAddressLink := TAddressDataLink.Create;
     FAddressLink.ReadOnly := True;
     FAddressLink.FOnChange := @UpdateReadOnlyAddress;
-    FReadOnlyControlState := TFrameControlState.Create(Self);
-    FReadOnlyControlState.CaptureAndHide(Self, True);
     FAddressView := TMemo.Create(Self);
     FAddressView.Name := 'ReadOnlyPersonAddress';
     FAddressView.Parent := Self;
@@ -199,10 +204,13 @@ begin
     FAddressView.ScrollBars := ssAutoVertical;
     FAddressView.Align := alClient;
     FAddressView.BorderSpacing.Around := 12;
+    FAddressView.Visible := False;
   end;
   if FEditableLink <> nil then FEditableLink.DataSource := nil;
   dscAdresse.DataSet := nil;
-  UpdateEditableAddress(Self);
+  panAdresse.Visible := True;
+  panAdresse.Enabled := True;
+  lblAdresseTitel.Visible := True;
   FAddressLink.FOnChange := nil;
   try
     FAddressLink.DataSource := nil;
@@ -213,6 +221,15 @@ begin
   finally
     FAddressLink.FOnChange := @UpdateReadOnlyAddress;
   end;
+  UpdateEditableAddress(Self);
+  dbeAnschrift1.ReadOnly := True;
+  dbeAnschrift2.ReadOnly := True;
+  dbePostleitzahl.ReadOnly := True;
+  dbeAdresszusatz.ReadOnly := True;
+  dbeTelefon.ReadOnly := True;
+  dbeEmail.ReadOnly := True;
+  dbeWebAdresse.ReadOnly := True;
+  cmbAdressort.ReadOnly := True;
   UpdateReadOnlyAddress(Self);
 end;
 
@@ -228,27 +245,77 @@ procedure TAdresseFrame.UpdateReadOnlyAddress(Sender: TObject);
   end;
 
 begin
-  if FAddressView = nil then Exit;
-  FAddressView.Clear;
+  if lblAdresseTitel = nil then Exit;
+  dbeAnschrift1.DataSource := nil;
+  dbeAnschrift2.DataSource := nil;
+  dbePostleitzahl.DataSource := nil;
+  dbeAdresszusatz.DataSource := nil;
+  dbeTelefon.DataSource := nil;
+  dbeEmail.DataSource := nil;
+  dbeWebAdresse.DataSource := nil;
+  cmbAdressort.DataSource := nil;
+  if (FAddressLink <> nil) and (FAddressLink.DataSet <> nil) and
+     ((FAddressLink.DataSet.FindField(dbeAnschrift1.DataField) <> nil) or
+      (FAddressLink.DataSet.FindField(dbeAnschrift2.DataField) <> nil) or
+      (FAddressLink.DataSet.FindField(dbePostleitzahl.DataField) <> nil) or
+      (FAddressLink.DataSet.FindField(dbeAdresszusatz.DataField) <> nil) or
+      (FAddressLink.DataSet.FindField(dbeTelefon.DataField) <> nil) or
+      (FAddressLink.DataSet.FindField(dbeEmail.DataField) <> nil) or
+      (FAddressLink.DataSet.FindField(dbeWebAdresse.DataField) <> nil) or
+      (FAddressLink.DataSet.FindField(cmbAdressort.DataField) <> nil)) then
+  begin
+    if (FAddressLink.DataSource <> nil) and
+       (dscAdresse.DataSet <> FAddressLink.DataSource.DataSet) then
+      dscAdresse.DataSet := FAddressLink.DataSource.DataSet;
+    if FAddressLink.DataSet.FindField(dbeAnschrift1.DataField) <> nil then
+      dbeAnschrift1.DataSource := dscAdresse;
+    if FAddressLink.DataSet.FindField(dbeAnschrift2.DataField) <> nil then
+      dbeAnschrift2.DataSource := dscAdresse;
+    if FAddressLink.DataSet.FindField(dbePostleitzahl.DataField) <> nil then
+      dbePostleitzahl.DataSource := dscAdresse;
+    if FAddressLink.DataSet.FindField(dbeAdresszusatz.DataField) <> nil then
+      dbeAdresszusatz.DataSource := dscAdresse;
+    if FAddressLink.DataSet.FindField(dbeTelefon.DataField) <> nil then
+      dbeTelefon.DataSource := dscAdresse;
+    if FAddressLink.DataSet.FindField(dbeEmail.DataField) <> nil then
+      dbeEmail.DataSource := dscAdresse;
+    if FAddressLink.DataSet.FindField(dbeWebAdresse.DataField) <> nil then
+      dbeWebAdresse.DataSource := dscAdresse;
+    if FAddressLink.DataSet.FindField(cmbAdressort.DataField) <> nil then
+      cmbAdressort.DataSource := dscAdresse;
+  end
+  else if (FAddressLink <> nil) and (dscAdresse.DataSet <> nil) then
+    dscAdresse.DataSet := nil;
+  lblAdresseTitel.Caption := '';
+  if FAddressView <> nil then FAddressView.Clear;
   try
     if (FAddressModule = nil) or (FAddressLink = nil) or
        not FAddressModule.IsConfiguredPersonSelection(FAddressLink.DataSource) then
     begin
-      FAddressView.Text := 'Personenadresse nicht verfügbar.';
+      if FAddressView <> nil then
+        FAddressView.Text := 'Personenadresse nicht verfügbar.';
       Exit;
     end;
     if FAddressLink.DataSet.IsEmpty then
     begin
-      FAddressView.Text := 'Keine Person ausgewählt.';
+      if FAddressView <> nil then
+        FAddressView.Text := 'Keine Person ausgewählt.';
       Exit;
     end;
-    FAddressView.Lines.Add(TAdresseViewModel.Titel(Feldtext('Name'),
-      Feldtext('Vornamen')) + ' (nur Lesen)');
-    FAddressView.Lines.Add('');
-    AppendReadOnlyAddress(CaptureReadOnlyAddress(FAddressLink.DataSet),
-      FAddressView.Lines);
+    lblAdresseTitel.Caption := TAdresseViewModel.Titel(Feldtext('Name'),
+      Feldtext('Vornamen'));
+    if FAddressView <> nil then
+    begin
+      FAddressView.Lines.Add(TAdresseViewModel.Titel(Feldtext('Name'),
+        Feldtext('Vornamen')) + ' (nur Lesen)');
+      FAddressView.Lines.Add('');
+      AppendReadOnlyAddress(CaptureReadOnlyAddress(FAddressLink.DataSet),
+        FAddressView.Lines);
+    end;
   except
-    FAddressView.Text := 'Personenadresse konnte nicht gelesen werden.';
+    lblAdresseTitel.Caption := '';
+    if FAddressView <> nil then
+      FAddressView.Text := 'Personenadresse konnte nicht gelesen werden.';
   end;
 end;
 

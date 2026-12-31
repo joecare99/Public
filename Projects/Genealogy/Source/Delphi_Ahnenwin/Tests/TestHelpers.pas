@@ -44,6 +44,7 @@ type
     procedure TestGedcomAbsender;
     procedure TestGedcomKopf;
     procedure TestGedcomPerson;
+    procedure TestGedcomExportVornamen;
     procedure TestGedcomPersonZusatzNotizen;
     procedure TestGedcomKommentar;
     procedure TestGedcomQuellenBemerkung;
@@ -927,6 +928,19 @@ begin
   Check(Pos('1 SEX U'#13#10, Ausgabe(False, True)) > 0);
   Person.Geschlecht := '?';
   Check(Pos('1 SEX ', Ausgabe(False, True)) = 0);
+end;
+
+procedure THelperTests.TestGedcomExportVornamen;
+begin
+  CheckEquals('Max Franz', GedcomVornamenNormalisieren('Max, Franz'));
+  CheckEquals('Max Franz', GedcomVornamenNormalisieren(' Max ,  Franz '));
+  CheckEquals('Max Franz', GedcomVornamenNormalisieren(',Max,, Franz,'));
+  CheckEquals('', GedcomVornamenNormalisieren(', , '));
+  CheckEquals('Max  Franz', GedcomVornamenNormalisieren('Max  Franz'));
+  CheckEquals('Max Franz', string(GedcomExportVornamen(' Max, Franz ', True)));
+  CheckEquals('Max Franz', string(GedcomExportVornamen('Max ,  Franz', False)));
+  CheckEquals('Ada', string(GedcomExportVornamen('  !Ada', True)));
+  CheckEquals('!Aa', string(GedcomExportVornamen('  !Ada', False)));
 end;
 
 procedure THelperTests.TestGedcomKopf;

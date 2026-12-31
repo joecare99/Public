@@ -9,6 +9,19 @@ uses
   AHNFamilienVerknuepfungVertrag, AHNPlausibilitaetsVertrag;
 
 type
+  TVerwandtenRasterzeile = record
+    Nummer: Integer;
+    Spalte: array[0..3] of string;
+  end;
+
+  TAHNWinModel = class
+  public
+    class function PasstPartnersucheMann(const ASuche, AName,
+      AGeschlecht: string): Boolean; static;
+    class function PasstPartnersucheVorname(const ASuche, AVorname: string):
+      Boolean; static;
+  end;
+
   TFamilienMenueEingabe = record
     DatensatzAktiv, PersonenEntwurfAktiv, NeutraleEltern: Boolean;
     KindSprungziel, KindAdoptiert, VerbindungsSprungziel: Boolean;
@@ -48,6 +61,15 @@ type
   public
     class function Berechne(const AEingabe: TFamilienMenueEingabe):
       TFamilienMenueZustand; static;
+  end;
+
+  TFamilienNummerierung = class
+  private
+    FGruppe, FAnzahl: Integer;
+  public
+    procedure Beginne(AGruppe: Integer);
+    function NaechsteNummer(AGruppe: Integer): string;
+    class function Indexjahr(const AGeburtsjahr, ATaufjahr: string): string; static;
   end;
 
   TBeziehungsPersonDarstellen = function(ANummer: Integer;
@@ -107,11 +129,94 @@ type
     function Zeile(AIndex: Integer): TErgebniszeile;
   end;
 
+  TOrtEingabeModel = class
+  private
+    FQuelle: TObject;
+    FWert: string;
+    FPerson, FPartner: Integer;
+  public
+    procedure Merken(AQuelle: TObject; const AWert: string;
+      APerson, APartner: Integer);
+    procedure Vergessen(AQuelle: TObject);
+    function GleicheEingabe(AQuelle: TObject; APerson, APartner: Integer): Boolean;
+    function Abschliessen(AQuelle: TObject; const AWert: string;
+      APerson, APartner: Integer; APartnerPruefen: Boolean): Boolean;
+  end;
+
 function StandardPlausibilitaetsRegeln: TPlausibilitaetsRegeln;
+function ErzeugeFamiliennummerierungsRegeln(
+  ANummerierung: TFamilienNummerierung): TFamiliennummerierungsRegeln;
+function PartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
+function PartnersucheVorname(const ASuche, AVorname: string): Boolean;
 
 implementation
 
-uses SysUtils, LazUTF8, AHNHelpers;
+uses SysUtils, StrUtils, LazUTF8, AHNHelpers;
+
+class function TAHNWinModel.PasstPartnersucheMann(const ASuche, AName,
+  AGeschlecht: string): Boolean;
+begin
+  Result := PartnersucheMann(ASuche, AName, AGeschlecht);
+end;
+
+class function TAHNWinModel.PasstPartnersucheVorname(const ASuche,
+  AVorname: string): Boolean;
+begin
+  Result := PartnersucheVorname(ASuche, AVorname);
+end;
+
+function PartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
+begin
+  Result := (Pos(UpperCase(ASuche), UpperCase(AName)) > 0) and
+    (AGeschlecht = 'M');
+end;
+
+function PartnersucheVorname(const ASuche, AVorname: string): Boolean;
+begin
+  Result := Pos(UpperCase(ASuche), UpperCase(AVorname)) > 0;
+end;
+
+function IndexjahrDerFamiliennummerierung(const AGeburtsjahr,
+  ATaufjahr: string): string;
+begin
+  Result := TFamilienNummerierung.Indexjahr(AGeburtsjahr, ATaufjahr);
+end;
+
+function ErzeugeFamiliennummerierungsRegeln(
+  ANummerierung: TFamilienNummerierung): TFamiliennummerierungsRegeln;
+begin
+  if ANummerierung = nil then
+    raise EArgumentNilException.Create('ANummerierung');
+  Result.Beginne := @ANummerierung.Beginne;
+  Result.NaechsteNummer := @ANummerierung.NaechsteNummer;
+  Result.Indexjahr := @IndexjahrDerFamiliennummerierung;
+end;
+
+procedure TFamilienNummerierung.Beginne(AGruppe: Integer);
+begin
+  FGruppe := AGruppe;
+  FAnzahl := 0;
+end;
+
+function TFamilienNummerierung.NaechsteNummer(AGruppe: Integer): string;
+begin
+  if AGruppe = FGruppe then
+    Inc(FAnzahl)
+  else
+  begin
+    FGruppe := AGruppe;
+    FAnzahl := 1;
+  end;
+  Result := RightStr('00' + IntToStr(FAnzahl), 2);
+end;
+
+class function TFamilienNummerierung.Indexjahr(
+  const AGeburtsjahr, ATaufjahr: string): string;
+begin
+  Result := AGeburtsjahr;
+  if ATaufjahr > AGeburtsjahr then
+    Result := ATaufjahr;
+end;
 
 function TBeziehungsPersonenModel.MerkePerson(ANummer: Integer): Boolean;
 begin
@@ -497,6 +602,35 @@ begin
   if (AIndex < 0) or (AIndex >= Length(FZeilen)) then
     raise ERangeError.Create('Ergebniszeile ausserhalb der Liste');
   Result := FZeilen[AIndex];
+end;
+
+procedure TOrtEingabeModel.Merken(AQuelle: TObject; const AWert: string;
+  APerson, APartner: Integer);
+begin
+  FQuelle := AQuelle;
+  FWert := AWert;
+  FPerson := APerson;
+  FPartner := APartner;
+end;
+
+procedure TOrtEingabeModel.Vergessen(AQuelle: TObject);
+begin
+  if FQuelle = AQuelle then FQuelle := nil;
+end;
+
+function TOrtEingabeModel.GleicheEingabe(AQuelle: TObject;
+  APerson, APartner: Integer): Boolean;
+begin
+  Result := (FQuelle = AQuelle) and (FPerson = APerson) and
+    (FPartner = APartner);
+end;
+
+function TOrtEingabeModel.Abschliessen(AQuelle: TObject; const AWert: string;
+  APerson, APartner: Integer; APartnerPruefen: Boolean): Boolean;
+begin
+  Result := (FQuelle <> AQuelle) or (FPerson <> APerson) or
+    (APartnerPruefen and (FPartner <> APartner)) or (FWert = AWert);
+  FQuelle := nil;
 end;
 
 end.

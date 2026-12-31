@@ -181,6 +181,8 @@ type
     procedure TestFaecherGeometrieUndPersonen;
     procedure TestFaecherZeichnenUndAeussersterRing;
     procedure TestFaecherDIBEntsprichtVorschau;
+    procedure TestFaecherTextWinkelUndUTF8;
+    procedure TestFaecherExportGroesseLesbar;
     procedure TestVorfahrenSpiegel;
     procedure TestVorfahrenSpiegelStelltPositionWiederHer;
     procedure TestNachfahrenSpiegel;
@@ -962,6 +964,108 @@ begin
   end;
 end;
 
+procedure TForm13ViewModelTests.TestFaecherTextWinkelUndUTF8;
+var
+  Cluster: TFaecherCluster;
+  Text: AnsiString;
+begin
+  CheckEquals(84.0, FaecherTextWinkel(84, 300, 100, 300, 500));
+  CheckEquals(0.0, FaecherTextWinkel(0, 300, 100, 300, 500));
+  CheckEquals(15.0, FaecherTextWinkel(195, 300, 100, 300, 500),
+    'Winkel 195 wird kanonisch -165 und zeigt nach unten');
+  CheckEquals(-15.0, FaecherTextWinkel(-195, 300, 100, 300, 500),
+    'Winkel -195 wird kanonisch 165 und zeigt nach unten');
+  CheckEquals(8.0, FaecherTextWinkel(188, 100, 300, 300, 500),
+    'Radialtext links unten wird zur unteren Seitenmitte gedreht');
+  CheckEquals(-8.0, FaecherTextWinkel(-8, 500, 300, 300, 500),
+    'Radialtext rechts unten bleibt zur unteren Seitenmitte gedreht');
+  CheckEquals(90.0, FaecherTextWinkel(90, 300, 100, 300, 500),
+    'Radialtext oben bleibt bei gleichem Abstand senkrecht');
+  CheckEquals(-83.0, FaecherTextWinkel(97, 1113.3, 494.0, 1200, 1700),
+    'Radialtext links oben liest nach innen statt auf dem Kopf');
+  CheckEquals(83.0, FaecherTextWinkel(83, 1286.7, 494.0, 1200, 1700),
+    'Radialtext rechts oben bleibt nach aussen lesbar');
+  CheckEquals(98.0, FaecherTextWinkel(98, 713.66, 1268.35, 1200, 1700),
+    'Tangentialtext links unten wird nicht auf -82 gefaltet');
+  CheckEquals(-98.0, FaecherTextWinkel(-98, 1686.34, 1268.35, 1200, 1700),
+    'Tangentialtext rechts unten wird nicht auf 82 gefaltet');
+  Text := 'M'#195#188'ller';
+  Cluster := FaecherTextCluster(Text);
+  CheckEquals(6, Length(Cluster), 'UTF-8-Name hat sechs Zeichencluster');
+  CheckEquals(252, Integer(Cluster[1][1]), 'UTF-8-u ist ein Zeichen');
+  CheckEquals(string(#252), string(FaecherClusterText(Cluster[1])),
+    'UTF-8-u wird als ANSI-Zeichen gezeichnet');
+  CheckEquals('M'#252'ller', string(FaecherAnzeigeText(Text)),
+    'UTF-8 wird in die ANSI-Codepage ueberfuehrt');
+  Text := 'M'#252'ller';
+  Cluster := FaecherTextCluster(Text);
+  CheckEquals(6, Length(Cluster), 'ANSI-Name bleibt unveraendert teilbar');
+  CheckEquals(252, Integer(Cluster[1][1]));
+  CheckEquals(Text, string(FaecherAnzeigeText(Text)),
+    'Ungueltiges UTF-8 faellt auf die Rohbytes zurueck');
+  Text := 'e'#204#129'x';
+  Cluster := FaecherTextCluster(Text);
+  CheckEquals(2, Length(Cluster), 'Kombinationszeichen bleibt am Buchstaben');
+  CheckEquals(2, Length(Cluster[0]));
+end;
+
+procedure TForm13ViewModelTests.TestFaecherExportGroesseLesbar;
+var
+  Personen: TFaecherPersonen;
+  Bild: TBitmap;
+  I, Anzahl, MinY, MaxY: Integer;
+  Farbe: TColor;
+
+  function DunkelInRegion(AX1, AX2: Integer): Integer;
+  var
+    RX, RY: Integer;
+  begin
+    Result := 0;
+    MinY := MaxInt;
+    MaxY := -MaxInt;
+    for RY := 600 to 1650 do
+      for RX := AX1 to AX2 do
+      begin
+        Farbe := Bild.Canvas.Pixels[RX, RY];
+        if (GetRValue(Farbe) + GetGValue(Farbe) + GetBValue(Farbe)) < 200 then
+        begin
+          Inc(Result);
+          if RY < MinY then MinY := RY;
+          if RY > MaxY then MaxY := RY;
+        end;
+      end;
+  end;
+
+begin
+  SetLength(Personen, 16);
+  for I := 1 to 15 do
+  begin
+    Personen[I].Nummer := I;
+    Personen[I].Name := 'GrossvaterLang' + IntToStr(I);
+    Personen[I].Vornamen := 'Vorname';
+    Personen[I].Geburtsjahr := '1800';
+    Personen[I].Sterbejahr := '1890';
+  end;
+  Personen[2].Name := 'M'#195#188'llerLang';
+  Bild := TBitmap.Create;
+  try
+    Bild.PixelFormat := pf24bit;
+    Bild.Width := FaecherExportBreite;
+    Bild.Height := FaecherExportHoehe;
+    ZeichneFaecher(Bild.Canvas, Bild.Width, Bild.Height, Personen, 4, 'Arial');
+    Anzahl := DunkelInRegion(150, 700);
+    Check(Anzahl > 2000, 'FF-Beschriftung muss in Exportgroesse vorhanden sein');
+    Check((MaxY - MinY) > 400,
+      'FF-Beschriftung muss sich entlang des Bogens erstrecken statt zu kleckern');
+    Anzahl := DunkelInRegion(1700, 2250);
+    Check(Anzahl > 2000, 'MM-Beschriftung muss in Exportgroesse vorhanden sein');
+    Check((MaxY - MinY) > 400,
+      'MM-Beschriftung muss sich entlang des Bogens erstrecken statt zu kleckern');
+  finally
+    Bild.Free;
+  end;
+end;
+
 procedure TTestVorfahrenGrafikQuelle.Oeffne;
 begin
   if FehlerBeiOeffnen then raise Exception.Create('Testfehler Grafikquelle');
@@ -1695,6 +1799,15 @@ begin
     Check(Metadatei.Width > 0);
     Check(Metadatei.Height > 0);
     CheckEquals(2, FExportAufrufe);
+  finally
+    Metadatei.Free;
+  end;
+  Metadatei := ErzeugeGrafikMetadateiMitGroesse(ZeichneExportTest, 2400, 1700);
+  try
+    Check((Metadatei.Width > 0) and (Metadatei.Width < 10000),
+      'Bemessene Metadatei darf nicht auf die 32760-Vorgabe zurueckfallen');
+    Check((Metadatei.Height > 0) and (Metadatei.Height < 10000),
+      'Bemessene Metadatei darf nicht auf die 32760-Vorgabe zurueckfallen');
   finally
     Metadatei.Free;
   end;

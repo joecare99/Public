@@ -232,12 +232,13 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object dbeAbk: TDBEdit
+  object dbeAbk: TTextHintDBEdit
     Left = 144
     Top = 83
     Width = 241
     Height = 24
     DataField = 'Abk'
+    TextHint = 'Ortsabk'#252'rzung eingeben'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -247,12 +248,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 1
   end
-  object dbeGde: TDBEdit
+  object dbeGde: TTextHintDBEdit
     Left = 144
     Top = 137
     Width = 241
     Height = 24
     DataField = 'Gde'
+    TextHint = 'Gemeinde eingeben'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -262,12 +264,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 3
   end
-  object dbeLkr: TDBEdit
+  object dbeLkr: TTextHintDBEdit
     Left = 144
     Top = 164
     Width = 241
     Height = 24
     DataField = 'Lkr'
+    TextHint = 'Landkreis eingeben'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -277,12 +280,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 4
   end
-  object dbeBland: TDBEdit
+  object dbeBland: TTextHintDBEdit
     Left = 144
     Top = 218
     Width = 241
     Height = 24
     DataField = 'Bland'
+    TextHint = 'Bundesland eingeben'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -292,12 +296,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 6
   end
-  object dbeLand: TDBEdit
+  object dbeLand: TTextHintDBEdit
     Left = 144
     Top = 245
     Width = 241
     Height = 24
     DataField = 'Land'
+    TextHint = 'L'#228'nderk'#252'rzel eingeben'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -307,12 +312,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 7
   end
-  object dbePfr: TDBEdit
+  object dbePfr: TTextHintDBEdit
     Left = 144
     Top = 272
     Width = 241
     Height = 24
     DataField = 'Pfr'
+    TextHint = 'Pfarrei oder Kirchspiel'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -322,12 +328,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 8
   end
-  object dbeLg: TDBEdit
+  object dbeLg: TTextHintDBEdit
     Left = 144
     Top = 355
     Width = 241
     Height = 24
     DataField = 'Lg'
+    TextHint = 'L'#228'ngengrad eingeben'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -337,12 +344,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 11
   end
-  object dbeBg: TDBEdit
+  object dbeBg: TTextHintDBEdit
     Left = 144
     Top = 379
     Width = 241
     Height = 24
     DataField = 'Bg'
+    TextHint = 'Breitengrad eingeben'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -352,12 +360,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 12
   end
-  object dbeRegBez: TDBEdit
+  object dbeRegBez: TTextHintDBEdit
     Left = 144
     Top = 191
     Width = 241
     Height = 24
     DataField = 'RegBez'
+    TextHint = 'Regierungsbezirk eingeben'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -367,12 +376,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 5
   end
-  object dbePLZ: TDBEdit
+  object dbePLZ: TTextHintDBEdit
     Left = 144
     Top = 110
     Width = 241
     Height = 24
     DataField = 'PLZ'
+    TextHint = 'Postleitzahl eingeben'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -487,7 +497,7 @@ object Form33: TForm33
       0000}
     NumGlyphs = 2
   end
-  object edtName: TEdit
+  object edtName: TTextHintEdit
     Left = 144
     Top = 56
     Width = 241
@@ -499,13 +509,15 @@ object Form33: TForm33
     Font.Style = [fsBold]
     ParentFont = False
     TabOrder = 0
+    TextHint = 'Ortsnamen eingeben'
   end
-  object dbeGov: TDBEdit
+  object dbeGov: TTextHintDBEdit
     Left = 144
     Top = 300
     Width = 169
     Height = 24
     DataField = 'Gov'
+    TextHint = 'GOV-Kennung eingeben'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
@@ -515,12 +527,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 9
   end
-  object dbeMaid: TDBEdit
+  object dbeMaid: TTextHintDBEdit
     Left = 144
     Top = 328
     Width = 169
     Height = 24
     DataField = 'Maid'
+    TextHint = 'Maidenhead-Kennung'
     DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText

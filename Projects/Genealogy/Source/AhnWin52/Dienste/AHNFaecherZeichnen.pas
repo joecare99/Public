@@ -20,62 +20,69 @@ const
     ($E3DFE8, $E8E2DC, $E4ECE4, $DDE8D6, $D9F0F6, $EAE4F0, $E8ECE1);
 
 function Punkt(CX, CY, Radius, Winkel: Double): TPoint;
+var
+  A: Double;
 begin
-  Result.X := Round(CX + Radius * Sin(DegToRad(Winkel)));
-  Result.Y := Round(CY - Radius * Cos(DegToRad(Winkel)));
+  A := DegToRad(Winkel);
+  Result.X := Round(CX + Radius * Sin(A));
+  Result.Y := Round(CY - Radius * Cos(A));
 end;
 
 procedure TextOutZentriert(ACanvas: TCanvas; const S: AnsiString;
-  AX, AY, AWinkel: Double);
+  AX, AY, AWinkel: Double; ABreite, AHoehe: Integer);
 var
   Winkel: Double;
-  Breite, Hoehe: Integer;
 begin
   if S = '' then Exit;
   Winkel := DegToRad(AWinkel);
-  Breite := ACanvas.TextWidth(S);
-  Hoehe := ACanvas.TextHeight('Ag');
   TextOut(ACanvas.Handle,
-    Round(AX - Cos(Winkel) * Breite / 2 - Sin(Winkel) * Hoehe),
-    Round(AY + Sin(Winkel) * Breite / 2 - Cos(Winkel) * Hoehe),
+    Round(AX - Cos(Winkel) * ABreite / 2 - Sin(Winkel) * AHoehe),
+    Round(AY + Sin(Winkel) * ABreite / 2 - Cos(Winkel) * AHoehe),
     PAnsiChar(S), Length(S));
 end;
 
 procedure TextInFeld(ACanvas: TCanvas; const AName, AJahre, ASchrift: AnsiString;
   AX, AY, AWinkel, ABreite, AHoehe: Double);
 var
-  Schriftgroesse, Zeilen, Speicher: Integer;
+  Schriftgroesse, Zeilen, Speicher, NameBreite, JahreBreite,
+    TextHoehe: Integer;
   LogFont: TLogFont;
   Font, AltFont: HFONT;
   NormalX, NormalY, Versatz: Double;
+  AnzeigeName, AnzeigeJahre: AnsiString;
 
-  procedure Ausgabe(const S: AnsiString; AAbstand: Double);
+  procedure Ausgabe(const S: AnsiString; AAbstand: Double;
+    ABreite: Integer);
   begin
+    if S = '' then Exit;
     TextOutZentriert(ACanvas, S, AX + NormalX * AAbstand,
-      AY + NormalY * AAbstand, AWinkel);
+      AY + NormalY * AAbstand, AWinkel, ABreite, TextHoehe);
   end;
 
 begin
   if (AName = '') and (AJahre = '') then Exit;
   if (ABreite < 1) or (AHoehe < 1) then Exit;
+  AnzeigeName := FaecherAnzeigeText(AName);
+  AnzeigeJahre := FaecherAnzeigeText(AJahre);
   Zeilen := 1;
-  if AJahre <> '' then Inc(Zeilen);
+  if AnzeigeJahre <> '' then Inc(Zeilen);
   ACanvas.Font.Name := ASchrift;
   ACanvas.Font.Style := [];
   Schriftgroesse := Min(60, Max(1, Trunc(AHoehe / Zeilen * 0.8)));
   repeat
     ACanvas.Font.Height := -Schriftgroesse;
-    if (ACanvas.TextWidth(AName) <= ABreite * 0.9) and
-      (ACanvas.TextWidth(AJahre) <= ABreite * 0.9) and
+    if (ACanvas.TextWidth(AnzeigeName) <= ABreite * 0.9) and
+      (ACanvas.TextWidth(AnzeigeJahre) <= ABreite * 0.9) and
       (ACanvas.TextHeight('Ag') * Zeilen <= AHoehe * 0.9) then Break;
     Dec(Schriftgroesse);
   until Schriftgroesse <= 1;
   ACanvas.Font.Height := -Schriftgroesse;
+  SelectObject(ACanvas.Handle, ACanvas.Font.Handle);
+  NameBreite := ACanvas.TextWidth(AnzeigeName);
+  JahreBreite := ACanvas.TextWidth(AnzeigeJahre);
+  TextHoehe := ACanvas.TextHeight('Ag');
   LogFont := Default(TLogFont);
-  FillChar(LogFont, SizeOf(LogFont), 0);
   GetObject(ACanvas.Font.Handle, SizeOf(LogFont), @LogFont);
-  while AWinkel > 90 do AWinkel := AWinkel - 180;
-  while AWinkel < -90 do AWinkel := AWinkel + 180;
   LogFont.lfEscapement := Round(AWinkel * 10);
   LogFont.lfOrientation := LogFont.lfEscapement;
   Font := CreateFontIndirect(LogFont);
@@ -87,14 +94,14 @@ begin
     SetTextColor(ACanvas.Handle, ColorToRGB(clBlack));
     NormalX := Sin(DegToRad(AWinkel));
     NormalY := Cos(DegToRad(AWinkel));
-    Versatz := ACanvas.TextHeight('Ag') * 0.35;
-    if AJahre <> '' then
+    Versatz := TextHoehe * 0.35;
+    if AnzeigeJahre <> '' then
     begin
-      Ausgabe(AName, Versatz - ACanvas.TextHeight('Ag') * 0.5);
-      Ausgabe(AJahre, Versatz + ACanvas.TextHeight('Ag') * 0.5);
+      Ausgabe(AnzeigeName, Versatz - TextHoehe * 0.5, NameBreite);
+      Ausgabe(AnzeigeJahre, Versatz + TextHoehe * 0.5, JahreBreite);
     end
     else
-      Ausgabe(AName, Versatz);
+      Ausgabe(AnzeigeName, Versatz, NameBreite);
     SelectObject(ACanvas.Handle, AltFont);
   finally
     RestoreDC(ACanvas.Handle, Speicher);
@@ -107,52 +114,86 @@ procedure TextAmBogen(ACanvas: TCanvas; const AName, AJahre, ASchrift: AnsiStrin
 var
   Schriftgroesse, Zeilen, Speicher: Integer;
   LogFont: TLogFont;
-  InnenRadius, Dicke, Verfuegbar: Double;
+  InnenRadius, Dicke, Verfuegbar, TextHoehe, Mitte: Double;
+  Umgekehrt: Boolean;
+
+  function ClusterBreite(const ACluster: WideString): Integer;
+  begin
+    Result := ACanvas.TextWidth(FaecherClusterText(ACluster));
+  end;
 
   function Zeichenbreite(const S: AnsiString): Integer;
   var
+    Cluster: TFaecherCluster;
     I: Integer;
   begin
     Result := 0;
-    for I := 1 to Length(S) do
-      Inc(Result, ACanvas.TextWidth(Copy(S, I, 1)));
+    Cluster := FaecherTextCluster(S);
+    for I := 0 to High(Cluster) do
+      Inc(Result, ClusterBreite(Cluster[I]));
   end;
 
   procedure Ausgabe(const S: AnsiString; ARadius: Double);
   var
-    I, Breite, Gesamt: Integer;
-    Abstand, Winkel: Double;
+    Cluster: TFaecherCluster;
+    Index, Schritt, Breite, Gesamt, AltFont: Integer;
+    Abstand, Winkel, Drehung: Double;
     Position: TPoint;
-    Font, AltFont: HFONT;
+    Font: HFONT;
+    Text: AnsiString;
   begin
     if S = '' then Exit;
+    Cluster := FaecherTextCluster(S);
     Gesamt := Zeichenbreite(S);
-    Abstand := -Gesamt / 2.0;
-    for I := 1 to Length(S) do
+    Index := 0;
+    Schritt := 1;
+    if Umgekehrt then
+      Abstand := Gesamt / 2.0
+    else
+      Abstand := -Gesamt / 2.0;
+    while (Index >= 0) and (Index <= High(Cluster)) do
     begin
-      Breite := ACanvas.TextWidth(Copy(S, I, 1));
-      Winkel := FaecherBogenZeichenwinkel(AMittelwinkel,
-        Abstand + Breite / 2.0, ARadius);
-      LogFont.lfEscapement := Round(-Winkel * 10);
+      Text := FaecherClusterText(Cluster[Index]);
+      Breite := ACanvas.TextWidth(Text);
+      if Umgekehrt then
+        Winkel := FaecherBogenZeichenwinkel(AMittelwinkel,
+          Abstand - Breite / 2.0, ARadius)
+      else
+        Winkel := FaecherBogenZeichenwinkel(AMittelwinkel,
+          Abstand + Breite / 2.0, ARadius);
+      Drehung := -Winkel;
+      if Umgekehrt then Drehung := Drehung + 180;
+      while Drehung > 180 do Drehung := Drehung - 360;
+      while Drehung <= -180 do Drehung := Drehung + 360;
+      LogFont.lfEscapement := Round(Drehung * 10);
       LogFont.lfOrientation := LogFont.lfEscapement;
       Font := CreateFontIndirect(LogFont);
       if Font = 0 then RaiseLastOSError;
       try
         AltFont := SelectObject(ACanvas.Handle, Font);
         Position := Punkt(CX, CY, ARadius, Winkel);
-        TextOutZentriert(ACanvas, Copy(S, I, 1), Position.X, Position.Y,
-          -Winkel);
+        TextOutZentriert(ACanvas, Text, Position.X, Position.Y,
+          Drehung, Breite, Round(TextHoehe));
         SelectObject(ACanvas.Handle, AltFont);
       finally
         DeleteObject(Font);
       end;
-      Abstand := Abstand + Breite;
+      if Umgekehrt then
+        Abstand := Abstand - Breite
+      else
+        Abstand := Abstand + Breite;
+      Inc(Index, Schritt);
     end;
   end;
 
 begin
   if (AName = '') and (AJahre = '') then Exit;
+  // Bogenbeschriftung nie wenden: Auch FF/MM (Ringmitte -84/+84 Grad)
+  // lesen entlang des Bogens mit den Oberseiten aussen, stetig zu den
+  // Nachbarsektoren. Ein Wenden liesse sie verkehrt lesen.
+  Umgekehrt := False;
   Dicke := AAussen - AInnen;
+  Mitte := (AInnen + AAussen) / 2;
   InnenRadius := AInnen + Dicke * 0.15;
   Verfuegbar := InnenRadius * DegToRad(AWinkelbreite) * 0.85;
   Zeilen := 1;
@@ -168,7 +209,9 @@ begin
     Dec(Schriftgroesse);
   until Schriftgroesse <= 1;
   ACanvas.Font.Height := -Schriftgroesse;
-  FillChar(LogFont, SizeOf(LogFont), 0);
+  SelectObject(ACanvas.Handle, ACanvas.Font.Handle);
+  TextHoehe := ACanvas.TextHeight('Ag');
+  LogFont := Default(TLogFont);
   GetObject(ACanvas.Font.Handle, SizeOf(LogFont), @LogFont);
   Speicher := SaveDC(ACanvas.Handle);
   try
@@ -176,11 +219,21 @@ begin
     SetTextColor(ACanvas.Handle, ColorToRGB(clBlack));
     if AJahre <> '' then
     begin
-      Ausgabe(AName, (AInnen + AAussen) / 2 + ACanvas.TextHeight('Ag') * 0.15);
-      Ausgabe(AJahre, (AInnen + AAussen) / 2 - ACanvas.TextHeight('Ag') * 0.85);
+      if Umgekehrt then
+      begin
+        Ausgabe(AName, Mitte - TextHoehe * 0.15);
+        Ausgabe(AJahre, Mitte + TextHoehe * 0.85);
+      end
+      else
+      begin
+        Ausgabe(AName, Mitte + TextHoehe * 0.15);
+        Ausgabe(AJahre, Mitte - TextHoehe * 0.85);
+      end;
     end
+    else if Umgekehrt then
+      Ausgabe(AName, Mitte + TextHoehe * 0.35)
     else
-      Ausgabe(AName, (AInnen + AAussen) / 2 - ACanvas.TextHeight('Ag') * 0.35);
+      Ausgabe(AName, Mitte - TextHoehe * 0.35);
   finally
     RestoreDC(ACanvas.Handle, Speicher);
   end;
@@ -192,7 +245,7 @@ procedure ZeichneFaecher(ACanvas: TCanvas; ABreite, AHoehe: Integer;
 var
   CX, CY, Radius, ProbandRadius, Innen, Aussen, Mitte, StartWinkel,
     EndWinkel, Winkel, Tangential, Dicke, SchriftWinkel,
-    TextBreite, TextHoehe: Double;
+    TextBreite, TextHoehe, TextX, TextY: Double;
   Generation, I, J, Schritte, N, Speicher: Integer;
   Punkte: array of TPoint;
   Region: HRGN;
@@ -263,10 +316,14 @@ begin
           TextAmBogen(ACanvas, Name, Jahre, ASchrift, CX, CY, Winkel,
             Innen, Aussen, EndWinkel - StartWinkel)
         else
-          TextInFeld(ACanvas, Name, Jahre, ASchrift,
-            CX + Mitte * Sin(DegToRad(Winkel)),
-            CY - Mitte * Cos(DegToRad(Winkel)), SchriftWinkel,
-            TextBreite, TextHoehe);
+        begin
+          TextX := CX + Mitte * Sin(DegToRad(Winkel));
+          TextY := CY - Mitte * Cos(DegToRad(Winkel));
+          SchriftWinkel := FaecherTextWinkel(SchriftWinkel, TextX, TextY,
+            ABreite / 2.0, AHoehe);
+          TextInFeld(ACanvas, Name, Jahre, ASchrift, TextX, TextY,
+            SchriftWinkel, TextBreite, TextHoehe);
+        end;
       finally
         RestoreDC(ACanvas.Handle, Speicher);
         DeleteObject(Region);

@@ -80,9 +80,11 @@ type
 
 implementation
 
-{$IFDEF WINDOWS}
-uses Windows;
-{$ENDIF}
+uses
+  IntfGraphics
+  {$IFDEF WINDOWS}, Windows{$ENDIF};
+
+{$WARN 5024 OFF}
 
 type
   TAnimHeader = packed record
@@ -165,6 +167,8 @@ begin
   FLoadedGroup := -1;
   FWidth := 0;
   FHeight := 0;
+  Header := Default(TAnimHeader);
+  Info := Default(TAnimGroupInfo);
   try
     Stream := TResourceStream.Create(HInstance, FResourceName, RT_RCDATA);
     try
@@ -195,6 +199,7 @@ begin
       SetLength(FGroupSizes, Header.GroupCount);
       for I := 0 to Integer(Header.GroupCount) - 1 do
       begin
+        Info := Default(TAnimGroupInfo);
         Move(FAnimData[SizeOf(Header) + I * SizeOf(TAnimGroupInfo)],
           Info, SizeOf(Info));
         if (Info.Size = 0) or (Info.Offset > Cardinal(DataSize)) or
@@ -237,13 +242,12 @@ end;
 
 procedure TAHNAnimation.LoadGroup(AGroupIndex: Integer);
 var
-  Y, X: Integer;
-{$IFDEF FPC}
-  I: Integer;
-{$ENDIF}
+  Y, X, I: Integer;
   P, PR, PG, PB: PByte;
   Rv, Gv, Bv: Byte;
   DestRect: TRect;
+  GroupImage: TLazIntfImage;
+  ChannelImages: array[0..2] of TLazIntfImage;
 begin
   if (AGroupIndex < 0) or (AGroupIndex >= FGroupCount) then
     Exit;
@@ -260,30 +264,36 @@ begin
   FGroupBitmap.Canvas.StretchDraw(DestRect, FJpeg);
 
   { Split the packed RGB JPEG into three grayscale frames. }
-{$IFDEF FPC}
-  for I := 0 to 2 do
-    FChannelBitmaps[I].BeginUpdate;
-{$ENDIF}
-  for Y := 0 to FHeight - 1 do
-  begin
-    P := FGroupBitmap.ScanLine[Y];
-    PR := FChannelBitmaps[0].ScanLine[Y];
-    PG := FChannelBitmaps[1].ScanLine[Y];
-    PB := FChannelBitmaps[2].ScanLine[Y];
-    for X := 0 to FWidth - 1 do
-    begin
-      Bv := P^; Inc(P);
-      Gv := P^; Inc(P);
-      Rv := P^; Inc(P);
-      PR^ := Rv; Inc(PR); PR^ := Rv; Inc(PR); PR^ := Rv; Inc(PR);
-      PG^ := Gv; Inc(PG); PG^ := Gv; Inc(PG); PG^ := Gv; Inc(PG);
-      PB^ := Bv; Inc(PB); PB^ := Bv; Inc(PB); PB^ := Bv; Inc(PB);
+  GroupImage := FGroupBitmap.CreateIntfImage;
+  try
+    for I := 0 to 2 do
+      ChannelImages[I] := FChannelBitmaps[I].CreateIntfImage;
+    try
+      for Y := 0 to FHeight - 1 do
+      begin
+        P := GroupImage.GetDataLineStart(Y);
+        PR := ChannelImages[0].GetDataLineStart(Y);
+        PG := ChannelImages[1].GetDataLineStart(Y);
+        PB := ChannelImages[2].GetDataLineStart(Y);
+        for X := 0 to FWidth - 1 do
+        begin
+          Bv := P^; Inc(P);
+          Gv := P^; Inc(P);
+          Rv := P^; Inc(P);
+          PR^ := Rv; Inc(PR); PR^ := Rv; Inc(PR); PR^ := Rv; Inc(PR);
+          PG^ := Gv; Inc(PG); PG^ := Gv; Inc(PG); PG^ := Gv; Inc(PG);
+          PB^ := Bv; Inc(PB); PB^ := Bv; Inc(PB); PB^ := Bv; Inc(PB);
+        end;
+      end;
+      for I := 0 to 2 do
+        FChannelBitmaps[I].LoadFromIntfImage(ChannelImages[I]);
+    finally
+      for I := 0 to 2 do
+        ChannelImages[I].Free;
     end;
+  finally
+    GroupImage.Free;
   end;
-{$IFDEF FPC}
-  for I := 0 to 2 do
-    FChannelBitmaps[I].EndUpdate;
-{$ENDIF}
   FLoadedGroup := AGroupIndex;
 end;
 

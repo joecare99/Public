@@ -38,14 +38,34 @@ type
 
 implementation
 
-procedure ZeichneTextHint(AHandle: HWND; AFont: TFont;
+uses
+  AHNKonfiguration;
+
+function TextHintFarbe(AHintergrund: TColor): COLORREF;
+var
+  Grau, Hintergrund: COLORREF;
+
+  function MischeKanal(AGrau, AHintergrund: Byte): Byte;
+  begin
+    Result := (AGrau * 2 + AHintergrund) div 3;
+  end;
+
+begin
+  Grau := ColorToRGB(clGrayText);
+  Hintergrund := ColorToRGB(AHintergrund);
+  Result := RGB(MischeKanal(GetRValue(Grau), GetRValue(Hintergrund)),
+    MischeKanal(GetGValue(Grau), GetGValue(Hintergrund)),
+    MischeKanal(GetBValue(Grau), GetBValue(Hintergrund)));
+end;
+
+procedure ZeichneTextHint(AHandle: HWND; AFont: TFont; AHintergrund: TColor;
   const ATextHint: string; AAbstand: Integer);
 var
   DC: HDC;
   R: TRect;
   SaveIndex: Integer;
 begin
-  if (AHandle = 0) or (ATextHint = '') or
+  if not TextHintsAktiv or (AHandle = 0) or (ATextHint = '') or
     (GetWindowTextLength(AHandle) <> 0) then Exit;
   DC := GetDC(AHandle);
   if DC = 0 then Exit;
@@ -58,7 +78,7 @@ begin
       Dec(R.Right, 2);
       SelectObject(DC, AFont.Handle);
       SetBkMode(DC, TRANSPARENT);
-      SetTextColor(DC, ColorToRGB(clGrayText));
+      SetTextColor(DC, TextHintFarbe(AHintergrund));
       Windows.DrawText(DC, PChar(ATextHint), Length(ATextHint), R,
         DT_SINGLELINE or DT_VCENTER or DT_NOPREFIX);
     finally
@@ -79,7 +99,7 @@ end;
 procedure TTextHintEdit.WMPaint(var Message: TWMPaint);
 begin
   inherited;
-  ZeichneTextHint(Handle, Font, FTextHint, 4);
+  ZeichneTextHint(Handle, Font, Color, FTextHint, 4);
 end;
 
 procedure TTextHintDBEdit.SetTextHint(const Value: string);
@@ -92,7 +112,7 @@ end;
 procedure TTextHintDBEdit.WMPaint(var Message: TWMPaint);
 begin
   inherited;
-  ZeichneTextHint(Handle, Font, FTextHint, 2);
+  ZeichneTextHint(Handle, Font, Color, FTextHint, 2);
 end;
 
 procedure TTextHintDBComboBox.SetTextHint(const Value: string);
@@ -115,7 +135,7 @@ procedure TTextHintDBComboBox.ComboWndProc(var Message: TMessage;
 begin
   inherited ComboWndProc(Message, ComboWnd, ComboProc);
   if (Message.Msg = WM_PAINT) and (ComboWnd = EditHandle) then
-    ZeichneTextHint(ComboWnd, Font, FTextHint, 2);
+    ZeichneTextHint(ComboWnd, Font, Color, FTextHint, 2);
 end;
 
 initialization

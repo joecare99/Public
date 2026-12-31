@@ -26,7 +26,7 @@ program AHNWIN51;
 
 uses
   SysUtils, Classes, Forms, DBTables,
-  AHNStart, AHNProgrammUIStrings,
+  AHNStart, AHNKonfiguration, AHNProgrammUIStrings,
   { The JPEG unit registers the JPEG graphic format at run time. A graphic
     that is stored in a DFM as "Picture.Data" is loaded through
     TBitmap.LoadFromStream, which dispatches over the registered graphic
@@ -87,6 +87,8 @@ begin
     BDE accesses use the explicit path gDatenPfad. The only remaining CWD
     coupling is the documented BDE alias fallback for paths > 120 chars. }
   DatenpfadVorbereiten;
+  LadeTextHintKonfiguration(ProgrammIniDatei);
+  LadeTabellenLeerlaufKonfiguration(ProgrammIniDatei);
 
   Application.Initialize;
   Application.Title := ProgrammName;

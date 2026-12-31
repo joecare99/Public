@@ -8,6 +8,7 @@ uses
   Controls,
   StdCtrls,
   Buttons,
+  Grids,
   Forms,
   fpcunit,
   testregistry;
@@ -31,6 +32,7 @@ type
     procedure TearDown; override;
   published
     procedure TestStreamedCalendarControlsAndYearNavigation;
+    procedure TestCalendarDaysAlignUnderMonthLabels;
     procedure TestUnsupportedPrintRaisesBeforeAccessingControls;
     procedure TestVisibilityMatchesDuringPrintAndIsRestored;
   end;
@@ -38,10 +40,89 @@ type
 implementation
 
 uses
+  SysUtils, DateUtils,
   AHNGregorianischerKalender,
   GregorianCalendarViewModel,
   GregorianCalendarPrintCompatibilityError,
   GregorianCalendarPrintWorkflow;
+
+procedure MonthColumnRange(const Year, Month: Integer;
+  out MinColumn, MaxColumn: Integer);
+var
+  weekColumn, currentMonth, day, weekday: Integer;
+begin
+  weekColumn := 1;
+  MinColumn := -1;
+  MaxColumn := -1;
+  for currentMonth := 1 to Month do
+  begin
+    if (currentMonth = 5) or (currentMonth = 9) then
+      weekColumn := 1;
+    Inc(weekColumn, 2);
+    for day := 1 to DaysInAMonth(Year, currentMonth) do
+    begin
+      weekday := DayOfWeek(EncodeDate(Year, currentMonth, day)) - 1;
+      if currentMonth = Month then
+      begin
+        if MinColumn < 0 then
+          MinColumn := weekColumn;
+        MaxColumn := weekColumn;
+      end;
+      if weekday = 6 then
+        Inc(weekColumn);
+    end;
+  end;
+end;
+
+procedure TTestAHW52GregorianCalendarPrint.TestCalendarDaysAlignUnderMonthLabels;
+var
+  Calendar: TForm6;
+  MonthLabels: array[1..12] of TEdit;
+  Grids: array[0..2] of TStringGrid;
+  Month, MinColumn, MaxColumn, GridIndex, LabelCenter, LeftX, RightX: Integer;
+  Grid: TStringGrid;
+  LabelEdit: TEdit;
+begin
+  Application.Initialize;
+  Calendar := TForm6.Create(nil);
+  try
+    Calendar.ViewModel := TGregorianCalendarViewModel.Create;
+    Calendar.edtName.Text := '2024';
+    MonthLabels[1] := Calendar.edtVorname;
+    MonthLabels[2] := Calendar.edtWert3;
+    MonthLabels[3] := Calendar.edtWert4;
+    MonthLabels[4] := Calendar.edtWert5;
+    MonthLabels[5] := Calendar.edtWert6;
+    MonthLabels[6] := Calendar.edtWert7;
+    MonthLabels[7] := Calendar.edtWert8;
+    MonthLabels[8] := Calendar.edtWert9;
+    MonthLabels[9] := Calendar.edtWert10;
+    MonthLabels[10] := Calendar.edtWert11;
+    MonthLabels[11] := Calendar.edtWert12;
+    MonthLabels[12] := Calendar.edtWert13;
+    Grids[0] := Calendar.grdVerbindungen;
+    Grids[1] := Calendar.grdKinder;
+    Grids[2] := Calendar.grdPartner;
+
+    for Month := 1 to 12 do
+    begin
+      GridIndex := (Month - 1) div 4;
+      Grid := Grids[GridIndex];
+      LabelEdit := MonthLabels[Month];
+      MonthColumnRange(2024, Month, MinColumn, MaxColumn);
+      LeftX := Grid.Left + MinColumn * Grid.DefaultColWidth;
+      RightX := Grid.Left + (MaxColumn + 1) * Grid.DefaultColWidth;
+      LabelCenter := LabelEdit.Left + LabelEdit.Width div 2;
+      AssertTrue(Format('Month %d label must be above its grid.', [Month]),
+        (LabelEdit.Top + LabelEdit.Height <= Grid.Top));
+      AssertTrue(Format('Month %d label center %d must be inside day columns %d..%d.',
+        [Month, LabelCenter, LeftX, RightX]),
+        (LabelCenter >= LeftX) and (LabelCenter <= RightX));
+    end;
+  finally
+    Calendar.Free;
+  end;
+end;
 
 procedure TTestAHW52GregorianCalendarPrint.TestStreamedCalendarControlsAndYearNavigation;
 const

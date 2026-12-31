@@ -12,6 +12,7 @@ type
     procedure PersonenUndFormatierung;
     procedure UngueltigeEingaben;
     procedure Geometrie;
+    procedure TextWinkelUndUTF8Cluster;
   end;
 
 implementation
@@ -131,6 +132,59 @@ begin
   AssertTrue(Abs(FaecherBogenZeichenwinkel(-56, -100 * Pi / 12, 100) + 71) < 0.000001);
   AssertTrue(Abs(FaecherBogenZeichenwinkel(-56, 100 * Pi / 12, 100) + 41) < 0.000001);
   AssertTrue(Abs(FaecherBogenZeichenwinkel(28, 0, 100) - 28) < 0.000001);
+end;
+
+procedure TFaecherModellTests.TextWinkelUndUTF8Cluster;
+var
+  Cluster: TFaecherCluster;
+  Text: AnsiString;
+begin
+  AssertTrue('84 bleibt 84',
+    Abs(FaecherTextWinkel(84, 300, 100, 300, 500) - 84.0) < 0.000001);
+  AssertTrue('0 bleibt 0',
+    Abs(FaecherTextWinkel(0, 300, 100, 300, 500)) < 0.000001);
+  AssertTrue('195 wird kanonisch -165 und zeigt nach unten',
+    Abs(FaecherTextWinkel(195, 300, 100, 300, 500) - 15.0) < 0.000001);
+  AssertTrue('-195 wird kanonisch 165 und zeigt nach unten',
+    Abs(FaecherTextWinkel(-195, 300, 100, 300, 500) + 15.0) < 0.000001);
+  AssertTrue('Radialtext links unten wird zur unteren Seitenmitte gedreht',
+    Abs(FaecherTextWinkel(188, 100, 300, 300, 500) - 8.0) < 0.000001);
+  AssertTrue('Radialtext rechts unten bleibt zur unteren Seitenmitte gedreht',
+    Abs(FaecherTextWinkel(-8, 500, 300, 300, 500) + 8.0) < 0.000001);
+  AssertTrue('Radialtext oben bleibt bei gleichem Abstand senkrecht',
+    Abs(FaecherTextWinkel(90, 300, 100, 300, 500) - 90.0) < 0.000001);
+  AssertTrue('Radialtext links oben liest nach innen statt auf dem Kopf',
+    Abs(FaecherTextWinkel(97, 1113.3, 494.0, 1200, 1700) + 83.0) < 0.000001);
+  AssertTrue('Radialtext rechts oben bleibt nach aussen lesbar',
+    Abs(FaecherTextWinkel(83, 1286.7, 494.0, 1200, 1700) - 83.0) < 0.000001);
+  AssertTrue('Tangentialtext links unten wird nicht auf -82 gefaltet',
+    Abs(FaecherTextWinkel(98, 713.66, 1268.35, 1200, 1700) - 98.0) < 0.000001);
+  AssertTrue('Tangentialtext rechts unten wird nicht auf 82 gefaltet',
+    Abs(FaecherTextWinkel(-98, 1686.34, 1268.35, 1200, 1700) + 98.0) < 0.000001);
+
+  Text := 'M'#195#188'ller';
+  Cluster := FaecherTextCluster(Text);
+  AssertEquals(6, Length(Cluster));
+  AssertEquals(252, Integer(Cluster[1][1]));
+  AssertEquals(#195#188, string(FaecherClusterText(Cluster[1])));
+  AssertEquals('M'#195#188'ller', string(FaecherAnzeigeText(Text)));
+
+  Text := 'M'#252'ller';
+  Cluster := FaecherTextCluster(Text);
+  AssertEquals(6, Length(Cluster));
+  AssertEquals(252, Integer(Cluster[1][1]));
+  AssertEquals('M'#195#188'ller', string(FaecherAnzeigeText(Text)));
+
+  Text := 'e'#204#129'x';
+  Cluster := FaecherTextCluster(Text);
+  AssertEquals(2, Length(Cluster));
+  AssertEquals(2, Length(Cluster[0]));
+
+  Text := 'A'#240#159#152#128'B';
+  Cluster := FaecherTextCluster(Text);
+  AssertEquals(3, Length(Cluster));
+  AssertEquals(2, Length(Cluster[1]));
+  AssertEquals('A'#240#159#152#128'B', string(FaecherAnzeigeText(Text)));
 end;
 
 initialization

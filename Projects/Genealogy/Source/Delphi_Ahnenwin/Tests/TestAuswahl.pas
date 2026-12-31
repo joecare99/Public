@@ -26,7 +26,7 @@ type
     procedure PersonOeffnen(ANummer: Integer);
     procedure BuchstabeSuchen(AKey: Word);
     procedure Schliessen;
-    function CueBannerSichtbar(AEdit: TEdit): Boolean;
+    function CueBannerSichtbar(AEdit: TTextHintEdit): Boolean;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -194,28 +194,60 @@ begin
     'Platzhalter erscheint nach dem Leeren erneut');
 end;
 
-function TAuswahlTests.CueBannerSichtbar(AEdit: TEdit): Boolean;
+function TAuswahlTests.CueBannerSichtbar(AEdit: TTextHintEdit): Boolean;
 var
-  DC: HDC;
-  X, Y: Integer;
+  X, Y, Unterschiede: Integer;
   R: TRect;
-  CueColor: COLORREF;
+  Hinweisbild, Leerbild: TBitmap;
+  TextHint: string;
+
+  procedure BildErfassen(ABild: TBitmap);
+  var
+    DC: HDC;
+  begin
+    UpdateWindow(AEdit.Handle);
+    ABild.Width := R.Right;
+    ABild.Height := R.Bottom;
+    DC := GetDC(AEdit.Handle);
+    if DC = 0 then RaiseLastOSError;
+    try
+      if not BitBlt(ABild.Canvas.Handle, 0, 0, R.Right, R.Bottom,
+        DC, 0, 0, SRCCOPY) then RaiseLastOSError;
+    finally
+      ReleaseDC(AEdit.Handle, DC);
+    end;
+  end;
+
 begin
   Result := False;
-  DC := GetDC(AEdit.Handle);
-  if DC = 0 then Exit;
+  Windows.GetClientRect(AEdit.Handle, R);
+  TextHint := AEdit.TextHint;
+  Hinweisbild := TBitmap.Create;
+  Leerbild := nil;
+  HideCaret(AEdit.Handle);
   try
-    Windows.GetClientRect(AEdit.Handle, R);
-    CueColor := GetSysColor(COLOR_GRAYTEXT);
-    for Y := 1 to R.Bottom - 2 do
-      for X := 3 to R.Right - 2 do
-        if GetPixel(DC, X, Y) = CueColor then
+    Leerbild := TBitmap.Create;
+    BildErfassen(Hinweisbild);
+    AEdit.TextHint := '';
+    BildErfassen(Leerbild);
+    Unterschiede := 0;
+    for Y := 0 to R.Bottom - 1 do
+      for X := 0 to R.Right - 1 do
+        if Hinweisbild.Canvas.Pixels[X, Y] <> Leerbild.Canvas.Pixels[X, Y] then
         begin
-          Result := True;
-          Exit;
+          Inc(Unterschiede);
+          if Unterschiede >= 4 then
+          begin
+            Result := True;
+            Exit;
+          end;
         end;
   finally
-    ReleaseDC(AEdit.Handle, DC);
+    AEdit.TextHint := TextHint;
+    UpdateWindow(AEdit.Handle);
+    ShowCaret(AEdit.Handle);
+    Leerbild.Free;
+    Hinweisbild.Free;
   end;
 end;
 

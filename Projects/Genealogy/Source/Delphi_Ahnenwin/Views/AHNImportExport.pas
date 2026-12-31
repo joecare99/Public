@@ -84,7 +84,8 @@ uses
   AHNImportExportFormatStrings, AHNOFBFilterModell, AHNGedcomExportSchreiber,
   AHNGedcomExportModell, AHNGedcomExportVertrag,
   AHNGedcomExportDienst, AHNOFBFilterDienst, AHNRegisterDienst, AHNZeichenHelfer,
-  AHNGedcomFamilienModell, AHNOFBArbeitsvertrag, AHNOFBArbeitsmodell;
+  AHNGedcomFamilienModell, AHNOFBArbeitsvertrag, AHNOFBArbeitsmodell,
+  AHNTabellenLeerlauf;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -184,6 +185,8 @@ var
   partnerNummer: Integer;                                {00590ED2 edi Partner-Nummer}
   k: Integer;                                   {00591C62 [ebp-18] Kommentar-Loop-Zaehler}
 begin
+  BeginneProgrammarbeit;
+  try
   if (DruckvorschauForm = nil) or DruckvorschauForm.Visible then
     raise Exception.Create(IEOFBVorschauNichtVerfuegbar);
   { 0058CB84: OFB-Report ofb2 - zweite Variante des Ortsfamilienbuch-Reports.
@@ -1134,6 +1137,9 @@ begin
       gStrWert16, '(OFB) ' + gStrWert16);
     DruckvorschauForm.Show;
   end;
+  finally
+    BeendeProgrammarbeit;
+  end;
 end;
 
 procedure TForm3.ImportiereGedcomZweistufig;
@@ -1171,6 +1177,8 @@ var
     end;
   end;
 begin
+  BeginneProgrammarbeit;
+  try
   dlgOeffnen.Filter := IEGedcomDateifilter;
   if not dlgOeffnen.Execute then Exit;
   Ablauf := TGedcomImportAblauf.Create;
@@ -1211,6 +1219,9 @@ begin
     Ergebnis.Free;
     Ablauf.Free;
     Screen.Cursor := crDefault;
+  end;
+  finally
+    BeendeProgrammarbeit;
   end;
 end;
 
@@ -1364,6 +1375,8 @@ var
   anzahlAdressen: Integer;                {005B3C8A [edi] geschriebene Adressen}
   Schreiber: TAdressenExportSchreiber;
 begin
+  BeginneProgrammarbeit;
+  try
   { 005B3A3C: adrschreib - schreibt die als lebend markierten Personen
     (Table17Lebt='j') als Tab-getrennte Textdatei mit 9 Spalten; der Ort
     wird ueber Table13 nachgeschlagen. Quelle: Table17, Index 'namgeb',
@@ -1414,6 +1427,9 @@ begin
     #13#10 + IEAdressenNurLebende);
   {005B408B..5B40E3 Epilog: SEH-Unload + 4x @LStrArrayClr (13/5/4/3) +
    ret - nicht transkribiert}
+  finally
+    BeendeProgrammarbeit;
+  end;
 end;
 
 procedure TForm3.gedausv;
@@ -1430,6 +1446,8 @@ var
   familienIndex: Integer;            {FAMS/FAM/FAMC-Loop-Index (Original [esi])}
   childIdx: Integer;        {CHIL-Loop-Index, [ebp-0C] personNr-Slot-Reuse}
 begin
+  BeginneProgrammarbeit;
+  try
   { 005B5224: GEDCOM-Export "v" (GEDCOM 5.5.1) - stellt alle Daten der
     geöffneten Datenbank als GED-Datei neu zusammen (Aufruf nach
     Reparatur/Export). Chunk C1: Quellenmonster-String
@@ -1616,6 +1634,9 @@ begin
     DataModule2.tblPersonen.FindKey([krg]);                       {005BB485..BB497 [5C]}
     Form1.anzeigen;                                          {005BB49E TForm1.anzeigen}
   end;
+  finally
+    BeendeProgrammarbeit;
+  end;
 end;
 
 procedure TForm3.ZeigeImportFortschritt(AZaehler, AMaxNummer: Integer);
@@ -1738,6 +1759,8 @@ end;
 
 procedure TForm3.NList;
 begin
+  BeginneProgrammarbeit;
+  try
   { Builds the print report "Namens-Register" (Form15): the surname list in
     gStrWert162 (entries "surname<sep>forenames", separated by the
     character #15) is condensed into Table22 (No = surname, Zus = the list
@@ -1755,10 +1778,15 @@ begin
   DruckvorschauForm.ZeigeListenschriftUndWerkzeuge;
   Screen.Cursor := crDefault;
   ZeigeRegisterVorschau(IENamensregisterTitel, gStrWert16);
+  finally
+    BeendeProgrammarbeit;
+  end;
 end;
 
 procedure TForm3.OList;
 begin
+  BeginneProgrammarbeit;
+  try
   { Builds the print report "Orts-Register" (Form15): identical layout to
     NList, but the place list in gStrWert163 (entries
     " Place<sep>additions") is condensed into Table22 and printed with
@@ -1775,6 +1803,9 @@ begin
   DruckvorschauForm.ZeigeListenschriftUndWerkzeuge;
   Screen.Cursor := crDefault;
   ZeigeRegisterVorschau(IEOrtsregisterTitel, gStrWert16);
+  finally
+    BeendeProgrammarbeit;
+  end;
 end;
 
 procedure TForm3.ZeigeGedcomVorbereitungFortschritt(ANummer: Integer);
@@ -1807,6 +1838,8 @@ var
   locList: AnsiString;          {005A8E44 [ebp-30] '*'-Liste der _LOC-Nummern}
   notizMerker: Integer;               {005A8EE0 [ebp-14] Merker pro Person (Start 0; gedausv haelt ihn in edi)}
 begin
+  BeginneProgrammarbeit;
+  try
   { 005A7C40: gedaus - GEDCOM-Export (5.5.1) in die ueber SaveDialog1
     gewaehlte Datei. Zuerst wertet die Form26-Radiogruppe die Sortierung aus
     (Table24/Index 'dsn', Table1 ohne Index), dann folgen der
@@ -1993,6 +2026,9 @@ begin
   DataModule2.tblPersonen.IndexName := '';                     //005AE779..E780 [5C] xor edx = ''
   DataModule2.tblPersonen.FindKey([nummerRettung]);                      //005AE785..E7A2 [5C] offener Array-Index 0, Result ungenutzt
   Form1.anzeigen;                                         //005AE7A7..E7AE
+  finally
+    BeendeProgrammarbeit;
+  end;
 end;
 
 end.

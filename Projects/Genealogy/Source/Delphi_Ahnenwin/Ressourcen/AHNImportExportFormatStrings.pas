@@ -49,6 +49,7 @@ const
   IEGedcomSprache = '1 ' + GedTagLANG + ' German';
   IEGedcomAbsender = '0 @S0@ ' + GedTagSUBM;
   IEGedcomAbsenderUnbekannt = '1 ' + GedTagNAME + ' UNKNOWN';
+  IEGedcomAbsenderName = '1 ' + GedTagNAME + ' ';
   IEGedcomAdresse = '1 ' + GedTagADDR;
   IEGedcomAdresse1 = '2 ' + GedTagADR1 + ' ';
   IEGedcomAdresse2 = '2 ' + GedTagADR2 + ' ';
@@ -59,6 +60,8 @@ const
   IEGedcomPerson = '0 @I';
   IEGedcomPersonEnde = '@ ' + GedTagINDI;
   IEGedcomName = '1 ' + GedTagNAME + ' ';
+  IEGedcomNameGivn = '2 ' + GedTagGIVN + ' ';
+  IEGedcomNameSurn = '2 ' + GedTagSURN + ' ';
   IEGedcomNameVariante = '2 ' + GedTagTYPE + ' variant';
   IEGedcomNameHof = '2 ' + GedTagTYPE + ' estate';
   IEGedcomRufname = '2 ' + GedTagExtRUFNAME + ' ';

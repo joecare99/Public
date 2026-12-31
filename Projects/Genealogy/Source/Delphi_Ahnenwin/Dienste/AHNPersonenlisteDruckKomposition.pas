@@ -11,7 +11,7 @@ implementation
 uses
   SysUtils, Forms, Controls, Dialogs, Graphics, StdCtrls, AHNGlobals, AHNDatenmodul,
   AHNHauptfenster, AHNFokoVergleichParameter, AHNDruckvorschau, AHNAusgabezeilenVorschau,
-  AHNPersonenlisteDruckDienst, AHNPersonenlisteDruckVM;
+  AHNPersonenlisteDruckDienst, AHNPersonenlisteDruckVM, AHNTabellenLeerlauf;
 
 type
   TPersonenlistenDatenPort = class(TInterfacedObject, IPersonenlistenDaten)
@@ -191,6 +191,8 @@ var
   dienst: TPersonenlisteDruckDienst;
   viewModel: TPersonenlisteDruckViewModel;
 begin
+  BeginneProgrammarbeit;
+  try
   if (APersonenlistenArt = plaMehrfachEintraege) and
     ((DruckvorschauForm = nil) or DruckvorschauForm.Visible) then
     raise Exception.Create('Die Druckvorschau ist nicht verfuegbar.');
@@ -214,6 +216,9 @@ begin
     dienst.Free;
     ansicht := nil;
     daten := nil;
+  end;
+  finally
+    BeendeProgrammarbeit;
   end;
 end;
 
