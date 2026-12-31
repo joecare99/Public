@@ -4,7 +4,7 @@ interface
 
 uses
   TestFramework, SysUtils, Classes, Windows, AHNKonfiguration,
-  AHNProgrammUIStrings;
+  AHNProgrammUIStrings, IniFiles;
 
 type
   TKonfigurationTests = class(TTestCase)
@@ -19,6 +19,8 @@ type
     procedure SetUp; override;
     procedure TearDown; override;
   published
+    procedure TestTextHintSchalter;
+    procedure TestTabellenLeerlaufSchalter;
     procedure TestLiestGueltigeOriginaldateiNurLesend;
     procedure TestLiest50ZeichenAusOriginaldatei;
     procedure TestFehlendeDateiWirdBeiAenderungAngelegt;
@@ -35,6 +37,72 @@ type
   end;
 
 implementation
+
+procedure TKonfigurationTests.TestTextHintSchalter;
+var
+  Dateiname: string;
+  Ini: TIniFile;
+begin
+  Dateiname := FVerzeichnis + 'AHNWIN51.ini';
+  Ini := TIniFile.Create(Dateiname);
+  try
+    LadeTextHintKonfiguration(Dateiname);
+    Check(TextHintsAktiv, 'Ohne INI sind Platzhalter sichtbar');
+
+    Ini.WriteString('Anzeige', 'TextHints', '0');
+    LadeTextHintKonfiguration(Dateiname);
+    Check(not TextHintsAktiv, '0 blendet Platzhalter aus');
+
+    Ini.WriteString('Anzeige', 'TextHints', '1');
+    LadeTextHintKonfiguration(Dateiname);
+    Check(TextHintsAktiv, '1 blendet Platzhalter wieder ein');
+
+    Ini.WriteString('Anzeige', 'TextHints', 'ungueltig');
+    LadeTextHintKonfiguration(Dateiname);
+    Check(TextHintsAktiv, 'Nur 0 blendet Platzhalter aus');
+
+    Ini.DeleteKey('Anzeige', 'TextHints');
+    LadeTextHintKonfiguration(Dateiname);
+    Check(TextHintsAktiv, 'Ohne Eintrag sind Platzhalter sichtbar');
+  finally
+    Ini.Free;
+    SysUtils.DeleteFile(Dateiname);
+    LadeTextHintKonfiguration(Dateiname);
+  end;
+end;
+
+procedure TKonfigurationTests.TestTabellenLeerlaufSchalter;
+var
+  Dateiname: string;
+  Ini: TIniFile;
+begin
+  Dateiname := FVerzeichnis + 'AHNWIN51.ini';
+  Ini := TIniFile.Create(Dateiname);
+  try
+    LadeTabellenLeerlaufKonfiguration(Dateiname);
+    Check(TabellenLeerlaufAktiv, 'Ohne INI ist Tabellen-Leerlauf aktiv');
+
+    Ini.WriteString('Anzeige', 'TabellenLeerlauf', '0');
+    LadeTabellenLeerlaufKonfiguration(Dateiname);
+    Check(not TabellenLeerlaufAktiv, '0 schaltet Tabellen-Leerlauf aus');
+
+    Ini.WriteString('Anzeige', 'TabellenLeerlauf', '1');
+    LadeTabellenLeerlaufKonfiguration(Dateiname);
+    Check(TabellenLeerlaufAktiv, '1 schaltet Tabellen-Leerlauf ein');
+
+    Ini.WriteString('Anzeige', 'TabellenLeerlauf', 'ungueltig');
+    LadeTabellenLeerlaufKonfiguration(Dateiname);
+    Check(TabellenLeerlaufAktiv, 'Nur 0 schaltet Tabellen-Leerlauf aus');
+
+    Ini.DeleteKey('Anzeige', 'TabellenLeerlauf');
+    LadeTabellenLeerlaufKonfiguration(Dateiname);
+    Check(TabellenLeerlaufAktiv, 'Ohne Eintrag ist Tabellen-Leerlauf aktiv');
+  finally
+    Ini.Free;
+    SysUtils.DeleteFile(Dateiname);
+    LadeTabellenLeerlaufKonfiguration(Dateiname);
+  end;
+end;
 
 procedure TKonfigurationTests.SetUp;
 var

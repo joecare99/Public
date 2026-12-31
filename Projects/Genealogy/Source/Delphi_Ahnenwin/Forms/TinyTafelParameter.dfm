@@ -279,7 +279,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     OnClick = sbtAbbruchClick
   end
-  object edtName: TEdit
+  object edtName: TTextHintEdit
     Left = 88
     Top = 18
     Width = 265
@@ -292,8 +292,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 0
+    TextHint = 'Vor- und Nachname'
   end
-  object edtVorname: TEdit
+  object edtVorname: TTextHintEdit
     Left = 88
     Top = 50
     Width = 265
@@ -306,8 +307,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 1
+    TextHint = 'Anschrift eingeben'
   end
-  object edtWert3: TEdit
+  object edtWert3: TTextHintEdit
     Left = 88
     Top = 74
     Width = 265
@@ -320,8 +322,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 2
+    TextHint = 'Weitere Adresszeile'
   end
-  object edtWert4: TEdit
+  object edtWert4: TTextHintEdit
     Left = 88
     Top = 98
     Width = 265
@@ -334,8 +337,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 3
+    TextHint = 'Weitere Adresszeile'
   end
-  object edtWert5: TEdit
+  object edtWert5: TTextHintEdit
     Left = 88
     Top = 122
     Width = 265
@@ -348,8 +352,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 4
+    TextHint = 'Weitere Adresszeile'
   end
-  object edtWert6: TEdit
+  object edtWert6: TTextHintEdit
     Left = 88
     Top = 146
     Width = 265
@@ -362,8 +367,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 5
+    TextHint = 'Weitere Adresszeile'
   end
-  object edtWert7: TEdit
+  object edtWert7: TTextHintEdit
     Left = 88
     Top = 178
     Width = 145
@@ -376,8 +382,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 6
+    TextHint = 'z. B. +49 30 123456'
   end
-  object edtWert8: TEdit
+  object edtWert8: TTextHintEdit
     Left = 88
     Top = 210
     Width = 265
@@ -390,8 +397,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 7
+    TextHint = 'name@beispiel.de'
   end
-  object edtWert9: TEdit
+  object edtWert9: TTextHintEdit
     Left = 88
     Top = 234
     Width = 265
@@ -404,8 +412,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 8
+    TextHint = 'Weitere E-Mail-Adresse'
   end
-  object edtWert10: TEdit
+  object edtWert10: TTextHintEdit
     Left = 88
     Top = 258
     Width = 265
@@ -418,8 +427,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 9
+    TextHint = 'Weitere E-Mail-Adresse'
   end
-  object edtWert11: TEdit
+  object edtWert11: TTextHintEdit
     Left = 88
     Top = 290
     Width = 265
@@ -432,8 +442,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 10
+    TextHint = 'DF'#220'-Parameter eingeben'
   end
-  object edtWert12: TEdit
+  object edtWert12: TTextHintEdit
     Left = 88
     Top = 322
     Width = 217
@@ -446,8 +457,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 11
+    TextHint = 'Zusatztext eingeben'
   end
-  object edtWert13: TEdit
+  object edtWert13: TTextHintEdit
     Left = 88
     Top = 346
     Width = 217
@@ -460,8 +472,9 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 12
+    TextHint = 'Weiterer Zusatztext'
   end
-  object edtWert14: TEdit
+  object edtWert14: TTextHintEdit
     Left = 88
     Top = 370
     Width = 217
@@ -474,5 +487,6 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
     TabOrder = 13
+    TextHint = 'Weiterer Zusatztext'
   end
 end

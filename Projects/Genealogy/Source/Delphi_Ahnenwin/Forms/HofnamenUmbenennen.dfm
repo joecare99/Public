@@ -67,7 +67,7 @@ object Form40: TForm40
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object edtNeuerHofname: TEdit
+  object edtNeuerHofname: TTextHintEdit
     Left = 112
     Top = 56
     Width = 249
@@ -79,6 +79,7 @@ object Form40: TForm40
     Font.Style = [fsBold]
     ParentFont = False
     TabOrder = 0
+    TextHint = 'Neuen Hofnamen eingeben'
   end
   object bbtAbbruch: TBitBtn
     Left = 72

@@ -118,7 +118,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNDruckvorschau, AHNDatenmodul, AHNGedcomSchreiben, AHNHauptfenster,
+  AHNGlobals, AHNHelpers, AHNDruckvorschau, AHNDatenmodul, AHNGedcomSchreiben, AHNHauptfenster, AHNTabellenLeerlauf,
   StrUtils, Windows;
 
 procedure sub_00545A0C(AIn: AnsiString; var AOut: AnsiString);
@@ -645,6 +645,7 @@ begin
 
     //=== C3: Cursor, Knopf, SQL-Freigabe @00546F22-00546FA3 =====================
     Screen.Cursor := crHourGlass;                  //@00546F22
+    BeginneProgrammarbeit;
     //@00546F32: innerer Exception-Frame (Handler 54AE56 -> jmp @HandleFinally)
     //Quirk: im Original liegt der SetCursor @00546F22 VOR dem Frame-Hook
     //@00546F32 - der try beginnt daher erst nach der Cursor-Zuweisung.
@@ -1326,6 +1327,7 @@ begin
       //push 54AE5D als Resume-Adresse; ab @0054AE5D laeuft der Ablauf nach
       //dem finally weiter.
       Screen.Cursor := crDefault;                           //@0054AE47-54AE50 (xor edx,edx)
+      BeendeProgrammarbeit;
     end;                                                    //@0054AE55 (ret) -> 54AE5D
 
     //=== CHUNK E: Trefferliste nach Form1.StringGrid5 uebernehmen ============

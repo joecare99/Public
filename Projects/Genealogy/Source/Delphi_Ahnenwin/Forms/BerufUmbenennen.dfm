@@ -66,7 +66,7 @@ object Form37: TForm37
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object edtNeuerBeruf: TEdit
+  object edtNeuerBeruf: TTextHintEdit
     Left = 96
     Top = 56
     Width = 249
@@ -78,6 +78,7 @@ object Form37: TForm37
     Font.Style = [fsBold]
     ParentFont = False
     TabOrder = 0
+    TextHint = 'Neuen Beruf eingeben'
   end
   object bbtAbbruch: TBitBtn
     Left = 72

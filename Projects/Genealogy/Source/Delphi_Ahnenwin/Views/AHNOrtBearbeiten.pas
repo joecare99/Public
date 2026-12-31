@@ -13,17 +13,17 @@ unit AHNOrtBearbeiten;
 interface
 
 uses
-  SysUtils, Classes, DBCtrls, StdCtrls, ExtCtrls, Buttons, Forms, Controls, Grids, DB, Windows, Messages, AHNHauptfenster, AHNOrtsliste, AHNFokoAbkuerzungen, AHNDatenmodul, AHNGlobals;
+  SysUtils, Classes, DBCtrls, StdCtrls, ExtCtrls, Buttons, Forms, Controls, Grids, DB, Windows, Messages, AHNHauptfenster, AHNOrtsliste, AHNFokoAbkuerzungen, AHNDatenmodul, AHNGlobals, AHNTextHint;
 
 type
   TForm33 = class(TForm)
   published
-    dbeAbk: TDBEdit; //2F0
-    dbeGde: TDBEdit; //2F4
-    dbeLkr: TDBEdit; //2F8
-    dbeBland: TDBEdit; //2FC
-    dbeLand: TDBEdit; //300
-    dbePfr: TDBEdit; //304
+    dbeAbk: TTextHintDBEdit; //2F0
+    dbeGde: TTextHintDBEdit; //2F4
+    dbeLkr: TTextHintDBEdit; //2F8
+    dbeBland: TTextHintDBEdit; //2FC
+    dbeLand: TTextHintDBEdit; //300
+    dbePfr: TTextHintDBEdit; //304
     lblAbk252rzung: TLabel; //308
     lblNeuerOrtsName: TLabel; //30C
     lblGemeinde: TLabel; //310
@@ -31,14 +31,14 @@ type
     lblBundesLand: TLabel; //318
     lblLandinternat: TLabel; //31C
     lblPfarreiKirchspiel: TLabel; //320
-    dbeLg: TDBEdit; //324
-    dbeBg: TDBEdit; //328
+    dbeLg: TTextHintDBEdit; //324
+    dbeBg: TTextHintDBEdit; //328
     lblL228ngengrad: TLabel; //32C
     lblBreitengrad: TLabel; //330
     lblRegBezirk: TLabel; //334
-    dbeRegBez: TDBEdit; //338
+    dbeRegBez: TTextHintDBEdit; //338
     lblPLZ: TLabel; //33C
-    dbePLZ: TDBEdit; //340
+    dbePLZ: TTextHintDBEdit; //340
     shpWert1: TShape; //344
     bbtFertig: TBitBtn; //348
     lblWert12: TLabel; //34C
@@ -48,12 +48,12 @@ type
     radWert1: TRadioButton; //35C
     radAlleVorkommen228ndern: TRadioButton; //360
     bbtAbbruch: TBitBtn; //364
-    edtName: TEdit; //368
+    edtName: TTextHintEdit; //368
     lblGOV: TLabel; //36C
-    dbeGov: TDBEdit; //370
+    dbeGov: TTextHintDBEdit; //370
     shpWert4: TShape; //374
     lblTabellezuTerrbzwLandsHilfeda: TLabel; //378
-    dbeMaid: TDBEdit; //37C
+    dbeMaid: TTextHintDBEdit; //37C
     lblMaidenhead: TLabel; //380
     procedure FormActivate(Sender: TObject); //0053B630
     procedure FormKeyPress(Sender: TObject; var Key: Char); //0053B6A4

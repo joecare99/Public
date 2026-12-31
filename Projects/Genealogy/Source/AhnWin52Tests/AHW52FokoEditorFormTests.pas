@@ -12,6 +12,8 @@ type
   published
     procedure StreamsReferenceFinishButton;
     procedure StreamsReferenceToolbar;
+    procedure StreamsReferenceRowDeleteMenu;
+    procedure FinishesWithPostalCodePrompt;
     procedure DisplaysRowsReadOnly;
     procedure ReportsEmptyFokoFile;
     procedure RejectsWritableDataSet;
@@ -25,7 +27,7 @@ implementation
 
 uses
   Classes, SysUtils, DB, BufDataset, Forms, Controls, StdCtrls, Buttons,
-  Dialogs, Graphics, Types,
+  Dialogs, Graphics, Types, Menus,
   AHNFokoBearbeiten, AHNFokoDaten, AHW52FokoEditorRepository, AHW52BufDataset,
   AHNFokoText, ReportPdfContracts;
 
@@ -37,6 +39,8 @@ type
     constructor Create(ADataSet: TBufDataset);
     destructor Destroy; override;
     function OpenRows: TBufDataset;
+    function CanDelete: Boolean;
+    procedure DeleteRow(ARecordNumber: Integer);
   end;
 
   TTestFokoForm = class(TForm21)
@@ -45,8 +49,16 @@ type
     VorschauSeiten: Integer;
     VorschauBreite: Integer;
     VorschauHoehe: Integer;
+    WeiterEditierenAntwort: Boolean;
+    LoeschenAntwort: Boolean;
+    FragePLZAufgerufen: Boolean;
+    FrageLoeschenAufgerufen: Boolean;
+    Fehlermeldung: string;
   protected
     procedure ZeigeFokoVorschau(const APages: IReportPageSource); override;
+    function FrageFehlendePLZWeiterEditieren: Boolean; override;
+    function FrageZeileLoeschen: Boolean; override;
+    procedure FehlerMelden(const AText: string); override;
   end;
 
 constructor TTestRepository.Create(ADataSet: TBufDataset);
@@ -67,6 +79,17 @@ begin
   FDataSet := nil;
 end;
 
+function TTestRepository.CanDelete: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TTestRepository.DeleteRow(ARecordNumber: Integer);
+begin
+  if ARecordNumber = ARecordNumber then ;
+  raise EInvalidOperation.Create('Deletion is not supported by this stub.');
+end;
+
 procedure TTestFokoForm.ZeigeFokoVorschau(const APages: IReportPageSource);
 var
   Definition: TReportPageDefinition;
@@ -76,6 +99,23 @@ begin
   Definition := APages.GetPageDefinition(0);
   VorschauBreite := Definition.WidthPoints;
   VorschauHoehe := Definition.HeightPoints;
+end;
+
+function TTestFokoForm.FrageFehlendePLZWeiterEditieren: Boolean;
+begin
+  FragePLZAufgerufen := True;
+  Result := WeiterEditierenAntwort;
+end;
+
+function TTestFokoForm.FrageZeileLoeschen: Boolean;
+begin
+  FrageLoeschenAufgerufen := True;
+  Result := LoeschenAntwort;
+end;
+
+procedure TTestFokoForm.FehlerMelden(const AText: string);
+begin
+  Fehlermeldung := AText;
 end;
 
 function CreateRows(const AAddRecord: Boolean): TBufDataset;
@@ -95,6 +135,7 @@ begin
   begin
     Result.Append;
     Result.FieldByName('NAME').AsString := 'Musterverein';
+    Result.FieldByName('PLZ_KZ').AsString := '12345';
     Result.FieldByName('ORT').AsString := 'Musterort';
     Result.Post;
   end;
@@ -174,6 +215,71 @@ begin
     AssertTrue(Assigned(Form.dbgFoko.OnTitleClick));
   finally
     Form.Free;
+  end;
+end;
+
+procedure TAHW52FokoEditorFormTests.StreamsReferenceRowDeleteMenu;
+var
+  Form: TForm21;
+begin
+  Application.Initialize;
+  Form := TForm21.Create(nil);
+  try
+    AssertTrue(Form.FindComponent('mnuZeile') is TPopupMenu);
+    AssertTrue(Form.FindComponent('mnuZeileLoeschen') is TMenuItem);
+    AssertEquals('Zeile löschen', Form.mnuZeileLoeschen.Caption);
+    AssertTrue(Assigned(Form.mnuZeileLoeschen.OnClick));
+    AssertSame(Form.mnuZeile, Form.dbgFoko.PopupMenu);
+    AssertSame(Form.mnuZeile, Form.lblSortierhinweis.PopupMenu);
+    AssertEquals('FOKO-Datei editieren (PLZ unbedingt vollständig eingeben !)',
+      Form.Caption);
+  finally
+    Form.Free;
+  end;
+end;
+
+procedure TAHW52FokoEditorFormTests.FinishesWithPostalCodePrompt;
+var
+  Form: TTestFokoForm;
+  Repository: IAHW52FokoEditorRepository;
+begin
+  Application.Initialize;
+  Form := TTestFokoForm.Create(nil);
+  Repository := TTestRepository.Create(CreateSortedRows);
+  try
+    Form.SetRepository(Repository);
+    Form.WeiterEditierenAntwort := True;
+    Form.ModalResult := mrNone;
+    Form.sbtFertigClick(nil);
+    AssertTrue('The missing-PLZ prompt must be shown.', Form.FragePLZAufgerufen);
+    AssertEquals('Answering Yes keeps the editor open.', Ord(mrNone),
+      Ord(Form.ModalResult));
+
+    Form.FragePLZAufgerufen := False;
+    Form.WeiterEditierenAntwort := False;
+    Form.sbtFertigClick(nil);
+    AssertTrue(Form.FragePLZAufgerufen);
+    AssertEquals('Answering No closes with mrCancel.', Ord(mrCancel),
+      Ord(Form.ModalResult));
+  finally
+    Form.Free;
+    Repository := nil;
+  end;
+
+  Form := TTestFokoForm.Create(nil);
+  Repository := TTestRepository.Create(CreateRows(True));
+  try
+    Form.SetRepository(Repository);
+    Form.WeiterEditierenAntwort := True;
+    Form.ModalResult := mrNone;
+    Form.sbtFertigClick(nil);
+    AssertFalse('No prompt is shown when all postal codes are present.',
+      Form.FragePLZAufgerufen);
+    AssertEquals('Completing the list closes with mrCancel.', Ord(mrCancel),
+      Ord(Form.ModalResult));
+  finally
+    Form.Free;
+    Repository := nil;
   end;
 end;
 

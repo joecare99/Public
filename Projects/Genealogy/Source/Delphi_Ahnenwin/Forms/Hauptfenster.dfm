@@ -261,6 +261,10 @@ object Form1: TForm1
       object N28: TMenuItem
         Caption = '-'
       end
+      object Ruhemodus1: TMenuItem
+        Caption = 'Ruhemodus'
+        OnClick = Ruhemodus1Click
+      end
       object beenden1: TMenuItem
         Caption = 'beenden'
         ShortCut = 32856

@@ -21,6 +21,7 @@ type
     procedure TestNachnamenUmbenennen;
     procedure TestGedcomPaarpruefung;
     procedure TestTemporaereKinderTabellen;
+    procedure TestTabellenLeerlaufSchliessenUndOeffnen;
     procedure TestOrtsUndQuellenlistenDaten;
     procedure TestFokoListenoperationen;
     procedure TestGoldenByteGleich;
@@ -83,6 +84,7 @@ uses
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
   AHNGedcomExportVertrag, AHNDatumsDaten, AHNEheDaten, AHNPersonenDaten, AHNFokoDaten, AHNFokoText,
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
+  AHNTabellenLeerlauf,
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag, AHNPersonenlisteDruckVM, AHNDatumsAnzeigeVM,
   AHNSpitzbasisVertrag, AHNSpitzbasisDruckVM, AHNSpitzbasisAuswahl,
@@ -567,6 +569,101 @@ begin
   finally
     Kinder.Free;
     Paare.Free;
+    Daten.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestTabellenLeerlaufSchliessenUndOeffnen;
+var
+  Daten: TDataModule2;
+  Ordner: string;
+  AktivVorher: TStringList;
+  PersonNummer, EheNummer, I: Integer;
+  Komponente: TComponent;
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'leerlauf_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  Daten := TDataModule2.Create(nil);
+  AktivVorher := TStringList.Create;
+  try
+    Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    Daten.tblPersonen.Open;
+    Daten.tblEhen.Open;
+    Daten.tblPersonen3.Open;
+    Daten.tblOrte.Open;
+    Daten.tblGedcomQuellenTitel.Open;
+    Daten.tblPersonen.Filter := 'Nummer >= 0';
+    Daten.tblPersonen.Filtered := True;
+    Daten.tblPersonen.First;
+    if not Daten.tblPersonen.Eof then
+    begin
+      Daten.tblPersonen.Next;
+      if Daten.tblPersonen.Eof then
+        Daten.tblPersonen.First;
+    end;
+    PersonNummer := Daten.tblPersonenNummer.AsInteger;
+    Check(PersonNummer > 0, 'Fixture enthaelt eine Person');
+    Daten.tblPersonen.Edit;
+    Check(Daten.tblEhen.Active);
+    EheNummer := 0;
+    if not Daten.tblEhen.IsEmpty then
+    begin
+      Daten.tblEhen.Edit;
+      EheNummer := Daten.tblEhenNummer.AsInteger;
+    end;
+
+    for I := 0 to Daten.ComponentCount - 1 do
+    begin
+      Komponente := Daten.Components[I];
+      if ((Komponente is TTable) or (Komponente is TQuery)) and
+         TDataSet(Komponente).Active then
+        AktivVorher.Add(Komponente.Name);
+    end;
+    Check(AktivVorher.Count >= 5, 'mehrere BDE-Tabellen sind aktiv');
+
+    Check(Daten.SchliesseTabellenLeerlauf, 'Leerlauf schliesst die Tabellen');
+    Check(Daten.TabellenLeerlaufGeschlossen);
+    for I := 0 to AktivVorher.Count - 1 do
+      Check(not TDataSet(Daten.FindComponent(AktivVorher[I])).Active,
+        AktivVorher[I] + ' ist geschlossen');
+
+    Check(Daten.OeffneTabellenLeerlauf, 'Aktivitaet oeffnet die Tabellen');
+    Check(not Daten.TabellenLeerlaufGeschlossen);
+    for I := 0 to AktivVorher.Count - 1 do
+      Check(TDataSet(Daten.FindComponent(AktivVorher[I])).Active,
+        AktivVorher[I] + ' ist wieder geoeffnet');
+    CheckEquals(PersonNummer, Daten.tblPersonenNummer.AsInteger,
+      'Personenposition bleibt erhalten');
+    Check(Daten.tblPersonen.State = dsEdit, 'Bearbeitungszustand bleibt erhalten');
+    Check(not Daten.tblPersonen.Modified, 'Wiedereroeffnen erzeugt keine Aenderung');
+    CheckEquals('Nummer >= 0', Daten.tblPersonen.Filter);
+    Check(Daten.tblPersonen.Filtered, 'Filter bleibt erhalten');
+    Check(Daten.tblEhen.State = dsEdit, 'Ehe-Bearbeitungszustand bleibt erhalten');
+    if EheNummer > 0 then
+      CheckEquals(EheNummer, Daten.tblEhenNummer.AsInteger,
+        'Eheposition bleibt erhalten');
+
+    { Ungespeicherte Eingaben duerfen das Schliessen verhindern. }
+    Daten.tblPersonen.Edit;
+    Daten.tblPersonenName.AsString := Daten.tblPersonenName.AsString + 'X';
+    Check(Daten.tblPersonen.Modified);
+    Check(not Daten.SchliesseTabellenLeerlauf,
+      'Geaenderter Datensatz wird nicht geschlossen');
+    Check(Daten.tblPersonen.Active);
+    Daten.tblPersonen.Cancel;
+
+    { Auch laufende Programmarbeit verhindert das Schliessen. }
+    BeginneProgrammarbeit;
+    try
+      Check(not Daten.SchliesseTabellenLeerlauf,
+        'Programmarbeit wird nicht vom Leerlauf unterbrochen');
+      Check(Daten.tblPersonen.Active);
+    finally
+      BeendeProgrammarbeit;
+    end;
+  finally
+    AktivVorher.Free;
     Daten.Free;
   end;
 end;
@@ -3853,28 +3950,58 @@ procedure TGoldenTests.TestStartAuswahllisten;
 var
   Liste: TStartListenWerte;
   I: Integer;
+  SuchName, SuchQuelle: string;
+  AltNameText, AltQuellenText: string;
 begin
   Liste := TStartListenWerte.Create;
   Liste.Werte := TStringList.Create;
+  AltNameText := Form1.BearbeitenFrame.cmbWert4.Text;
+  AltQuellenText := Form1.DetailsFrame.cmbWert11.Text;
   try
+    { Die Comboboxen bleiben bis zum Aufklappen leer. }
+    Form1.BearbeitenFrame.cmbWert4.Text := '';
+    Form1.BearbeitenFrame.cmbWert4.OnDropDown(Form1.BearbeitenFrame.cmbWert4);
+    Check(Form1.BearbeitenFrame.cmbWert4.Items.Count > 0);
+    Check(Form1.BearbeitenFrame.cmbWert4.Items.Count <= 20,
+      'hoechstens 20 Namensvorschlaege');
+    Form1.DetailsFrame.cmbWert11.Text := '';
+    Form1.DetailsFrame.cmbWert11.OnDropDown(Form1.DetailsFrame.cmbWert11);
+    Check(Form1.DetailsFrame.cmbWert11.Items.Count > 0);
+    Check(Form1.DetailsFrame.cmbWert11.Items.Count <= 20,
+      'hoechstens 20 Quellen');
+    { Der Combobox-Text dient als Suchtext. }
     DataModule2.LeseStartNamensliste(Liste.Hinzufuegen);
-    CheckEquals(Liste.Werte.Count, Form1.BearbeitenFrame.cmbWert4.Items.Count);
-    CheckEquals(Liste.Werte.Count, Form1.DetailsFrame.cmbWert10.Items.Count);
+    SuchName := '';
     for I := 0 to Liste.Werte.Count - 1 do
-    begin
-      Check(Form1.BearbeitenFrame.cmbWert4.Items.IndexOf(Liste.Werte[I]) >= 0);
-      Check(Form1.DetailsFrame.cmbWert10.Items.IndexOf(Liste.Werte[I]) >= 0);
-    end;
+      if Trim(Liste.Werte[I]) <> '' then
+      begin
+        SuchName := Liste.Werte[I];
+        Break;
+      end;
+    Check(SuchName <> '', 'Namensliste der Fixture nicht leer');
+    Form1.DetailsFrame.cmbWert10.Text := SuchName;
+    Form1.DetailsFrame.cmbWert10.OnDropDown(Form1.DetailsFrame.cmbWert10);
+    Check(Form1.DetailsFrame.cmbWert10.Items.IndexOf(SuchName) >= 0,
+      'Suchtext findet den Namen');
+    Check(Form1.DetailsFrame.cmbWert10.Items.Count <= 20);
     Liste.Werte.Clear;
     DataModule2.LeseStartQuellenliste(Liste.Hinzufuegen);
-    CheckEquals(Liste.Werte.Count, Form1.DetailsFrame.cmbWert11.Items.Count);
-    CheckEquals(Liste.Werte.Count, Form1.EheFrame.cmbWert23.Items.Count);
+    SuchQuelle := '';
     for I := 0 to Liste.Werte.Count - 1 do
-    begin
-      Check(Form1.DetailsFrame.cmbWert11.Items.IndexOf(Liste.Werte[I]) >= 0);
-      Check(Form1.EheFrame.cmbWert23.Items.IndexOf(Liste.Werte[I]) >= 0);
-    end;
+      if Trim(Liste.Werte[I]) <> '' then
+      begin
+        SuchQuelle := Liste.Werte[I];
+        Break;
+      end;
+    Check(SuchQuelle <> '', 'Quellenliste der Fixture nicht leer');
+    Form1.EheFrame.cmbWert23.Text := SuchQuelle;
+    Form1.EheFrame.cmbWert23.OnDropDown(Form1.EheFrame.cmbWert23);
+    Check(Form1.EheFrame.cmbWert23.Items.IndexOf(SuchQuelle) >= 0,
+      'Suchtext findet die Quelle');
+    Check(Form1.EheFrame.cmbWert23.Items.Count <= 20);
   finally
+    Form1.BearbeitenFrame.cmbWert4.Text := AltNameText;
+    Form1.DetailsFrame.cmbWert11.Text := AltQuellenText;
     Liste.Werte.Free;
     Liste.Free;
   end;
@@ -9459,12 +9586,17 @@ begin
     CheckEquals(Neu, Ehen.FieldByName('Saqu').AsString);
     CheckEquals(Andere, Ehen.FieldByName('Schqu').AsString);
     CheckEquals(Neu, Form1.DetailsFrame.cmbWert11.Text);
+    Form1.DetailsFrame.cmbWert11.OnDropDown(Form1.DetailsFrame.cmbWert11);
     Check(Form1.DetailsFrame.cmbWert11.Items.IndexOf(Alt) < 0);
     Check(Form1.DetailsFrame.cmbWert11.Items.IndexOf(Neu) >= 0);
 
     Form1.listen_akt;
+    Form1.DetailsFrame.cmbWert11.Text := Neu;
+    Form1.DetailsFrame.cmbWert11.OnDropDown(Form1.DetailsFrame.cmbWert11);
     Check(Form1.DetailsFrame.cmbWert11.Items.IndexOf(Neu) >= 0,
       'Aktualisierter Quellentitel steht in der Personenliste');
+    Form1.EheFrame.cmbWert23.Text := NurTitel;
+    Form1.EheFrame.cmbWert23.OnDropDown(Form1.EheFrame.cmbWert23);
     Check(Form1.EheFrame.cmbWert23.Items.IndexOf(NurTitel) >= 0,
       'Titel ohne Zusatzfelder steht in der Verbindungsliste');
     QuelleSuchen(NurTitel);

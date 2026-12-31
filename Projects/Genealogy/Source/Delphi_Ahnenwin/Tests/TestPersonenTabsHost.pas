@@ -4925,8 +4925,12 @@ begin
     CheckEquals(alteQuellAnzahl + 1, DataModule2.tblGedcomQuellenTitel.RecordCount,
       'Mehrfach verwendeter Titel wird nur einmal registriert');
     for I := Low(Quellenlisten) to High(Quellenlisten) do
+    begin
+      Quellenlisten[I].Text := Quellentitel;
+      Quellenlisten[I].OnDropDown(Quellenlisten[I]);
       Check(Quellenlisten[I].Items.IndexOf(Quellentitel) >= 0,
         'Registrierte Quelle ist in jeder Auswahlliste verfuegbar');
+    end;
     DataModule2.tblNachnamen.Refresh;
     Check(DataModule2.tblNachnamen.FindKey([neuerNachname]),
       'Der neue Nachname wird zusammen mit der Person registriert');

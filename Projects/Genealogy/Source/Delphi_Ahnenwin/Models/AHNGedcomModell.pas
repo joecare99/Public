@@ -659,12 +659,16 @@ begin
         begin
           Teil := Trim(Namen[I]);
           Rest := Werte[I];
-          if SameText(Teil, GedOrtsformatKreis) or SameText(Teil, GedOrtsformatLandkreis) then
+          if SameText(Teil, GedOrtsformatKreis) or
+            SameText(Teil, GedOrtsformatLandkreis) or
+            SameText(Teil, GedOrtsformatCounty) then
             Result.Kreis := Rest
           else if SameText(Teil, GedOrtsformatBundesland) or
-            SameText(Teil, GedOrtsformatReichsgau) then
+            SameText(Teil, GedOrtsformatReichsgau) or
+            SameText(Teil, GedOrtsformatState) then
             Result.Bundesland := Rest
-          else if SameText(Teil, GedOrtsformatStaat) then Result.Staat := Rest
+          else if SameText(Teil, GedOrtsformatStaat) or
+            SameText(Teil, GedOrtsformatCountry) then Result.Staat := Rest
           else if SameText(Teil, GedOrtsformatRegierungsbezirk) then
             Result.Regierungsbezirk := Rest;
         end;
@@ -681,6 +685,8 @@ begin
     OrtsnamenLesen(Ziel);
     if Result.Name = '' then Result.Name := Ziel.WertVon(GedTagNAME);
     Result.PLZ := Ziel.WertVon(GedTagExtPOST);
+    if Result.PLZ = '' then
+      Result.PLZ := Ziel.WertVon(GedTagExtFPOST);
     Result.Gov := Ziel.WertVon(GedTagExtGOV);
     Result.Maid := Ziel.WertVon(GedTagExtMAIDENHEAD);
     Map := Ziel.Kind(GedTagMAP);

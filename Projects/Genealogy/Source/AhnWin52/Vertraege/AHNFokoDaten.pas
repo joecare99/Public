@@ -4,6 +4,11 @@ unit AHNFokoDaten;
 
 interface
 
+const
+  { Interne Zeilenkennung des FOKO-Editor-Datasets; sie bleibt beim Sortieren
+    erhalten und verweist auf die physische Satznummer in FOKO.DBF. }
+  FokoRecordNumberField = '__FOKO_RECNO';
+
 type
   TFokoSortierung = (fsUnveraendert, fsName, fsOrt);
   TFokoExportzeile = record

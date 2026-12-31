@@ -64,7 +64,7 @@
         <PackageName Value="FCL"/>
       </Item5>
     </RequiredPackages>
-    <Units Count="16">
+    <Units Count="15">
       <Unit0>
         <Filename Value="AHNWIN52.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -77,70 +77,63 @@
         <ResourceBaseClass Value="Form"/>
       </Unit1>
       <Unit2>
-        <Filename Value="..\Source\AhnWin52\frmAhnenWinMain.pas"/>
+        <Filename Value="..\Source\AhnWin52\AhnWin52Application.pas"/>
         <IsPartOfProject Value="True"/>
-        <ComponentName Value="Form1"/>
-        <HasResources Value="True"/>
-        <ResourceBaseClass Value="Form"/>
       </Unit2>
       <Unit3>
-        <Filename Value="..\Source\AhnWin52\AhnWin52Application.pas"/>
+        <Filename Value="..\Source\AhnWin52\Dienste\ReadOnlyPersonSearch.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit3>
       <Unit4>
-        <Filename Value="..\Source\AhnWin52\Dienste\ReadOnlyPersonSearch.pas"/>
+        <Filename Value="..\Source\AhnWin52\Forms\ReadOnlyPersonSearchForm.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit4>
       <Unit5>
-        <Filename Value="..\Source\AhnWin52\Forms\ReadOnlyPersonSearchForm.pas"/>
+        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52SourceListViewModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit5>
       <Unit6>
-        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52SourceListViewModel.pas"/>
+        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52NameListViewModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit6>
       <Unit7>
-        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52NameListViewModel.pas"/>
-        <IsPartOfProject Value="True"/>
-      </Unit7>
-      <Unit8>
         <Filename Value="..\Source\AhnWin52\Forms\AHW52DerivedListForm.pas"/>
         <IsPartOfProject Value="True"/>
         <ComponentName Value="AHW52DerivedListForm"/>
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Form"/>
+      </Unit7>
+      <Unit8>
+        <Filename Value="..\Source\AhnWin52\Dienste\AHW52DerivedListContracts.pas"/>
+        <IsPartOfProject Value="True"/>
       </Unit8>
       <Unit9>
-        <Filename Value="..\Source\AhnWin52\Dienste\AHW52DerivedListContracts.pas"/>
+        <Filename Value="..\Source\AhnWin52\Dienste\AHW52ConfiguredDerivedListRepository.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit9>
       <Unit10>
-        <Filename Value="..\Source\AhnWin52\Dienste\AHW52ConfiguredDerivedListRepository.pas"/>
+        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52RelationshipsContracts.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit10>
       <Unit11>
-        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52RelationshipsContracts.pas"/>
+        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52RelationshipsViewModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit11>
       <Unit12>
-        <Filename Value="..\Source\AhnWin52\ViewModels\AHW52RelationshipsViewModel.pas"/>
+        <Filename Value="..\Source\AhnWin52\Dienste\AHW52ConfiguredRelationshipsRepository.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit12>
       <Unit13>
-        <Filename Value="..\Source\AhnWin52\Dienste\AHW52ConfiguredRelationshipsRepository.pas"/>
+        <Filename Value="..\Source\AhnWin52\Views\AHNHauptfenster.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit13>
       <Unit14>
-        <Filename Value="..\Source\AhnWin52\Views\AHNHauptfenster.pas"/>
-        <IsPartOfProject Value="True"/>
-      </Unit14>
-      <Unit15>
         <Filename Value="..\Source\AhnWin52\Views\AHNSplash.pas"/>
         <IsPartOfProject Value="True"/>
         <ComponentName Value="Form8"/>
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Form"/>
-      </Unit15>
+      </Unit14>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
