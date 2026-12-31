@@ -173,6 +173,7 @@ var
   SearchResult: Integer;
   Canonical: TDBParadoxFamilyExtensions;
   FileIndex: SizeInt;
+  Found: Boolean;
 begin
   Files := nil;
   SearchPath := IncludeTrailingPathDelimiter(ADirectory) + ABaseName + '.*';
@@ -209,6 +210,22 @@ begin
       raise EDBParadoxPublicationError.CreateFmt(
         'The table family "%s" is incomplete or invalid: %s',
         [ATableFileName, E.Message]);
+  end;
+  { Auf case-sensitiven Dateisystemen muss die tatsaechliche Schreibweise der
+    vorhandenen Endung erhalten bleiben (z.B. LOC.db statt LOC.DB). }
+  for SearchResult := 0 to High(Canonical) do
+  begin
+    Found := False;
+    for FileIndex := 0 to High(Files) do
+      if SameText(Canonical[SearchResult], Files[FileIndex]) then
+      begin
+        Canonical[SearchResult] := Files[FileIndex];
+        Found := True;
+        Break;
+      end;
+    if not Found then
+      raise EDBParadoxPublicationError.Create(
+        'The canonical family contains an undiscovered member.');
   end;
   SetLength(Result, Length(Canonical));
   for SearchResult := 0 to High(Canonical) do

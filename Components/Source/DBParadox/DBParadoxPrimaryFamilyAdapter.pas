@@ -322,7 +322,7 @@ begin
     raise EDBParadoxPrimaryFamilyValidationError.Create(
       'The staged memo-file membership differs from the snapshot.');
   DatabaseFileName := IncludeTrailingPathDelimiter(AStageDirectory) +
-    ATableBaseName + '.DB';
+    ATableBaseName + AMembers[0];
   ReadDBParadoxTable(DatabaseFileName, Fields, Rows, RecordSize);
   if not SameSchema(FFields, Fields) then
     raise EDBParadoxPrimaryFamilyValidationError.Create(
@@ -359,7 +359,8 @@ begin
     end;
     if Length(FMemoFile) > 0 then
     begin
-      ActualMemo := LoadFileBytes(ChangeFileExt(DatabaseFileName, '.MB'));
+      ActualMemo := LoadFileBytes(IncludeTrailingPathDelimiter(AStageDirectory) +
+        ATableBaseName + AMembers[2]);
       if not SameBytes(ActualMemo, MemoWriter.CopyMemoFile) then
         raise EDBParadoxPrimaryFamilyValidationError.Create(
           'The staged .MB differs from the expected memo build.');
@@ -369,7 +370,7 @@ begin
   end;
 
   PrimaryIndex := LoadFileBytes(IncludeTrailingPathDelimiter(AStageDirectory) +
-    ATableBaseName + '.PX');
+    ATableBaseName + AMembers[1]);
   if (Length(PrimaryIndex) < $5A) or (PrimaryIndex[4] <> 1) then
     raise EDBParadoxPrimaryFamilyValidationError.Create(
       'The staged primary index header is missing or has an unsupported type.');

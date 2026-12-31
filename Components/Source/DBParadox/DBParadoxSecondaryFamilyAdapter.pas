@@ -943,6 +943,18 @@ begin
   inherited Destroy;
 end;
 
+function StagedMemberExtension(const AMembers: TDBParadoxFamilyMembers;
+  const ACanonical: string): string;
+var
+  Index: SizeInt;
+begin
+  for Index := 0 to High(AMembers) do
+    if SameText(AMembers[Index], ACanonical) then
+      Exit(AMembers[Index]);
+  raise EDBParadoxSecondaryFamilyValidationError.CreateFmt(
+    'The staged family is missing member "%s".', [ACanonical]);
+end;
+
 procedure TDBParadoxSecondaryFamilyValidator.Validate(
   const AStageDirectory, ATableBaseName: string;
   const AMembers: TDBParadoxFamilyMembers);
@@ -963,7 +975,7 @@ begin
     raise EDBParadoxSecondaryFamilyValidationError.Create(
       'The staged member set does not match the configured secondary indexes.');
   ValidateDatabaseRows(IncludeTrailingPathDelimiter(AStageDirectory) +
-    ATableBaseName + '.DB', FFields, FRows);
+    ATableBaseName + StagedMemberExtension(AMembers, '.DB'), FFields, FRows);
   SetLength(ExpectedSecondary, Length(FIndexes));
   MemoWriter := TDBParadoxMemoWriter.Create(FMemoTemplate, FDatabaseEncryption);
   try
@@ -980,22 +992,25 @@ begin
   PrimaryRevision := ExpectedPrimary[$2C];
   TableDataBlockCount := ReadUInt16LE(ExpectedDatabase, $0C);
   BasePath := IncludeTrailingPathDelimiter(AStageDirectory) + ATableBaseName;
-  Actual := ReadFileBytes(BasePath + '.DB');
+  Actual := ReadFileBytes(BasePath + StagedMemberExtension(AMembers, '.DB'));
   if not SameBytes(ExpectedDatabase, Actual) then
     raise EDBParadoxSecondaryFamilyValidationError.Create(
       'The staged .DB differs from the expected table build.');
-  Actual := ReadFileBytes(BasePath + '.PX');
+  Actual := ReadFileBytes(BasePath + StagedMemberExtension(AMembers, '.PX'));
   if not SameBytes(ExpectedPrimary, Actual) then
     raise EDBParadoxSecondaryFamilyValidationError.Create(
       'The staged .PX differs from the expected primary-index build.');
   if (Length(ExpectedMemo) > 0) and
-    not SameBytes(ExpectedMemo, ReadFileBytes(BasePath + '.MB')) then
+    not SameBytes(ExpectedMemo, ReadFileBytes(BasePath +
+      StagedMemberExtension(AMembers, '.MB'))) then
     raise EDBParadoxSecondaryFamilyValidationError.Create(
       'The staged .MB differs from the expected memo build.');
   for Index := 0 to High(FIndexes) do
   begin
-    Actual := ReadFileBytes(BasePath + FIndexes[Index].DataExtension);
-    ActualIndex := ReadFileBytes(BasePath + FIndexes[Index].IndexExtension);
+    Actual := ReadFileBytes(BasePath +
+      StagedMemberExtension(AMembers, FIndexes[Index].DataExtension));
+    ActualIndex := ReadFileBytes(BasePath +
+      StagedMemberExtension(AMembers, FIndexes[Index].IndexExtension));
     if FComparatorFactory = nil then
       ValidateDBParadoxSecondaryIndexFiles(FIndexes[Index].DataTemplate,
         FIndexes[Index].IndexTemplate, Actual, ActualIndex, PrimaryRevision,

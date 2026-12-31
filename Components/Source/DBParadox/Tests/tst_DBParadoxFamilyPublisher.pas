@@ -16,6 +16,7 @@ type
       AExpectedMemberCount: Integer);
   published
     procedure PublishesAllowlistedEightFileFamily;
+    procedure PublishesFamilyWithActualLowercaseExtensionCase;
     procedure PrePublicationFailuresKeepSourceUnchanged;
     procedure ReplacementFailureRestoresPriorFamily;
     procedure CompensationFailurePreservesRecoveryImages;
@@ -1444,6 +1445,42 @@ begin
     begin
       FindClose(Search);
       Fail('Successful publication left a staging directory behind.');
+    end;
+  finally
+    Validator := nil;
+    Builder := nil;
+    RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.
+  PublishesFamilyWithActualLowercaseExtensionCase;
+var
+  Directory, TableFileName, Member: string;
+  Builder: IDBParadoxFamilyStageBuilder;
+  Validator: IDBParadoxFamilyValidator;
+  Index: Integer;
+begin
+  Directory := NewScratchDirectory;
+  TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.db';
+  Builder := TTestStageBuilder.Create(TableFileName);
+  Validator := TTestValidator.Create;
+  try
+    for Index := Low(EightFileMembers) to High(EightFileMembers) do
+    begin
+      Member := EightFileMembers[Index];
+      if SameText(Member, '.DB') then Member := '.db';
+      WriteTextFile(IncludeTrailingPathDelimiter(Directory) +
+        'Synthetic' + Member, 'old:' + Member);
+    end;
+    TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator);
+    for Index := Low(EightFileMembers) to High(EightFileMembers) do
+    begin
+      Member := EightFileMembers[Index];
+      if SameText(Member, '.DB') then Member := '.db';
+      CheckEquals('new:' + Member,
+        ReadTextFile(IncludeTrailingPathDelimiter(Directory) +
+          'Synthetic' + Member));
     end;
   finally
     Validator := nil;
