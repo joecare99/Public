@@ -19,7 +19,7 @@ unit AHNGedcomParameter;
 interface
 
 uses
-  SysUtils, Classes, ExtCtrls, StdCtrls, Buttons, Forms, Controls;
+  SysUtils, Classes, ExtCtrls, StdCtrls, Buttons, Forms, Controls, AHNTextHint;
 
 type
   TOKBottomDlg1 = class(TForm)
@@ -29,10 +29,10 @@ type
     lblAnschrift: TLabel; //2F8
     lblPLZ: TLabel; //2FC
     lblInternatTel: TLabel; //300
-    edtName: TEdit; //304
-    edtVorname: TEdit; //308
-    edtWert3: TEdit; //30C
-    edtWert4: TEdit; //310
+    edtName: TTextHintEdit; //304
+    edtVorname: TTextHintEdit; //308
+    edtWert3: TTextHintEdit; //30C
+    edtWert4: TTextHintEdit; //310
     panWert1: TPanel; //314
     chkTexteausschlie223en: TCheckBox; //318
     sbtFertig: TSpeedButton; //31C
@@ -44,9 +44,9 @@ type
     radUnicode: TRadioButton; //334
     lblBitteunbedingtangeben: TLabel; //338
     lblOrt: TLabel; //33C
-    edtWert5: TEdit; //340
+    edtWert5: TTextHintEdit; //340
     lblEmail: TLabel; //344
-    edtWert6: TEdit; //348
+    edtWert6: TTextHintEdit; //348
     procedure sbtAbbruchClick(Sender: TObject); //0054DD2C
     procedure sbtFertigClick(Sender: TObject); //0054DC00
     procedure FormShow(Sender: TObject); //0054DBDC

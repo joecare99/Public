@@ -13,7 +13,7 @@ unit AHNFokoErstellen;
 interface
 
 uses
-  SysUtils, Classes, ExtCtrls, StdCtrls, DBCtrls, Buttons, Forms, Controls, Grids, DB, AHNDatenmodul;
+  SysUtils, Classes, ExtCtrls, StdCtrls, DBCtrls, Buttons, Forms, Controls, Grids, DB, AHNDatenmodul, AHNTextHint, AHNTabellenLeerlauf;
 
 type
   TForm20 = class(TForm)
@@ -22,7 +22,7 @@ type
     lblVerein: TLabel; //2F4
     lblMitgliedsnummer: TLabel; //2F8
     lkcVerein: TDBLookupComboBox; //2FC
-    edtMitgliedsnummer: TEdit; //300
+    edtMitgliedsnummer: TTextHintEdit; //300
     bbtFertig: TBitBtn; //304
     bbtAbbruch: TBitBtn; //308
     procedure bbtAbbruchClick(Sender: TObject); //005CC5CC
@@ -71,6 +71,7 @@ begin
   //005CC5F5-005CC5FE: SEH-Frame (push 5CD672), Handler 5CD672 ->
   //@HandleFinally; Finally-Koerper 005CD644-005CD671 raeumt nur
   //verwaltete Slots (siehe unten).
+  BeginneProgrammarbeit;
   try
     //005CC601-005CC608: Form1.Refresh ([0061DBD4] = Form1).
     Form1.Refresh;
@@ -322,6 +323,7 @@ begin
     //(@LStrArrayClr([ebp-188],15), ([ebp-144],47), ([ebp-1C],7)) -
     //reines SEH-Aufraeumen, kommentarbewehrter leerer finally (KONVENTION);
     //Epilog 005CD679-005CD67E.
+    BeendeProgrammarbeit;
   end;
 end;
 

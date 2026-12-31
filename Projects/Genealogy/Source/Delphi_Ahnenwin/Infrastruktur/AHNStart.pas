@@ -75,7 +75,8 @@ procedure SplashZeigen;
 implementation
 
 uses
-  SysUtils, Classes, IniFiles, Windows, Forms, AHNSplash, AHNProgrammUIStrings;
+  SysUtils, Classes, IniFiles, Windows, Forms, AHNSplash, AHNProgrammUIStrings,
+  AHNKonfiguration;
 
 var
   gDatenVerzeichnis: string;
@@ -170,13 +171,12 @@ end;
 
 function DatenpfadBerechnen: string;
 var
-  arg, iniName, iniDir: string;
+  arg, iniDir: string;
 begin
   arg := '';
   if ParamCount > 0 then
     arg := ParamStr(1);
-  iniName := ExtractFilePath(ParamStr(0)) + 'AHNWIN51.ini';
-  iniDir := DatenVerzeichnisAusIniDatei(iniName);
+  iniDir := DatenVerzeichnisAusIniDatei(ProgrammIniDatei);
   Result := DatenVerzeichnisAufloesen(ParamStr(0), arg, iniDir, GetCurrentDir);
 end;
 

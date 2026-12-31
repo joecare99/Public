@@ -24,7 +24,7 @@ unit AHNBerufUmbenennen;
 interface
 
 uses
-  SysUtils, Classes, ExtCtrls, StdCtrls, Buttons, Forms, Controls;
+  SysUtils, Classes, ExtCtrls, StdCtrls, Buttons, Forms, Controls, AHNTextHint;
 
 type
   TForm37 = class(TForm)
@@ -33,7 +33,7 @@ type
     shpTrennlinieUnten: TShape; //2F4
     shpTrennlinieOben: TShape; //2F8
     lblHinweis: TLabel; //2FC
-    edtNeuerBeruf: TEdit; //300
+    edtNeuerBeruf: TTextHintEdit; //300
     bbtAbbruch: TBitBtn; //304
     bbtFertig: TBitBtn; //308
     lblAktuellerBeruf: TLabel; //30C

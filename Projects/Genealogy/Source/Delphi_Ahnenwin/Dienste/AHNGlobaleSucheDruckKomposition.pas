@@ -9,7 +9,7 @@ implementation
 uses
   DB, Dialogs, AHNGlobals, AHNDatenmodul,
   AHNDruckvorschau, AHNGlobaleSucheDruckDienst,
-  AHNGlobaleSucheDruckVM;
+  AHNGlobaleSucheDruckVM, AHNTabellenLeerlauf;
 
 type
   TGlobaleSucheDruckPort = class(TInterfacedObject, IGlobaleSucheDruckPort)
@@ -76,6 +76,8 @@ var
   dienst: TGlobaleSucheDruckDienst;
   viewModel: TGlobaleSucheDruckViewModel;
 begin
+  BeginneProgrammarbeit;
+  try
   port := TGlobaleSucheDruckPort.Create;
   dienst := nil;
   viewModel := nil;
@@ -87,6 +89,9 @@ begin
     viewModel.Free;
     dienst.Free;
     port := nil;
+  end;
+  finally
+    BeendeProgrammarbeit;
   end;
 end;
 

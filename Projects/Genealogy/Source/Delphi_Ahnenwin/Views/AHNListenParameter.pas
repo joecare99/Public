@@ -94,7 +94,7 @@ var
 implementation
 
 uses
-  AHNHauptfenster, AHNDatenmodul, AHNDruckvorschau, AHNGlobals, AHNHelpers, AHNViewModel, AHNListenParameterVM, StrUtils, Dialogs, AHNInterneBerichtOptionen, AHNVirtuelleFelder;
+  AHNHauptfenster, AHNDatenmodul, AHNDruckvorschau, AHNGlobals, AHNHelpers, AHNViewModel, AHNListenParameterVM, StrUtils, Dialogs, AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNTabellenLeerlauf;
 
 {$R ..\Forms\ListenParameter.DFM}
 
@@ -561,6 +561,7 @@ begin
   filterGesichert := False;
   gefiltert5 := False;
   gefiltert6 := False;
+  BeginneProgrammarbeit;
   try
     Screen.Cursor := crHourGlass;                  //00557EB6-00557EC1 (dx=0FFF5)
     startNummer := DataModule2.tblPersonenNummer.AsInteger; //00557EC6-00557ED8 (vtbl+58)
@@ -743,6 +744,7 @@ begin
     //Exception-Pfad 558664 -> @HandleFinally -> jmp 55860C ueber
     //denselben Block; Epilog 0055866B-00558671. Die Slots 54/58/5C
     //belegt erst Teil 2.
+    BeendeProgrammarbeit;
   end;
 end;
 

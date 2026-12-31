@@ -17,7 +17,7 @@ uses
   Classes, Forms, Controls, Dialogs, AHNGlobals, AHNDatenmodul,
   AHNDruckvorschau, AHNHauptfenster,
   AHNListenvorschauKomposition, AHNInterneBerichtOptionen,
-  AHNOrtslisteDruckVM, AHNOrtslisteVorschauAusgabe;
+  AHNOrtslisteDruckVM, AHNOrtslisteVorschauAusgabe, AHNTabellenLeerlauf;
 
 type
   TOrtslistenDruckPort = class(TInterfacedObject, IOrtslistenDruckPort)
@@ -223,6 +223,8 @@ var
   viewModel: TOrtslistenDruckViewModel;
   ergebnis: TOrtslistenDruckErgebnis;
 begin
+  BeginneProgrammarbeit;
+  try
   port := TOrtslistenDruckPort.Create;
   dienst := nil;
   viewModel := nil;
@@ -236,6 +238,9 @@ begin
     viewModel.Free;
     dienst.Free;
     port := nil;
+  end;
+  finally
+    BeendeProgrammarbeit;
   end;
 end;
 

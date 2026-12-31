@@ -15,7 +15,7 @@ interface
 uses
   SysUtils, Classes, Messages, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM, AHNOrtEingabe, AHNWinModel, AHNPersonenlisteVertrag, AHNEheDaten, AHNPersonenDaten,
   AHNFamilienVerknuepfungVertrag, AHNListenFortschrittVertrag,
-  AHNDatumsAnzeigeVM, AHNPersonenNummernVM;
+  AHNDatumsAnzeigeVM, AHNPersonenNummernVM, AHNTabellenLeerlauf, Windows;
 
 type
   TFamilienMenueEintrag = class(TMenuItem)
@@ -65,12 +65,28 @@ type
     FComboJobOffen: array[0..9] of Boolean;
     FComboJobCount: Integer;
     FComboJobNext: Integer;
+    FTabellenLeerlauf: TTabellenLeerlauf;
+    FLeerlaufTimer: TTimer;
+    FAlterAnwendungsNachricht: TMessageEvent;
+    FLeerlaufGesperrt: Boolean;
+    FLetzterFortschrittTick: Cardinal;
+    FLetzterPumpTick: Cardinal;
+    FFortschrittAufrufe: Integer;
+    procedure LeerlaufTimerTick(Sender: TObject);
+    procedure AnwendungsNachricht(var Msg: TMsg; var Handled: Boolean);
+    procedure TabellenLeerlaufStarten(AAuchOhneAutomatik: Boolean = False);
+    procedure TabellenLeerlaufBeenden;
+    procedure TabellenLeerlaufAktivitaet;
+    function TabellenLeerlaufDarfSchliessen: Boolean;
+    procedure TabellenLeerlaufOeffnen;
+    procedure RuhemodusAusfuehren;
     procedure SammleWert(const AWert: string);
     procedure AddComboJob(ACombo: TComboBox; AListe: TStringList);
     procedure SchliesseComboJob(AJob: Integer);
     procedure SchliesseAlleComboJobs;
     procedure PlaneComboFuelle;
     procedure ComboFuelleTimerTick(Sender: TObject);
+    procedure ComboVorschlagDropDown(Sender: TObject);
     procedure PumpeSplash;
     function IstGespeicherteVerbindung(ANummer: Integer): Boolean;
     procedure AdoptionAbbrechen;
@@ -78,6 +94,7 @@ type
     procedure ListenNameHinzufuegen(const AWert: string);
     procedure ListenQuelleHinzufuegen(const AWert: string);
     procedure ZeigeListenfortschritt(AWert: Integer);
+    procedure SicherungsStatusAnzeigen(const AText: string);
     function ZeigeBeziehungsPerson(ANummer: Integer;
       const AName, AVornamen: string): Integer;
     procedure ZeigeVerwandte(const APerson: TVerwandtenPerson);
@@ -385,6 +402,7 @@ type
     Verbindunglschen1: TMenuItem; //468
     Kindereinfgen1: TMenuItem; //46C
     Kinderentfernen1: TMenuItem; //470
+    Ruhemodus1: TMenuItem;
     beenden1: TMenuItem; //47C
     tabWert7: TTabSheet; //480
     SucheFrame: TSucheFrame;
@@ -666,6 +684,7 @@ type
     procedure tabEhenuaExit(Sender: TObject); //005E9330
     procedure tabWert7MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer); //005E8F94
     procedure tabEhenuaEnter(Sender: TObject); //005E8FC4
+    procedure Ruhemodus1Click(Sender: TObject);
     procedure beenden1Click(Sender: TObject); //005E7844
     procedure tabAuswahlMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer); //005E62D4
     procedure Verbindunglschen1Click(Sender: TObject); //005E60B8
@@ -778,7 +797,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNPersonenNummern, AHNHelpers, AHNAnzeigeVM, AHNVorfahrenAusgabeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, AHNOrtskorrektur, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNPersonenNummern, AHNHelpers, AHNAnzeigeVM, AHNVorfahrenAusgabeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, AHNOrtskorrektur, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart, AHNSicherungStream,
   AHNFamilienMenueVM, AHNDatenSchema, AHNDatenmodulUIStrings, AHNProgrammUIStrings, AHNZeichenHelfer, AHNProfil,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
@@ -967,34 +986,240 @@ begin
   end;
 end;
 
+const
+  WM_XBUTTONDOWN_LEERLAUF = $020B;
+  WM_XBUTTONDBLCLK_LEERLAUF = $020D;
+  WM_MOUSEHWHEEL_LEERLAUF = $020E;
+
+function IstLeerlaufEingabe(const AMsg: TMsg): Boolean;
+begin
+  case AMsg.message of
+    WM_KEYDOWN, WM_SYSKEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONDBLCLK,
+    WM_RBUTTONDOWN, WM_RBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONDBLCLK,
+    WM_MOUSEMOVE, WM_NCMOUSEMOVE, WM_MOUSEWHEEL, WM_MOUSEHWHEEL_LEERLAUF,
+    WM_XBUTTONDOWN_LEERLAUF, WM_XBUTTONDBLCLK_LEERLAUF, WM_CONTEXTMENU:
+      Result := True;
+    WM_ACTIVATE:
+      Result := AMsg.wParam <> WA_INACTIVE;
+    WM_ACTIVATEAPP:
+      Result := AMsg.wParam <> 0;
+    WM_SETFOCUS:
+      Result := True;
+  else
+    Result := False;
+  end;
+end;
+
+procedure TForm1.TabellenLeerlaufStarten(AAuchOhneAutomatik: Boolean = False);
+begin
+  if FTabellenLeerlauf <> nil then Exit;
+  if not TabellenLeerlaufAktiv and not AAuchOhneAutomatik then Exit;
+  FTabellenLeerlauf := TTabellenLeerlauf.Create(
+    TabellenLeerlaufZeitMs, TabellenLeerlaufMinimiertMs);
+  FTabellenLeerlauf.Starte(GetTickCount);
+  FAlterAnwendungsNachricht := Application.OnMessage;
+  Application.OnMessage := AnwendungsNachricht;
+  { Bei abgeschaltetem automatischem Leerlauf wird der Nachrichten-Hook
+    erst fuer den manuellen Ruhemodus aus dem Datei-Menue eingerichtet. }
+  if not TabellenLeerlaufAktiv then Exit;
+  FLeerlaufTimer := TTimer.Create(Self);
+  FLeerlaufTimer.Interval := 1000;
+  FLeerlaufTimer.OnTimer := LeerlaufTimerTick;
+  FLeerlaufTimer.Enabled := True;
+end;
+
+procedure TForm1.TabellenLeerlaufBeenden;
+begin
+  if FLeerlaufTimer <> nil then
+  begin
+    FLeerlaufTimer.Enabled := False;
+    FLeerlaufTimer.OnTimer := nil;
+    FreeAndNil(FLeerlaufTimer);
+  end;
+  if FLeerlaufGesperrt then
+  begin
+    LockWindowUpdate(0);
+    FLeerlaufGesperrt := False;
+  end;
+  if FTabellenLeerlauf <> nil then
+  begin
+    if Application <> nil then
+      Application.OnMessage := FAlterAnwendungsNachricht;
+    FAlterAnwendungsNachricht := nil;
+    FreeAndNil(FTabellenLeerlauf);
+  end;
+end;
+
+procedure TForm1.TabellenLeerlaufAktivitaet;
+begin
+  if FTabellenLeerlauf = nil then Exit;
+  FTabellenLeerlauf.BenutzerAktivitaet(GetTickCount);
+  if FTabellenLeerlauf.Geschlossen then
+    TabellenLeerlaufOeffnen;
+end;
+
+function TForm1.TabellenLeerlaufDarfSchliessen: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if (Application = nil) or (DataModule2 = nil) or (Screen = nil) then Exit;
+  if not Visible or not IsWindowVisible(Handle) then Exit;
+  if Application.ModalLevel > 0 then Exit;
+  if Screen.Cursor <> crDefault then Exit;
+  for I := 0 to Screen.FormCount - 1 do
+    if (Screen.Forms[I] <> Self) and Screen.Forms[I].Visible then Exit;
+  Result := True;
+end;
+
+procedure TForm1.TabellenLeerlaufOeffnen;
+begin
+  if (FTabellenLeerlauf = nil) or not FTabellenLeerlauf.Geschlossen then Exit;
+  try
+    if (DataModule2 = nil) or DataModule2.OeffneTabellenLeerlauf then
+      FTabellenLeerlauf.AlsOffenMarkieren;
+  finally
+    if FLeerlaufGesperrt then
+    begin
+      LockWindowUpdate(0);
+      FLeerlaufGesperrt := False;
+    end;
+  end;
+end;
+
+procedure TForm1.LeerlaufTimerTick(Sender: TObject);
+var
+  Jetzt: Cardinal;
+  Beschaeftigt: Boolean;
+begin
+  if (FTabellenLeerlauf = nil) or FTabellenLeerlauf.Geschlossen then Exit;
+  if not Visible then Exit;
+  Jetzt := GetTickCount;
+  Beschaeftigt := ProgrammarbeitAktiv or (Screen.Cursor <> crDefault);
+  if not FTabellenLeerlauf.SollSchliessen(Jetzt, IsIconic(Handle),
+    Beschaeftigt, LetzteProgrammarbeit) then Exit;
+  if not TabellenLeerlaufDarfSchliessen then Exit;
+  if Handle = 0 then Exit;
+  if not LockWindowUpdate(Handle) then Exit;
+  FLeerlaufGesperrt := True;
+  if DataModule2.SchliesseTabellenLeerlauf then
+    FTabellenLeerlauf.AlsGeschlossenMarkieren
+  else
+  begin
+    LockWindowUpdate(0);
+    FLeerlaufGesperrt := False;
+  end;
+end;
+
+procedure TForm1.AnwendungsNachricht(var Msg: TMsg; var Handled: Boolean);
+begin
+  if IstLeerlaufEingabe(Msg) then
+    TabellenLeerlaufAktivitaet;
+  if Assigned(FAlterAnwendungsNachricht) then
+    FAlterAnwendungsNachricht(Msg, Handled);
+end;
+
 procedure TForm1.ListenNameHinzufuegen(const AWert: string);
 begin
-  BearbeitenFrame.cmbWert4.Items.Add(AWert);
-  DetailsFrame.cmbWert10.Items.Add(AWert);
+  { Die Comboboxen werden erst beim Aufklappen aus den Tabellen gefuellt. }
 end;
 
 procedure TForm1.ListenQuelleHinzufuegen(const AWert: string);
 begin
-  DetailsFrame.cmbWert11.Items.Add(AWert);
-  DetailsFrame.cmbWert12.Items.Add(AWert);
-  DetailsFrame.cmbWert13.Items.Add(AWert);
-  DetailsFrame.cmbWert14.Items.Add(AWert);
-  DetailsFrame.cmbWert15.Items.Add(AWert);
-  EheFrame.cmbWert23.Items.Add(AWert);
-  EheFrame.cmbWert24.Items.Add(AWert);
-  EheFrame.cmbWert25.Items.Add(AWert);
+  { Die Comboboxen werden erst beim Aufklappen aus den Tabellen gefuellt. }
+end;
+
+procedure TForm1.ComboVorschlagDropDown(Sender: TObject);
+var
+  Combo: TComboBox;
+  Vorschlag: TStringList;
+  Text: string;
+  Start, Laenge: Integer;
+begin
+  if not (Sender is TComboBox) then Exit;
+  Combo := TComboBox(Sender);
+  Vorschlag := TStringList.Create;
+  try
+    if (Combo = BearbeitenFrame.cmbWert4) or
+       (Combo = DetailsFrame.cmbWert10) then
+      DataModule2.Namensvorschlaege(Combo.Text, Vorschlag, 20)
+    else
+      DataModule2.QuellenVorschlaege(Combo.Text, Vorschlag, 20);
+    Text := Combo.Text;
+    Start := Combo.SelStart;
+    Laenge := Combo.SelLength;
+    Combo.Items.BeginUpdate;
+    try
+      Combo.Items.Assign(Vorschlag);
+    finally
+      Combo.Items.EndUpdate;
+    end;
+    if Combo.Text <> Text then Combo.Text := Text;
+    Combo.SelStart := Start;
+    Combo.SelLength := Laenge;
+  finally
+    Vorschlag.Free;
+  end;
 end;
 
 procedure TForm1.ZeigeListenfortschritt(AWert: Integer);
+var
+  Jetzt: Cardinal;
 begin
-  BearbeitenFrame.lblWert18.Caption := IntToStr(AWert);
-  BearbeitenFrame.lblWert18.Refresh;
+  { Nur alle 100 Datensaetze wird die Uhr geprueft. Die Nachrichtenschleife
+    wird hoechstens alle 20 ms gepumpt (kooperatives Multitasking), das
+    Label selbst hoechstens alle 200 ms aktualisiert. }
+  if AWert = 0 then
+  begin
+    FFortschrittAufrufe := 0;
+    FLetzterFortschrittTick := GetTickCount;
+    FLetzterPumpTick := FLetzterFortschrittTick;
+    BearbeitenFrame.lblWert18.Caption := IntToStr(AWert);
+    BearbeitenFrame.lblWert18.Refresh;
+    Application.ProcessMessages;
+    Exit;
+  end;
+
+  Inc(FFortschrittAufrufe);
+  if (FFortschrittAufrufe mod 100) <> 0 then
+    Exit;
+
+  Jetzt := GetTickCount;
+  if Jetzt - FLetzterFortschrittTick >= 200 then
+  begin
+    FLetzterFortschrittTick := Jetzt;
+    FLetzterPumpTick := Jetzt;
+    BearbeitenFrame.lblWert18.Caption := IntToStr(AWert);
+    BearbeitenFrame.lblWert18.Refresh;
+    Application.ProcessMessages;
+  end
+  else if Jetzt - FLetzterPumpTick >= 20 then
+  begin
+    FLetzterPumpTick := Jetzt;
+    Application.ProcessMessages;
+  end;
+end;
+
+procedure TForm1.SicherungsStatusAnzeigen(const AText: string);
+begin
+  if AText <> '' then
+  begin
+    AHNRestoreTrace('Status: ' + AText);
+    BearbeitenFrame.lblWert19.Caption := AText;
+    BearbeitenFrame.lblWert19.Refresh;
+    AHNRestoreTrace('Status vor ProcessMessages');
+  end;
+  Application.ProcessMessages;
+  if AText <> '' then
+    AHNRestoreTrace('Status nach ProcessMessages');
 end;
 
 procedure TForm1.listen_akt;
 var
   s: string;
 begin
+  BeginneProgrammarbeit;
+  try
   //005F0AF0: Listen aktualisieren: Cursor und Meldelabel setzen, alle
   //Ziel-Listen leeren, aus Table17/Table18 die fehlenden Orts-, Berufs-,
   //Hof- und Quellenbegriffe in die Nachtabellen uebernehmen und zum
@@ -1041,14 +1266,29 @@ begin
   Form1.EheFrame.cmbWert24.Clear;
   Form1.EheFrame.cmbWert25.Clear;
 
+  { Comboboxen bleiben leer und werden erst beim Aufklappen gefuellt. }
+  BearbeitenFrame.cmbWert4.Items.Clear;
+  DetailsFrame.cmbWert10.Items.Clear;
+  DetailsFrame.cmbWert11.Items.Clear;
+  DetailsFrame.cmbWert12.Items.Clear;
+  DetailsFrame.cmbWert13.Items.Clear;
+  DetailsFrame.cmbWert14.Items.Clear;
+  DetailsFrame.cmbWert15.Items.Clear;
+  EheFrame.cmbWert23.Items.Clear;
+  EheFrame.cmbWert24.Items.Clear;
+  EheFrame.cmbWert25.Items.Clear;
+
   DataModule2.AktualisiereListenTabellen(ListenNameHinzufuegen,
-    ListenQuelleHinzufuegen);
+    ListenQuelleHinzufuegen, ZeigeListenfortschritt);
 
   //005F261F: Abschluss; der Aufraum-Code hinter dem Normalpfad ist nur
   //die Compiler-Verwaltung der String-Variablen, kein try..finally.
   tabenab;
   BearbeitenFrame.lblWert19.Visible := False;
   Screen.Cursor := crDefault;
+  finally
+    BeendeProgrammarbeit;
+  end;
 end;
 
 procedure TForm1.ComboBox1Exit;
@@ -1829,6 +2069,7 @@ begin
   end;
   AlterCursor := Screen.Cursor;
   Screen.Cursor := crHourGlass;
+  BeginneProgrammarbeit;
   try
     try
       DataModule2.LadeAdoptiveltern(FAdoptionszustand.Person,
@@ -1840,6 +2081,7 @@ begin
     end;
   finally
     Screen.Cursor := AlterCursor;
+    BeendeProgrammarbeit;
   end;
 end;
 
@@ -2291,6 +2533,7 @@ begin
   if (fname = '') or (fn = '') then
     Exit;
   Screen.Cursor := crHourGlass;
+  BeginneProgrammarbeit;
   try
     gIntWert119 := 0;
     if DataModule2.tblPersonenNummer.AsInteger > 0 then
@@ -2309,6 +2552,7 @@ begin
     Form3.ahndosein;
   finally
     Screen.Cursor := crDefault;
+    BeendeProgrammarbeit;
   end;
   tabenab;
   ChDir(voldir);
@@ -2339,6 +2583,7 @@ begin
   if (fname = '') or (fn = '') then
     Exit;
   Screen.Cursor := crHourGlass;
+  BeginneProgrammarbeit;
   try
     gIntWert119 := 0;
     if DataModule2.tblPersonenNummer.AsInteger > 0 then
@@ -2356,6 +2601,7 @@ begin
     Form3.osbein;
   finally
     Screen.Cursor := crDefault;
+    BeendeProgrammarbeit;
   end;
   ChDir(voldir);
   listen_akt;
@@ -2374,6 +2620,7 @@ end;
 
 procedure TForm1.FormActivate(Sender: TObject);
 begin
+  TabellenLeerlaufAktivitaet;
   { The field for the name of the father gets the input. }
   BearbeitenFrame.FokussiereVornamen;
 end;
@@ -2653,6 +2900,8 @@ begin
     'Heirats- bzw.Geburtsdatum sortiert!', mtWarning, [mbYes, mbNo], 0) <> mrYes then
     Exit;
 
+  BeginneProgrammarbeit;
+  try
   Screen.Cursor := crHourGlass;
   BearbeitenFrame.lblWert18.Caption := '';
   BearbeitenFrame.lblWert18.Refresh;
@@ -2672,6 +2921,9 @@ begin
   BearbeitenFrame.lblWert19.Visible := False;
   Screen.Cursor := crDefault;
   anzeigen;
+  finally
+    BeendeProgrammarbeit;
+  end;
 end;
 
 procedure TForm1.EheortVerlassen(Sender: TObject);
@@ -2785,23 +3037,9 @@ begin
 end;
 
 procedure TForm1.ErgaenzeQuellenlisten(const ATitel: string);
-var
-  Felder: array[0..7] of TComboBox;
-  I: Integer;
-  Titel: string;
 begin
-  Titel := Trim(ATitel);
-  if Titel = '' then Exit;
-  Felder[0] := DetailsFrame.cmbWert11;
-  Felder[1] := DetailsFrame.cmbWert12;
-  Felder[2] := DetailsFrame.cmbWert13;
-  Felder[3] := DetailsFrame.cmbWert14;
-  Felder[4] := DetailsFrame.cmbWert15;
-  Felder[5] := EheFrame.cmbWert23;
-  Felder[6] := EheFrame.cmbWert24;
-  Felder[7] := EheFrame.cmbWert25;
-  for I := Low(Felder) to High(Felder) do
-    if Felder[I].Items.IndexOf(Titel) < 0 then Felder[I].Items.Add(Titel);
+  { Die Quellen-Comboboxen werden erst beim Aufklappen aus der Tabelle
+    gefuellt; eine vorherige Eager-Liste ist nicht mehr noetig. }
 end;
 
 procedure TForm1.StringGrid5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -2869,11 +3107,7 @@ begin
   if Trim(name) <> '' then
   begin
     if DataModule2.BereitePersonennameVor(name) then
-    begin
-      BearbeitenFrame.cmbWert4.Items.Add(name);
-      DetailsFrame.cmbWert10.Items.Add(name);
       DataModule2.RegistrierePersonenname(name);
-    end;
     schen1.Enabled := True;
   end;
   if not DataModule2.PersonennameVollstaendig then Exit;
@@ -2923,8 +3157,13 @@ end;
 
 procedure TForm1.GebDatumTaufdatum1Click(Sender: TObject);
 begin
-  DataModule2.KorrigiereTauforte(BeginneTaufortkorrektur, TaufortKorrigieren);
-  Screen.Cursor := crDefault;
+  BeginneProgrammarbeit;
+  try
+    DataModule2.KorrigiereTauforte(BeginneTaufortkorrektur, TaufortKorrigieren);
+  finally
+    Screen.Cursor := crDefault;
+    BeendeProgrammarbeit;
+  end;
 end;
 
 procedure TForm1.DBEdit10Change(Sender: TObject);
@@ -3363,6 +3602,7 @@ begin
     verwaltete Slots, Handler 0060BFF3; der innere Frame
     00607D39/0060B6F3 hat einen echten finally-Koerper
     (Form19.Release; Screen.Cursor := crDefault). }
+  BeginneProgrammarbeit;
   try
     //00607CB0: Registerkarte 2 aktivieren.
     pagWert1.ActivePage := tabBearbeiten;
@@ -3515,6 +3755,7 @@ begin
     //Slots (@LStrClr x11) - gemaess KONVENTION als leerer
     //finally dokumentiert. Handler 0060BFF3 -> @HandleFinally,
     //Resume 0060BFF8 -> 0060BF0B.
+    BeendeProgrammarbeit;
   end;
 end;
 
@@ -4057,6 +4298,48 @@ begin
   FrameGrafikBeimAktivieren(EheFrame);
 end;
 
+procedure TForm1.RuhemodusAusfuehren;
+begin
+  if DataModule2 = nil then Exit;
+  if FTabellenLeerlauf = nil then
+    TabellenLeerlaufStarten(True);
+  if DataModule2.TabellenLeerlaufGeschlossen then
+  begin
+    if FTabellenLeerlauf <> nil then
+      FTabellenLeerlauf.AlsGeschlossenMarkieren;
+    Application.Minimize;
+    Exit;
+  end;
+  if not TabellenLeerlaufDarfSchliessen then
+  begin
+    ShowMessage('Ruhemodus ist zurzeit nicht m' + #246 + 'glich.');
+    Exit;
+  end;
+  if Handle = 0 then Exit;
+  if not LockWindowUpdate(Handle) then
+  begin
+    ShowMessage('Ruhemodus konnte nicht gestartet werden.');
+    Exit;
+  end;
+  FLeerlaufGesperrt := True;
+  if not DataModule2.SchliesseTabellenLeerlauf then
+  begin
+    LockWindowUpdate(0);
+    FLeerlaufGesperrt := False;
+    ShowMessage('Ruhemodus nicht m' + #246 + 'glich: Bitte zuerst Eingaben ' +
+      'speichern und ge' + #246 + 'ffnete Dialoge schlie' + #223 + 'en.');
+    Exit;
+  end;
+  if FTabellenLeerlauf <> nil then
+    FTabellenLeerlauf.AlsGeschlossenMarkieren;
+  Application.Minimize;
+end;
+
+procedure TForm1.Ruhemodus1Click(Sender: TObject);
+begin
+  RuhemodusAusfuehren;
+end;
+
 procedure TForm1.beenden1Click(Sender: TObject);
 begin
   { The data protection is removed before the program is closed. }
@@ -4312,6 +4595,7 @@ begin
     aeussere Frame hat 128 verwaltete Slots, Handler 005DC411; der
     innere Fortschritts-Frame 005D99AD/005DC313; der Schleifen-Frame
     005D9A3C ist eine except-Klausel (005DC239). }
+  BeginneProgrammarbeit;
   try
     //005D979B-005D97A5: Modus 'DatP' merken, Table12 (0C8) oeffnen.
     gModus := 'DatP';                        //005D97A5 (@LStrAsg)
@@ -4378,6 +4662,7 @@ begin
     //([ebp-0EC])) - gemaess KONVENTION als leerer finally dokumentiert.
     //Handler 005DC411 -> @HandleFinally, Resume 005DC416 -> 005DC39F,
     //Epilog 005DC418-005DC41E.
+    BeendeProgrammarbeit;
   end;
 end;
 
@@ -4634,8 +4919,15 @@ end;
 procedure TForm1.FuelleAuswahllisten;
 var
   T: DWORD;
-  Werte: TStringList;
-  I, J: Integer;
+
+  procedure Verdrahte(ACombo: TComboBox);
+  begin
+    ACombo.OnDropDown := ComboVorschlagDropDown;
+    ACombo.OnEnter := ComboVorschlagDropDown;
+    ACombo.OnClick := ComboVorschlagDropDown;
+    ACombo.Items.Clear;
+  end;
+
 begin
   T := GetTickCount;
   if FComboFuelleTimer <> nil then
@@ -4644,70 +4936,29 @@ begin
   FreeAndNil(FPendingNamen);
   FreeAndNil(FPendingQuellen);
 
-  { Die Listen werden hier nur gelesen und sortiert; das Fuellen der
-    Combo-Boxen uebernimmt ein Timer in kleinen Zeitscheiben nach dem
-    Start, damit der Splash-Screen und die Oberflaeche nicht blockieren. }
   DataModule2.OeffneStartNamensliste;
-  Werte := TStringList.Create;
-  try
-    FSammelListe := Werte;
-    DataModule2.LeseStartNamensliste(SammleWert);
-    FSammelListe := nil;
-    AHNProfilMark(Format('  LeseStartNamensliste (%d Werte)', [Werte.Count]), T);
-    Werte.Sort;
-    J := 0;
-    for I := 0 to Werte.Count - 1 do
-      if (J = 0) or (Werte[I] <> Werte[J - 1]) then
-      begin
-        Werte[J] := Werte[I];
-        Inc(J);
-      end;
-    while Werte.Count > J do
-      Werte.Delete(Werte.Count - 1);
-    AHNProfilMark(Format('  SortiereNamensliste (%d Werte)', [Werte.Count]), T);
-    FPendingNamen := Werte;
-    Werte := nil;
-  finally
-    FSammelListe := nil;
-    Werte.Free;
-  end;
-  PumpeSplash;
-
-  { Ortslisten entstehen bei Bedarf; Quellentitel bleiben separate Listen. }
   DataModule2.OeffneStartOrteUndQuellen;
-  Werte := TStringList.Create;
-  try
-    FSammelListe := Werte;
-    DataModule2.LeseStartQuellenliste(SammleWert);
-    FSammelListe := nil;
-    AHNProfilMark(Format('  LeseStartQuellenliste (%d Werte)', [Werte.Count]), T);
-    Werte.Sort;
-    J := 0;
-    for I := 0 to Werte.Count - 1 do
-      if (J = 0) or (Werte[I] <> Werte[J - 1]) then
-      begin
-        Werte[J] := Werte[I];
-        Inc(J);
-      end;
-    while Werte.Count > J do
-      Werte.Delete(Werte.Count - 1);
-    AHNProfilMark(Format('  SortiereQuellenliste (%d Werte)', [Werte.Count]), T);
-    FPendingQuellen := Werte;
-    Werte := nil;
-  finally
-    FSammelListe := nil;
-    Werte.Free;
-  end;
-  PumpeSplash;
+  DataModule2.OeffneStartHofnamen;
+
+  { Die Comboboxen bleiben leer und werden erst beim Aufklappen mit
+    hoechstens 20 Vorschlaegen zum eingegebenen Suchtext gefuellt. }
+  Verdrahte(BearbeitenFrame.cmbWert4);
+  Verdrahte(DetailsFrame.cmbWert10);
+  Verdrahte(DetailsFrame.cmbWert11);
+  Verdrahte(DetailsFrame.cmbWert12);
+  Verdrahte(DetailsFrame.cmbWert13);
+  Verdrahte(DetailsFrame.cmbWert14);
+  Verdrahte(DetailsFrame.cmbWert15);
+  Verdrahte(EheFrame.cmbWert23);
+  Verdrahte(EheFrame.cmbWert24);
+  Verdrahte(EheFrame.cmbWert25);
 
   { The sources of the current person are shown in the combo boxes. }
-  DataModule2.OeffneStartHofnamen;
   DetailsFrame.cmbWert12.Text := DataModule2.tblPersonenQuellet.AsString;
   DetailsFrame.cmbWert13.Text := DataModule2.tblPersonenQuelles.AsString;
   DetailsFrame.cmbWert14.Text := DataModule2.tblPersonenQuelleb.AsString;
   DetailsFrame.cmbWert15.Text := DataModule2.tblPersonenQuelle.AsString;
-  PlaneComboFuelle;
-  AHNProfilMark('  PlaneComboFuelle', T);
+  AHNProfilMark('  ComboVorschlaege verdrahtet', T);
 end;
 
 procedure TForm1.FinalisiereOberflaeche;
@@ -4743,6 +4994,7 @@ end;
 
 destructor TForm1.Destroy;
 begin
+  TabellenLeerlaufBeenden;
   if FComboFuelleTimer <> nil then
   begin
     FComboFuelleTimer.Enabled := False;
@@ -4897,6 +5149,8 @@ var
   i: Integer;
   Dateien: TStringList;
 begin
+  if FTabellenLeerlauf <> nil then
+    TabellenLeerlaufOeffnen;
   { The page with the data of the person is shown again, so that the data
     are not lost when the program is closed. }
   if pagWert1.ActivePage <> tabBearbeiten then
@@ -4931,6 +5185,7 @@ begin
     SpeichereFenstertitelBeiAenderung(gDatenPfad, FStartFenstertitel, Caption);
     gStrWert15 := Copy(Caption, 1, MaxFenstertitelLaenge);
 
+    TabellenLeerlaufBeenden;
     Session.RemoveAllPasswords;
     Application.Terminate;
   end
@@ -5018,6 +5273,7 @@ begin
     FInitialBearbeitenRedrawTimer.OnTimer := InitialBearbeitenRedrawTimerTick;
   end;
   FInitialBearbeitenRedrawTimer.Enabled := True;
+  TabellenLeerlaufStarten;
   AHNProfilLog('FormShow end');
 end;
 
@@ -5444,6 +5700,8 @@ end;
 
 procedure TForm1.Datenlschen1Click(Sender: TObject);
 begin
+  BeginneProgrammarbeit;
+  try
   { All the data is removed: the tables are emptied, the lists are
     cleared and the pictures are removed. }
   pagWert1.ActivePage := tabBearbeiten;
@@ -5575,58 +5833,54 @@ begin
     DataModule2.tblPersonen.Edit;
     DataModule2.tblEhen.Edit;
   end;
+  finally
+    BeendeProgrammarbeit;
+  end;
 end;
 
 procedure TForm1.Sikoein;
-var
-  f: TextFile;
 begin
+  BeginneProgrammarbeit;
+  try
   //005DF5EC: Einlesen einer .hej-Sicherungsdatei. Zuerst wird die
   //Personentabelle aus Textzeilen uebernommen (Feldtrenner #$0F,
   //#$10 markiert im Kommentar den Zeilenumbruch), danach folgen die
   //Nachtabellen mrg/adop/ortv/quellv; zum Schluss werden Datei,
   //Anzeige, Cursor und Menuepunkte zurueckgesetzt.
-  gIntWert131 := 1;
-  if DataModule2.tblPersonen.RecordCount > 1 then
-    Datenlschen1.Click;
+  DataModule2.tblPersonen.Open;
+  DataModule2.tblEhen.Open;
+  dlgWert12.DefaultExt := 'hej';
+  dlgWert12.Filter := 'Sicherungs-Dateien (*.hej)|*.hej';
 
-  if gIntWert131 > 0 then
+  if dlgWert12.Execute then
   begin
-    DataModule2.tblPersonen.Open;
-    DataModule2.tblEhen.Open;
-    dlgWert12.DefaultExt := 'hej';
-    dlgWert12.Filter := 'Sicherungs-Dateien (*.hej)|*.hej';
-
-    if dlgWert12.Execute then
-    begin
-      DataModule2.BeginneSicherungsWiederherstellung;
-      try
-      Screen.Cursor := crHourGlass;
-      BearbeitenFrame.lblWert18.Caption := '';
-      BearbeitenFrame.lblWert18.Refresh;
-      BearbeitenFrame.lblWert18.Visible := True;
-      BearbeitenFrame.lblWert19.Caption := 'Sich.einlesen';
-      BearbeitenFrame.lblWert19.Visible := True;
-      AssignFile(f, dlgWert12.FileName);
-      Reset(f);
-      Form1.Refresh;
-      DataModule2.tblPersonen.DisableControls;
-      DataModule2.tblEhen.DisableControls;
-
-      DataModule2.LeseSicherungsDatei(f, ZeigeListenfortschritt);
-
-      CloseFile(f);
-      BearbeitenFrame.lblWert18.Visible := False;
+    DataModule2.BeginneSicherungsWiederherstellung;
+    try
+    Screen.Cursor := crHourGlass;
+    BearbeitenFrame.lblWert18.Caption := '';
+    BearbeitenFrame.lblWert18.Refresh;
+    BearbeitenFrame.lblWert18.Visible := True;
+    BearbeitenFrame.lblWert19.Caption := 'Sich.einlesen';
+    BearbeitenFrame.lblWert19.Visible := True;
+    Form1.Refresh;
+    DataModule2.tblPersonen.DisableControls;
+    DataModule2.tblEhen.DisableControls;
+    try
+      DataModule2.WiederherstellenAusSicherung(dlgWert12.FileName,
+        ZeigeListenfortschritt, SicherungsStatusAnzeigen);
+    finally
       DataModule2.tblPersonen.EnableControls;
       DataModule2.tblEhen.EnableControls;
-      DataModule2.tblPersonen.IndexName := '';
-      DataModule2.tblPersonen.First;
-      Screen.Cursor := crDefault;
-      listen_akt;
-      BearbeitenFrame.lblWert19.Visible := False;
-      finally
-        DataModule2.BeendeSicherungsWiederherstellung;
-      end;
+    end;
+
+    BearbeitenFrame.lblWert18.Visible := False;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.First;
+    Screen.Cursor := crDefault;
+    listen_akt;
+    BearbeitenFrame.lblWert19.Visible := False;
+    finally
+      DataModule2.BeendeSicherungsWiederherstellung;
     end;
   end;
 
@@ -5634,6 +5888,9 @@ begin
   begin
     neu1.Enabled := True;
     schen1.Enabled := True;
+  end;
+  finally
+    BeendeProgrammarbeit;
   end;
 end;
 
@@ -5665,9 +5922,11 @@ end;
 procedure TForm1.datsich;
 var
   nummer, laufnummer: Integer;
-  f: TextFile;
+  Schreiber: TSicherungsSchreiber;
   ergebnis: TSicherungsDialogErgebnis;
 begin
+  BeginneProgrammarbeit;
+  try
   //005DCD54: Datensicherung: Die Personentabelle und die Nachtabellen
   //mrg/adop/ortv/quellv werden als Textzeilen in eine .hej-Datei
   //geschrieben (Feldtrenner #$0F), danach wird die Anzeige auf den
@@ -5688,41 +5947,49 @@ begin
 
   if ergebnis.Schreiben then
   begin
-    AssignFile(f, ergebnis.ZielDatei);
-    Rewrite(f);
-    if IOResult <> 0 then Exit;
-
-    Form1.Refresh;
-    tabdisab;
-    BearbeitenFrame.dbtNummer.Color := $C0C0C0;
-    DataModule2.tblPersonen.Filtered := False;
-    DataModule2.tblPersonen4.Filtered := False;
-    DataModule2.tblPersonen5.Filtered := False;
-    DataModule2.tblPersonen6.Filtered := False;
-    DataModule2.tblPersonen7.Filtered := False;
-    gJahresFilter := 0;
-    if Pos('Datenschutz', Form1.Caption) > 0 then
-      Form1.Caption := Copy(Form1.Caption, 1, Length(Form1.Caption) - 22);
-    DataModule2.tblPersonen.IndexName := '';
-    DataModule2.tblPersonen.First;
-    Screen.Cursor := crHourGlass;
+    Schreiber := nil;
     try
-      BearbeitenFrame.lblWert19.Caption := 'Sich. schreiben';
-      lab18ein;
-      laufnummer := 0;
+      try
+        Schreiber := TSicherungsSchreiber.CreateDatei(ergebnis.ZielDatei);
+      except
+        Schreiber := nil;
+        Exit;
+      end;
 
-      DataModule2.SchreibeSicherungsPersonen(f, laufnummer,
-        ZeigeListenfortschritt, BereiteSicherungsKommentarVor,
-        SicherungsKommentarZeilen);
+      Form1.Refresh;
+      tabdisab;
+      BearbeitenFrame.dbtNummer.Color := $C0C0C0;
+      DataModule2.tblPersonen.Filtered := False;
+      DataModule2.tblPersonen4.Filtered := False;
+      DataModule2.tblPersonen5.Filtered := False;
+      DataModule2.tblPersonen6.Filtered := False;
+      DataModule2.tblPersonen7.Filtered := False;
+      gJahresFilter := 0;
+      if Pos('Datenschutz', Form1.Caption) > 0 then
+        Form1.Caption := Copy(Form1.Caption, 1, Length(Form1.Caption) - 22);
+      DataModule2.tblPersonen.IndexName := '';
+      DataModule2.tblPersonen.First;
+      Screen.Cursor := crHourGlass;
+      try
+        BearbeitenFrame.lblWert19.Caption := 'Sich. schreiben';
+        lab18ein;
+        laufnummer := 0;
 
-      DataModule2.SchreibeSicherungsNachtabellen(f, laufnummer,
-        ZeigeListenfortschritt);
+        DataModule2.SchreibeSicherungsPersonen(Schreiber, laufnummer,
+          ZeigeListenfortschritt, BereiteSicherungsKommentarVor,
+          SicherungsKommentarZeilen);
+
+        DataModule2.SchreibeSicherungsNachtabellen(Schreiber, laufnummer,
+          ZeigeListenfortschritt);
+        Schreiber.Schliesse;
+      finally
+        Screen.Cursor := crDefault;
+      end;
     finally
-      Screen.Cursor := crDefault;
+      Schreiber.Free;
     end;
   end;
 
-  CloseFile(f);
   BearbeitenFrame.lblWert18.Visible := False;
   BearbeitenFrame.lblWert19.Visible := False;
   tabenab;
@@ -5732,6 +5999,9 @@ begin
   DataModule2.tblPersonen.FindKey([nummer]);
   DataModule2.tblEhen4.IndexName := 'num';
   anzeigen;
+  finally
+    BeendeProgrammarbeit;
+  end;
 end;
 
 procedure TForm1.Datensichern1Click(Sender: TObject);
@@ -5757,13 +6027,7 @@ begin
     AAuftrag.AktuellePersonNummer, Werte,
     AAuftrag.ErzeugeBeziehungsPlan, anzeigen);
   if Trim(Werte.Name) <> '' then
-  begin
-    if BearbeitenFrame.cmbWert4.Items.IndexOf(Werte.Name) < 0 then
-      BearbeitenFrame.cmbWert4.Items.Add(Werte.Name);
-    if DetailsFrame.cmbWert10.Items.IndexOf(Werte.Name) < 0 then
-      DetailsFrame.cmbWert10.Items.Add(Werte.Name);
     schen1.Enabled := True;
-  end;
   ErgaenzeQuellenlisten(Werte.Quelle);
   ErgaenzeQuellenlisten(Werte.Quelleg);
   ErgaenzeQuellenlisten(Werte.Quellet);
@@ -6087,6 +6351,7 @@ var
   kopfOptionen: TFamilienblattKopfOptionen;
   lebensOptionen: TFamilienblattLebensOptionen;
 begin
+  BeginneProgrammarbeit;
   { (005F53E4..005F9A19) Familienblatt als HTML-Datei erzeugen:
     die Startperson und ihre Verwandten werden in eine Textdatei
     'fambl.htm' geschrieben und danach im Webbrowser angezeigt.
@@ -6339,6 +6604,7 @@ begin
     //@LStrClr) - gemaess KONVENTION als leerer finally
     //dokumentiert. Handler 005F9A09 -> @HandleFinally,
     //Resume 005F9A0E -> 005F9966.
+    BeendeProgrammarbeit;
   end;
 end;
 
@@ -7434,6 +7700,7 @@ var
   savedNr: Integer;                  //[ebp-8]   gemerkte Personennummer
   Bezug: TPersonenBezug;
 begin
+  BeginneProgrammarbeit;
   { (005EC774) Excel-Export: nach Rueckfrage wird eine Tab-Textdatei
     mit allen Personen und ihren Ehe-Eintraegen geschrieben. }
   //005EC777-005EC794: mov ecx,0A5 = 165 -> 331 Slots [ebp-4]..[ebp-52C],
@@ -7508,6 +7775,7 @@ begin
     //SEH-Aufraeumen, kommentarbewehrter leerer finally (KONVENTION).
     //Handler 5EEADD -> @HandleFinally, Rueckweg 5EEAE2 ->
     //005EEA55, Epilog 005EEAE7-005EEAEC.
+    BeendeProgrammarbeit;
   end;
 end;
 

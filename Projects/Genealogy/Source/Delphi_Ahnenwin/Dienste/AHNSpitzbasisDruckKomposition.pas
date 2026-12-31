@@ -13,7 +13,7 @@ uses
   AHNGlobals, AHNDatenmodul,
   AHNHelpers, AHNHauptfenster, AHNDruckvorschau,
   AHNSpitzbasisDruckDienst, AHNSpitzbasisDruckVM, AHNSpitzbasisAuswahl,
-  AHNInterneBerichtOptionen;
+  AHNInterneBerichtOptionen, AHNTabellenLeerlauf;
 
 type
   TSpitzbasisDatenPort = class(TInterfacedObject, ISpitzbasisDaten)
@@ -224,6 +224,8 @@ var
   dienst: TSpitzbasisDruckDienst;
   viewModel: TSpitzbasisDruckViewModel;
 begin
+  BeginneProgrammarbeit;
+  try
   daten := TSpitzbasisDatenPort.Create;
   ansicht := TSpitzbasisAnsichtPort.Create;
   dienst := nil;
@@ -237,6 +239,9 @@ begin
     dienst.Free;
     ansicht := nil;
     daten := nil;
+  end;
+  finally
+    BeendeProgrammarbeit;
   end;
 end;
 
