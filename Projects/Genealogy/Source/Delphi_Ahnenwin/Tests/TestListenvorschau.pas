@@ -60,6 +60,7 @@ type
     procedure TestGeneratoroptionenUndWechsel;
     procedure TestAusgabeMeldetAenderungAnGenerator;
     procedure TestGrafikVorschauUndPDF;
+    procedure TestGrafikVorschauFreiFormat;
     procedure TestOrtslistenGeneratorPasstSpaltenAn;
     procedure TestAusgabeNachSchliessenZurueckgesetzt;
     procedure TestVorfahrenlistenVorschauwerkzeuge;
@@ -278,6 +279,71 @@ begin
     if FileExists(Pfad) then DeleteFile(Pfad);
     PDF.Free;
     Foto.Free;
+    Grafik.Free;
+    Vorschau.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestGrafikVorschauFreiFormat;
+var
+  Vorschau: TDruckvorschauForm;
+  Grafik: TMetafile;
+  Zeichenflaeche: TMetafileCanvas;
+  Bild: TImage;
+  PDF: TStringList;
+  Pfad: string;
+  Name: array[0..MAX_PATH] of Char;
+  FreiBreite, FreiHoehe, PdfBreite, PdfHoehe: Integer;
+begin
+  Vorschau := TDruckvorschauForm.Create(nil);
+  Grafik := TMetafile.Create;
+  PDF := TStringList.Create;
+  if GetTempFileName(PChar(GetEnvironmentVariable('TEMP')), 'agf', 0,
+    Name) = 0 then
+    RaiseLastOSError;
+  Pfad := Name;
+  try
+    Grafik.Width := 500;
+    Grafik.Height := 200;
+    Zeichenflaeche := TMetafileCanvas.Create(Grafik, 0);
+    try
+      Zeichenflaeche.TextOut(20, 20, 'FREITEST');
+      Zeichenflaeche.MoveTo(20, 50);
+      Zeichenflaeche.LineTo(350, 50);
+    finally
+      Zeichenflaeche.Free;
+    end;
+    Vorschau.BereiteGrafikVorschauVor(Grafik, 'Freitest');
+    Grafik.Free;
+    Grafik := nil;
+    Bild := Vorschau.FindComponent('FamilienblattVorschauBild') as TImage;
+    Check(Vorschau.chkFrei.Visible, 'Freiformat ist bei der Grafik sichtbar');
+    Check(not Vorschau.chkFrei.Checked);
+    CheckEquals(1123, Bild.Picture.Bitmap.Width);
+    CheckEquals(794, Bild.Picture.Bitmap.Height);
+    Vorschau.chkFrei.Checked := True;
+    Vorschau.chkFreiClick(nil);
+    Check(Vorschau.chkFrei.Checked);
+    FreiBreite := Bild.Picture.Bitmap.Width;
+    FreiHoehe := Bild.Picture.Bitmap.Height;
+    Check(FreiBreite > 0);
+    Check(FreiHoehe > 0);
+    Check(FreiBreite < 1123, 'Freiformat entspricht der Grafikgroesse');
+    Vorschau.ExportiereFamilienblattPDF(Pfad);
+    PDF.LoadFromFile(Pfad);
+    PdfBreite := Round(FreiBreite * 72 / 96);
+    PdfHoehe := Round(FreiHoehe * 72 / 96);
+    Check(Pos('/MediaBox [0 0 ' + IntToStr(PdfBreite) + ' ' +
+      IntToStr(PdfHoehe) + ']', PDF.Text) > 0,
+      'Grafik-PDF verwendet das freie Format');
+    Check(Pos('FREITEST', PDF.Text) > 0, 'Text im freien PDF');
+    Vorschau.btnA3Click(nil);
+    Check(not Vorschau.chkFrei.Checked, 'A3/A4 schaltet das Freiformat ab');
+    CheckEquals(1587, Bild.Picture.Bitmap.Width);
+    CheckEquals(1123, Bild.Picture.Bitmap.Height);
+  finally
+    if FileExists(Pfad) then DeleteFile(Pfad);
+    PDF.Free;
     Grafik.Free;
     Vorschau.Free;
   end;

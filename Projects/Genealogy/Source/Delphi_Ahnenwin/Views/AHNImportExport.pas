@@ -106,6 +106,8 @@ uses
 
 {$R ..\Forms\ImportExport.DFM}
 
+
+
 function OFBUeberschrift(var AWert: AnsiString): Boolean;
 var
   Eingabe: string;
@@ -129,7 +131,7 @@ begin
   Result := PersonenfelderFuerAusgabe(AKommentar, MitUID, MitAenderung);
 end;
 
-procedure SchreibeGedcomFormAbsender(var ADatei: TextFile);
+procedure SchreibeGedcomFormAbsender(ADatei: TGedcomDatei);
 var
   Absender: TGedcomAbsender;
 begin
@@ -142,7 +144,7 @@ begin
   SchreibeGedcomAbsender(ADatei, Absender, gIntWert35 = 1);
 end;
 
-procedure SchreibeGedcomFormKopf(var ADatei: TextFile);
+procedure SchreibeGedcomFormKopf(ADatei: TGedcomDatei);
 begin
   SchreibeGedcomKopf(ADatei, Form1.dlgWert1.FileName,
     Form27.radANSI.Checked, Form27.radUTF8.Checked, Form27.radUnicode.Checked,
@@ -1494,8 +1496,17 @@ var
   notizMerker: Integer;             {NOTES-Merker (erstr. '1 NOTE' / folg. '2 CONT')}
   familienIndex: Integer;            {FAMS/FAM/FAMC-Loop-Index (Original [esi])}
   childIdx: Integer;        {CHIL-Loop-Index, [ebp-0C] personNr-Slot-Reuse}
+  Ausgabe: TGedcomStreamDatei;
+  AltPersonen, AltVorfahren, AltQuellen, AltQuellenTitel: TDataSet;
+  ExportGestartet: Boolean;
 begin
   SicherstellenDaten;
+  Ausgabe := nil;
+  ExportGestartet := False;
+  AltPersonen := nil;
+  AltVorfahren := nil;
+  AltQuellen := nil;
+  AltQuellenTitel := nil;
   BeginneProgrammarbeit;
   try
   { 005B5224: GEDCOM-Export "v" (GEDCOM 5.5.1) - stellt alle Daten der
@@ -1516,21 +1527,31 @@ begin
   krg := FPersonen.FieldByName('Nummer').AsInteger;                  {005B5274}
   Form26.Hide;                                               {005B5281}
   Form26.ModalResult := 2;                                   {005B528D}
+  AltPersonen := FPersonen;
+  AltVorfahren := FVorfahren;
+  AltQuellen := FGedcomQuellen;
+  AltQuellenTitel := FGedcomQuellenTitel;
+  DataModule2.BeginneGedcomExport;
+  ExportGestartet := True;
+  FPersonen := DataModule2.GedcomExportPersonenDataSet;
+  FVorfahren := DataModule2.GedcomExportVorfahrenDataSet;
+  FGedcomQuellen := DataModule2.GedcomExportQuellenDataSet;
+  FGedcomQuellenTitel := DataModule2.GedcomExportQuellenTitelDataSet;
   gStrTextWert37 := '';                                       {005B5299}
   st1 := '';                                                   {005B5252..5265 LStrClr [ebp-14/-1C/-28]}
   st3 := '';
   DataModule2.Sortiere(FGedcomQuellen, soQuelle);                     {005B52AB}
   gStrTextWert37 := DataModule2.LeseGedcomVorfahrenAuswahl;
   st4 := Form1.dlgWert1.FileName;                         {005B5323 GetFileName +3FC}
-  System.Assign(gObjReserve3, st4);                         {005B5336 Assign Dateivariable}
   Form1.dlgWert1.DefaultExt := 'ged';                       {005B534B..5350 +74 @LStrAsg}
   Form1.dlgWert1.Filter := IEGedcomDateifilter;  {005B5365..536A +60 @LStrAsg}
   Form1.dlgWert1.Options := [ofHideReadOnly];               {005B537C..5382 dword +5C := 2}
-  Rewrite(gObjReserve3);                                    {005B538A RewritText + IOTest}
-  SchreibeGedcomFormKopf(gObjReserve3);
-  SchreibeGedcomFormAbsender(gObjReserve3);
+  Ausgabe := TGedcomStreamDatei.CreateDatei(st4);
+  SchreibeGedcomFormKopf(Ausgabe);
+  SchreibeGedcomFormAbsender(Ausgabe);
   Form27.Visible := False;                                   {005B5E39 TCustomForm.SetVisible(False)}
   Form1.BearbeitenFrame.ZeigeGedcomSchreibfortschritt('0 %'); {005B5E4D-005B5EB3}
+  Form1.StarteGedcomExportFortschritt;
   gNumWert3 := FVorfahren.RecordCount;          {005B5EC2 vtbl+14C}
   DataModule2.Sortiere(FPersonen, soStandard);                        {005B5ED4 +5C SetIndexName('')}
   DataModule2.Sortiere(FVorfahren, soStandard);                       {005B5EE3 +1D0 SetIndexName('')}
@@ -1547,55 +1568,58 @@ begin
   FVorfahren.First;                                 {005B5F41; jmp in while-Bedingung 005B8B7D}
   while not FVorfahren.Eof do                       {005B8B7D Bedingung}
   begin
-    proz := Round(personNr / gNumWert3 * 100);           {005B5F4B..5F5C fild/fdiv/fmul 100 + ROUND}
-    Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(proz) + ' %';          {005B5F63..5F91 ' %' + SetText}
-    Form1.BearbeitenFrame.lblWert18.Refresh;                                   {005B5FA3}
+    if gNumWert3 > 0 then
+      proz := Round(personNr / gNumWert3 * 100)
+    else
+      proz := 0;
+    Form1.ZeigeGedcomExportFortschritt(IntToStr(proz) + ' %');
     notizMerker := 0;                                                  {005B5FA8 xor notizMerker notizMerker - NOTES-Merker}
-    SchreibeGedcomPersonKennung(gObjReserve3, personNr);
+    SchreibeGedcomPersonKennung(Ausgabe, personNr);
     uNr := FVorfahren.FieldByName('Nummer').AsInteger;
     DataModule2.PositionierePerson(uNr);
     Person := DataModule2.LeseGedcomExportPerson;
-    SchreibeGedcomPersonFelder(gObjReserve3, Person, gIntWert35 = 1, True);
-    FGedcomQuellenTitel.First;                                  {005B66C5 +530}
+    SchreibeGedcomPersonFelder(Ausgabe, Person, gIntWert35 = 1, True);
     if Trim(Person.Quelle) <> '' then
-      SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, Ausgabe,
         Person.Quelle, True, @st3);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeGeburt);
-    if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
+    if SchreibeGedcomPersonEreigniskopf(Ausgabe, Ereignis) then
     begin
-      SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
+      SchreibeGedcomEreignisOrtMitVerweis(DataModule2, Ausgabe,
         Ereignis.Ort, st1, gIntWert35 = 1);
-      SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, Ausgabe,
         Person.Geburtsquelle, False, @st3);
     end;
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTaufe);
-    if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
+    if SchreibeGedcomPersonEreigniskopf(Ausgabe, Ereignis,
+      Trim(Person.Taufpaten) <> '') then
     begin
-      SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
+      SchreibeGedcomEreignisOrtMitVerweis(DataModule2, Ausgabe,
         Ereignis.Ort, st1, gIntWert35 = 1);
-      SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, Ausgabe,
         Person.Taufquelle, False, @st3);
     end;
-    SchreibeGedcomTaufpaten(gObjReserve3, Person, gIntWert35 = 1);
+    SchreibeGedcomTaufpaten(Ausgabe, Person, gIntWert35 = 1);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTod);
-    if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
+    if SchreibeGedcomPersonEreigniskopf(Ausgabe, Ereignis,
+      Trim(Person.Todesursache) <> '') then
     begin
-      SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
+      SchreibeGedcomEreignisOrtMitVerweis(DataModule2, Ausgabe,
         Ereignis.Ort, st1, gIntWert35 = 1);
-      SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, Ausgabe,
         Person.Sterbequelle, False, @st3);
     end;
-    SchreibeGedcomTodesursache(gObjReserve3, Person, gIntWert35 = 1);
+    SchreibeGedcomTodesursache(Ausgabe, Person, gIntWert35 = 1);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeBestattung);
-    if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
+    if SchreibeGedcomPersonEreigniskopf(Ausgabe, Ereignis) then
     begin
-      SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
+      SchreibeGedcomEreignisOrtMitVerweis(DataModule2, Ausgabe,
         Ereignis.Ort, st1, gIntWert35 = 1);
-      SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, Ausgabe,
         Person.Bestattungsquelle, False, @st3);
     end;
-    SchreibeGedcomWohnsitz(gObjReserve3, Person, gIntWert35 = 1, True);
-    SchreibeGedcomPersonZusatzNotizen(gObjReserve3, Person, notizMerker,
+    SchreibeGedcomWohnsitz(Ausgabe, Person, gIntWert35 = 1, True);
+    SchreibeGedcomPersonZusatzNotizen(Ausgabe, Person, notizMerker,
       gIntWert35 = 1, True);
     if not Form27.chkTexteausschlie223en.Checked then
       if DataModule2.HatGedcomPersonKommentar then
@@ -1603,14 +1627,13 @@ begin
       Form1.BearbeitenFrame.memKommentar.Clear;
       DataModule2.LeseGedcomPersonKommentar(
         Form1.BearbeitenFrame.memKommentar.Lines);
-      SchreibeGedcomKommentar(gObjReserve3, Form1.BearbeitenFrame.memKommentar.Lines,
+      SchreibeGedcomKommentar(Ausgabe, Form1.BearbeitenFrame.memKommentar.Lines,
         notizMerker, notizIndex, gIntWert35 = 1, True);
     end;
     if (gStrSortierListe3.Count > 0) or (gStrSortierListe32.Count > 0) then
-      SchreibeGedcomVorfahrenFamilienverweise(gObjReserve3, gStrSortierListe3,
+      SchreibeGedcomVorfahrenFamilienverweise(Ausgabe, gStrSortierListe3,
         gStrSortierListe32, DataModule2.LeseGedcomVorfahrenLaufnummer);
     personNr := personNr + 1;                                     {005B8B3A inc [ebp-0C]}
-    DataModule2.Suche(FPersonen, [krg]);                            {005B8B3D..8B5A [ebp-8]=krg als FindKey-Wert}
     FVorfahren.Next;                                     {005B8B67}
   end;                                                            {while not Table24.Eof - Kopf 005B8B7D/8B8C}
   {Familien-Export: 'lfn'-Index, HUSB/WIFE/CHIL pro Paar-Eintrag}
@@ -1619,7 +1642,7 @@ begin
   notizIndex := gStrSortierListe3.Count;                                {005B8BB1 [ebp-30]}
   for familienIndex := 0 to notizIndex - 1 do                                {005B8BC4..005BA0DA}
   begin
-    SchreibeGedcomVorfahrenFamilienkopf(gObjReserve3,
+    SchreibeGedcomVorfahrenFamilienkopf(Ausgabe,
       gStrSortierListe3[familienIndex]);
     {--- C5 (005B8EF9..005BA1B8): Paar-Positionierung, MARR-RELI, MARR-CIVIL, DIV, not-marr ---}
     u := Copy(gStrSortierListe3[familienIndex], 1, 6);                     {005B8EF9..8F32}
@@ -1628,7 +1651,7 @@ begin
     begin
       DataModule2.PositioniereGedcomVorfahrenEhe(
         gStrSortierListe3[familienIndex], notizIndex);
-      SchreibeGedcomVorfahrenEhe(DataModule2, gObjReserve3,
+      SchreibeGedcomVorfahrenEhe(DataModule2, Ausgabe,
         DataModule2.LeseGedcomExportEhe, gStrSortierListe3[familienIndex],
         st1, st3, gIntWert35 = 1);
     end;                                                       {Pa-Eintrag - Ende (FAM-Loop-Body)}
@@ -1644,7 +1667,8 @@ begin
         childIdx := 1;                                         {005BA1FD [ebp-0C]}
         repeat                                                 {005BA204..BA879}
           uLoc := Copy(st1, childIdx * 7 - 6, 6);              {005BA208..BA21C LStrCopy}
-          SchreibeGedcomOrt(gObjReserve3, StrToInt(uLoc),
+          DataModule2.PositioniereGedcomEreignisOrt(StrToInt(uLoc)); {005BA26E..BA282 SetRecNo}
+          SchreibeGedcomOrt(Ausgabe, StrToInt(uLoc),
             DataModule2.LeseGedcomExportOrt, gIntWert35 = 1, True);
           Inc(childIdx);                                     {005BA873 [ebp-0C]}
           Dec(notizIndex);                                     {005BA876 [ebp-30]}
@@ -1663,8 +1687,8 @@ begin
       uLoc := uLoc + '*';                                    {005BA8DD..BA8E8 LStrCat [ebp-978]}
       if Pos(uLoc, st3) > 0 then                             {005BA8ED..BA8FD LStrPos - jle -> 005BB3C2 (Next)}
       begin
-        SchreibeGedcomQuelle(gObjReserve3, DataModule2.LeseGedcomExportQuelle,
-          notizIndex, childIdx, gIntWert35 = 1, True);
+        SchreibeGedcomQuelle(Ausgabe, DataModule2.LeseGedcomExportQuelle,
+          gIntWert35 = 1, True);
       end;
       FGedcomQuellenTitel.Next;                              {005BB3CA}
       if FGedcomQuellenTitel.Eof then                        {005BB3D7..BB3F5}
@@ -1674,17 +1698,26 @@ begin
     st3 := '';                                               {005BB3F5..BB3FD LStrClr [ebp-28]}
     Form1.BearbeitenFrame.lblWert18.Hide;                                      {005BB402..BB40A Form1+400}
     Form1.BearbeitenFrame.lblWert19.Hide;                                      {005BB416..BB41C Form1+404}
-    WriteLn(gObjReserve3, '0 TRLR');                        {005BB421..BB43A}
-    CloseFile(gObjReserve3);                                {005BB43A..BB444}
+    Ausgabe.SchreibeZeile('0 TRLR');                        {005BB421..BB43A}
+    Ausgabe.Schliesse;                                {005BB43A..BB444}
     gStrSortierListe3.Free;                                      {005BB444..BB44E}
     gStrSortierListe32.Free;                                      {005BB44E..BB458}
     Form1.Refresh;                                           {005BB45D..BB464}
-    DataModule2.Sortiere(FPersonen, soStandard);                      {005BB469..BB475 [5C]}
+    DataModule2.Sortiere(AltPersonen, soStandard);                      {005BB469..BB475 [5C]}
     u := IntToStr(krg);                                      {005BB475..BB492 [ebp-168] VarType 0B}
-    DataModule2.Suche(FPersonen, [krg]);                       {005BB485..BB497 [5C]}
+    DataModule2.Suche(AltPersonen, [krg]);                       {005BB485..BB497 [5C]}
     Form1.anzeigen;                                          {005BB49E TForm1.anzeigen}
   end;
   finally
+    if ExportGestartet then
+    begin
+      FPersonen := AltPersonen;
+      FVorfahren := AltVorfahren;
+      FGedcomQuellen := AltQuellen;
+      FGedcomQuellenTitel := AltQuellenTitel;
+      DataModule2.BeendeGedcomExport;
+    end;
+    FreeAndNil(Ausgabe);
     BeendeProgrammarbeit;
   end;
 end;
@@ -1858,15 +1891,14 @@ end;
 
 procedure TForm3.ZeigeGedcomVorbereitungFortschritt(ANummer: Integer);
 begin
-  Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(ANummer);
-  Form1.BearbeitenFrame.lblWert18.Refresh;
+  Form1.ZeigeGedcomExportFortschritt(IntToStr(ANummer));
 end;
 
 procedure TForm3.ZeigeGedcomPaarFortschritt(ANummer, AGesamt: Integer);
 begin
-  Form1.BearbeitenFrame.lblWert18.Caption :=
-    IntToStr(Round(ANummer / AGesamt * 100 / 2)) + ' %';
-  Form1.BearbeitenFrame.lblWert18.Refresh;
+  if AGesamt > 0 then
+    Form1.ZeigeGedcomExportFortschritt(
+      IntToStr(Round(ANummer / AGesamt * 100 / 2)) + ' %');
 end;
 
 procedure TForm3.gedaus;
@@ -1874,7 +1906,7 @@ var
   Ereignis: TGedcomPersonEreignis;
   Person: TGedcomExportPerson;
   Paar: TGedcomExportPaar;
-  f: TextFile;                  {005A7C5B [ebp-20C] Export-Textdatei (lokal, nicht gObjReserve3)}
+  f: TGedcomStreamDatei;        {005A7C5B [ebp-20C] Export-Stream (lokal)}
   fname: AnsiString;            {005A7D73 [ebp-210] SaveDialog1.FileName}
   dead2: AnsiString;            {005A8E0B [ebp-24] toter String (einziges Vorkommen := '')}
   dead3: AnsiString;            {005A8E4C [ebp-34] toter String (einziges Vorkommen := '')}
@@ -1885,8 +1917,18 @@ var
   personenZaehler: Integer;                  {005A8E04 [ebp-8] Person-Zaehler (Start 1)}
   locList: AnsiString;          {005A8E44 [ebp-30] '*'-Liste der _LOC-Nummern}
   notizMerker: Integer;               {005A8EE0 [ebp-14] Merker pro Person (Start 0; gedausv haelt ihn in edi)}
+  AltPersonen, AltPaare, AltOrte, AltQuellenTitel: TDataSet;
+  ExportGestartet: Boolean;
+  gesamtPersonen: Integer;
+  ortNummer: Integer;
 begin
   SicherstellenDaten;
+  f := nil;
+  ExportGestartet := False;
+  AltPersonen := nil;
+  AltPaare := nil;
+  AltOrte := nil;
+  AltQuellenTitel := nil;
   BeginneProgrammarbeit;
   try
   { 005A7C40: gedaus - GEDCOM-Export (5.5.1) in die ueber SaveDialog1
@@ -1910,18 +1952,29 @@ begin
   Form26.Hide;                                       //005A7D1C..D23 TCustomForm.Hide
   Form26.ModalResult := 2;                           //005A7D28..D2F [24C] FModalResult
   Form1.Refresh;                                     //005A7D39..D40 TControl.Refresh
+  anzahl := FPersonen.RecordCount;                //005A891C..8929 vtbl+14C [ebp-10]
+  gesamtPersonen := anzahl;
+  nummerRettung := FPersonen.FieldByName('Nummer').AsInteger;            //005A892C..8939 vtbl+58 [ebp-20]
+  AltPersonen := FPersonen;
+  AltPaare := FPaare;
+  AltOrte := FOrte;
+  AltQuellenTitel := FGedcomQuellenTitel;
+  DataModule2.BeginneGedcomExport;
+  ExportGestartet := True;
+  FPersonen := DataModule2.GedcomExportPersonenDataSet;
+  FPaare := DataModule2.GedcomExportPaareDataSet;
+  FOrte := DataModule2.GedcomExportOrteDataSet;
+  FGedcomQuellenTitel := DataModule2.GedcomExportQuellenTitelDataSet;
   fname := Form1.dlgWert1.FileName;               //005A7D73..D86 GetFileName +3FC
-  System.Assign(f, fname);                           //005A7D8B..D93 @Assign auf [ebp-20C]
   Form1.dlgWert1.DefaultExt := 'ged';             //005A7D98..DAD [74]
   Form1.dlgWert1.Filter := IEGedcomDateifilter; //005A7DB2..DC7 [60]
   Form1.dlgWert1.Options := [ofHideReadOnly];     //005A7DCC..DDF [5C] := 2
-  Rewrite(f);                                        //005A7DE2..DE9 @RewritText + @_IOTest
+  f := TGedcomStreamDatei.CreateDatei(fname);
   SchreibeGedcomFormKopf(f);
   SchreibeGedcomFormAbsender(f);
   Form27.Visible := False;                                 //005A8894..889D SetVisible(0)
   Form1.BearbeitenFrame.ZeigeGedcomSchreibfortschritt(' '); //005A88A2-005A8917
-  anzahl := FPersonen.RecordCount;                //005A891C..8929 vtbl+14C [ebp-10]
-  nummerRettung := FPersonen.FieldByName('Nummer').AsInteger;            //005A892C..8939 vtbl+58 [ebp-20]
+  Form1.StarteGedcomExportFortschritt;
   DataModule2.BereiteGedcomElternBeziehungenVor(ZeigeGedcomVorbereitungFortschritt);
   DataModule2.Sortiere(FPersonen, soStandard);                   //005A8C86..8C8D
   FPersonen.First;                             //005A8C92
@@ -1949,9 +2002,11 @@ begin
     Personenschleife ueber Table1 (Kopf = Fortschrittsanzeige). }
   while not FPersonen.Eof do                   //005A8E73 jmp->ABEEC
   begin
-    zeile := IntToStr(Round(personenZaehler / anzahl * 100 / 2) + 50) + ' %'; //005A8E78..8EA4 fild/fdiv/fmul100/fdiv2 ROUND +32(=50)
-    Form1.BearbeitenFrame.lblWert18.Caption := zeile;                          //005A8EB4 [400] SetText
-    Form1.BearbeitenFrame.lblWert18.Refresh;                               //005A8ECC
+    if gesamtPersonen > 0 then
+      zeile := IntToStr(Round(personenZaehler / gesamtPersonen * 100 / 2) + 50) + ' %'
+    else
+      zeile := '50 %';
+    Form1.ZeigeGedcomExportFortschritt(zeile);
     notizMerker := 0;                                          //005A8EDE..8EE0 [ebp-14]
     Person := DataModule2.LeseGedcomExportPerson;
     SchreibeGedcomPersonKennung(f, Person.Nummer);
@@ -1964,28 +2019,27 @@ begin
     begin
       SchreibeGedcomEreignisOrtMitVerweis(DataModule2, f, Ereignis.Ort,
         locList, gIntWert35 = 1);
-      FGedcomQuellenTitel.First;                          //005A9A02 innerhalb BIRT (Skip 96D9 -> 9AD1)
       if Trim(Person.Geburtsquelle) <> '' then
         SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
           Person.Geburtsquelle, False, nil);
     end;
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTaufe);
-    if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
+    if SchreibeGedcomPersonEreigniskopf(f, Ereignis,
+      Trim(Person.Taufpaten) <> '') then
     begin
       SchreibeGedcomEreignisOrtMitVerweis(DataModule2, f, Ereignis.Ort,
         locList, gIntWert35 = 1);
-      DataModule2.Sortiere(FGedcomQuellenTitel, soTitel);              //005A9E52 Reset im CHR-Block
       if Trim(Person.Taufquelle) <> '' then
         SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
           Person.Taufquelle, False, nil);
     end;
     SchreibeGedcomTaufpaten(f, Person, gIntWert35 = 1);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTod);
-    if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
+    if SchreibeGedcomPersonEreigniskopf(f, Ereignis,
+      Trim(Person.Todesursache) <> '') then
     begin
       SchreibeGedcomEreignisOrtMitVerweis(DataModule2, f, Ereignis.Ort,
         locList, gIntWert35 = 1);
-      FGedcomQuellenTitel.First;                           //005AA374
       if Trim(Person.Sterbequelle) <> '' then
         SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
           Person.Sterbequelle, False, nil);
@@ -1997,7 +2051,6 @@ begin
       SchreibeGedcomEreignisOrtMitVerweis(DataModule2, f, Ereignis.Ort,
         locList, gIntWert35 = 1);
     end;                                                    // BURI-Ende vor A891
-    FGedcomQuellenTitel.First;                              //005AA891 ausserhalb BURI
     if Trim(Person.Bestattungsquelle) <> '' then
       SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
         Person.Bestattungsquelle, False, nil);
@@ -2028,8 +2081,8 @@ begin
       zeile := Zahl6(FPersonen.FieldByName('Nummer').AsInteger); //005ABDDC..BDEF zeile = eigene 6er-Nr
       if Pos(zeile + '*', gStrTextWert38) > 0 then             //005ABE04..BE17 jle->ABED4
       begin
-        WriteLn(f, '1 ADOP');                             //005ABE1D..E2E
-        WriteLn(f, '2 FAMC @F' +                            //005ABE33..ECF (Push Lit, CatN3)
+        f.SchreibeZeile('1 ADOP');                             //005ABE1D..E2E
+        f.SchreibeZeile('2 FAMC @F' +                            //005ABE33..ECF (Push Lit, CatN3)
           IntToStr(StrToInt(Copy(gStrTextWert38,
             Pos(zeile + '*', gStrTextWert38) + 7, 6))) + '@');
       end;
@@ -2050,11 +2103,15 @@ begin
   end;                                                    // While-Ende: Kopf je->BF1F
   FPaare.Close;                              //005AD2D8..D2E0
   if Trim(locList) <> '' then                             //005AD2E5..D2FA jbe->DC3D
-    for personenZaehler := 1 to                                        //005AD300..D324 jle->DC3D
-      Round(Length(locList) / 7) - 1 do
+    { Das Original zaehlte hier Round(Length/7)-1 und liess damit den
+      letzten _LOC-Satz ungeschrieben (verwaister @P-Verweis). Fuer die
+      vollstaendige Ausgabe werden alle gesammelten Nummern geschrieben. }
+    for personenZaehler := 1 to                                        //005AD300..D324
+      Round(Length(locList) / 7) do
     begin
-      SchreibeGedcomOrt(f,
-        StrToInt(Copy(locList, 7 * (personenZaehler - 1) + 1, 6)),
+      ortNummer := StrToInt(Copy(locList, 7 * (personenZaehler - 1) + 1, 6));
+      DataModule2.PositioniereGedcomEreignisOrt(ortNummer);             //005AD398..D3AC SetRecNo
+      SchreibeGedcomOrt(f, ortNummer,
         DataModule2.LeseGedcomExportOrt, gIntWert35 = 1, False);
     end;                                                  //005ADC33..DC37 jne->D331 (Danach 005ADC3D)
   FGedcomQuellenTitel.Open;                                //005ADC3D..DC45 TDataSet.Open
@@ -2064,18 +2121,27 @@ begin
     while not FGedcomQuellenTitel.Eof do                   //005ADC81 jmp->E712
     begin
       SchreibeGedcomQuelle(f, DataModule2.LeseGedcomExportQuelle,
-        anzahl, personenZaehler, gIntWert35 = 1, False);
+        gIntWert35 = 1, False);
       FGedcomQuellenTitel.Next;                            //005AE6F4..E6FC TDataSet.Next
     end;                                                   //005AE701..E710 jne->E727 //005AE712..E721 je->DC86 (Kopf)
   Form1.BearbeitenFrame.lblWert18.Hide;                                     //005AE727..E734 [400] TControl.Hide
   Form1.BearbeitenFrame.lblWert19.Hide;                                     //005AE739..E746 [404] TControl.Hide
-  WriteLn(f, '0 TRLR');                                   //005AE74B..E75C
-  CloseFile(f);                                           //005AE761..E768 @Close + @_IOTest
+  f.SchreibeZeile('0 TRLR');                                   //005AE74B..E75C
+  f.Schliesse;                                           //005AE761..E768 @Close + @_IOTest
   Form1.Refresh;                                          //005AE76D..E774 TControl.Refresh
-  DataModule2.Sortiere(FPersonen, soStandard);                     //005AE779..E780 [5C] xor edx = ''
-  DataModule2.Suche(FPersonen, [nummerRettung]);                      //005AE785..E7A2 [5C] offener Array-Index 0, Result ungenutzt
+  DataModule2.Sortiere(AltPersonen, soStandard);                     //005AE779..E780 [5C] xor edx = ''
+  DataModule2.Suche(AltPersonen, [nummerRettung]);                      //005AE785..E7A2 [5C] offener Array-Index 0, Result ungenutzt
   Form1.anzeigen;                                         //005AE7A7..E7AE
   finally
+    if ExportGestartet then
+    begin
+      FPersonen := AltPersonen;
+      FPaare := AltPaare;
+      FOrte := AltOrte;
+      FGedcomQuellenTitel := AltQuellenTitel;
+      DataModule2.BeendeGedcomExport;
+    end;
+    FreeAndNil(f);
     BeendeProgrammarbeit;
   end;
 end;

@@ -11,7 +11,7 @@ object TextFrame: TTextFrame
     Top = 40
     Width = 617
     Height = 433
-    Hint = 'Zeilenumbruch mit [Strg][Eingabetaste]'
+    Hint = 'Zeilenumbruch mit [Eingabetaste]'
     DataField = 'Kommentar'
     DataSource = dscKommentar
     Font.Charset = ANSI_CHARSET

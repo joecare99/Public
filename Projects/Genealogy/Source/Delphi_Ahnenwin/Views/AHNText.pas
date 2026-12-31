@@ -18,6 +18,7 @@ type
   public
     procedure BindeDaten(ADataSet: TDataSet);
     procedure SetzeTextAktionen(const AAktionen: ITextAktionen);
+    procedure FokussiereKommentar;
     procedure ZeigeTitel(const AName, AVorname, AGebjahr, ATaufjahr,
       AStjahr, ABegjahr: AnsiString);
   end;
@@ -37,6 +38,12 @@ end;
 procedure TTextFrame.SetzeTextAktionen(const AAktionen: ITextAktionen);
 begin
   FAktionen := AAktionen;
+end;
+
+procedure TTextFrame.FokussiereKommentar;
+begin
+  if dbmKommentar.CanFocus then
+    dbmKommentar.SetFocus;
 end;
 
 procedure TTextFrame.ZeigeTitel(const AName, AVorname, AGebjahr, ATaufjahr,

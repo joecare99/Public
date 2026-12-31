@@ -100,11 +100,12 @@ end;
 
 procedure TForm33.FormKeyPress(Sender: TObject; var Key: Char);
 begin
-  { The return key is passed on to the form. }
+  { Enter bestaetigt den Dialog direkt; kein PostMessage an das eigene
+    Handle, weil KeyPreview sonst WM_CHAR erneut zustellt (Endlosschleife). }
   if Key = #13 then
   begin
     Key := #0;
-    PostMessage(Handle, WM_KEYDOWN, VK_RETURN, 0);
+    bbtFertig.Click;
   end;
 end;
 

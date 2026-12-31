@@ -16,6 +16,7 @@ type
     procedure TestNotizenMitKontextUndReferenzen;
     procedure TestAliasQuellenUndOrtsdaten;
     procedure TestOriginalOrtsformatUndFPOST;
+    procedure TestOrtsnameMitKommaAusLoc;
     procedure TestFamilienWohnortUndAdresse;
     procedure TestRufnameSpitznameUndTodesursache;
     procedure TestVornamenMitKomma;
@@ -232,6 +233,39 @@ begin
     CheckEquals('BROOWOJO93FH', E.Ortsdaten.Gov);
     CheckEquals('N53.320000', E.Ortsdaten.Breite);
     CheckEquals('E18.420000', E.Ortsdaten.Laenge);
+  finally
+    M.Free;
+    D.Free;
+  end;
+end;
+
+procedure TGedcomModellTests.TestOrtsnameMitKommaAusLoc;
+var
+  D: TGedcomDokument;
+  M: TGedcomModell;
+  P: TGedcomPerson;
+  E: TGedcomEreignis;
+begin
+  Schreibe(
+    '0 HEAD'#13#10'1 PLAC'#13#10'2 FORM place, county, state, country'#13#10 +
+    '0 @I1@ INDI'#13#10'1 NAME Max /Muster/'#13#10 +
+    '1 BIRT'#13#10'2 PLAC Bargen, Asbach'#13#10 +
+    '3 _LOC @P1@'#13#10 +
+    '0 @P1@ _LOC'#13#10'1 NAME Bargen, Asbach'#13#10 +
+    '1 _FCNTY Kreis'#13#10'1 _FSTAE Land'#13#10'1 _FCTRY DE'#13#10 +
+    '0 TRLR'#13#10);
+  D := TGedcomDokument.Create;
+  M := nil;
+  try
+    D.LadeDatei(FDatei);
+    M := TGedcomModell.Create(D);
+    P := M.Person('@I1@');
+    E := TGedcomEreignis(P.Ereignisse[0]);
+    CheckEquals('Bargen, Asbach', E.Ortsdaten.Name,
+      'Komma im Ortsnamen bleibt aus dem _LOC-Namen erhalten');
+    CheckEquals('Kreis', E.Ortsdaten.Kreis);
+    CheckEquals('Land', E.Ortsdaten.Bundesland);
+    CheckEquals('DE', E.Ortsdaten.Staat);
   finally
     M.Free;
     D.Free;

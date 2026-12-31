@@ -179,6 +179,8 @@ var
   gIntWert125: Integer; //0061F2D0  used by Unit12, Unit13
   gIntWert126: Integer; //0061F2D4  used by Unit12, Unit13
   gIntWert127: Integer; //0061F2D8  used by Unit12
+  gGrafikVorfahrenZentriert: Boolean;
+  gGrafikVorfahrenLueckenHalbspalten: Integer;
   gIntWert13: Integer; //0061F2DC  used by Unit13
   gStrReserve3: AnsiString; //0061F2E0  used by Unit13
   gStrReserve4: AnsiString; //0061F2E4  used by Unit13

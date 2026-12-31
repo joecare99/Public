@@ -165,6 +165,8 @@ type
     procedure TestNameOhneBekenntnis;
     procedure TestNachfahrenlayoutUnabhaengigesRaster;
     procedure TestVorfahrenNormalisierungUnabhaengigesRaster;
+    procedure TestVorfahrenLueckenfuellungHalbspalten;
+    procedure TestVorfahrenZentriertHalbspalten;
     procedure TestRasterVerschieben;
     procedure TestGrafikPersonentexte;
     procedure TestGrafikTextumbruch;
@@ -2263,6 +2265,10 @@ begin
     CheckEquals('Grafiktext', string(PAnsiString(PAnsiChar(Ziel) + 408 + 72)^));
     BereiteVorfahrenZeileVor(Quelle^, Ziel^, 1, 1, Masse);
     CheckEquals(246, Ziel^[1][0]);
+    Quelle^[1][0] := 6;
+    BereiteVorfahrenZeileVor(Quelle^, Ziel^, 1, 1, Masse, True);
+    CheckEquals(246, Ziel^[1][0],
+      'Halbspaltenposition wird auf dieselbe Pixelposition abgebildet');
   finally
     PAnsiString(PAnsiChar(Quelle) + 408 + 72)^ := '';
     PAnsiString(PAnsiChar(Ziel) + 408 + 72)^ := '';
@@ -2724,6 +2730,139 @@ begin
     NormalisiereVertikaleVorfahren(Raster^);
     CheckEquals(7, Raster^[1][1]);
     CheckEquals(4, Raster^[2][1]);
+  finally
+    Dispose(Raster);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenLueckenfuellungHalbspalten;
+var
+  Raster: ^TChartRows;
+  I: Integer;
+
+  procedure Initialisiere;
+  var
+    J: Integer;
+  begin
+    FillChar(Raster^, SizeOf(Raster^), 0);
+    for J := 1 to 7 do
+    begin
+      Raster^[J][2] := J;
+      Raster^[J][3] := J;
+      if J = 1 then
+        Raster^[J][5] := 1
+      else if J <= 3 then
+        Raster^[J][5] := 2
+      else
+        Raster^[J][5] := 3;
+    end;
+    Raster^[1][7] := 2;
+    Raster^[1][8] := 3;
+    Raster^[2][7] := 4;
+    Raster^[2][8] := 5;
+    Raster^[3][7] := 6;
+    Raster^[3][8] := 7;
+    Raster^[1][0] := 1;
+    Raster^[2][0] := 1;
+    Raster^[3][0] := 4;
+    Raster^[4][0] := 1;
+    Raster^[5][0] := 2;
+    Raster^[6][0] := 4;
+    Raster^[7][0] := 5;
+  end;
+
+  procedure PruefeInvarianten(AHalbspalten: Integer);
+  var
+    Z, J, Gen: Integer;
+  begin
+    for Z := 1 to 7 do
+    begin
+      if Raster^[Z][7] > 0 then
+      begin
+        Check(Raster^[Raster^[Z][7]][0] <= Raster^[Z][0],
+          'Vater steht nicht rechts vom Kind');
+        Check(Raster^[Z][0] - Raster^[Raster^[Z][7]][0] <= AHalbspalten,
+          'Vater steht hoechstens k Halbspalten links vom Kind');
+        Check(Raster^[Raster^[Z][8]][0] >= Raster^[Z][0],
+          'Mutter steht nicht links vom Kind');
+        Check(Raster^[Raster^[Z][8]][0] - Raster^[Raster^[Z][7]][0] >= 2,
+          'Eltern ueberlappen nicht');
+      end;
+    end;
+    for Gen := 1 to 3 do
+      for Z := 1 to 7 do
+        if (Raster^[Z][3] > 0) and (Raster^[Z][5] = Gen) then
+          for J := Z + 1 to 7 do
+            if (Raster^[J][3] > 0) and (Raster^[J][5] = Gen) then
+              Check(Abs(Raster^[Z][0] - Raster^[J][0]) >= 2,
+                'Personen derselben Generation ueberlappen nicht');
+  end;
+
+begin
+  New(Raster);
+  try
+    Initialisiere;
+    NormalisiereHorizontaleVorfahren(Raster^);
+    CheckEquals(1, Raster^[2][0]);
+    CheckEquals(4, Raster^[3][0]);
+    CheckEquals(1, Raster^[4][0]);
+    CheckEquals(2, Raster^[5][0]);
+    CheckEquals(4, Raster^[6][0]);
+    CheckEquals(5, Raster^[7][0]);
+    OrdneVorfahrenLueckenfuellung(Raster^, 1);
+    CheckEquals(7, Raster^[3][0], 'Mutter rueckt um 0,5 Spalte nach links');
+    CheckEquals(6, Raster^[6][0], 'Grossvater fuellt die Luecke');
+    CheckEquals(8, Raster^[7][0]);
+    PruefeInvarianten(1);
+    Initialisiere;
+    OrdneVorfahrenLueckenfuellung(Raster^, 2);
+    CheckEquals(6, Raster^[3][0], 'Mutter rueckt um 1 Spalte nach links');
+    CheckEquals(6, Raster^[6][0]);
+    CheckEquals(8, Raster^[7][0]);
+    PruefeInvarianten(2);
+  finally
+    Dispose(Raster);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenZentriertHalbspalten;
+var
+  Raster: ^TChartRows;
+  I, J, Gen: Integer;
+begin
+  New(Raster);
+  try
+    FillChar(Raster^, SizeOf(Raster^), 0);
+    for I := 1 to 15 do
+    begin
+      Raster^[I][2] := I;
+      Raster^[I][3] := I;
+      if I = 1 then
+        Raster^[I][5] := 1
+      else if I <= 3 then
+        Raster^[I][5] := 2
+      else if I <= 7 then
+        Raster^[I][5] := 3
+      else
+        Raster^[I][5] := 4;
+    end;
+    for I := 1 to 7 do
+    begin
+      Raster^[I][7] := I * 2;
+      Raster^[I][8] := I * 2 + 1;
+    end;
+    OrdneVorfahrenZentriert(Raster^);
+    for I := 1 to 7 do
+      CheckEquals(Raster^[I][0] * 2,
+        Raster^[I * 2][0] + Raster^[I * 2 + 1][0],
+        'Kind exakt mittig zwischen Vater und Mutter');
+    for Gen := 1 to 4 do
+      for I := 1 to 15 do
+        if Raster^[I][5] = Gen then
+          for J := I + 1 to 15 do
+            if Raster^[J][5] = Gen then
+              Check(Abs(Raster^[I][0] - Raster^[J][0]) >= 2,
+                'Personen derselben Generation ueberlappen nicht');
   finally
     Dispose(Raster);
   end;

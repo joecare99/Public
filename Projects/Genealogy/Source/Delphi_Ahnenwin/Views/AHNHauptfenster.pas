@@ -121,6 +121,8 @@ type
     procedure ListenNameHinzufuegen(const AWert: string);
     procedure ListenQuelleHinzufuegen(const AWert: string);
     procedure ZeigeListenfortschritt(AWert: Integer);
+    procedure FortschrittZuruecksetzen;
+    procedure ZeigeFortschrittText(const AText: string);
     procedure SicherungsStatusAnzeigen(const AText: string);
     function ZeigeBeziehungsPerson(ANummer: Integer;
       const AName, AVornamen: string): Integer;
@@ -218,6 +220,8 @@ type
     property DatumsAnzeige: TDatumsAnzeigeViewModel read FDatumsAnzeige;
     { Last person shown by anzeigen; used when chart setup manipulates table cursors. }
     property AngezeigtePersonNummer: Longint read FAnzeigeNummer;
+    procedure StarteGedcomExportFortschritt;
+    procedure ZeigeGedcomExportFortschritt(const AText: string);
     procedure VerknuepfeFamilienperson(ANummer: Integer);
     { Legacy-Zugriffe auf Controls der Personen-Frames (Original-Offsets). }
     //36C [Alias Label5 -> BearbeitenFrame.lblNr]
@@ -841,7 +845,7 @@ uses
   AHNGeschachtelteNachfahrenKomposition,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
     AHNFokoFeldauswahl, AHNFrameGrafik, AHNAdoptionKandidaten,
-    AHNAdoptionAnzeige;
+    AHNAdoptionAnzeige, AHNGedcomExportModell;
 {$R ..\Forms\Hauptfenster.DFM}
 
 { The method bodies of this unit are reconstructed from the IDR
@@ -1195,24 +1199,20 @@ begin
   end;
 end;
 
-procedure TForm1.ZeigeListenfortschritt(AWert: Integer);
+procedure TForm1.FortschrittZuruecksetzen;
+begin
+  FFortschrittAufrufe := 0;
+  FLetzterFortschrittTick := GetTickCount;
+  FLetzterPumpTick := FLetzterFortschrittTick;
+end;
+
+procedure TForm1.ZeigeFortschrittText(const AText: string);
 var
   Jetzt: Cardinal;
 begin
-  { Nur alle 100 Datensaetze wird die Uhr geprueft. Die Nachrichtenschleife
-    wird hoechstens alle 20 ms gepumpt (kooperatives Multitasking), das
-    Label selbst hoechstens alle 200 ms aktualisiert. }
-  if AWert = 0 then
-  begin
-    FFortschrittAufrufe := 0;
-    FLetzterFortschrittTick := GetTickCount;
-    FLetzterPumpTick := FLetzterFortschrittTick;
-    BearbeitenFrame.lblWert18.Caption := IntToStr(AWert);
-    BearbeitenFrame.lblWert18.Refresh;
-    Application.ProcessMessages;
-    Exit;
-  end;
-
+  { 100-Datensatz-/Zeit-Algorithmus der Sicherung: nur alle 100 Aufrufe
+    wird die Uhr geprueft. Die Nachrichtenschleife wird hoechstens alle
+    20 ms gepumpt, das Label hoechstens alle 200 ms aktualisiert. }
   Inc(FFortschrittAufrufe);
   if (FFortschrittAufrufe mod 100) <> 0 then
     Exit;
@@ -1222,7 +1222,7 @@ begin
   begin
     FLetzterFortschrittTick := Jetzt;
     FLetzterPumpTick := Jetzt;
-    BearbeitenFrame.lblWert18.Caption := IntToStr(AWert);
+    BearbeitenFrame.lblWert18.Caption := AText;
     BearbeitenFrame.lblWert18.Refresh;
     Application.ProcessMessages;
   end
@@ -1231,6 +1231,29 @@ begin
     FLetzterPumpTick := Jetzt;
     Application.ProcessMessages;
   end;
+end;
+
+procedure TForm1.ZeigeListenfortschritt(AWert: Integer);
+begin
+  if AWert = 0 then
+  begin
+    FortschrittZuruecksetzen;
+    BearbeitenFrame.lblWert18.Caption := IntToStr(AWert);
+    BearbeitenFrame.lblWert18.Refresh;
+    Application.ProcessMessages;
+    Exit;
+  end;
+  ZeigeFortschrittText(IntToStr(AWert));
+end;
+
+procedure TForm1.StarteGedcomExportFortschritt;
+begin
+  FortschrittZuruecksetzen;
+end;
+
+procedure TForm1.ZeigeGedcomExportFortschritt(const AText: string);
+begin
+  ZeigeFortschrittText(AText);
 end;
 
 procedure TForm1.SicherungsStatusAnzeigen(const AText: string);
@@ -5704,12 +5727,9 @@ end;
 
 procedure TForm1.FormKeyPress(Sender: TObject; var Key: Char);
 begin
-  { The return key is passed on to the form. }
-  if Key = #13 then
-  begin
-    Key := #0;
-    PostMessage(Handle, WM_KEYDOWN, VK_RETURN, 0);
-  end;
+  { Kein Weiterleiten von Enter per PostMessage: KeyPreview wuerde das
+    erzeugte WM_CHAR erneut an FormKeyPress geben (Endlosschleife). Enter
+    bleibt beim fokussierten Control - im Text-Memo als Zeilenumbruch. }
 end;
 
 procedure TForm1.tabTextEnter(Sender: TObject);
@@ -5720,6 +5740,7 @@ begin
     FPersonen.FieldByName('Taufjahr').AsString, FPersonen.FieldByName('Stjahr').AsString,
     FPersonen.FieldByName('Begjahr').AsString);
   FrameGrafikBeimAktivieren(TextFrame);
+  TextFrame.FokussiereKommentar;
 end;
 
 procedure TForm1.IDslschen1Click(Sender: TObject);
@@ -6857,42 +6878,45 @@ end;
 
 procedure TForm1.GedcomDateischreiben1Click(Sender: TObject);
 var
-  fehler: Integer;
-  nummer: Integer;
+  nummer, position: Integer;
+  feld: string;
+  zeichen: Char;
+  hinweis: string;
 begin
-  { 005FD330: GEDCOM-Datei schreiben. Vorher wird geprueft, ob in einem
-    Namen oder in einem Vornamen ein "/" oder ein "," enthalten ist;
-    dann wird die Ausgabe abgebrochen. }
+  { 005FD330: GEDCOM-Datei schreiben. Ein Komma im Vornamen wird beim
+    Export in ein Leerzeichen umgewandelt und blockiert die Ausgabe nicht
+    mehr. Ein "/" ist dagegen GEDCOM-Namensbegrenzer; es wird ebenfalls
+    tolerant ersetzt, aber mit dem ersten Vorkommen gemeldet. }
   pagWert1.ActivePage := tabBearbeiten;
   BearbeitenFrame.lblWert19.Visible := True;
   BearbeitenFrame.lblWert19.Caption := 'Testen';
   nummer := FPersonen.FieldByName('Nummer').AsInteger;
+  hinweis := '';
   FPersonen.DisableControls;
   FPersonen.First;
-  fehler := 0;
   while not FPersonen.Eof do
   begin
-    if Pos('/', FPersonen.FieldByName('Name').AsString) > 0 then
-      Inc(fehler);
-    if Pos('/', FPersonen.FieldByName('Vornamen').AsString) > 0 then
-      Inc(fehler);
-    if Pos(',', FPersonen.FieldByName('Name').AsString) > 0 then
-      Inc(fehler);
-    if Pos(',', FPersonen.FieldByName('Vornamen').AsString) > 0 then
-      Inc(fehler);
-    if fehler > 0 then
+    if GedcomNamensSonderzeichen(
+      FPersonen.FieldByName('Name').AsString,
+      FPersonen.FieldByName('Vornamen').AsString, '/',
+      feld, zeichen, position) then
+    begin
+      hinweis := 'Hinweis: In Person ' +
+        IntToStr(FPersonen.FieldByName('Nummer').AsInteger) + ' (' +
+        Trim(FPersonen.FieldByName('Name').AsString) + ', ' +
+        Trim(FPersonen.FieldByName('Vornamen').AsString) + ') enth' + #228 +
+        'lt ' + feld + ' ein "' + zeichen + '" an Position ' +
+        IntToStr(position) + '.' + #13#10 +
+        'Das Zeichen wird beim GEDCOM-Export durch ein Leerzeichen ersetzt.';
       Break;
+    end;
     FPersonen.Next;
   end;
   DataModule2.Suche(FPersonen, [nummer]);
   FPersonen.EnableControls;
   BearbeitenFrame.lblWert19.Visible := False;
-  if fehler > 0 then
-  begin
-    ShowMessage('Datei enth' + #228 + 'lt in Name oder Vorname ' +
-      'die Zeichen "," oder "/".');
-    Exit;
-  end;
+  if hinweis <> '' then
+    ShowMessage(hinweis);
   Form26.ModalResult := 0;
   aus1.Click;
   DataModule2.Suche(FPersonen, [nummer]);

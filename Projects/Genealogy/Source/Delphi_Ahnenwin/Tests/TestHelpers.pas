@@ -45,11 +45,13 @@ type
     procedure TestGedcomKopf;
     procedure TestGedcomPerson;
     procedure TestGedcomExportVornamen;
+    procedure TestGedcomExportNameUndSonderzeichen;
     procedure TestGedcomPersonZusatzNotizen;
     procedure TestGedcomKommentar;
     procedure TestGedcomQuellenBemerkung;
     procedure TestGedcomQuelle;
     procedure TestGedcomOrt;
+    procedure TestGedcomEreignisOrtMitKomma;
     procedure TestGedcomWohnsitz;
     procedure TestGedcomVorfahrenFamilienverweise;
     procedure TestGedcomFamilienkoepfe;
@@ -510,7 +512,7 @@ begin
   Person.Email := ' Mail ';
   Person.Webseite := ' Web ';
   CheckEquals(string('1 RESI'#13#10'2 PLAC  M'#$C3#$BC'nchen '#13#10 +
-    '2 ADDR '#13#10'3 ADR1  Weg 1 '#13#10'3 ADR2  Zusatz '#13#10 +
+    '2 ADDR'#13#10'3 ADR1  Weg 1 '#13#10'3 ADR2  Zusatz '#13#10 +
     '3 ADR3  Etage '#13#10'3 POST  80000 '#13#10'3 CITY  Ort '#13#10 +
     '2 PHON  Tel '#13#10'2 EMAIL  Mail '#13#10'2 WWW  Web '#13#10),
     string(Ausgabe(True, True)));
@@ -527,8 +529,16 @@ begin
   Person.Ort := '';
   Person.Telefon := '';
   Person.Webseite := '';
-  CheckEquals('2 EMAIL  Mail '#13#10, string(Ausgabe(False, True)));
-  CheckEquals('', string(Ausgabe(False, False)));
+  CheckEquals('1 RESI'#13#10'2 EMAIL  Mail '#13#10,
+    string(Ausgabe(False, True)));
+  CheckEquals('1 RESI'#13#10'2 EMAIL Mail'#13#10,
+    string(Ausgabe(False, False)));
+  { Auch ohne Adresszeile stehen POST/CITY unter einem 2 ADDR. }
+  Person.PLZ := ' 80000 ';
+  Person.Ort := ' Ort ';
+  CheckEquals('1 RESI'#13#10'2 ADDR'#13#10'3 POST 80000'#13#10 +
+    '3 CITY Ort'#13#10'2 EMAIL Mail'#13#10,
+    string(Ausgabe(False, False)));
 end;
 
 procedure THelperTests.TestGedcomOrt;
@@ -577,13 +587,13 @@ begin
   CheckEquals(string('0 @P42@ _LOC'#13#10'1 NAME M'#$C3#$BC'nchen'#13#10 +
     '1 _ABBR M'#13#10'1 _FPOST 8' + #252 + #13#10 +
     '1 _FCNTY Kreis'#13#10'1 _FSTAE Land'#13#10'1 _FCTRY DE'#13#10 +
-    '1 _GOV G'#$C3#$BC#13#10'1 MAP JN58'#13#10'2 TYPE MAIDENHEAD'#13#10),
+    '1 _GOV G'#$C3#$BC#13#10'1 _MAIDENHEAD JN58'#13#10),
     string(Ausgabe(True, True)));
   CheckEquals(string('0 @P42@ _LOC'#13#10'1 NAME M'#$C3#$BC'nchen'#13#10 +
     '1 _ABBR M'#13#10'1 _FPOST 8' + #252 + #13#10 +
     '1 _FCNTY Kreis'#13#10'1 _FSTAE Land'#13#10'1 _FCTRY DE'#13#10 +
     '1 _GOV G'#$C3#$BC#13#10'1 MAP'#13#10'2 LONG E11'#13#10 +
-    '2 LATI N48'#13#10'1 _MAIDENHEAD JN58'#13#10'1 _GOV G' + #252 + #13#10),
+    '2 LATI N48'#13#10'1 _MAIDENHEAD JN58'#13#10),
     string(Ausgabe(True, False)));
   Ort.Name := '';
   Ort.Abkuerzung := '';
@@ -593,19 +603,51 @@ begin
   Ort.Land := '';
   Ort.GOV := '';
   Ort.Maidenhead := '';
-  CheckEquals('0 @P42@ _LOC'#13#10'1 NAME '#13#10'1 MAP'#13#10,
-    string(Ausgabe(False, False)));
+  CheckEquals('0 @P42@ _LOC'#13#10'1 MAP'#13#10'2 LONG E11'#13#10 +
+    '2 LATI N48'#13#10, string(Ausgabe(False, False)));
   Ort.Name := 'Ort';
   Ort.Maidenhead := 'JN58';
-  CheckEquals('0 @P42@ _LOC'#13#10'1 NAME Ort'#13#10'1 _GOV '#13#10 +
-    '1 MAP JN58'#13#10'2 TYPE MAIDENHEAD'#13#10,
-    string(Ausgabe(False, True)));
+  CheckEquals('0 @P42@ _LOC'#13#10'1 NAME Ort'#13#10 +
+    '1 _MAIDENHEAD JN58'#13#10, string(Ausgabe(False, True)));
+end;
+
+procedure THelperTests.TestGedcomEreignisOrtMitKomma;
+var
+  Dateiname: array[0..MAX_PATH - 1] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Ort: TGedcomEreignisOrt;
+begin
+  Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+    'ahn', 0, Dateiname) <> 0);
+  try
+    Ort.Kreis := 'Kreis';
+    Ort.Bundesland := 'Land';
+    Ort.Land := 'DE';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeGedcomEreignisOrt(Datei, 'Bargen, Asbach', Ort, False);
+      SchreibeGedcomEreignisOrt(Datei, 'Testort', Ort, False);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen := TStringList.Create;
+    try
+      Zeilen.LoadFromFile(Dateiname);
+      CheckEquals('2 PLAC Bargen, Asbach'#13#10 +
+        '2 PLAC Testort,Kreis,Land,DE'#13#10, Zeilen.Text);
+    finally
+      Zeilen.Free;
+    end;
+  finally
+    SysUtils.DeleteFile(Dateiname);
+  end;
 end;
 
 procedure THelperTests.TestGedcomQuelle;
 var
   Quelle: TGedcomExportQuelle;
-  Index, Kind: Integer;
 
   function Ausgabe(AUtf8, AVorfahren: Boolean): AnsiString;
   var
@@ -619,7 +661,7 @@ var
       AssignFile(Datei, Dateiname);
       Rewrite(Datei);
       try
-        SchreibeGedcomQuelle(Datei, Quelle, Index, Kind, AUtf8, AVorfahren);
+        SchreibeGedcomQuelle(Datei, Quelle, AUtf8, AVorfahren);
       finally
         CloseFile(Datei);
       end;
@@ -648,18 +690,16 @@ begin
   Quelle.Bestand := 'Signatur';
   Quelle.Bemerkung := '';
   Quelle.Medium := 'Buch';
-  Index := 5;
-  Kind := 6;
   CheckEquals(string('0 @S17@ SOUR'#13#10'1 TITL M'#$C3#$BC'ller'#13#10 +
-    '1 ABBR AB'#13#10'2 EVEN BIRT'#13#10'3 DATE FROM 1900 TO 1910'#13#10 +
-    '3 PLAC Ort'#13#10'1 PUBL Verlag'#13#10'2 CALN Signatur'#13#10 +
-    '2 NOTE '#13#10'3 MEDI Buch'#13#10), string(Ausgabe(True, True)));
-  CheckEquals(5, Index);
-  CheckEquals(6, Kind);
+    '1 ABBR AB'#13#10'1 DATA'#13#10'2 EVEN BIRT'#13#10'3 DATE FROM 1900 TO 1910'#13#10 +
+    '3 PLAC Ort'#13#10'1 PUBL Verlag'#13#10 +
+    '1 REPO @R17@'#13#10'2 CALN Signatur'#13#10'3 MEDI Buch'#13#10 +
+    '0 @R17@ REPO'#13#10'1 NAME Ort'#13#10), string(Ausgabe(True, True)));
   CheckEquals(string('0 @S4@ SOUR'#13#10'1 TITL M' + #252 + 'ller'#13#10 +
-    '1 ABBR AB'#13#10'2 EVEN BIRT'#13#10'3 DATE FROM 1900   TO 1910'#13#10 +
-    '3 PLAC Ort'#13#10'1 PUBL Verlag'#13#10'2 CALN Signatur'#13#10 +
-    '2 NOTE '#13#10'3 MEDI Buch'#13#10), string(Ausgabe(False, False)));
+    '1 ABBR AB'#13#10'1 DATA'#13#10'2 EVEN BIRT'#13#10'3 DATE FROM 1900   TO 1910'#13#10 +
+    '3 PLAC Ort'#13#10'1 PUBL Verlag'#13#10 +
+    '1 REPO @R4@'#13#10'2 CALN Signatur'#13#10'3 MEDI Buch'#13#10 +
+    '0 @R4@ REPO'#13#10'1 NAME Ort'#13#10), string(Ausgabe(False, False)));
   Quelle.Titel := '';
   Quelle.Abkuerzung := '';
   Quelle.Ereignis := '';
@@ -669,18 +709,17 @@ begin
   Quelle.Publikation := '';
   Quelle.Bestand := '';
   Quelle.Medium := '';
-  CheckEquals('0 @S4@ SOUR'#13#10'3 DATE  TO 1910'#13#10'2 NOTE '#13#10,
+  CheckEquals('0 @S4@ SOUR'#13#10'1 DATA'#13#10'2 EVEN'#13#10 +
+    '3 DATE  TO 1910'#13#10,
     string(Ausgabe(False, False)));
   Quelle.Bis := ' ';
-  CheckEquals('0 @S17@ SOUR'#13#10'2 NOTE '#13#10,
+  CheckEquals('0 @S17@ SOUR'#13#10,
     string(Ausgabe(False, True)));
 end;
 
 procedure THelperTests.TestGedcomQuellenBemerkung;
-var
-  Merker, Kind: Integer;
 
-  function Ausgabe(const AText: AnsiString; AUtf8, AVorfahren: Boolean): AnsiString;
+  function Ausgabe(const AText: AnsiString; AUtf8: Boolean): AnsiString;
   var
     Dateiname: array[0..MAX_PATH - 1] of Char;
     Datei: TextFile;
@@ -692,8 +731,7 @@ var
       AssignFile(Datei, Dateiname);
       Rewrite(Datei);
       try
-        SchreibeGedcomQuellenBemerkung(Datei, AText, Merker, Kind,
-          AUtf8, AVorfahren);
+        SchreibeGedcomQuellenBemerkung(Datei, AText, AUtf8);
       finally
         CloseFile(Datei);
       end;
@@ -710,35 +748,19 @@ var
   end;
 
 begin
-  Merker := 7;
-  Kind := 8;
-  CheckEquals('2 NOTE '#13#10, string(Ausgabe('', False, True)));
-  CheckEquals(7, Merker);
-  CheckEquals(8, Kind);
-  CheckEquals(string('2 NOTE ' + StringOfChar('a', 245) + #13#10),
-    string(Ausgabe(StringOfChar('a', 245), False, True)));
-  CheckEquals(7, Merker);
-  CheckEquals(string('2 NOTE ' + StringOfChar('a', 245) + #13#10 +
-    '3 CONC '#$C3#$BC#13#10),
-    string(Ausgabe(StringOfChar('a', 245) + #252, True, True)));
-  CheckEquals(0, Merker);
-  CheckEquals(2, Kind);
-  Merker := 7;
-  Kind := 8;
-  CheckEquals(string('2 NOTE ' + StringOfChar('a', 245) + #13#10 +
-    '3 CONC ' + StringOfChar('b', 245) + #13#10'3 CONC '#13#10),
-    string(Ausgabe(StringOfChar('a', 245) + StringOfChar('b', 245),
-      False, True)));
-  CheckEquals(0, Merker);
-  CheckEquals(3, Kind);
-  Merker := 7;
-  Kind := 8;
-  CheckEquals(string('2 NOTE ' + StringOfChar('a', 245) + #13#10 +
-    '3 CONC ' + StringOfChar('b', 245) + #13#10'3 CONC c'#13#10),
+  CheckEquals('', string(Ausgabe('', False)));
+  CheckEquals(string('1 NOTE ' + StringOfChar('a', 245) + #13#10),
+    string(Ausgabe(StringOfChar('a', 245), False)));
+  CheckEquals(string('1 NOTE ' + StringOfChar('a', 245) + #13#10 +
+    '2 CONC '#$C3#$BC#13#10),
+    string(Ausgabe(StringOfChar('a', 245) + #252, True)));
+  CheckEquals(string('1 NOTE ' + StringOfChar('a', 245) + #13#10 +
+    '2 CONC ' + StringOfChar('b', 245) + #13#10),
+    string(Ausgabe(StringOfChar('a', 245) + StringOfChar('b', 245), False)));
+  CheckEquals(string('1 NOTE ' + StringOfChar('a', 245) + #13#10 +
+    '2 CONC ' + StringOfChar('b', 245) + #13#10'2 CONC c'#13#10),
     string(Ausgabe(StringOfChar('a', 245) + StringOfChar('b', 245) + 'c',
-      False, False)));
-  CheckEquals(7, Merker);
-  CheckEquals(8, Kind);
+      False)));
 end;
 
 procedure THelperTests.TestGedcomKommentar;
@@ -783,13 +805,13 @@ begin
     Merker := 0;
     Index := 99;
     CheckEquals(string('1 NOTE M' + #$C3#$BC + 'ller'#13#10 +
-      '2 CONT '#13#10'2 CONT Ende'#13#10), string(Ausgabe(True, True)));
+      '2 CONT'#13#10'2 CONT Ende'#13#10), string(Ausgabe(True, True)));
     CheckEquals(0, Merker);
     CheckEquals(3, Index);
     Merker := 1;
     Index := 1;
     CheckEquals(string('2 CONT M' + #252 + 'ller'#13#10 +
-      '2 CONT '#13#10'2 CONT Ende'#13#10), string(Ausgabe(False, False)));
+      '2 CONT'#13#10'2 CONT Ende'#13#10), string(Ausgabe(False, False)));
     CheckEquals(1, Merker);
     CheckEquals(3, Index);
     Merker := 0;
@@ -853,7 +875,7 @@ begin
   CheckEquals('1 NOTE lebt:  j '#13#10, string(Ausgabe(False, True)));
   CheckEquals(1, Merker);
   Merker := 0;
-  CheckEquals('', string(Ausgabe(False, False)));
+  CheckEquals('1 NOTE lebt:  j '#13#10, string(Ausgabe(False, False)));
   CheckEquals(1, Merker);
   Person.Lebt := 'n';
   Merker := 0;
@@ -861,7 +883,7 @@ begin
   CheckEquals(0, Merker);
   Merker := 0;
   CheckEquals('', string(Ausgabe(False, False)));
-  CheckEquals(1, Merker);
+  CheckEquals(0, Merker);
   Person.Namex := 'Alt';
   Person.Lebt := '';
   Merker := 1;
@@ -914,10 +936,10 @@ begin
   Person.Religion := 'R' + #252;
   Person.ID := '123';
   CheckEquals(string('0 @I42@ INDI'#13#10'1 NAME Ada /M' + #$C3#$BC +
-    'ller/'#13#10'1 NAME /N' + #$C3#$A4 + '/'#13#10'2 TYPE variant'#13#10 +
-    '2 _RUFNAME R' + #252 + #13#10'1 NAME /H' + #$C3#$B6 +
-    '/'#13#10'2 TYPE estate'#13#10'1 SEX F'#13#10'1 OCCU B' + #$C3#$BC +
-    #13#10'1 RELI R' + #252 + #13#10'1 IDNO 123'#13#10),
+    'ller/'#13#10'2 _RUFNAME R' + #$C3#$BC + #13#10 +
+    '1 NAME /N' + #$C3#$A4 + '/'#13#10'2 TYPE aka'#13#10 +
+    '1 PROP H' + #$C3#$B6 + #13#10'1 SEX F'#13#10'1 OCCU B' + #$C3#$BC +
+    #13#10'1 RELI R' + #$C3#$BC + #13#10'1 IDNO 123'#13#10),
     string(Ausgabe(True, True)));
   AusgabeText := Ausgabe(False, False);
   Check(Pos('1 NAME !Aa /M' + #252 + 'ller/'#13#10, AusgabeText) > 0);
@@ -937,10 +959,41 @@ begin
   CheckEquals('Max Franz', GedcomVornamenNormalisieren(',Max,, Franz,'));
   CheckEquals('', GedcomVornamenNormalisieren(', , '));
   CheckEquals('Max  Franz', GedcomVornamenNormalisieren('Max  Franz'));
+  CheckEquals('Maria Sabina', GedcomVornamenNormalisieren('Maria /Sabina'));
+  CheckEquals('Maria Rosina Sabina verh Pfeiffenberger',
+    string(GedcomExportVornamen('Maria Rosina /Sabina verh Pfeiffenberger', True)));
   CheckEquals('Max Franz', string(GedcomExportVornamen(' Max, Franz ', True)));
   CheckEquals('Max Franz', string(GedcomExportVornamen('Max ,  Franz', False)));
   CheckEquals('Ada', string(GedcomExportVornamen('  !Ada', True)));
   CheckEquals('!Aa', string(GedcomExportVornamen('  !Ada', False)));
+end;
+
+procedure THelperTests.TestGedcomExportNameUndSonderzeichen;
+var
+  Feld: string;
+  Zeichen: Char;
+  Position: Integer;
+begin
+  CheckEquals('M' + #252 + 'ller Meier',
+    string(GedcomExportName('M' + #252 + 'ller/Meier')));
+  CheckEquals('Bargen, Asbach', string(GedcomExportName('Bargen, Asbach')));
+  Check(not GedcomNamensSonderzeichen('M' + #252 + 'ller', 'Max', '/',
+    Feld, Zeichen, Position));
+  Check(GedcomNamensSonderzeichen('M' + #252 + 'ller',
+    'Maria Rosina /Sabina verh Pfeiffenberger', '/',
+    Feld, Zeichen, Position));
+  CheckEquals('Vorname', Feld);
+  CheckEquals('/', Zeichen);
+  CheckEquals(14, Position, 'Erstes Vorkommen im Vornamen');
+  Check(GedcomNamensSonderzeichen('A/B', 'Max', '/', Feld, Zeichen, Position));
+  CheckEquals('Name', Feld);
+  CheckEquals('/', Zeichen);
+  CheckEquals(2, Position);
+  Check(GedcomNamensSonderzeichen('A,B', 'Max, Franz', ',/',
+    Feld, Zeichen, Position));
+  CheckEquals('Name', Feld);
+  CheckEquals(',', Zeichen);
+  CheckEquals(2, Position);
 end;
 
 procedure THelperTests.TestGedcomKopf;
@@ -1060,17 +1113,20 @@ begin
   Absender.Ort := 'Bonn';
   Absender.Telefon := ' ';
   Absender.Email := 'a@example.test';
-  Basis := '1 LANG German'#13#10'0 @S0@ SUBM'#13#10'1 ADDR'#13#10'2 ADR1  M';
-  CheckEquals(string(Basis + #252 + 'ller '#13#10'2 ADR2 Ada'#13#10 +
-    '1 POST 12345'#13#10'1 CITY Bonn'#13#10'1 EMAIL a@example.test'#13#10),
-    string(Ausgabe(False)));
-  CheckEquals(string(Basis + #$C3#$BC + 'ller '#13#10'2 ADR2 Ada'#13#10 +
-    '1 POST 12345'#13#10'1 CITY Bonn'#13#10'1 EMAIL a@example.test'#13#10),
-    string(Ausgabe(True)));
+  Basis := '1 LANG German'#13#10'0 @S0@ SUBM'#13#10'1 NAME M';
+  CheckEquals(string(Basis + #252 + 'ller Ada'#13#10'1 ADDR M' + #252 +
+    'ller Ada'#13#10'2 ADR1  M' + #252 + 'ller '#13#10'2 ADR2 Ada'#13#10 +
+    '2 POST 12345'#13#10'2 CITY Bonn'#13#10 +
+    '1 EMAIL a@example.test'#13#10), string(Ausgabe(False)));
+  CheckEquals(string(Basis + #$C3#$BC + 'ller Ada'#13#10'1 ADDR M' + #$C3#$BC +
+    'ller Ada'#13#10'2 ADR1  M' + #$C3#$BC + 'ller '#13#10'2 ADR2 Ada'#13#10 +
+    '2 POST 12345'#13#10'2 CITY Bonn'#13#10 +
+    '1 EMAIL a@example.test'#13#10), string(Ausgabe(True)));
   Absender.Telefon := '+49';
   Absender.Email := ' ';
-  CheckEquals(string(Basis + #252 + 'ller '#13#10'2 ADR2 Ada'#13#10 +
-    '1 POST 12345'#13#10'1 CITY Bonn'#13#10'1 PHON +49'#13#10),
+  CheckEquals(string(Basis + #252 + 'ller Ada'#13#10'1 ADDR M' + #252 +
+    'ller Ada'#13#10'2 ADR1  M' + #252 + 'ller '#13#10'2 ADR2 Ada'#13#10 +
+    '2 POST 12345'#13#10'2 CITY Bonn'#13#10'1 PHON +49'#13#10),
     string(Ausgabe(False)));
   Absender.Name := ' ';
   CheckEquals('1 LANG German'#13#10'0 @S0@ SUBM'#13#10 +

@@ -111,6 +111,21 @@ type
     FLeerlaufGeschlossen: Boolean;
     FLeerlaufZustaende: TList;
     FLeerlaufFehler: string;
+    { Eigener, von DataSources/MasterSource entkoppelter Tabellensatz fuer
+      den GEDCOM-Export. Er verhindert ds-Wechsel- und Detail-Events des
+      Hauptformulars waehrend des Durchlaufs. }
+    FGedcomExportAktiv: Boolean;
+    FGedcomExportPersonen: TTable;
+    FGedcomExportEhen: TTable;
+    FGedcomExportEhen2: TTable;
+    FGedcomExportPersonen4: TTable;
+    FGedcomExportPersonen7: TTable;
+    FGedcomExportPaare: TTable;
+    FGedcomExportOrte: TTable;
+    FGedcomExportQuellenTitel: TTable;
+    FGedcomExportQuellen: TTable;
+    FGedcomExportVorfahren: TTable;
+    FGedcomExportAdoptionen: TTable;
     function KopieTabelleTabelle(AOriginal: TTable;
       const AIndex: string): TTable;
     class function FilterKnotenSQL(AKnoten: TFilterKnoten): string; static;
@@ -1056,6 +1071,14 @@ type
     function LeseAdressenExportPerson(out APerson: TAdressenExportPerson): Boolean;
     procedure SetzeAdressenExportJahresfilter(AJahr: Integer);
     procedure OeffneAdressenExportPersonen;
+    procedure BeginneGedcomExport;
+    procedure BeendeGedcomExport;
+    function GedcomExportPersonenDataSet: TDataSet;
+    function GedcomExportPaareDataSet: TDataSet;
+    function GedcomExportOrteDataSet: TDataSet;
+    function GedcomExportQuellenTitelDataSet: TDataSet;
+    function GedcomExportQuellenDataSet: TDataSet;
+    function GedcomExportVorfahrenDataSet: TDataSet;
     procedure BereiteGedcomElternBeziehungenVor(
       AFortschritt: TGedcomVorbereitungFortschritt);
     procedure SetzeGedcomExportJahresfilter(AJahr: Integer);
@@ -1078,6 +1101,7 @@ type
     function SucheGedcomEreignisOrt(const AOrt: AnsiString): Boolean;
     function LeseGedcomEreignisOrt: TGedcomEreignisOrt;
     function GedcomEreignisOrtSatznummer: Integer;
+    procedure PositioniereGedcomEreignisOrt(ANummer: Integer);
     function SucheGedcomQuellentitel(const ATitel: AnsiString;
       out ASatznummer: Integer): Boolean;
     function HatGedcomPersonKommentar: Boolean;
@@ -6008,7 +6032,13 @@ begin
 end;
 
 procedure TDataModule2.PositionierePerson(ANummer: Integer);
+var
+  tblPersonen: TTable;
 begin
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+    tblPersonen := FGedcomExportPersonen
+  else
+    tblPersonen := Self.tblPersonen;
   tblPersonen.FindKey([ANummer]);
 end;
 
@@ -10570,9 +10600,149 @@ begin
   tblPersonen7.IndexName := DSIndexNameGeburt;
 end;
 
+
+procedure TDataModule2.BeginneGedcomExport;
+var
+  Personen, Ehen, Ehen2, Personen4, Personen7, Paare, Orte,
+    QuellenTitel, Quellen, Vorfahren, Adoptionen: TTable;
+
+  function OeffneExportTabelle(AQuelle: TTable; AReadOnly: Boolean): TTable;
+  begin
+    Result := TTable.Create(nil);
+    try
+      Result.SessionName := AQuelle.SessionName;
+      Result.DatabaseName := AQuelle.DatabaseName;
+      Result.TableName := AQuelle.TableName;
+      Result.AutoRefresh := False;
+      Result.ReadOnly := AReadOnly;
+      Result.Exclusive := False;
+      Result.FilterOptions := AQuelle.FilterOptions;
+      Result.Filtered := False;
+      Result.IndexFieldNames := '';
+      Result.IndexName := AQuelle.IndexName;
+      Result.Open;
+    except
+      Result.Free;
+      raise;
+    end;
+  end;
+
+begin
+  if FGedcomExportAktiv then
+    Exit;
+  Personen := nil;
+  Ehen := nil;
+  Ehen2 := nil;
+  Personen4 := nil;
+  Personen7 := nil;
+  Paare := nil;
+  Orte := nil;
+  QuellenTitel := nil;
+  Quellen := nil;
+  Vorfahren := nil;
+  Adoptionen := nil;
+  try
+    Personen := OeffneExportTabelle(tblPersonen, True);
+    Ehen := OeffneExportTabelle(tblEhen, True);
+    Ehen2 := OeffneExportTabelle(tblEhen2, True);
+    Personen4 := OeffneExportTabelle(tblPersonen4, True);
+    Personen7 := OeffneExportTabelle(tblPersonen7, True);
+    Paare := OeffneExportTabelle(tblPaare, False);
+    Orte := OeffneExportTabelle(tblOrte, True);
+    QuellenTitel := OeffneExportTabelle(tblGedcomQuellenTitel, True);
+    Quellen := OeffneExportTabelle(tblGedcomQuellen, True);
+    Vorfahren := OeffneExportTabelle(tblVorfahren, True);
+    Adoptionen := OeffneExportTabelle(tblAdoptionen, True);
+    FGedcomExportPersonen := Personen;
+    FGedcomExportEhen := Ehen;
+    FGedcomExportEhen2 := Ehen2;
+    FGedcomExportPersonen4 := Personen4;
+    FGedcomExportPersonen7 := Personen7;
+    FGedcomExportPaare := Paare;
+    FGedcomExportOrte := Orte;
+    FGedcomExportQuellenTitel := QuellenTitel;
+    FGedcomExportQuellen := Quellen;
+    FGedcomExportVorfahren := Vorfahren;
+    FGedcomExportAdoptionen := Adoptionen;
+    FGedcomExportAktiv := True;
+  except
+    Personen.Free;
+    Ehen.Free;
+    Ehen2.Free;
+    Personen4.Free;
+    Personen7.Free;
+    Paare.Free;
+    Orte.Free;
+    QuellenTitel.Free;
+    Quellen.Free;
+    Vorfahren.Free;
+    Adoptionen.Free;
+    raise;
+  end;
+end;
+
+procedure TDataModule2.BeendeGedcomExport;
+begin
+  FGedcomExportAktiv := False;
+  FreeAndNil(FGedcomExportPersonen);
+  FreeAndNil(FGedcomExportEhen);
+  FreeAndNil(FGedcomExportEhen2);
+  FreeAndNil(FGedcomExportPersonen4);
+  FreeAndNil(FGedcomExportPersonen7);
+  FreeAndNil(FGedcomExportPaare);
+  FreeAndNil(FGedcomExportOrte);
+  FreeAndNil(FGedcomExportQuellenTitel);
+  FreeAndNil(FGedcomExportQuellen);
+  FreeAndNil(FGedcomExportVorfahren);
+  FreeAndNil(FGedcomExportAdoptionen);
+end;
+
+function TDataModule2.GedcomExportPersonenDataSet: TDataSet;
+begin
+  Result := FGedcomExportPersonen;
+end;
+
+function TDataModule2.GedcomExportPaareDataSet: TDataSet;
+begin
+  Result := FGedcomExportPaare;
+end;
+
+function TDataModule2.GedcomExportOrteDataSet: TDataSet;
+begin
+  Result := FGedcomExportOrte;
+end;
+
+function TDataModule2.GedcomExportQuellenTitelDataSet: TDataSet;
+begin
+  Result := FGedcomExportQuellenTitel;
+end;
+
+function TDataModule2.GedcomExportQuellenDataSet: TDataSet;
+begin
+  Result := FGedcomExportQuellen;
+end;
+
+function TDataModule2.GedcomExportVorfahrenDataSet: TDataSet;
+begin
+  Result := FGedcomExportVorfahren;
+end;
+
 procedure TDataModule2.BereiteGedcomElternBeziehungenVor(
   AFortschritt: TGedcomVorbereitungFortschritt);
+var
+  tblPersonen: TTable;
+  tblPersonenNummer: TField;
+  tblEhen2: TTable;
 begin
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+    tblPersonen := FGedcomExportPersonen
+  else
+    tblPersonen := Self.tblPersonen;
+  tblPersonenNummer := tblPersonen.FieldByName('Nummer');
+  if FGedcomExportAktiv and (FGedcomExportEhen2 <> nil) then
+    tblEhen2 := FGedcomExportEhen2
+  else
+    tblEhen2 := Self.tblEhen2;
   tblPersonen.IndexName := '';
   tblPersonen.First;
   tblEhen2.Open;
@@ -10587,6 +10757,12 @@ end;
 
 procedure TDataModule2.SetzeGedcomExportJahresfilter(AJahr: Integer);
 begin
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+  begin
+    FGedcomExportPersonen.Filter := jahrFilterText(AJahr);
+    FGedcomExportPersonen.Filtered := True;
+    Exit;
+  end;
   tblPersonen.Filter := jahrFilterText(AJahr);
   tblPersonen.Filtered := True;
   tblPersonen6.Filter := jahrFilterText(AJahr);
@@ -10594,7 +10770,67 @@ begin
 end;
 
 function TDataModule2.LeseGedcomExportPerson: TGedcomExportPerson;
+var
+  tblPersonen: TTable;
+  tblPersonenAdr1: TField;
+  tblPersonenAdr2: TField;
+  tblPersonenAdrzus: TField;
+  tblPersonenBeruf: TField;
+  tblPersonenEma: TField;
+  tblPersonenGeschlecht: TField;
+  tblPersonenHausname: TField;
+  tblPersonenIDNR: TField;
+  tblPersonenLebensort: TField;
+  tblPersonenLebt: TField;
+  tblPersonenName: TField;
+  tblPersonenNamex: TField;
+  tblPersonenNummer: TField;
+  tblPersonenOrt: TField;
+  tblPersonenPLZ: TField;
+  tblPersonenQuelle: TField;
+  tblPersonenQuelleb: TField;
+  tblPersonenQuelleg: TField;
+  tblPersonenQuelles: TField;
+  tblPersonenQuellet: TField;
+  tblPersonenReligion: TField;
+  tblPersonenRufname: TField;
+  tblPersonenTaufpat: TField;
+  tblPersonenTel: TField;
+  tblPersonenTodesurs: TField;
+  tblPersonenUr: TField;
+  tblPersonenVornamen: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+    tblPersonen := FGedcomExportPersonen
+  else
+    tblPersonen := Self.tblPersonen;
+  tblPersonenAdr1 := tblPersonen.FieldByName('Adr1');
+  tblPersonenAdr2 := tblPersonen.FieldByName('Adr2');
+  tblPersonenAdrzus := tblPersonen.FieldByName('Adrzus');
+  tblPersonenBeruf := tblPersonen.FieldByName('Beruf');
+  tblPersonenEma := tblPersonen.FieldByName('Ema');
+  tblPersonenGeschlecht := tblPersonen.FieldByName('Geschlecht');
+  tblPersonenHausname := tblPersonen.FieldByName('Hausname');
+  tblPersonenIDNR := tblPersonen.FieldByName('IDNR');
+  tblPersonenLebensort := tblPersonen.FieldByName('Lebensort');
+  tblPersonenLebt := tblPersonen.FieldByName('Lebt');
+  tblPersonenName := tblPersonen.FieldByName('Name');
+  tblPersonenNamex := tblPersonen.FieldByName('Namex');
+  tblPersonenNummer := tblPersonen.FieldByName('Nummer');
+  tblPersonenOrt := tblPersonen.FieldByName('Ort');
+  tblPersonenPLZ := tblPersonen.FieldByName('PLZ');
+  tblPersonenQuelle := tblPersonen.FieldByName('Quelle');
+  tblPersonenQuelleb := tblPersonen.FieldByName('Quelleb');
+  tblPersonenQuelleg := tblPersonen.FieldByName('Quelleg');
+  tblPersonenQuelles := tblPersonen.FieldByName('Quelles');
+  tblPersonenQuellet := tblPersonen.FieldByName('Quellet');
+  tblPersonenReligion := tblPersonen.FieldByName('Religion');
+  tblPersonenRufname := tblPersonen.FieldByName('Rufname');
+  tblPersonenTaufpat := tblPersonen.FieldByName('Taufpat');
+  tblPersonenTel := tblPersonen.FieldByName('Tel');
+  tblPersonenTodesurs := tblPersonen.FieldByName('Todesurs');
+  tblPersonenUr := tblPersonen.FieldByName('Ur');
+  tblPersonenVornamen := tblPersonen.FieldByName('Vornamen');
   Result.Nummer := tblPersonenNummer.AsInteger;
   Result.Vornamen := tblPersonenVornamen.AsString;
   Result.Name := tblPersonenName.AsString;
@@ -10625,7 +10861,35 @@ begin
 end;
 
 function TDataModule2.LeseGedcomExportQuelle: TGedcomExportQuelle;
+var
+  tblGedcomQuellenTitel: TTable;
+  tblGedcomQuellenTitelAbk: TField;
+  tblGedcomQuellenTitelBem: TField;
+  tblGedcomQuellenTitelBestand: TField;
+  tblGedcomQuellenTitelBis: TField;
+  tblGedcomQuellenTitelEreig: TField;
+  tblGedcomQuellenTitelMed: TField;
+  tblGedcomQuellenTitelN: TField;
+  tblGedcomQuellenTitelPubl: TField;
+  tblGedcomQuellenTitelStandort: TField;
+  tblGedcomQuellenTitelTitel: TField;
+  tblGedcomQuellenTitelVon: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportQuellenTitel <> nil) then
+    tblGedcomQuellenTitel := FGedcomExportQuellenTitel
+  else
+    tblGedcomQuellenTitel := Self.tblGedcomQuellenTitel;
+  tblGedcomQuellenTitelAbk := tblGedcomQuellenTitel.FieldByName('Abk');
+  tblGedcomQuellenTitelBem := tblGedcomQuellenTitel.FieldByName('Bem');
+  tblGedcomQuellenTitelBestand := tblGedcomQuellenTitel.FieldByName('Bestand');
+  tblGedcomQuellenTitelBis := tblGedcomQuellenTitel.FieldByName('Bis');
+  tblGedcomQuellenTitelEreig := tblGedcomQuellenTitel.FieldByName('Ereig');
+  tblGedcomQuellenTitelMed := tblGedcomQuellenTitel.FieldByName('Med');
+  tblGedcomQuellenTitelN := tblGedcomQuellenTitel.FieldByName('N');
+  tblGedcomQuellenTitelPubl := tblGedcomQuellenTitel.FieldByName('Publ');
+  tblGedcomQuellenTitelStandort := tblGedcomQuellenTitel.FieldByName('Standort');
+  tblGedcomQuellenTitelTitel := tblGedcomQuellenTitel.FieldByName('Titel');
+  tblGedcomQuellenTitelVon := tblGedcomQuellenTitel.FieldByName('Von');
   Result.Nummer := tblGedcomQuellenTitelN.AsInteger;
   Result.Satznummer := tblGedcomQuellenTitel.RecNo;
   Result.Titel := tblGedcomQuellenTitelTitel.AsString;
@@ -10641,7 +10905,33 @@ begin
 end;
 
 function TDataModule2.LeseGedcomExportOrt: TGedcomExportOrt;
+var
+  tblOrte: TTable;
+  tblOrteAbk: TField;
+  tblOrteBg: TField;
+  tblOrteBland: TField;
+  tblOrteGov: TField;
+  tblOrteLand: TField;
+  tblOrteLg: TField;
+  tblOrteLkr: TField;
+  tblOrteMaid: TField;
+  tblOrteOrt: TField;
+  tblOrtePLZ: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportOrte <> nil) then
+    tblOrte := FGedcomExportOrte
+  else
+    tblOrte := Self.tblOrte;
+  tblOrteAbk := tblOrte.FieldByName('Abk');
+  tblOrteBg := tblOrte.FieldByName('Bg');
+  tblOrteBland := tblOrte.FieldByName('Bland');
+  tblOrteGov := tblOrte.FieldByName('Gov');
+  tblOrteLand := tblOrte.FieldByName('Land');
+  tblOrteLg := tblOrte.FieldByName('Lg');
+  tblOrteLkr := tblOrte.FieldByName('Lkr');
+  tblOrteMaid := tblOrte.FieldByName('Maid');
+  tblOrteOrt := tblOrte.FieldByName('Ort');
+  tblOrtePLZ := tblOrte.FieldByName('PLZ');
   Result.Name := tblOrteOrt.AsString;
   Result.Abkuerzung := tblOrteAbk.AsString;
   Result.PLZ := tblOrtePLZ.AsString;
@@ -10655,12 +10945,58 @@ begin
 end;
 
 function TDataModule2.LeseGedcomVorfahrenLaufnummer: Integer;
+var
+  tblVorfahren: TTable;
+  tblVorfahrenLfdn: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportVorfahren <> nil) then
+    tblVorfahren := FGedcomExportVorfahren
+  else
+    tblVorfahren := Self.tblVorfahren;
+  tblVorfahrenLfdn := tblVorfahren.FieldByName('Lfdn');
   Result := tblVorfahrenLfdn.AsInteger;
 end;
 
 function TDataModule2.LeseGedcomExportPaar: TGedcomExportPaar;
+var
+  tblPaare: TTable;
+  tblPaareFk: TField;
+  tblPaareFm: TField;
+  tblPaareFn: TField;
+  tblPaareFv: TField;
+  tblPaareH: TField;
+  tblPaareHo: TField;
+  tblPaareHq: TField;
+  tblPaareHtz: TField;
+  tblPaareS: TField;
+  tblPaareSch: TField;
+  tblPaareScho: TField;
+  tblPaareSchq: TField;
+  tblPaareSo: TField;
+  tblPaareSq: TField;
+  tblPaareStz: TField;
+  tblPaareVb: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportPaare <> nil) then
+    tblPaare := FGedcomExportPaare
+  else
+    tblPaare := Self.tblPaare;
+  tblPaareFk := tblPaare.FieldByName('Fk');
+  tblPaareFm := tblPaare.FieldByName('Fm');
+  tblPaareFn := tblPaare.FieldByName('Fn');
+  tblPaareFv := tblPaare.FieldByName('Fv');
+  tblPaareH := tblPaare.FieldByName('H');
+  tblPaareHo := tblPaare.FieldByName('Ho');
+  tblPaareHq := tblPaare.FieldByName('Hq');
+  tblPaareHtz := tblPaare.FieldByName('Htz');
+  tblPaareS := tblPaare.FieldByName('S');
+  tblPaareSch := tblPaare.FieldByName('Sch');
+  tblPaareScho := tblPaare.FieldByName('Scho');
+  tblPaareSchq := tblPaare.FieldByName('Schq');
+  tblPaareSo := tblPaare.FieldByName('So');
+  tblPaareSq := tblPaare.FieldByName('Sq');
+  tblPaareStz := tblPaare.FieldByName('Stz');
+  tblPaareVb := tblPaare.FieldByName('Vb');
   Result.Nummer := tblPaareFn.AsString;
   Result.Vater := tblPaareFv.AsString;
   Result.Mutter := tblPaareFm.AsString;
@@ -10681,14 +11017,62 @@ begin
 end;
 
 function TDataModule2.LeseGedcomEheQuellen: TGedcomFamilienQuellen;
+var
+  tblEhen: TTable;
+  tblEhenHqu: TField;
+  tblEhenSaqu: TField;
+  tblEhenSchqu: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportEhen <> nil) then
+    tblEhen := FGedcomExportEhen
+  else
+    tblEhen := Self.tblEhen;
+  tblEhenHqu := tblEhen.FieldByName('Hqu');
+  tblEhenSaqu := tblEhen.FieldByName('Saqu');
+  tblEhenSchqu := tblEhen.FieldByName('Schqu');
   Result.Kirche := tblEhenHqu.AsString;
   Result.Standesamt := tblEhenSaqu.AsString;
   Result.Scheidung := tblEhenSchqu.AsString;
 end;
 
 function TDataModule2.LeseGedcomExportEhe: TGedcomExportEhe;
+var
+  tblEhen: TTable;
+  tblEhenHjahr: TField;
+  tblEhenHmonat: TField;
+  tblEhenHort: TField;
+  tblEhenHtag: TField;
+  tblEhenSajahr: TField;
+  tblEhenSamonat: TField;
+  tblEhenSaort: TField;
+  tblEhenSatag: TField;
+  tblEhenSatrauz: TField;
+  tblEhenSchjahr: TField;
+  tblEhenSchmonat: TField;
+  tblEhenSchort: TField;
+  tblEhenSchtag: TField;
+  tblEhenTrauz: TField;
+  tblEhenVerbind: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportEhen <> nil) then
+    tblEhen := FGedcomExportEhen
+  else
+    tblEhen := Self.tblEhen;
+  tblEhenHjahr := tblEhen.FieldByName('Hjahr');
+  tblEhenHmonat := tblEhen.FieldByName('Hmonat');
+  tblEhenHort := tblEhen.FieldByName('Hort');
+  tblEhenHtag := tblEhen.FieldByName('Htag');
+  tblEhenSajahr := tblEhen.FieldByName('Sajahr');
+  tblEhenSamonat := tblEhen.FieldByName('Samonat');
+  tblEhenSaort := tblEhen.FieldByName('Saort');
+  tblEhenSatag := tblEhen.FieldByName('Satag');
+  tblEhenSatrauz := tblEhen.FieldByName('Satrauz');
+  tblEhenSchjahr := tblEhen.FieldByName('Schjahr');
+  tblEhenSchmonat := tblEhen.FieldByName('Schmonat');
+  tblEhenSchort := tblEhen.FieldByName('Schort');
+  tblEhenSchtag := tblEhen.FieldByName('Schtag');
+  tblEhenTrauz := tblEhen.FieldByName('Trauz');
+  tblEhenVerbind := tblEhen.FieldByName('Verbind');
   Result.Verbindung := tblEhenVerbind.AsString;
   Result.Kirche.Tag := tblEhenHtag.AsString;
   Result.Kirche.Monat := tblEhenHmonat.AsString;
@@ -10711,33 +11095,111 @@ end;
 procedure TDataModule2.PositioniereGedcomVorfahrenEhe(
   const AEintrag: AnsiString; var AAnzahl: Integer);
 var
+  tblEhen: TTable;
+  tblPersonen: TTable;
+  tblVorfahren: TTable;
+  tblEhenEpnum: TField;
+  tblEhenNummer: TField;
+  tblVorfahrenNummer: TField;
   Nummer: Integer;
 begin
+  if FGedcomExportAktiv and (FGedcomExportEhen <> nil) then
+    tblEhen := FGedcomExportEhen
+  else
+    tblEhen := Self.tblEhen;
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+    tblPersonen := FGedcomExportPersonen
+  else
+    tblPersonen := Self.tblPersonen;
+  if FGedcomExportAktiv and (FGedcomExportVorfahren <> nil) then
+    tblVorfahren := FGedcomExportVorfahren
+  else
+    tblVorfahren := Self.tblVorfahren;
+  tblEhenEpnum := tblEhen.FieldByName('Epnum');
+  tblEhenNummer := tblEhen.FieldByName('Nummer');
+  tblVorfahrenNummer := tblVorfahren.FieldByName('Nummer');
   Nummer := StrToInt(Copy(AEintrag, 1, 6));
   tblVorfahren.FindKey([Nummer]);
   Nummer := tblVorfahrenNummer.AsInteger;
   tblPersonen.FindKey([Nummer]);
-  tblEhen.First;
-  AAnzahl := tblEhen.RecordCount;
-  while AAnzahl > 1 do
-  begin
-    if tblEhenNummer.AsInteger = tblVorfahrenNummer.AsInteger then
+  { Der Export nutzt eine eigene Ehen-Tabelle ohne MasterSource. Deshalb
+    wird die fruehere Master-Detail-Filterung hier explizit ueber den
+    Index 'num' nachgebildet. }
+  tblEhen.IndexName := DSIndexNummer;
+  AAnzahl := 0;
+  if tblEhen.FindKey([Nummer]) then
+    while not tblEhen.Eof and (tblEhenNummer.AsInteger = Nummer) do
     begin
-      Nummer := StrToInt(Copy(AEintrag, 7, 6));
-      tblVorfahren.FindKey([Nummer]);
-      if tblEhenEpnum.AsInteger = tblVorfahrenNummer.AsInteger then
-        Break;
+      Inc(AAnzahl);
+      tblEhen.Next;
     end;
-    Nummer := StrToInt(Copy(AEintrag, 1, 6));
-    tblVorfahren.FindKey([Nummer]);
-    tblEhen.Next;
-    if tblEhen.Eof then Break;
+  if AAnzahl = 0 then
+  begin
+    if not tblEhen.IsEmpty then
+    begin
+      tblEhen.Last;
+      tblEhen.Next;
+    end;
+    Exit;
+  end;
+  tblEhen.FindKey([Nummer]);
+  if AAnzahl > 1 then
+  begin
+    while not tblEhen.Eof and (tblEhenNummer.AsInteger = Nummer) do
+    begin
+      if tblEhenNummer.AsInteger = tblVorfahrenNummer.AsInteger then
+      begin
+        tblVorfahren.FindKey([StrToInt(Copy(AEintrag, 7, 6))]);
+        if tblEhenEpnum.AsInteger = tblVorfahrenNummer.AsInteger then
+          Break;
+        tblVorfahren.FindKey([StrToInt(Copy(AEintrag, 1, 6))]);
+      end;
+      tblEhen.Next;
+    end;
   end;
 end;
 
 function TDataModule2.LeseGedcomPersonEreignis(
   AArt: TGedcomPersonEreignisArt): TGedcomPersonEreignis;
+var
+  tblPersonen: TTable;
+  tblPersonenBegjahr: TField;
+  tblPersonenBegmonat: TField;
+  tblPersonenBegort: TField;
+  tblPersonenBegtag: TField;
+  tblPersonenGebjahr: TField;
+  tblPersonenGebmonat: TField;
+  tblPersonenGebort: TField;
+  tblPersonenGebtag: TField;
+  tblPersonenStjahr: TField;
+  tblPersonenStmonat: TField;
+  tblPersonenStort: TField;
+  tblPersonenSttag: TField;
+  tblPersonenTaufjahr: TField;
+  tblPersonenTaufmonat: TField;
+  tblPersonenTaufort: TField;
+  tblPersonenTauftag: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+    tblPersonen := FGedcomExportPersonen
+  else
+    tblPersonen := Self.tblPersonen;
+  tblPersonenBegjahr := tblPersonen.FieldByName('Begjahr');
+  tblPersonenBegmonat := tblPersonen.FieldByName('Begmonat');
+  tblPersonenBegort := tblPersonen.FieldByName('Begort');
+  tblPersonenBegtag := tblPersonen.FieldByName('Begtag');
+  tblPersonenGebjahr := tblPersonen.FieldByName('Gebjahr');
+  tblPersonenGebmonat := tblPersonen.FieldByName('Gebmonat');
+  tblPersonenGebort := tblPersonen.FieldByName('Gebort');
+  tblPersonenGebtag := tblPersonen.FieldByName('Gebtag');
+  tblPersonenStjahr := tblPersonen.FieldByName('Stjahr');
+  tblPersonenStmonat := tblPersonen.FieldByName('Stmonat');
+  tblPersonenStort := tblPersonen.FieldByName('Stort');
+  tblPersonenSttag := tblPersonen.FieldByName('Sttag');
+  tblPersonenTaufjahr := tblPersonen.FieldByName('Taufjahr');
+  tblPersonenTaufmonat := tblPersonen.FieldByName('Taufmonat');
+  tblPersonenTaufort := tblPersonen.FieldByName('Taufort');
+  tblPersonenTauftag := tblPersonen.FieldByName('Tauftag');
   Result.Art := AArt;
   case AArt of
     gpeGeburt:
@@ -10773,7 +11235,13 @@ end;
 
 function TDataModule2.SucheGedcomQuellentitel(const ATitel: AnsiString;
   out ASatznummer: Integer): Boolean;
+var
+  tblGedcomQuellenTitel: TTable;
 begin
+  if FGedcomExportAktiv and (FGedcomExportQuellenTitel <> nil) then
+    tblGedcomQuellenTitel := FGedcomExportQuellenTitel
+  else
+    tblGedcomQuellenTitel := Self.tblGedcomQuellenTitel;
   Result := tblGedcomQuellenTitel.FindKey([ATitel]);
   if Result then
     ASatznummer := tblGedcomQuellenTitel.RecNo
@@ -10782,25 +11250,72 @@ begin
 end;
 
 function TDataModule2.SucheGedcomEreignisOrt(const AOrt: AnsiString): Boolean;
+var
+  tblOrte: TTable;
 begin
+  if FGedcomExportAktiv and (FGedcomExportOrte <> nil) then
+    tblOrte := FGedcomExportOrte
+  else
+    tblOrte := Self.tblOrte;
   Result := tblOrte.FindKey([AOrt]);
 end;
 
 function TDataModule2.LeseGedcomEreignisOrt: TGedcomEreignisOrt;
+var
+  tblOrte: TTable;
+  tblOrteBland: TField;
+  tblOrteLand: TField;
+  tblOrteLkr: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportOrte <> nil) then
+    tblOrte := FGedcomExportOrte
+  else
+    tblOrte := Self.tblOrte;
+  tblOrteBland := tblOrte.FieldByName('Bland');
+  tblOrteLand := tblOrte.FieldByName('Land');
+  tblOrteLkr := tblOrte.FieldByName('Lkr');
   Result.Kreis := tblOrteLkr.AsString;
   Result.Bundesland := tblOrteBland.AsString;
   Result.Land := tblOrteLand.AsString;
 end;
 
 function TDataModule2.GedcomEreignisOrtSatznummer: Integer;
+var
+  tblOrte: TTable;
 begin
+  if FGedcomExportAktiv and (FGedcomExportOrte <> nil) then
+    tblOrte := FGedcomExportOrte
+  else
+    tblOrte := Self.tblOrte;
   Result := tblOrte.RecNo;
+end;
+
+procedure TDataModule2.PositioniereGedcomEreignisOrt(ANummer: Integer);
+var
+  tblOrte: TTable;
+begin
+  { Im Original setzt der PLAC-Export vor dem Schreiben des _LOC-Satzes
+    tblOrte.RecNo auf die gesammelte Satznummer. Fuer den Export gilt
+    dieselbe Umleitung auf die eigene Ortstabelle wie beim Lesen. }
+  if FGedcomExportAktiv and (FGedcomExportOrte <> nil) then
+    tblOrte := FGedcomExportOrte
+  else
+    tblOrte := Self.tblOrte;
+  tblOrte.RecNo := ANummer;
 end;
 
 procedure TDataModule2.DurchlaufeGedcomFamilienverweise(
   AEmpfaenger: TGedcomFamilienverweisEmpfaenger);
 var
+  tblPaare: TTable;
+  tblPersonen: TTable;
+  tblPaareFk: TField;
+  tblPaareFm: TField;
+  tblPaareFn: TField;
+  tblPaareFv: TField;
+  tblPersonenMutter: TField;
+  tblPersonenNummer: TField;
+  tblPersonenVater: TField;
   Nummer, AndererElternteil, Kind: AnsiString;
   Gemeldet: TStringList;
 
@@ -10828,6 +11343,21 @@ var
   end;
 
 begin
+  if FGedcomExportAktiv and (FGedcomExportPaare <> nil) then
+    tblPaare := FGedcomExportPaare
+  else
+    tblPaare := Self.tblPaare;
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+    tblPersonen := FGedcomExportPersonen
+  else
+    tblPersonen := Self.tblPersonen;
+  tblPaareFk := tblPaare.FieldByName('Fk');
+  tblPaareFm := tblPaare.FieldByName('Fm');
+  tblPaareFn := tblPaare.FieldByName('Fn');
+  tblPaareFv := tblPaare.FieldByName('Fv');
+  tblPersonenMutter := tblPersonen.FieldByName('Mutter');
+  tblPersonenNummer := tblPersonen.FieldByName('Nummer');
+  tblPersonenVater := tblPersonen.FieldByName('Vater');
   Gemeldet := TStringList.Create;
   try
     MeldePartner(DSIndexPaarVater, tblPaareFv.FieldName);
@@ -10877,18 +11407,87 @@ begin
 end;
 
 function TDataModule2.HatGedcomPersonKommentar: Boolean;
+var
+  tblPersonen: TTable;
+  tblPersonenKommentar: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+    tblPersonen := FGedcomExportPersonen
+  else
+    tblPersonen := Self.tblPersonen;
+  tblPersonenKommentar := tblPersonen.FieldByName('Kommentar');
   Result := Trim(tblPersonenKommentar.AsString) <> '';
 end;
 
 procedure TDataModule2.LeseGedcomPersonKommentar(AZeilen: TStrings);
+var
+  tblPersonen: TTable;
+  tblPersonenKommentar: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+    tblPersonen := FGedcomExportPersonen
+  else
+    tblPersonen := Self.tblPersonen;
+  tblPersonenKommentar := tblPersonen.FieldByName('Kommentar');
   AZeilen.Assign(tblPersonenKommentar);
 end;
 
 procedure TDataModule2.ErstelleGedcomPaare(
   var AAdoptionsVerweise: AnsiString; AFortschritt: TGedcomPaarFortschritt);
 var
+  tblAdoptionen: TTable;
+  tblEhen: TTable;
+  tblPaare: TTable;
+  tblPersonen: TTable;
+  tblPersonen7: TTable;
+  tblAdoptionenAm: TField;
+  tblAdoptionenAv: TField;
+  tblAdoptionenNummer: TField;
+  tblEhenEpnum: TField;
+  tblEhenHjahr: TField;
+  tblEhenHmonat: TField;
+  tblEhenHort: TField;
+  tblEhenHqu: TField;
+  tblEhenHtag: TField;
+  tblEhenIndj: TField;
+  tblEhenIndm: TField;
+  tblEhenNummer: TField;
+  tblEhenSajahr: TField;
+  tblEhenSamonat: TField;
+  tblEhenSaort: TField;
+  tblEhenSaqu: TField;
+  tblEhenSatag: TField;
+  tblEhenSatrauz: TField;
+  tblEhenSchjahr: TField;
+  tblEhenSchmonat: TField;
+  tblEhenSchort: TField;
+  tblEhenSchqu: TField;
+  tblEhenSchtag: TField;
+  tblEhenTrauz: TField;
+  tblEhenVerbind: TField;
+  tblPaareFk: TField;
+  tblPaareFm: TField;
+  tblPaareFn: TField;
+  tblPaareFv: TField;
+  tblPaareH: TField;
+  tblPaareHo: TField;
+  tblPaareHq: TField;
+  tblPaareHtz: TField;
+  tblPaareIndj: TField;
+  tblPaareIndm: TField;
+  tblPaareS: TField;
+  tblPaareSch: TField;
+  tblPaareScho: TField;
+  tblPaareSchq: TField;
+  tblPaareSo: TField;
+  tblPaareSq: TField;
+  tblPaareStz: TField;
+  tblPaareVb: TField;
+  tblPersonen7Mutter: TField;
+  tblPersonen7Nummer: TField;
+  tblPersonen7Vater: TField;
+  tblPersonenGeschlecht: TField;
+  tblPersonenNummer: TField;
   zaehler: Integer;                 {005A63C3 [ebp-10] Zaehler (Fn-Nummer)}
   anzahl: Integer;                 {005A63D5 [ebp-14] = Table1.RecordCount (Fortschritt)}
   aktualisiert: Integer;                 {005A75FB [ebp-18] 1 = Table31-Eintrag aktualisiert}
@@ -10911,6 +11510,56 @@ var
   end;
 
 begin
+  if FGedcomExportAktiv and (FGedcomExportAdoptionen <> nil) then
+    tblAdoptionen := FGedcomExportAdoptionen
+  else
+    tblAdoptionen := Self.tblAdoptionen;
+  if FGedcomExportAktiv and (FGedcomExportEhen <> nil) then
+    tblEhen := FGedcomExportEhen
+  else
+    tblEhen := Self.tblEhen;
+  if FGedcomExportAktiv and (FGedcomExportPaare <> nil) then
+    tblPaare := FGedcomExportPaare
+  else
+    tblPaare := Self.tblPaare;
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+    tblPersonen := FGedcomExportPersonen
+  else
+    tblPersonen := Self.tblPersonen;
+  if FGedcomExportAktiv and (FGedcomExportPersonen7 <> nil) then
+    tblPersonen7 := FGedcomExportPersonen7
+  else
+    tblPersonen7 := Self.tblPersonen7;
+  tblAdoptionenAm := tblAdoptionen.FieldByName('Am');
+  tblAdoptionenAv := tblAdoptionen.FieldByName('Av');
+  tblAdoptionenNummer := tblAdoptionen.FieldByName('Nummer');
+  tblEhenEpnum := tblEhen.FieldByName('Epnum');
+  tblEhenHjahr := tblEhen.FieldByName('Hjahr');
+  tblEhenHmonat := tblEhen.FieldByName('Hmonat');
+  tblEhenHort := tblEhen.FieldByName('Hort');
+  tblEhenHqu := tblEhen.FieldByName('Hqu');
+  tblEhenHtag := tblEhen.FieldByName('Htag');
+  tblEhenIndj := tblEhen.FieldByName('Indj');
+  tblEhenIndm := tblEhen.FieldByName('Indm');
+  tblEhenNummer := tblEhen.FieldByName('Nummer');
+  tblEhenSajahr := tblEhen.FieldByName('Sajahr');
+  tblEhenSamonat := tblEhen.FieldByName('Samonat');
+  tblEhenSaort := tblEhen.FieldByName('Saort');
+  tblEhenSaqu := tblEhen.FieldByName('Saqu');
+  tblEhenSatag := tblEhen.FieldByName('Satag');
+  tblEhenSatrauz := tblEhen.FieldByName('Satrauz');
+  tblEhenSchjahr := tblEhen.FieldByName('Schjahr');
+  tblEhenSchmonat := tblEhen.FieldByName('Schmonat');
+  tblEhenSchort := tblEhen.FieldByName('Schort');
+  tblEhenSchqu := tblEhen.FieldByName('Schqu');
+  tblEhenSchtag := tblEhen.FieldByName('Schtag');
+  tblEhenTrauz := tblEhen.FieldByName('Trauz');
+  tblEhenVerbind := tblEhen.FieldByName('Verbind');
+  tblPersonen7Mutter := tblPersonen7.FieldByName('Mutter');
+  tblPersonen7Nummer := tblPersonen7.FieldByName('Nummer');
+  tblPersonen7Vater := tblPersonen7.FieldByName('Vater');
+  tblPersonenGeschlecht := tblPersonen.FieldByName('Geschlecht');
+  tblPersonenNummer := tblPersonen.FieldByName('Nummer');
   { 005A634C: gedausx - baut Table32 (Paar-Tabelle) auf:
     pro Person (Table1) und pro Ehe (Table5) wird - falls nicht schon ueber
     den Index v/m ein passender Eintrag existiert - ein Datensatz mit den
@@ -10933,6 +11582,24 @@ begin
   tblPaare.Close;                                   //005A639C..63A4
   tblPaare.EmptyTable;                              //005A63A9..63B1
   tblPaare.Open;                                    //005A63B6..63BE
+  tblPaareFk := tblPaare.FieldByName('Fk');
+  tblPaareFm := tblPaare.FieldByName('Fm');
+  tblPaareFn := tblPaare.FieldByName('Fn');
+  tblPaareFv := tblPaare.FieldByName('Fv');
+  tblPaareH := tblPaare.FieldByName('H');
+  tblPaareHo := tblPaare.FieldByName('Ho');
+  tblPaareHq := tblPaare.FieldByName('Hq');
+  tblPaareHtz := tblPaare.FieldByName('Htz');
+  tblPaareIndj := tblPaare.FieldByName('Indj');
+  tblPaareIndm := tblPaare.FieldByName('Indm');
+  tblPaareS := tblPaare.FieldByName('S');
+  tblPaareSch := tblPaare.FieldByName('Sch');
+  tblPaareScho := tblPaare.FieldByName('Scho');
+  tblPaareSchq := tblPaare.FieldByName('Schq');
+  tblPaareSo := tblPaare.FieldByName('So');
+  tblPaareSq := tblPaare.FieldByName('Sq');
+  tblPaareStz := tblPaare.FieldByName('Stz');
+  tblPaareVb := tblPaare.FieldByName('Vb');
   zaehler := 0;                                                    //005A63C3 [ebp-10]
   { toter Zugriff auf Table1Nummer.AsInteger - Ergebnis ungenutzt } //005A63C8..63D2
   anzahl := tblPersonen.RecordCount;                       //005A63D5..63E2 [ebp-14]
@@ -10949,10 +11616,10 @@ begin
       AFortschritt(tblPersonenNummer.AsInteger, anzahl);
     t := '';                                                   //005A64A2..64A5 toter Reset
     fk := '';                                                  //005A64AA..64AD
-    if tblEhen.RecordCount > 0 then                 //005A64B2..64C4 jle->005A71AC
+    if tblEhen.FindKey([tblPersonenNummer.AsInteger]) then
     begin
-      tblEhen.First;                                //005A64CA..64D2
-      while not tblEhen.Eof do                      //005A64D7 jmp / cond 005A7197..71A6
+      while not tblEhen.Eof and
+        (tblEhenNummer.AsInteger = tblPersonenNummer.AsInteger) do
       begin
         if UpperCase(tblPersonenGeschlecht.AsString) = 'M' then //005A64DC..6504 jne->005A6AEB
         begin
@@ -11296,7 +11963,15 @@ begin
 end;
 
 function TDataModule2.LeseGedcomVorfahrenAuswahl: AnsiString;
+var
+  tblVorfahren: TTable;
+  tblVorfahrenNummer: TField;
 begin
+  if FGedcomExportAktiv and (FGedcomExportVorfahren <> nil) then
+    tblVorfahren := FGedcomExportVorfahren
+  else
+    tblVorfahren := Self.tblVorfahren;
+  tblVorfahrenNummer := tblVorfahren.FieldByName('Nummer');
   Result := '';
   tblVorfahren.First;
   while not tblVorfahren.Eof do
@@ -11309,10 +11984,34 @@ end;
 procedure TDataModule2.ErgaenzeGedcomElternfamilie(APersonen: TTable;
   AGefiltertePaare: TStrings);
 var
+  tblPaare: TTable;
+  tblPersonen: TTable;
+  tblPaareFk: TField;
+  tblPaareFm: TField;
+  tblPaareFn: TField;
+  tblPaareFv: TField;
+  tblPersonenMutter: TField;
+  tblPersonenNummer: TField;
+  tblPersonenVater: TField;
   Vater, Mutter, Kind, PaarSchluessel, GesuchteNummer: AnsiString;
   PaarNummer, Index: Integer;
   Gefiltert: Boolean;
 begin
+  if FGedcomExportAktiv and (FGedcomExportPaare <> nil) then
+    tblPaare := FGedcomExportPaare
+  else
+    tblPaare := Self.tblPaare;
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+    tblPersonen := FGedcomExportPersonen
+  else
+    tblPersonen := Self.tblPersonen;
+  tblPaareFk := tblPaare.FieldByName('Fk');
+  tblPaareFm := tblPaare.FieldByName('Fm');
+  tblPaareFn := tblPaare.FieldByName('Fn');
+  tblPaareFv := tblPaare.FieldByName('Fv');
+  tblPersonenMutter := tblPersonen.FieldByName('Mutter');
+  tblPersonenNummer := tblPersonen.FieldByName('Nummer');
+  tblPersonenVater := tblPersonen.FieldByName('Vater');
   if (tblPersonenVater.AsInteger <= 0) or
      (tblPersonenMutter.AsInteger <= 0) or
      (tblPersonenVater.AsInteger = tblPersonenMutter.AsInteger) then Exit;
@@ -11371,6 +12070,19 @@ procedure TDataModule2.ErstelleGedcomVorfahrenFamilien(
   const AAuswahl: AnsiString; APaare, AKinder: TStrings;
   APersonGewaehlt: TGedcomPersonAuswahl; APaarNeu: TGedcomPaarAufnahme);
 var
+  tblEhen: TTable;
+  tblPersonen: TTable;
+  tblPersonen4: TTable;
+  tblVorfahren: TTable;
+  tblEhenEpnum: TField;
+  tblEhenNummer: TField;
+  tblPersonen4Mutter: TField;
+  tblPersonen4Nummer: TField;
+  tblPersonen4Vater: TField;
+  tblPersonenGeschlecht: TField;
+  tblPersonenNummer: TField;
+  tblVorfahrenLfdn: TField;
+  tblVorfahrenNummer: TField;
   nummerRettung: Integer;               {005B42DB [ebp-10] Table1Nummer-Restaurierung}
   paarIndex: Integer;               {005B42D9 [edi] Paar-Zaehler}
   laufNummer: Integer;               {[esi] Table24Lfdn-Zwischenspeicher fuer dsn-Lauf}
@@ -11379,6 +12091,31 @@ var
   s4: AnsiString;             {005B434A [ebp-4] Kinder-Teil ('*'+6stellig)}
   u, v: AnsiString;           {00576EB0-Zwischenwerte (6-stellige Nummern)}
 begin
+  if FGedcomExportAktiv and (FGedcomExportEhen <> nil) then
+    tblEhen := FGedcomExportEhen
+  else
+    tblEhen := Self.tblEhen;
+  if FGedcomExportAktiv and (FGedcomExportPersonen <> nil) then
+    tblPersonen := FGedcomExportPersonen
+  else
+    tblPersonen := Self.tblPersonen;
+  if FGedcomExportAktiv and (FGedcomExportPersonen4 <> nil) then
+    tblPersonen4 := FGedcomExportPersonen4
+  else
+    tblPersonen4 := Self.tblPersonen4;
+  if FGedcomExportAktiv and (FGedcomExportVorfahren <> nil) then
+    tblVorfahren := FGedcomExportVorfahren
+  else
+    tblVorfahren := Self.tblVorfahren;
+  tblEhenEpnum := tblEhen.FieldByName('Epnum');
+  tblEhenNummer := tblEhen.FieldByName('Nummer');
+  tblPersonen4Mutter := tblPersonen4.FieldByName('Mutter');
+  tblPersonen4Nummer := tblPersonen4.FieldByName('Nummer');
+  tblPersonen4Vater := tblPersonen4.FieldByName('Vater');
+  tblPersonenGeschlecht := tblPersonen.FieldByName('Geschlecht');
+  tblPersonenNummer := tblPersonen.FieldByName('Nummer');
+  tblVorfahrenLfdn := tblVorfahren.FieldByName('Lfdn');
+  tblVorfahrenNummer := tblVorfahren.FieldByName('Nummer');
   { 005B4288: gedausxv - baut APaare (Paar-Eintraege) und
     AKinder (Kinder-Eintraege) fuer den FAMS/FAMC-Export in gedausv.
     Laeufert ueber Table24 ('lfn'), je Paar-Eintrag:
@@ -11392,15 +12129,16 @@ begin
                                                                 {005B42EB..42F5 vtbl+14C}
   tblVorfahren.IndexName := DSIndexLaufnummer;                         {005B42FB..4308}
   tblVorfahren.First;                                      {005B430D..4315}
+  tblEhen.IndexName := DSIndexNummer;
   while not tblVorfahren.Eof do                            {005B513D..514C je->005B431F}
   begin
     tblPersonen.FindKey([tblVorfahrenNummer.AsInteger]); {005B431F..433D [5C] FindKey}
     s0C := '';                                                    {005B4342..4345 @LStrClr [ebp-0C]}
     s4 := '';                                                     {005B434A..434D @LStrClr [ebp-4]}
-    if tblEhen.RecordCount > 0 then                    {005B4352..4364 jle->005B4B84}
+    if tblEhen.FindKey([tblPersonenNummer.AsInteger]) then
     begin
-      tblEhen.First;                                   {005B436A..4372}
-      while not tblEhen.Eof do                         {005B4B6F..4B7E je->005B437C}
+      while not tblEhen.Eof and
+        (tblEhenNummer.AsInteger = tblPersonenNummer.AsInteger) do
       begin
         u := Zahl6(tblEhenEpnum.AsInteger);       {005B437C..438C [414]+58}
         if APersonGewaehlt(AAuswahl, u) then             {005B4391..43AE jle->005B4B49}

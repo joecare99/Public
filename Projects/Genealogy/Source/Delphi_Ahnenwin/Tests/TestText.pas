@@ -18,6 +18,7 @@ type
     procedure TestTitelPrioritaet;
     procedure TestTitelTrimUndRohwert;
     procedure TestZeigeTitel;
+    procedure TestFokussiereKommentar;
     procedure TestKommentarExit;
     procedure TestKommentarEditorVerstecktUndErhaeltVirtuelleZeilen;
   end;
@@ -56,8 +57,9 @@ begin
   Check(FFrame.FindComponent('lblTextTitel') is TLabel);
   CheckNull(FFrame.FindComponent('DBMemo1'));
   CheckNull(FFrame.FindComponent('Label21'));
-  CheckEquals('Zeilenumbruch mit [Strg][Eingabetaste]', FFrame.dbmKommentar.Hint);
+  CheckEquals('Zeilenumbruch mit [Eingabetaste]', FFrame.dbmKommentar.Hint);
   Check(FFrame.dbmKommentar.ScrollBars = ssVertical);
+  Check(FFrame.dbmKommentar.WantReturns, 'Enter erzeugt Zeilenumbruch im Memo');
   Check(FFrame.dbmKommentar.WantTabs);
   CheckEquals(0, FFrame.dbmKommentar.TabOrder);
   CheckEquals(617, FFrame.dbmKommentar.Width);
@@ -95,6 +97,27 @@ procedure TTextTests.TestZeigeTitel;
 begin
   FFrame.ZeigeTitel('CARE', 'Joe', '', '1972', '2020', '2021');
   CheckEquals('Text zu:  CARE Joe ~ 1972', FFrame.lblTextTitel.Caption);
+end;
+
+procedure TTextTests.TestFokussiereKommentar;
+var
+  Host: TForm;
+begin
+  Host := TForm.Create(nil);
+  try
+    FFrame.Parent := Host;
+    Host.Show;
+    try
+      FFrame.FokussiereKommentar;
+      Check(Host.ActiveControl = FFrame.dbmKommentar,
+        'Memo erhaelt beim Tab-Eintritt sofort den Fokus');
+    finally
+      Host.Hide;
+    end;
+  finally
+    FFrame.Parent := nil;
+    Host.Free;
+  end;
 end;
 
 procedure TTextTests.TestKommentarExit;

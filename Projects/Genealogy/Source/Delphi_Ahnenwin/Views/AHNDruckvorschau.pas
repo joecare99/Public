@@ -22,6 +22,7 @@ type
   TVorschauAusgabeeinstellungen = record
     A3: Boolean;
     Querformat: Boolean;
+    Frei: Boolean;
   end;
   TAusgabeeinstellungenGeaendert = procedure(
     const AAlt, ANeu: TVorschauAusgabeeinstellungen) of object;
@@ -32,12 +33,17 @@ type
     FModus: THandle;
     FAlteFelder: DWORD;
     FAltesPapier: Smallint;
+    FAltesPapierLaenge: Smallint;
+    FAltesPapierBreite: Smallint;
     FAlteAusrichtung: TPrinterOrientation;
     FGeaendert: Boolean;
   public
     class function PapierformatStimmt(ABreite, AHoehe, ADpiX, ADpiY: Integer;
       AA3, AQuerformat: Boolean): Boolean;
+    class function PapierformatStimmtFrei(ABreite, AHoehe, ADpiX, ADpiY,
+      ABreiteMM, AHoeheMM: Integer): Boolean;
     constructor Create(ADrucker: TPrinter; AA3, AQuerformat: Boolean);
+    constructor CreateFrei(ADrucker: TPrinter; ABreiteMM, AHoeheMM: Integer);
     destructor Destroy; override;
   end;
 
@@ -72,6 +78,7 @@ type
     FVorschauSpalten: Integer;
     FVorschauA3: Boolean;
     FVorschauQuerformat: Boolean;
+    FVorschauFrei: Boolean;
     FGeneratorOptionenHost: TPanel;
     FGeneratorOptionenAktiv: Boolean;
     FGeneratorLayoutAktiv: Boolean;
@@ -128,6 +135,7 @@ type
     btnA: TButton; //358
     lblSchriftart: TLabel; //35C
     btnA3: TButton; //360
+    chkFrei: TCheckBox;
     sbtXML: TSpeedButton; //364
     lblAnzeige: TLabel; //368
     lblZoom: TLabel;
@@ -146,6 +154,7 @@ type
     procedure btnAClick(Sender: TObject); //0055D7D0
     procedure bildneu; //0055D790
     procedure btnA3Click(Sender: TObject); //0055DA68
+    procedure chkFreiClick(Sender: TObject);
     procedure Speichernunter1Click; //0055BDB0
     procedure sbtWert1Click(Sender: TObject); //0055D394
     procedure btnWert1Click(Sender: TObject); //0055D774
@@ -196,6 +205,7 @@ type
     procedure SetzeVorschauSpalten(ASpalten: Integer);
     procedure SetzeListenSpaltenFuerLayout(ASpalten: Integer);
     procedure SetzeVorschauPapierformat(AA3: Boolean);
+    procedure SetzeVorschauFrei(AFrei: Boolean);
     procedure SetzeVorschauAusrichtung(AQuerformat: Boolean);
     procedure SetzeVorschauSchrift(ASchrift: TFont);
     procedure ZeigeListenwerkzeuge;
@@ -259,6 +269,17 @@ begin
     (Abs(AHoehe * 25.4 / ADpiY - ErwarteteHoehe) <= 3);
 end;
 
+class function TDruckerPapierEinstellung.PapierformatStimmtFrei(ABreite,
+  AHoehe, ADpiX, ADpiY, ABreiteMM, AHoeheMM: Integer): Boolean;
+begin
+  Result := False;
+  if (ABreite <= 0) or (AHoehe <= 0) or (ADpiX <= 0) or (ADpiY <= 0) or
+    (ABreiteMM <= 0) or (AHoeheMM <= 0) then
+    Exit;
+  Result := (Abs(ABreite * 25.4 / ADpiX - ABreiteMM) <= 5) and
+    (Abs(AHoehe * 25.4 / ADpiY - AHoeheMM) <= 5);
+end;
+
 constructor TDruckerPapierEinstellung.Create(ADrucker: TPrinter;
   AA3, AQuerformat: Boolean);
 var
@@ -280,6 +301,8 @@ begin
   try
     FAlteFelder := Modus^.dmFields;
     FAltesPapier := Modus^.dmPaperSize;
+    FAltesPapierLaenge := Modus^.dmPaperLength;
+    FAltesPapierBreite := Modus^.dmPaperWidth;
     FGeaendert := True;
     Modus^.dmFields := (Modus^.dmFields or DM_PAPERSIZE) and
       not (DM_PAPERLENGTH or DM_PAPERWIDTH or DM_FORMNAME);
@@ -303,6 +326,50 @@ begin
       'Das gewaehlte Papierformat wird vom Drucker nicht unterstuetzt oder nicht gemeldet.');
 end;
 
+constructor TDruckerPapierEinstellung.CreateFrei(ADrucker: TPrinter;
+  ABreiteMM, AHoeheMM: Integer);
+var
+  Geraet, Treiber, Anschluss: array[0..255] of Char;
+  Modus: PDeviceMode;
+  DruckerDC: HDC;
+begin
+  inherited Create;
+  if ADrucker = nil then
+    raise Exception.Create('Es ist kein Drucker verfuegbar.');
+  if (ABreiteMM <= 0) or (AHoeheMM <= 0) then
+    raise Exception.Create('Das freie Papierformat ist ungueltig.');
+  FDrucker := ADrucker;
+  FAlteAusrichtung := FDrucker.Orientation;
+  FDrucker.GetPrinter(Geraet, Treiber, Anschluss, FModus);
+  if FModus = 0 then
+    raise Exception.Create('Die Drucker-Papiereinstellung ist nicht verfuegbar.');
+  Modus := GlobalLock(FModus);
+  if Modus = nil then
+    RaiseLastOSError;
+  try
+    FAlteFelder := Modus^.dmFields;
+    FAltesPapier := Modus^.dmPaperSize;
+    FAltesPapierLaenge := Modus^.dmPaperLength;
+    FAltesPapierBreite := Modus^.dmPaperWidth;
+    FGeaendert := True;
+    Modus^.dmFields := (Modus^.dmFields or DM_PAPERSIZE or
+      DM_PAPERLENGTH or DM_PAPERWIDTH) and not DM_FORMNAME;
+    Modus^.dmPaperSize := DMPAPER_USER;
+    Modus^.dmPaperLength := Round(AHoeheMM * 10);
+    Modus^.dmPaperWidth := Round(ABreiteMM * 10);
+  finally
+    GlobalUnlock(FModus);
+  end;
+  FDrucker.Orientation := poPortrait;
+  DruckerDC := FDrucker.Handle;
+  if not PapierformatStimmtFrei(GetDeviceCaps(DruckerDC, PHYSICALWIDTH),
+    GetDeviceCaps(DruckerDC, PHYSICALHEIGHT),
+    GetDeviceCaps(DruckerDC, LOGPIXELSX), GetDeviceCaps(DruckerDC, LOGPIXELSY),
+    ABreiteMM, AHoeheMM) then
+    raise Exception.Create(
+      'Das freie Papierformat wird vom Drucker nicht unterstuetzt oder nicht gemeldet.');
+end;
+
 destructor TDruckerPapierEinstellung.Destroy;
 var
   Modus: PDeviceMode;
@@ -315,6 +382,8 @@ begin
     try
       Modus^.dmFields := FAlteFelder;
       Modus^.dmPaperSize := FAltesPapier;
+      Modus^.dmPaperLength := FAltesPapierLaenge;
+      Modus^.dmPaperWidth := FAltesPapierBreite;
     finally
       GlobalUnlock(FModus);
     end;
@@ -449,6 +518,9 @@ begin
   btnA3.Caption := 'A 3';
   btnA3.Visible := True;
   btnA.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
 end;
 
 procedure TDruckvorschauForm.SetzeVorschauSpalten(ASpalten: Integer);
@@ -469,6 +541,7 @@ function TDruckvorschauForm.Ausgabeeinstellungen: TVorschauAusgabeeinstellungen;
 begin
   Result.A3 := FVorschauA3;
   Result.Querformat := FVorschauQuerformat;
+  Result.Frei := FVorschauFrei;
 end;
 
 procedure TDruckvorschauForm.MeldeAusgabeeinstellungen(
@@ -491,6 +564,25 @@ begin
     Exit;
   Alt := Ausgabeeinstellungen;
   FVorschauA3 := AA3;
+  MeldeAusgabeeinstellungen(Alt);
+  if FFamilienblattAktiv then
+    bildneu;
+end;
+
+procedure TDruckvorschauForm.SetzeVorschauFrei(AFrei: Boolean);
+var
+  Alt: TVorschauAusgabeeinstellungen;
+begin
+  if FVorschauFrei = AFrei then
+  begin
+    if chkFrei.Checked <> AFrei then
+      chkFrei.Checked := AFrei;
+    Exit;
+  end;
+  Alt := Ausgabeeinstellungen;
+  FVorschauFrei := AFrei;
+  if chkFrei.Checked <> AFrei then
+    chkFrei.Checked := AFrei;
   MeldeAusgabeeinstellungen(Alt);
   if FFamilienblattAktiv then
     bildneu;
@@ -539,6 +631,9 @@ begin
   lblSchriftart.Visible := False;
   btnA.Visible := False;
   btnA3.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
   sbtWert6.Enabled := False;
   sbtWert1.Enabled := True;
   sbtWert3.Visible := True;
@@ -581,6 +676,9 @@ begin
   lblSchriftart.Visible := False;
   btnA.Visible := False;
   btnA3.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
   sbtWert6.Enabled := False;
   sbtWert1.Enabled := True;
   sbtWert3.Visible := False;
@@ -637,6 +735,9 @@ begin
   SynchronisiereAusrichtungswahl;
   btnA3.Caption := 'A 3';
   btnA3.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := True;
   lblSchriftart.Visible := False;
   btnA.Visible := False;
   sbtWert3.Visible := False;
@@ -664,6 +765,9 @@ begin
   lblSchriftart.Visible := True;
   btnA.Visible := True;
   btnA3.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
   sbtWert3.Visible := True;
   sbtWert6.Visible := False;
   ErzeugeFamilienblattseiten;
@@ -697,6 +801,9 @@ begin
   lblSchriftart.Visible := True;
   btnA.Visible := True;
   btnA3.Visible := True;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
   sbtWert3.Visible := True;
   sbtWert6.Visible := False;
   ErzeugeFamilienblattseiten;
@@ -754,6 +861,13 @@ begin
 
   if FGrafik <> nil then
   begin
+    if FVorschauFrei then
+    begin
+      seitenBreite := FGrafikBereich.Right - FGrafikBereich.Left;
+      seitenHoehe := FGrafikBereich.Bottom - FGrafikBereich.Top;
+      if seitenBreite < 1 then seitenBreite := 1;
+      if seitenHoehe < 1 then seitenHoehe := 1;
+    end;
     FreeAndNil(FGrafikSeitenbild);
     FGrafikSeitenbild := TBitmap.Create;
     FGrafikSeitenbild.Width := seitenBreite;
@@ -846,8 +960,16 @@ begin
   begin
     if AIndex <> 0 then
       raise Exception.Create('Ungueltige Grafikseite.');
-    RandX := ABreite div 25;
-    RandY := AHoehe div 25;
+    if FVorschauFrei then
+    begin
+      RandX := 0;
+      RandY := 0;
+    end
+    else
+    begin
+      RandX := ABreite div 25;
+      RandY := AHoehe div 25;
+    end;
     InhaltBreite := FGrafikBereich.Right - FGrafikBereich.Left;
     InhaltHoehe := FGrafikBereich.Bottom - FGrafikBereich.Top;
     Faktor := (ABreite - 2 * RandX) / InhaltBreite;
@@ -884,19 +1006,32 @@ begin
   try
     if FGrafik <> nil then
     begin
-      pdfBreite := Round(FGrafikSeitenbild.Width * 72 / 96);
-      pdfHoehe := Round(FGrafikSeitenbild.Height * 72 / 96);
       GrafikBreite := FGrafikBereich.Right - FGrafikBereich.Left;
       GrafikHoehe := FGrafikBereich.Bottom - FGrafikBereich.Top;
-      RandX := pdfBreite div 25;
-      RandY := pdfHoehe div 25;
-      Faktor := (pdfBreite - 2 * RandX) / GrafikBreite;
-      if (pdfHoehe - 2 * RandY) / GrafikHoehe < Faktor then
-        Faktor := (pdfHoehe - 2 * RandY) / GrafikHoehe;
-      GrafikX := (pdfBreite - GrafikBreite * Faktor) / 2 -
-        FGrafikBereich.Left * Faktor;
-      GrafikY := (pdfHoehe - GrafikHoehe * Faktor) / 2 -
-        FGrafikBereich.Top * Faktor;
+      if FVorschauFrei then
+      begin
+        pdfBreite := Round(GrafikBreite * 72 / 96);
+        pdfHoehe := Round(GrafikHoehe * 72 / 96);
+        if pdfBreite < 1 then pdfBreite := 1;
+        if pdfHoehe < 1 then pdfHoehe := 1;
+        Faktor := 72 / 96;
+        GrafikX := -FGrafikBereich.Left * Faktor;
+        GrafikY := -FGrafikBereich.Top * Faktor;
+      end
+      else
+      begin
+        pdfBreite := Round(FGrafikSeitenbild.Width * 72 / 96);
+        pdfHoehe := Round(FGrafikSeitenbild.Height * 72 / 96);
+        RandX := pdfBreite div 25;
+        RandY := pdfHoehe div 25;
+        Faktor := (pdfBreite - 2 * RandX) / GrafikBreite;
+        if (pdfHoehe - 2 * RandY) / GrafikHoehe < Faktor then
+          Faktor := (pdfHoehe - 2 * RandY) / GrafikHoehe;
+        GrafikX := (pdfBreite - GrafikBreite * Faktor) / 2 -
+          FGrafikBereich.Left * Faktor;
+        GrafikY := (pdfHoehe - GrafikHoehe * Faktor) / 2 -
+          FGrafikBereich.Top * Faktor;
+      end;
       WPPDFPrinter1.AddMetafilePage(FGrafik, pdfBreite, pdfHoehe,
         Faktor, GrafikX, GrafikY);
       WPPDFPrinter1.FinishDocument;
@@ -991,6 +1126,8 @@ end;
 procedure TDruckvorschauForm.btnA3Click(Sender: TObject);
 begin
   { (0055DA68) Papierformat fuer die Ausgabe umschalten. }
+  if FVorschauFrei then
+    SetzeVorschauFrei(False);
   if btnA3.Caption = 'A 3' then
   begin
     SetzeVorschauPapierformat(True);
@@ -1001,6 +1138,11 @@ begin
     SetzeVorschauPapierformat(False);
     btnA3.Caption := 'A 3';
   end;
+end;
+
+procedure TDruckvorschauForm.chkFreiClick(Sender: TObject);
+begin
+  SetzeVorschauFrei(chkFrei.Checked);
 end;
 
 procedure TDruckvorschauForm.Speichernunter1Click;
@@ -1467,6 +1609,7 @@ begin
   FVorschauSpalten := 1;
   FVorschauA3 := False;
   FVorschauQuerformat := False;
+  FVorschauFrei := False;
   SynchronisiereAusrichtungswahl;
   FListenZeilen := TStringList.Create;
   FFamilienblattText := TStringList.Create;
@@ -1532,6 +1675,9 @@ begin
   end;
   FVorschauA3 := False;
   FVorschauQuerformat := False;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := False;
   SynchronisiereAusrichtungswahl;
   btnA3.Caption := 'A 3';
   if gJahresFilter > 1 then
@@ -1676,6 +1822,9 @@ begin
   FVorschauSeite := 1;
   showpagenumber;
   FVorschauA3 := False;
+  FVorschauFrei := False;
+  chkFrei.Checked := False;
+  chkFrei.Visible := FGrafik <> nil;
   if FGrafik <> nil then
     FVorschauQuerformat := FGrafikBereich.Right - FGrafikBereich.Left >
       FGrafikBereich.Bottom - FGrafikBereich.Top
@@ -1720,7 +1869,7 @@ end;
 
 procedure TDruckvorschauForm.Drucken1Click;
 var
-  i, ersteSeite, letzteSeite: Integer;
+  i, ersteSeite, letzteSeite, BreiteMM, HoeheMM: Integer;
   Papier: TDruckerPapierEinstellung;
 begin
   if FFamilienblattAktiv then
@@ -1740,8 +1889,18 @@ begin
       (ersteSeite > letzteSeite) then
       raise Exception.Create('Der ausgewaehlte Druckseitenbereich ist ungueltig.');
 
-    Papier := TDruckerPapierEinstellung.Create(Printer, FVorschauA3,
-      FVorschauQuerformat);
+    if FVorschauFrei and (FGrafik <> nil) then
+    begin
+      BreiteMM := Round((FGrafikBereich.Right - FGrafikBereich.Left) *
+        25.4 / 96);
+      HoeheMM := Round((FGrafikBereich.Bottom - FGrafikBereich.Top) *
+        25.4 / 96);
+      Papier := TDruckerPapierEinstellung.CreateFrei(Printer, BreiteMM,
+        HoeheMM);
+    end
+    else
+      Papier := TDruckerPapierEinstellung.Create(Printer, FVorschauA3,
+        FVorschauQuerformat);
     try
       Printer.BeginDoc;
       try
