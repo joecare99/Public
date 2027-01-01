@@ -40,6 +40,7 @@ type
     procedure TestGridaktionenZumInterface;
     procedure TestAktivierungLeertFelder;
     procedure TestLokaleDatenquelle;
+    procedure TestEnterLoestNamenssucheAus;
   end;
 
 implementation
@@ -144,7 +145,7 @@ begin
   Check(Assigned(FFrame.btnSuchen.OnClick));
   Check(Assigned(FFrame.dbgPersonen.OnDblClick));
   Check(FFrame.dbgPersonen.DataSource = FFrame.dscAuswahl);
-  CheckEquals(9, FFrame.dbgPersonen.Columns.Count);
+  CheckEquals(10, FFrame.dbgPersonen.Columns.Count);
 end;
 
 procedure TAuswahlTests.TestOriginalCaptions;
@@ -256,11 +257,12 @@ begin
   CheckEquals(44, FFrame.dbgPersonen.Top);
   CheckEquals(446, FFrame.dbgPersonen.Height);
   CheckEquals(740, FFrame.dbgPersonen.Width);
-  CheckEquals(9, FFrame.dbgPersonen.Columns.Count);
+  CheckEquals(10, FFrame.dbgPersonen.Columns.Count);
   CheckEquals('Nummer', FFrame.dbgPersonen.Columns[0].FieldName);
-  CheckEquals('*', FFrame.dbgPersonen.Columns[3].Title.Caption);
-  CheckEquals('~', FFrame.dbgPersonen.Columns[5].Title.Caption);
-  CheckEquals('+', FFrame.dbgPersonen.Columns[7].Title.Caption);
+  CheckEquals('Namex', FFrame.dbgPersonen.Columns[3].FieldName);
+  CheckEquals('*', FFrame.dbgPersonen.Columns[4].Title.Caption);
+  CheckEquals('~', FFrame.dbgPersonen.Columns[6].Title.Caption);
+  CheckEquals('+', FFrame.dbgPersonen.Columns[8].Title.Caption);
 end;
 
 procedure TAuswahlTests.TestSuchauftragZumInterface;
@@ -344,6 +346,32 @@ begin
     FFrame.BindeDaten(nil);
     dataset.Free;
   end;
+end;
+
+procedure TAuswahlTests.TestEnterLoestNamenssucheAus;
+var
+  aktionen: IAuswahlAktionen;
+  key: Char;
+begin
+  aktionen := TAuswahlAktionenProbe.Create(Self);
+  FFrame.SetzeAuswahlAktionen(aktionen);
+  FFrame.edtNameOderNummer.Text := 'Mueller';
+  FFrame.edtVornamen.Text := '';
+  key := #13;
+  FFrame.edtNameOderNummerKeyPress(FFrame.edtNameOderNummer, key);
+  CheckEquals(#0, key);
+  CheckEquals(1, FSuchRufe);
+  Check(FSuchAuftrag.Art = asaName);
+  CheckEquals('Mueller', FSuchAuftrag.Name);
+
+  FFrame.edtNameOderNummer.Text := 'M';
+  FFrame.edtVornamen.Text := 'Anna';
+  key := #13;
+  FFrame.edtVornamenKeyPress(FFrame.edtVornamen, key);
+  CheckEquals(#0, key);
+  CheckEquals(2, FSuchRufe);
+  Check(FSuchAuftrag.Art = asaName);
+  CheckEquals('Anna', FSuchAuftrag.Vorname);
 end;
 
 initialization

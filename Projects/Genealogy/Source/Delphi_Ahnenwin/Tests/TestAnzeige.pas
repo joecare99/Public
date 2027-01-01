@@ -234,22 +234,27 @@ begin
   CheckFalse(TAHNWinModel.PasstPartnersucheMann('fehlt', 'EinName', 'M'));
   Check(TAHNWinModel.PasstPartnersucheVorname('anna', 'JoAnna'));
   CheckFalse(TAHNWinModel.PasstPartnersucheVorname('anna', 'Berta'));
+  Initialize(Daten);
   Daten.Nummer := 12;
   Daten.Name := 'Name'; Daten.Vornamen := 'Vorname';
+  Daten.Namex := 'AKA verh. Familie';
+  Daten.Beruf := 'Lehrerin'; Daten.Lebensort := 'Leipzig';
   Daten.Gebjahr := '1900'; Daten.Taufjahr := '1901';
+  Daten.Begjahr := '1980';
   Daten.SaJahr := '1920'; Daten.HJahr := '1921'; Daten.Verbindung := 'Ehes';
   Zeile := TAnzeigeViewModel.PartnersucheZeile(Daten);
   CheckEquals('12', Zeile.Spalte[0]);
-  CheckEquals('Name Vorname', Zeile.Spalte[1]);
-  CheckEquals('* 1900', Zeile.Spalte[2]);
+  CheckEquals('Name, Vorname v: Familie Lehrerin in Leipzig',
+    Zeile.Spalte[1]);
+  CheckEquals('(1900-1980)', Zeile.Spalte[2]);
   CheckEquals('ooS 1920', Zeile.Spalte[3]);
   Daten.Gebjahr := ''; Daten.SaJahr := '';
   Zeile := TAnzeigeViewModel.PartnersucheZeile(Daten);
-  CheckEquals('~ 1901', Zeile.Spalte[2]);
+  CheckEquals('(1901-1980)', Zeile.Spalte[2]);
   CheckEquals('ooK 1921', Zeile.Spalte[3]);
   Daten.Taufjahr := ''; Daten.Verbindung := 'andere';
   Zeile := TAnzeigeViewModel.PartnersucheZeile(Daten);
-  CheckEquals('', Zeile.Spalte[2]);
+  CheckEquals('(-1980)', Zeile.Spalte[2]);
   CheckEquals('o-o 1921', Zeile.Spalte[3]);
 end;
 
@@ -625,20 +630,23 @@ begin
   Person.Nummer := 42;
   Person.Name := 'Muster';
   Person.Vornamen := 'Anna';
+  Person.Namex := 'AKA verh. Schmidt';
+  Person.Beruf := 'Bäcker'; Person.Lebensort := 'Leipzig';
   Person.Gebjahr := '';
   Person.Taufjahr := '1900';
   Person.Sterbejahr := '1980';
+  Person.Begjahr := '1981';
   Zeile := TAnzeigeViewModel.Verwandtenzeile(Person);
   CheckEquals(42, Zeile.Nummer);
   CheckEquals('42', Zeile.Spalte[0]);
-  CheckEquals('Muster Anna', Zeile.Spalte[1]);
-  CheckEquals('~ 1900', Zeile.Spalte[2]);
-  CheckEquals('+ 1980', Zeile.Spalte[3]);
+  CheckEquals('Muster, Anna v: Schmidt Bäcker in Leipzig', Zeile.Spalte[1]);
+  CheckEquals('1900', Zeile.Spalte[2]);
+  CheckEquals('1980', Zeile.Spalte[3]);
   Person.Gebjahr := '1899';
   Person.Sterbejahr := '';
   Zeile := TAnzeigeViewModel.Verwandtenzeile(Person);
-  CheckEquals('* 1899', Zeile.Spalte[2]);
-  CheckEquals('', Zeile.Spalte[3]);
+  CheckEquals('1899', Zeile.Spalte[2]);
+  CheckEquals('1981', Zeile.Spalte[3]);
 end;
 
 procedure TAnzeigeViewModelTests.TestVorfahrenlauf;
@@ -1079,21 +1087,24 @@ begin
   Kind.Nummer := 12;
   Kind.Name := 'Muster';
   Kind.Vornamen := 'Anna';
+  Kind.Namex := 'AKA verh. Schmidt';
+  Kind.Beruf := 'Lehrerin'; Kind.Lebensort := 'Leipzig';
   Kind.Gebjahr := '1900';
   Kind.Taufjahr := '1901';
   Kind.Stjahr := '1980';
   Kind.Begjahr := '1981';
   Zeile := TAnzeigeViewModel.Kinderzeile(Kind, '   II');
   CheckEquals('    12', Zeile.Spalte[1]);
-  CheckEquals('Muster Anna', Zeile.Spalte[2]);
-  CheckEquals('* 1900', Zeile.Spalte[3]);
-  CheckEquals('+ 1980', Zeile.Spalte[4]);
+  CheckEquals('Muster, Anna v: Schmidt Lehrerin in Leipzig',
+    Zeile.Spalte[2]);
+  CheckEquals('1900', Zeile.Spalte[3]);
+  CheckEquals('1980', Zeile.Spalte[4]);
   CheckEquals('   II', Zeile.Spalte[5]);
   Kind.Gebjahr := '';
   Kind.Stjahr := '';
   Zeile := TAnzeigeViewModel.Kinderzeile(Kind, '');
-  CheckEquals('~ 1901', Zeile.Spalte[3]);
-  CheckEquals('# 1981', Zeile.Spalte[4]);
+  CheckEquals('1901', Zeile.Spalte[3]);
+  CheckEquals('1981', Zeile.Spalte[4]);
   CheckEquals('', Zeile.Spalte[5]);
 end;
 
@@ -1106,6 +1117,8 @@ begin
   Daten[0].Nummer := 42;
   Daten[0].Name := 'Muster';
   Daten[0].Vornamen := 'Anna';
+  Daten[0].Namex := 'AKA verh. Schmidt';
+  Daten[0].Beruf := 'Lehrerin'; Daten[0].Lebensort := 'Leipzig';
   Daten[0].Taufjahr := '1900';
   Daten[0].Stjahr := '1980';
   Daten[0].Verbindungsart := 'Ehes';
@@ -1120,14 +1133,15 @@ begin
   Zeilen := TAnzeigeViewModel.Verbindungszeilen(Daten);
   CheckEquals(3, Length(Zeilen));
   CheckEquals('    42', Zeilen[0].Spalte[1]);
-  CheckEquals('Muster Anna', Zeilen[0].Spalte[2]);
-  CheckEquals('~ 1900', Zeilen[0].Spalte[3]);
-  CheckEquals('1980+ ', Zeilen[0].Spalte[4]);
+  CheckEquals('Muster, Anna v: Schmidt Lehrerin in Leipzig',
+    Zeilen[0].Spalte[2]);
+  CheckEquals('1900', Zeilen[0].Spalte[3]);
+  CheckEquals('1980', Zeilen[0].Spalte[4]);
   CheckEquals('ooS1940K1920', Zeilen[0].Spalte[5]);
   CheckEquals('', Zeilen[1].Spalte[2]);
   CheckEquals('o-o 1910', Zeilen[1].Spalte[5]);
-  CheckEquals('* 1905', Zeilen[2].Spalte[3]);
-  CheckEquals('# 1990', Zeilen[2].Spalte[4]);
+  CheckEquals('1905', Zeilen[2].Spalte[3]);
+  CheckEquals('1990', Zeilen[2].Spalte[4]);
   SetLength(Daten, 0);
   Zeilen := TAnzeigeViewModel.Verbindungszeilen(Daten);
   CheckEquals(0, Length(Zeilen));
@@ -1276,15 +1290,22 @@ var
   Eltern: TPersonenElternDaten;
   Anzeige: TPersonenElternAnzeige;
 begin
+  Initialize(Eltern);
   Eltern.Vater.Gefunden := True;
   Eltern.Vater.Nummer := 12;
   Eltern.Vater.Name := 'Beispiel';
   Eltern.Vater.Vornamen := 'Alex';
+  Eltern.Vater.Namex := 'AKA verh. Geburtsfamilie';
+  Eltern.Vater.Beruf := 'Bauer'; Eltern.Vater.Lebensort := 'Hof';
   Eltern.Vater.Geschlecht := 'D';
+  Eltern.Vater.Gebjahr := '1900';
+  Eltern.Vater.Stjahr := '1980';
   Eltern.Mutter.Gefunden := True;
   Eltern.Mutter.Nummer := 34;
   Eltern.Mutter.Name := 'Muster';
   Eltern.Mutter.Vornamen := 'Sam';
+  Eltern.Mutter.Taufjahr := '1901';
+  Eltern.Mutter.Begjahr := '1981';
   Eltern.Mutter.Geschlecht := 'W';
   Eltern.Adoptivvater.Gefunden := False;
   Eltern.Adoptivvater.Nummer := 0;
@@ -1302,8 +1323,9 @@ begin
   Anzeige := TAnzeigeViewModel.PersonenElternAnzeige(Eltern);
 
   Check(Anzeige.NeutraleEltern);
-  CheckEquals('    12 Beispiel Alex', Anzeige.VaterText);
-  CheckEquals('    34 Muster Sam', Anzeige.MutterText);
+  CheckEquals('    12 Beispiel, Alex v: Geburtsfamilie (1900-1980) Bauer in Hof',
+    Anzeige.VaterText);
+  CheckEquals('    34 Muster, Sam (1901-1981)', Anzeige.MutterText);
   CheckEquals(12, Anzeige.VaterNummer);
   CheckEquals(34, Anzeige.MutterNummer);
   Check(not Anzeige.AdoptivvaterSichtbar);
@@ -1315,6 +1337,7 @@ var
   Eltern: TPersonenElternDaten;
   Anzeige: TPersonenElternAnzeige;
 begin
+  Initialize(Eltern);
   Eltern.Vater.Gefunden := False;
   Eltern.Vater.Nummer := 0;
   Eltern.Vater.Name := '';

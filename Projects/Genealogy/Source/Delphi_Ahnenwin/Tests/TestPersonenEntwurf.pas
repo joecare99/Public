@@ -46,6 +46,7 @@ type
     procedure TearDown; override;
   published
     procedure TestEntwurfIstEigenstaendigesMemoryDataset;
+    procedure TestFreierEntwurfHatKeineFamilienbeziehung;
     procedure TestAlleBeziehungenSetzenGeschlecht;
     procedure TestKindBehaeltAktuellePersonAlsElternteil;
     procedure TestGeschwisterUebernimmtBeideEltern;
@@ -253,6 +254,31 @@ begin
   Check(FVM.Dataset.FindField('Mutter') <> nil);
   CheckEquals(0, FVM.Dataset.RecordCount);
   CheckEquals(Ord(pesInaktiv), Ord(FVM.Status));
+end;
+
+procedure TPersonenEntwurfTests.TestFreierEntwurfHatKeineFamilienbeziehung;
+var
+  Auftrag: TNeuePersonAuftrag;
+  Plan: TPersonenAenderungen;
+begin
+  FVM.BeginneEntwurf(0, npbAllgemein, '', 0, 0);
+  try
+    CheckEquals(0, FVM.AktuellePersonNummer);
+    CheckEquals(0, FVM.Dataset.FieldByName('Vater').AsInteger);
+    CheckEquals(0, FVM.Dataset.FieldByName('Mutter').AsInteger);
+    CheckEquals('', FVM.Dataset.FieldByName('Geschlecht').AsString);
+    FVM.Dataset.FieldByName('Name').AsString := 'Zeuge';
+    Auftrag := FVM.ErzeugeBestaetigungsAuftrag;
+    try
+      CheckEquals(0, Auftrag.AktuellePersonNummer);
+      Plan := Auftrag.ErzeugeBeziehungsPlan(99);
+      CheckEquals(0, Length(Plan));
+    finally
+      Auftrag.Free;
+    end;
+  finally
+    FVM.VerwerfeEntwurf;
+  end;
 end;
 
 procedure TPersonenEntwurfTests.TestAlleBeziehungenSetzenGeschlecht;

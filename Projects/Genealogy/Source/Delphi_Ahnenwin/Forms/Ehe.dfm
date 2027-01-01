@@ -326,7 +326,7 @@ object EheFrame: TEheFrame
     TabOrder = 2
     OnExit = HjahrExit
   end
-  object dbeTrauz: TTextHintDBEdit
+  object dbeTrauz: TPersonenReferenzEdit
     Left = 226
     Top = 277
     Width = 509
@@ -391,7 +391,7 @@ object EheFrame: TEheFrame
     TabOrder = 8
     OnExit = SajahrExit
   end
-  object dbeSatrauz: TTextHintDBEdit
+  object dbeSatrauz: TPersonenReferenzEdit
     Left = 226
     Top = 378
     Width = 509

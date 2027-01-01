@@ -20,7 +20,8 @@ type
   TAuswahlFrame = class(TFrame)
   private
     FAktionen: IAuswahlAktionen;
-    procedure MeldeSuche(AQuelle: TAuswahlSuchQuelle);
+    procedure MeldeSuche(AQuelle: TAuswahlSuchQuelle;
+      AFokusZurListe: Boolean = True);
     procedure MeldePersonOeffnen;
   published
     dscAuswahl: TDataSource;
@@ -70,7 +71,8 @@ begin
   dbgPersonen.Refresh;
 end;
 
-procedure TAuswahlFrame.MeldeSuche(AQuelle: TAuswahlSuchQuelle);
+procedure TAuswahlFrame.MeldeSuche(AQuelle: TAuswahlSuchQuelle;
+  AFokusZurListe: Boolean);
 var
   begriff: TAuswahlSuchbegriff;
 begin
@@ -80,13 +82,13 @@ begin
   if Assigned(FAktionen) then
     FAktionen.PersonSuchen(TAuswahlViewModel.SuchauftragAus(begriff));
   dbgPersonen.Refresh;
-  if dbgPersonen.CanFocus then
+  if AFokusZurListe and dbgPersonen.CanFocus then
     dbgPersonen.SetFocus;
 end;
 
 procedure TAuswahlFrame.btnSuchenClick(Sender: TObject);
 begin
-  MeldeSuche(asqButton);
+  MeldeSuche(asqButton, False);
 end;
 
 procedure TAuswahlFrame.edtNameOderNummerExit(Sender: TObject);
@@ -116,20 +118,18 @@ end;
 procedure TAuswahlFrame.edtNameOderNummerKeyPress(Sender: TObject;
   var Key: Char);
 begin
-  { Original: Enter -> SelectNext. Im Inline-Panel: nachstes Edit. }
   if Key = #13 then
   begin
-    edtVornamen.SetFocus;
+    MeldeSuche(asqButton, False);
     Key := #0;
   end;
 end;
 
 procedure TAuswahlFrame.edtVornamenKeyPress(Sender: TObject; var Key: Char);
 begin
-  { Original: Enter -> SelectNext. Im Inline-Panel: suchen-Button. }
   if Key = #13 then
   begin
-    btnSuchen.SetFocus;
+    MeldeSuche(asqButton);
     Key := #0;
   end;
 end;

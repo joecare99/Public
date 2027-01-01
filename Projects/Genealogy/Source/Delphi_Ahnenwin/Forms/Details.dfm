@@ -86,9 +86,9 @@ object DetailsFrame: TDetailsFrame
   object lblName: TLabel
     Left = 6
     Top = 65
-    Width = 34
+    Width = 52
     Height = 15
-    Caption = 'Name'
+    Caption = 'Name G:'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -279,8 +279,8 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
   end
   object lblAndereNamensschreibweisen: TLabel
-    Left = 414
-    Top = 73
+    Left = 420
+    Top = 100
     Width = 177
     Height = 15
     Caption = 'Weitere Namen (AKA)'
@@ -293,10 +293,10 @@ object DetailsFrame: TDetailsFrame
   end
   object lblFamilienname: TLabel
     Left = 414
-    Top = 45
-    Width = 80
+    Top = 64
+    Width = 12
     Height = 15
-    Caption = 'Familienname'
+    Caption = 'F:'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -593,7 +593,7 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 21
   end
-  object dbeTaufpat: TTextHintDBEdit
+  object dbeTaufpat: TPersonenReferenzEdit
     Left = 45
     Top = 258
     Width = 532
@@ -703,14 +703,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 10
   end
-  object dbeLebensort: TTextHintDBEdit
+  object dbeLebensort: TTextHintDBComboBox
     Left = 70
     Top = 145
     Width = 505
     Height = 24
-    AutoSize = False
     DataField = 'Lebensort'
     TextHint = 'Lebensort eingeben'
+    Style = csDropDown
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -802,9 +802,9 @@ object DetailsFrame: TDetailsFrame
     ValueUnchecked = 'n'
   end
   object dbeNamex: TPersonenAKAEdit
-    Left = 414
-    Top = 88
-    Width = 366
+    Left = 420
+    Top = 117
+    Width = 360
     Height = 24
     AutoSize = False
     DataField = 'Namex'
@@ -819,14 +819,14 @@ object DetailsFrame: TDetailsFrame
     TabOrder = 3
   end
   object dbeFamilienname: TPersonenFamiliennameEdit
-    Left = 414
+    Left = 438
     Top = 60
-    Width = 366
+    Width = 244
     Height = 24
     AutoSize = False
     DataField = 'Namex'
     Warnungsrahmen = shpFamiliennameWarnung
-    TextHint = 'Familienname eingeben'
+    TextHint = ''
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -836,18 +836,18 @@ object DetailsFrame: TDetailsFrame
     TabOrder = 1
   end
   object shpAKAWarnung: TShape
-    Left = 412
-    Top = 86
-    Width = 370
+    Left = 418
+    Top = 115
+    Width = 364
     Height = 28
     Brush.Style = bsClear
     Pen.Color = clRed
     Visible = False
   end
   object shpFamiliennameWarnung: TShape
-    Left = 412
+    Left = 436
     Top = 58
-    Width = 370
+    Width = 248
     Height = 28
     Brush.Style = bsClear
     Pen.Color = clRed

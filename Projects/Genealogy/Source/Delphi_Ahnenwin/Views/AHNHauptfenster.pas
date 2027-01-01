@@ -15,7 +15,8 @@ interface
 uses
   SysUtils, Classes, Messages, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM, AHNOrtEingabe, AHNWinModel, AHNPersonenlisteVertrag, AHNEheDaten, AHNPersonenDaten,
   AHNFamilienVerknuepfungVertrag, AHNListenFortschrittVertrag,
-  AHNDatumsAnzeigeVM, AHNPersonenNummernVM, AHNTabellenLeerlauf, Windows;
+  AHNDatumsAnzeigeVM, AHNPersonenNummernVM, AHNTabellenLeerlauf,
+  AHNPersonenReferenzEdit, AHNPersonenBezeichnung, AHNFamilienname, Windows;
 
 type
   TFamilienMenueEintrag = class(TMenuItem)
@@ -98,6 +99,10 @@ type
     FPersonen5: TDataSet;
     FPersonen6: TDataSet;
     FPersonen7: TDataSet;
+    FPersonenReferenzEdit: TPersonenReferenzEdit;
+    FPersonenReferenzBasis: Integer;
+    FPersonenReferenzRueckkehrSeite: TTabSheet;
+    FPersonenReferenzNeuanlage: Boolean;
     procedure SicherstellenDaten;
     procedure LeerlaufTimerTick(Sender: TObject);
     procedure AnwendungsNachricht(var Msg: TMsg; var Handled: Boolean);
@@ -154,13 +159,23 @@ type
     procedure AktualisierePersonenEintragMenue(AHatName,
       AHatVornamen: Boolean);
     procedure VerdrahteEheFrame;
+    procedure PersonenReferenzAktion(Sender: TObject;
+      AAktion: TPersonenReferenzAktion; ANummer: Integer);
+    procedure PersonenReferenzFeldVerlassen(Sender: TObject);
+    procedure PersonenReferenzEntwurfBeendet(Sender: TObject);
+    function WaehlePersonenReferenz(out AAnzeige: string): Integer;
+    function PersonenReferenzAnzeige(ANummer: Integer): string;
+    procedure PersonenReferenzUebernehmen(ANummer: Integer;
+      const AAnzeige: string);
+    procedure PersonenReferenzAbbrechen;
     procedure VerdrahteAuswahlFrame;
     procedure MeldeGeschwisterTitel(const AName, AVorname, AGebtag,
       AGebmonat, AGebjahr, ATauftag, ATaufmonat, ATaufjahr: AnsiString;
       AKontextBreite: Integer);
     procedure MeldeGeschwisterLeeren;
     procedure MeldeGeschwisterZeile(AZeile, ANummer: Integer;
-      const AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
+      const AName, AVorname, ANamex, ABeruf, ALebensort, AGebort, AStort,
+      AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
       const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
       const AAktuell: AnsiString);
     procedure MeldeGeschwisterSkalieren(AFaktor: Double);
@@ -3288,15 +3303,17 @@ begin
 end;
 
 procedure TForm1.MeldeGeschwisterZeile(AZeile, ANummer: Integer;
-  const AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
+  const AName, AVorname, ANamex, ABeruf, ALebensort, AGebort, AStort,
+  AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
   const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
   const AAktuell: AnsiString);
 begin
   { Nur Rohdaten; die Sicht rechnet Zeile und Kennung selbst im ViewModel. }
   if Assigned(FGeschwisterZeilen) then
-    FGeschwisterZeilen.Melden(Self, AZeile, ANummer, AName, AVorname,
-      AGebjahr, ATaufjahr, AStjahr, ABegjahr, AArt, AMutter, AGeschwVater,
-      AGeschwMutter, AAktuell);
+    FGeschwisterZeilen.Melden(Self, AZeile, ANummer, AName, AVorname, ANamex,
+      ABeruf, ALebensort, AGebort, AStort, AGebjahr, ATaufjahr, AStjahr,
+      ABegjahr, AArt, AMutter,
+      AGeschwVater, AGeschwMutter, AAktuell);
 end;
 
 procedure TForm1.MeldeGeschwisterSkalieren(AFaktor: Double);
@@ -3431,6 +3448,10 @@ begin
     AktualisierePersonennameOderOrt);
   DetailsFrame.SetzeOrtsfeldBetreten(FOrtEingabe.MerkeOrtseingabe);
   DetailsFrame.SetzeEheortVerlassen(EheortVerlassen);
+  DetailsFrame.dbeTaufpat.OnPersonenReferenzAktion := PersonenReferenzAktion;
+  DetailsFrame.dbeTaufpat.PersonenReferenzAufloesen := PersonenReferenzAnzeige;
+  DetailsFrame.dbeTaufpat.OnExit := PersonenReferenzFeldVerlassen;
+  DetailsFrame.OnPersonenEntwurfBeendet := PersonenReferenzEntwurfBeendet;
   BearbeitenFrame.BindePersonenDaten(DataModule2.PersonenDataSet);
   DetailsFrame.BindePersonenDaten(DataModule2.PersonenDataSet);
 end;
@@ -3481,6 +3502,322 @@ begin
 
   EheFrame.BindeDaten(DataModule2.EhenDataSet);
   EheFrame.BindeFamiliennameDaten(DataModule2.PersonenDataSet);
+  EheFrame.dbeTrauz.OnPersonenReferenzAktion := PersonenReferenzAktion;
+  EheFrame.dbeSatrauz.OnPersonenReferenzAktion := PersonenReferenzAktion;
+  EheFrame.dbeTrauz.PersonenReferenzAufloesen := PersonenReferenzAnzeige;
+  EheFrame.dbeSatrauz.PersonenReferenzAufloesen := PersonenReferenzAnzeige;
+  EheFrame.dbeTrauz.OnExit := PersonenReferenzFeldVerlassen;
+  EheFrame.dbeSatrauz.OnExit := PersonenReferenzFeldVerlassen;
+end;
+
+function TForm1.WaehlePersonenReferenz(out AAnzeige: string): Integer;
+var
+  Dialog: TForm;
+  Grid: TDBGrid;
+  Quelle: TDataSource;
+  Fuss: TPanel;
+  Bestaetigen, Abbrechen: TButton;
+  Feld: TField;
+begin
+  Result := 0;
+  AAnzeige := '';
+  if (FPersonen = nil) or not FPersonen.Active then
+    raise Exception.Create('Die Personenliste ist nicht verfügbar.');
+  Dialog := TForm.CreateNew(Self);
+  try
+    Dialog.Caption := 'Person als Zeuge oder Pate auswählen';
+    Dialog.Position := poScreenCenter;
+    Dialog.BorderStyle := bsSizeable;
+    Dialog.Width := 700;
+    Dialog.Height := 480;
+
+    Quelle := TDataSource.Create(Dialog);
+    Quelle.AutoEdit := False;
+    Quelle.DataSet := FPersonen;
+    Grid := TDBGrid.Create(Dialog);
+    Grid.Parent := Dialog;
+    Grid.Align := alClient;
+    Grid.DataSource := Quelle;
+    Grid.ReadOnly := True;
+    Grid.Options := [dgTitles, dgIndicator, dgColumnResize, dgColLines,
+      dgRowLines, dgRowSelect];
+
+    Fuss := TPanel.Create(Dialog);
+    Fuss.Parent := Dialog;
+    Fuss.Align := alBottom;
+    Fuss.BevelOuter := bvNone;
+    Fuss.Height := 44;
+    Bestaetigen := TButton.Create(Dialog);
+    Bestaetigen.Parent := Fuss;
+    Bestaetigen.Caption := 'Auswählen';
+    Bestaetigen.ModalResult := mrOk;
+    Bestaetigen.Default := True;
+    Bestaetigen.SetBounds(Fuss.ClientWidth - 194, 8, 90, 28);
+    Bestaetigen.Anchors := [akRight, akTop];
+    Abbrechen := TButton.Create(Dialog);
+    Abbrechen.Parent := Fuss;
+    Abbrechen.Caption := 'Abbrechen';
+    Abbrechen.ModalResult := mrCancel;
+    Abbrechen.Cancel := True;
+    Abbrechen.SetBounds(Fuss.ClientWidth - 98, 8, 90, 28);
+    Abbrechen.Anchors := [akRight, akTop];
+    Dialog.ActiveControl := Grid;
+
+    if Dialog.ShowModal <> mrOk then Exit;
+    if FPersonen.IsEmpty then Exit;
+    Feld := FPersonen.FindField('Nummer');
+    if (Feld = nil) or Feld.IsNull then Exit;
+    Result := Feld.AsInteger;
+    AAnzeige := PersonenReferenzAnzeige(Result);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+function TForm1.PersonenReferenzAnzeige(ANummer: Integer): string;
+var
+  DataSet: TDataSet;
+  function TextFeld(AField: TField): string;
+  begin
+    if AField = nil then Result := ''
+    else Result := AField.AsString;
+  end;
+  function Lies(ADataSet: TDataSet; ASuchen: Boolean): string;
+  var
+    Bookmark: TBookmark;
+    Nummer, Vorname, Name, Namex, Familienname, Geburtsjahr, Taufjahr,
+      Sterbejahr, Begjahr, Beruf, Lebensort, Todesort, Geburtsort: TField;
+    HatBookmark: Boolean;
+    NameText, FamiliennameText, JahrGeburt, JahrSterben, BerufText,
+      OrtText: string;
+    NamexTeile: TNamexTeile;
+  begin
+    Result := '';
+    if (ADataSet = nil) or not ADataSet.Active or ADataSet.IsEmpty then Exit;
+    Bookmark := nil;
+    HatBookmark := False;
+    try
+      if ASuchen then
+      begin
+        Bookmark := ADataSet.GetBookmark;
+        HatBookmark := Bookmark <> nil;
+        if not ADataSet.Locate('Nummer', ANummer, []) then Exit;
+      end;
+      Nummer := ADataSet.FindField('Nummer');
+      if (Nummer = nil) or (Nummer.AsInteger <> ANummer) then Exit;
+      Vorname := ADataSet.FindField('Vornamen');
+      Name := ADataSet.FindField('Name');
+      Namex := ADataSet.FindField('Namex');
+      Familienname := ADataSet.FindField('Familienname');
+      Geburtsjahr := ADataSet.FindField('Gebjahr');
+      Taufjahr := ADataSet.FindField('Taufjahr');
+      Sterbejahr := ADataSet.FindField('Stjahr');
+      Begjahr := ADataSet.FindField('Begjahr');
+      Beruf := ADataSet.FindField('Beruf');
+      Lebensort := ADataSet.FindField('Lebensort');
+      Todesort := ADataSet.FindField('Stort');
+      Geburtsort := ADataSet.FindField('Gebort');
+      if (TextFeld(Familienname) = '') and (Namex <> nil) then
+      begin
+        ZerlegeNamex(Namex.AsString, NamexTeile);
+        FamiliennameText := NamexTeile.Familienname;
+      end
+      else
+        FamiliennameText := TextFeld(Familienname);
+      ErzeugePersonenKursbezeichnung(TextFeld(Name), TextFeld(Vorname),
+        FamiliennameText, TextFeld(Geburtsjahr), TextFeld(Taufjahr),
+        TextFeld(Sterbejahr), TextFeld(Begjahr), TextFeld(Beruf),
+        TextFeld(Lebensort), TextFeld(Todesort), TextFeld(Geburtsort),
+        NameText, JahrGeburt, JahrSterben, BerufText, OrtText);
+      Result := NameText +
+        PersonenKursZusatz(JahrGeburt, JahrSterben, BerufText, OrtText);
+    finally
+      if HatBookmark then
+      begin
+        try
+          if ADataSet.BookmarkValid(Bookmark) then
+            ADataSet.GotoBookmark(Bookmark);
+        finally
+          ADataSet.FreeBookmark(Bookmark);
+        end;
+      end;
+    end;
+  end;
+begin
+  Result := '';
+  if ANummer <= 0 then Exit;
+  Result := Lies(FPersonen, False);
+  if Result <> '' then Exit;
+  DataSet := FPersonen2;
+  if DataSet = nil then Exit;
+  if not (DataSet.State in [dsBrowse]) then Exit;
+  Result := Lies(DataSet, True);
+end;
+
+procedure TForm1.PersonenReferenzFeldVerlassen(Sender: TObject);
+var
+  DataSet: TDataSet;
+  Nummer, Partner: TField;
+begin
+  if not (Sender is TPersonenReferenzEdit) then Exit;
+  if TPersonenReferenzEdit(Sender).DataSource = nil then Exit;
+  DataSet := TPersonenReferenzEdit(Sender).DataSource.DataSet;
+  if (DataSet = nil) or not DataSet.Active or DataSet.IsEmpty or
+    not (DataSet.State in [dsEdit, dsInsert]) or not DataSet.Modified then Exit;
+  if (Sender = EheFrame.dbeTrauz) or (Sender = EheFrame.dbeSatrauz) then
+  begin
+    Nummer := DataSet.FindField('Nummer');
+    Partner := DataSet.FindField('Epnum');
+    if (Nummer <> nil) and (Partner <> nil) and
+      (Nummer.AsInteger > 0) and (Partner.AsInteger > 0) and
+      (Nummer.AsInteger <> Partner.AsInteger) then
+      DataModule2.SpeichereEheFallsNoetig(DataSet)
+    else if DataSet.State = dsEdit then
+      DataSet.Post
+    else
+      DataSet.Cancel;
+  end
+  else
+    DataSet.Post;
+end;
+
+procedure TForm1.PersonenReferenzUebernehmen(ANummer: Integer;
+  const AAnzeige: string);
+var
+  Editor: TPersonenReferenzEdit;
+  Basis: Integer;
+  Rueckkehr: TTabSheet;
+begin
+  Editor := FPersonenReferenzEdit;
+  Basis := FPersonenReferenzBasis;
+  Rueckkehr := FPersonenReferenzRueckkehrSeite;
+  FPersonenReferenzEdit := nil;
+  FPersonenReferenzBasis := 0;
+  FPersonenReferenzRueckkehrSeite := nil;
+  FPersonenReferenzNeuanlage := False;
+  try
+    if (Basis > 0) and not DataModule2.FindePerson(Basis, True) then
+      raise Exception.Create('Die Bezugsperson ist nicht mehr verfügbar.');
+    if Basis > 0 then anzeigen;
+    if Rueckkehr <> nil then pagWert1.ActivePage := Rueckkehr;
+    if (Editor <> nil) and (ANummer > 0) then
+    begin
+      Editor.PersonHinzufuegen(ANummer, AAnzeige);
+      PersonenReferenzFeldVerlassen(Editor);
+    end;
+  finally
+    if Rueckkehr <> nil then pagWert1.ActivePage := Rueckkehr;
+  end;
+end;
+
+procedure TForm1.PersonenReferenzAbbrechen;
+var
+  Basis: Integer;
+  Rueckkehr: TTabSheet;
+begin
+  Basis := FPersonenReferenzBasis;
+  Rueckkehr := FPersonenReferenzRueckkehrSeite;
+  FPersonenReferenzEdit := nil;
+  FPersonenReferenzBasis := 0;
+  FPersonenReferenzRueckkehrSeite := nil;
+  FPersonenReferenzNeuanlage := False;
+  try
+    if (Basis > 0) and DataModule2.FindePerson(Basis, True) then anzeigen;
+  finally
+    if Rueckkehr <> nil then pagWert1.ActivePage := Rueckkehr;
+  end;
+end;
+
+procedure TForm1.PersonenReferenzEntwurfBeendet(Sender: TObject);
+var
+  Nummer: Integer;
+  Anzeige: string;
+begin
+  if not FPersonenReferenzNeuanlage or (FPersonenReferenzEdit = nil) then Exit;
+  Nummer := DetailsFrame.LetztePersonenEntwurfNummer;
+  if (Nummer <= 0) or (Nummer = FPersonenReferenzBasis) then
+  begin
+    PersonenReferenzAbbrechen;
+    Exit;
+  end;
+  if not DataModule2.FindePerson(Nummer, True) then
+  begin
+    PersonenReferenzAbbrechen;
+    ShowMessage('Die neu angelegte Person ist nicht mehr verfügbar.');
+    Exit;
+  end;
+  Anzeige := PersonenReferenzAnzeige(Nummer);
+  PersonenReferenzUebernehmen(Nummer, Anzeige);
+end;
+
+procedure TForm1.PersonenReferenzAktion(Sender: TObject;
+  AAktion: TPersonenReferenzAktion; ANummer: Integer);
+var
+  Anzeige: string;
+  Basis, Nummer: Integer;
+  Editor: TPersonenReferenzEdit;
+begin
+  if not (Sender is TPersonenReferenzEdit) then Exit;
+  Editor := TPersonenReferenzEdit(Sender);
+  if AAktion = praSpringen then
+  begin
+    PersonenReferenzFeldVerlassen(Editor);
+    if not DataModule2.FindePerson(ANummer, True) then
+    begin
+      ShowMessage('Die referenzierte Person ist nicht mehr vorhanden.');
+      Exit;
+    end;
+    pagWert1.ActivePage := tabBearbeiten;
+    anzeigen;
+    Exit;
+  end;
+  if FPersonenReferenzEdit <> nil then
+  begin
+    ShowMessage('Eine Personenreferenzauswahl ist bereits aktiv.');
+    Exit;
+  end;
+  if DetailsFrame.PersonenEntwurfAktiv then
+  begin
+    ShowMessage('Ein Personenentwurf ist bereits aktiv.');
+    Exit;
+  end;
+  if (FPersonen = nil) or not FPersonen.Active or FPersonen.IsEmpty then
+  begin
+    ShowMessage('Es ist keine Bezugsperson ausgewählt.');
+    Exit;
+  end;
+  Basis := FPersonen.FieldByName('Nummer').AsInteger;
+  PersonenReferenzFeldVerlassen(Editor);
+  FPersonenReferenzEdit := Editor;
+  FPersonenReferenzBasis := Basis;
+  FPersonenReferenzRueckkehrSeite := pagWert1.ActivePage;
+  FPersonenReferenzNeuanlage := AAktion = praNeuanlegen;
+  if AAktion = praAuswaehlen then
+  begin
+    try
+      Nummer := WaehlePersonenReferenz(Anzeige);
+      if Nummer > 0 then PersonenReferenzUebernehmen(Nummer, Anzeige)
+      else PersonenReferenzAbbrechen;
+    except
+      on E: Exception do
+      begin
+        PersonenReferenzAbbrechen;
+        ShowMessage(E.Message);
+      end;
+    end;
+    Exit;
+  end;
+  try
+    DetailsFrame.BeginnePersonenEntwurf(0, npbAllgemein, '', 0, 0);
+    pagWert1.ActivePage := tabDetails;
+    DetailsFrame.dbeVornamen.SetFocus;
+  except
+    on E: Exception do
+    begin
+      PersonenReferenzAbbrechen;
+      ShowMessage(E.Message);
+    end;
+  end;
 end;
 
 procedure TForm1.VerdrahteAdresseFrame;
@@ -5253,6 +5590,7 @@ begin
   FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert17);
   FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert18);
   FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert19);
+  FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.dbeLebensort);
   FOrtEingabe.RegistriereOrtsfeld(AdresseFrame.cmbAdressort);
   FOrtEingabe.RegistriereOrtsfeld(EheFrame.cmbWert20);
   FOrtEingabe.RegistriereOrtsfeld(EheFrame.cmbWert21);

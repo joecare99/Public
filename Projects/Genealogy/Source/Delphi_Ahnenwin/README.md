@@ -64,6 +64,16 @@ Verzeichnis=C:\ProgramData\AHNENWIN Test
 The directory can be changed with the environment variable
 `AHNENWIN_DATEN`.
 
+## Personenreferenzen für Trauzeugen und Taufpaten
+
+Die Felder `Trauz`, `Satrauz` und `Taufpat` unterstützen nummerierte
+Personenverweise und Aktionen zur Auswahl, Neuanlage, Navigation und zum
+Entfernen. Die Namensfelder sind als `Name G:` und inline `F:` gekennzeichnet;
+die Auswahl zeigt AKA/Familiennamen in einer eigenen Spalte und Enter startet
+die Suche. Die einheitliche Kurzbezeichnung sowie aktuelle Einschränkungen
+für Berichte, GEDCOM-Ausgabe und das Löschen referenzierter Personen sind in
+`..\AhnWin52\Docs\Personenreferenzen.md` dokumentiert.
+
 ## Eingabeplatzhalter (TextHint)
 
 Die Platzhalter in leeren Eingabefeldern werden in einem dezenteren Grau

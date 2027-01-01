@@ -1433,6 +1433,7 @@ implementation
 
 uses AHNHelpers, AHNPersonenNummern, AHNVirtuelleFelder,
   AHNAdoptionDatenzugriff, StrUtils,
+  AHNFamilienname, AHNPersonenBezeichnung,
   AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNZeichenHelfer, AHNSicherungFormat, AHNNamenstageDaten, AHNProfil,
@@ -2953,7 +2954,8 @@ begin
       gIntWert120 := reservierteNummer;
 
     tblPersonen.IndexName := '';
-    if not tblPersonen.FindKey([AktuellePersonNummer]) then
+    if (AktuellePersonNummer > 0) and
+      not tblPersonen.FindKey([AktuellePersonNummer]) then
       raise Exception.Create(DMBestaetigungBezugspersonFehlt);
 
     SchreibePersonenEntwurf(reservierteNummer, AWerte);
@@ -4652,9 +4654,15 @@ begin
   Result.Nummer := tblPersonen6Nummer.AsInteger;
   Result.Name := tblPersonen6Name.AsString;
   Result.Vornamen := tblPersonen6Vornamen.AsString;
+  Result.Namex := tblPersonen6Namex.AsString;
+  Result.Beruf := tblPersonen6Beruf.AsString;
+  Result.Lebensort := tblPersonen6Lebensort.AsString;
+  Result.Gebort := tblPersonen6Gebort.AsString;
+  Result.Stort := tblPersonen6Stort.AsString;
   Result.Gebjahr := tblPersonen6Gebjahr.AsString;
   Result.Taufjahr := tblPersonen6Taufjahr.AsString;
   Result.Sterbejahr := tblPersonen6Stjahr.AsString;
+  Result.Begjahr := tblPersonen6Begjahr.AsString;
 end;
 
 procedure TDataModule2.LeseTantenUndOnkel(const AMaenner, AFrauen: string;
@@ -5976,9 +5984,53 @@ begin
 end;
 
 procedure TDataModule2.SucheAuswahlNamen(const AIndex, AName, AVorname: string);
+var
+  Bookmark: TBookmark;
+  NamexField, FamiliennameField, AliasField: TField;
+  NamexTeile: TNamexTeile;
+  Familienname, Alias: string;
+
+  function FieldText(AField: TField): string;
+  begin
+    if (AField = nil) or AField.IsNull then Result := ''
+    else Result := AField.AsString;
+  end;
+
+  function MatchesCurrentPerson: Boolean;
+  begin
+    Familienname := FieldText(FamiliennameField);
+    Alias := FieldText(AliasField);
+    if NamexField <> nil then
+    begin
+      ZerlegeNamex(NamexField.AsString, NamexTeile);
+      if Familienname = '' then Familienname := NamexTeile.Familienname;
+      if Alias = '' then Alias := NamexTeile.Alias;
+    end;
+    Result := PersonenNameSuchePasst(tblPersonen6Name.AsString,
+      tblPersonen6Vornamen.AsString, Familienname, Alias, AName, AVorname);
+  end;
+
 begin
   tblPersonen6.IndexName := AIndex;
   tblPersonen6.FindNearest([AName, AVorname]);
+  if tblPersonen6.IsEmpty then Exit;
+  NamexField := tblPersonen6.FindField('Namex');
+  FamiliennameField := tblPersonen6.FindField('Familienname');
+  AliasField := tblPersonen6.FindField('AKA');
+  Bookmark := tblPersonen6.GetBookmark;
+  try
+    if MatchesCurrentPerson then Exit;
+    tblPersonen6.First;
+    while not tblPersonen6.Eof do
+    begin
+      if MatchesCurrentPerson then Exit;
+      tblPersonen6.Next;
+    end;
+    if tblPersonen6.BookmarkValid(Bookmark) then
+      tblPersonen6.GotoBookmark(Bookmark);
+  finally
+    tblPersonen6.FreeBookmark(Bookmark);
+  end;
 end;
 
 procedure TDataModule2.SucheAuswahlBuchstaben(const ABuchstabe: string);
@@ -6449,8 +6501,15 @@ begin
           Daten.Nummer := tblPersonen7Nummer.AsInteger;
           Daten.Name := tblPersonen7Name.AsString;
           Daten.Vornamen := tblPersonen7Vornamen.AsString;
+          Daten.Namex := tblPersonen7Namex.AsString;
+          Daten.Beruf := tblPersonen7Beruf.AsString;
+          Daten.Lebensort := tblPersonen7Lebensort.AsString;
+          Daten.Gebort := tblPersonen7Gebort.AsString;
+          Daten.Stort := tblPersonen7Stort.AsString;
           Daten.Gebjahr := tblPersonen7Gebjahr.AsString;
           Daten.Taufjahr := tblPersonen7Taufjahr.AsString;
+          Daten.Stjahr := tblPersonen7Stjahr.AsString;
+          Daten.Begjahr := tblPersonen7Begjahr.AsString;
           Daten.SaJahr := tblEhen3Sajahr.AsString;
           Daten.Verbindung := tblEhen3Verbind.AsString;
           Daten.HJahr := tblEhen3Hjahr.AsString;
@@ -7000,6 +7059,11 @@ begin
       AEmpfaenger(AZeile, tblPersonen5Nummer.AsInteger,
         tblPersonen5Name.AsString,
         tblPersonen5Vornamen.AsString,
+        tblPersonen5Namex.AsString,
+        tblPersonen5Beruf.AsString,
+        tblPersonen5Lebensort.AsString,
+        tblPersonen5Gebort.AsString,
+        tblPersonen5Stort.AsString,
         tblPersonen5Gebjahr.AsString,
         tblPersonen5Taufjahr.AsString,
         tblPersonen5Stjahr.AsString,
@@ -7096,6 +7160,11 @@ begin
               AEmpfaenger(zeile, tblPersonen5Nummer.AsInteger,
                 tblPersonen5Name.AsString,
                 tblPersonen5Vornamen.AsString,
+                tblPersonen5Namex.AsString,
+                tblPersonen5Beruf.AsString,
+                tblPersonen5Lebensort.AsString,
+                tblPersonen5Gebort.AsString,
+                tblPersonen5Stort.AsString,
                 tblPersonen5Gebjahr.AsString,
                 tblPersonen5Taufjahr.AsString,
                 tblPersonen5Stjahr.AsString,
@@ -7126,6 +7195,11 @@ begin
               AEmpfaenger(zeile, tblPersonen5Nummer.AsInteger,
                 tblPersonen5Name.AsString,
                 tblPersonen5Vornamen.AsString,
+                tblPersonen5Namex.AsString,
+                tblPersonen5Beruf.AsString,
+                tblPersonen5Lebensort.AsString,
+                tblPersonen5Gebort.AsString,
+                tblPersonen5Stort.AsString,
                 tblPersonen5Gebjahr.AsString,
                 tblPersonen5Taufjahr.AsString,
                 tblPersonen5Stjahr.AsString,
@@ -8606,6 +8680,11 @@ begin
   Result.Mutter := ADaten.FieldByName(DSFeldMutter).AsInteger;
   Result.Name := ADaten.FieldByName(DSFeldName).AsString;
   Result.Vornamen := ADaten.FieldByName(DSFeldVornamen).AsString;
+  Result.Namex := ADaten.FieldByName('Namex').AsString;
+  Result.Beruf := ADaten.FieldByName('Beruf').AsString;
+  Result.Lebensort := ADaten.FieldByName('Lebensort').AsString;
+  Result.Gebort := ADaten.FieldByName('Gebort').AsString;
+  Result.Stort := ADaten.FieldByName('Stort').AsString;
   Result.Gebjahr := ADaten.FieldByName(DSFeldGeburtsjahr).AsString;
   Result.Taufjahr := ADaten.FieldByName(DSFeldTaufjahr).AsString;
   Result.Stjahr := ADaten.FieldByName(DSFeldSterbejahr).AsString;
@@ -8723,6 +8802,7 @@ begin
     AKinder[I].Mutter := tblPersonen4Mutter.AsInteger;
     AKinder[I].Name := tblPersonen4Name.AsString;
     AKinder[I].Vornamen := tblPersonen4Vornamen.AsString;
+    AKinder[I].Namex := tblPersonen4Namex.AsString;
     AKinder[I].Gebjahr := tblPersonen4Gebjahr.AsString;
     AKinder[I].Taufjahr := tblPersonen4Taufjahr.AsString;
     AKinder[I].Stjahr := tblPersonen4Stjahr.AsString;
@@ -8858,6 +8938,11 @@ var
     AVerbindungen[J].Gespeichert := False;
     AVerbindungen[J].Name := Partner.FieldByName(DSFeldName).AsString;
     AVerbindungen[J].Vornamen := Partner.FieldByName(DSFeldVornamen).AsString;
+    AVerbindungen[J].Namex := Partner.FieldByName('Namex').AsString;
+    AVerbindungen[J].Beruf := Partner.FieldByName('Beruf').AsString;
+    AVerbindungen[J].Lebensort := Partner.FieldByName('Lebensort').AsString;
+    AVerbindungen[J].Gebort := Partner.FieldByName('Gebort').AsString;
+    AVerbindungen[J].Stort := Partner.FieldByName('Stort').AsString;
     AVerbindungen[J].Gebjahr := Partner.FieldByName(DSFeldGeburtsjahr).AsString;
     AVerbindungen[J].Taufjahr := Partner.FieldByName(DSFeldTaufjahr).AsString;
     AVerbindungen[J].Sttag := Partner.FieldByName(DSFeldSterbetag).AsString;
@@ -8894,6 +8979,11 @@ begin
     begin
       AVerbindungen[I].Name := tblPersonen3Name.AsString;
       AVerbindungen[I].Vornamen := tblPersonen3Vornamen.AsString;
+      AVerbindungen[I].Namex := tblPersonen3Namex.AsString;
+      AVerbindungen[I].Beruf := tblPersonen3Beruf.AsString;
+      AVerbindungen[I].Lebensort := tblPersonen3Lebensort.AsString;
+      AVerbindungen[I].Gebort := tblPersonen3Gebort.AsString;
+      AVerbindungen[I].Stort := tblPersonen3Stort.AsString;
       AVerbindungen[I].Gebjahr := tblPersonen3Gebjahr.AsString;
       AVerbindungen[I].Taufjahr := tblPersonen3Taufjahr.AsString;
       AVerbindungen[I].Sttag := tblPersonen3Sttag.AsString;
@@ -8938,13 +9028,31 @@ var
     Result.Nummer := 0;
     Result.Name := '';
     Result.Vornamen := '';
+    Result.Namex := '';
     Result.Geschlecht := '';
+    Result.Beruf := '';
+    Result.Lebensort := '';
+    Result.Gebort := '';
+    Result.Stort := '';
+    Result.Gebjahr := '';
+    Result.Taufjahr := '';
+    Result.Stjahr := '';
+    Result.Begjahr := '';
     if Result.Gefunden then
     begin
       Result.Nummer := tblPersonen5Nummer.AsInteger;
       Result.Name := tblPersonen5Name.AsString;
       Result.Vornamen := tblPersonen5Vornamen.AsString;
+      Result.Namex := tblPersonen5Namex.AsString;
       Result.Geschlecht := tblPersonen5Geschlecht.AsString;
+      Result.Beruf := tblPersonen5Beruf.AsString;
+      Result.Lebensort := tblPersonen5Lebensort.AsString;
+      Result.Gebort := tblPersonen5Gebort.AsString;
+      Result.Stort := tblPersonen5Stort.AsString;
+      Result.Gebjahr := tblPersonen5Gebjahr.AsString;
+      Result.Taufjahr := tblPersonen5Taufjahr.AsString;
+      Result.Stjahr := tblPersonen5Stjahr.AsString;
+      Result.Begjahr := tblPersonen5Begjahr.AsString;
     end;
   end;
 begin

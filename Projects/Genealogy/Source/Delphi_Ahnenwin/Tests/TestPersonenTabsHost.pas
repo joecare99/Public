@@ -1138,7 +1138,11 @@ procedure TPersonenTabsHostTests.TestPersonenDatenfelderHabenTextHints;
       if (C is TDBEdit) and (C.Name <> 'dbeNummer') then
       begin
         Check(C is TTextHintDBEdit, AFrame.Name + '.' + C.Name);
-        Check(TTextHintDBEdit(C).TextHint <> '', C.Name + ': Hinweis fehlt');
+        if (AFrame = Form1.DetailsFrame) and (C.Name = 'dbeFamilienname') then
+          CheckEquals('', TTextHintDBEdit(C).TextHint,
+            C.Name + ': darf keinen Hinweis im Header zeigen')
+        else
+          Check(TTextHintDBEdit(C).TextHint <> '', C.Name + ': Hinweis fehlt');
       end
       else if (C is TDBComboBox) and not (C is TCodeComboBox) then
       begin
@@ -3773,6 +3777,12 @@ begin
     Form1.DetailsFrame.dscDetailsPerson);
   Check(Form1.EheFrame.dbeFamilienname.DataSource =
     Form1.EheFrame.dscFamilienname);
+  Check(Form1.DetailsFrame.dbeTaufpat.PopupMenu <> nil);
+  Check(Assigned(Form1.DetailsFrame.dbeTaufpat.OnPersonenReferenzAktion));
+  Check(Form1.EheFrame.dbeTrauz.PopupMenu <> nil);
+  Check(Form1.EheFrame.dbeSatrauz.PopupMenu <> nil);
+  Check(Assigned(Form1.EheFrame.dbeTrauz.OnPersonenReferenzAktion));
+  Check(Assigned(Form1.EheFrame.dbeSatrauz.OnPersonenReferenzAktion));
   Check(Form1.DetailsFrame.dbeBeruf.Owner = Form1.DetailsFrame);
   Check(Form1.DetailsFrame.cmbWert5.Parent = Form1.DetailsFrame.panWert1);
   Check(Form1.BearbeitenFrame.grdVerbindungen.PopupMenu = Form1.mnuVerbindungeinf252gen);

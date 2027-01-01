@@ -17,7 +17,7 @@ interface
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, DB, DBCtrls,
   AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo, AHNVirtuelleEditoren,
-  AHNWinModel, AHNEheDaten,
+  AHNPersonenReferenzEdit, AHNWinModel, AHNEheDaten,
   AHNDatumsDaten;
 
 type
@@ -64,11 +64,11 @@ type
     dbeHtag: TDatumTagComboBox;
     dbeHmonat: TTextHintDBEdit;
     dbeHjahr: TTextHintDBEdit;
-    dbeTrauz: TTextHintDBEdit;
+    dbeTrauz: TPersonenReferenzEdit;
     dbeSatag: TDatumTagComboBox;
     dbeSamonat: TTextHintDBEdit;
     dbeSajahr: TTextHintDBEdit;
-    dbeSatrauz: TTextHintDBEdit;
+    dbeSatrauz: TPersonenReferenzEdit;
     lblFamilienname: TLabel;
     dbeFamilienname: TPersonenFamiliennameEdit;
     dbcVerbind: TTextHintDBComboBox;

@@ -112,7 +112,8 @@ function VorfahrenLebenszeilen(const ADaten: TVorfahrenLebensdaten;
 
 implementation
 
-uses AHNHelpers, StrUtils, AHNVorfahrenUIStrings;
+uses AHNHelpers, StrUtils, AHNVorfahrenUIStrings, AHNFamilienname,
+  AHNPersonenBezeichnung;
 
 function SpitzVorfahrenStandesamtFormatieren(
   ALeseWert: TSpitzVorfahrenEheWertLesen; AMitQuellen, AMitTrauzeugen: Boolean;
@@ -216,7 +217,8 @@ class function TAnzeigeViewModel.Verbindungszeilen(
   const ADaten: TPersonenVerbindungen): TEheZeilen;
 var
   I: Integer;
-  Kennung: string;
+  Kennung, Name, BirthYear, DeathYear, Beruf, Ort, BerufOrt: string;
+  NamexParts: TNamexTeile;
 begin
   SetLength(Result, Length(ADaten));
   for I := 0 to High(ADaten) do
@@ -225,10 +227,18 @@ begin
     if ADaten[I].Nummer > 0 then
     begin
       Result[I].Spalte[1] := Format('%6s', [IntToStr(ADaten[I].Nummer)]);
-      Result[I].Spalte[2] := ADaten[I].Name + ' ' + ADaten[I].Vornamen;
-      Result[I].Spalte[3] := GeburtsMarker(ADaten[I].Gebjahr, ADaten[I].Taufjahr);
-      Result[I].Spalte[4] := TodesMarker(ADaten[I].Sttag, ADaten[I].Stmonat,
-        ADaten[I].Stjahr, ADaten[I].Begtag, ADaten[I].Begmonat, ADaten[I].Begjahr);
+      ZerlegeNamex(ADaten[I].Namex, NamexParts);
+      ErzeugePersonenKursbezeichnung(ADaten[I].Name, ADaten[I].Vornamen,
+        NamexParts.Familienname, ADaten[I].Gebjahr, ADaten[I].Taufjahr,
+        ADaten[I].Stjahr, ADaten[I].Begjahr, ADaten[I].Beruf,
+        ADaten[I].Lebensort, ADaten[I].Stort, ADaten[I].Gebort, Name,
+        BirthYear, DeathYear, Beruf, Ort);
+      BerufOrt := PersonenBerufOrt(Beruf, Ort);
+      Result[I].Spalte[2] := Name;
+      if BerufOrt <> '' then
+        Result[I].Spalte[2] := Result[I].Spalte[2] + ' ' + BerufOrt;
+      Result[I].Spalte[3] := BirthYear;
+      Result[I].Spalte[4] := DeathYear;
     end;
     Kennung := VerbindungsKennung(ADaten[I].Verbindungsart);
     Result[I].Spalte[5] := Kennung;
@@ -244,18 +254,24 @@ end;
 
 class function TAnzeigeViewModel.Kinderzeile(const AKind: TPersonenKindDaten;
   const AVerbindung: string): TPersonenKindRasterzeile;
+var
+  Name, BirthYear, DeathYear, Beruf, Ort, BerufOrt: string;
+  NamexParts: TNamexTeile;
 begin
   Result.Nummer := AKind.Nummer;
   Result.Spalte[0] := '';
   Result.Spalte[1] := Format('%6s', [IntToStr(AKind.Nummer)]);
-  Result.Spalte[2] := AKind.Name + ' ' + AKind.Vornamen;
-  Result.Spalte[3] := GeburtsMarker(AKind.Gebjahr, AKind.Taufjahr);
-  if Trim(AKind.Stjahr) <> '' then
-    Result.Spalte[4] := '+ ' + AKind.Stjahr
-  else if Trim(AKind.Begjahr) <> '' then
-    Result.Spalte[4] := '# ' + AKind.Begjahr
-  else
-    Result.Spalte[4] := '';
+  ZerlegeNamex(AKind.Namex, NamexParts);
+  ErzeugePersonenKursbezeichnung(AKind.Name, AKind.Vornamen,
+    NamexParts.Familienname, AKind.Gebjahr, AKind.Taufjahr,
+    AKind.Stjahr, AKind.Begjahr, AKind.Beruf, AKind.Lebensort,
+    AKind.Stort, AKind.Gebort, Name, BirthYear, DeathYear, Beruf, Ort);
+  BerufOrt := PersonenBerufOrt(Beruf, Ort);
+  Result.Spalte[2] := Name;
+  if BerufOrt <> '' then
+    Result.Spalte[2] := Result.Spalte[2] + ' ' + BerufOrt;
+  Result.Spalte[3] := BirthYear;
+  Result.Spalte[4] := DeathYear;
   Result.Spalte[5] := AVerbindung;
 end;
 
@@ -519,23 +535,43 @@ end;
 
 class function TAnzeigeViewModel.Verwandtenzeile(
   const APerson: TVerwandtenPerson): TVerwandtenRasterzeile;
+var
+  Name, BirthYear, DeathYear, Beruf, Ort, BerufOrt: string;
+  NamexParts: TNamexTeile;
 begin
   Result.Nummer := APerson.Nummer;
   Result.Spalte[0] := IntToStr(APerson.Nummer);
-  Result.Spalte[1] := APerson.Name + ' ' + APerson.Vornamen;
-  Result.Spalte[2] := GeburtsMarker(APerson.Gebjahr, APerson.Taufjahr);
-  Result.Spalte[3] := '';
-  if Trim(APerson.Sterbejahr) <> '' then
-    Result.Spalte[3] := '+ ' + APerson.Sterbejahr;
+  ZerlegeNamex(APerson.Namex, NamexParts);
+  ErzeugePersonenKursbezeichnung(APerson.Name, APerson.Vornamen,
+    NamexParts.Familienname, APerson.Gebjahr, APerson.Taufjahr,
+    APerson.Sterbejahr, APerson.Begjahr, APerson.Beruf, APerson.Lebensort,
+    APerson.Stort, APerson.Gebort, Name, BirthYear, DeathYear, Beruf, Ort);
+  BerufOrt := PersonenBerufOrt(Beruf, Ort);
+  Result.Spalte[1] := Name;
+  if BerufOrt <> '' then
+    Result.Spalte[1] := Result.Spalte[1] + ' ' + BerufOrt;
+  Result.Spalte[2] := BirthYear;
+  Result.Spalte[3] := DeathYear;
 end;
 
 class function TAnzeigeViewModel.PartnersucheZeile(
   const ADaten: TPartnersucheDaten): TVerwandtenRasterzeile;
+var
+  Name, BirthYear, DeathYear, Beruf, Ort, BerufOrt: string;
+  NamexParts: TNamexTeile;
 begin
   Result.Nummer := ADaten.Nummer;
   Result.Spalte[0] := IntToStr(ADaten.Nummer);
-  Result.Spalte[1] := ADaten.Name + ' ' + ADaten.Vornamen;
-  Result.Spalte[2] := GeburtsMarker(ADaten.Gebjahr, ADaten.Taufjahr);
+  ZerlegeNamex(ADaten.Namex, NamexParts);
+  ErzeugePersonenKursbezeichnung(ADaten.Name, ADaten.Vornamen,
+    NamexParts.Familienname, ADaten.Gebjahr, ADaten.Taufjahr,
+    ADaten.Stjahr, ADaten.Begjahr, ADaten.Beruf, ADaten.Lebensort,
+    ADaten.Stort, ADaten.Gebort, Name, BirthYear, DeathYear, Beruf, Ort);
+  BerufOrt := PersonenBerufOrt(Beruf, Ort);
+  Result.Spalte[1] := Name;
+  if BerufOrt <> '' then
+    Result.Spalte[1] := Result.Spalte[1] + ' ' + BerufOrt;
+  Result.Spalte[2] := Trim(PersonenJahresklammern(BirthYear, DeathYear));
   if Trim(ADaten.SaJahr) <> '' then
     Result.Spalte[3] := 'ooS ' + ADaten.SaJahr
   else if Pos('Ehes', ADaten.Verbindung) > 0 then
@@ -574,6 +610,25 @@ end;
 
 class function TAnzeigeViewModel.PersonenElternAnzeige(
   const AEltern: TPersonenElternDaten): TPersonenElternAnzeige;
+
+  function ElternPersonenText(const APerson: TElternPersonDaten): string;
+  var
+    Name, BirthYear, DeathYear, Beruf, Ort: string;
+    NamexParts: TNamexTeile;
+  begin
+    ZerlegeNamex(APerson.Namex, NamexParts);
+    ErzeugePersonenKursbezeichnung(APerson.Name, APerson.Vornamen,
+      NamexParts.Familienname, APerson.Gebjahr, APerson.Taufjahr,
+      APerson.Stjahr, APerson.Begjahr, APerson.Beruf, APerson.Lebensort,
+      APerson.Stort, APerson.Gebort, Name, BirthYear, DeathYear, Beruf, Ort);
+    Result := Name + PersonenKursZusatz(BirthYear, DeathYear, Beruf, Ort);
+  end;
+
+  function ElternZeilePerson(const APerson: TElternPersonDaten): string;
+  begin
+    Result := Format('%6s', [IntToStr(APerson.Nummer)]) + ' ' +
+      ElternPersonenText(APerson);
+  end;
 begin
   Result.NeutraleEltern := TElternModel.SindNeutraleEltern(AEltern);
   Result.VaterNummer := 0;
@@ -581,16 +636,14 @@ begin
   if AEltern.Vater.Gefunden then
   begin
     Result.VaterNummer := AEltern.Vater.Nummer;
-    Result.VaterText := ElternZeile(AEltern.Vater.Nummer,
-      AEltern.Vater.Name, AEltern.Vater.Vornamen);
+    Result.VaterText := ElternZeilePerson(AEltern.Vater);
   end;
   Result.MutterNummer := 0;
   Result.MutterText := '';
   if AEltern.Mutter.Gefunden then
   begin
     Result.MutterNummer := AEltern.Mutter.Nummer;
-    Result.MutterText := ElternZeile(AEltern.Mutter.Nummer,
-      AEltern.Mutter.Name, AEltern.Mutter.Vornamen);
+    Result.MutterText := ElternZeilePerson(AEltern.Mutter);
   end;
 
   Result.AdoptivvaterSichtbar := AEltern.AdoptivvaterNummer > 0;
@@ -602,9 +655,7 @@ begin
     if AEltern.Adoptivvater.Gefunden then
     begin
       Result.AdoptivvaterSprungnummer := AEltern.Adoptivvater.Nummer;
-      Result.AdoptivvaterText := 'A: ' + ElternZeile(
-        AEltern.Adoptivvater.Nummer, AEltern.Adoptivvater.Name,
-        AEltern.Adoptivvater.Vornamen);
+      Result.AdoptivvaterText := 'A: ' + ElternZeilePerson(AEltern.Adoptivvater);
     end
     else
       Result.AdoptivvaterText := 'A: ' +
@@ -622,9 +673,7 @@ begin
     if AEltern.Adoptivmutter.Gefunden then
     begin
       Result.AdoptivmutterSprungnummer := AEltern.Adoptivmutter.Nummer;
-      Result.AdoptivmutterText := 'A: ' + ElternZeile(
-        AEltern.Adoptivmutter.Nummer, AEltern.Adoptivmutter.Name,
-        AEltern.Adoptivmutter.Vornamen);
+      Result.AdoptivmutterText := 'A: ' + ElternZeilePerson(AEltern.Adoptivmutter);
     end
     else
       Result.AdoptivmutterText := 'A: ' +

@@ -73,9 +73,10 @@ type
     frisch; der Original-Host trug den Kennungsstring nur als
     Zustaendigkeit durch. }
   TGeschwisterZeilenEreignis = procedure(Sender: TObject; AZeile: Integer;
-    ANummer: Integer; const AName, AVorname, AGebjahr, ATaufjahr, AStjahr,
-    ABegjahr: AnsiString; const AArt: AnsiString; AMutter, AGeschwVater,
-    AGeschwMutter: Integer; const AAktuell: AnsiString) of object;
+    ANummer: Integer; const AName, AVorname, ANamex, ABeruf, ALebensort,
+    AGebort, AStort, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
+    const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
+    const AAktuell: AnsiString) of object;
 
   { ViewModel -> View: die aufgebaute Zeile samt der vom ViewModel
     festgelegten Kennung. }
@@ -123,7 +124,8 @@ type
     procedure Abbestellen(const AHandler: TGeschwisterZeilenEreignis); overload;
     function Enthaelt(const AHandler: TGeschwisterZeilenEreignis): Boolean; overload;
     procedure Melden(Sender: TObject; AZeile: Integer; ANummer: Integer;
-      const AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
+      const AName, AVorname, ANamex, ABeruf, ALebensort, AGebort, AStort,
+      AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
       const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
       const AAktuell: AnsiString);
   end;
@@ -281,9 +283,10 @@ begin
 end;
 
 procedure TGeschwisterZeilenListe.Melden(Sender: TObject; AZeile: Integer;
-  ANummer: Integer; const AName, AVorname, AGebjahr, ATaufjahr, AStjahr,
-  ABegjahr: AnsiString; const AArt: AnsiString; AMutter, AGeschwVater,
-  AGeschwMutter: Integer; const AAktuell: AnsiString);
+  ANummer: Integer; const AName, AVorname, ANamex, ABeruf, ALebensort,
+  AGebort, AStort, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
+  const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
+  const AAktuell: AnsiString);
 var
   kopie: TMethodListe;
   i: Integer;
@@ -295,9 +298,9 @@ begin
     begin
       TMethod(e).Code := kopie[i].Code;
       TMethod(e).Data := kopie[i].Data;
-      e(Sender, AZeile, ANummer, AName, AVorname, AGebjahr, ATaufjahr,
-        AStjahr, ABegjahr, AArt, AMutter, AGeschwVater, AGeschwMutter,
-        AAktuell);
+      e(Sender, AZeile, ANummer, AName, AVorname, ANamex, ABeruf, ALebensort,
+        AGebort, AStort, AGebjahr, ATaufjahr, AStjahr, ABegjahr, AArt, AMutter,
+        AGeschwVater, AGeschwMutter, AAktuell);
     end;
 end;
 

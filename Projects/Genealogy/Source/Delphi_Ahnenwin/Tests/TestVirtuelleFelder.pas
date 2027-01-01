@@ -19,13 +19,43 @@ type
     procedure TestSichtbarerKommentarFiltertNurDenKopf;
     procedure TestAusgabePersonenfelderMitOptionen;
     procedure TestFamiliennameAlsNamexAnteil;
+    procedure TestPersonenreferenzenErhaltenTextUndEinzelnesEntfernen;
+    procedure TestPersonenReferenzEditAktionen;
     procedure TestNamexEditorenSynchronisierenVirtuelleWerte;
+    procedure TestPersonenKursbezeichnungMitJahresrueckfall;
+    procedure TestPersonenNamenssucheFindetAlleNamensfelder;
   end;
 
 implementation
 
-uses SysUtils, Classes, DB, DBClient, Forms, Controls, Graphics,
-  AHNVirtuelleFelder, AHNFamilienname, AHNVirtuelleEditoren;
+uses SysUtils, Classes, DB, DBClient, Forms, Controls, Graphics, Menus, StdCtrls,
+  AHNVirtuelleFelder, AHNFamilienname, AHNVirtuelleEditoren,
+  AHNPersonenReferenzen, AHNPersonenReferenzEdit, AHNPersonenBezeichnung;
+
+type
+  TPersonenReferenzAktionenProbe = class
+    Anzahl: Integer;
+    LetzteAktion: TPersonenReferenzAktion;
+    LetzteNummer: LongInt;
+    procedure Ausfuehren(Sender: TObject; AAktion: TPersonenReferenzAktion;
+      ANummer: LongInt);
+    function NameFuerReferenz(ANummer: Integer): string;
+  end;
+
+procedure TPersonenReferenzAktionenProbe.Ausfuehren(Sender: TObject;
+  AAktion: TPersonenReferenzAktion; ANummer: LongInt);
+begin
+  Inc(Anzahl);
+  LetzteAktion := AAktion;
+  LetzteNummer := ANummer;
+end;
+
+function TPersonenReferenzAktionenProbe.NameFuerReferenz(
+  ANummer: Integer): string;
+begin
+  if ANummer = 123 then Result := 'Alexander Schork (1813)'
+  else Result := '';
+end;
 
 procedure TVirtuelleFelderTests.TestFamiliennameAlsNamexAnteil;
 var
@@ -59,6 +89,94 @@ begin
   ZerlegeNamex(Namex, Teile);
   CheckEquals('Müller, Meyer', Teile.Familienname,
     'Familiennamen haben beim Kuerzen Vorrang');
+end;
+
+procedure TVirtuelleFelderTests.
+  TestPersonenreferenzenErhaltenTextUndEinzelnesEntfernen;
+var
+  Eintraege: TStringList;
+  Rohtext, Neu: string;
+begin
+  Rohtext := '#123 A. Schorck; Freitext; #456';
+  Eintraege := TStringList.Create;
+  try
+    ZerlegePersonenReferenzen(Rohtext, Eintraege);
+    CheckEquals(3, Eintraege.Count);
+    CheckEquals(123, PersonenReferenzNummer(Eintraege[0]));
+    CheckEquals('A. Schorck', PersonenReferenzZusatz(Eintraege[0]));
+    CheckEquals(0, PersonenReferenzNummer('Freitext'));
+  finally
+    Eintraege.Free;
+  end;
+  CheckEquals('A. Schorck, Freitext, #456',
+    FormatierePersonenReferenzen(Rohtext, nil));
+  CheckEquals(Rohtext, FuegePersonenReferenzHinzu(Rohtext, 123, 'Duplikat'));
+  Neu := FuegePersonenReferenzHinzu(Rohtext, 789, 'Neue Zeugin');
+  CheckEquals(Rohtext + '; #789 Neue Zeugin', Neu);
+  CheckEquals('#123 A. Schorck; #456',
+    EntfernePersonenreferenzBei(Rohtext, Pos('Freitext', Rohtext) - 1));
+  CheckEquals('#123 A. Schorck',
+    EntfernePersonenreferenzBei('#123 A. Schorck; #456',
+      Pos('#456', '#123 A. Schorck; #456') - 1));
+end;
+
+procedure TVirtuelleFelderTests.TestPersonenReferenzEditAktionen;
+var
+  Formular: TForm;
+  Daten: TClientDataSet;
+  Quelle: TDataSource;
+  Edit: TPersonenReferenzEdit;
+  AnzeigeButton: TButton;
+  Probe: TPersonenReferenzAktionenProbe;
+begin
+  Application.Initialize;
+  Formular := TForm.Create(nil);
+  Probe := TPersonenReferenzAktionenProbe.Create;
+  try
+    Daten := TClientDataSet.Create(Formular);
+    Daten.FieldDefs.Add('Trauz', ftString, 120);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Trauz').AsString := '#123; Freitext; #456';
+    Daten.Post;
+    Quelle := TDataSource.Create(Formular);
+    Quelle.DataSet := Daten;
+    Edit := TPersonenReferenzEdit.Create(Formular);
+    Edit.Parent := Formular;
+    Edit.DataField := 'Trauz';
+    Edit.DataSource := Quelle;
+    Edit.OnPersonenReferenzAktion := Probe.Ausfuehren;
+    Edit.PersonenReferenzAufloesen := Probe.NameFuerReferenz;
+    Formular.Show;
+    Application.ProcessMessages;
+
+    Edit.SetFocus;
+    Edit.SelStart := 2;
+    Edit.PopupMenu.Items[2].Click;
+    CheckEquals(Ord(praSpringen), Ord(Probe.LetzteAktion));
+    CheckEquals(123, Probe.LetzteNummer);
+    Edit.PersonHinzufuegen(789, 'Neue Zeugin (1900)');
+    Daten.Post;
+    CheckEquals('#123; Freitext; #456; #789 Neue Zeugin (1900)',
+      Daten.FieldByName('Trauz').AsString);
+
+    Daten.Edit;
+    Edit.SelStart := Pos('#456', Edit.Text) - 1;
+    Edit.PopupMenu.Items[4].Click;
+    Daten.Post;
+    CheckEquals('#123; Freitext; #789 Neue Zeugin (1900)',
+      Daten.FieldByName('Trauz').AsString);
+    AnzeigeButton := TButton.Create(Formular);
+    AnzeigeButton.Parent := Formular;
+    AnzeigeButton.SetFocus;
+    Application.ProcessMessages;
+    CheckEquals('Alexander Schork (1813), Freitext, Neue Zeugin (1900)',
+      Edit.Text);
+    CheckEquals(1, Probe.Anzahl);
+  finally
+    Probe.Free;
+    Formular.Free;
+  end;
 end;
 
 procedure TVirtuelleFelderTests.TestNamexEditorenSynchronisierenVirtuelleWerte;
@@ -121,6 +239,68 @@ begin
   finally
     Formular.Free;
   end;
+end;
+
+procedure TVirtuelleFelderTests.TestPersonenKursbezeichnungMitJahresrueckfall;
+var
+  Name, Geburtsjahr, Sterbejahr, Beruf, Ort: string;
+begin
+  ErzeugePersonenKursbezeichnung('Müller', 'Anna', 'Schmidt',
+    '1900', '1901', '1980', '1981', Name, Geburtsjahr, Sterbejahr);
+  CheckEquals('Müller, Anna v: Schmidt', Name);
+  CheckEquals('1900', Geburtsjahr);
+  CheckEquals('1980', Sterbejahr);
+  CheckEquals(' (1900-1980)',
+    PersonenJahresklammern(Geburtsjahr, Sterbejahr));
+
+  ErzeugePersonenKursbezeichnung('Müller', 'Anna', '', '',
+    '1901', '', '1981', Name, Geburtsjahr, Sterbejahr);
+  CheckEquals('Müller, Anna', Name);
+  CheckEquals('1901', Geburtsjahr);
+  CheckEquals('1981', Sterbejahr);
+
+  ErzeugePersonenKursbezeichnung('Müller', '', '', '', '',
+    '', '', Name, Geburtsjahr, Sterbejahr);
+  CheckEquals('Müller', Name);
+  CheckEquals('', Geburtsjahr);
+  CheckEquals('', Sterbejahr);
+  CheckEquals('', PersonenJahresklammern('', ''));
+
+  ErzeugePersonenKursbezeichnung('Müller', 'Anna', 'Schmidt',
+    '1900', '', '1980', '', 'Lehrerin', 'Leipzig', 'Bonn', 'Limbach',
+    Name, Geburtsjahr, Sterbejahr, Beruf, Ort);
+  CheckEquals('Lehrerin', Beruf);
+  CheckEquals('Leipzig', Ort);
+  CheckEquals(' (1900-1980) Lehrerin in Leipzig',
+    PersonenKursZusatz(Geburtsjahr, Sterbejahr, Beruf, Ort));
+
+  ErzeugePersonenKursbezeichnung('Müller', 'Anna', '', '', '', '', '',
+    'Lehrerin', '', 'Bonn', 'Limbach', Name, Geburtsjahr, Sterbejahr,
+    Beruf, Ort);
+  CheckEquals('', Geburtsjahr);
+  CheckEquals('', Sterbejahr);
+  CheckEquals('Bonn', Ort);
+  CheckEquals('Lehrerin in Bonn',
+    PersonenKursZusatz(Geburtsjahr, Sterbejahr, Beruf, Ort));
+
+  ErzeugePersonenKursbezeichnung('Müller', 'Anna', '', '', '', '', '',
+    '', '', '', 'Limbach', Name, Geburtsjahr, Sterbejahr, Beruf, Ort);
+  CheckEquals('Limbach', Ort);
+  CheckEquals('in Limbach', PersonenKursZusatz('', '', Beruf, Ort));
+end;
+
+procedure TVirtuelleFelderTests.TestPersonenNamenssucheFindetAlleNamensfelder;
+begin
+  Check(PersonenNameSuchePasst('Mueller', 'Anna', 'Schmidt',
+    'Alias Eins, Alias Zwei', 'Schm', 'Ann'));
+  Check(PersonenNameSuchePasst('Mueller', 'Anna', 'Schmidt',
+    'Alias Eins, Alias Zwei', 'Alias Z', ''));
+  Check(PersonenNameSuchePasst('Mueller', 'Anna', 'Schmidt',
+    'Alias Eins, Alias Zwei', 'Ann', 'Mue'));
+  Check(not PersonenNameSuchePasst('Mueller', 'Anna', 'Schmidt',
+    'Alias Eins, Alias Zwei', 'Schm', 'Wrong'));
+  Check(not PersonenNameSuchePasst('Mueller', 'Anna', 'Schmidt',
+    'Alias Eins, Alias Zwei', '', ''));
 end;
 
 procedure TVirtuelleFelderTests.TestGeschuetzteZeilenNurAmKommentarAnfang;

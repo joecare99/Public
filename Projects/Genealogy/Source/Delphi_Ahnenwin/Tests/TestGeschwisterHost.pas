@@ -301,8 +301,8 @@ begin
     Interface-Pfad bis zum Host-Handler. }
   nummer := DataModule2.tblPersonenNummer.AsInteger;
   frame.VM.LeerenEingetroffen(nil);
-  frame.VM.ZeilenEingetroffen(nil, 1, nummer, '', '', '', '', '', '',
-    'S', 0, 0, 0, 'S');
+  frame.VM.ZeilenEingetroffen(nil, 1, nummer, '', '', '', '', '', '', '', '',
+    '', '', '', 'S', 0, 0, 0, 'S');
   frame.grdGeschwister.Cells[0, 0] := 'abweichende Anzeige';
   frame.GeschwisterDoppelklick(nil);
 

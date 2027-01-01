@@ -118,6 +118,13 @@ object AuswahlFrame: TAuswahlFrame
       end
       item
         Expanded = False
+        FieldName = 'Namex'
+        Title.Caption = 'AKA / Name F'
+        Width = 150
+        Visible = True
+      end
+      item
+        Expanded = False
         FieldName = 'Gebjahr'
         ImeName = '*'
         Title.Alignment = taCenter

@@ -21,7 +21,8 @@ type
     npbBruder,
     npbSchwester,
     npbPartner,
-    npbGeschwister);
+    npbGeschwister,
+    npbAllgemein);
 
   TNeuePersonAuftrag = class;
 
@@ -97,7 +98,8 @@ class procedure TNeuePersonAuftrag.PruefeBestaetigung(AAuftrag: TNeuePersonAuftr
 begin
   if AAuftrag = nil then
     raise Exception.Create('Kein Personenentwurf zur Bestaetigung vorhanden.');
-  if AAuftrag.AktuellePersonNummer <= 0 then
+  if (AAuftrag.Beziehung <> npbAllgemein) and
+    (AAuftrag.AktuellePersonNummer <= 0) then
     raise Exception.Create('Die Bezugsperson des Entwurfs ist nicht mehr gueltig.');
   if (Trim(AAuftrag.Feldwert('Name')) = '') and
      (Trim(AAuftrag.Feldwert('Vornamen')) = '') then
@@ -164,10 +166,11 @@ var
 begin
   if ANeuePersonNummer <= 0 then
     raise Exception.Create('Fuer den Beziehungsplan muss eine neue Personennummer vorliegen.');
-  if AktuellePersonNummer <= 0 then
+  if (Beziehung <> npbAllgemein) and (AktuellePersonNummer <= 0) then
     raise Exception.Create('Fuer den Beziehungsplan fehlt die aktuelle Person.');
 
   SetLength(Result, 0);
+  if Beziehung = npbAllgemein then Exit;
   case Beziehung of
     npbVater, npbMutter:
       begin
@@ -350,10 +353,17 @@ procedure TPersonenEntwurfViewModel.BeginneEntwurf(
 var
   geschlecht: string;
 begin
-  if AAktuellePersonNummer <= 0 then
+  if (ABeziehung <> npbAllgemein) and (AAktuellePersonNummer <= 0) then
     raise Exception.Create('Fuer einen Personenentwurf muss eine aktuelle Person ausgewaehlt sein.');
 
   geschlecht := UpperCase(Trim(AAktuellesGeschlecht));
+  if ABeziehung = npbAllgemein then
+  begin
+    AAktuellePersonNummer := 0;
+    geschlecht := '';
+    AVaterNummer := 0;
+    AMutterNummer := 0;
+  end;
   if (ABeziehung = npbBruder) or (ABeziehung = npbSchwester) or
      (ABeziehung = npbGeschwister) then
     if (AVaterNummer <= 0) and (AMutterNummer <= 0) then

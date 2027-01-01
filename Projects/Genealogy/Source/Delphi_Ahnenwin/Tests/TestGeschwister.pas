@@ -205,22 +205,26 @@ procedure TGeschwisterTests.TestZeilenZellen;
 var
   z: TGeschwisterZeile;
 begin
-  z := TGeschwisterViewModel.Zeile(7, 'CARE', 'Jack', '1950', '1951',
+  z := TGeschwisterViewModel.Zeile(7, 'CARE', 'Jack', '', '1950', '1951',
     '2020', '2021');
   Check(z.Nummer = '     7', 'Nummer rechtsbuendig auf sechs Stellen');
-  Check(z.Name = 'CARE Jack', 'Name und Vorname');
-  Check(z.Geburt = '* 1950', 'Geburtsjahr mit Stern');
-  Check(z.Sterben = '+ 2020', 'Sterbejahr mit Plus');
-  z := TGeschwisterViewModel.Zeile(7, 'CARE', 'Jack', '', '1951', '', '2021');
-  Check(z.Geburt = '~ 1951', 'Taufjahr mit Tilde');
-  Check(z.Sterben = '# 2021', 'Begraebnisjahr mit Raute');
+  Check(z.Name = 'CARE, Jack', 'Name und Vorname');
+  Check(z.Geburt = '1950', 'Geburtsjahr wird vereinheitlicht');
+  Check(z.Sterben = '2020', 'Sterbejahr wird vereinheitlicht');
+  z := TGeschwisterViewModel.Zeile(7, 'CARE', 'Jack', '', '', '1951', '', '2021');
+  Check(z.Geburt = '1951', 'Taufjahr ersetzt ein fehlendes Geburtsjahr');
+  Check(z.Sterben = '2021', 'Beerdigungsjahr ersetzt ein fehlendes Sterbejahr');
+  z := TGeschwisterViewModel.Zeile(7, 'CARE', 'Jack', '', 'Bäcker',
+    'Leipzig', 'Bonn', 'Limbach', '1950', '', '2020', '');
+  Check(z.Name = 'CARE, Jack Bäcker in Leipzig',
+    'Kurzbezeichnung ergänzt Beruf und bevorzugten Lebensort');
 end;
 
 procedure TGeschwisterTests.TestLeerenUndZeilenSetzen;
 var
   z: TGeschwisterZeile;
 begin
-  z := TGeschwisterViewModel.Zeile(7, 'CARE', 'Jack', '1950', '', '2020', '');
+  z := TGeschwisterViewModel.Zeile(7, 'CARE', 'Jack', '', '1950', '', '2020', '');
   FFrame.grdGeschwister.RowCount := 4;
   FFrame.Leere;
   Check(FFrame.ZeilenAnzahl <= 1,
@@ -231,7 +235,7 @@ begin
   FFrame.SetzeZeile(1, z, 'G');
   FFrame.SetzeZeile(2, z, 'S');
   Check(FFrame.grdGeschwister.Cells[0, 0] = '     7', 'Zeile 1, Spalte 0');
-  Check(FFrame.grdGeschwister.Cells[1, 1] = 'CARE Jack', 'Zeile 2, Spalte 1');
+  Check(FFrame.grdGeschwister.Cells[1, 1] = 'CARE, Jack', 'Zeile 2, Spalte 1');
   Check(FFrame.grdGeschwister.Cells[4, 0] = 'G', 'Zeile 1, Kennung G');
   Check(FFrame.grdGeschwister.Cells[4, 1] = 'S', 'Zeile 2, Kennung S');
 end;
@@ -247,8 +251,8 @@ begin
   FFrame.SetzeGeschwisterAktionen(aktionen);
   vm := TGeschwisterViewModel.Create(0);
   FFrame.VerbindeViewModel(vm);
-  vm.ZeilenEingetroffen(nil, 1, 7, 'Test', '', '', '', '', '',
-    'S', 0, 0, 0, 'S');
+  vm.ZeilenEingetroffen(nil, 1, 7, 'Test', '', '', '', '', '', '', '', '', '',
+    '', 'S', 0, 0, 0, 'S');
   FFrame.grdGeschwister.Cells[0, 0] := 'nicht die Identitaet';
   FFrame.GeschwisterDoppelklick(nil);
   CheckEquals(1, probe.Anzahl, 'Eine Nummer wird genau einmal gemeldet');
@@ -265,16 +269,20 @@ var
 begin
   vm := TGeschwisterViewModel.Create(0);
   FFrame.VerbindeViewModel(vm);
-  vm.ZeilenEingetroffen(nil, 1, 12, 'A', '', '', '', '', '', 'S', 0, 0, 0, 'S');
-  vm.ZeilenEingetroffen(nil, 2, 12, 'A', '', '', '', '', '', 'S', 0, 0, 0, 'S');
-  vm.ZeilenEingetroffen(nil, 3, 24, 'B', '', '', '', '', '', 'S', 0, 0, 0, 'S');
+  vm.ZeilenEingetroffen(nil, 1, 12, 'A', '', '', '', '', '', '', '', '', '', '',
+    'S', 0, 0, 0, 'S');
+  vm.ZeilenEingetroffen(nil, 2, 12, 'A', '', '', '', '', '', '', '', '', '', '',
+    'S', 0, 0, 0, 'S');
+  vm.ZeilenEingetroffen(nil, 3, 24, 'B', '', '', '', '', '', '', '', '', '', '',
+    'S', 0, 0, 0, 'S');
   CheckEquals(2, FFrame.ZeilenAnzahl);
   Check(vm.Sprungnummer(1, nummer));
   CheckEquals(24, nummer);
   Check(not vm.Sprungnummer(2, nummer));
   vm.LeerenEingetroffen(nil);
   Check(not vm.Sprungnummer(0, nummer));
-  vm.ZeilenEingetroffen(nil, 1, 35, 'C', '', '', '', '', '', 'S', 0, 0, 0, 'S');
+  vm.ZeilenEingetroffen(nil, 1, 35, 'C', '', '', '', '', '', '', '', '', '', '',
+    'S', 0, 0, 0, 'S');
   Check(vm.Sprungnummer(0, nummer));
   CheckEquals(35, nummer);
 end;
@@ -364,23 +372,23 @@ begin
     FZeilenListe.Abonnieren(vm.ZeilenEingetroffen);
     vm.AktionZeilen.Abonnieren(ZeilenMelder);
     { 'G': gleiche zweite Elternseite. }
-    FZeilenListe.Melden(nil, 1, 7, 'CARE', 'Jack', '', '', '', '',
-      'vater', 8, 7, 8, '');
+    FZeilenListe.Melden(nil, 1, 7, 'CARE', 'Jack', '', '', '', '', '', '', '',
+      '', '', 'vater', 8, 7, 8, '');
     CheckEquals(1, FRowAnzahl, 'Eine Zeilen-Aktion pro Meldung');
     CheckEquals('G', FRufKennung, 'vater-Zeile: gleiche Mutter = G');
     { 'H': abweichende zweite Seite. }
-    FZeilenListe.Melden(nil, 2, 8, 'CARE', 'Jack', '', '', '', '',
-      'vater', 8, 7, 9, '');
+    FZeilenListe.Melden(nil, 2, 8, 'CARE', 'Jack', '', '', '', '', '', '', '',
+      '', '', 'vater', 8, 7, 9, '');
     CheckEquals('H', FRufKennung, 'vater-Zeile: andere Mutter = H');
-    FZeilenListe.Melden(nil, 3, 9, 'CARE', 'Jack', '', '', '', '',
-      'mutter', 7, 7, 8, '');
+    FZeilenListe.Melden(nil, 3, 9, 'CARE', 'Jack', '', '', '', '', '', '', '',
+      '', '', 'mutter', 7, 7, 8, '');
     CheckEquals('G', FRufKennung, 'mutter-Zeile: kein Vater = G');
-    FZeilenListe.Melden(nil, 4, 10, 'CARE', 'Jack', '', '', '', '',
-      'mutter', 7, 3, 8, '');
+    FZeilenListe.Melden(nil, 4, 10, 'CARE', 'Jack', '', '', '', '', '', '', '',
+      '', '', 'mutter', 7, 3, 8, '');
     CheckEquals('H', FRufKennung, 'mutter-Zeile: anderer Vater = H');
     { 'S': der Datumsmarker bleibt stehen. }
-    FZeilenListe.Melden(nil, 5, 11, 'CARE', 'Jack', '', '', '', '',
-      'S', 0, 0, 0, 'bf 021972');
+    FZeilenListe.Melden(nil, 5, 11, 'CARE', 'Jack', '', '', '', '', '', '', '',
+      '', '', 'S', 0, 0, 0, 'bf 021972');
     CheckEquals('bf 021972', FRufKennung, 'S-Zeile behaelt den Marker');
     CheckEquals(5, FRowAnzahl, 'Alle fuenf Meldungen kamen an');
   finally
@@ -400,16 +408,17 @@ begin
     'Der View steht in der Zeilen-Aktionsliste');
   FZeilenListe.Abonnieren(vm.ZeilenEingetroffen);
   FFrame.Leere;  { Das Wachstum der Zeilenzahl muss einmal gezaehlt werden. }
-  FZeilenListe.Melden(nil, 1, 6, 'FIRST', '', '', '', '', '', 'S', 0, 0, 0, 'S');
-  FZeilenListe.Melden(nil, 2, 7, 'CARE', 'Jack', '1950', '', '2020', '',
-    'S', 0, 0, 0, 'S');
+  FZeilenListe.Melden(nil, 1, 6, 'FIRST', '', '', '', '', '', '', '', '', '',
+    '', 'S', 0, 0, 0, 'S');
+  FZeilenListe.Melden(nil, 2, 7, 'CARE', 'Jack', '', '', '', '', '', '1950',
+    '', '2020', '', 'S', 0, 0, 0, 'S');
   CheckEquals(2, FFrame.grdGeschwister.RowCount,
     'Der View baut die Zeilenanszahl selbst aus der Zielzeile');
   CheckEquals('     7', FFrame.grdGeschwister.Cells[0, 1],
     'Zelleninhalt aus der Zeile');
-  CheckEquals('CARE Jack', FFrame.grdGeschwister.Cells[1, 1], 'Spalte 1');
-  CheckEquals('* 1950', FFrame.grdGeschwister.Cells[2, 1], 'Spalte 2');
-  CheckEquals('+ 2020', FFrame.grdGeschwister.Cells[3, 1], 'Spalte 3');
+  CheckEquals('CARE, Jack', FFrame.grdGeschwister.Cells[1, 1], 'Spalte 1');
+  CheckEquals('1950', FFrame.grdGeschwister.Cells[2, 1], 'Spalte 2');
+  CheckEquals('2020', FFrame.grdGeschwister.Cells[3, 1], 'Spalte 3');
   CheckEquals('S', FFrame.grdGeschwister.Cells[4, 1], 'Kennung S unveraendert');
 end;
 

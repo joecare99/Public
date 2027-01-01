@@ -11,6 +11,7 @@ uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, DB, DBCtrls, DBClient,
   Dialogs,
   AHNPersonenEntwurfVM, AHNCodeCombo, AHNTextHint, AHNVirtuelleEditoren,
+  AHNPersonenReferenzEdit,
   AHNWinModel, AHNEheDaten, AHNPersonenDaten, AHNFamilienVerknuepfungVertrag;
 
 type
@@ -26,6 +27,8 @@ type
     FNameOderOrtVerlassen: TNotifyEvent;
     FOrtsfeldBetreten: TNotifyEvent;
     FEheortVerlassen: TNotifyEvent;
+    FOnPersonenEntwurfBeendet: TNotifyEvent;
+    FZuletztErzeugtePersonenNummer: Integer;
     procedure SetzeGebundeneFelder(AQuelle: TDataSource);
     procedure InitialisierePersonenentwurfsnamen;
     procedure PersonenDatumJahrVerlassen(Sender: TObject);
@@ -91,14 +94,14 @@ type
     dbeStjahr: TTextHintDBEdit; //4E0
     dbeStmonat: TTextHintDBEdit; //4E4
     dbeSttag: TDatumTagComboBox; //4E8
-    dbeTaufpat: TTextHintDBEdit; //4EC
+    dbeTaufpat: TPersonenReferenzEdit; //4EC
     dbeTauftag: TDatumTagComboBox; //4F0
     dbeTaufmonat: TTextHintDBEdit; //4F4
     dbeTaufjahr: TTextHintDBEdit; //4F8
     dbeGebjahr: TTextHintDBEdit; //4FC
     dbeGebmonat: TTextHintDBEdit; //500
     dbeGebtag: TDatumTagComboBox; //504
-    dbeLebensort: TTextHintDBEdit; //508
+    dbeLebensort: TTextHintDBComboBox; //508
     dbeGeschlecht: TGeschlechtComboBox; //50C
     dbcReligion: TReligionComboBox; //510
     dbcLebt: TDBCheckBox; //514
@@ -156,6 +159,8 @@ type
     procedure LeereEheEntwurf;
     procedure LeseEheEntwurfswerte(out AWerte: TEheSpiegelwerte);
     function LeseElternrolle: TFamilienVerknuepfung;
+    property LetztePersonenEntwurfNummer: Integer
+      read FZuletztErzeugtePersonenNummer;
     procedure BeginnePersonenEntwurf(AAktuellePersonNummer: Integer;
       ABeziehung: TNeuePersonBeziehung; const AAktuellesGeschlecht: string;
       AVaterNummer, AMutterNummer: Integer);
@@ -168,6 +173,8 @@ type
       const AAktionen: IPersonenEntwurfAktionen);
     procedure PersonenentwurfBestaetigt;
     function PersonenEntwurfAktiv: Boolean;
+    property OnPersonenEntwurfBeendet: TNotifyEvent
+      read FOnPersonenEntwurfBeendet write FOnPersonenEntwurfBeendet;
     function PersonenEntwurfBeziehung: TNeuePersonBeziehung;
     property PersonenEntwurf: TPersonenEntwurfViewModel read FPersonenEntwurf;
   end;
@@ -232,6 +239,8 @@ begin
   cmbWert5.OnChange := VerbindungsartGeaendert;
   cmbWert5.OnExit := VerbindungsartVerlassen;
   dbeGeschlecht.OnExit := GeschlechtVerlassen;
+  dbeLebensort.OnEnter := OrtsfeldBetreten;
+  dbeLebensort.OnExit := NameOderOrtVerlassen;
   dbeBeruf.OnExit := BerufVerlassen;
   dbeRufname.OnExit := BerufVerlassen;
   dbeVornamen.OnExit := VornamenVerlassen;
@@ -273,9 +282,16 @@ procedure TDetailsFrame.BeginnePersonenEntwurf(AAktuellePersonNummer: Integer;
   AVaterNummer, AMutterNummer: Integer);
 begin
   LeereEheEntwurf;
+  FZuletztErzeugtePersonenNummer := 0;
   FPersonenEntwurf.BeginneEntwurf(AAktuellePersonNummer, ABeziehung,
     AAktuellesGeschlecht, AVaterNummer, AMutterNummer);
-  InitialisierePersonenentwurfsnamen;
+  if ABeziehung = npbAllgemein then
+  begin
+    FPersonenEntwurf.SetzePersonenname('');
+    cmbWert10.Text := '';
+  end
+  else
+    InitialisierePersonenentwurfsnamen;
   SetzeGebundeneFelder(dscPersonenEntwurf);
   btnPersonBestaetigen.Visible := True;
   btnPersonAbbrechen.Visible := True;
@@ -288,9 +304,13 @@ begin
   else
     SetzeGebundeneFelder(nil);
   FPersonenEntwurf.VerwerfeEntwurf;
+  FZuletztErzeugtePersonenNummer := 0;
   LeereEheEntwurf;
   btnPersonBestaetigen.Visible := False;
   btnPersonAbbrechen.Visible := False;
+  if Assigned(FOnPersonenEntwurfBeendet) and
+    not (csDestroying in ComponentState) then
+    FOnPersonenEntwurfBeendet(Self);
 end;
 
 function TDetailsFrame.ErzeugeBestaetigungsAuftrag: TNeuePersonAuftrag;
@@ -331,12 +351,16 @@ end;
 function TDetailsFrame.BestaetigePersonenEntwurf: Integer;
 begin
   Result := FPersonenEntwurf.Bestaetigen;
+  FZuletztErzeugtePersonenNummer := Result;
   if (dscDetailsPerson.DataSet <> nil) and dscDetailsPerson.DataSet.Active then
     SetzeGebundeneFelder(dscDetailsPerson)
   else
     SetzeGebundeneFelder(nil);
   btnPersonBestaetigen.Visible := False;
   btnPersonAbbrechen.Visible := False;
+  if Assigned(FOnPersonenEntwurfBeendet) and
+    not (csDestroying in ComponentState) then
+    FOnPersonenEntwurfBeendet(Self);
 end;
 
 procedure TDetailsFrame.SetzePersonenEntwurfAktionen(

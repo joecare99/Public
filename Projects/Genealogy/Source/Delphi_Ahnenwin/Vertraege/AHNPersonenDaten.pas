@@ -35,7 +35,8 @@ type
   TPersonenSuchfeld = (psfName, psfBeruf, psfHausname);
   TVerwandtenPerson = record
     Nummer: Integer;
-    Name, Vornamen, Gebjahr, Taufjahr, Sterbejahr: string;
+    Name, Vornamen, Namex, Beruf, Lebensort, Gebort, Stort: string;
+    Gebjahr, Taufjahr, Sterbejahr, Begjahr: string;
   end;
   TVerwandtenEmpfaenger = procedure(const APerson: TVerwandtenPerson) of object;
   TVerwandtenFilter = (vfAlle, vfNeffen, vfNichten);
@@ -50,7 +51,8 @@ type
   TBeziehungsPersonEmpfaenger = procedure(ANummer: Integer;
     const AName, AVornamen: string) of object;
   TGeschwisterRohzeileEmpfaenger = procedure(AZeile, ANummer: Integer;
-    const AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
+    const AName, AVorname, ANamex, ABeruf, ALebensort, AGebort, AStort,
+    AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
     const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
     const AAktuell: AnsiString) of object;
   TVerwandtschaftsKetteEmpfaenger = procedure(ANummer: Integer;
@@ -60,7 +62,8 @@ type
 
   TPartnersucheDaten = record
     Nummer: Integer;
-    Name, Vornamen, Gebjahr, Taufjahr, SaJahr, Verbindung, HJahr: string;
+    Name, Vornamen, Namex, Beruf, Lebensort, Gebort, Stort: string;
+    Gebjahr, Taufjahr, Stjahr, Begjahr, SaJahr, Verbindung, HJahr: string;
   end;
   TPartnersucheEmpfaenger = procedure(const ADaten: TPartnersucheDaten) of object;
   TPartnersucheMannPruefen = function(const ASuche, AName,
@@ -70,7 +73,8 @@ type
   TElternPersonDaten = record
     Gefunden: Boolean;
     Nummer: Integer;
-    Name, Vornamen, Geschlecht: string;
+    Name, Vornamen, Namex, Geschlecht, Beruf, Lebensort, Gebort, Stort: string;
+    Gebjahr, Taufjahr, Stjahr, Begjahr: string;
   end;
   TPersonenElternDaten = record
     Vater, Mutter, Adoptivvater, Adoptivmutter: TElternPersonDaten;
@@ -78,14 +82,16 @@ type
   end;
   TPersonenKindDaten = record
     Nummer, Vater, Mutter: Integer;
-    Name, Vornamen, Gebjahr, Taufjahr, Stjahr, Begjahr: string;
+    Name, Vornamen, Namex, Beruf, Lebensort, Gebort, Stort: string;
+    Gebjahr, Taufjahr, Stjahr, Begjahr: string;
   end;
   TPersonenKinder = array of TPersonenKindDaten;
   TPersonenPartnerNummern = array of Integer;
   TPersonenVerbindung = record
     Nummer: Integer;
     Gespeichert: Boolean;
-    Name, Vornamen, Gebjahr, Taufjahr: string;
+    Name, Vornamen, Namex, Beruf, Lebensort, Gebort, Stort: string;
+    Gebjahr, Taufjahr: string;
     Sttag, Stmonat, Stjahr, Begtag, Begmonat, Begjahr: string;
     Verbindungsart, Trennungsjahr, Heiratsjahr: string;
   end;

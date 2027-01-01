@@ -50,9 +50,10 @@ type
     procedure LeerenEingetroffen(Sender: TObject);
     { Host -> ViewModel -> View: eine Zielzeile des Geschwister-Gitters. }
     procedure ZeilenEingetroffen(Sender: TObject; AZeile: Integer;
-      ANummer: Integer; const AName, AVorname, AGebjahr, ATaufjahr,
-      AStjahr, ABegjahr: AnsiString; const AArt: AnsiString; AMutter,
-      AGeschwVater, AGeschwMutter: Integer; const AAktuell: AnsiString);
+      ANummer: Integer; const AName, AVorname, ANamex, ABeruf, ALebensort,
+      AGebort, AStort, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
+      const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
+      const AAktuell: AnsiString);
     { Host -> ViewModel -> View: Gitter-Geometrie. }
     procedure SkalierenEingetroffen(Sender: TObject; AFaktor: Double);
     procedure ZeilenhoeheEingetroffen(Sender: TObject; AHoehe: Integer);
@@ -77,11 +78,17 @@ type
     class function Kennung(const AArt: AnsiString; AMutter,
       AGeschwisterVater, AGeschwisterMutter: Integer;
       const AAktuell: AnsiString): AnsiString; static;
-    class function Zeile(ANummer: Integer; const AName, AVorname,
-      AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString): TGeschwisterZeile; static;
+    class function Zeile(ANummer: Integer; const AName, AVorname, ANamex,
+      AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString): TGeschwisterZeile;
+      overload; static;
+    class function Zeile(ANummer: Integer; const AName, AVorname, ANamex,
+      ABeruf, ALebensort, AGebort, AStort, AGebjahr, ATaufjahr, AStjahr,
+      ABegjahr: AnsiString): TGeschwisterZeile; overload; static;
   end;
 
 implementation
+
+uses AHNFamilienname, AHNPersonenBezeichnung;
 
 constructor TGeschwisterViewModel.Create(AJahr: Integer);
 begin
@@ -190,8 +197,9 @@ begin
 end;
 
 procedure TGeschwisterViewModel.ZeilenEingetroffen(Sender: TObject;
-  AZeile: Integer; ANummer: Integer; const AName, AVorname, AGebjahr,
-  ATaufjahr, AStjahr, ABegjahr: AnsiString; const AArt: AnsiString;
+  AZeile: Integer; ANummer: Integer; const AName, AVorname, ANamex, ABeruf,
+  ALebensort, AGebort, AStort, AGebjahr, ATaufjahr, AStjahr,
+  ABegjahr: AnsiString; const AArt: AnsiString;
   AMutter, AGeschwVater, AGeschwMutter: Integer; const AAktuell: AnsiString);
 var
   kennText: AnsiString;
@@ -205,7 +213,8 @@ begin
   FZeilenNummern[index] := ANummer;
   kennText := Kennung(AArt, AMutter, AGeschwVater, AGeschwMutter, AAktuell);
   FAktionZeilen.Melden(Self, index + 1,
-    Zeile(ANummer, AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr),
+    Zeile(ANummer, AName, AVorname, ANamex, ABeruf, ALebensort, AGebort,
+      AStort, AGebjahr, ATaufjahr, AStjahr, ABegjahr),
     kennText);
 end;
 
@@ -273,24 +282,30 @@ begin
 end;
 
 class function TGeschwisterViewModel.Zeile(ANummer: Integer;
-  const AName, AVorname, AGebjahr, ATaufjahr, AStjahr,
+  const AName, AVorname, ANamex, AGebjahr, ATaufjahr, AStjahr,
   ABegjahr: AnsiString): TGeschwisterZeile;
 begin
-  { The original tests on <> '' (not Trim) for the four year columns. }
+  Result := Zeile(ANummer, AName, AVorname, ANamex, '', '', '', '',
+    AGebjahr, ATaufjahr, AStjahr, ABegjahr);
+end;
+
+class function TGeschwisterViewModel.Zeile(ANummer: Integer;
+  const AName, AVorname, ANamex, ABeruf, ALebensort, AGebort, AStort,
+  AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString): TGeschwisterZeile;
+var
+  Name, BirthYear, DeathYear, Beruf, Ort, BerufOrt: string;
+  NamexTeile: TNamexTeile;
+begin
+  ZerlegeNamex(ANamex, NamexTeile);
+  ErzeugePersonenKursbezeichnung(AName, AVorname, NamexTeile.Familienname,
+    AGebjahr, ATaufjahr, AStjahr, ABegjahr, ABeruf, ALebensort, AStort,
+    AGebort, Name, BirthYear, DeathYear, Beruf, Ort);
+  BerufOrt := PersonenBerufOrt(Beruf, Ort);
   Result.Nummer := Format('%6s', [IntToStr(ANummer)]);
-  Result.Name := AName + ' ' + AVorname;
-  if AGebjahr <> '' then
-    Result.Geburt := '* ' + AGebjahr
-  else if ATaufjahr <> '' then
-    Result.Geburt := '~ ' + ATaufjahr
-  else
-    Result.Geburt := '';
-  if AStjahr <> '' then
-    Result.Sterben := '+ ' + AStjahr
-  else if ABegjahr <> '' then
-    Result.Sterben := '# ' + ABegjahr
-  else
-    Result.Sterben := '';
+  Result.Name := Name;
+  if BerufOrt <> '' then Result.Name := Result.Name + ' ' + BerufOrt;
+  Result.Geburt := BirthYear;
+  Result.Sterben := DeathYear;
 end;
 
 end.
