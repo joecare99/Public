@@ -111,6 +111,9 @@ begin
   Daten[0].PartnerStatus := cprFound;
   Daten[0].Surname := 'Muster';
   Daten[0].GivenNames := 'Anna';
+  Daten[0].Familienname := 'Schmidt';
+  Daten[0].Beruf := 'Lehrerin';
+  Daten[0].Lebensort := 'Leipzig';
   Daten[0].PartnerBirthYear := '';
   Daten[0].PartnerBaptismYear := '1900';
   Daten[0].PartnerDeathYear := '1980';
@@ -129,14 +132,15 @@ begin
   Zeilen := TAnzeigeViewModel.Verbindungszeilen(Daten);
   AssertEquals(3, Length(Zeilen));
   AssertEquals('    42', Zeilen[0].Spalte[1]);
-  AssertEquals('Muster Anna', Zeilen[0].Spalte[2]);
-  AssertEquals('~ 1900', Zeilen[0].Spalte[3]);
-  AssertEquals('1980+ ', Zeilen[0].Spalte[4]);
+  AssertEquals('Muster, Anna v: Schmidt Lehrerin in Leipzig',
+    Zeilen[0].Spalte[2]);
+  AssertEquals('1900', Zeilen[0].Spalte[3]);
+  AssertEquals('1980', Zeilen[0].Spalte[4]);
   AssertEquals('ooS1940K1920', Zeilen[0].Spalte[5]);
   AssertEquals('', Zeilen[1].Spalte[2]);
   AssertEquals('o-o 1910', Zeilen[1].Spalte[5]);
-  AssertEquals('* 1905', Zeilen[2].Spalte[3]);
-  AssertEquals('# 1990', Zeilen[2].Spalte[4]);
+  AssertEquals('1905', Zeilen[2].Spalte[3]);
+  AssertEquals('1990', Zeilen[2].Spalte[4]);
 end;
 
 procedure TAnzeigeViewModelTests.TestFamilienNummerierung;
@@ -169,21 +173,25 @@ begin
   Kind.Number := 12;
   Kind.Surname := 'Muster';
   Kind.GivenNames := 'Anna';
+  Kind.Familienname := 'Schmidt';
+  Kind.Beruf := 'Lehrerin';
+  Kind.Lebensort := 'Leipzig';
   Kind.BirthYear := '1900';
   Kind.BaptismYear := '1901';
   Kind.DeathYear := '1980';
   Kind.BurialYear := '1981';
   Zeile := TAnzeigeViewModel.Kinderzeile(Kind, '   II');
   AssertEquals('    12', Zeile.Spalte[1]);
-  AssertEquals('Muster Anna', Zeile.Spalte[2]);
-  AssertEquals('* 1900', Zeile.Spalte[3]);
-  AssertEquals('+ 1980', Zeile.Spalte[4]);
+  AssertEquals('Muster, Anna v: Schmidt Lehrerin in Leipzig',
+    Zeile.Spalte[2]);
+  AssertEquals('1900', Zeile.Spalte[3]);
+  AssertEquals('1980', Zeile.Spalte[4]);
   AssertEquals('   II', Zeile.Spalte[5]);
   Kind.BirthYear := '';
   Kind.DeathYear := '';
   Zeile := TAnzeigeViewModel.Kinderzeile(Kind, '');
-  AssertEquals('~ 1901', Zeile.Spalte[3]);
-  AssertEquals('# 1981', Zeile.Spalte[4]);
+  AssertEquals('1901', Zeile.Spalte[3]);
+  AssertEquals('1981', Zeile.Spalte[4]);
   AssertEquals('', Zeile.Spalte[5]);
 end;
 

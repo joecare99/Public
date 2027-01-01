@@ -5,7 +5,8 @@ unit AHNGeschwister;
 interface
 
 uses
-  Classes, Controls, Forms, StdCtrls, Grids, DB, Menus, AHNDatenmodul;
+  Classes, Controls, Forms, StdCtrls, Grids, DB, Menus, AHNDatenmodul,
+  AHNPersonenBezeichnung;
 
 type
   TSiblingDataLink = class(TDataLink)
@@ -204,6 +205,7 @@ var
   AmbiguousRows: Boolean;
   I: Integer;
   Relation: string;
+  Personenname, Geburtsjahr, Sterbejahr, Beruf, Ort: string;
 
   function ParentState(AStatus: TConfiguredParentResult): string;
   begin
@@ -242,8 +244,15 @@ begin
           for I := 0 to High(Siblings) do
           begin
             grdGeschwister.Cells[0, I + 1] := IntToStr(Siblings[I].Number);
-            grdGeschwister.Cells[1, I + 1] :=
-              Trim(Siblings[I].Surname + ' ' + Siblings[I].GivenNames);
+            ErzeugePersonenKursbezeichnung(Siblings[I].Surname,
+              Siblings[I].GivenNames, Siblings[I].Familienname,
+              Siblings[I].BirthYear, Siblings[I].BaptismYear,
+              Siblings[I].DeathYear, Siblings[I].BurialYear, Siblings[I].Beruf,
+              Siblings[I].Lebensort, Siblings[I].Sterbeort,
+              Siblings[I].Geburtsort, Personenname, Geburtsjahr, Sterbejahr,
+              Beruf, Ort);
+            grdGeschwister.Cells[1, I + 1] := Personenname +
+              PersonenKursZusatz(Geburtsjahr, Sterbejahr, Beruf, Ort);
             if Siblings[I].SharedFather and Siblings[I].SharedMother then
               Relation := 'Vater und Mutter'
             else if Siblings[I].SharedFather then Relation := 'Vater'

@@ -330,21 +330,26 @@ begin
   Daten.Nummer := 42;
   Daten.Name := 'Muster';
   Daten.Vornamen := 'Anna';
+  Daten.Familienname := 'Schmidt';
   Daten.Gebjahr := '';
   Daten.Taufjahr := '1900';
+  Daten.Stjahr := '';
+  Daten.Begjahr := '1980';
   Daten.Verbindung := 'Ehes';
   Daten.HJahr := '1920';
   Zeile := TAnzeigeViewModel.PartnersucheZeile(Daten);
   AssertEquals(42, Zeile.Nummer);
   AssertEquals('42', Zeile.Spalte[0]);
-  AssertEquals('Muster Anna', Zeile.Spalte[1]);
-  AssertEquals('~ 1900', Zeile.Spalte[2]);
+  AssertEquals('Muster, Anna v: Schmidt', Zeile.Spalte[1]);
+  AssertEquals('(1900-1980)', Zeile.Spalte[2]);
   AssertEquals('ooK 1920', Zeile.Spalte[3]);
 
   Daten.Gebjahr := '1899';
+  Daten.Stjahr := '1900';
+  Daten.Begjahr := '1981';
   Daten.Sajahr := '1925';
   Zeile := TAnzeigeViewModel.PartnersucheZeile(Daten);
-  AssertEquals('* 1899', Zeile.Spalte[2]);
+  AssertEquals('(1899-1900)', Zeile.Spalte[2]);
   AssertEquals('ooS 1925', Zeile.Spalte[3]);
 
   Daten.Sajahr := '';
@@ -458,8 +463,8 @@ begin
     AssertEquals(3, EditFrame.grdListe.RowCount);
     AssertEquals('"ann Mueller"', EditFrame.grdListe.Cells[1, 0]);
     AssertEquals('20', EditFrame.grdListe.Cells[0, 2]);
-    AssertEquals('Schmidt Anna', EditFrame.grdListe.Cells[1, 2]);
-    AssertEquals('* 1882', EditFrame.grdListe.Cells[2, 2]);
+    AssertEquals('Schmidt, Anna', EditFrame.grdListe.Cells[1, 2]);
+    AssertEquals('(1882-)', EditFrame.grdListe.Cells[2, 2]);
     AssertEquals('ooK 1910', EditFrame.grdListe.Cells[3, 2]);
     AssertTrue(EditFrame.ListenSprungnummer(2, Number));
     AssertEquals(20, Number);

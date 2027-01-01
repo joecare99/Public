@@ -43,6 +43,8 @@ with fpPDF; LazReport is not a target dependency.
    dependency and Windows build/test inventory.
 7. Follow [AW52-0045](Tickets/AW52-0045.md) for porting the Delphi behavioral
    tests and recording cases that remain platform- or feature-specific.
+8. See [Personenreferenzen](Personenreferenzen.md) for the witness and
+   godparent reference format and its current limitations.
 
 ## Reference precedence
 

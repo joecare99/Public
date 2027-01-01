@@ -10,7 +10,7 @@ uses
   GenealogyDataModuleAccess, AHNTextHint, AHNCodeCombo, AHNAnzeigeVM,
   AHNVirtuelleEditoren,
   AHW52PictureGalleryContracts, AHW52PersonEditViewModel, AHNErgebnislisteVM,
-  AHNPersonenlisteVertrag;
+  AHNPersonenlisteVertrag, AHNPersonenBezeichnung;
 
 type
   TChildrenDataLink = class(TDataLink)
@@ -321,12 +321,19 @@ begin
 end;
 
 function FormatReadOnlyParent(const AInfo: TConfiguredParentInfo): string;
+var
+  Name, BirthYear, DeathYear, Beruf, Ort: string;
 begin
   case AInfo.Status of
     cprFound:
       begin
-        Result := Trim(IntToStr(AInfo.Number) + ' ' + AInfo.Surname + ' ' +
-          AInfo.GivenNames);
+        ErzeugePersonenKursbezeichnung(AInfo.Surname, AInfo.GivenNames,
+          AInfo.Familienname, AInfo.BirthYear, AInfo.BaptismYear,
+          AInfo.DeathYear, AInfo.BurialYear, AInfo.Beruf, AInfo.Lebensort,
+          AInfo.Sterbeort, AInfo.Geburtsort, Name, BirthYear, DeathYear,
+          Beruf, Ort);
+        Result := Trim(IntToStr(AInfo.Number) + ' ' + Name) +
+          PersonenKursZusatz(BirthYear, DeathYear, Beruf, Ort);
         if Result = '' then Result := IntToStr(AInfo.Number);
       end;
     cprNotFound: Result := IntToStr(AInfo.Number) + ' (nicht gefunden)';
@@ -1257,6 +1264,7 @@ var
   I: Integer;
   T: QWord;
   Relation: string;
+  Personenname, Geburtsjahr, Sterbejahr, Beruf, Ort: string;
 
   function FieldWarning(const FieldName: string;
     FieldStatus: TConfiguredChildFieldStatus): string;
@@ -1312,8 +1320,15 @@ begin
             if FViewModel <> nil then
               FViewModel.SetzeKinderSprung(I, Children[I].Number);
             grdKinder.Cells[0, I + 1] := IntToStr(Children[I].Number);
-            grdKinder.Cells[1, I + 1] := Trim(Children[I].Surname + ' ' +
-              Children[I].GivenNames);
+            ErzeugePersonenKursbezeichnung(Children[I].Surname,
+              Children[I].GivenNames, Children[I].Familienname,
+              Children[I].BirthYear, Children[I].BaptismYear,
+              Children[I].DeathYear, Children[I].BurialYear,
+              Children[I].Beruf, Children[I].Lebensort, Children[I].Sterbeort,
+              Children[I].Geburtsort, Personenname, Geburtsjahr, Sterbejahr,
+              Beruf, Ort);
+            grdKinder.Cells[1, I + 1] := Personenname +
+              PersonenKursZusatz(Geburtsjahr, Sterbejahr, Beruf, Ort);
             if Children[I].AsFather and Children[I].AsMother then
               Relation := 'Vater und Mutter'
             else if Children[I].AsFather then Relation := 'Vater'

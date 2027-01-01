@@ -105,7 +105,7 @@ begin
   dbgPersonen.TitleFont.Assign(Screen.MenuFont);
   dbgPersonen.Hint := 'Personen lesend anzeigen; weitere Ansichten sind noch nicht verbunden.';
   for Index := 0 to dbgPersonen.Columns.Count - 1 do
-    dbgPersonen.Columns[Index].Visible := (Index < 8) and
+    dbgPersonen.Columns[Index].Visible := (Index < 9) and
       (ASource.DataSet.FindField(dbgPersonen.Columns[Index].FieldName) <> nil);
   dbgPersonen.DataSource := ASource;
   dbgPersonen.Enabled := True;

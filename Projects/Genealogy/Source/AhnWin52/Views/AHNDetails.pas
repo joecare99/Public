@@ -8,7 +8,7 @@ interface
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
   GenealogyDataModuleAccess, AHNDatenmodul, AHW52FrameControlState,
-  AHNTextHint, AHNCodeCombo, AHNVirtuelleEditoren;
+  AHNTextHint, AHNCodeCombo, AHNVirtuelleEditoren, AHNPersonenReferenzEdit;
 
 type
   TDetailTabStop = record
@@ -71,14 +71,14 @@ type
     dbeStjahr: TTextHintDBEdit;
     dbeStmonat: TTextHintDBEdit;
     dbeSttag: TDatumTagComboBox;
-    dbeTaufpat: TTextHintDBEdit;
+    dbeTaufpat: TPersonenReferenzEdit;
     dbeTauftag: TDatumTagComboBox;
     dbeTaufmonat: TTextHintDBEdit;
     dbeTaufjahr: TTextHintDBEdit;
     dbeGebjahr: TTextHintDBEdit;
     dbeGebmonat: TTextHintDBEdit;
     dbeGebtag: TDatumTagComboBox;
-    dbeLebensort: TTextHintDBEdit;
+    dbeLebensort: TTextHintDBComboBox;
     dbeGeschlecht: TGeschlechtComboBox;
     dbcReligion: TReligionComboBox;
     dbcLebt: TDBCheckBox;
@@ -177,7 +177,7 @@ implementation
 {$R *.lfm}
 {$WARN 5024 OFF}
 
-uses Dialogs, DateWeekdayAbbreviation;
+uses Dialogs, DateWeekdayAbbreviation, AHNPersonenBezeichnung;
 
 procedure UpdateDetailWeekday(ALabel: TLabel; const ADay, AMonth, AYear: string);
 begin
@@ -358,7 +358,8 @@ var
   end;
 
 begin
-  if (cmbWert10 = nil) or (cmbWert16 = nil) or (cmbWert17 = nil) or
+  if (cmbWert10 = nil) or (dbeLebensort = nil) or
+     (cmbWert16 = nil) or (cmbWert17 = nil) or
      (cmbWert18 = nil) or (cmbWert19 = nil) then Exit;
   Values := TStringList.Create;
   try
@@ -381,6 +382,7 @@ begin
     ApplyDBCombo(cmbWert17);
     ApplyDBCombo(cmbWert18);
     ApplyDBCombo(cmbWert19);
+    ApplyDBCombo(dbeLebensort);
   finally
     Values.Free;
   end;
@@ -824,7 +826,10 @@ begin
   AddEdit(dbeGebjahr);
   AddEdit(dbeGebmonat);
   AddCodeCombo(dbeGebtag);
-  AddEdit(dbeLebensort);
+  AddControl(dbeLebensort);
+  dbeLebensort.Style := csDropDown;
+  dbeLebensort.ReadOnly := True;
+  dbeLebensort.TabStop := False;
   AddCodeCombo(dbeGeschlecht);
   AddEdit(dbeBeruf);
   AddEdit(dbeVornamen);
@@ -959,7 +964,7 @@ begin
   BindDetailDBEdit(dbeGebjahr, ASource, 'Gebjahr');
   BindDetailDBEdit(dbeGebmonat, ASource, 'Gebmonat');
   BindDetailDBCombo(dbeGebtag, ASource, 'Gebtag');
-  BindDetailDBEdit(dbeLebensort, ASource, 'Lebensort');
+  BindDetailDBCombo(dbeLebensort, ASource, 'Lebensort');
   BindDetailDBCombo(dbeGeschlecht, ASource, 'Geschlecht');
   BindDetailDBEdit(dbeBeruf, ASource, 'Beruf');
   BindDetailDBEdit(dbeVornamen, ASource, 'Vornamen');
@@ -1219,16 +1224,19 @@ var
 
   function ParentText(const ParentInfo: TConfiguredParentInfo): string;
   var
-    Surname, GivenNames: string;
+    Name, BirthYear, DeathYear, Beruf, Ort: string;
   begin
     case ParentInfo.Status of
       cprFound:
         begin
-          Surname := ParentInfo.Surname;
-          GivenNames := ParentInfo.GivenNames;
-          if Surname = '' then Surname := '(Name nicht eingetragen)';
-          if GivenNames = '' then GivenNames := '(Vornamen nicht eingetragen)';
-          Result := IntToStr(ParentInfo.Number) + ' ' + Surname + ' ' + GivenNames;
+          ErzeugePersonenKursbezeichnung(ParentInfo.Surname,
+            ParentInfo.GivenNames, ParentInfo.Familienname,
+            ParentInfo.BirthYear, ParentInfo.BaptismYear,
+            ParentInfo.DeathYear, ParentInfo.BurialYear, ParentInfo.Beruf,
+            ParentInfo.Lebensort, ParentInfo.Sterbeort,
+            ParentInfo.Geburtsort, Name, BirthYear, DeathYear, Beruf, Ort);
+          Result := Trim(IntToStr(ParentInfo.Number) + ' ' + Name) +
+            PersonenKursZusatz(BirthYear, DeathYear, Beruf, Ort);
         end;
       cprNoPerson: Result := '(keine Person ausgewählt)';
       cprFieldMissing: Result := '(Feld nicht verfügbar)';

@@ -32,7 +32,8 @@ type
   TConfiguredParentInfo = record
     Status: TConfiguredParentResult;
     Number: LongInt;
-    Surname, GivenNames: string;
+    Surname, GivenNames, Familienname, Beruf, Lebensort, Geburtsort,
+      Sterbeort: string;
     BirthYear, BaptismYear, DeathYear, BurialYear: string;
     HasDeathEvent, HasBurialEvent: Boolean;
   end;
@@ -40,7 +41,9 @@ type
     cssAmbiguousPerson, cssUnavailable);
   TConfiguredSibling = record
     Number: LongInt;
-    Surname, GivenNames: string;
+    Surname, GivenNames, Familienname, Beruf, Lebensort, Geburtsort,
+      Sterbeort: string;
+    BirthYear, BaptismYear, DeathYear, BurialYear: string;
     SharedFather, SharedMother: Boolean;
   end;
   TConfiguredSiblings = array of TConfiguredSibling;
@@ -49,7 +52,8 @@ type
   TConfiguredChildFieldStatus = (ccfAvailable, ccfMissing, ccfInvalid);
   TConfiguredChild = record
     Number: LongInt;
-    Surname, GivenNames: string;
+    Surname, GivenNames, Familienname, Beruf, Lebensort, Geburtsort,
+      Sterbeort: string;
     AsFather, AsMother: Boolean;
     IsAdoptive: Boolean;
     PartnerNumber: LongInt;
@@ -62,7 +66,8 @@ type
     RecordNumber: LongInt;
     PartnerNumber: LongInt;
     PartnerStatus: TConfiguredParentResult;
-    Surname, GivenNames, Kind, Year: string;
+    Surname, GivenNames, Familienname, Beruf, Lebensort, Geburtsort,
+      Sterbeort, Kind, Year: string;
     CivilYear, PartnerBirthYear, PartnerBaptismYear: string;
     PartnerDeathYear, PartnerBurialYear: string;
     PartnerHasDeathEvent, PartnerHasBurialEvent: Boolean;
@@ -78,12 +83,12 @@ type
   TConfiguredRelativeRows = array of TConfiguredRelativeRow;
   TConfiguredPersonListRow = record
     Nummer: LongInt;
-    Name, Vornamen: string;
+    Name, Vornamen, Familienname, AKA, Beruf, Lebensort, Stort: string;
     Gebjahr, Gebmonat, Gebtag: string;
     Gebort: string;
     Taufjahr, Taufmonat, Tauftag: string;
     Taufort: string;
-    Stjahr: string;
+    Stjahr, Begjahr: string;
     IDNR: string;
   end;
   TConfiguredPersonListRows = array of TConfiguredPersonListRow;
@@ -1158,7 +1163,8 @@ uses LazUTF8, Generics.Collections, Variants, AHW52SurnameRenameSQL, AHW52NameDa
   AHNAdressenExport, AHNVerwandtschaftsPruefDienst,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNExcelExport, AHNSicherungFormat, AHNTabellenLeerlauf,
-  AHNVirtuelleFelder, AHNGedcomExportModell, LConvEncoding,
+  AHNVirtuelleFelder, AHNFamilienname, AHNPersonenBezeichnung,
+  AHNGedcomExportModell, LConvEncoding,
   DBParadoxComparator, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
   DBParadoxIntl850Comparator, DBParadoxIntlDriversComparator,
   DBParadoxDBWinUS0Comparator, DBParadoxAsciiComparator
@@ -2869,7 +2875,8 @@ type
   TConfiguredPersonMap = specialize TDictionary<LongInt, TConfiguredParentInfo>;
   TConfiguredRelativeNode = record
     Number: LongInt;
-    Surname, GivenNames: string;
+    Surname, GivenNames, Familienname, Beruf, Lebensort, Geburtsort,
+      Sterbeort: string;
     BirthYear, BaptismYear, DeathYear, BurialYear: string;
     Father, Mother: LongInt;
     Gender: Char;
@@ -3429,6 +3436,7 @@ var
   Ambiguous: Boolean;
   I: Integer;
   Relation: TAHW52MenuRelation;
+  Personenname, Geburtsjahr, Sterbejahr: string;
 
   procedure AddRelation(const ARelation: TAHW52MenuRelation);
   var
@@ -3464,9 +3472,23 @@ begin
   try
     DataModule.GetConfiguredParentDetails(Selection, Father, Mother);
     if Father.Status = cprFound then
-      Result.VaterName := Trim(Father.Surname + ' ' + Father.GivenNames);
+    begin
+      ErzeugePersonenKursbezeichnung(Father.Surname, Father.GivenNames,
+        Father.Familienname, Father.BirthYear, Father.BaptismYear,
+        Father.DeathYear, Father.BurialYear, Personenname, Geburtsjahr,
+        Sterbejahr);
+      Result.VaterName := Personenname +
+        PersonenJahresklammern(Geburtsjahr, Sterbejahr);
+    end;
     if Mother.Status = cprFound then
-      Result.MutterName := Trim(Mother.Surname + ' ' + Mother.GivenNames);
+    begin
+      ErzeugePersonenKursbezeichnung(Mother.Surname, Mother.GivenNames,
+        Mother.Familienname, Mother.BirthYear, Mother.BaptismYear,
+        Mother.DeathYear, Mother.BurialYear, Personenname, Geburtsjahr,
+        Sterbejahr);
+      Result.MutterName := Personenname +
+        PersonenJahresklammern(Geburtsjahr, Sterbejahr);
+    end;
   except
     { Namensaufloesung ist nur fuer die Menuebeschriftung; Fehler duerfen
       die Menueanzeige nicht blockieren. }
@@ -6080,6 +6102,12 @@ function ConfiguredListRowText(const ARow: TConfiguredPersonListRow;
 begin
   if SameText(AFieldName, 'Name') then Result := ARow.Name
   else if SameText(AFieldName, 'Vornamen') then Result := ARow.Vornamen
+  else if SameText(AFieldName, 'Familienname') then Result := ARow.Familienname
+  else if SameText(AFieldName, 'AKA') then Result := ARow.AKA
+  else if SameText(AFieldName, 'Beruf') then Result := ARow.Beruf
+  else if SameText(AFieldName, 'Lebensort') then Result := ARow.Lebensort
+  else if SameText(AFieldName, 'Gebort') then Result := ARow.Gebort
+  else if SameText(AFieldName, 'Stort') then Result := ARow.Stort
   else if SameText(AFieldName, 'Gebjahr') then Result := ARow.Gebjahr
   else if SameText(AFieldName, 'Gebmonat') then Result := ARow.Gebmonat
   else if SameText(AFieldName, 'Gebtag') then Result := ARow.Gebtag
@@ -6089,6 +6117,7 @@ begin
   else if SameText(AFieldName, 'Tauftag') then Result := ARow.Tauftag
   else if SameText(AFieldName, 'Taufort') then Result := ARow.Taufort
   else if SameText(AFieldName, 'Stjahr') then Result := ARow.Stjahr
+  else if SameText(AFieldName, 'Begjahr') then Result := ARow.Begjahr
   else if SameText(AFieldName, 'IDNR') then Result := ARow.IDNR
   else Result := '';
 end;
@@ -6113,6 +6142,10 @@ begin
   Result := ConfiguredListTextCompare(ALeft.Name, ARight.Name);
   if Result <> 0 then Exit;
   Result := ConfiguredListTextCompare(ALeft.Vornamen, ARight.Vornamen);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.Familienname, ARight.Familienname);
+  if Result <> 0 then Exit;
+  Result := ConfiguredListTextCompare(ALeft.AKA, ARight.AKA);
   if Result <> 0 then Exit;
   Result := ConfiguredListTextCompare(ALeft.Gebjahr, ARight.Gebjahr);
   if Result <> 0 then Exit;
@@ -6193,15 +6226,22 @@ begin
       Add('Nummer', ftInteger);
       Add('Name', ftString, 512);
       Add('Vornamen', ftString, 512);
+      Add('Familienname', ftString, 512);
+      Add('AKA', ftString, 512);
+      Add('Beruf', ftString, 512);
+      Add('Lebensort', ftString, 512);
       Add('Gebjahr', ftString, 32);
       Add('Gebmonat', ftString, 16);
       Add('Gebtag', ftString, 16);
       Add('Gebort', ftString, 512);
+      Add('Stort', ftString, 512);
+      Add('Stort', ftString, 512);
       Add('Taufjahr', ftString, 32);
       Add('Taufmonat', ftString, 16);
       Add('Tauftag', ftString, 16);
       Add('Taufort', ftString, 512);
       Add('Stjahr', ftString, 32);
+      Add('Begjahr', ftString, 32);
       Add('IDNR', ftString, 128);
     end;
     FConfiguredListDataset.CreateDataset;
@@ -6245,12 +6285,16 @@ var
   SelectedName, SelectedGiven, SelectedBirthYear: string;
   Found: Boolean;
   DataSet: TBufDataset;
-  SrcNummer, SrcName, SrcVornamen, SrcGebjahr, SrcGebmonat, SrcGebtag,
+  SrcNummer, SrcName, SrcVornamen, SrcNamex, SrcBeruf, SrcLebensort,
+  SrcStort, SrcGebjahr, SrcGebmonat, SrcGebtag,
   SrcGebort, SrcTaufjahr, SrcTaufmonat, SrcTauftag, SrcTaufort, SrcStjahr,
-  SrcIDNR: TField;
-  DstNummer, DstName, DstVornamen, DstGebjahr, DstGebmonat, DstGebtag,
+  SrcBegjahr, SrcIDNR: TField;
+  DstNummer, DstName, DstVornamen, DstFamilienname, DstAKA, DstBeruf,
+  DstLebensort, DstStort, DstGebjahr,
+  DstGebmonat, DstGebtag,
   DstGebort, DstTaufjahr, DstTaufmonat, DstTauftag, DstTaufort, DstStjahr,
-  DstIDNR: TField;
+  DstBegjahr, DstIDNR: TField;
+  NamexTeile: TNamexTeile;
 
   function Txt(AField: TField): string;
   begin
@@ -6269,6 +6313,11 @@ begin
   DstNummer := DataSet.FindField('Nummer');
   DstName := DataSet.FindField('Name');
   DstVornamen := DataSet.FindField('Vornamen');
+  DstFamilienname := DataSet.FindField('Familienname');
+  DstAKA := DataSet.FindField('AKA');
+  DstBeruf := DataSet.FindField('Beruf');
+  DstLebensort := DataSet.FindField('Lebensort');
+  DstStort := DataSet.FindField('Stort');
   DstGebjahr := DataSet.FindField('Gebjahr');
   DstGebmonat := DataSet.FindField('Gebmonat');
   DstGebtag := DataSet.FindField('Gebtag');
@@ -6278,6 +6327,7 @@ begin
   DstTauftag := DataSet.FindField('Tauftag');
   DstTaufort := DataSet.FindField('Taufort');
   DstStjahr := DataSet.FindField('Stjahr');
+  DstBegjahr := DataSet.FindField('Begjahr');
   DstIDNR := DataSet.FindField('IDNR');
 
   SelectedNumber := 0;
@@ -6317,6 +6367,10 @@ begin
     SrcNummer := Query.FindField('Nummer');
     SrcName := Query.FindField('Name');
     SrcVornamen := Query.FindField('Vornamen');
+    SrcNamex := Query.FindField('Namex');
+    SrcBeruf := Query.FindField('Beruf');
+    SrcLebensort := Query.FindField('Lebensort');
+    SrcStort := Query.FindField('Stort');
     SrcGebjahr := Query.FindField('Gebjahr');
     SrcGebmonat := Query.FindField('Gebmonat');
     SrcGebtag := Query.FindField('Gebtag');
@@ -6326,6 +6380,7 @@ begin
     SrcTauftag := Query.FindField('Tauftag');
     SrcTaufort := Query.FindField('Taufort');
     SrcStjahr := Query.FindField('Stjahr');
+    SrcBegjahr := Query.FindField('Begjahr');
     SrcIDNR := Query.FindField('IDNR');
 
     RestoreNumber := 0;
@@ -6342,6 +6397,15 @@ begin
           Row.Nummer := SrcNummer.AsInteger;
         Row.Name := Txt(SrcName);
         Row.Vornamen := Txt(SrcVornamen);
+        Row.Beruf := Txt(SrcBeruf);
+        Row.Lebensort := Txt(SrcLebensort);
+        Row.Stort := Txt(SrcStort);
+        if SrcNamex <> nil then
+        begin
+          ZerlegeNamex(Txt(SrcNamex), NamexTeile);
+          Row.Familienname := NamexTeile.Familienname;
+          Row.AKA := NamexTeile.Alias;
+        end;
         Row.Gebjahr := Txt(SrcGebjahr);
         Row.Gebmonat := Txt(SrcGebmonat);
         Row.Gebtag := Txt(SrcGebtag);
@@ -6351,6 +6415,7 @@ begin
         Row.Tauftag := Txt(SrcTauftag);
         Row.Taufort := Txt(SrcTaufort);
         Row.Stjahr := Txt(SrcStjahr);
+        Row.Begjahr := Txt(SrcBegjahr);
         Row.IDNR := Txt(SrcIDNR);
         if Count = Length(Rows) then
         begin
@@ -6399,6 +6464,12 @@ begin
         if DstNummer <> nil then DstNummer.AsInteger := Rows[I].Nummer;
         if DstName <> nil then DstName.AsString := Rows[I].Name;
         if DstVornamen <> nil then DstVornamen.AsString := Rows[I].Vornamen;
+        if DstFamilienname <> nil then
+          DstFamilienname.AsString := Rows[I].Familienname;
+        if DstAKA <> nil then DstAKA.AsString := Rows[I].AKA;
+        if DstBeruf <> nil then DstBeruf.AsString := Rows[I].Beruf;
+        if DstLebensort <> nil then DstLebensort.AsString := Rows[I].Lebensort;
+        if DstStort <> nil then DstStort.AsString := Rows[I].Stort;
         if DstGebjahr <> nil then DstGebjahr.AsString := Rows[I].Gebjahr;
         if DstGebmonat <> nil then DstGebmonat.AsString := Rows[I].Gebmonat;
         if DstGebtag <> nil then DstGebtag.AsString := Rows[I].Gebtag;
@@ -6408,6 +6479,7 @@ begin
         if DstTauftag <> nil then DstTauftag.AsString := Rows[I].Tauftag;
         if DstTaufort <> nil then DstTaufort.AsString := Rows[I].Taufort;
         if DstStjahr <> nil then DstStjahr.AsString := Rows[I].Stjahr;
+        if DstBegjahr <> nil then DstBegjahr.AsString := Rows[I].Begjahr;
         if DstIDNR <> nil then DstIDNR.AsString := Rows[I].IDNR;
         DataSet.Post;
         if (I and 255) = 255 then
@@ -8830,7 +8902,8 @@ procedure TDataModule2.DurchlaufePartnersuche(const AName, AVorname: string;
 type
   TPartnersuchePerson = record
     Nummer: Integer;
-    Name, Vornamen, Geschlecht, Gebjahr, Taufjahr: string;
+    Name, Vornamen, Familienname, Beruf, Lebensort, Gebort, Stort,
+      Geschlecht, Gebjahr, Taufjahr, Stjahr, Begjahr: string;
   end;
   TPartnersuchePersonen = array of TPartnersuchePerson;
   TPartnersucheEhe = record
@@ -8847,6 +8920,7 @@ var
   Daten: TPartnersucheDaten;
   I, J, PartnerIndex: Integer;
   HasMarriage: Boolean;
+  NamexTeile: TNamexTeile;
 begin
   if not DataAccessGenerationAvailable or
      not IsConfiguredPersonSelection(FConfiguredSelectionSource) then
@@ -8864,8 +8938,9 @@ begin
     PersonQuery.SQLConnection := FParadoxConnection;
     PersonQuery.SQLTransaction := FParadoxTransaction;
     PersonQuery.ReadOnly := True;
-    PersonQuery.SQL.Text := 'SELECT Nummer, Name, Vornamen, Geschlecht, ' +
-      'Gebjahr, Taufjahr FROM ' + Table17.TableName;
+    PersonQuery.SQL.Text := 'SELECT Nummer, Name, Vornamen, Namex, Beruf, ' +
+      'Lebensort, Gebort, Stort, Geschlecht, Gebjahr, Taufjahr, Stjahr, Begjahr ' +
+      'FROM ' + Table17.TableName;
     PersonQuery.Open;
     while not PersonQuery.EOF do
     begin
@@ -8873,9 +8948,17 @@ begin
       Person.Nummer := PlausFieldInt(PersonQuery, 'Nummer');
       Person.Name := PlausFieldText(PersonQuery, 'Name');
       Person.Vornamen := PlausFieldText(PersonQuery, 'Vornamen');
+      ZerlegeNamex(PlausFieldText(PersonQuery, 'Namex'), NamexTeile);
+      Person.Familienname := NamexTeile.Familienname;
+      Person.Beruf := PlausFieldText(PersonQuery, 'Beruf');
+      Person.Lebensort := PlausFieldText(PersonQuery, 'Lebensort');
+      Person.Gebort := PlausFieldText(PersonQuery, 'Gebort');
+      Person.Stort := PlausFieldText(PersonQuery, 'Stort');
       Person.Geschlecht := PlausFieldText(PersonQuery, 'Geschlecht');
       Person.Gebjahr := PlausFieldText(PersonQuery, 'Gebjahr');
       Person.Taufjahr := PlausFieldText(PersonQuery, 'Taufjahr');
+      Person.Stjahr := PlausFieldText(PersonQuery, 'Stjahr');
+      Person.Begjahr := PlausFieldText(PersonQuery, 'Begjahr');
       SetLength(Persons, Length(Persons) + 1);
       Persons[High(Persons)] := Person;
       PersonQuery.Next;
@@ -8933,8 +9016,15 @@ begin
             Daten.Nummer := Persons[PartnerIndex].Nummer;
             Daten.Name := Persons[PartnerIndex].Name;
             Daten.Vornamen := Persons[PartnerIndex].Vornamen;
+            Daten.Familienname := Persons[PartnerIndex].Familienname;
+            Daten.Beruf := Persons[PartnerIndex].Beruf;
+            Daten.Lebensort := Persons[PartnerIndex].Lebensort;
+            Daten.Gebort := Persons[PartnerIndex].Gebort;
+            Daten.Stort := Persons[PartnerIndex].Stort;
             Daten.Gebjahr := Persons[PartnerIndex].Gebjahr;
             Daten.Taufjahr := Persons[PartnerIndex].Taufjahr;
+            Daten.Stjahr := Persons[PartnerIndex].Stjahr;
+            Daten.Begjahr := Persons[PartnerIndex].Begjahr;
             Daten.SaJahr := Marriages[J].Sajahr;
             Daten.Verbindung := Marriages[J].Verbind;
             Daten.HJahr := Marriages[J].Hjahr;
@@ -10016,17 +10106,21 @@ procedure TDataModule2.GetConfiguredParentDetails(ASource: TDataSource;
 var
   Father, Mother: TConfiguredParentInfo;
   Lookup: TSQLQuery;
-  NumberField, SurnameField, GivenNamesField: TField;
+  NumberField, SurnameField, GivenNamesField, NamexField, BerufField,
+    ResidenceField, BirthPlaceField, DeathPlaceField: TField;
+  BirthYearField, BaptismYearField, DeathYearField, BurialYearField: TField;
   FatherCount, MotherCount, ParentIndex: Integer;
   Number, CurrentNumber: Int64;
   DataSet: TDataSet;
   T: QWord;
+  FieldList: string;
+  NamexTeile: TNamexTeile;
 
   function SafeText(Field: TField): string;
   var
     I: Integer;
   begin
-    if Field.IsNull then Exit('');
+    if (Field = nil) or Field.IsNull then Exit('');
     Result := TrimRight(Field.AsString);
     if (Field is TStringField) and (TStringField(Field).CodePage <> CP_UTF8) then
       for I := 1 to Length(Result) do
@@ -10041,12 +10135,38 @@ var
     begin
       ParentInfo.Surname := SafeText(SurnameField);
       ParentInfo.GivenNames := SafeText(GivenNamesField);
+      if NamexField <> nil then
+      begin
+        ZerlegeNamex(SafeText(NamexField), NamexTeile);
+        ParentInfo.Familienname := NamexTeile.Familienname;
+      end;
+      ParentInfo.BirthYear := SafeText(BirthYearField);
+      ParentInfo.BaptismYear := SafeText(BaptismYearField);
+      ParentInfo.DeathYear := SafeText(DeathYearField);
+      ParentInfo.BurialYear := SafeText(BurialYearField);
+      ParentInfo.Beruf := SafeText(BerufField);
+      ParentInfo.Lebensort := SafeText(ResidenceField);
+      ParentInfo.Geburtsort := SafeText(BirthPlaceField);
+      ParentInfo.Sterbeort := SafeText(DeathPlaceField);
+      ParentInfo.HasDeathEvent := ParentInfo.DeathYear <> '';
+      ParentInfo.HasBurialEvent := ParentInfo.BurialYear <> '';
       ParentInfo.Status := cprFound;
     end
     else
     begin
       ParentInfo.Surname := '';
       ParentInfo.GivenNames := '';
+      ParentInfo.Familienname := '';
+      ParentInfo.BirthYear := '';
+      ParentInfo.BaptismYear := '';
+      ParentInfo.DeathYear := '';
+      ParentInfo.BurialYear := '';
+      ParentInfo.Beruf := '';
+      ParentInfo.Lebensort := '';
+      ParentInfo.Geburtsort := '';
+      ParentInfo.Sterbeort := '';
+      ParentInfo.HasDeathEvent := False;
+      ParentInfo.HasBurialEvent := False;
       ParentInfo.Status := cprAmbiguous;
     end;
   end;
@@ -10095,13 +10215,41 @@ begin
         Lookup.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
         Lookup.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
         Lookup.ReadOnly := True;
-        Lookup.SQL.Text := 'SELECT Nummer, Name, Vornamen FROM ' +
+        FieldList := 'Nummer, Name, Vornamen';
+        if FConfiguredSelectionQuery.FindField('Namex') <> nil then
+          FieldList := FieldList + ', Namex';
+        if FConfiguredSelectionQuery.FindField('Gebjahr') <> nil then
+          FieldList := FieldList + ', Gebjahr';
+        if FConfiguredSelectionQuery.FindField('Taufjahr') <> nil then
+          FieldList := FieldList + ', Taufjahr';
+        if FConfiguredSelectionQuery.FindField('Stjahr') <> nil then
+          FieldList := FieldList + ', Stjahr';
+        if FConfiguredSelectionQuery.FindField('Begjahr') <> nil then
+          FieldList := FieldList + ', Begjahr';
+        if FConfiguredSelectionQuery.FindField('Beruf') <> nil then
+          FieldList := FieldList + ', Beruf';
+        if FConfiguredSelectionQuery.FindField('Lebensort') <> nil then
+          FieldList := FieldList + ', Lebensort';
+        if FConfiguredSelectionQuery.FindField('Gebort') <> nil then
+          FieldList := FieldList + ', Gebort';
+        if FConfiguredSelectionQuery.FindField('Stort') <> nil then
+          FieldList := FieldList + ', Stort';
+        Lookup.SQL.Text := 'SELECT ' + FieldList + ' FROM ' +
           Table17.TableName + ' WHERE Nummer = :nr';
         Lookup.ParamByName('nr').AsLargeInt := Number;
         Lookup.Open;
         NumberField := Lookup.FieldByName('Nummer');
         SurnameField := Lookup.FieldByName('Name');
         GivenNamesField := Lookup.FieldByName('Vornamen');
+        NamexField := Lookup.FindField('Namex');
+        BirthYearField := Lookup.FindField('Gebjahr');
+        BaptismYearField := Lookup.FindField('Taufjahr');
+        DeathYearField := Lookup.FindField('Stjahr');
+        BurialYearField := Lookup.FindField('Begjahr');
+        BerufField := Lookup.FindField('Beruf');
+        ResidenceField := Lookup.FindField('Lebensort');
+        BirthPlaceField := Lookup.FindField('Gebort');
+        DeathPlaceField := Lookup.FindField('Stort');
         while not Lookup.EOF do
         begin
           if not NumberField.IsNull and (NumberField.AsLargeInt = Number) then
@@ -10132,11 +10280,15 @@ function TDataModule2.GetConfiguredAdoptiveParents(ASource: TDataSource;
 var
   AdoptionQuery, Lookup: TSQLQuery;
   AdoptionTable, Directory: string;
-  NumberField, FatherField, MotherField, SurnameField, GivenNamesField: TField;
+  NumberField, FatherField, MotherField, SurnameField, GivenNamesField,
+    NamexField, BirthYearField, BaptismYearField, DeathYearField,
+    BurialYearField, BerufField, ResidenceField, BirthPlaceField,
+    DeathPlaceField: TField;
   CurrentNumber, Number, FatherNumber, MotherNumber: Int64;
   FatherCount, MotherCount: Integer;
   FoundRecord: Boolean;
   DataSet: TDataSet;
+  NamexTeile: TNamexTeile;
 
   function IntegerField(Field: TField): Boolean;
   begin
@@ -10183,12 +10335,38 @@ var
     begin
       AInfo.Surname := SafeText(SurnameField);
       AInfo.GivenNames := SafeText(GivenNamesField);
+      if NamexField <> nil then
+      begin
+        ZerlegeNamex(SafeText(NamexField), NamexTeile);
+        AInfo.Familienname := NamexTeile.Familienname;
+      end;
+      AInfo.BirthYear := SafeText(BirthYearField);
+      AInfo.BaptismYear := SafeText(BaptismYearField);
+      AInfo.DeathYear := SafeText(DeathYearField);
+      AInfo.BurialYear := SafeText(BurialYearField);
+      AInfo.Beruf := SafeText(BerufField);
+      AInfo.Lebensort := SafeText(ResidenceField);
+      AInfo.Geburtsort := SafeText(BirthPlaceField);
+      AInfo.Sterbeort := SafeText(DeathPlaceField);
+      AInfo.HasDeathEvent := AInfo.DeathYear <> '';
+      AInfo.HasBurialEvent := AInfo.BurialYear <> '';
       AInfo.Status := cprFound;
     end
     else
     begin
       AInfo.Surname := '';
       AInfo.GivenNames := '';
+      AInfo.Familienname := '';
+      AInfo.BirthYear := '';
+      AInfo.BaptismYear := '';
+      AInfo.DeathYear := '';
+      AInfo.BurialYear := '';
+      AInfo.Beruf := '';
+      AInfo.Lebensort := '';
+      AInfo.Geburtsort := '';
+      AInfo.Sterbeort := '';
+      AInfo.HasDeathEvent := False;
+      AInfo.HasBurialEvent := False;
       AInfo.Status := cprAmbiguous;
     end;
   end;
@@ -10256,6 +10434,15 @@ begin
       NumberField := Lookup.FieldByName('Nummer');
       SurnameField := Lookup.FieldByName('Name');
       GivenNamesField := Lookup.FieldByName('Vornamen');
+      NamexField := Lookup.FindField('Namex');
+      BirthYearField := Lookup.FindField('Gebjahr');
+      BaptismYearField := Lookup.FindField('Taufjahr');
+      DeathYearField := Lookup.FindField('Stjahr');
+      BurialYearField := Lookup.FindField('Begjahr');
+      BerufField := Lookup.FindField('Beruf');
+      ResidenceField := Lookup.FindField('Lebensort');
+      BirthPlaceField := Lookup.FindField('Gebort');
+      DeathPlaceField := Lookup.FindField('Stort');
       while not Lookup.EOF do
       begin
         if not NumberField.IsNull then
@@ -10298,7 +10485,7 @@ var
   var
     J: Integer;
   begin
-    if Field.IsNull then Exit('');
+    if (Field = nil) or Field.IsNull then Exit('');
     Result := TrimRight(Field.AsString);
     if (Field is TStringField) and (TStringField(Field).CodePage <> CP_UTF8) then
       for J := 1 to Length(Result) do
@@ -10371,10 +10558,13 @@ var
   procedure ScanParent(AParentIsFather: Boolean);
   var
     Q: TSQLQuery;
-    FldNummer, FldVater, FldMutter, FldName, FldVornamen: TField;
+    FldNummer, FldVater, FldMutter, FldName, FldVornamen, FldNamex: TField;
+    FldGebjahr, FldTaufjahr, FldStjahr, FldBegjahr: TField;
+    FldBeruf, FldLebensort, FldGebort, FldStort: TField;
     FieldList: string;
     RefNumber, OtherRef: Int64;
     IsFather, IsMother: Boolean;
+    NamexTeile: TNamexTeile;
   begin
     if AParentIsFather then
     begin
@@ -10384,12 +10574,30 @@ var
     begin
       if (Mother.Status <> cprNotFound) or not IntegerField(MotherField) then Exit;
     end;
+    FieldList := 'Nummer, Name, Vornamen';
+    if FConfiguredSelectionQuery.FindField('Namex') <> nil then
+      FieldList := FieldList + ', Namex';
+    if FConfiguredSelectionQuery.FindField('Gebjahr') <> nil then
+      FieldList := FieldList + ', Gebjahr';
+    if FConfiguredSelectionQuery.FindField('Taufjahr') <> nil then
+      FieldList := FieldList + ', Taufjahr';
+    if FConfiguredSelectionQuery.FindField('Stjahr') <> nil then
+      FieldList := FieldList + ', Stjahr';
+    if FConfiguredSelectionQuery.FindField('Begjahr') <> nil then
+      FieldList := FieldList + ', Begjahr';
+    if FConfiguredSelectionQuery.FindField('Beruf') <> nil then
+      FieldList := FieldList + ', Beruf';
+    if FConfiguredSelectionQuery.FindField('Lebensort') <> nil then
+      FieldList := FieldList + ', Lebensort';
+    if FConfiguredSelectionQuery.FindField('Gebort') <> nil then
+      FieldList := FieldList + ', Gebort';
+    if FConfiguredSelectionQuery.FindField('Stort') <> nil then
+      FieldList := FieldList + ', Stort';
     Q := TSQLQuery.Create(Self);
     try
       Q.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
       Q.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
       Q.ReadOnly := True;
-      FieldList := 'Nummer, Name, Vornamen';
       if IntegerField(FatherField) then FieldList := FieldList + ', Vater';
       if IntegerField(MotherField) then FieldList := FieldList + ', Mutter';
       if AParentIsFather then
@@ -10408,6 +10616,15 @@ var
       FldMutter := Q.FindField('Mutter');
       FldName := Q.FieldByName('Name');
       FldVornamen := Q.FieldByName('Vornamen');
+      FldNamex := Q.FindField('Namex');
+      FldGebjahr := Q.FindField('Gebjahr');
+      FldTaufjahr := Q.FindField('Taufjahr');
+      FldStjahr := Q.FindField('Stjahr');
+      FldBegjahr := Q.FindField('Begjahr');
+      FldBeruf := Q.FindField('Beruf');
+      FldLebensort := Q.FindField('Lebensort');
+      FldGebort := Q.FindField('Gebort');
+      FldStort := Q.FindField('Stort');
       while not Q.EOF do
       begin
         if not FldNummer.IsNull then
@@ -10441,6 +10658,20 @@ var
               Candidates[CandidateCount].Number := LongInt(Number);
               Candidates[CandidateCount].Surname := SafeText(FldName);
               Candidates[CandidateCount].GivenNames := SafeText(FldVornamen);
+              if FldNamex <> nil then
+              begin
+                ZerlegeNamex(SafeText(FldNamex), NamexTeile);
+                Candidates[CandidateCount].Familienname :=
+                  NamexTeile.Familienname;
+              end;
+              Candidates[CandidateCount].BirthYear := SafeText(FldGebjahr);
+              Candidates[CandidateCount].BaptismYear := SafeText(FldTaufjahr);
+              Candidates[CandidateCount].DeathYear := SafeText(FldStjahr);
+              Candidates[CandidateCount].BurialYear := SafeText(FldBegjahr);
+              Candidates[CandidateCount].Beruf := SafeText(FldBeruf);
+              Candidates[CandidateCount].Lebensort := SafeText(FldLebensort);
+              Candidates[CandidateCount].Geburtsort := SafeText(FldGebort);
+              Candidates[CandidateCount].Sterbeort := SafeText(FldStort);
               Candidates[CandidateCount].SharedFather := IsFather;
               Candidates[CandidateCount].SharedMother := IsMother;
               Inc(CandidateCount);
@@ -10585,6 +10816,8 @@ var
   function PersonFieldList: string;
   begin
     Result := 'Nummer, Name, Vornamen';
+    if FConfiguredSelectionQuery.FindField('Namex') <> nil then
+      Result := Result + ', Namex';
     if FConfiguredSelectionQuery.FindField('Gebjahr') <> nil then
       Result := Result + ', Gebjahr';
     if FConfiguredSelectionQuery.FindField('Taufjahr') <> nil then
@@ -10593,6 +10826,14 @@ var
       Result := Result + ', Stjahr';
     if FConfiguredSelectionQuery.FindField('Begjahr') <> nil then
       Result := Result + ', Begjahr';
+    if FConfiguredSelectionQuery.FindField('Beruf') <> nil then
+      Result := Result + ', Beruf';
+    if FConfiguredSelectionQuery.FindField('Lebensort') <> nil then
+      Result := Result + ', Lebensort';
+    if FConfiguredSelectionQuery.FindField('Gebort') <> nil then
+      Result := Result + ', Gebort';
+    if FConfiguredSelectionQuery.FindField('Stort') <> nil then
+      Result := Result + ', Stort';
     if AFatherField = ccfAvailable then Result := Result + ', Vater';
     if AMotherField = ccfAvailable then Result := Result + ', Mutter';
   end;
@@ -10625,11 +10866,13 @@ var
   procedure ScanChildren(AParentIsFather: Boolean);
   var
     Q: TSQLQuery;
-    FldNummer, FldVater, FldMutter, FldName, FldVornamen: TField;
-    FldGebjahr, FldTaufjahr, FldStjahr, FldBegjahr: TField;
+    FldNummer, FldVater, FldMutter, FldName, FldVornamen, FldNamex: TField;
+    FldGebjahr, FldTaufjahr, FldStjahr, FldBegjahr, FldBeruf,
+      FldLebensort, FldGebort, FldStort: TField;
     RefFather, RefMother: Int64;
     HasFather, HasMother: Boolean;
     FieldList: string;
+    NamexTeile: TNamexTeile;
   begin
     if AParentIsFather then
     begin
@@ -10658,10 +10901,15 @@ var
       FldMutter := Q.FindField('Mutter');
       FldName := Q.FieldByName('Name');
       FldVornamen := Q.FieldByName('Vornamen');
+      FldNamex := Q.FindField('Namex');
       FldGebjahr := Q.FindField('Gebjahr');
       FldTaufjahr := Q.FindField('Taufjahr');
       FldStjahr := Q.FindField('Stjahr');
       FldBegjahr := Q.FindField('Begjahr');
+      FldBeruf := Q.FindField('Beruf');
+      FldLebensort := Q.FindField('Lebensort');
+      FldGebort := Q.FindField('Gebort');
+      FldStort := Q.FindField('Stort');
       while not Q.EOF do
       begin
         if not FldNummer.IsNull then
@@ -10689,6 +10937,12 @@ var
               Candidates[CandidateCount].Number := LongInt(Number);
               Candidates[CandidateCount].Surname := SafeText(FldName);
               Candidates[CandidateCount].GivenNames := SafeText(FldVornamen);
+              if FldNamex <> nil then
+              begin
+                ZerlegeNamex(SafeText(FldNamex), NamexTeile);
+                Candidates[CandidateCount].Familienname :=
+                  NamexTeile.Familienname;
+              end;
               Candidates[CandidateCount].AsFather := AsFather;
               Candidates[CandidateCount].AsMother := AsMother;
               Candidates[CandidateCount].IsAdoptive := False;
@@ -10696,6 +10950,10 @@ var
               Candidates[CandidateCount].BaptismYear := SafeText(FldTaufjahr);
               Candidates[CandidateCount].DeathYear := SafeText(FldStjahr);
               Candidates[CandidateCount].BurialYear := SafeText(FldBegjahr);
+              Candidates[CandidateCount].Beruf := SafeText(FldBeruf);
+              Candidates[CandidateCount].Lebensort := SafeText(FldLebensort);
+              Candidates[CandidateCount].Geburtsort := SafeText(FldGebort);
+              Candidates[CandidateCount].Sterbeort := SafeText(FldStort);
               Candidates[CandidateCount].PartnerNumber := 0;
               if AsFather and (RefMother <> CurrentNumber) then
                 Candidates[CandidateCount].PartnerNumber := RefMother
@@ -10715,11 +10973,13 @@ var
   procedure AppendAdoptive(ANumber, APartnerNumber: Int64);
   var
     Q: TSQLQuery;
-    FldNummer, FldName, FldVornamen: TField;
-    FldGebjahr, FldTaufjahr, FldStjahr, FldBegjahr: TField;
+    FldNummer, FldName, FldVornamen, FldNamex: TField;
+    FldGebjahr, FldTaufjahr, FldStjahr, FldBegjahr, FldBeruf,
+      FldLebensort, FldGebort, FldStort: TField;
     FieldList: string;
     Count, J: Integer;
     Row: TConfiguredChild;
+    NamexTeile: TNamexTeile;
   begin
     FieldList := PersonFieldList;
     if AFatherField = ccfAvailable then
@@ -10738,10 +10998,15 @@ var
       FldNummer := Q.FieldByName('Nummer');
       FldName := Q.FieldByName('Name');
       FldVornamen := Q.FieldByName('Vornamen');
+      FldNamex := Q.FindField('Namex');
       FldGebjahr := Q.FindField('Gebjahr');
       FldTaufjahr := Q.FindField('Taufjahr');
       FldStjahr := Q.FindField('Stjahr');
       FldBegjahr := Q.FindField('Begjahr');
+      FldBeruf := Q.FindField('Beruf');
+      FldLebensort := Q.FindField('Lebensort');
+      FldGebort := Q.FindField('Gebort');
+      FldStort := Q.FindField('Stort');
       Count := 0;
       Row := Default(TConfiguredChild);
       while not Q.EOF do
@@ -10754,10 +11019,19 @@ var
             Row.Number := LongInt(ANumber);
             Row.Surname := SafeText(FldName);
             Row.GivenNames := SafeText(FldVornamen);
+            if FldNamex <> nil then
+            begin
+              ZerlegeNamex(SafeText(FldNamex), NamexTeile);
+              Row.Familienname := NamexTeile.Familienname;
+            end;
             Row.BirthYear := SafeText(FldGebjahr);
             Row.BaptismYear := SafeText(FldTaufjahr);
             Row.DeathYear := SafeText(FldStjahr);
             Row.BurialYear := SafeText(FldBegjahr);
+            Row.Beruf := SafeText(FldBeruf);
+            Row.Lebensort := SafeText(FldLebensort);
+            Row.Geburtsort := SafeText(FldGebort);
+            Row.Sterbeort := SafeText(FldStort);
           end;
         end;
         Q.Next;
@@ -10937,6 +11211,16 @@ var
   function PartnerFieldList: string;
   begin
     Result := 'Nummer, Name, Vornamen';
+    if FConfiguredSelectionQuery.FindField('Namex') <> nil then
+      Result := Result + ', Namex';
+    if FConfiguredSelectionQuery.FindField('Beruf') <> nil then
+      Result := Result + ', Beruf';
+    if FConfiguredSelectionQuery.FindField('Lebensort') <> nil then
+      Result := Result + ', Lebensort';
+    if FConfiguredSelectionQuery.FindField('Gebort') <> nil then
+      Result := Result + ', Gebort';
+    if FConfiguredSelectionQuery.FindField('Stort') <> nil then
+      Result := Result + ', Stort';
     if FConfiguredSelectionQuery.FindField('Gebjahr') <> nil then
       Result := Result + ', Gebjahr';
     if FConfiguredSelectionQuery.FindField('Taufjahr') <> nil then
@@ -10987,10 +11271,12 @@ var
   procedure ResolvePartner(APartnerNumber: Int64);
   var
     Q: TSQLQuery;
-    FldNummer, FldName, FldVornamen: TField;
+    FldNummer, FldName, FldVornamen, FldNamex, FldBeruf, FldLebensort,
+      FldGebort, FldStort: TField;
     FldBirthYear, FldBaptismYear, FldDeathDay, FldDeathMonth,
       FldDeathYear, FldBurialDay, FldBurialMonth, FldBurialYear: TField;
     Hits: Integer;
+      NamexTeile: TNamexTeile;
   begin
     if People.ContainsKey(LongInt(APartnerNumber)) then Exit;
     Q := TSQLQuery.Create(Self);
@@ -11005,6 +11291,11 @@ var
       FldNummer := Q.FieldByName('Nummer');
       FldName := Q.FieldByName('Name');
       FldVornamen := Q.FieldByName('Vornamen');
+      FldNamex := Q.FindField('Namex');
+      FldBeruf := Q.FindField('Beruf');
+      FldLebensort := Q.FindField('Lebensort');
+      FldGebort := Q.FindField('Gebort');
+      FldStort := Q.FindField('Stort');
       FldBirthYear := Q.FindField('Gebjahr');
       FldBaptismYear := Q.FindField('Taufjahr');
       FldDeathDay := Q.FindField('Sttag');
@@ -11025,6 +11316,15 @@ var
             Person.Status := cprFound;
             Person.Surname := SafeText(FldName);
             Person.GivenNames := SafeText(FldVornamen);
+            if FldNamex <> nil then
+            begin
+              ZerlegeNamex(SafeText(FldNamex), NamexTeile);
+              Person.Familienname := NamexTeile.Familienname;
+            end;
+            Person.Beruf := SafeText(FldBeruf);
+            Person.Lebensort := SafeText(FldLebensort);
+            Person.Geburtsort := SafeText(FldGebort);
+            Person.Sterbeort := SafeText(FldStort);
             Person.BirthYear := SafeText(FldBirthYear);
             Person.BaptismYear := SafeText(FldBaptismYear);
             Person.DeathYear := SafeText(FldDeathYear);
@@ -11149,6 +11449,11 @@ begin
         Rows[QueryRow].PartnerStatus := Person.Status;
         Rows[QueryRow].Surname := Person.Surname;
         Rows[QueryRow].GivenNames := Person.GivenNames;
+        Rows[QueryRow].Familienname := Person.Familienname;
+        Rows[QueryRow].Beruf := Person.Beruf;
+        Rows[QueryRow].Lebensort := Person.Lebensort;
+        Rows[QueryRow].Geburtsort := Person.Geburtsort;
+        Rows[QueryRow].Sterbeort := Person.Sterbeort;
         Rows[QueryRow].PartnerBirthYear := Person.BirthYear;
         Rows[QueryRow].PartnerBaptismYear := Person.BaptismYear;
         Rows[QueryRow].PartnerDeathYear := Person.DeathYear;
@@ -11173,12 +11478,14 @@ var
   Query: TSQLQuery;
   Nodes: TConfiguredRelativeNodeMap;
   Node, Current, ParentNode: TConfiguredRelativeNode;
-  NumberField, SurnameField, GivenField, FatherField, MotherField,
+  NumberField, SurnameField, GivenField, NamexField, FatherField, MotherField,
     BirthYearField, BaptismYearField, DeathYearField, BurialYearField,
+    ProfessionField, ResidenceField, BirthPlaceField, DeathPlaceField,
     GenderField: TField;
   CurrentNumber: LongInt;
   RowCount: Integer;
   DataSet: TDataSet;
+  NamexTeile: TNamexTeile;
 
   function RelativeText(Field: TField): string;
   var
@@ -11223,22 +11530,40 @@ var
   end;
 
   function YearColumn(const ANode: TConfiguredRelativeNode): string;
+  var
+    Name, BirthYear, DeathYear, Profession, Place: string;
   begin
-    if ANode.BirthYear <> '' then Result := '* ' + ANode.BirthYear
-    else if ANode.BaptismYear <> '' then Result := '~ ' + ANode.BaptismYear
-    else Result := '';
+    ErzeugePersonenKursbezeichnung(ANode.Surname, ANode.GivenNames,
+      ANode.Familienname, ANode.BirthYear, ANode.BaptismYear,
+      ANode.DeathYear, ANode.BurialYear, ANode.Beruf, ANode.Lebensort,
+      ANode.Sterbeort, ANode.Geburtsort, Name, BirthYear, DeathYear,
+      Profession, Place);
+    Result := BirthYear;
   end;
 
   function DeathColumn(const ANode: TConfiguredRelativeNode): string;
+  var
+    Name, BirthYear, DeathYear, Profession, Place: string;
   begin
-    if ANode.DeathYear <> '' then Result := '+ ' + ANode.DeathYear
-    else if ANode.BurialYear <> '' then Result := '# ' + ANode.BurialYear
-    else Result := '';
+    ErzeugePersonenKursbezeichnung(ANode.Surname, ANode.GivenNames,
+      ANode.Familienname, ANode.BirthYear, ANode.BaptismYear,
+      ANode.DeathYear, ANode.BurialYear, ANode.Beruf, ANode.Lebensort,
+      ANode.Sterbeort, ANode.Geburtsort, Name, BirthYear, DeathYear,
+      Profession, Place);
+    Result := DeathYear;
   end;
 
   function FullName(const ANode: TConfiguredRelativeNode): string;
+  var
+    BirthYear, DeathYear, Profession, Place, BerufOrt: string;
   begin
-    Result := Trim(ANode.Surname + ' ' + ANode.GivenNames);
+    ErzeugePersonenKursbezeichnung(ANode.Surname, ANode.GivenNames,
+      ANode.Familienname, ANode.BirthYear, ANode.BaptismYear,
+      ANode.DeathYear, ANode.BurialYear, ANode.Beruf, ANode.Lebensort,
+      ANode.Sterbeort, ANode.Geburtsort, Result, BirthYear, DeathYear,
+      Profession, Place);
+    BerufOrt := PersonenBerufOrt(Profession, Place);
+    if BerufOrt <> '' then Result := Result + ' ' + BerufOrt;
   end;
 
   function MatchesGender(const ANode: TConfiguredRelativeNode): Boolean;
@@ -11333,6 +11658,11 @@ begin
       NumberField := Query.FindField('Nummer');
       SurnameField := Query.FindField('Name');
       GivenField := Query.FindField('Vornamen');
+      NamexField := Query.FindField('Namex');
+      ProfessionField := Query.FindField('Beruf');
+      ResidenceField := Query.FindField('Lebensort');
+      BirthPlaceField := Query.FindField('Gebort');
+      DeathPlaceField := Query.FindField('Stort');
       FatherField := Query.FindField('Vater');
       MotherField := Query.FindField('Mutter');
       BirthYearField := Query.FindField('Gebjahr');
@@ -11352,6 +11682,11 @@ begin
             Current.Ambiguous := True;
             Current.Surname := '';
             Current.GivenNames := '';
+            Current.Familienname := '';
+            Current.Beruf := '';
+            Current.Lebensort := '';
+            Current.Geburtsort := '';
+            Current.Sterbeort := '';
             Current.BirthYear := '';
             Current.BaptismYear := '';
             Current.DeathYear := '';
@@ -11362,6 +11697,15 @@ begin
           begin
             Node.Surname := RelativeText(SurnameField);
             Node.GivenNames := RelativeText(GivenField);
+            if NamexField <> nil then
+            begin
+              ZerlegeNamex(RelativeText(NamexField), NamexTeile);
+              Node.Familienname := NamexTeile.Familienname;
+            end;
+            Node.Beruf := RelativeText(ProfessionField);
+            Node.Lebensort := RelativeText(ResidenceField);
+            Node.Geburtsort := RelativeText(BirthPlaceField);
+            Node.Sterbeort := RelativeText(DeathPlaceField);
             Node.BirthYear := RelativeText(BirthYearField);
             Node.BaptismYear := RelativeText(BaptismYearField);
             Node.DeathYear := RelativeText(DeathYearField);
@@ -12124,14 +12468,29 @@ var
   Query: TDataSet;
   OriginalBookmark: TBookmark;
   Surname, GivenNames: string;
-  SurnameField, GivenNamesField: TField;
+  SurnameField, GivenNamesField, NamexField, FamilyNameField, AliasField: TField;
+  NamexParts: TNamexTeile;
+
+  function FieldText(AField: TField): string;
+  begin
+    if (AField = nil) or AField.IsNull then Result := ''
+    else Result := AField.AsString;
+  end;
 
   function Matches: Boolean;
+  var
+    Familienname, Alias: string;
   begin
-    Result := ((Surname = '') or
-      (Pos(Surname, UTF8LowerCase(SurnameField.AsString)) = 1)) and
-      ((GivenNames = '') or
-      (Pos(GivenNames, UTF8LowerCase(GivenNamesField.AsString)) = 1));
+    Familienname := FieldText(FamilyNameField);
+    Alias := FieldText(AliasField);
+    if NamexField <> nil then
+    begin
+      ZerlegeNamex(NamexField.AsString, NamexParts);
+      if Familienname = '' then Familienname := NamexParts.Familienname;
+      if Alias = '' then Alias := NamexParts.Alias;
+    end;
+    Result := PersonenNameSuchePasst(SurnameField.AsString,
+      GivenNamesField.AsString, Familienname, Alias, Surname, GivenNames);
   end;
 
 begin
@@ -12159,6 +12518,9 @@ begin
         raise EDatabaseError.Create('Die aktuelle Person kann nicht gesichert werden.');
       SurnameField := Query.FieldByName('Name');
       GivenNamesField := Query.FieldByName('Vornamen');
+      NamexField := Query.FindField('Namex');
+      FamilyNameField := Query.FindField('Familienname');
+      AliasField := Query.FindField('AKA');
       Query.DisableControls;
       try
         try

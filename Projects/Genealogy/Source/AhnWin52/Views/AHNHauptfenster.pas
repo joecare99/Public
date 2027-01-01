@@ -18,7 +18,8 @@ uses
   AHNWinModel, AHNFamilienMenueVM, AHW52HauptfensterViewModel,
   AHW52PictureGalleryContracts, AHNGlobaleSucheVertrag, ReportPdfContracts,
   AHNSuche, AHNSucheAktionen, AHNVerwandtschaftsPruefung, AHNFokoBearbeiten,
-  AHNTabellenLeerlauf, AHW52GedcomExport;
+  AHNTabellenLeerlauf, AHW52GedcomExport, AHNPersonenReferenzEdit,
+  AHNPersonenBezeichnung, AHNFamilienname;
 
 type
   TAHW52MenuEintrag = class(TMenuItem)
@@ -93,6 +94,10 @@ type
     FRelatedPersonSelectionFrame: TSucheFrame;
     FSearchActions: ISucheAktionen;
     FSearchDialogStarter: ISucheDialogStarter;
+    FPersonenReferenzEdit: TPersonenReferenzEdit;
+    FPersonenReferenzBasis: LongInt;
+    FPersonenReferenzRueckkehrTab: TTabSheet;
+    FPersonenReferenzNeuanlage: Boolean;
     FTabs: array[0..7] of TTabSheet;
     FTabCount: Integer;
     procedure RefreshMenu;
@@ -162,6 +167,13 @@ type
     procedure PersonenEntwurfBeendet(Sender: TObject);
     procedure SelectionChanged(Sender: TObject);
     procedure AuswahlPersonOeffnen(ANumber: LongInt);
+    procedure PersonenReferenzAktion(Sender: TObject;
+      AAktion: TPersonenReferenzAktion; ANummer: LongInt);
+    procedure PersonenReferenzSeiteGeaendert(Sender: TObject);
+    procedure PersonenReferenzAbbrechen;
+    procedure PersonenReferenzUebernehmen(ANummer: LongInt;
+      const AAnzeige: string);
+    function PersonenReferenzAnzeige(ANummer: LongInt): string;
     function AddMenu(AParent: TMenuItem; const AName, ACaption: string):
       TMenuItem;
     function AddItem(AParent: TMenuItem; const AName, ACaption: string;
@@ -310,7 +322,7 @@ uses
   AHNGlobaleSuche, AHW52GlobaleSucheViewModel, AHNGlobaleSucheDruckDienst,
   AHNGlobaleSucheDruckVM, AHNGlobaleSucheVorschauSeiten,
   AHNImportExport, AHNHelpers, AHW52FokoEditorRepository, AHNKonfiguration,
-  AHNGedcomSchreiben, AHNGedcomParameter;
+  AHNGedcomSchreiben, AHNGedcomParameter, LCLType;
 {$WARN 5024 OFF}
 
 {$IFDEF MSWINDOWS}
@@ -1031,6 +1043,7 @@ begin
   FPageControl.Name := 'pagWert1';
   FPageControl.Parent := Self;
   FPageControl.Align := alClient;
+  FPageControl.OnChange := @PersonenReferenzSeiteGeaendert;
   FPageControl.Font.Name := 'Arial';
   FPageControl.Font.Height := -16;
   FPageControl.Font.Style := [fsBold];
@@ -1065,6 +1078,10 @@ begin
   FDetailsFrame.Name := 'DetailsFrame';
   FDetailsFrame.Parent := Tab;
   FDetailsFrame.Align := alClient;
+  FDetailsFrame.dbeTaufpat.OnPersonenReferenzAktion :=
+    @PersonenReferenzAktion;
+  FDetailsFrame.dbeTaufpat.PersonenReferenzAufloesen :=
+    @PersonenReferenzAnzeige;
   FDetailsFrame.OnPersonenEntwurfBeendet := @PersonenEntwurfBeendet;
   Tab.OnEnter := @FDetailsFrame.TabSheet3Enter;
   Tab.OnExit := @FDetailsFrame.TabSheet3Exit;
@@ -1075,6 +1092,10 @@ begin
   FEheFrame.Name := 'EheFrame';
   FEheFrame.Parent := Tab;
   FEheFrame.Align := alClient;
+  FEheFrame.dbeTrauz.OnPersonenReferenzAktion := @PersonenReferenzAktion;
+  FEheFrame.dbeSatrauz.OnPersonenReferenzAktion := @PersonenReferenzAktion;
+  FEheFrame.dbeTrauz.PersonenReferenzAufloesen := @PersonenReferenzAnzeige;
+  FEheFrame.dbeSatrauz.PersonenReferenzAufloesen := @PersonenReferenzAnzeige;
   Tab.OnEnter := @FEheFrame.TabSheet4Enter;
   Tab.OnExit := @FEheFrame.TabSheet4Exit;
   Tab.OnShow := @FEheFrame.TabSheet4Show;
@@ -1332,13 +1353,44 @@ begin
 end;
 
 procedure TAHNHauptfenster.PersonenEntwurfBeendet(Sender: TObject);
+var
+  Nummer: LongInt;
+  Anzeige: string;
 begin
+  if FPersonenReferenzNeuanlage and (FPersonenReferenzEdit <> nil) then
+  begin
+    Nummer := FViewModel.AktuellePersonNummer;
+    Anzeige := PersonenReferenzAnzeige(Nummer);
+    if (Nummer > 0) and (Nummer <> FPersonenReferenzBasis) then
+    begin
+      try
+        PersonenReferenzUebernehmen(Nummer, Anzeige);
+      except
+        on E: Exception do
+        begin
+          PersonenReferenzAbbrechen;
+          MessageDlg(E.Message, mtError, [mbOK], 0);
+        end;
+      end;
+    end
+    else
+      PersonenReferenzAbbrechen;
+  end;
   RefreshMenu;
 end;
 
 procedure TAHNHauptfenster.AuswahlPersonOeffnen(ANumber: LongInt);
+var
+  Anzeige: string;
 begin
   try
+    if (FPersonenReferenzEdit <> nil) and
+      not FPersonenReferenzNeuanlage then
+    begin
+      Anzeige := PersonenReferenzAnzeige(ANumber);
+      PersonenReferenzUebernehmen(ANumber, Anzeige);
+      Exit;
+    end;
     FViewModel.GeheZu(0, ANumber);
     ActivateTab(FTabs[1]);
     RefreshMenu;
@@ -1349,6 +1401,210 @@ begin
       RefreshMenu;
     end;
   end;
+end;
+
+function TAHNHauptfenster.PersonenReferenzAnzeige(
+  ANummer: LongInt): string;
+var
+  DataSet: TDataSet;
+  function FieldText(AField: TField): string;
+  begin
+    if AField = nil then Result := ''
+    else Result := AField.AsString;
+  end;
+  function AnzeigeAus(Daten: TDataSet; ASuche: Boolean): string;
+  var
+    Nummer, Nachname, Vornamen, Familienname, Namex, Geburtsjahr,
+      Taufjahr, Sterbejahr, Begjahr, Beruf, Lebensort, Todesort,
+      Geburtsort: TField;
+    Bookmark: TBookmark;
+    HatBookmark: Boolean;
+    NameText, FamiliennameText, JahrGeburt, JahrSterben, BerufText,
+      OrtText: string;
+    NamexTeile: TNamexTeile;
+  begin
+    Result := '';
+    if (Daten = nil) or not Daten.Active or Daten.IsEmpty then Exit;
+    Bookmark := nil;
+    HatBookmark := False;
+    try
+      if ASuche then
+      begin
+        Bookmark := Daten.GetBookmark;
+        HatBookmark := Bookmark <> nil;
+        if not Daten.Locate('Nummer', ANummer, []) then Exit;
+      end;
+      Nummer := Daten.FindField('Nummer');
+      if (Nummer = nil) or (Nummer.AsInteger <> ANummer) then Exit;
+      Nachname := Daten.FindField('Name');
+      Vornamen := Daten.FindField('Vornamen');
+      Familienname := Daten.FindField('Familienname');
+      Namex := Daten.FindField('Namex');
+      Geburtsjahr := Daten.FindField('Gebjahr');
+      Taufjahr := Daten.FindField('Taufjahr');
+      Sterbejahr := Daten.FindField('Stjahr');
+      Begjahr := Daten.FindField('Begjahr');
+      Beruf := Daten.FindField('Beruf');
+      Lebensort := Daten.FindField('Lebensort');
+      Todesort := Daten.FindField('Stort');
+      Geburtsort := Daten.FindField('Gebort');
+      if (FieldText(Familienname) = '') and (Namex <> nil) then
+      begin
+        ZerlegeNamex(Namex.AsString, NamexTeile);
+        FamiliennameText := NamexTeile.Familienname;
+      end
+      else
+        FamiliennameText := FieldText(Familienname);
+      ErzeugePersonenKursbezeichnung(FieldText(Nachname),
+        FieldText(Vornamen), FamiliennameText, FieldText(Geburtsjahr),
+        FieldText(Taufjahr), FieldText(Sterbejahr), FieldText(Begjahr),
+        FieldText(Beruf), FieldText(Lebensort), FieldText(Todesort),
+        FieldText(Geburtsort), NameText, JahrGeburt, JahrSterben, BerufText,
+        OrtText);
+      Result := NameText +
+        PersonenKursZusatz(JahrGeburt, JahrSterben, BerufText, OrtText);
+    finally
+      if HatBookmark then
+      begin
+        try
+          if Daten.BookmarkValid(Bookmark) then Daten.GotoBookmark(Bookmark);
+        finally
+          Daten.FreeBookmark(Bookmark);
+        end;
+      end;
+    end;
+  end;
+begin
+  Result := '';
+  if ANummer <= 0 then Exit;
+  DataSet := nil;
+  if FMenuSelectionSource <> nil then
+    DataSet := FMenuSelectionSource.DataSet;
+  Result := AnzeigeAus(DataSet, False);
+  if Result <> '' then Exit;
+  if (FAuswahlFrame <> nil) and
+    (FAuswahlFrame.dbgPersonen.DataSource <> nil) then
+    Result := AnzeigeAus(FAuswahlFrame.dbgPersonen.DataSource.DataSet, True);
+end;
+
+procedure TAHNHauptfenster.PersonenReferenzUebernehmen(ANummer: LongInt;
+  const AAnzeige: string);
+  var
+    Editor: TPersonenReferenzEdit;
+    RueckkehrTab: TTabSheet;
+    Basis: LongInt;
+  begin
+    Editor := FPersonenReferenzEdit;
+    RueckkehrTab := FPersonenReferenzRueckkehrTab;
+    Basis := FPersonenReferenzBasis;
+    FPersonenReferenzEdit := nil;
+    FPersonenReferenzRueckkehrTab := nil;
+    FPersonenReferenzBasis := 0;
+    FPersonenReferenzNeuanlage := False;
+    try
+      if (Basis > 0) and (FViewModel <> nil) and
+         (FViewModel.AktuellePersonNummer <> Basis) then
+        FViewModel.GeheZu(0, Basis);
+      if RueckkehrTab <> nil then ActivateTab(RueckkehrTab);
+      if (Editor <> nil) and (ANummer > 0) then
+        Editor.PersonHinzufuegen(ANummer, AAnzeige);
+    finally
+      if (RueckkehrTab <> nil) and (FPageControl.ActivePage <> RueckkehrTab) then
+        ActivateTab(RueckkehrTab);
+      RefreshMenu;
+    end;
+  end;
+
+procedure TAHNHauptfenster.PersonenReferenzAbbrechen;
+var
+ Basis: LongInt;
+ RueckkehrTab: TTabSheet;
+begin
+ Basis := FPersonenReferenzBasis;
+ RueckkehrTab := FPersonenReferenzRueckkehrTab;
+ FPersonenReferenzEdit := nil;
+ FPersonenReferenzBasis := 0;
+ FPersonenReferenzRueckkehrTab := nil;
+ FPersonenReferenzNeuanlage := False;
+ try
+   if (Basis > 0) and (FViewModel <> nil) and
+      (FViewModel.AktuellePersonNummer <> Basis) then
+     FViewModel.GeheZu(0, Basis);
+ finally
+   if RueckkehrTab <> nil then ActivateTab(RueckkehrTab);
+   RefreshMenu;
+ end;
+end;
+
+procedure TAHNHauptfenster.PersonenReferenzSeiteGeaendert(Sender: TObject);
+begin
+ if (FPersonenReferenzEdit <> nil) and
+   not FPersonenReferenzNeuanlage and
+   (FPageControl.ActivePage <> FTabs[0]) then
+   PersonenReferenzAbbrechen;
+end;
+
+procedure TAHNHauptfenster.PersonenReferenzAktion(Sender: TObject;
+ AAktion: TPersonenReferenzAktion; ANummer: LongInt);
+var
+ Draft: IPersonenEntwurf;
+begin
+ if FViewModel = nil then Exit;
+ if AAktion = praSpringen then
+ begin
+   try
+     FViewModel.GeheZu(0, ANummer);
+     ActivateTab(FTabs[1]);
+     RefreshMenu;
+   except
+     on E: Exception do MessageDlg(E.Message, mtError, [mbOK], 0);
+   end;
+   Exit;
+ end;
+ if FPersonenReferenzEdit <> nil then
+ begin
+   MessageDlg('Eine Personenreferenzauswahl ist bereits aktiv.',
+     mtInformation, [mbOK], 0);
+   Exit;
+ end;
+ if FDetailsFrame.PersonenEntwurfAktiv then
+ begin
+   MessageDlg('Ein Personenentwurf ist bereits aktiv.',
+     mtInformation, [mbOK], 0);
+   Exit;
+ end;
+ FPersonenReferenzEdit := TPersonenReferenzEdit(Sender);
+ FPersonenReferenzBasis := FViewModel.AktuellePersonNummer;
+ FPersonenReferenzRueckkehrTab := FPageControl.ActivePage;
+ FPersonenReferenzNeuanlage := AAktion = praNeuanlegen;
+ if FPersonenReferenzBasis <= 0 then
+ begin
+   PersonenReferenzAbbrechen;
+   MessageDlg('Es ist keine Bezugsperson ausgewählt.',
+     mtInformation, [mbOK], 0);
+   Exit;
+ end;
+ if AAktion = praAuswaehlen then
+ begin
+   ActivateTab(FTabs[0]);
+   FAuswahlFrame.dbgPersonen.SetFocus;
+   Exit;
+ end;
+ Draft := nil;
+ try
+   Draft := FViewModel.StarteNeuenDatensatz(npbAllgemein);
+   FDetailsFrame.BindePersonenEntwurf(Draft);
+   Draft := nil;
+   ActivateTab(FTabs[2]);
+   FDetailsFrame.FocusPrimaryField;
+ except
+   on E: Exception do
+   begin
+     FPersonenReferenzNeuanlage := False;
+     PersonenReferenzAbbrechen;
+     MessageDlg(E.Message, mtError, [mbOK], 0);
+   end;
+ end;
 end;
 
 procedure TAHNHauptfenster.NeueFamilienpersonClick(Sender: TObject);
@@ -2915,6 +3171,13 @@ procedure TAHNHauptfenster.FormKeyDown(Sender: TObject; var Key: Word;
 var
   Tab: TTabSheet;
 begin
+  if (Key = VK_ESCAPE) and (FPersonenReferenzEdit <> nil) and
+     not FPersonenReferenzNeuanlage then
+  begin
+    Key := 0;
+    PersonenReferenzAbbrechen;
+    Exit;
+  end;
   if Shift <> [ssAlt] then Exit;
   Tab := TabForDigit(Key);
   if Tab = nil then Exit;
@@ -3789,6 +4052,10 @@ end;
 procedure TAHNHauptfenster.UnbindFrames;
 begin
   AHW52ProfilLog('UnbindFrames start');
+  FPersonenReferenzEdit := nil;
+  FPersonenReferenzBasis := 0;
+  FPersonenReferenzRueckkehrTab := nil;
+  FPersonenReferenzNeuanlage := False;
   if FSelectionLink <> nil then
   begin
     FSelectionLink.OnChange := nil;

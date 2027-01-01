@@ -17,7 +17,8 @@ implementation
 
 uses
   Classes, SysUtils, BufDataset, GenealogyDataModuleAccess,
-  cmp_SQLTable, AHW52RelationshipsContracts, AHW52BufDataset;
+  cmp_SQLTable, AHW52RelationshipsContracts, AHW52BufDataset,
+  AHNPersonenBezeichnung;
 const
   DetailNames: array[0..17] of string =
     ('Htag', 'Hmonat', 'Hjahr', 'Hort', 'Trauz', 'Satag', 'Samonat',
@@ -249,6 +250,7 @@ var
   SourceRows: TConfiguredPartnerships;
   SourceStatus: TConfiguredPartnershipStatus;
   I: Integer;
+  Name, BirthYear, DeathYear, Beruf, Ort, BerufOrt: string;
 
   function MapPartnerStatus(
     AStatus: TConfiguredParentResult): TAHW52RelationshipPartnerStatus;
@@ -291,14 +293,20 @@ begin
           ARows[I].RecordNumber := SourceRows[I].RecordNumber;
           ARows[I].Surname := SourceRows[I].Surname;
           ARows[I].GivenNames := SourceRows[I].GivenNames;
-          if SourceRows[I].PartnerBirthYear <> '' then
-            ARows[I].BirthDisplay := '* ' + SourceRows[I].PartnerBirthYear
-          else if SourceRows[I].PartnerBaptismYear <> '' then
-            ARows[I].BirthDisplay := '~ ' + SourceRows[I].PartnerBaptismYear;
-          if SourceRows[I].PartnerHasDeathEvent then
-            ARows[I].DeathDisplay := '+ ' + SourceRows[I].PartnerDeathYear
-          else if SourceRows[I].PartnerHasBurialEvent then
-            ARows[I].DeathDisplay := '# ' + SourceRows[I].PartnerBurialYear;
+          ARows[I].Familienname := SourceRows[I].Familienname;
+          ErzeugePersonenKursbezeichnung(SourceRows[I].Surname,
+            SourceRows[I].GivenNames, SourceRows[I].Familienname,
+            SourceRows[I].PartnerBirthYear, SourceRows[I].PartnerBaptismYear,
+            SourceRows[I].PartnerDeathYear, SourceRows[I].PartnerBurialYear,
+            SourceRows[I].Beruf, SourceRows[I].Lebensort,
+            SourceRows[I].Sterbeort, SourceRows[I].Geburtsort,
+            Name, BirthYear, DeathYear, Beruf, Ort);
+          BerufOrt := PersonenBerufOrt(Beruf, Ort);
+          ARows[I].Personenname := Name;
+          if BerufOrt <> '' then
+            ARows[I].Personenname := ARows[I].Personenname + ' ' + BerufOrt;
+          ARows[I].BirthDisplay := BirthYear;
+          ARows[I].DeathDisplay := DeathYear;
           if Pos('Ehes', SourceRows[I].Kind) > 0 then
             ARows[I].RelationshipDisplay := 'oo'
           else

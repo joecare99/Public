@@ -56,8 +56,8 @@ object DetailsFrame: TDetailsFrame
       Left = 8
       Height = 27
       Top = 87
-      Width = 63
-      Caption = 'Name'
+      Width = 72
+      Caption = 'Name G:'
       Font.Color = clBlack
       Font.Height = -16
       Font.Name = 'Arial'
@@ -247,9 +247,9 @@ object DetailsFrame: TDetailsFrame
     object lblFamilienname: TLabel
       Left = 414
       Height = 27
-      Top = 60
-      Width = 140
-      Caption = 'Familienname'
+      Top = 82
+      Width = 20
+      Caption = 'F:'
       Font.Color = clBlack
       Font.Height = -16
       Font.Name = 'Arial'
@@ -547,7 +547,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 21
     end
-    object dbeTaufpat: TTextHintDBEdit
+    object dbeTaufpat: TPersonenReferenzEdit
       Left = 60
       Height = 32
       Top = 344
@@ -663,7 +663,7 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 10
     end
-    object dbeLebensort: TTextHintDBEdit
+    object dbeLebensort: TTextHintDBComboBox
       Left = 93
       Height = 32
       Top = 193
@@ -671,6 +671,7 @@ object DetailsFrame: TDetailsFrame
       DataField = 'Lebensort'
       TextHint = 'Lebensort eingeben'
       AutoSize = False
+      Style = csDropDown
       CharCase = ecNormal
       Font.Color = clBlack
       Font.Height = -16
@@ -678,6 +679,8 @@ object DetailsFrame: TDetailsFrame
       MaxLength = 0
       ParentFont = False
       TabOrder = 5
+      OnEnter = OrtsfeldBetreten
+      OnExit = NameOderOrtVerlassen
     end
     object dbeGeschlecht: TGeschlechtComboBox
       Left = 115
@@ -745,13 +748,13 @@ object DetailsFrame: TDetailsFrame
       TabStop = False
     end
     object dbeFamilienname: TPersonenFamiliennameEdit
-      Left = 414
+      Left = 440
       Height = 32
       Top = 80
-      Width = 268
+      Width = 242
       DataField = 'Namex'
       Warnungsrahmen = shpFamiliennameWarnung
-      TextHint = 'Familienname'
+      TextHint = ''
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -770,10 +773,10 @@ object DetailsFrame: TDetailsFrame
       Visible = False
     end
     object shpFamiliennameWarnung: TShape
-      Left = 412
+      Left = 438
       Height = 36
       Top = 78
-      Width = 272
+      Width = 246
       Brush.Style = bsClear
       Pen.Color = clRed
       Visible = False

@@ -7,7 +7,7 @@ interface
 uses
   Classes, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, Grids, DB,
   AHW52RelationshipsContracts, AHW52RelationshipsViewModel, AHNTextHint,
-  AHNCodeCombo, AHNVirtuelleEditoren;
+  AHNCodeCombo, AHNVirtuelleEditoren, AHNPersonenReferenzEdit;
 
 type
   TPartnershipDataLink = class(TDataLink)
@@ -79,11 +79,11 @@ type
     dbeHtag: TDatumTagComboBox;
     dbeHmonat: TTextHintDBEdit;
     dbeHjahr: TTextHintDBEdit;
-    dbeTrauz: TTextHintDBEdit;
+    dbeTrauz: TPersonenReferenzEdit;
     dbeSatag: TDatumTagComboBox;
     dbeSamonat: TTextHintDBEdit;
     dbeSajahr: TTextHintDBEdit;
-    dbeSatrauz: TTextHintDBEdit;
+    dbeSatrauz: TPersonenReferenzEdit;
     dbeFamilienname: TPersonenFamiliennameEdit;
     dbcVerbind: TDBComboBox;
     dbeSchtag: TDatumTagComboBox;
@@ -369,7 +369,7 @@ begin
             begin
               grdPartner.Cells[0, I] :=
                 Format('%6s', [IntToStr(Rows[I].PartnerNumber)]);
-              grdPartner.Cells[1, I] := Trim(Rows[I].Surname + ' ' + Rows[I].GivenNames);
+              grdPartner.Cells[1, I] := Rows[I].Personenname;
               grdPartner.Cells[2, I] := Rows[I].BirthDisplay;
               grdPartner.Cells[3, I] := Rows[I].DeathDisplay;
             end;

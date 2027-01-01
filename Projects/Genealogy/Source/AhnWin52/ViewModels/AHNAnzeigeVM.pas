@@ -59,7 +59,7 @@ type
 implementation
 
 uses
-  GenealogyRomanNumber;
+  GenealogyRomanNumber, AHNPersonenBezeichnung;
 
 constructor TBeziehungsListeViewModel.Create(
   ADarstellen: TBeziehungsPersonDarstellen);
@@ -126,11 +126,19 @@ end;
 
 class function TAnzeigeViewModel.PartnersucheZeile(
   const ADaten: TPartnersucheDaten): TVerwandtenRasterzeile;
+var
+  Name, BirthYear, DeathYear, Beruf, Ort, BerufOrt: string;
 begin
   Result.Nummer := ADaten.Nummer;
   Result.Spalte[0] := IntToStr(ADaten.Nummer);
-  Result.Spalte[1] := ADaten.Name + ' ' + ADaten.Vornamen;
-  Result.Spalte[2] := GeburtsMarker(ADaten.Gebjahr, ADaten.Taufjahr);
+  ErzeugePersonenKursbezeichnung(ADaten.Name, ADaten.Vornamen,
+    ADaten.Familienname, ADaten.Gebjahr, ADaten.Taufjahr, ADaten.Stjahr,
+    ADaten.Begjahr, ADaten.Beruf, ADaten.Lebensort, ADaten.Stort,
+    ADaten.Gebort, Name, BirthYear, DeathYear, Beruf, Ort);
+  BerufOrt := PersonenBerufOrt(Beruf, Ort);
+  Result.Spalte[1] := Name;
+  if BerufOrt <> '' then Result.Spalte[1] := Result.Spalte[1] + ' ' + BerufOrt;
+  Result.Spalte[2] := Trim(PersonenJahresklammern(BirthYear, DeathYear));
   if Trim(ADaten.SaJahr) <> '' then
     Result.Spalte[3] := 'ooS ' + ADaten.SaJahr
   else if Pos('Ehes', ADaten.Verbindung) > 0 then
@@ -143,7 +151,7 @@ class function TAnzeigeViewModel.Verbindungszeilen(
   const ADaten: TConfiguredPartnerships): TAnzeigeVerbindungszeilen;
 var
   I: Integer;
-  Kennung: string;
+  Kennung, Name, BirthYear, DeathYear, Beruf, Ort, BerufOrt: string;
 begin
   Result := nil;
   SetLength(Result, Length(ADaten));
@@ -153,17 +161,18 @@ begin
     if ADaten[I].PartnerNumber > 0 then
     begin
       Result[I].Spalte[1] := Format('%6s', [IntToStr(ADaten[I].PartnerNumber)]);
-      Result[I].Spalte[2] := ADaten[I].Surname + ' ' + ADaten[I].GivenNames;
-      Result[I].Spalte[3] := GeburtsMarker(ADaten[I].PartnerBirthYear,
-        ADaten[I].PartnerBaptismYear);
-      if ADaten[I].PartnerHasDeathEvent then
-        Result[I].Spalte[4] := TodesMarker(' ', ' ', ADaten[I].PartnerDeathYear,
-          '', '', '')
-      else if ADaten[I].PartnerHasBurialEvent then
-        Result[I].Spalte[4] := TodesMarker('', '', '', ' ', ' ',
-          ADaten[I].PartnerBurialYear)
-      else
-        Result[I].Spalte[4] := '';
+      ErzeugePersonenKursbezeichnung(ADaten[I].Surname,
+        ADaten[I].GivenNames, ADaten[I].Familienname,
+        ADaten[I].PartnerBirthYear, ADaten[I].PartnerBaptismYear,
+        ADaten[I].PartnerDeathYear, ADaten[I].PartnerBurialYear,
+        ADaten[I].Beruf, ADaten[I].Lebensort, ADaten[I].Sterbeort,
+        ADaten[I].Geburtsort, Name, BirthYear, DeathYear, Beruf, Ort);
+      BerufOrt := PersonenBerufOrt(Beruf, Ort);
+      Result[I].Spalte[2] := Name;
+      if BerufOrt <> '' then
+        Result[I].Spalte[2] := Result[I].Spalte[2] + ' ' + BerufOrt;
+      Result[I].Spalte[3] := BirthYear;
+      Result[I].Spalte[4] := DeathYear;
     end;
     Kennung := VerbindungsKennung(ADaten[I].Kind);
     Result[I].Spalte[5] := Kennung;
@@ -179,18 +188,21 @@ end;
 
 class function TAnzeigeViewModel.Kinderzeile(const AKind: TConfiguredChild;
   const AVerbindung: string): TAnzeigeKinderzeile;
+var
+  Name, BirthYear, DeathYear, Beruf, Ort, BerufOrt: string;
 begin
   Result.Nummer := AKind.Number;
   Result.Spalte[0] := '';
   Result.Spalte[1] := Format('%6s', [IntToStr(AKind.Number)]);
-  Result.Spalte[2] := AKind.Surname + ' ' + AKind.GivenNames;
-  Result.Spalte[3] := GeburtsMarker(AKind.BirthYear, AKind.BaptismYear);
-  if Trim(AKind.DeathYear) <> '' then
-    Result.Spalte[4] := '+ ' + AKind.DeathYear
-  else if Trim(AKind.BurialYear) <> '' then
-    Result.Spalte[4] := '# ' + AKind.BurialYear
-  else
-    Result.Spalte[4] := '';
+  ErzeugePersonenKursbezeichnung(AKind.Surname, AKind.GivenNames,
+    AKind.Familienname, AKind.BirthYear, AKind.BaptismYear, AKind.DeathYear,
+    AKind.BurialYear, AKind.Beruf, AKind.Lebensort, AKind.Sterbeort,
+    AKind.Geburtsort, Name, BirthYear, DeathYear, Beruf, Ort);
+  BerufOrt := PersonenBerufOrt(Beruf, Ort);
+  Result.Spalte[2] := Name;
+  if BerufOrt <> '' then Result.Spalte[2] := Result.Spalte[2] + ' ' + BerufOrt;
+  Result.Spalte[3] := BirthYear;
+  Result.Spalte[4] := DeathYear;
   Result.Spalte[5] := AVerbindung;
 end;
 

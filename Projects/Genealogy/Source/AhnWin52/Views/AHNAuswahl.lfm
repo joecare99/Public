@@ -40,6 +40,13 @@ object AuswahlFrame: TAuswahlFrame
       item
         MinSize = 13
         MaxSize = 267
+        Title.Caption = 'Name F'
+        Width = 180
+        FieldName = 'Familienname'
+      end
+      item
+        MinSize = 13
+        MaxSize = 267
         Title.Alignment = taCenter
         Title.Caption = '*'
         FieldName = 'Gebjahr'

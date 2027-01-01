@@ -17,7 +17,8 @@ type
 implementation
 
 uses
-  Classes, DB, BufDataset, DBCtrls, StdCtrls, Forms, AHNHauptfenster, AHW52BufDataset;
+  Classes, DB, BufDataset, DBCtrls, Menus, StdCtrls, Forms,
+  AHNHauptfenster, AHW52BufDataset;
 type
   TDayComboProbe = class(TDBComboBox)
   public
@@ -135,6 +136,14 @@ begin
       'Sajahr', mainForm.EheFrame.dbeSajahr.DataField);
     AssertEquals('The civil witnesses should retain their field binding.',
       'Satrauz', mainForm.EheFrame.dbeSatrauz.DataField);
+    AssertTrue('The church witness field should expose reference actions.',
+      (mainForm.EheFrame.dbeTrauz.PopupMenu <> nil) and
+      Assigned(mainForm.EheFrame.dbeTrauz.OnPersonenReferenzAktion));
+    AssertTrue('The civil witness field should expose reference actions.',
+      (mainForm.EheFrame.dbeSatrauz.PopupMenu <> nil) and
+      Assigned(mainForm.EheFrame.dbeSatrauz.OnPersonenReferenzAktion));
+    AssertEquals('The witness menu should offer choose, create, jump and remove.',
+      5, mainForm.EheFrame.dbeTrauz.PopupMenu.Items.Count);
     AssertEquals('The relationship type should retain its field binding.',
       'Verbind', mainForm.EheFrame.dbcVerbind.DataField);
     AssertEquals('The separation day should retain its field binding.',

@@ -1007,6 +1007,7 @@ begin
   Rows[0][14] := '1901';
   Rows[0][15] := 'Koeln';
   Rows[0][17] := 'Bonn';
+  Rows[0][33] := 'AKA verh. Familie';
   Rows[0][34] := 'A-1';
   Rows[0][36] := 'Lindenhof';
   Rows[0][38] := 'Kommentar Anna';
@@ -2293,6 +2294,23 @@ begin
       AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
       ListSource := Module.OpenConfiguredPersonList;
       AssertEquals(5, ListSource.DataSet.RecordCount);
+      AssertEquals(Ord(cpnFound),
+        Ord(Module.SelectConfiguredPersonNumber(ListSource, 10)));
+      AssertEquals('Familie',
+        ListSource.DataSet.FieldByName('Familienname').AsString);
+      AssertEquals('AKA', ListSource.DataSet.FieldByName('AKA').AsString);
+      AssertEquals(Ord(cnsFound),
+        Ord(Module.SelectConfiguredPersonName(ListSource, 'Fami', '', False)));
+      AssertEquals('A family name in the selection list is searchable.',
+        10, ListSource.DataSet.FieldByName('Nummer').AsInteger);
+      AssertEquals(Ord(cnsFound),
+        Ord(Module.SelectConfiguredPersonName(ListSource, '', 'AKA', False)));
+      AssertEquals('An AKA in the selection list is searchable.',
+        10, ListSource.DataSet.FieldByName('Nummer').AsInteger);
+      AssertEquals(Ord(cnsFound),
+        Ord(Module.SelectConfiguredPersonName(ListSource, 'Paul', '', False)));
+      AssertEquals('A name entered in the surname field also matches given names.',
+        20, ListSource.DataSet.FieldByName('Nummer').AsInteger);
       Adapter := CreateGenealogyDataModuleAdapter(Module);
       ViewModel := TAHW52HauptfensterViewModel.Create;
       ViewModel.SetDataModule(Adapter);

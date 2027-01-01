@@ -312,6 +312,13 @@ begin
       'Religion', mainForm.DetailsFrame.dbcReligion.DataField);
     AssertEquals('dbeVornamen should retain its given-name field binding.',
       'Vornamen', mainForm.DetailsFrame.dbeVornamen.DataField);
+    AssertEquals('dbeTaufpat should retain its person-field binding.',
+      'Taufpat', mainForm.DetailsFrame.dbeTaufpat.DataField);
+    AssertTrue('The baptism sponsor field should expose reference actions.',
+      (mainForm.DetailsFrame.dbeTaufpat.PopupMenu <> nil) and
+      Assigned(mainForm.DetailsFrame.dbeTaufpat.OnPersonenReferenzAktion));
+    AssertEquals('The sponsor menu should offer choose, create, jump and remove.',
+      5, mainForm.DetailsFrame.dbeTaufpat.PopupMenu.Items.Count);
     AssertTrue('The bound combo exit event should belong to the frame.',
       mainForm.DetailsFrame.dbcReligion.OnExit =
         @mainForm.DetailsFrame.DBComboBox7Exit);

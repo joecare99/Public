@@ -22,7 +22,8 @@ type
 
   TPartnersucheDaten = record
     Nummer: Integer;
-    Name, Vornamen, Gebjahr, Taufjahr, SaJahr, Verbindung, HJahr: string;
+    Name, Vornamen, Familienname, Beruf, Lebensort, Gebort, Stort, Gebjahr,
+      Taufjahr, Stjahr, Begjahr, SaJahr, Verbindung, HJahr: string;
   end;
   TPartnersucheEmpfaenger = procedure(const ADaten: TPartnersucheDaten) of object;
   TPartnersucheMannPruefen = function(const ASuche, AName,

@@ -4605,7 +4605,7 @@ begin
     with MainForms[0].AuswahlFrame.dbgPersonen do
     begin
       AssertTrue('The birth year column must fit four digits.',
-        Columns[3].Width >= Canvas.TextWidth('0000') + 16);
+        Columns[4].Width >= Canvas.TextWidth('0000') + 16);
       AssertTrue('The number column must fit a full positive integer.',
         Columns[0].Width >= Canvas.TextWidth('2147483647') + 16);
     end;
@@ -4902,12 +4902,12 @@ begin
     AssertTrue(Pos('Nummer: 10', OtherContext.Text) > 0);
     AssertEquals(4, Grid.RowCount);
     AssertEquals('10', Grid.Cells[0, 1]);
-    AssertEquals('Alpha Anna', Grid.Cells[1, 1]);
+    AssertEquals('Alpha, Anna', Grid.Cells[1, 1]);
     AssertEquals('Vater', Grid.Cells[2, 1]);
     AssertEquals('40', Grid.Cells[0, 2]);
     AssertEquals('Vater und Mutter', Grid.Cells[2, 2]);
     AssertEquals('50', Grid.Cells[0, 3]);
-    AssertEquals('Alpha Väterkind', Grid.Cells[1, 3]);
+    AssertEquals('Alpha, Väterkind', Grid.Cells[1, 3]);
     AssertTrue(Pos('Mehrdeutige ausgelassen', Forms[0].BearbeitenFrame.lblWert7.Caption) > 0);
     AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     ChildStatus := Modules[0].GetConfiguredChildren(Sources[0], FatherField,
@@ -5564,7 +5564,7 @@ begin
     Grid := MainForm.EheFrame.grdPartner;
     AssertEquals(MainForm.EheFrame.lblWert67.Hint, 2, Grid.RowCount);
     AssertEquals('    20', Grid.Cells[0, 0]);
-    AssertEquals('Alpha Vater', Grid.Cells[1, 0]);
+    AssertEquals('Alpha, Vater', Grid.Cells[1, 0]);
     AssertEquals('', Grid.Cells[2, 0]);
     AssertEquals('', Grid.Cells[3, 0]);
     AssertEquals('ooK1950', Grid.Cells[4, 0]);
@@ -6121,10 +6121,10 @@ begin
     AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     AssertEquals(4, Grid.RowCount);
     AssertEquals('40', Grid.Cells[0, 1]);
-    AssertEquals('Alpha Beide', Grid.Cells[1, 1]);
+    AssertEquals('Alpha, Beide', Grid.Cells[1, 1]);
     AssertEquals('Vater und Mutter', Grid.Cells[2, 1]);
     AssertEquals('50', Grid.Cells[0, 2]);
-    AssertEquals('Alpha Väterkind', Grid.Cells[1, 2]);
+    AssertEquals('Alpha, Väterkind', Grid.Cells[1, 2]);
     AssertEquals('Vater', Grid.Cells[2, 2]);
     AssertEquals('60', Grid.Cells[0, 3]);
     AssertEquals('Mutter', Grid.Cells[2, 3]);
@@ -6514,8 +6514,8 @@ begin
     end;
     CheckLayout;
     AssertTrue(Pos('Vornamen: Anna', Details(0)) > 0);
-    AssertTrue(Pos('Vater: 20 Alpha Anton', Details(0)) > 0);
-    AssertTrue(Pos('Mutter: 30 Alpha Berta', Details(0)) > 0);
+    AssertTrue(Pos('Vater: 20 Alpha, Anton', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: 30 Alpha, Berta', Details(0)) > 0);
     AssertEquals(10, Number(0));
     ComponentCountBefore := FailureModule.ComponentCount;
     FailureModule.Armed := True;
@@ -6525,10 +6525,10 @@ begin
     AssertEquals(ComponentCountBefore, FailureModule.ComponentCount);
     AssertTrue(Pos('Vater: (Anzeige fehlgeschlagen)', Details(0)) > 0);
     AssertTrue(Pos('Mutter: (Anzeige fehlgeschlagen)', Details(0)) > 0);
-    AssertEquals(0, Pos('Alpha Anton', Details(0)));
+    AssertEquals(0, Pos('Alpha, Anton', Details(0)));
     AssertEquals(10, Number(0));
     MainForms[0].DetailsFrame.BindParentNavigation(Modules[0]);
-    AssertTrue(Pos('Vater: 20 Alpha Anton', Details(0)) > 0);
+    AssertTrue(Pos('Vater: 20 Alpha, Anton', Details(0)) > 0);
     Navigate(0, True);
     AssertEquals('Elternteil ausgewählt.', Status(0));
     AssertEquals(20, Number(0));
@@ -6549,7 +6549,7 @@ begin
     AssertTrue(Pos('Vornamen: Berta', Details(0)) > 0);
     AssertTrue(Pos('Vater: (ungültiger Verweis)', Details(0)) > 0);
     AssertTrue(Pos('Mutter: (ungültiger Verweis)', Details(0)) > 0);
-    AssertEquals(0, Pos('Alpha Anton', Details(0)));
+    AssertEquals(0, Pos('Alpha, Anton', Details(0)));
     Navigate(0, True);
     AssertEquals('Elternverweis ist ungültig.', Status(0));
     AssertEquals(30, Number(0));
@@ -6587,7 +6587,7 @@ begin
     AssertEquals('Elternverweis ist ungültig.', Status(4));
     AssertEquals(10, Number(4));
     AssertTrue(Pos('Vater: (ungültiger Verweis)', Details(4)) > 0);
-    AssertTrue(Pos('Mutter: 30 Alpha Bérta', Details(4)) > 0);
+    AssertTrue(Pos('Mutter: 30 Alpha, Bérta', Details(4)) > 0);
 
     Sources[0].DataSet.First;
     Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
@@ -12037,12 +12037,12 @@ begin
       ChildGrid.RowCount);
     AssertEquals('    11', ChildGrid.Cells[1, 0]);
     AssertEquals('', ChildGrid.Cells[0, 0]);
-    AssertEquals('Mustermann Erwin', ChildGrid.Cells[2, 0]);
-    AssertEquals('* 1972', ChildGrid.Cells[3, 0]);
+    AssertEquals('Mustermann, Erwin', ChildGrid.Cells[2, 0]);
+    AssertEquals('1972', ChildGrid.Cells[3, 0]);
     AssertEquals('     6', ChildGrid.Cells[1, 1]);
     AssertEquals('A', ChildGrid.Cells[0, 1]);
-    AssertEquals('Schuechter Markus', ChildGrid.Cells[2, 1]);
-    AssertEquals('* 1963', ChildGrid.Cells[3, 1]);
+    AssertEquals('Schuechter, Markus', ChildGrid.Cells[2, 1]);
+    AssertEquals('1963', ChildGrid.Cells[3, 1]);
     AssertTrue(EditFrame.ViewModel.KinderSprung(0, Number));
     AssertEquals(11, Number);
     AssertTrue(EditFrame.ViewModel.KinderSprung(1, Number));
@@ -12092,7 +12092,7 @@ begin
       ChildGrid.RowCount);
     AssertEquals('     6', ChildGrid.Cells[1, 0]);
     AssertEquals('A', ChildGrid.Cells[0, 0]);
-    AssertEquals('* 1963', ChildGrid.Cells[3, 0]);
+    AssertEquals('1963', ChildGrid.Cells[3, 0]);
     AssertEquals(1, EditFrame.ViewModel.KinderAnzahl);
     AssertTrue(EditFrame.ViewModel.KinderSprung(0, Number));
     AssertEquals(6, Number);
@@ -12317,19 +12317,19 @@ begin
     AssertTrue('Vettern list must be visible.', Grid.Visible);
     AssertEquals(6, Grid.RowCount);
     AssertEquals('6', Grid.Cells[0, 0]);
-    AssertEquals('Vetter(n) von Schuechter Markus', Grid.Cells[1, 0]);
-    AssertEquals('* 1963', Grid.Cells[2, 0]);
+    AssertEquals('Vetter(n) von Schuechter, Markus', Grid.Cells[1, 0]);
+    AssertEquals('1963', Grid.Cells[2, 0]);
     AssertEquals('Onkel:', Grid.Cells[1, 1]);
     AssertEquals('1', Grid.Cells[0, 2]);
-    AssertEquals('Mustermann Max, Manfred', Grid.Cells[1, 2]);
-    AssertEquals('* 1943', Grid.Cells[2, 2]);
+    AssertEquals('Mustermann, Max, Manfred', Grid.Cells[1, 2]);
+    AssertEquals('1943', Grid.Cells[2, 2]);
     AssertEquals('9', Grid.Cells[0, 3]);
-    AssertEquals('Mustermann Hans', Grid.Cells[1, 3]);
-    AssertEquals('* 1942', Grid.Cells[2, 3]);
+    AssertEquals('Mustermann, Hans', Grid.Cells[1, 3]);
+    AssertEquals('1942', Grid.Cells[2, 3]);
     AssertEquals('Cousin(s):', Grid.Cells[1, 4]);
     AssertEquals('11', Grid.Cells[0, 5]);
-    AssertEquals('Mustermann Erwin', Grid.Cells[1, 5]);
-    AssertEquals('* 1972', Grid.Cells[2, 5]);
+    AssertEquals('Mustermann, Erwin', Grid.Cells[1, 5]);
+    AssertEquals('1972', Grid.Cells[2, 5]);
     CloseButton := EditFrame.FindComponent('CloseRelativesButton') as TSpeedButton;
     AssertNotNull(CloseButton);
     AssertTrue(CloseButton.Visible);
@@ -12339,7 +12339,7 @@ begin
     BasenItem.Click;
     AssertTrue('Basen list must be visible.', Grid.Visible);
     AssertEquals(2, Grid.RowCount);
-    AssertEquals('Base(n) von Schuechter Markus', Grid.Cells[1, 0]);
+    AssertEquals('Base(n) von Schuechter, Markus', Grid.Cells[1, 0]);
     AssertEquals('Tante(n):', Grid.Cells[1, 1]);
     Key := VK_ESCAPE;
     Grid.OnKeyDown(Grid, Key, []);
@@ -12479,7 +12479,7 @@ begin
     Entry := TAHW52MenuEintrag(GeheZuMenu.Items[0]);
     AssertEquals(18, Entry.Aktion.Ziel);
     AssertEquals(Ord(fmVater), Ord(Entry.Aktion.Art));
-    AssertEquals('V: Schuechter Wilhelm (18)', Entry.Caption);
+    AssertEquals('V: Schuechter, Wilhelm (1938-) (18)', Entry.Caption);
     EntryItem := GeheZuMenu.Items[0];
     EntryItem.OnClick(EntryItem);
     AssertEquals('Gehe zu must select the target person.', 18,
@@ -13221,9 +13221,9 @@ begin
     AssertNotNull(AdoptFather);
     AssertNotNull(AdoptMother);
     AssertTrue('Adoptive father edit visible.', AdoptFather.Visible);
-    AssertEquals('A: 1 Mustermann Max, Manfred', AdoptFather.Text);
+    AssertEquals('A: 1 Mustermann, Max, Manfred (1943-)', AdoptFather.Text);
     AssertTrue('Adoptive mother edit visible.', AdoptMother.Visible);
-    AssertEquals('A: 17 Mustermann Mathilde', AdoptMother.Text);
+    AssertEquals('A: 17 Mustermann, Mathilde (1940-)', AdoptMother.Text);
     FullParentWidth := AdoptFather.Left + AdoptFather.Width - EditFrame.edtName.Left;
     AssertTrue('Biological father edit shrinks for adoptive father.',
       EditFrame.edtName.Width = AdoptFather.Left - EditFrame.edtName.Left - 4);

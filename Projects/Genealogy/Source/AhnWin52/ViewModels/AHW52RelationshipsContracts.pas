@@ -20,6 +20,8 @@ type
     PartnerNumber: LongInt;
     Surname: string;
     GivenNames: string;
+    Familienname: string;
+    Personenname: string;
     BirthDisplay: string;
     DeathDisplay: string;
     RelationshipDisplay: string;
