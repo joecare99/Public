@@ -45,7 +45,7 @@ type
     procedure TestSuchfeldExitLaesstFilterFokus;
     procedure TestLokaleDatenquelle;
     procedure TestEnterLoestNamenssucheAus;
-    procedure TestTop500ManuellAusBeiKleinemBestand;
+    procedure TestTop500DisabledOnlyForSmallResult;
     procedure TestSchnellfilterFindetNameVornameUndAKA;
     procedure TestTop500BegrenztFilterUndCheckboxErweitert;
     procedure TestGridHeaderSortiertNachSpalte;
@@ -424,28 +424,47 @@ begin
   CheckEquals('Joe', FSuchAuftrag.Vorname);
 end;
 
-procedure TAuswahlTests.TestTop500ManuellAusBeiKleinemBestand;
+procedure TAuswahlTests.TestTop500DisabledOnlyForSmallResult;
 var
   dataset: TClientDataSet;
+  I: Integer;
 begin
   dataset := TClientDataSet.Create(nil);
   try
     dataset.FieldDefs.Add('Nummer', ftInteger);
+    dataset.FieldDefs.Add('Name', ftString, 40);
+    dataset.FieldDefs.Add('Vornamen', ftString, 40);
+    dataset.FieldDefs.Add('Namex', ftString, 60);
     dataset.CreateDataSet;
-    dataset.AppendRecord([1]);
+    for I := 1 to 701 do
+      if I <= 100 then
+        dataset.AppendRecord([I, 'Other' + IntToStr(I), 'Vorname', ''])
+      else if I <= 700 then
+        dataset.AppendRecord([I, 'Muller' + IntToStr(I), 'Vorname', ''])
+      else
+        dataset.AppendRecord([I, 'RareMatch', 'Vorname', '']);
     FFrame.BindeDaten(dataset);
-    FFrame.chkTop500.Checked := False;
     FFrame.AuswahlAktivieren;
+    FFrame.chkTop500.Checked := False;
+    FFrame.edtSchnellfilter.Text := 'rare';
+    FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
     Check(FFrame.chkTop500.Enabled,
-      'Ungewaehltes Top 500 bleibt bei kleinem Bestand aktivierbar');
+      'Ungewaehltes Top 500 bleibt bei weniger als 500 Treffern verfuegbar');
     Check(not FFrame.chkTop500.Checked);
 
     FFrame.chkTop500.Checked := True;
     FFrame.chkTop500Click(FFrame.chkTop500);
-    Check(not FFrame.chkTop500.Checked,
-      'Ein angewaehltes Top 500 wird bei kleinem Bestand abgewaehlt');
+    Check(FFrame.chkTop500.Checked,
+      'Die wegen weniger Treffern deaktivierte Checkbox bleibt angewaehlt');
     Check(not FFrame.chkTop500.Enabled,
-      'Nur das angewaehlte Top 500 wird bei kleinem Bestand deaktiviert');
+      'Angewaehltes Top 500 wird bei weniger als 500 Treffern deaktiviert');
+
+    FFrame.edtSchnellfilter.Text := 'mull';
+    FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
+    CheckEquals(500, FFrame.dscAuswahl.DataSet.RecordCount,
+      'Die neue Suche erreicht die 500-Treffer-Grenze');
+    Check(FFrame.chkTop500.Enabled,
+      'Bei 500 Treffern wird Top 500 wieder verfuegbar');
   finally
     FFrame.BindeDaten(nil);
     dataset.Free;
@@ -472,10 +491,8 @@ begin
     FFrame.AuswahlAktivieren;
     Check(FFrame.dscAuswahl.DataSet = dataset,
       'Leerer Schnellfilter laesst die gemeinsame Quelle gebunden');
-    Check(not FFrame.chkTop500.Enabled,
-      'Bei weniger als 500 Datensaetzen ist Top 500 deaktiviert');
-    Check(not FFrame.chkTop500.Checked,
-      'Bei kleinem Bestand ist sichtbar, dass alle Datensaetze angezeigt sind');
+    Check(FFrame.chkTop500.Enabled,
+      'Ohne Filterergebnis bleibt Top 500 verfuegbar');
     dataset.AfterScroll := QuelldatenNachScroll;
     FFrame.edtSchnellfilter.Text := 'mull';
     FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
@@ -487,6 +504,10 @@ begin
       'DBGrid wird nach der Quellensuche wieder verbunden');
     CheckEquals(3, raster.RecordCount,
       'Name, Vorname und AKA werden durchsucht, nicht der Familienname-Anteil');
+    Check(not FFrame.chkTop500.Enabled,
+      'Top 500 wird bei weniger als 500 Ergebnistreffern deaktiviert');
+    Check(FFrame.chkTop500.Checked,
+      'Bei deaktivierter Ergebnisgrenze bleibt die Checkbox angewaehlt');
     CheckEquals(1, raster.FieldByName('Nummer').AsInteger);
     Check(raster.Locate('Nummer', 2, []), 'Vorname trifft den Filter');
     Check(raster.Locate('Nummer', 3, []), 'AKA trifft den Filter');
@@ -510,6 +531,8 @@ begin
     FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
     Check(FFrame.dscAuswahl.DataSet = dataset,
       'Leeren stellt auch nach Sortierung die volle Quelle wieder her');
+    Check(FFrame.chkTop500.Enabled,
+      'Ohne Filter wird Top 500 wieder verfuegbar');
     CheckEquals(4, dataset.RecordCount);
   finally
     dataset.AfterScroll := nil;
@@ -544,6 +567,8 @@ begin
     raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
     CheckEquals(500, raster.RecordCount,
       'Top 500 begrenzt die passenden Ausgabesaetze');
+    Check(FFrame.chkTop500.Enabled,
+      'Bei genau 500 Ergebnissen bleibt die Checkbox verfuegbar');
     Check(raster.Locate('Nummer', 101, []),
       'Treffer nach Quell-Datensatz 100 werden durchsucht');
     Check(raster.Locate('Nummer', 600, []),

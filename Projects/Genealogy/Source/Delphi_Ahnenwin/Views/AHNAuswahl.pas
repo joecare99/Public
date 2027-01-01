@@ -26,8 +26,6 @@ type
     FPersonenRaster: TClientDataSet;
     FPersonenRasterBereit, FPersonenRasterTop500,
       FPersonenRasterMitFilter, FSortAktiv: Boolean;
-    FTop500ZustandBekannt, FTop500AutoDeaktiviert,
-      FTop500Aktualisierung: Boolean;
     FFilterText, FFilterTextKlein: string;
     FFilterBegriffe: TStringList;
     procedure MeldeSuche(AQuelle: TAuswahlSuchQuelle;
@@ -227,8 +225,8 @@ end;
 
 procedure TAuswahlFrame.AktualisiereSchnellfilter;
 begin
-  AktualisiereTop500Status;
   SetzeSchnellfilter(edtSchnellfilter.Text);
+  chkTop500.Enabled := True;
   if FFilterText = '' then
   begin
     if FPersonenRasterBereit then
@@ -249,74 +247,14 @@ begin
   FPersonenRasterBereit := False;
   LadePersonenRaster(chkTop500.Checked);
   FPersonenRaster.First;
+  AktualisiereTop500Status;
 end;
 
 procedure TAuswahlFrame.AktualisiereTop500Status;
-var
-  Bookmark: TBookmark;
-  HatBookmark: Boolean;
-  GridDatenquelle: TDataSource;
-  Datensaetze: Integer;
 begin
-  if FTop500ZustandBekannt or (FQuelldaten = nil) or
-    not FQuelldaten.Active or
-    (FQuelldaten.State in [dsEdit, dsInsert]) then Exit;
-
-  GridDatenquelle := dbgPersonen.DataSource;
-  dbgPersonen.DataSource := nil;
-  FQuelldaten.DisableControls;
-  Bookmark := nil;
-  HatBookmark := False;
-  try
-    try
-      Bookmark := FQuelldaten.GetBookmark;
-      HatBookmark := Bookmark <> nil;
-      FQuelldaten.First;
-      Datensaetze := 0;
-      while not FQuelldaten.Eof and (Datensaetze < 500) do
-      begin
-        Inc(Datensaetze);
-        if Datensaetze < 500 then FQuelldaten.Next;
-      end;
-      FTop500ZustandBekannt := True;
-      FTop500Aktualisierung := True;
-      try
-        if Datensaetze < 500 then
-        begin
-          if chkTop500.Checked then
-          begin
-            FTop500AutoDeaktiviert := True;
-            chkTop500.Checked := False;
-          end;
-          chkTop500.Enabled := not FTop500AutoDeaktiviert;
-        end
-        else
-        begin
-          chkTop500.Enabled := True;
-          if FTop500AutoDeaktiviert then
-          begin
-            chkTop500.Checked := True;
-            FTop500AutoDeaktiviert := False;
-          end;
-        end;
-      finally
-        FTop500Aktualisierung := False;
-      end;
-    finally
-      if HatBookmark then
-      begin
-        try
-          if FQuelldaten.BookmarkValid(Bookmark) then
-            FQuelldaten.GotoBookmark(Bookmark);
-        finally
-          FQuelldaten.FreeBookmark(Bookmark);
-        end;
-      end;
-    end;
-  finally
-    FQuelldaten.EnableControls;
-    dbgPersonen.DataSource := GridDatenquelle;
-  end;
+  chkTop500.Enabled := not chkTop500.Checked or
+    (FFilterText = '') or not FPersonenRasterBereit or
+    (FPersonenRaster.RecordCount >= 500);
 end;
 
 procedure TAuswahlFrame.SetzeSchnellfilter(const AText: string);
@@ -355,18 +293,7 @@ begin
   FPersonenRasterTop500 := False;
   FPersonenRasterMitFilter := False;
   FSortAktiv := False;
-  FTop500ZustandBekannt := False;
   chkTop500.Enabled := True;
-  if FTop500AutoDeaktiviert then
-  begin
-    FTop500Aktualisierung := True;
-    try
-      chkTop500.Checked := True;
-    finally
-      FTop500Aktualisierung := False;
-    end;
-    FTop500AutoDeaktiviert := False;
-  end;
   dscAuswahl.DataSet := ADataSet;
 end;
 
@@ -378,8 +305,7 @@ end;
 procedure TAuswahlFrame.AuswahlAktivieren;
 begin
   SetzeSchnellfilter('');
-  FTop500ZustandBekannt := False;
-  FTop500ZustandBekannt := False;
+  chkTop500.Enabled := True;
   FPersonenRaster.Filtered := False;
   FPersonenRaster.IndexFieldNames := '';
   FPersonenRasterBereit := False;
@@ -390,7 +316,6 @@ begin
   edtNameOderNummer.Text := '';
   edtVornamen.Text := '';
   edtSchnellfilter.Text := '';
-  AktualisiereTop500Status;
   if edtNameOderNummer.CanFocus then
     edtNameOderNummer.SetFocus;
 end;
@@ -414,6 +339,7 @@ begin
     FPersonenRasterTop500 := False;
     FPersonenRasterMitFilter := False;
     FSortAktiv := False;
+    chkTop500.Enabled := True;
     dscAuswahl.DataSet := FQuelldaten;
     edtSchnellfilter.Text := '';
     if Assigned(FAktionen) then
@@ -438,9 +364,6 @@ end;
 
 procedure TAuswahlFrame.chkTop500Click(Sender: TObject);
 begin
-  if FTop500Aktualisierung then Exit;
-  FTop500ZustandBekannt := False;
-  AktualisiereTop500Status;
   if Trim(edtSchnellfilter.Text) <> '' then
     AktualisiereSchnellfilter;
 end;
@@ -532,6 +455,7 @@ begin
   FPersonenRaster.IndexFieldNames := Column.FieldName;
   FSortAktiv := True;
   FPersonenRaster.First;
+  AktualisiereTop500Status;
 end;
 
 end.

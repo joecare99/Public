@@ -77,10 +77,11 @@ Checkbox `Top 500` ist standardmaessig aktiv und
 begrenzt die Ausgabe auf 500 passende Datensaetze. Die Suche laeuft dabei ueber
 den gesamten Bestand weiter, bis 500 Treffer erreicht sind oder das Ende
 erreicht ist; ohne Haken werden alle Treffer ausgegeben und das kann laenger
-dauern. Bei weniger als 500 Quelldatensaetzen wird `Top 500` nur dann
-automatisch abgewählt und deaktiviert, wenn es angehakt war; ist es bereits
-ausgeschaltet, bleibt die Checkbox verfügbar. Bei leerem Filter bleibt die
-ungefilterte BDE-Liste gebunden. Erst bei einem Filter oder einer Sortierung
+dauern. Bei weniger als 500 Filtertreffern wird `Top 500` nur dann deaktiviert,
+wenn es angehakt ist; der Haken bleibt gesetzt und die Option wird wieder
+verfügbar, sobald eine neue Suche 500 Treffer erreicht. Bei abgewähltem Top
+500 bleibt die Checkbox verfügbar. Bei leerem Filter bleibt die ungefilterte
+BDE-Liste gebunden. Erst bei einem Filter oder einer Sortierung
 wird ein lokaler Snapshot angelegt, sodass das Betreten des Tabs keine
 Vollkopie ausloest.
 Beim Aufbau wird das Grid
