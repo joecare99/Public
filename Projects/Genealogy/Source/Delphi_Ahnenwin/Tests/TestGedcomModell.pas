@@ -21,6 +21,7 @@ type
     procedure TestRufnameSpitznameUndTodesursache;
     procedure TestVornamenMitKomma;
     procedure TestTagKontexteUndNamensfakten;
+    procedure TestTypisierteNamensvarianten;
   private
     FDatei: string;
     procedure Schreibe(const AText: string);
@@ -154,6 +155,41 @@ begin
     P := M.Person('@I3@');
     CheckEquals('Otto Emil', P.Vornamen);
     CheckEquals('Muster', P.Name);
+  finally
+    M.Free;
+    D.Free;
+  end;
+end;
+
+procedure TGedcomModellTests.TestTypisierteNamensvarianten;
+var
+  D: TGedcomDokument;
+  M: TGedcomModell;
+  P: TGedcomPerson;
+begin
+  Schreibe('0 @I1@ INDI'#13#10 +
+    '1 NAME Friedrich /Mueller/'#13#10 +
+    '2 TYPE married'#13#10 +
+    '1 NAME Friedrich /Mayer/'#13#10 +
+    '2 TYPE maiden'#13#10 +
+    '0 @I2@ INDI'#13#10 +
+    '1 NAME Anna /Schork/'#13#10 +
+    '2 TYPE married'#13#10'0 TRLR'#13#10);
+  D := TGedcomDokument.Create;
+  M := nil;
+  try
+    D.LadeDatei(FDatei);
+    M := TGedcomModell.Create(D);
+    P := M.Person('@I1@');
+    CheckEquals('Friedrich', P.Vornamen);
+    CheckEquals('Mayer', P.Name);
+    CheckEquals(1, P.Familiennamen.Count);
+    CheckEquals('Mueller', P.Familiennamen[0]);
+    P := M.Person('@I2@');
+    CheckEquals('Anna', P.Vornamen);
+    CheckEquals('', P.Name);
+    CheckEquals(1, P.Familiennamen.Count);
+    CheckEquals('Schork', P.Familiennamen[0]);
   finally
     M.Free;
     D.Free;

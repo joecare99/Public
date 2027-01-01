@@ -16,7 +16,8 @@ interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, DB, DBCtrls,
-  AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo, AHNWinModel, AHNEheDaten,
+  AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo, AHNVirtuelleEditoren,
+  AHNWinModel, AHNEheDaten,
   AHNDatumsDaten;
 
 type
@@ -38,6 +39,8 @@ type
     procedure OrtsfeldVerlassen(ACombo: TDBComboBox);
   published
     dscEhe: TDataSource;
+    dscFamilienname: TDataSource;
+    shpFamiliennameWarnung: TShape;
     { Original-Adressen siehe AHNHauptfenster.pas / Hauptfenster.dfm. }
     shpWert8: TShape;
     shpWert6: TShape;
@@ -66,6 +69,8 @@ type
     dbeSamonat: TTextHintDBEdit;
     dbeSajahr: TTextHintDBEdit;
     dbeSatrauz: TTextHintDBEdit;
+    lblFamilienname: TLabel;
+    dbeFamilienname: TPersonenFamiliennameEdit;
     dbcVerbind: TTextHintDBComboBox;
     dbeSchtag: TDatumTagComboBox;
     dbeSchmonat: TTextHintDBEdit;
@@ -91,6 +96,7 @@ type
   public
     destructor Destroy; override;
     procedure BindeDaten(ADataSet: TDataSet);
+    procedure BindeFamiliennameDaten(ADataSet: TDataSet);
     procedure SetzeVerbindungBearbeitbar(ABearbeitbar: Boolean);
     procedure SetzeEheAktionen(const AAktionen: IEheAktionen);
     procedure SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
@@ -200,6 +206,11 @@ end;
 procedure TEheFrame.BindeDaten(ADataSet: TDataSet);
 begin
   dscEhe.DataSet := ADataSet;
+end;
+
+procedure TEheFrame.BindeFamiliennameDaten(ADataSet: TDataSet);
+begin
+  dscFamilienname.DataSet := ADataSet;
   cmbWert20.DataSource := dscEhe;
   cmbWert21.DataSource := dscEhe;
   cmbWert22.DataSource := dscEhe;

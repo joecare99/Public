@@ -21,12 +21,106 @@ type
     procedure TestCHANErkenntNurVorhandeneZeitwerte;
     procedure TestSichtbarerKommentarFiltertNurDenKopf;
     procedure TestAusgabePersonenfelderMitOptionen;
+    procedure TestFamiliennameAlsNamexAnteil;
+    procedure TestNamexEditorenSynchronisierenVirtuelleWerte;
   end;
 
 implementation
 
-uses SysUtils, AHNVirtuelleFelder;
+uses SysUtils, Forms, Controls, Graphics, DB, BufDataset, AHNVirtuelleFelder,
+  AHNFamilienname, AHNVirtuelleEditoren;
 
+procedure TVirtuelleFelderTests.TestFamiliennameAlsNamexAnteil;
+var
+  Teile: TNamexTeile;
+  Namex: string;
+begin
+  ZerlegeNamex('AKA1; AKA2 verh. FAM1; FAM2', Teile);
+  AssertEquals('AKA1, AKA2', Teile.Alias);
+  AssertEquals('FAM1, FAM2', Teile.Familienname);
+  AssertEquals(Ord(nfaVerheiratet), Ord(Teile.Art));
+  Namex := SetzeNamexAlias('AKA1; AKA2 verh. FAM1; FAM2', 'AKA3; AKA4');
+  AssertEquals('AKA3, AKA4 verh. FAM1, FAM2', Namex);
+  AssertEquals('AKA1, AKA2 marr. Neue Familie',
+    SetzeNamexFamilienname('AKA1; AKA2 marr. Alte Familie', 'Neue Familie'));
+  AssertEquals('verh. Muster', SetzeNamexFamilienname('', 'Muster'));
+  ZerlegeNamex('verh. Muster', Teile);
+  AssertEquals('', Teile.Alias);
+  AssertEquals('Muster', Teile.Familienname);
+  ZerlegeNamex('AKA (Mayer)', Teile);
+  AssertEquals('AKA', Teile.Alias);
+  AssertEquals('Mayer', Teile.Familienname);
+  AssertEquals('AKA (Meyer)',
+    SetzeNamexFamilienname('AKA (Mayer)', 'Meyer'));
+  AssertEquals('AKA', SetzeNamexFamilienname('AKA (Mayer)', ''));
+  Namex := KuerzeNamex(
+    SetzeNamexFamilienname(StringOfChar('A', 55), 'Müller, Meyer'), 60);
+  AssertTrue(Length(Namex) <= 60);
+  ZerlegeNamex(Namex, Teile);
+  AssertEquals('Müller, Meyer', Teile.Familienname);
+end;
+
+procedure TVirtuelleFelderTests.TestNamexEditorenSynchronisierenVirtuelleWerte;
+var
+  Formular: TForm;
+  Daten: TBufDataset;
+  Quelle: TDataSource;
+  AliasEdit: TPersonenAKAEdit;
+  FamiliennameEdit: TPersonenFamiliennameEdit;
+begin
+  Application.Initialize;
+  Formular := TForm.Create(nil);
+  try
+    Daten := TBufDataset.Create(Formular);
+    Daten.FieldDefs.Add('Namex', ftString, 60);
+    Daten.CreateDataset;
+    Daten.Open;
+    Daten.Append;
+    Daten.FieldByName('Namex').AsString := 'AKA1; AKA2 marr. FAM1; FAM2';
+    Daten.Post;
+    Quelle := TDataSource.Create(Formular);
+    Quelle.DataSet := Daten;
+    AliasEdit := TPersonenAKAEdit.Create(Formular);
+    AliasEdit.Parent := Formular;
+    AliasEdit.DataField := 'Namex';
+    AliasEdit.DataSource := Quelle;
+    FamiliennameEdit := TPersonenFamiliennameEdit.Create(Formular);
+    FamiliennameEdit.Parent := Formular;
+    FamiliennameEdit.DataField := 'Namex';
+    FamiliennameEdit.DataSource := Quelle;
+    Formular.Show;
+    Application.ProcessMessages;
+    AssertEquals('AKA1, AKA2', AliasEdit.Text);
+    AssertEquals('FAM1, FAM2', FamiliennameEdit.Text);
+
+    Daten.Edit;
+    FamiliennameEdit.SetFocus;
+    FamiliennameEdit.Text := 'Mueller, Schork';
+    Daten.Post;
+    AssertEquals('AKA1, AKA2 marr. Mueller, Schork',
+      Daten.FieldByName('Namex').AsString);
+    AssertEquals('AKA1, AKA2', AliasEdit.Text);
+
+    Daten.Edit;
+    AliasEdit.SetFocus;
+    AliasEdit.Text := 'Neuer AKA 1; Neuer AKA 2';
+    Daten.Post;
+    AssertEquals('Neuer AKA 1, Neuer AKA 2 marr. Mueller, Schork',
+      Daten.FieldByName('Namex').AsString);
+    AssertEquals('Mueller, Schork', FamiliennameEdit.Text);
+
+    Daten.Edit;
+    FamiliennameEdit.SetFocus;
+    FamiliennameEdit.Text := StringOfChar('X', 70);
+    AssertTrue(FamiliennameEdit.ShowHint);
+    AssertTrue(FamiliennameEdit.Color <> clWindow);
+    Daten.Post;
+    AssertEquals(60, Length(Daten.FieldByName('Namex').AsString));
+    AssertEquals(54, Length(FamiliennameEdit.Text));
+  finally
+    Formular.Free;
+  end;
+end;
 procedure TVirtuelleFelderTests.TestGeschuetzteZeilenNurAmKommentarAnfang;
 var
   Virtuell, Sichtbar: string;

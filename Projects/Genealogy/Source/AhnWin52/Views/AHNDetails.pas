@@ -47,6 +47,9 @@ type
     lblWochentagTaufe: TLabel;
     lblWochentagGeburt: TLabel;
     lblAndereNamensschreibweisen: TLabel;
+    lblFamilienname: TLabel;
+    shpAKAWarnung: TShape;
+    shpFamiliennameWarnung: TShape;
     lblHeirat: TLabel;
     lblKirchlich: TLabel;
     lblTrauzeugen: TLabel;
@@ -79,7 +82,8 @@ type
     dbeGeschlecht: TGeschlechtComboBox;
     dbcReligion: TReligionComboBox;
     dbcLebt: TDBCheckBox;
-    dbeNamex: TTextHintDBEdit;
+    dbeNamex: TPersonenAKAEdit;
+    dbeFamilienname: TPersonenFamiliennameEdit;
     edtWert4: TEdit;
     edtWert30: TEdit;
     edtWert15: TEdit;
@@ -442,7 +446,11 @@ begin
     begin
       if Components[I] = FCommentEdit then Continue;
       if Components[I] is TDBEdit then
-        TDBEdit(Components[I]).DataSource := FPersonSource
+      begin
+        if (Components[I] <> dbeNamex) and
+           (Components[I] <> dbeFamilienname) then
+          TDBEdit(Components[I]).DataSource := FPersonSource;
+      end
       else if Components[I] is TDBComboBox then
         TDBComboBox(Components[I]).DataSource := FPersonSource
       else if Components[I] is TDBCheckBox then
@@ -458,12 +466,28 @@ begin
     cmbWert14.Enabled := False;
     cmbWert15.Enabled := False;
   end;
+  dbeNamex.DataSource := nil;
+  dbeFamilienname.DataSource := nil;
   FPersonSource.DataSet := ADataSet;
   for I := 0 to ComponentCount - 1 do
   begin
     if Components[I] = FCommentEdit then Continue;
     if Components[I] is TDBEdit then
-      TDBEdit(Components[I]).DataSource := FPersonSource
+    begin
+      if ((Components[I] = dbeNamex) or
+          (Components[I] = dbeFamilienname)) and
+         ((FPersonSource.DataSet = nil) or
+          (FPersonSource.DataSet.Active and
+           (FPersonSource.DataSet.FindField(
+             TDBEdit(Components[I]).DataField) = nil)) or
+          (not FPersonSource.DataSet.Active and
+           (FPersonSource.DataSet.FieldDefs.Count > 0) and
+           (FPersonSource.DataSet.FieldDefs.IndexOf(
+             TDBEdit(Components[I]).DataField) < 0))) then
+        TDBEdit(Components[I]).DataSource := nil
+      else
+        TDBEdit(Components[I]).DataSource := FPersonSource;
+    end
     else if Components[I] is TDBComboBox then
       TDBComboBox(Components[I]).DataSource := FPersonSource
     else if Components[I] is TDBCheckBox then
@@ -940,6 +964,7 @@ begin
   BindDetailDBEdit(dbeBeruf, ASource, 'Beruf');
   BindDetailDBEdit(dbeVornamen, ASource, 'Vornamen');
   BindDetailDBEdit(dbeNamex, ASource, 'Namex');
+  BindDetailDBEdit(dbeFamilienname, ASource, 'Namex');
   BindDetailDBEdit(dbeRufname, ASource, 'Rufname');
 
   BindDetailDBCombo(dbcReligion, ASource, 'Religion');

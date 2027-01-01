@@ -19,7 +19,8 @@ procedure OrdneVorfahrenLueckenfuellung(var ARaster: TChartRows;
   AHalbspalten: Integer);
 procedure OrdneHorizontaleVorfahren(var ARaster: TChartRows);
 procedure OrdneNachfahren(var ARaster: TChartRows; AAnzahl: Integer;
-  Vertikal: Boolean);
+  Vertikal: Boolean; AZentriert: Boolean = False;
+  AHalbspalten: Integer = 0);
 
 implementation
 
@@ -1216,10 +1217,14 @@ begin
 end;
 
 procedure OrdneNachfahren(var ARaster: TChartRows; AAnzahl: Integer;
-  Vertikal: Boolean);
+  Vertikal: Boolean; AZentriert: Boolean; AHalbspalten: Integer);
 var
   daten: array of TLayoutZeile;
-  anzahl, i, vater, mutter, gruppe, partner: Integer;
+  anzahl, i, vater, mutter, gruppe, partner, Generation, Querachse,
+    Zeile, J, Alt, Abstand, MaximumGeneration,
+    BreitesteGeneration, Minimum, Maximum, BreitesteBreite, Zielmitte,
+    Verschiebung, GlobalMinimum: Integer;
+  Zeilen, AltPositionen, NeuePositionen, Minima, Maxima: array of Integer;
 
   function Gueltig(AZeile: Integer): Boolean;
   begin
@@ -1304,6 +1309,94 @@ begin
   for i := 1 to anzahl do
     if daten[i].Position > 0 then
       SetzePosition(i, daten[i].Position);
+
+  if not AZentriert and (AHalbspalten <= 0) then Exit;
+  if AHalbspalten < 0 then AHalbspalten := 0
+  else if AHalbspalten > 2 then AHalbspalten := 2;
+  if Vertikal then
+    Querachse := 0
+  else
+    Querachse := 1;
+  MaximumGeneration := 0;
+  for i := 1 to anzahl do
+    if (ARaster[i][3] > 0) and
+       (ARaster[i][5] > MaximumGeneration) then
+      MaximumGeneration := ARaster[i][5];
+  SetLength(Minima, MaximumGeneration + 1);
+  SetLength(Maxima, MaximumGeneration + 1);
+  SetLength(Zeilen, anzahl + 1);
+  SetLength(AltPositionen, anzahl + 1);
+  SetLength(NeuePositionen, anzahl + 1);
+  BreitesteGeneration := 0;
+  BreitesteBreite := -1;
+  for Generation := 1 to MaximumGeneration do
+  begin
+    J := 0;
+    for i := 1 to anzahl do
+      if (ARaster[i][3] > 0) and (ARaster[i][5] = Generation) then
+      begin
+        Zeilen[J] := i;
+        AltPositionen[J] := ARaster[i][Querachse];
+        Inc(J);
+      end;
+    if J = 0 then Continue;
+    for i := 1 to J - 1 do
+    begin
+      Zeile := Zeilen[i];
+      Alt := AltPositionen[i];
+      partner := i - 1;
+      while (partner >= 0) and (AltPositionen[partner] > Alt) do
+      begin
+        Zeilen[partner + 1] := Zeilen[partner];
+        AltPositionen[partner + 1] := AltPositionen[partner];
+        Dec(partner);
+      end;
+      Zeilen[partner + 1] := Zeile;
+      AltPositionen[partner + 1] := Alt;
+    end;
+    NeuePositionen[0] := 2 * AltPositionen[0];
+    for i := 1 to J - 1 do
+    begin
+      Abstand := AltPositionen[i] - AltPositionen[i - 1];
+      if Abstand < 1 then Abstand := 1;
+      Abstand := 2 * Abstand - AHalbspalten;
+      if Abstand < 2 then Abstand := 2;
+      NeuePositionen[i] := NeuePositionen[i - 1] + Abstand;
+    end;
+    Minimum := NeuePositionen[0];
+    Maximum := NeuePositionen[J - 1];
+    Minima[Generation] := Minimum;
+    Maxima[Generation] := Maximum;
+    if Maximum - Minimum >= BreitesteBreite then
+    begin
+      BreitesteBreite := Maximum - Minimum;
+      BreitesteGeneration := Generation;
+    end;
+    for i := 0 to J - 1 do
+      ARaster[Zeilen[i]][Querachse] := NeuePositionen[i];
+  end;
+  if AZentriert and (BreitesteGeneration > 0) then
+  begin
+    Zielmitte := Minima[BreitesteGeneration] + Maxima[BreitesteGeneration];
+    GlobalMinimum := MaxInt;
+    for Generation := 1 to MaximumGeneration do
+      if Maxima[Generation] >= Minima[Generation] then
+      begin
+        Verschiebung :=
+          (Zielmitte - Minima[Generation] - Maxima[Generation]) div 2;
+        for i := 1 to anzahl do
+          if (ARaster[i][3] > 0) and (ARaster[i][5] = Generation) then
+          begin
+            Inc(ARaster[i][Querachse], Verschiebung);
+            if ARaster[i][Querachse] < GlobalMinimum then
+              GlobalMinimum := ARaster[i][Querachse];
+          end;
+      end;
+    if GlobalMinimum < 2 then
+      for i := 1 to anzahl do
+        if ARaster[i][3] > 0 then
+          Inc(ARaster[i][Querachse], 2 - GlobalMinimum);
+  end;
 end;
 
 end.

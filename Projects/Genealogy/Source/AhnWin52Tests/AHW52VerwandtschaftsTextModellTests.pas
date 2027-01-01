@@ -12,6 +12,7 @@ type
   published
     procedure PersonenereignisseUndOptionen;
     procedure VerbindungenNachGrafikmodus;
+    procedure EreignisdatumEinheitlichFormatiert;
   end;
 
 implementation
@@ -89,6 +90,47 @@ begin
     Optionen.MitVerbindungen := False;
     ErzeugeGrafiktexte(Person, Verbindungen, Optionen, Zeilen);
     AssertEquals(1, Zeilen.Count);
+  finally
+    Zeilen.Free;
+  end;
+end;
+
+procedure TVerwandtschaftsTextModellTests.EreignisdatumEinheitlichFormatiert;
+var
+  Person: TGrafikPerson;
+  Optionen: TGrafikTextOptionen;
+  Verbindungen: TGrafikVerbindungen;
+  Zeilen: TStringList;
+begin
+  AssertEquals('14.03.1850',
+    FormatiereGrafikEreignisdatum('14', '03', '1850'));
+  AssertEquals('Dez 1901',
+    FormatiereGrafikEreignisdatum('', '12', '1901'));
+  AssertEquals('vor Jun 1820',
+    FormatiereGrafikEreignisdatum('vor', 'Jun', '1820'));
+  AssertEquals('1820',
+    FormatiereGrafikEreignisdatum('..', '..', '1820'));
+  AssertEquals('',
+    FormatiereGrafikEreignisdatum('..', '..', '..'));
+
+  Person := Default(TGrafikPerson);
+  Person.Name := 'Test';
+  Person.Geburt.Monat := 'Jun';
+  Person.Geburt.Jahr := 'vor 1820';
+  Verbindungen := nil;
+  SetLength(Verbindungen, 1);
+  Verbindungen[0].Art := 'Ehe';
+  Verbindungen[0].Standesamt.Tag := '14';
+  Verbindungen[0].Standesamt.Monat := '03';
+  Verbindungen[0].Standesamt.Jahr := '1850';
+  Optionen := Default(TGrafikTextOptionen);
+  Optionen.Vorfahren := True;
+  Optionen.MitVerbindungen := True;
+  Zeilen := TStringList.Create;
+  try
+    ErzeugeGrafiktexte(Person, Verbindungen, Optionen, Zeilen);
+    AssertEquals('* vor Jun 1820', Zeilen[1]);
+    AssertEquals('oo 14.03.1850', Zeilen[3]);
   finally
     Zeilen.Free;
   end;

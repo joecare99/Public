@@ -61,6 +61,8 @@ begin
 
     Form.Konfigurieren(gmNachfahrenVertikal);
     Form.FormShow(nil);
+    AssertTrue(Form.chkZentriert.Visible);
+    AssertTrue(Form.cmbHalbspalten.Visible);
     AssertTrue(Form.chkBilder.Visible);
     AssertFalse(Form.chkKekul233Nr.Visible);
     AssertFalse(Form.lblBeginnmitKekNr.Visible);
@@ -147,12 +149,14 @@ procedure TGrafikoptionenTests.LayoutSteuerung;
 var
   Form: TForm12;
   Fehler: string;
-  AltZentriert: Boolean;
-  AltHalbspalten: Integer;
+  AltZentriert, AltNachfahrenZentriert: Boolean;
+  AltHalbspalten, AltNachfahrenHalbspalten: Integer;
 begin
   Application.Initialize;
   AltZentriert := gGrafikVorfahrenZentriert;
   AltHalbspalten := gGrafikVorfahrenLueckenHalbspalten;
+  AltNachfahrenZentriert := gGrafikNachfahrenZentriert;
+  AltNachfahrenHalbspalten := gGrafikNachfahrenLueckenHalbspalten;
   Form := TForm12.Create(nil);
   try
     gGrafikVorfahrenZentriert := False;
@@ -180,10 +184,25 @@ begin
     AssertTrue(Form.Uebernehmen(Fehler));
     AssertFalse(Form.Ergebnis.Zentriert);
     AssertEquals(0, Form.Ergebnis.Halbspalten);
+    gGrafikNachfahrenZentriert := False;
+    gGrafikNachfahrenLueckenHalbspalten := 2;
+    Form.Konfigurieren(gmNachfahrenHorizontal);
+    Form.FormShow(nil);
+    AssertTrue(Form.chkZentriert.Visible);
+    AssertFalse(Form.chkZentriert.Checked);
+    AssertEquals(2, Form.cmbHalbspalten.ItemIndex);
+    Form.chkZentriert.Checked := True;
+    AssertTrue(Form.Uebernehmen(Fehler));
+    AssertTrue(Form.Ergebnis.Zentriert);
+    AssertEquals(2, Form.Ergebnis.Halbspalten);
+    AssertTrue(gGrafikNachfahrenZentriert);
+    AssertEquals(2, gGrafikNachfahrenLueckenHalbspalten);
   finally
     Form.Free;
     gGrafikVorfahrenZentriert := AltZentriert;
     gGrafikVorfahrenLueckenHalbspalten := AltHalbspalten;
+    gGrafikNachfahrenZentriert := AltNachfahrenZentriert;
+    gGrafikNachfahrenLueckenHalbspalten := AltNachfahrenHalbspalten;
   end;
 end;
 

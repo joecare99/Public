@@ -14,6 +14,7 @@ type
     procedure ZentriertLaesstEinzelneElternZu;
     procedure LueckenfuellungHalbspalten;
     procedure HalbspaltenGeometrie;
+    procedure NachfahrenOptionenZentriertBeideAusrichtungen;
   end;
 
 implementation
@@ -160,6 +161,87 @@ begin
   finally
     Dispose(Ziel);
     Dispose(Original);
+  end;
+end;
+
+procedure TVorfahrenGrafikLayoutTests.NachfahrenOptionenZentriertBeideAusrichtungen;
+var
+  Raster: ^TChartRows;
+  Vertikal: Boolean;
+  Orientierung, I, J, Generation, Minimum, Maximum, Zielmitte: Integer;
+
+  procedure Fuellen;
+  begin
+    FillChar(Raster^, SizeOf(Raster^), 0);
+    Raster^[1][3] := 100; Raster^[1][5] := 1;
+    Raster^[2][3] := 200; Raster^[2][5] := 1;
+    Raster^[2][10] := 1; Raster^[2][11] := 100;
+    Raster^[3][3] := 300; Raster^[3][5] := 2;
+    Raster^[3][7] := 1; Raster^[3][8] := 2;
+    Raster^[4][3] := 400; Raster^[4][5] := 2;
+    Raster^[4][7] := 1; Raster^[4][8] := 2;
+    Raster^[5][3] := 500; Raster^[5][5] := 2;
+    Raster^[5][10] := 3; Raster^[5][11] := 300;
+    Raster^[6][3] := 600; Raster^[6][5] := 2;
+    Raster^[6][10] := 4; Raster^[6][11] := 400;
+    Raster^[7][3] := 700; Raster^[7][5] := 3;
+    Raster^[7][7] := 3; Raster^[7][8] := 5;
+    Raster^[8][3] := 800; Raster^[8][5] := 3;
+    Raster^[8][7] := 3; Raster^[8][8] := 5;
+    Raster^[9][3] := 900; Raster^[9][5] := 3;
+    Raster^[9][7] := 4; Raster^[9][8] := 6;
+    Raster^[10][3] := 1000; Raster^[10][5] := 3;
+    Raster^[10][7] := 4; Raster^[10][8] := 6;
+  end;
+
+  function Position(AZeile: Integer): Integer;
+  begin
+    if Vertikal then Result := Raster^[AZeile][0]
+    else Result := Raster^[AZeile][1];
+  end;
+
+begin
+  New(Raster);
+  try
+    for Orientierung := 0 to 1 do
+    begin
+      Vertikal := Orientierung = 0;
+      Fuellen;
+      OrdneNachfahren(Raster^, 11, Vertikal, True, 2);
+      for Generation := 1 to 3 do
+      begin
+        Minimum := MaxInt;
+        Maximum := -MaxInt;
+        for J := 1 to 10 do
+          if (Raster^[J][3] > 0) and (Raster^[J][5] = Generation) then
+          begin
+            if Position(J) < Minimum then Minimum := Position(J);
+            if Position(J) > Maximum then Maximum := Position(J);
+            for I := 1 to J - 1 do
+              if (Raster^[I][3] > 0) and
+                 (Raster^[I][5] = Generation) then
+                AssertTrue('No overlapping boxes',
+                  Abs(Position(J) - Position(I)) >= 2);
+          end;
+        AssertTrue('Positive half-grid coordinates', Minimum >= 2);
+        if Generation = 3 then Zielmitte := Minimum + Maximum;
+      end;
+      for Generation := 1 to 3 do
+      begin
+        Minimum := MaxInt;
+        Maximum := -MaxInt;
+        for J := 1 to 10 do
+          if (Raster^[J][3] > 0) and (Raster^[J][5] = Generation) then
+          begin
+            if Position(J) < Minimum then Minimum := Position(J);
+            if Position(J) > Maximum then Maximum := Position(J);
+          end;
+        AssertTrue('Generations share a centre line',
+          Abs((Minimum + Maximum) - Zielmitte) <= 1);
+      end;
+    end;
+  finally
+    Dispose(Raster);
   end;
 end;
 

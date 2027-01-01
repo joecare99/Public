@@ -26,6 +26,8 @@ type
   published
     dscBearbeitenPerson: TDataSource;
     lblName: TLabel; //358
+    lblFamilienname: TLabel;
+    shpFamiliennameWarnung: TShape;
     lblVornamen: TLabel; //35C
     lblNr: TLabel; //36C
     lblWert6: TLabel; //378
@@ -61,6 +63,7 @@ type
     memKommentar: TMemo; //40C
     dbnPersonen: TDBNavigator; //354
     dbeVornamen: TTextHintDBEdit; //364
+    dbeFamilienname: TPersonenFamiliennameEdit;
     dbeBeruf: TTextHintDBEdit; //368
     grdVerbindungen: TStringGrid; //370
     grdKinder: TStringGrid; //374

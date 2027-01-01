@@ -39,18 +39,40 @@ var
 
   function HatDaten(const AEreignis: TGrafikEreignis): Boolean;
   begin
-    Result := (Trim(AEreignis.Jahr) <> '') or (Trim(AEreignis.Ort) <> '');
+    Result := ((Trim(AEreignis.Tag) <> '') and
+      (Trim(AEreignis.Tag) <> '..')) or
+      ((Trim(AEreignis.Monat) <> '') and
+       (Trim(AEreignis.Monat) <> '..')) or
+      ((Trim(AEreignis.Jahr) <> '') and
+       (Trim(AEreignis.Jahr) <> '..')) or (Trim(AEreignis.Ort) <> '');
   end;
 
   procedure EreignisHinzufuegen(const APrefix: AnsiString;
     const AEreignis: TGrafikEreignis);
   var
-    Datum, Formatiert: AnsiString;
+    Datum, Text: AnsiString;
   begin
-    Datum := APrefix + AEreignis.Tag + '.' + AEreignis.Monat + '.' +
-      AEreignis.Jahr;
-    FormatiereGrafikDatum(Datum, Formatiert);
-    AZeilen.Add(Formatiert + ' ' + AEreignis.Ort);
+    Datum := FormatiereGrafikEreignisdatum(AEreignis.Tag,
+      AEreignis.Monat, AEreignis.Jahr);
+    if (Datum = '') and (Trim(AEreignis.Ort) = '') then
+    begin
+      FormatiereGrafikDatum(APrefix + ' ' + AEreignis.Tag + '.' +
+        AEreignis.Monat + '.' + AEreignis.Jahr, Text);
+      AZeilen.Add(Text + ' ');
+      Exit;
+    end;
+    Text := APrefix;
+    if Datum <> '' then
+    begin
+      if Text <> '' then Text := Text + ' ';
+      Text := Text + Datum;
+    end;
+    if Trim(AEreignis.Ort) <> '' then
+    begin
+      if Text <> '' then Text := Text + ' ';
+      Text := Text + Trim(AEreignis.Ort);
+    end;
+    AZeilen.Add(Text);
   end;
 
   procedure VerbindungenHinzufuegen(ANachfahren: Boolean);
@@ -69,22 +91,22 @@ var
       begin
         if HatDaten(AVerbindungen[I].Standesamt) then
         begin
-          Prefix := Verbindung + ' ';
-          if ANachfahren then Prefix := Verbindung + ' (S) ';
+          Prefix := Verbindung;
+          if ANachfahren then Prefix := Verbindung + ' (S)';
           EreignisHinzufuegen(Prefix, AVerbindungen[I].Standesamt);
         end
         else if HatDaten(AVerbindungen[I].Kirche) then
         begin
-          Prefix := Verbindung + ' ';
+          Prefix := Verbindung;
           if ANachfahren and (AVerbindungen[I].Kirche.Tag <> 'HK') then
-            Prefix := Verbindung + ' (K) ';
+            Prefix := Verbindung + ' (K)';
           EreignisHinzufuegen(Prefix, AVerbindungen[I].Kirche);
         end
         else
           AZeilen.Add(Verbindung);
       end
       else
-        EreignisHinzufuegen(Verbindung + ' ', AVerbindungen[I].Kirche);
+        EreignisHinzufuegen(Verbindung, AVerbindungen[I].Kirche);
     end;
   end;
 
@@ -106,13 +128,13 @@ begin
   end;
   if Length(Zusatz) > 0 then AZeilen.Add(Zusatz);
   if HatDaten(APerson.Geburt) then
-    EreignisHinzufuegen('* ', APerson.Geburt)
+    EreignisHinzufuegen('*', APerson.Geburt)
   else if HatDaten(APerson.Taufe) then
-    EreignisHinzufuegen('~ ', APerson.Taufe);
+    EreignisHinzufuegen('~', APerson.Taufe);
   if HatDaten(APerson.Tod) then
-    EreignisHinzufuegen('+ ', APerson.Tod)
+    EreignisHinzufuegen('+', APerson.Tod)
   else if HatDaten(APerson.Begraebnis) then
-    EreignisHinzufuegen('# ', APerson.Begraebnis);
+    EreignisHinzufuegen('#', APerson.Begraebnis);
   if AOptionen.Vorfahren then VerbindungenHinzufuegen(False);
   if AOptionen.Nachfahren then VerbindungenHinzufuegen(True);
 end;

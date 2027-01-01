@@ -1240,8 +1240,8 @@ begin
       mainForm.BearbeitenFrame.Parent = mainForm.Tabs[1]);
     AssertEquals('The edit tab caption should remain unchanged.',
       'Bearbeiten', mainForm.Tabs[1].Caption);
-    AssertEquals('The edit frame should own 68 active streamed controls.',
-      68, mainForm.BearbeitenFrame.ComponentCount);
+    AssertEquals('The edit frame includes the virtual family-name editor and warning shape.',
+      71, mainForm.BearbeitenFrame.ComponentCount);
     AssertTrue('The unused developer-path file browsers must not be streamed.',
       (mainForm.BearbeitenFrame.FindComponent('FileListBox1') = nil) and
       (mainForm.BearbeitenFrame.FindComponent('FileListBox2') = nil));

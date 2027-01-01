@@ -62,6 +62,8 @@ var
   gModus: string;
   gGrafikVorfahrenZentriert: Boolean = False;
   gGrafikVorfahrenLueckenHalbspalten: Integer = 0;
+  gGrafikNachfahrenZentriert: Boolean = False;
+  gGrafikNachfahrenLueckenHalbspalten: Integer = 0;
 
 implementation
 
@@ -86,7 +88,7 @@ end;
 
 procedure TForm12.FormShow(Sender: TObject);
 var
-  Faecher, Nachfahren, Vertikal: Boolean;
+  Faecher, Nachfahren: Boolean;
 begin
   Faecher := FModus = gmFaecher;
   Nachfahren := FModus in [gmNachfahrenHorizontal, gmNachfahrenVertikal];
@@ -101,18 +103,29 @@ begin
   chkBekenntnis.Visible := not Faecher;
   chkLeereBoxenzeichnen.Visible := False;
   panAllemarkieren.Visible := not Faecher;
-  Vertikal := FModus = gmVorfahrenVertikal;
-  chkZentriert.Visible := Vertikal;
-  lblHalbspalten.Visible := Vertikal;
-  cmbHalbspalten.Visible := Vertikal;
-  if Vertikal then
+  chkZentriert.Visible := (FModus = gmVorfahrenVertikal) or Nachfahren;
+  lblHalbspalten.Visible := chkZentriert.Visible;
+  cmbHalbspalten.Visible := chkZentriert.Visible;
+  if chkZentriert.Visible then
   begin
-    chkZentriert.Checked := gGrafikVorfahrenZentriert;
-    if (gGrafikVorfahrenLueckenHalbspalten >= 0) and
-       (gGrafikVorfahrenLueckenHalbspalten <= 2) then
-      cmbHalbspalten.ItemIndex := gGrafikVorfahrenLueckenHalbspalten
+    if Nachfahren then
+    begin
+      chkZentriert.Checked := gGrafikNachfahrenZentriert;
+      if (gGrafikNachfahrenLueckenHalbspalten >= 0) and
+         (gGrafikNachfahrenLueckenHalbspalten <= 2) then
+        cmbHalbspalten.ItemIndex := gGrafikNachfahrenLueckenHalbspalten
+      else
+        cmbHalbspalten.ItemIndex := 0;
+    end
     else
-      cmbHalbspalten.ItemIndex := 0;
+    begin
+      chkZentriert.Checked := gGrafikVorfahrenZentriert;
+      if (gGrafikVorfahrenLueckenHalbspalten >= 0) and
+         (gGrafikVorfahrenLueckenHalbspalten <= 2) then
+        cmbHalbspalten.ItemIndex := gGrafikVorfahrenLueckenHalbspalten
+      else
+        cmbHalbspalten.ItemIndex := 0;
+    end;
     cmbHalbspalten.Enabled := not chkZentriert.Checked;
   end;
   ActiveControl := SpinEdit1;
@@ -185,6 +198,18 @@ begin
       gGrafikVorfahrenLueckenHalbspalten := cmbHalbspalten.ItemIndex;
     Optionen.Zentriert := gGrafikVorfahrenZentriert;
     Optionen.Halbspalten := gGrafikVorfahrenLueckenHalbspalten;
+  end;
+  if FModus in [gmNachfahrenHorizontal, gmNachfahrenVertikal] then
+  begin
+    gGrafikNachfahrenZentriert := chkZentriert.Checked;
+    if cmbHalbspalten.ItemIndex < 0 then
+      gGrafikNachfahrenLueckenHalbspalten := 0
+    else if cmbHalbspalten.ItemIndex > 2 then
+      gGrafikNachfahrenLueckenHalbspalten := 2
+    else
+      gGrafikNachfahrenLueckenHalbspalten := cmbHalbspalten.ItemIndex;
+    Optionen.Zentriert := gGrafikNachfahrenZentriert;
+    Optionen.Halbspalten := gGrafikNachfahrenLueckenHalbspalten;
   end;
   FErgebnis := Optionen;
 end;

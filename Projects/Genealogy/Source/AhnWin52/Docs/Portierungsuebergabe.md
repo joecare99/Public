@@ -249,3 +249,26 @@ Für den ersten Schnitt zuerst Zielidentität und Ressourcen festlegen: `Views/A
 ## Übernahmeprompt
 
 > Lies `AhnWin52/Docs/Portierungsuebergabe.md` und den lokalen Plan. Beginne mit Phase 1: bilde den ersten bestätigten `Unit11`-Testblocker auf die Delphi-Referenz ab, ohne Decompiler-Code zu restaurieren. Führe pro Änderung beide Produkt-/Testbuilds oder den dokumentierten fokussierten Runner aus, erfasse die nächste tatsächliche Blockade und halte die Zuordnung der deutschen Zielnamen nach. Keine Produktivdaten, keine neuen Schreibfreigaben, keine Löschung ohne nachgewiesene Ablösung und bestätigten Wiederherstellungspunkt. Nimm den Hauptfenster-Mandantenwechsel erst als eigenen vertikalen Schnitt vor.
+
+## Nachfahrengrafiken, Namex und GEDCOM-Namen
+
+Die Nachfahrengrafiken (vertikal und horizontal) erhalten die zentrierten und
+linksbündigen Modi mit Spaltenreduktion 0/1/2; Ereigniszeilen verwenden die
+gemeinsame Datumsformatierung. Die automatische Suite prueft Modell, Raster,
+Optionen und Text, aber keinen visuellen Originalvergleich der Linien und
+Partnergruppen.
+
+`Namex` enthält AKA vor und Familiennamen hinter `verh.`/`marr.`; ein
+unbekannter Geburtsname kann geklammert bleiben. Bearbeiten, Details und Ehe
+bearbeiten unterschiedliche virtuelle Anteile desselben Feldes. GEDCOM-Export
+gibt den Familiennamen als `NAME TYPE married` aus. Der Delphi-Import
+unterscheidet `TYPE birth/maiden` und `TYPE married`; die AhnWin52-Importfunktion
+ist weiterhin nicht angeschlossen. Die Umwandlung in `FAM.NAME` wird bewusst
+nicht verwendet.
+
+**Frische Windows-Pruefung:** Produktbuild erfolgreich; die gesamte
+AhnWin52-FPCUnit-Suite bestand mit 892 Tests, 0 Fehlern und 0 Fehlschlaegen.
+Der frische Delphi-Lauf `tests.cmd` bestand mit 674 DUnit-, 205 Golden- und
+12 Wiederherstellungstests. Ein Produktivmandant oder die GEDCOM-Musterdatei
+wurde nicht beschrieben. Zeugen-/Patenauswahl, Neuanlage, Spruenge,
+Rueckverweise und der vollstaendige AhnWin52-GEDCOM-Import bleiben offen.

@@ -210,6 +210,7 @@ begin
   SetLength(PersonRows, 3);
   PersonRows[0] := MakePerson(10, 0, 0, 'Müller/Meier', 'Max, Franz',
     'M', '1900', 'Bonn');
+  PersonRows[0][34] := 'AKA marr. Mu, Me';
   PersonRows[1] := MakePerson(20, 0, 0, 'Muster', 'Anna Maria',
     'W', '1901', 'Bonn');
   PersonRows[2] := MakePerson(30, 10, 20, 'Kind', 'Berta',
@@ -456,6 +457,13 @@ begin
       Pos('2 _RUFNAME Max Franz', Inhalt) > 0);
     AssertTrue('Weiterer Name als aka-Variante',
       Pos('2 TYPE aka', Inhalt) > 0);
+    AssertTrue('AKA bleibt eine eigene Namensvariante',
+      Pos('1 NAME /AKA/'#13#10'2 TYPE aka', Inhalt) > 0);
+    AssertTrue('Familiennamen werden als verheiratete Namensvarianten ausgegeben',
+      (Pos('1 NAME Max Franz /Mu/'#13#10'2 TYPE married', Inhalt) > 0) and
+      (Pos('1 NAME Max Franz /Me/'#13#10'2 TYPE married', Inhalt) > 0));
+    AssertEquals('Interne Namex-Marker sind kein GEDCOM-Freitext',
+      0, Pos('marr.', Inhalt));
     AssertTrue('Hausname als Besitzattribut', Pos('1 PROP Hof', Inhalt) > 0);
     AssertTrue('Absender als NAME', Pos('1 NAME Tester', Inhalt) > 0);
     AssertTrue('Ort mit Komma bleibt ungeteilt',

@@ -52,8 +52,12 @@ begin
   Result.MitNummer := gIntWert122 = 1;
   Result.MitID := gIntWert123 = 1;
   Result.MitBild := gSuchZaehler = 1;
-  Result.Halbspalten := gGrafikVorfahrenZentriert or
-    (gGrafikVorfahrenLueckenHalbspalten > 0);
+  if Pos('Nachgr', gModus) > 0 then
+    Result.Halbspalten := gGrafikNachfahrenZentriert or
+      (gGrafikNachfahrenLueckenHalbspalten > 0)
+  else
+    Result.Halbspalten := gGrafikVorfahrenZentriert or
+      (gGrafikVorfahrenLueckenHalbspalten > 0);
 end;
 
 procedure SchreibeGrafikZeichnenAltzustand(const AZustand: TGrafikZeichnenZustand;
@@ -80,13 +84,31 @@ begin
   Result.Hausname := gIntWert125 = 1;
   Result.Zusatzbreite := gIntWert1312;
   Result.TextAnzahl := gIntWert1321;
-  Result.Zentriert := gGrafikVorfahrenZentriert;
-  Result.LueckenHalbspalten := gGrafikVorfahrenLueckenHalbspalten;
+  if Pos('Nachgr', gModus) > 0 then
+  begin
+    Result.Zentriert := gGrafikNachfahrenZentriert;
+    Result.LueckenHalbspalten := gGrafikNachfahrenLueckenHalbspalten;
+  end
+  else
+  begin
+    Result.Zentriert := gGrafikVorfahrenZentriert;
+    Result.LueckenHalbspalten := gGrafikVorfahrenLueckenHalbspalten;
+  end;
 end;
 
 procedure SchreibeGrafikLayoutAltzustand(const AZustand: TGrafikLayoutZustand;
   AVorfahren: Boolean);
 begin
+  if AVorfahren then
+  begin
+    gGrafikVorfahrenZentriert := AZustand.Zentriert;
+    gGrafikVorfahrenLueckenHalbspalten := AZustand.LueckenHalbspalten;
+  end
+  else
+  begin
+    gGrafikNachfahrenZentriert := AZustand.Zentriert;
+    gGrafikNachfahrenLueckenHalbspalten := AZustand.LueckenHalbspalten;
+  end;
   gIntWert1319 := AZustand.Zeichnen.Masse.ScrollX;
   gIntWert1320 := AZustand.Zeichnen.Masse.ScrollY;
   gIntWert137 := AZustand.Zeichnen.RasterMaximum;
@@ -175,6 +197,8 @@ procedure InitialisiereGrafikAltzustand;
 begin
   gGrafikVorfahrenZentriert := False;
   gGrafikVorfahrenLueckenHalbspalten := 0;
+  gGrafikNachfahrenZentriert := False;
+  gGrafikNachfahrenLueckenHalbspalten := 0;
   gIntWert1323 := $35C;
   gIntWert1324 := $258;
   gIntWert136 := 0;

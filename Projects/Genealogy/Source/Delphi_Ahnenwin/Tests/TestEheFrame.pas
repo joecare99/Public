@@ -135,7 +135,8 @@ end;
 
 procedure TEheFrameTests.TestFrameDfmUndControlAnzahl;
 begin
-  CheckEquals(38, FFrame.ComponentCount, '37 Controls und eine DataSource');
+  CheckEquals(42, FFrame.ComponentCount,
+    'Ehe- und Familiennamenfelder mit DataSources und Warnungsrahmen');
   Check(FFrame.FindComponent('grdPartner') = FFrame.grdPartner);
   CheckNull(FFrame.FindComponent('StringGrid3'));
   CheckNotNull(FFrame.lblWert67, 'Verbindungs-Label');

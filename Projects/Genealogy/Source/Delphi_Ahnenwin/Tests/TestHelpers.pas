@@ -928,7 +928,7 @@ var
 begin
   Person.Vornamen := '  !Ada';
   Person.Name := ' M' + #252 + 'ller ';
-  Person.Namex := 'N' + #228;
+  Person.Namex := 'N' + #228 + ' marr. Meier, Muster';
   Person.Rufname := 'R' + #252;
   Person.Hausname := 'H' + #246;
   Person.Geschlecht := 'w';
@@ -938,6 +938,8 @@ begin
   CheckEquals(string('0 @I42@ INDI'#13#10'1 NAME Ada /M' + #$C3#$BC +
     'ller/'#13#10'2 _RUFNAME R' + #$C3#$BC + #13#10 +
     '1 NAME /N' + #$C3#$A4 + '/'#13#10'2 TYPE aka'#13#10 +
+    '1 NAME Ada /Meier/'#13#10'2 TYPE married'#13#10 +
+    '1 NAME Ada /Muster/'#13#10'2 TYPE married'#13#10 +
     '1 PROP H' + #$C3#$B6 + #13#10'1 SEX F'#13#10'1 OCCU B' + #$C3#$BC +
     #13#10'1 RELI R' + #$C3#$BC + #13#10'1 IDNO 123'#13#10),
     string(Ausgabe(True, True)));

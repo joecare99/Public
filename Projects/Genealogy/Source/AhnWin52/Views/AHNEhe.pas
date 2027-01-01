@@ -7,7 +7,7 @@ interface
 uses
   Classes, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, Grids, DB,
   AHW52RelationshipsContracts, AHW52RelationshipsViewModel, AHNTextHint,
-  AHNCodeCombo;
+  AHNCodeCombo, AHNVirtuelleEditoren;
 
 type
   TPartnershipDataLink = class(TDataLink)
@@ -54,6 +54,8 @@ type
     property ReadOnlyMode: Boolean read GetReadOnlyMode;
   published
     dscEhe: TDataSource;
+    dscFamilienname: TDataSource;
+    shpFamiliennameWarnung: TShape;
     shpWert8: TShape;
     shpWert6: TShape;
     shpWert7: TShape;
@@ -69,6 +71,7 @@ type
     lblScheidungTrennung: TLabel;
     lblQuelle3: TLabel;
     lblWert67: TLabel;
+    lblFamilienname: TLabel;
     lblWochentagKirchlich: TLabel;
     lblWochentagTrennung: TLabel;
     lblWochentagStandesamt: TLabel;
@@ -81,6 +84,7 @@ type
     dbeSamonat: TTextHintDBEdit;
     dbeSajahr: TTextHintDBEdit;
     dbeSatrauz: TTextHintDBEdit;
+    dbeFamilienname: TPersonenFamiliennameEdit;
     dbcVerbind: TDBComboBox;
     dbeSchtag: TDatumTagComboBox;
     dbeSchmonat: TTextHintDBEdit;
@@ -209,6 +213,12 @@ begin
     if FPartnershipDataSource <> nil then
       FPartnershipDataSource.FreeNotification(Self);
     FLink.DataSource := ASource;
+    if (ASource = nil) or (ASource.DataSet = nil) or
+       not ASource.DataSet.Active or
+       (ASource.DataSet.FindField('Namex') = nil) then
+      dscFamilienname.DataSet := nil
+    else
+      dscFamilienname.DataSet := ASource.DataSet;
     lblWert67.Visible := True;
     lblWert67.AutoSize := False;
     lblWert67.Left := 59;

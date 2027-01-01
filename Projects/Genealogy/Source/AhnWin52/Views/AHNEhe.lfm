@@ -16,6 +16,10 @@ object EheFrame: TEheFrame
       Left = 8
       Top = 8
     end
+    object dscFamilienname: TDataSource
+      Left = 40
+      Top = 8
+    end
     object shpWert8: TShape
       Left = 55
       Height = 357
@@ -260,6 +264,43 @@ object EheFrame: TEheFrame
         80
         84
       )
+    end
+    object lblFamilienname: TLabel
+      Left = 620
+      Height = 27
+      Top = 60
+      Width = 140
+      Caption = 'Familienname'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object dbeFamilienname: TPersonenFamiliennameEdit
+      Left = 620
+      Height = 37
+      Top = 84
+      Width = 420
+      DataField = 'Namex'
+      DataSource = dscFamilienname
+      Warnungsrahmen = shpFamiliennameWarnung
+      TextHint = 'Familienname'
+      AutoSize = False
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentFont = False
+      TabOrder = 18
+    end
+    object shpFamiliennameWarnung: TShape
+      Left = 618
+      Height = 41
+      Top = 82
+      Width = 424
+      Brush.Style = bsClear
+      Pen.Color = clRed
+      Visible = False
     end
     object dbeHtag: TDatumTagComboBox
       Left = 301

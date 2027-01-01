@@ -25,7 +25,7 @@ implementation
 
 uses Windows, DB, Variants, StrUtils, AHNDatenmodul, AHNHelpers,
   AHNVirtuelleFelder, AHNCodeCombo, AHNEheDaten, AHNImportExportUIStrings,
-  AHNGedcomModellStrings;
+  AHNGedcomModellStrings, AHNFamilienname;
 
 var
   FPersonen: TDataSet;
@@ -813,7 +813,8 @@ procedure NamenUebernehmen(APerson: TGedcomPerson;
   AErgebnis: TGedcomImportErgebnis);
 var
   I: Integer;
-  Wert, Neu: string;
+  Wert, Neu, Familienname: string;
+  Feld: TField;
 begin
   SicherstellenDaten;
   for I := 0 to APerson.AlternativeNamen.Count - 1 do
@@ -839,6 +840,33 @@ begin
     AErgebnis.Protokoll.Hinweis(APerson.Knoten,
       'Namensverweis nicht aufloesbar: ' + APerson.OffeneAlias[I]);
   end;
+  Familienname := '';
+  for I := 0 to APerson.Familiennamen.Count - 1 do
+  begin
+    Wert := Trim(APerson.Familiennamen[I]);
+    if (Wert = '') or (Pos(';' + UpperCase(Wert) + ';',
+      ';' + UpperCase(Familienname) + ';') > 0) then Continue;
+    if Familienname <> '' then Familienname := Familienname + '; ';
+    Familienname := Familienname + Wert;
+  end;
+  if Familienname = '' then Exit;
+  Feld := FPersonen.FieldByName('Namex');
+  Neu := Feld.AsString;
+  if APerson.Name = '' then
+    Neu := SetzeNamexFamilienname(Neu + ' (' + Familienname + ')',
+      Familienname)
+  else
+    Neu := SetzeNamexFamilienname(Neu, Familienname);
+  if Length(Neu) > Feld.Size then
+  begin
+    Feld.AsString := KuerzeNamex(Neu, Feld.Size);
+    KommentarErgaenzen('GEDCOM NAME TYPE married: ' + Familienname);
+    Inc(AErgebnis.Hinweise);
+    AErgebnis.Protokoll.Hinweis(APerson.Knoten,
+      'Familienname passt nur teilweise ins Feld; der Originalwert steht im Personenkommentar.');
+  end
+  else
+    Feld.AsString := Neu;
 end;
 
 procedure QuelleAnlegen(ATabelle: TDataSet; const ATitel: string);

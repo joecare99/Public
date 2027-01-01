@@ -1384,6 +1384,7 @@ begin
       '1 ADOP'#13#10'2 FAMC @F3@'#13#10'3 ADOP WIFE'#13#10 +
       '1 BIRT'#13#10'2 DATE BEF 1900'#13#10 +
       '0 @I4@ INDI'#13#10'1 NAME Adoptivvater /Importtest/'#13#10 +
+      '1 NAME Adoptivvater /Muster/'#13#10'2 TYPE married'#13#10 +
       '1 CHAN'#13#10'2 DATE'#13#10'3 TIME'#13#10 +
       '0 @I5@ INDI'#13#10'1 NAME Adoptivmutter /Importtest/'#13#10 +
       '0 @I6@ INDI'#13#10'1 NAME KindNurCHIL /Importtest/'#13#10 +
@@ -1707,6 +1708,9 @@ begin
   CheckEquals(AdoptivVater, DataModule2.tblAdoptionenAv.AsInteger);
   CheckEquals(AdoptivMutter, DataModule2.tblAdoptionenAm.AsInteger);
   Check(DataModule2.tblPersonen.FindKey([AdoptivVater]));
+  CheckEquals('Importtest', DataModule2.tblPersonenName.AsString);
+  CheckEquals('verh. Muster', DataModule2.tblPersonenNamex.AsString,
+    'Typisierter verheirateter Name wird in Namex uebernommen');
   Check(Pos('!Letzte Aenderung: ' + FormatDateTime('yyyy"-"mm"-"dd', Now),
     DataModule2.tblPersonenKommentar.AsString) > 0, 'Leerer CHAN');
   Check(DataModule2.tblPersonen.FindKey([AdoptivMutter]));

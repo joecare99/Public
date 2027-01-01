@@ -65,6 +65,9 @@ type
     lblWochentagTaufe: TLabel; //528
     lblWochentagGeburt: TLabel; //52C
     lblAndereNamensschreibweisen: TLabel; //534
+    lblFamilienname: TLabel;
+    shpAKAWarnung: TShape;
+    shpFamiliennameWarnung: TShape;
     lblHeirat: TLabel; //538
     lblKirchlich: TLabel; //53C
     lblTrauzeugen: TLabel; //540
@@ -99,7 +102,8 @@ type
     dbeGeschlecht: TGeschlechtComboBox; //50C
     dbcReligion: TReligionComboBox; //510
     dbcLebt: TDBCheckBox; //514
-    dbeNamex: TTextHintDBEdit; //530
+    dbeNamex: TPersonenAKAEdit; //530
+    dbeFamilienname: TPersonenFamiliennameEdit;
     edtWert4: TEdit; //550
     edtWert5: TEdit; //554
     edtWert6: TEdit; //558
@@ -615,6 +619,7 @@ begin
   dbcReligion.DataSource := AQuelle;
   dbcLebt.DataSource := AQuelle;
   dbeNamex.DataSource := AQuelle;
+  dbeFamilienname.DataSource := AQuelle;
   dbeBeruf.DataSource := AQuelle;
   dbeVornamen.DataSource := AQuelle;
   dbeRufname.DataSource := AQuelle;

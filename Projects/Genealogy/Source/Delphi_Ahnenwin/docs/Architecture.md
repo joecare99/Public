@@ -2964,3 +2964,32 @@ Der oeffentliche Methoden-Interface des Datenmoduls enthaelt keine
 intern auf `TTable`. Die verbleibenden `published`-Felder des Datenmoduls
 sind fuer das DFM-Streaming erforderlich und werden von Produktionscode nicht
 mehr direkt referenziert.
+
+## Nachfahrenlayout, Ereignisdaten und Familiennamen
+
+Die vertikalen und horizontalen Nachfahrengrafiken verwenden jetzt die
+konfigurierbaren zentrierten bzw. linksbuendigen Layouts mit Spaltenreduktion
+0/1/2. Die Ereigniszeilen fuer Geburt, Taufe, Tod, Bestattung und Hochzeit
+werden zentral aus Kennung, optionalem Modifier und Datum formatiert; fehlende
+Datumswerte behalten den Legacy-Textpfad, damit bestehende Beziehungstexte
+unveraendert bleiben. Eine visuelle Abnahme der Linien und Familiengruppen
+steht noch aus.
+
+Der Familienname ist ein virtueller, editierbarer Anteil des vorhandenen
+`Namex`-Feldes. `verh.` und `marr.` trennen AKA- und Familiennamen; ohne
+Geburtsnamen kann der Familienname geklammert gespeichert werden. Die
+Editoren in Bearbeiten, Details und Ehe synchronisieren sich ueber dasselbe
+Dataset. Ueberlaengen werden markiert und beim Speichern zugunsten des
+Familiennamens gekuerzt. Im GEDCOM-Modell werden `NAME TYPE birth/maiden` und
+`NAME TYPE married` getrennt ausgewertet; Exporte beider Projekte schreiben
+Familiennamen als typisierte `NAME`-Varianten statt den internen Namex-Marker
+als Freitext auszugeben. Es wird kein nichtstandardisiertes `FAM.NAME`
+erfunden.
+
+**Frische Windows-Pruefung dieses Arbeitsstands:** `Delphi_Ahnenwin\tests.cmd`
+SUCCESS (674 DUnit-, 205 Golden- und 12 Wiederherstellungstests). `AhnWin52`
+Produktbuild erfolgreich; die gesamte FPCUnit-Suite bestand mit 892 Tests,
+0 Fehlern und 0 Fehlschlaegen. Die Musterdatei wurde nicht in einen
+produktiven Mandanten importiert; der AhnWin52-GEDCOM-Import und die
+Trauzeugen-/Paten-Auswahl, Spruenge und virtuellen Rueckverweise sind weiterhin
+offen.

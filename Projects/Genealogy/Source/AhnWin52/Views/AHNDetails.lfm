@@ -233,11 +233,23 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
     end
     object lblAndereNamensschreibweisen: TLabel
-      Left = 552
+      Left = 700
       Height = 27
       Top = 60
       Width = 339
-      Caption = 'Andere Namensschreibweisen :'
+      Caption = 'Weitere Namen (AKA)'
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentColor = False
+      ParentFont = False
+    end
+    object lblFamilienname: TLabel
+      Left = 414
+      Height = 27
+      Top = 60
+      Width = 140
+      Caption = 'Familienname'
       Font.Color = clBlack
       Font.Height = -16
       Font.Name = 'Arial'
@@ -714,13 +726,14 @@ object DetailsFrame: TDetailsFrame
       ValueChecked = 'j'
       ValueUnchecked = 'n'
     end
-    object dbeNamex: TTextHintDBEdit
-      Left = 552
+    object dbeNamex: TPersonenAKAEdit
+      Left = 700
       Height = 32
       Top = 80
-      Width = 488
+      Width = 400
       DataField = 'Namex'
-      TextHint = 'Weitere Namensschreibweisen'
+      Warnungsrahmen = shpAKAWarnung
+      TextHint = 'Weitere Namen (AKA)'
       AutoSize = False
       CharCase = ecNormal
       Font.Color = clBlack
@@ -730,6 +743,40 @@ object DetailsFrame: TDetailsFrame
       ParentFont = False
       TabOrder = 1
       TabStop = False
+    end
+    object dbeFamilienname: TPersonenFamiliennameEdit
+      Left = 414
+      Height = 32
+      Top = 80
+      Width = 268
+      DataField = 'Namex'
+      Warnungsrahmen = shpFamiliennameWarnung
+      TextHint = 'Familienname'
+      AutoSize = False
+      CharCase = ecNormal
+      Font.Color = clBlack
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentFont = False
+      TabOrder = 10
+    end
+    object shpAKAWarnung: TShape
+      Left = 698
+      Height = 36
+      Top = 78
+      Width = 404
+      Brush.Style = bsClear
+      Pen.Color = clRed
+      Visible = False
+    end
+    object shpFamiliennameWarnung: TShape
+      Left = 412
+      Height = 36
+      Top = 78
+      Width = 272
+      Brush.Style = bsClear
+      Pen.Color = clRed
+      Visible = False
     end
     object edtWert4: TEdit
       Left = 115

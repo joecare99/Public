@@ -916,3 +916,23 @@ Teststatus: Original geprüft | Rekonstruktion geprüft | Abweichung | nicht aus
 - Die gefilterten Menuepfade, ein nativer Drucker und visueller Vergleich
   mit dem Original wurden fuer Listen nicht end-to-end geprueft. Der
   QuickReport-Ersatz belegt keine vollstaendige Layoutparitaet.
+
+## Nachfahrenlayout, Datumsformat und Namex-Familienname
+
+- Die Nachfahrengrafiken pruefen beide Orientierungen mit den neuen
+  Layoutmodi; Ereigniszeilen teilen sich die zentrale Datumsformatierung.
+  Die automatisierten Tests pruefen Raster, Text und Regressionen, ersetzen
+  aber keine visuelle Kontrolle der Verbindungslinien und Partnergruppen.
+- `TestVirtuelleFelder.TestFamiliennameAlsNamexAnteil` und
+  `TestNamexEditorenSynchronisierenVirtuelleWerte` pruefen die Marker,
+  Klammerform, AKA-/Familiennamen-Synchronisierung und das 60-Zeichen-Limit.
+  `TestGedcomModell.TestTypisierteNamensvarianten` prueft birth/maiden und
+  married `NAME`-Varianten; der Import-Goldenfall prueft die Ablage in `Namex`.
+- Der Export schreibt AKA und verheiratete Namensvarianten als separate
+  typisierte GEDCOM-`NAME`-Datensaetze. Weder `FAM.NAME` noch eine
+  nichtstandardisierte Familienzuordnung werden ausgegeben.
+- **Frischer Windows-Lauf:** `tests.cmd` SUCCESS, 674 DUnit-, 205 Golden- und
+  12 Wiederherstellungstests bestanden. Kein Original-GUI-Vergleich oder
+  visueller Diagrammvergleich wurde in diesem Lauf ausgefuehrt. Der Import
+  fuer AhnWin52 sowie die Zeugen-/Patenreferenz-UI und Rueckverweise bleiben
+  offene Arbeit.

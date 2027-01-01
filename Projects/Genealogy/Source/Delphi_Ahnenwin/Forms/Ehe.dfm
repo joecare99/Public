@@ -6,6 +6,8 @@ object EheFrame: TEheFrame
   TabOrder = 0
   object dscEhe: TDataSource
   end
+  object dscFamilienname: TDataSource
+  end
   object shpWert8: TShape
     Left = 41
     Top = 237
@@ -175,6 +177,44 @@ object EheFrame: TEheFrame
     Height = 15
     Color = clSilver
     ParentColor = False
+  end
+  object lblFamilienname: TLabel
+    Left = 450
+    Top = 45
+    Width = 80
+    Height = 15
+    Caption = 'Familienname'
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clBlack
+    Font.Height = -12
+    Font.Name = 'Arial'
+    Font.Style = []
+    ParentFont = False
+  end
+  object dbeFamilienname: TPersonenFamiliennameEdit
+    Left = 450
+    Top = 65
+    Width = 329
+    Height = 23
+    DataField = 'Namex'
+    DataSource = dscFamilienname
+    Warnungsrahmen = shpFamiliennameWarnung
+    TextHint = 'Familienname eingeben'
+    Font.Charset = ANSI_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -12
+    Font.Name = 'Arial'
+    ParentFont = False
+    TabOrder = 50
+  end
+  object shpFamiliennameWarnung: TShape
+    Left = 448
+    Top = 63
+    Width = 333
+    Height = 27
+    Brush.Style = bsClear
+    Pen.Color = clRed
+    Visible = False
   end
   object lblWochentagKirchlich: TLabel
     Left = 201

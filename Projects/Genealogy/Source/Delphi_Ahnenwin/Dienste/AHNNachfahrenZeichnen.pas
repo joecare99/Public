@@ -10,7 +10,7 @@ type
     RasterMasse: TGrafikRasterMasse;
     GrafikSkala, Skala: Extended;
     Anzahl: Integer;
-    MitNummer, MitID, MitBild, Vertikal: Boolean;
+    MitNummer, MitID, MitBild, Vertikal, Halbspalten: Boolean;
   end;
 
 procedure ZeichneNachfahrenGrafik(ACanvas: TCanvas; var AOriginal, AZiel: TChartRows;
@@ -36,7 +36,8 @@ begin
   begin
     AQuelle.Positioniere(AOriginal[Zeile][3]);
     BereiteNachfahrenZeileVor(AOriginal, AZiel, Zeile,
-      AOptionen.RasterMasse, ARasterMax);
+      AOptionen.RasterMasse, ARasterMax, AOptionen.Vertikal,
+      AOptionen.Halbspalten);
     Inc(Zeile);
   end;
   AQuelle.Positioniere(AZiel[1][3]);

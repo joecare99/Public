@@ -163,7 +163,9 @@ type
     procedure TestPropagationsIndex;
     procedure TestBekenntnisFormatUndSchriftmarker;
     procedure TestNameOhneBekenntnis;
+    procedure TestGrafikEreignisdatumEinheitlich;
     procedure TestNachfahrenlayoutUnabhaengigesRaster;
+    procedure TestNachfahrenLayoutoptionenBeideAusrichtungen;
     procedure TestVorfahrenNormalisierungUnabhaengigesRaster;
     procedure TestVorfahrenLueckenfuellungHalbspalten;
     procedure TestVorfahrenZentriertHalbspalten;
@@ -2902,6 +2904,22 @@ begin
       0, 0, 0, False, True, True)));
 end;
 
+procedure TForm13ViewModelTests.TestGrafikEreignisdatumEinheitlich;
+begin
+  CheckEquals('14.03.1850',
+    FormatiereGrafikEreignisdatum('14', '03', '1850'));
+  CheckEquals('Dez 1901',
+    FormatiereGrafikEreignisdatum('', '12', '1901'));
+  CheckEquals('vor Jun 1820',
+    FormatiereGrafikEreignisdatum('vor', 'Jun', '1820'));
+  CheckEquals('nach 1820',
+    FormatiereGrafikEreignisdatum('', '', 'nach 1820'));
+  CheckEquals('1820',
+    FormatiereGrafikEreignisdatum('..', '..', '1820'));
+  CheckEquals('',
+    FormatiereGrafikEreignisdatum('..', '..', '..'));
+end;
+
 procedure TForm13ViewModelTests.TestNachfahrenlayoutUnabhaengigesRaster;
 var
   Raster: ^TChartRows;
@@ -2991,6 +3009,123 @@ begin
     CheckEquals(2, MaxY);
     CheckEquals(17, QuellX[1]);
     CheckEquals(7, QuellY[3]);
+  finally
+    Dispose(Raster);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestNachfahrenLayoutoptionenBeideAusrichtungen;
+var
+  Raster: ^TChartRows;
+  Vertikal, Zentriert: Boolean;
+  Orientierung, J, I, Generation, Minimum, Maximum,
+    Zielmitte, Mitte: Integer;
+  Standardpositionen: array[1..10] of Integer;
+
+  procedure Fuellen;
+  begin
+    FillChar(Raster^, SizeOf(Raster^), 0);
+    Raster^[1][3] := 100; Raster^[1][5] := 1;
+    Raster^[2][3] := 200; Raster^[2][5] := 1;
+    Raster^[2][10] := 1; Raster^[2][11] := 100;
+    Raster^[3][3] := 300; Raster^[3][5] := 2;
+    Raster^[3][7] := 1; Raster^[3][8] := 2;
+    Raster^[4][3] := 400; Raster^[4][5] := 2;
+    Raster^[4][7] := 1; Raster^[4][8] := 2;
+    Raster^[5][3] := 500; Raster^[5][5] := 2;
+    Raster^[5][10] := 3; Raster^[5][11] := 300;
+    Raster^[6][3] := 600; Raster^[6][5] := 2;
+    Raster^[6][10] := 4; Raster^[6][11] := 400;
+    Raster^[7][3] := 700; Raster^[7][5] := 3;
+    Raster^[7][7] := 3; Raster^[7][8] := 5;
+    Raster^[8][3] := 800; Raster^[8][5] := 3;
+    Raster^[8][7] := 3; Raster^[8][8] := 5;
+    Raster^[9][3] := 900; Raster^[9][5] := 3;
+    Raster^[9][7] := 4; Raster^[9][8] := 6;
+    Raster^[10][3] := 1000; Raster^[10][5] := 3;
+    Raster^[10][7] := 4; Raster^[10][8] := 6;
+  end;
+
+  function Position(AZeile: Integer): Integer;
+  begin
+    if Vertikal then Result := Raster^[AZeile][0]
+    else Result := Raster^[AZeile][1];
+  end;
+
+begin
+  New(Raster);
+  try
+    for Orientierung := 0 to 1 do
+    begin
+      Vertikal := Orientierung = 0;
+      Fuellen;
+      OrdneNachfahren(Raster^, 11, Vertikal);
+      for I := 1 to 10 do
+        if Vertikal then Standardpositionen[I] := Raster^[I][0]
+        else Standardpositionen[I] := Raster^[I][1];
+
+      Fuellen;
+      OrdneNachfahren(Raster^, 11, Vertikal, False, 2);
+      for Generation := 1 to 3 do
+      begin
+        Minimum := MaxInt;
+        Maximum := -MaxInt;
+        for J := 1 to 10 do
+          if (Raster^[J][3] > 0) and
+             (Raster^[J][5] = Generation) then
+          begin
+            if Position(J) < Minimum then Minimum := Position(J);
+            if Position(J) > Maximum then Maximum := Position(J);
+            Check(Position(J) <= 2 * Standardpositionen[J],
+              'Spaltenreduktion vergroessert keine Generation');
+            for I := 1 to J - 1 do
+              if (Raster^[I][3] > 0) and
+                 (Raster^[I][5] = Generation) then
+                Check(Abs(Position(J) - Position(I)) >= 2,
+                  'Halbspalten ueberlappen keine Personenboxen');
+          end;
+        Check(Minimum >= 2, 'Halbspalten beginnen im sichtbaren Raster');
+      end;
+
+      Fuellen;
+      Zentriert := True;
+      OrdneNachfahren(Raster^, 11, Vertikal, Zentriert, 2);
+      for Generation := 1 to 3 do
+      begin
+        Minimum := MaxInt;
+        Maximum := -MaxInt;
+        for J := 1 to 10 do
+          if (Raster^[J][3] > 0) and
+             (Raster^[J][5] = Generation) then
+          begin
+            if Position(J) < Minimum then Minimum := Position(J);
+            if Position(J) > Maximum then Maximum := Position(J);
+            for I := 1 to J - 1 do
+              if (Raster^[I][3] > 0) and
+                 (Raster^[I][5] = Generation) then
+                Check(Abs(Position(J) - Position(I)) >= 2,
+                  'Zentrierte Halbspalten ueberlappen keine Boxen');
+          end;
+        Check(Minimum >= 2, 'Zentrierte Halbspalten liegen im Raster');
+        Mitte := Minimum + Maximum;
+        if Generation = 3 then Zielmitte := Mitte;
+      end;
+      for Generation := 1 to 3 do
+      begin
+        Minimum := MaxInt;
+        Maximum := -MaxInt;
+        for J := 1 to 10 do
+          if (Raster^[J][3] > 0) and
+             (Raster^[J][5] = Generation) then
+          begin
+            if Position(J) < Minimum then Minimum := Position(J);
+            if Position(J) > Maximum then Maximum := Position(J);
+          end;
+        Check(Abs((Minimum + Maximum) - Zielmitte) <= 1,
+          'Generationen teilen dieselbe Mittelachse');
+      end;
+      CheckEquals(300, Raster^[3][3], 'Eingabedaten bleiben erhalten');
+    end;
   finally
     Dispose(Raster);
   end;

@@ -9,7 +9,8 @@ uses
   Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, Graphics, JPEG, TestFramework, AHNHauptfenster,
   AHNDatenmodul, AHNGlobals, AHNPersonenNummern, AHNBearbeiten, AHNDetails, AHNEhe, AHNAdresse,
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
-  AHNVirtuelleFelder, AHNWinModel, AHNEheSignale, AHNEheDaten, AHNPersonenDaten,
+  AHNVirtuelleFelder, AHNVirtuelleEditoren, AHNWinModel, AHNEheSignale,
+  AHNEheDaten, AHNPersonenDaten,
   AHNAdoptionDatenzugriff, AHNAdoptionVertrag, AHNAdoptionAnzeige,
   AHNFamilienVerknuepfungVertrag, AHNDatenSchema;
 
@@ -3756,6 +3757,22 @@ begin
   Check(Form1.DetailsFrame.dbeBeruf = Form1.DetailsFrame.dbeBeruf, 'Legacy-Alias');
   Check(Form1.BearbeitenFrame.imgPersonenbild.Owner = Form1.BearbeitenFrame, 'Bild bleibt fuer Galerie erreichbar');
   Check(Form1.BearbeitenFrame.dbeVornamen.Owner = Form1.BearbeitenFrame);
+  Check(Form1.BearbeitenFrame.dbeFamilienname.Warnungsrahmen =
+    Form1.BearbeitenFrame.shpFamiliennameWarnung);
+  Check(Form1.DetailsFrame.dbeNamex.Warnungsrahmen =
+    Form1.DetailsFrame.shpAKAWarnung);
+  Check(Form1.DetailsFrame.dbeFamilienname.Warnungsrahmen =
+    Form1.DetailsFrame.shpFamiliennameWarnung);
+  Check(Form1.EheFrame.dbeFamilienname.Warnungsrahmen =
+    Form1.EheFrame.shpFamiliennameWarnung);
+  Check(Form1.BearbeitenFrame.dbeFamilienname.DataSource =
+    Form1.BearbeitenFrame.dscBearbeitenPerson);
+  Check(Form1.DetailsFrame.dbeNamex.DataSource =
+    Form1.DetailsFrame.dscDetailsPerson);
+  Check(Form1.DetailsFrame.dbeFamilienname.DataSource =
+    Form1.DetailsFrame.dscDetailsPerson);
+  Check(Form1.EheFrame.dbeFamilienname.DataSource =
+    Form1.EheFrame.dscFamilienname);
   Check(Form1.DetailsFrame.dbeBeruf.Owner = Form1.DetailsFrame);
   Check(Form1.DetailsFrame.cmbWert5.Parent = Form1.DetailsFrame.panWert1);
   Check(Form1.BearbeitenFrame.grdVerbindungen.PopupMenu = Form1.mnuVerbindungeinf252gen);
@@ -4096,22 +4113,27 @@ var
   enterBearbeiten, exitBearbeiten, showBearbeiten: TNotifyEvent;
   enterDetails, exitDetails: TNotifyEvent;
 begin
-  CheckEquals('Bearbeiten', Form1.tabBearbeiten.Caption);
-  CheckEquals('Details', Form1.tabDetails.Caption);
+  CheckEquals('Bearbeiten', Form1.tabBearbeiten.Caption, 'Bearbeiten-Tabtitel');
+  CheckEquals('Details', Form1.tabDetails.Caption, 'Details-Tabtitel');
   enterBearbeiten := Form1.tabBearbeitenEnter;
   exitBearbeiten := Form1.tabBearbeitenExit;
   showBearbeiten := Form1.tabBearbeitenShow;
   enterDetails := Form1.tabDetailsEnter;
   exitDetails := Form1.tabDetailsExit;
-  Check(TMethod(Form1.tabBearbeiten.OnEnter).Code = TMethod(enterBearbeiten).Code);
-  Check(TMethod(Form1.tabBearbeiten.OnExit).Code = TMethod(exitBearbeiten).Code);
-  Check(TMethod(Form1.tabBearbeiten.OnShow).Code = TMethod(showBearbeiten).Code);
-  Check(TMethod(Form1.tabDetails.OnEnter).Code = TMethod(enterDetails).Code);
-  Check(TMethod(Form1.tabDetails.OnExit).Code = TMethod(exitDetails).Code);
-  Check(Form1.BearbeitenFrame.dbnPersonen.TabOrder = 1);
-  Check(Form1.BearbeitenFrame.dbeVornamen.TabOrder = 2);
-  Check(Form1.DetailsFrame.cmbWert5.TabOrder = 0);
-  Check(Form1.DetailsFrame.dbeBeruf.TabOrder = 4);
+  Check(TMethod(Form1.tabBearbeiten.OnEnter).Code = TMethod(enterBearbeiten).Code,
+    'Bearbeiten-Tab-Eintritt');
+  Check(TMethod(Form1.tabBearbeiten.OnExit).Code = TMethod(exitBearbeiten).Code,
+    'Bearbeiten-Tab-Austritt');
+  Check(TMethod(Form1.tabBearbeiten.OnShow).Code = TMethod(showBearbeiten).Code,
+    'Bearbeiten-Tab-Anzeige');
+  Check(TMethod(Form1.tabDetails.OnEnter).Code = TMethod(enterDetails).Code,
+    'Details-Tab-Eintritt');
+  Check(TMethod(Form1.tabDetails.OnExit).Code = TMethod(exitDetails).Code,
+    'Details-Tab-Austritt');
+  Check(Form1.BearbeitenFrame.dbnPersonen.TabOrder = 1, 'Personennavigator TabOrder');
+  Check(Form1.BearbeitenFrame.dbeVornamen.TabOrder = 2, 'Vornamen TabOrder');
+  Check(Form1.DetailsFrame.cmbWert5.TabOrder = 0, 'Verbindungsart TabOrder');
+  Check(Form1.DetailsFrame.dbeBeruf.TabOrder = 4, 'Beruf TabOrder');
 end;
 
 procedure TPersonenTabsHostTests.TestRegisterTastaturUndWechselEreignisse;

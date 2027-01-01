@@ -70,7 +70,7 @@ type
   private
     FEreignisse, FFakten, FNotizen, FKinderFamilien, FPartnerFamilien,
       FQuellen, FRufnamen, FSpitznamen: TObjectList;
-    FAlternativeNamen, FOffeneAlias: TStringList;
+    FAlternativeNamen, FFamiliennamen, FOffeneAlias: TStringList;
   public
     Knoten: TGedcomKnoten;
     Kennung, Name, Vornamen, Geschlecht: string;
@@ -85,6 +85,7 @@ type
     property Rufnamen: TObjectList read FRufnamen;
     property Spitznamen: TObjectList read FSpitznamen;
     property AlternativeNamen: TStringList read FAlternativeNamen;
+    property Familiennamen: TStringList read FFamiliennamen;
     property OffeneAlias: TStringList read FOffeneAlias;
   end;
 
@@ -173,6 +174,56 @@ begin
     else if SameText(K.Tag, GedTagCONT) then
       Result := Result + #13#10 + K.Wert;
   end;
+end;
+
+function GedcomNamensart(AName: TGedcomKnoten): string;
+begin
+  if AName = nil then
+    Result := ''
+  else
+    Result := UpperCase(Trim(AName.WertVon(GedTagTYPE)));
+end;
+
+function GedcomNamensfeld(AName: TGedcomKnoten; const ATag: string): string;
+var
+  Knoten: TGedcomKnoten;
+begin
+  Result := '';
+  if AName = nil then Exit;
+  Knoten := AName.Kind(ATag);
+  if Knoten <> nil then Result := TextMitFortsetzung(Knoten);
+end;
+
+function GedcomVornamen(AName: TGedcomKnoten): string;
+var
+  Trenner: Integer;
+begin
+  if AName = nil then
+  begin
+    Result := '';
+    Exit;
+  end;
+  Result := GedcomNamensfeld(AName, GedTagGIVN);
+  if Result = '' then
+  begin
+    Trenner := Pos('/', AName.Wert);
+    if Trenner > 0 then
+      Result := Copy(AName.Wert, 1, Trenner - 1);
+  end;
+  Result := GedcomVornamenNormalisieren(Trim(Result));
+end;
+
+function GedcomNachname(AName: TGedcomKnoten): string;
+var
+  Anfang, Ende: Integer;
+begin
+  Result := GedcomNamensfeld(AName, GedTagSURN);
+  if (Result <> '') or (AName = nil) then Exit;
+  Anfang := Pos('/', AName.Wert);
+  if Anfang = 0 then Exit;
+  Ende := Pos('/', Copy(AName.Wert, Anfang + 1, MaxInt));
+  if Ende > 0 then
+    Result := Trim(Copy(AName.Wert, Anfang + 1, Ende - 1));
 end;
 
 procedure TextfaktenLesen(AQuelle: TGedcomKnoten; const ATag: string;
@@ -328,6 +379,7 @@ begin
   FRufnamen := TObjectList.Create(True);
   FSpitznamen := TObjectList.Create(True);
   FAlternativeNamen := TStringList.Create;
+  FFamiliennamen := TStringList.Create;
   FOffeneAlias := TStringList.Create;
 end;
 
@@ -336,6 +388,7 @@ begin
   FSpitznamen.Free;
   FRufnamen.Free;
   FOffeneAlias.Free;
+  FFamiliennamen.Free;
   FAlternativeNamen.Free;
   FQuellen.Free;
   FPartnerFamilien.Free;
@@ -773,31 +826,44 @@ end;
 procedure TGedcomModell.LesePerson(AKnoten: TGedcomKnoten);
 var
   Person: TGedcomPerson;
-  Name, K, Ziel: TGedcomKnoten;
+  Name, K, Ziel, Geburtsname, Standardname, VerheirateterName: TGedcomKnoten;
   Bezug: TGedcomFamilienbezug;
   I: Integer;
-  Wert: string;
+  Wert, Namensart: string;
 begin
   Person := TGedcomPerson.Create;
   Person.Knoten := AKnoten;
   FPersonen.Add(Person);
   Person.Kennung := AKnoten.Kennung;
-  Name := AKnoten.Kind(GedTagNAME);
+  Name := nil;
+  Geburtsname := nil;
+  Standardname := nil;
+  VerheirateterName := nil;
+  for I := 0 to AKnoten.KindAnzahl - 1 do
+  begin
+    K := AKnoten.Kindelemente[I];
+    if not SameText(K.Tag, GedTagNAME) then Continue;
+    Namensart := GedcomNamensart(K);
+    if SameText(Namensart, 'BIRTH') or SameText(Namensart, 'MAIDEN') then
+    begin
+      if Geburtsname = nil then Geburtsname := K;
+    end
+    else if SameText(Namensart, 'MARRIED') then
+    begin
+      if VerheirateterName = nil then VerheirateterName := K;
+    end
+    else if (Namensart = '') and (Standardname = nil) then
+      Standardname := K;
+  end;
+  Name := Geburtsname;
+  if Name = nil then Name := Standardname;
+  if Name = nil then Name := VerheirateterName;
   if Name <> nil then
   begin
-    Person.Name := Name.WertVon(GedTagSURN);
-    Person.Vornamen := GedcomVornamenNormalisieren(Name.WertVon(GedTagGIVN));
-    if Person.Name = '' then
-    begin
-      I := Pos('/', Name.Wert);
-      if I > 0 then
-      begin
-        Person.Vornamen := Trim(GedcomVornamenNormalisieren(
-          Copy(Name.Wert, 1, I - 1)));
-        Person.Name := Trim(Copy(Name.Wert, I + 1,
-          Pos('/', Copy(Name.Wert, I + 1, Length(Name.Wert))) - 1));
-      end;
-    end;
+    Person.Vornamen := GedcomVornamen(Name);
+    if not (SameText(GedcomNamensart(Name), 'MARRIED') and
+      (Geburtsname = nil)) then
+      Person.Name := GedcomNachname(Name);
   end;
   TextfaktenLesen(Name, GedTagExtRUFNAME, Person.Rufnamen);
   TextfaktenLesen(AKnoten, GedTagExtRUFNAME, Person.Rufnamen);
@@ -810,10 +876,18 @@ begin
       NamensfaktenLesen(K, Person.Fakten);
       if K <> Name then TextfaktenLesen(K, GedTagExtRUFNAME, Person.Rufnamen);
       TextfaktenLesen(K, GedTagNICK, Person.Spitznamen);
+      if SameText(GedcomNamensart(K), 'MARRIED') then
+      begin
+        Wert := GedcomNachname(K);
+        if (Wert <> '') and (Person.Familiennamen.IndexOf(Wert) < 0) then
+          Person.Familiennamen.Add(Wert);
+      end;
     end;
     if (SameText(K.Tag, GedTagNAME) and (K <> Name)) or
       SameText(K.Tag, GedTagALIA) or SameText(K.Tag, GedTagAKA) then
     begin
+      if SameText(K.Tag, GedTagNAME) and
+        SameText(GedcomNamensart(K), 'MARRIED') then Continue;
       Wert := Trim(K.Wert);
       if (Length(Wert) > 1) and (Wert[1] = '@') and
         (Wert[Length(Wert)] = '@') then

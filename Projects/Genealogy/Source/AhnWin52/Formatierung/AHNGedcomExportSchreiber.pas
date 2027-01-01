@@ -182,7 +182,7 @@ procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
 implementation
 
 uses SysUtils, StrUtils, LConvEncoding, AHNHelpers, AHNZeichenHelfer,
-  AHNGedcomExportModell, AHNGedcomTags;
+  AHNGedcomExportModell, AHNGedcomTags, AHNFamilienname;
 
 const
   EheVerbindungVerlobung = 'Verlobung';
@@ -759,21 +759,24 @@ end;
 procedure SchreibeGedcomPersonZusatzNotizen(ADatei: TGedcomDatei;
   const APerson: TGedcomExportPerson; var ANotizMerker: Integer;
   AUtf8, AVorfahren: Boolean) overload;
+var
+  Teile: TNamexTeile;
 begin
   { Der aktuelle Referenzstand schreibt die Notizen fuer beide Varianten
     gleich; AVorfahren bleibt Teil der Schnittstelle der Altaufrufer. }
   if AVorfahren then ;
-  if Trim(APerson.Namex) <> '' then
+  ZerlegeNamex(APerson.Namex, Teile);
+  if Trim(Teile.Alias) <> '' then
   begin
     if ANotizMerker = 0 then
     begin
       ANotizMerker := 1;
       SchreibeGedcomNotizText(ADatei, 1, GedTagNOTE, 2, GedTagCONC,
-        GedcomSchreibweise + APerson.Namex, AUtf8);
+        GedcomSchreibweise + Teile.Alias, AUtf8);
     end
     else
       SchreibeGedcomNotizText(ADatei, 2, GedTagCONT, 2, GedTagCONC,
-        GedcomSchreibweise + APerson.Namex, AUtf8);
+        GedcomSchreibweise + Teile.Alias, AUtf8);
     ANotizMerker := 1;
   end;
   if Trim(APerson.Lebt) = 'j' then
@@ -800,11 +803,15 @@ procedure SchreibeGedcomPersonFelder(ADatei: TGedcomDatei;
   const APerson: TGedcomExportPerson; AUtf8, AVorfahren: Boolean) overload;
 var
   Vorname, Text, Geschlecht: AnsiString;
+  Teile: TNamexTeile;
+  Familiennamen: TStringList;
+  I: Integer;
 begin
   Vorname := GedcomExportVornamen(APerson.Vornamen, AVorfahren);
   Text := Vorname + ' /' + GedcomExportName(Trim(APerson.Name)) + '/';
   Text := GedcomText(Text, AUtf8);
   ADatei.Schreibe(1, GedTagNAME, Text);
+  ZerlegeNamex(APerson.Namex, Teile);
   { GEDCOM-L: _RUFNAME ist unmittelbar dem primaeren NAME untergeordnet
     und muss UTF-8-kodiert werden wie die uebrigen Namensteile. }
   Text := GedcomVornamenNormalisieren(Trim(APerson.Rufname));
@@ -813,12 +820,30 @@ begin
     Text := GedcomText(Text, AUtf8);
     ADatei.Schreibe(2, GedTagExtRUFNAME, Text);
   end;
-  if Trim(APerson.Namex) <> '' then
+  if Trim(Teile.Alias) <> '' then
   begin
-    Text := GedcomExportName(APerson.Namex);
+    Text := GedcomExportName(Teile.Alias);
     Text := GedcomText(Text, AUtf8);
     ADatei.Schreibe(1, GedTagNAME, '/' + Text + '/');
     ADatei.Schreibe(2, GedTagTYPE, 'aka');
+  end;
+  if Trim(Teile.Familienname) <> '' then
+  begin
+    Familiennamen := TStringList.Create;
+    try
+      ExtractStrings([','], [], PChar(Teile.Familienname), Familiennamen);
+      for I := 0 to Familiennamen.Count - 1 do
+      begin
+        Text := Trim(Familiennamen[I]);
+        if Text = '' then Continue;
+        Text := Vorname + ' /' + GedcomExportName(Text) + '/';
+        Text := GedcomText(Text, AUtf8);
+        ADatei.Schreibe(1, GedTagNAME, Text);
+        ADatei.Schreibe(2, GedTagTYPE, 'married');
+      end;
+    finally
+      Familiennamen.Free;
+    end;
   end;
   if Trim(APerson.Hausname) <> '' then
   begin

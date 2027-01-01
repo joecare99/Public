@@ -3480,6 +3480,7 @@ begin
   EheFrame.SetzeVerbindungsEintraege;
 
   EheFrame.BindeDaten(DataModule2.EhenDataSet);
+  EheFrame.BindeFamiliennameDaten(DataModule2.PersonenDataSet);
 end;
 
 procedure TForm1.VerdrahteAdresseFrame;

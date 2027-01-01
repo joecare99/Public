@@ -33,6 +33,18 @@ object BearbeitenFrame: TBearbeitenFrame
       ParentColor = False
       ParentFont = False
     end
+    object lblFamilienname: TLabel
+      Left = 620
+      Height = 27
+      Top = 62
+      Width = 115
+      Caption = 'Familienname'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentFont = False
+    end
     object lblVornamen: TLabel
       Left = 11
       Height = 27
@@ -477,6 +489,30 @@ object BearbeitenFrame: TBearbeitenFrame
       ParentFont = False
       TabOrder = 2
       OnExit = VornamenVerlassen
+    end
+    object dbeFamilienname: TPersonenFamiliennameEdit
+      Left = 620
+      Height = 37
+      Top = 84
+      Width = 410
+      DataField = 'Namex'
+      Warnungsrahmen = shpFamiliennameWarnung
+      TextHint = 'Familienname'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      ParentFont = False
+      TabOrder = 3
+    end
+    object shpFamiliennameWarnung: TShape
+      Left = 618
+      Height = 41
+      Top = 82
+      Width = 414
+      Brush.Style = bsClear
+      Pen.Color = clRed
+      Visible = False
     end
     object dbeBeruf: TTextHintDBEdit
       Left = 107

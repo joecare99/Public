@@ -5,6 +5,8 @@ interface
 procedure FormatiereGrafikNummer(AValue: Integer; var AResult: AnsiString);
 procedure GrafikGrossbuchstaben(AIn: AnsiString; var AOut: AnsiString);
 procedure FormatiereGrafikDatum(AIn: AnsiString; var AErgebnis: AnsiString);
+function FormatiereGrafikEreignisdatum(const ATag, AMonat,
+  AJahr: AnsiString): AnsiString;
 function GrafikNameMitBekenntnis(const AName, ABekenntnis,
   AVorname: AnsiString): AnsiString;
 function GrafikSichtbarerName(const AText: AnsiString): AnsiString;
@@ -158,6 +160,111 @@ begin
           Break;
         end;
   end;
+end;
+
+function FormatiereGrafikEreignisdatum(const ATag, AMonat,
+  AJahr: AnsiString): AnsiString;
+const
+  Monate: array[1..12] of AnsiString = (
+    'Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez');
+var
+  Tag, Monat, Jahr, Modifier, RawDate, MonatText, Wert, Praefix: AnsiString;
+  MonatNr, TagNr, I: Integer;
+
+  function EntferneModifier(var AText: AnsiString): AnsiString;
+  const
+    ModifierCodes: array[0..5] of AnsiString =
+      ('ABT ', 'BEF ', 'AFT ', 'EST ', 'CAL ', 'FROM ');
+    ModifierTexte: array[0..5] of AnsiString =
+      ('um ', 'vor ', 'nach ', 'ca. ', 'ca. ', 'ab ');
+  var
+    J: Integer;
+  begin
+    Result := '';
+    for J := Low(ModifierCodes) to High(ModifierCodes) do
+      if AnsiCompareText(Copy(Trim(AText), 1, Length(ModifierCodes[J])),
+        ModifierCodes[J]) = 0 then
+      begin
+        Result := ModifierTexte[J];
+        AText := Trim(Copy(Trim(AText), Length(ModifierCodes[J]) + 1,
+          MaxInt));
+        Exit;
+      end;
+    for J := Low(ModifierTexte) to High(ModifierTexte) do
+      if (J <> 0) and (J <> 3) and (J <> 4) and
+         (AnsiCompareText(Copy(Trim(AText), 1,
+           Length(Trim(ModifierTexte[J]))), Trim(ModifierTexte[J])) = 0) then
+      begin
+        Result := ModifierTexte[J];
+        AText := Trim(Copy(Trim(AText), Length(Trim(ModifierTexte[J])) + 1,
+          MaxInt));
+        Exit;
+      end;
+  end;
+
+begin
+  Tag := Trim(ATag);
+  Monat := Trim(AMonat);
+  Jahr := Trim(AJahr);
+  RawDate := Tag + '.' + Monat + '.' + Jahr;
+  if (Pos('vo.r', AnsiLowerCase(RawDate)) > 0) or
+     (Pos('na.ch', AnsiLowerCase(RawDate)) > 0) or
+     (Copy(Trim(RawDate), 1, 2) = 'HK') then
+  begin
+    FormatiereGrafikDatum(RawDate, Result);
+    Exit;
+  end;
+  Modifier := EntferneModifier(Tag);
+  if Modifier = '' then Modifier := EntferneModifier(Monat);
+  if Modifier = '' then Modifier := EntferneModifier(Jahr);
+  if (Modifier = '') and (Tag = 'vo.r') then
+  begin
+    Modifier := 'vor ';
+    Tag := '';
+  end;
+  if (Modifier = '') and (Tag = 'na.ch') then
+  begin
+    Modifier := 'nach ';
+    Tag := '';
+  end;
+
+  TagNr := StrToIntDef(Tag, 0);
+  MonatNr := StrToIntDef(Monat, 0);
+  if (MonatNr < Low(Monate)) or (MonatNr > High(Monate)) then MonatNr := 0;
+  if (TagNr > 0) and (MonatNr > 0) then
+    Result := RightStr('0' + IntToStr(TagNr), 2) + '.' +
+      RightStr('0' + IntToStr(MonatNr), 2)
+  else if MonatNr > 0 then
+    Result := Monate[MonatNr]
+  else
+  begin
+    MonatText := AnsiUpperCase(Monat);
+    MonatNr := 0;
+    for I := Low(Monate) to High(Monate) do
+      if AnsiCompareText(MonatText, Copy(Monate[I], 1, 3)) = 0 then
+      begin
+        MonatNr := I;
+        Break;
+      end;
+    if MonatNr > 0 then Result := Monate[MonatNr]
+    else if Monat <> '..' then Result := Monat
+    else Result := '';
+    if TagNr > 0 then
+    begin
+      Wert := RightStr('0' + IntToStr(TagNr), 2);
+      if Result <> '' then Result := Wert + '.' + Result
+      else Result := Wert;
+    end;
+  end;
+  if (Jahr <> '') and (Jahr <> '..') then
+  begin
+    if Result = '' then Result := Jahr
+    else if (TagNr > 0) and (MonatNr > 0) then Result := Result + '.' + Jahr
+    else Result := Result + ' ' + Jahr;
+  end;
+  if Result <> '' then
+    if Modifier <> '' then Result := Modifier + Result;
 end;
 
 end.

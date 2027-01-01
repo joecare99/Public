@@ -104,11 +104,17 @@ begin
     AssertEquals('The relationships tab image index should remain unchanged.',
       3, mainForm.Tabs[3].ImageIndex);
     AssertEquals('The frame should own the original 38 tab controls.',
-      38, mainForm.EheFrame.ComponentCount);
+      42, mainForm.EheFrame.ComponentCount);
     AssertTrue('The frame should own the reference relationship DataSource.',
       mainForm.EheFrame.FindComponent('dscEhe') is TDataSource);
     AssertTrue('The DB fields should be bound to the frame DataSource.',
       mainForm.EheFrame.dbeHtag.DataSource = mainForm.EheFrame.dscEhe);
+    AssertTrue('The family-name virtual field has its person DataSource.',
+      mainForm.EheFrame.dbeFamilienname.DataSource =
+        mainForm.EheFrame.dscFamilienname);
+    AssertTrue('The family-name overflow indicator is streamed.',
+      mainForm.EheFrame.dbeFamilienname.Warnungsrahmen =
+        mainForm.EheFrame.shpFamiliennameWarnung);
     AssertEquals('The spouse grid should retain its original horizontal position.',
       55, mainForm.EheFrame.grdPartner.Left);
     AssertEquals('The spouse grid should retain its original width.',

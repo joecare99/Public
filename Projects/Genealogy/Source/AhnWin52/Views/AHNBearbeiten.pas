@@ -8,6 +8,7 @@ uses
   Classes, SysUtils, Types, Graphics, LCLType, Forms, Controls, ComCtrls,
   Menus, ExtCtrls, StdCtrls, Buttons, Grids, DbCtrls, DBGrids, DB, AHNDatenmodul,
   GenealogyDataModuleAccess, AHNTextHint, AHNCodeCombo, AHNAnzeigeVM,
+  AHNVirtuelleEditoren,
   AHW52PictureGalleryContracts, AHW52PersonEditViewModel, AHNErgebnislisteVM,
   AHNPersonenlisteVertrag;
 
@@ -60,10 +61,13 @@ type
     dbtNummer: TDBText;
     lblAdoptv: TLabel;
     lblWert81: TLabel;
+    lblFamilienname: TLabel;
+    shpFamiliennameWarnung: TShape;
     edtAdoptivVater: TEdit;
     memKommentar: TMemo;
     dbnPersonen: TDBNavigator;
     dbeVornamen: TTextHintDBEdit;
+    dbeFamilienname: TPersonenFamiliennameEdit;
     dbeBeruf: TTextHintDBEdit;
     grdVerbindungen: TStringGrid;
     grdKinder: TStringGrid;
@@ -577,6 +581,8 @@ begin
   dbnPersonen.DataSource := nil;
 
   ShowEdit(dbeVornamen);
+  ShowEdit(dbeFamilienname);
+  ShowEdit(dbeFamilienname);
   ShowEdit(dbeBeruf);
   ShowEdit(dbeAlter);
   ShowEdit(dbeIDNR);
@@ -822,6 +828,8 @@ begin
   end;
 
   BindReadOnlyDBEdit(dbeVornamen, ASource, 'Vornamen');
+  BindReadOnlyDBEdit(dbeFamilienname, ASource, 'Namex');
+  BindReadOnlyDBEdit(dbeFamilienname, ASource, 'Namex');
   BindReadOnlyDBEdit(dbeBeruf, ASource, 'Beruf');
   BindReadOnlyDBEdit(dbeHausname, ASource, 'Hausname');
   BindReadOnlyDBCombo(dbeGeschlecht, ASource, 'Geschlecht');

@@ -222,12 +222,15 @@ procedure TGrafikHostTests.TestGrafikOptionenLayoutSteuerung;
 var
   Optionen: TForm12;
   AlterModus: string;
-  AltZentriert: Boolean;
-  AltHalbspalten: Integer;
+  AltZentriert, AltNachfahrenZentriert: Boolean;
+  AltHalbspalten, AltNachfahrenHalbspalten, AltAbbruch: Integer;
 begin
   AlterModus := gModus;
   AltZentriert := gGrafikVorfahrenZentriert;
   AltHalbspalten := gGrafikVorfahrenLueckenHalbspalten;
+  AltNachfahrenZentriert := gGrafikNachfahrenZentriert;
+  AltNachfahrenHalbspalten := gGrafikNachfahrenLueckenHalbspalten;
+  AltAbbruch := gIntWert121;
   Optionen := TForm12.Create(nil);
   try
     gModus := 'Vorgr2';
@@ -246,11 +249,30 @@ begin
     Optionen.FormShow(nil);
     Check(not Optionen.chkZentriert.Visible);
     Check(not Optionen.cmbHalbspalten.Visible);
+    gModus := 'Nachgr1';
+    gGrafikNachfahrenZentriert := False;
+    gGrafikNachfahrenLueckenHalbspalten := 2;
+    Optionen.FormShow(nil);
+    Check(Optionen.chkZentriert.Visible);
+    Check(Optionen.cmbHalbspalten.Visible);
+    Check(not Optionen.chkZentriert.Checked);
+    CheckEquals(2, Optionen.cmbHalbspalten.ItemIndex);
+    gIntWert121 := 1;
+    Optionen.chkZentriert.Checked := True;
+    Optionen.sbtFertigClick(nil);
+    Check(gGrafikNachfahrenZentriert);
+    CheckEquals(2, gGrafikNachfahrenLueckenHalbspalten);
+    gModus := 'Nachgr2';
+    Optionen.FormShow(nil);
+    Check(Optionen.chkZentriert.Checked);
   finally
     Optionen.Free;
     gModus := AlterModus;
     gGrafikVorfahrenZentriert := AltZentriert;
     gGrafikVorfahrenLueckenHalbspalten := AltHalbspalten;
+    gGrafikNachfahrenZentriert := AltNachfahrenZentriert;
+    gGrafikNachfahrenLueckenHalbspalten := AltNachfahrenHalbspalten;
+    gIntWert121 := AltAbbruch;
   end;
 end;
 

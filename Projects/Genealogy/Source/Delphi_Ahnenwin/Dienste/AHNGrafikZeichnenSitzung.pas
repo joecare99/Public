@@ -60,6 +60,7 @@ begin
     Nachfahren.MitID := AZustand.MitID;
     Nachfahren.MitBild := AZustand.MitBild;
     Nachfahren.Vertikal := AVertikal;
+    Nachfahren.Halbspalten := AZustand.Halbspalten;
     ZeichneNachfahrenGrafik(ACanvas, AZustand.RasterA^, AZustand.RasterB^,
       AQuelle, Nachfahren, AZustand.RasterMaximum, AZustand.MaxX, AZustand.MaxY);
     Spalten := AZustand.MaxX + 1;

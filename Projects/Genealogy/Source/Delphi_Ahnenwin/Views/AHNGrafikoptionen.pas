@@ -127,18 +127,30 @@ begin
     SpinEdit2.Visible := False;
   end;
 
-  { Neue Layout-Optionen nur fuer die vertikale Vorfahren-Grafik. }
-  chkZentriert.Visible := gModus = 'Vorgr2';
-  lblHalbspalten.Visible := gModus = 'Vorgr2';
-  cmbHalbspalten.Visible := gModus = 'Vorgr2';
-  if gModus = 'Vorgr2' then
+  { Layout-Optionen fuer beide Vorfahren- und Nachfahrengrafiken. }
+  chkZentriert.Visible := (gModus = 'Vorgr2') or (Pos('Nachgr', gModus) > 0);
+  lblHalbspalten.Visible := chkZentriert.Visible;
+  cmbHalbspalten.Visible := chkZentriert.Visible;
+  if chkZentriert.Visible then
   begin
-    chkZentriert.Checked := gGrafikVorfahrenZentriert;
-    if (gGrafikVorfahrenLueckenHalbspalten >= 0) and
-       (gGrafikVorfahrenLueckenHalbspalten <= 2) then
-      cmbHalbspalten.ItemIndex := gGrafikVorfahrenLueckenHalbspalten
+    if Pos('Nachgr', gModus) > 0 then
+    begin
+      chkZentriert.Checked := gGrafikNachfahrenZentriert;
+      if (gGrafikNachfahrenLueckenHalbspalten >= 0) and
+         (gGrafikNachfahrenLueckenHalbspalten <= 2) then
+        cmbHalbspalten.ItemIndex := gGrafikNachfahrenLueckenHalbspalten
+      else
+        cmbHalbspalten.ItemIndex := 0;
+    end
     else
-      cmbHalbspalten.ItemIndex := 0;
+    begin
+      chkZentriert.Checked := gGrafikVorfahrenZentriert;
+      if (gGrafikVorfahrenLueckenHalbspalten >= 0) and
+         (gGrafikVorfahrenLueckenHalbspalten <= 2) then
+        cmbHalbspalten.ItemIndex := gGrafikVorfahrenLueckenHalbspalten
+      else
+        cmbHalbspalten.ItemIndex := 0;
+    end;
     cmbHalbspalten.Enabled := not chkZentriert.Checked;
   end;
 
@@ -206,15 +218,28 @@ begin
     if chkBekenntnis.Checked then gIntWert126 := 1;
     if chkLeereBoxenzeichnen.Checked then gIntWert127 := 1;
   end;
-  if gModus = 'Vorgr2' then
+  if (gModus = 'Vorgr2') or (Pos('Nachgr', gModus) > 0) then
   begin
-    gGrafikVorfahrenZentriert := chkZentriert.Checked;
-    if cmbHalbspalten.ItemIndex < 0 then
-      gGrafikVorfahrenLueckenHalbspalten := 0
-    else if cmbHalbspalten.ItemIndex > 2 then
-      gGrafikVorfahrenLueckenHalbspalten := 2
+    if Pos('Nachgr', gModus) > 0 then
+    begin
+      gGrafikNachfahrenZentriert := chkZentriert.Checked;
+      if cmbHalbspalten.ItemIndex < 0 then
+        gGrafikNachfahrenLueckenHalbspalten := 0
+      else if cmbHalbspalten.ItemIndex > 2 then
+        gGrafikNachfahrenLueckenHalbspalten := 2
+      else
+        gGrafikNachfahrenLueckenHalbspalten := cmbHalbspalten.ItemIndex;
+    end
     else
-      gGrafikVorfahrenLueckenHalbspalten := cmbHalbspalten.ItemIndex;
+    begin
+      gGrafikVorfahrenZentriert := chkZentriert.Checked;
+      if cmbHalbspalten.ItemIndex < 0 then
+        gGrafikVorfahrenLueckenHalbspalten := 0
+      else if cmbHalbspalten.ItemIndex > 2 then
+        gGrafikVorfahrenLueckenHalbspalten := 2
+      else
+        gGrafikVorfahrenLueckenHalbspalten := cmbHalbspalten.ItemIndex;
+    end;
   end;
   if gIntWert121 <> 0 then
   begin

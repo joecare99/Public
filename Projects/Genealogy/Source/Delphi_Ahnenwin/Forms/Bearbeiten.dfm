@@ -16,6 +16,16 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Name = 'Arial'
 	Visible = true
   end
+  object lblFamilienname: TLabel
+    Left = 340
+    Top = 47
+    Width = 72
+    Height = 15
+    Caption = 'Familienname'
+    Font.Charset = ANSI_CHARSET
+    Font.Height = -12
+    Font.Name = 'Arial'
+  end
   object lblVornamen: TLabel
     Left = 8
     Top = 96
@@ -393,6 +403,31 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = [fsBold]
     ParentFont = False
     TabOrder = 2
+  end
+  object dbeFamilienname: TPersonenFamiliennameEdit
+    Left = 340
+    Top = 63
+    Width = 180
+    Height = 23
+    DataField = 'Namex'
+    DataSource = dscBearbeitenPerson
+    TextHint = 'Familienname'
+    Warnungsrahmen = shpFamiliennameWarnung
+    Font.Charset = ANSI_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -12
+    Font.Name = 'Arial'
+    ParentFont = False
+    TabOrder = 3
+  end
+  object shpFamiliennameWarnung: TShape
+    Left = 338
+    Top = 61
+    Width = 184
+    Height = 27
+    Brush.Style = bsClear
+    Pen.Color = clRed
+    Visible = False
   end
   object dbeBeruf: TTextHintDBEdit
     Left = 80
@@ -946,7 +981,7 @@ object BearbeitenFrame: TBearbeitenFrame
   object cmbWert4: TComboBox
     Left = 80
     Top = 63
-    Width = 370
+    Width = 250
     Height = 21
     Style = csSimple
     ItemHeight = 15

@@ -22,7 +22,8 @@ function BerechneGrafikScrollGrenzen(const AMasse: TGrafikRasterMasse;
   ASpalten, AZeilen: Integer): TGrafikScrollGrenzen;
 procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile: Integer; const AMasse: TGrafikRasterMasse;
-  var AMaxX: Integer);
+  var AMaxX: Integer; AVertikal: Boolean = True;
+  AHalbspalten: Boolean = False);
 procedure BereiteVorfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile, AXStart: Integer;
   const AMasse: TGrafikRasterMasse; AHalbspalten: Boolean = False);
@@ -45,9 +46,11 @@ function SchliesseNachfahrenRasterAb(const ARaster: TChartRows;
   var AQuellX, AQuellY: array of Integer): Integer;
 procedure OrdneHistorischeNachfahrenVertikal(var ARaster: TChartRows;
   var AQuellX, AQuellY: array of Integer; AGenerationen, AAnzahl: Integer;
-  const AVerarbeiteteListe: AnsiString; out AMaxX, AMaxY: Integer);
+  const AVerarbeiteteListe: AnsiString; out AMaxX, AMaxY: Integer;
+  AZentriert: Boolean = False; AHalbspalten: Integer = 0);
 procedure OrdneHistorischeNachfahrenHorizontal(var ARaster: TChartRows;
-  AGenerationen, AAnzahl: Integer; out AMaxX, AMaxY: Integer);
+  AGenerationen, AAnzahl: Integer; out AMaxX, AMaxY: Integer;
+  AZentriert: Boolean = False; AHalbspalten: Integer = 0);
 procedure LoeseNachfahrenElternzeilenAuf(var ARaster: TChartRows; AAnzahl: Integer);
 procedure OrdneNachfahrenElternZu(var ARaster: TChartRows; AZeile: Integer);
 procedure OrdneNachfahrenPartnerZu(var ARaster: TChartRows; AZeile: Integer);
@@ -403,7 +406,8 @@ end;
 
 procedure OrdneHistorischeNachfahrenVertikal(var ARaster: TChartRows;
   var AQuellX, AQuellY: array of Integer; AGenerationen, AAnzahl: Integer;
-  const AVerarbeiteteListe: AnsiString; out AMaxX, AMaxY: Integer);
+  const AVerarbeiteteListe: AnsiString; out AMaxX, AMaxY: Integer;
+  AZentriert: Boolean; AHalbspalten: Integer);
 var
   zeile, anzahl, generation, verarbeiteteZeile, generationZaehler, letzteZeile: Integer;
   textHilf1, textHilf2, textHilf3, paar1, paar2: AnsiString;
@@ -519,7 +523,7 @@ begin
     until anzahl <= 0;
   end;
 
-  OrdneNachfahren(ARaster, AAnzahl, True);
+  OrdneNachfahren(ARaster, AAnzahl, True, AZentriert, AHalbspalten);
   AMaxX := 0;
   AMaxY := 0;
   { 0056D53A-8A: track the maximal d0 column in AMaxX and the
@@ -536,7 +540,8 @@ begin
 end;
 
 procedure OrdneHistorischeNachfahrenHorizontal(var ARaster: TChartRows;
-  AGenerationen, AAnzahl: Integer; out AMaxX, AMaxY: Integer);
+  AGenerationen, AAnzahl: Integer; out AMaxX, AMaxY: Integer;
+  AZentriert: Boolean; AHalbspalten: Integer);
 var
   zeile, kindIndex, anzahl, generation, verarbeiteteZeile: Integer;
 begin
@@ -744,7 +749,7 @@ begin
     end;
   end;
 
-  OrdneNachfahren(ARaster, AAnzahl, False);
+  OrdneNachfahren(ARaster, AAnzahl, False, AZentriert, AHalbspalten);
   AMaxX := 0;
   AMaxY := 0;
   { 0056C9D0-CA22: track the maximal x/d1 column in AMaxX and
@@ -801,10 +806,11 @@ end;
 
 procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile: Integer; const AMasse: TGrafikRasterMasse;
-  var AMaxX: Integer);
+  var AMaxX: Integer; AVertikal: Boolean; AHalbspalten: Boolean);
 var
   I: Integer;
   Quelle: ^TChartRows;
+  Abstandsbreite: Integer;
 begin
   Quelle := @AOriginal;
   AZiel[AZeile][2] := AOriginal[AZeile][2];
@@ -823,11 +829,39 @@ begin
   AZiel[AZeile][11] := AOriginal[AZeile][11];
   RasterKurztext(AZiel, AZeile, 322)^ := RasterKurztext(Quelle^, AZeile, 322)^;
   AZiel[AZeile][12] := AOriginal[AZeile][12];
-  AZiel[AZeile][0] := (AOriginal[AZeile][0] - 1) *
-    (AMasse.BoxBreite + AMasse.AbstandX) + AMasse.RandX - AMasse.ScrollX;
-  AZiel[AZeile][1] := (AOriginal[AZeile][1] - 1) *
-    (AMasse.Textzeilen * AMasse.Zeilenhoehe + AMasse.Zeilenhoehe +
-    AMasse.AbstandY + AMasse.Einzug) + AMasse.RandY - AMasse.ScrollY;
+  if AVertikal then
+  begin
+    Abstandsbreite := AMasse.BoxBreite + AMasse.AbstandX;
+  end
+  else
+  begin
+    Abstandsbreite := AMasse.Textzeilen * AMasse.Zeilenhoehe +
+      AMasse.Zeilenhoehe + AMasse.AbstandY + AMasse.Einzug;
+  end;
+  if AHalbspalten then
+  begin
+    if AVertikal then
+      AZiel[AZeile][0] :=
+        ((AOriginal[AZeile][0] - 2) * Abstandsbreite) div 2 +
+        AMasse.RandX - AMasse.ScrollX
+    else
+      AZiel[AZeile][1] :=
+        ((AOriginal[AZeile][1] - 2) * Abstandsbreite) div 2 +
+        AMasse.RandY - AMasse.ScrollY;
+  end
+  else if AVertikal then
+    AZiel[AZeile][0] := (AOriginal[AZeile][0] - 1) *
+      Abstandsbreite + AMasse.RandX - AMasse.ScrollX
+  else
+    AZiel[AZeile][1] := (AOriginal[AZeile][1] - 1) *
+      Abstandsbreite + AMasse.RandY - AMasse.ScrollY;
+  if AVertikal then
+    AZiel[AZeile][1] := (AOriginal[AZeile][1] - 1) *
+      (AMasse.Textzeilen * AMasse.Zeilenhoehe + AMasse.Zeilenhoehe +
+      AMasse.AbstandY + AMasse.Einzug) + AMasse.RandY - AMasse.ScrollY
+  else
+    AZiel[AZeile][0] := (AOriginal[AZeile][0] - 1) *
+      (AMasse.BoxBreite + AMasse.AbstandX) + AMasse.RandX - AMasse.ScrollX;
   if AOriginal[AZeile][0] > AMaxX then AMaxX := AOriginal[AZeile][0];
 end;
 

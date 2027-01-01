@@ -138,10 +138,13 @@ begin
     Data.Append;
     Data.FieldByName('Nummer').AsInteger := 1;
     Data.FieldByName('Vornamen').AsString := 'Alt';
+    Data.FieldByName('Namex').AsString := 'AKA1; AKA2 verh. Müller, Meyer';
     Data.Post;
     AssertFalse(Frame.dbeVornamen.ReadOnly);
     AssertFalse(Frame.cmbWert16.ReadOnly);
     AssertFalse(Frame.dbcLebt.ReadOnly);
+    AssertEquals('AKA1, AKA2', Frame.dbeNamex.Text);
+    AssertEquals('Müller, Meyer', Frame.dbeFamilienname.Text);
     AssertFalse('Unbound source controls must not imply persistence.',
       Frame.cmbWert11.Enabled);
     Host.Show;
@@ -151,6 +154,18 @@ begin
     Frame.dbeVornamen.Text := 'Neuer Vorname';
     Data.Post;
     AssertEquals('Neuer Vorname', Data.FieldByName('Vornamen').AsString);
+    Data.Edit;
+    Frame.dbeFamilienname.Text := 'Schork, Muster';
+    Data.Post;
+    AssertEquals('AKA1, AKA2 verh. Schork, Muster',
+      Data.FieldByName('Namex').AsString);
+    AssertEquals('AKA1, AKA2', Frame.dbeNamex.Text);
+    Data.Edit;
+    Frame.dbeNamex.Text := 'Alias 1; Alias 2';
+    Data.Post;
+    AssertEquals('Alias 1, Alias 2 verh. Schork, Muster',
+      Data.FieldByName('Namex').AsString);
+    AssertEquals('Schork, Muster', Frame.dbeFamilienname.Text);
     Frame.cmbWert10.SetFocus;
     Data.Edit;
     Frame.cmbWert10.Text := 'Neuer Name';
@@ -175,6 +190,8 @@ begin
     AssertEquals('Neuer Vorname', Reopened.FieldByName('Vornamen').AsString);
     AssertEquals('Neuer Name', Reopened.FieldByName('Name').AsString);
     AssertEquals('Neuer Geburtsort', Reopened.FieldByName('Gebort').AsString);
+    AssertEquals('Alias 1, Alias 2 verh. Schork, Muster',
+      Reopened.FieldByName('Namex').AsString);
     Data.ReadOnly := True;
     Frame.BindePersonenDaten(Data);
     AssertTrue(Frame.dbeVornamen.ReadOnly);
@@ -276,8 +293,8 @@ begin
       mainForm.DetailsFrame.Parent = mainForm.Tabs[2]);
     AssertEquals('The details tab caption should remain unchanged.',
       'Details', mainForm.Tabs[2].Caption);
-    AssertEquals('The frame should own the original 71 controls and edtWert4.',
-      72, mainForm.DetailsFrame.ComponentCount);
+    AssertEquals('The details frame includes the two virtual-name editors and warning shapes.',
+      76, mainForm.DetailsFrame.ComponentCount);
     AssertTrue('edtWert4 should stream as a standard TEdit.',
       mainForm.DetailsFrame.edtWert4 is TEdit);
     AssertEquals(115, mainForm.DetailsFrame.edtWert4.Left);

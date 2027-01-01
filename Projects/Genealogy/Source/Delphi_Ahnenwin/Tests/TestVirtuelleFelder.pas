@@ -18,11 +18,110 @@ type
     procedure TestCHANErkenntNurVorhandeneZeitwerte;
     procedure TestSichtbarerKommentarFiltertNurDenKopf;
     procedure TestAusgabePersonenfelderMitOptionen;
+    procedure TestFamiliennameAlsNamexAnteil;
+    procedure TestNamexEditorenSynchronisierenVirtuelleWerte;
   end;
 
 implementation
 
-uses SysUtils, AHNVirtuelleFelder;
+uses SysUtils, Classes, DB, DBClient, Forms, Controls, Graphics,
+  AHNVirtuelleFelder, AHNFamilienname, AHNVirtuelleEditoren;
+
+procedure TVirtuelleFelderTests.TestFamiliennameAlsNamexAnteil;
+var
+  Teile: TNamexTeile;
+  Namex: string;
+begin
+  ZerlegeNamex('AKA1; AKA2 verh. FAM1; FAM2', Teile);
+  CheckEquals('AKA1, AKA2', Teile.Alias);
+  CheckEquals('FAM1, FAM2', Teile.Familienname);
+  CheckEquals(Ord(nfaVerheiratet), Ord(Teile.Art));
+
+  Namex := SetzeNamexAlias('AKA1; AKA2 verh. FAM1; FAM2', 'AKA3; AKA4');
+  CheckEquals('AKA3, AKA4 verh. FAM1, FAM2', Namex);
+  CheckEquals('AKA1, AKA2 marr. Neue Familie',
+    SetzeNamexFamilienname('AKA1; AKA2 marr. Alte Familie', 'Neue Familie'));
+  CheckEquals('verh. Muster', SetzeNamexFamilienname('', 'Muster'));
+  ZerlegeNamex('verh. Muster', Teile);
+  CheckEquals('', Teile.Alias);
+  CheckEquals('Muster', Teile.Familienname);
+
+  ZerlegeNamex('AKA (Mayer)', Teile);
+  CheckEquals('AKA', Teile.Alias);
+  CheckEquals('Mayer', Teile.Familienname);
+  CheckEquals('AKA (Meyer)',
+    SetzeNamexFamilienname('AKA (Mayer)', 'Meyer'));
+  CheckEquals('AKA', SetzeNamexFamilienname('AKA (Mayer)', ''));
+
+  Namex := SetzeNamexFamilienname(StringOfChar('A', 55), 'Müller, Meyer');
+  Namex := KuerzeNamex(Namex, 60);
+  Check(Length(Namex) <= 60, 'Namex bleibt innerhalb der Feldgroesse');
+  ZerlegeNamex(Namex, Teile);
+  CheckEquals('Müller, Meyer', Teile.Familienname,
+    'Familiennamen haben beim Kuerzen Vorrang');
+end;
+
+procedure TVirtuelleFelderTests.TestNamexEditorenSynchronisierenVirtuelleWerte;
+var
+  Formular: TForm;
+  Daten: TClientDataSet;
+  Quelle: TDataSource;
+  AliasEdit: TPersonenAKAEdit;
+  FamiliennameEdit: TPersonenFamiliennameEdit;
+begin
+  Application.Initialize;
+  Formular := TForm.Create(nil);
+  try
+    Daten := TClientDataSet.Create(Formular);
+    Daten.FieldDefs.Add('Namex', ftString, 60);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Namex').AsString := 'AKA1; AKA2 marr. FAM1; FAM2';
+    Daten.Post;
+    Quelle := TDataSource.Create(Formular);
+    Quelle.DataSet := Daten;
+    AliasEdit := TPersonenAKAEdit.Create(Formular);
+    AliasEdit.Parent := Formular;
+    AliasEdit.DataField := 'Namex';
+    AliasEdit.DataSource := Quelle;
+    FamiliennameEdit := TPersonenFamiliennameEdit.Create(Formular);
+    FamiliennameEdit.Parent := Formular;
+    FamiliennameEdit.DataField := 'Namex';
+    FamiliennameEdit.DataSource := Quelle;
+    Formular.Show;
+    Application.ProcessMessages;
+    CheckEquals('AKA1, AKA2', AliasEdit.Text);
+    CheckEquals('FAM1, FAM2', FamiliennameEdit.Text);
+
+    Daten.Edit;
+    FamiliennameEdit.SetFocus;
+    FamiliennameEdit.Text := 'Mueller, Schork';
+    Daten.Post;
+    CheckEquals('AKA1, AKA2 marr. Mueller, Schork',
+      Daten.FieldByName('Namex').AsString);
+    CheckEquals('AKA1, AKA2', AliasEdit.Text);
+
+    Daten.Edit;
+    AliasEdit.SetFocus;
+    AliasEdit.Text := 'Neuer AKA 1; Neuer AKA 2';
+    Daten.Post;
+    CheckEquals('Neuer AKA 1, Neuer AKA 2 marr. Mueller, Schork',
+      Daten.FieldByName('Namex').AsString);
+    CheckEquals('Mueller, Schork', FamiliennameEdit.Text);
+
+    Daten.Edit;
+    FamiliennameEdit.SetFocus;
+    FamiliennameEdit.Text := StringOfChar('X', 70);
+    Check(FamiliennameEdit.ShowHint, 'Ueberlaenge wird angezeigt');
+    Check(FamiliennameEdit.Color <> clWindow,
+      'Ueberlaenge wird vor dem Speichern rot markiert');
+    Daten.Post;
+    CheckEquals(60, Length(Daten.FieldByName('Namex').AsString));
+    CheckEquals(54, Length(FamiliennameEdit.Text));
+  finally
+    Formular.Free;
+  end;
+end;
 
 procedure TVirtuelleFelderTests.TestGeschuetzteZeilenNurAmKommentarAnfang;
 var

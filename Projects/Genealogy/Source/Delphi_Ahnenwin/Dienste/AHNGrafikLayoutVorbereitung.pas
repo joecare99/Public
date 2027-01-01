@@ -40,10 +40,12 @@ begin
   AEinzug := BerechneGrafikBildhoehe(AMaxAnzahl, AOptionen.Zeilenhoehe, AOptionen.MitBild);
   if AOptionen.Vertikal then
     OrdneHistorischeNachfahrenVertikal(ARaster, AQuellX, AQuellY,
-      AOptionen.Generationen, AOptionen.Anzahl, Liste, AMaxX, AMaxY)
+      AOptionen.Generationen, AOptionen.Anzahl, Liste, AMaxX, AMaxY,
+      AOptionen.Zentriert, AOptionen.LueckenHalbspalten)
   else
     OrdneHistorischeNachfahrenHorizontal(ARaster, AOptionen.Generationen,
-      AOptionen.Anzahl, AMaxX, AMaxY);
+      AOptionen.Anzahl, AMaxX, AMaxY, AOptionen.Zentriert,
+      AOptionen.LueckenHalbspalten);
 end;
 
 procedure BereiteVorfahrenLayoutVor(var ARaster: TChartRows;

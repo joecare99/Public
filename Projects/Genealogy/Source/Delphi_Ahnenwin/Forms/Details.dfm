@@ -280,10 +280,23 @@ object DetailsFrame: TDetailsFrame
   end
   object lblAndereNamensschreibweisen: TLabel
     Left = 414
-    Top = 45
+    Top = 73
     Width = 177
     Height = 15
-    Caption = 'Andere Namensschreibweisen :'
+    Caption = 'Weitere Namen (AKA)'
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clBlack
+    Font.Height = -12
+    Font.Name = 'Arial'
+    Font.Style = []
+    ParentFont = False
+  end
+  object lblFamilienname: TLabel
+    Left = 414
+    Top = 45
+    Width = 80
+    Height = 15
+    Caption = 'Familienname'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -788,14 +801,14 @@ object DetailsFrame: TDetailsFrame
     ValueChecked = 'j'
     ValueUnchecked = 'n'
   end
-  object dbeNamex: TTextHintDBEdit
+  object dbeNamex: TPersonenAKAEdit
     Left = 414
-    Top = 60
+    Top = 88
     Width = 366
     Height = 24
-    TabStop = False
     AutoSize = False
     DataField = 'Namex'
+    Warnungsrahmen = shpAKAWarnung
     TextHint = 'Weitere Namensschreibweisen'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
@@ -803,7 +816,42 @@ object DetailsFrame: TDetailsFrame
     Font.Name = 'Arial'
     Font.Style = []
     ParentFont = False
+    TabOrder = 3
+  end
+  object dbeFamilienname: TPersonenFamiliennameEdit
+    Left = 414
+    Top = 60
+    Width = 366
+    Height = 24
+    AutoSize = False
+    DataField = 'Namex'
+    Warnungsrahmen = shpFamiliennameWarnung
+    TextHint = 'Familienname eingeben'
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clBlack
+    Font.Height = -12
+    Font.Name = 'Arial'
+    Font.Style = []
+    ParentFont = False
     TabOrder = 1
+  end
+  object shpAKAWarnung: TShape
+    Left = 412
+    Top = 86
+    Width = 370
+    Height = 28
+    Brush.Style = bsClear
+    Pen.Color = clRed
+    Visible = False
+  end
+  object shpFamiliennameWarnung: TShape
+    Left = 412
+    Top = 58
+    Width = 370
+    Height = 28
+    Brush.Style = bsClear
+    Pen.Color = clRed
+    Visible = False
   end
   object edtWert4: TEdit
     Left = 115
