@@ -7,8 +7,8 @@ unit AHNAuswahl;
   (00583D74) stehen jetzt dauerhaft in einem 40 px hohen Panel oben im
   Frame; das Ergebnisgrid liegt darunter. Das Grid zeigt einen lokalen,
   unveraenderlichen Snapshot; der Teilstringfilter durchsucht Name, Vorname
-  und AKA. Standardmaessig werden dafuer nur die ersten 500 Datensaetze
-  uebernommen. BDE-Aktionen laufen weiterhin ueber IAuswahlAktionen zum Host.
+  und AKA. Standardmaessig wird die Ausgabe auf 500 Treffer begrenzt.
+  BDE-Aktionen laufen weiterhin ueber IAuswahlAktionen zum Host.
 -------------------------------------------------------------------------------}
 
 interface
@@ -24,12 +24,13 @@ type
     FAktionen: IAuswahlAktionen;
     FQuelldaten: TDataSet;
     FPersonenRaster: TClientDataSet;
-    FPersonenRasterBereit, FPersonenRasterTop500, FSortAktiv: Boolean;
-    FFilterText: string;
+    FPersonenRasterBereit, FPersonenRasterTop500,
+      FPersonenRasterMitFilter, FSortAktiv: Boolean;
+    FFilterText, FFilterTextKlein: string;
     procedure MeldeSuche(AQuelle: TAuswahlSuchQuelle;
       AFokusZurListe: Boolean = True);
     procedure MeldePersonOeffnen;
-    procedure FilterPersonen(DataSet: TDataSet; var Accept: Boolean);
+    function PasstSchnellfilter(DataSet: TDataSet): Boolean;
     procedure LadePersonenRaster(ALimitAufTop500: Boolean);
     procedure AktualisiereSchnellfilter;
   published
@@ -87,7 +88,6 @@ begin
   FPersonenRaster.FieldDefs.Add('Stjahr', ftString, 8);
   FPersonenRaster.FieldDefs.Add('IDNR', ftString, 30);
   FPersonenRaster.CreateDataSet;
-  FPersonenRaster.OnFilterRecord := FilterPersonen;
   dscAuswahl.DataSet := FPersonenRaster;
 end;
 
@@ -98,26 +98,33 @@ begin
   inherited Destroy;
 end;
 
-procedure TAuswahlFrame.FilterPersonen(DataSet: TDataSet;
-  var Accept: Boolean);
+function TAuswahlFrame.PasstSchnellfilter(DataSet: TDataSet): Boolean;
 var
   NamexTeile: TNamexTeile;
-  Filter, Namex: string;
+  Feld: TField;
+  Namex: string;
 
   function Enthaelt(const AWert: string): Boolean;
   begin
-    Result := Pos(Filter, AnsiLowerCase(AWert)) > 0;
+    Result := Pos(FFilterTextKlein, AnsiLowerCase(AWert)) > 0;
   end;
 
 begin
-  Filter := AnsiLowerCase(FFilterText);
-  Accept := Filter = '';
-  if Accept then Exit;
-  Namex := DataSet.FieldByName('Namex').AsString;
+  Result := FFilterTextKlein = '';
+  if Result then Exit;
+  Feld := DataSet.FindField('Name');
+  Result := False;
+  if Assigned(Feld) then Result := Enthaelt(Feld.AsString);
+  if Result then Exit;
+  Feld := DataSet.FindField('Vornamen');
+  Result := False;
+  if Assigned(Feld) then Result := Enthaelt(Feld.AsString);
+  if Result then Exit;
+  Feld := DataSet.FindField('Namex');
+  if Feld = nil then Exit;
+  Namex := Feld.AsString;
   ZerlegeNamex(Namex, NamexTeile);
-  Accept := Enthaelt(DataSet.FieldByName('Name').AsString) or
-    Enthaelt(DataSet.FieldByName('Vornamen').AsString) or
-    Enthaelt(NamexTeile.Alias);
+  Result := Enthaelt(NamexTeile.Alias);
 end;
 
 procedure TAuswahlFrame.LadePersonenRaster(ALimitAufTop500: Boolean);
@@ -128,85 +135,99 @@ var
   Bookmark: TBookmark;
   HatBookmark: Boolean;
   Nummer, Quelle: TField;
-  I, GeleseneDatensaetze: Integer;
+  GridDatenquelle: TDataSource;
+  I: Integer;
+  Passt: Boolean;
 begin
   if FPersonenRasterBereit and
     (FPersonenRasterTop500 = ALimitAufTop500) then Exit;
-  FPersonenRasterBereit := False;
-  FPersonenRaster.Filtered := False;
-  FPersonenRaster.IndexFieldNames := '';
-  FPersonenRaster.EmptyDataSet;
-  if (FQuelldaten = nil) or not FQuelldaten.Active then
-    raise EDatabaseError.Create(
-      'Die Personenauswahl ist fuer Schnellfilter oder Sortierung nicht verfuegbar.');
-  if FQuelldaten.State in [dsEdit, dsInsert] then
-    raise EDatabaseError.Create(
-      'Die Personenauswahl kann waehrend einer offenen Bearbeitung nicht aktualisiert werden.');
-  Nummer := FQuelldaten.FindField('Nummer');
-  if Nummer = nil then
-    raise EDatabaseError.Create(
-      'Das Nummernfeld fehlt in der Personenauswahl.');
-  Bookmark := nil;
-  HatBookmark := False;
-  GeleseneDatensaetze := 0;
+  GridDatenquelle := dbgPersonen.DataSource;
+  dbgPersonen.DataSource := nil;
   try
-    Bookmark := FQuelldaten.GetBookmark;
-    HatBookmark := Bookmark <> nil;
-    FQuelldaten.First;
-    while not FQuelldaten.Eof and
-      (not ALimitAufTop500 or (GeleseneDatensaetze < 500)) do
-    begin
-      FPersonenRaster.Append;
-      FPersonenRaster.FieldByName('Nummer').AsInteger := Nummer.AsInteger;
-      for I := Low(TextFelder) to High(TextFelder) do
+    FPersonenRasterBereit := False;
+    FPersonenRaster.Filtered := False;
+    FPersonenRaster.IndexFieldNames := '';
+    FPersonenRaster.EmptyDataSet;
+    if (FQuelldaten = nil) or not FQuelldaten.Active then
+      raise EDatabaseError.Create(
+        'Die Personenauswahl ist fuer Schnellfilter oder Sortierung nicht verfuegbar.');
+    if FQuelldaten.State in [dsEdit, dsInsert] then
+      raise EDatabaseError.Create(
+        'Die Personenauswahl kann waehrend einer offenen Bearbeitung nicht aktualisiert werden.');
+    Nummer := FQuelldaten.FindField('Nummer');
+    if Nummer = nil then
+      raise EDatabaseError.Create(
+        'Das Nummernfeld fehlt in der Personenauswahl.');
+    Bookmark := nil;
+    HatBookmark := False;
+    try
+      Bookmark := FQuelldaten.GetBookmark;
+      HatBookmark := Bookmark <> nil;
+      FQuelldaten.First;
+      while not FQuelldaten.Eof and
+        (not ALimitAufTop500 or (FPersonenRaster.RecordCount < 500)) do
       begin
-        Quelle := FQuelldaten.FindField(TextFelder[I]);
-        if (Quelle <> nil) and not Quelle.IsNull then
-          FPersonenRaster.FieldByName(TextFelder[I]).AsString := Quelle.AsString;
+        Passt := PasstSchnellfilter(FQuelldaten);
+        if Passt then
+        begin
+          FPersonenRaster.Append;
+          FPersonenRaster.FieldByName('Nummer').AsInteger := Nummer.AsInteger;
+          for I := Low(TextFelder) to High(TextFelder) do
+          begin
+            Quelle := FQuelldaten.FindField(TextFelder[I]);
+            if (Quelle <> nil) and not Quelle.IsNull then
+              FPersonenRaster.FieldByName(TextFelder[I]).AsString :=
+                Quelle.AsString;
+          end;
+          FPersonenRaster.Post;
+        end;
+        FQuelldaten.Next;
       end;
-      FPersonenRaster.Post;
-      Inc(GeleseneDatensaetze);
-      FQuelldaten.Next;
+    finally
+      if HatBookmark then
+      begin
+        try
+          if FQuelldaten.BookmarkValid(Bookmark) then
+            FQuelldaten.GotoBookmark(Bookmark);
+        finally
+          FQuelldaten.FreeBookmark(Bookmark);
+        end;
+      end;
     end;
+    FPersonenRasterBereit := True;
+    FPersonenRasterTop500 := ALimitAufTop500;
+    FPersonenRasterMitFilter := FFilterTextKlein <> '';
+    FSortAktiv := False;
+    dscAuswahl.DataSet := FPersonenRaster;
+    FPersonenRaster.First;
   finally
-    if HatBookmark then
-    begin
-      try
-        if FQuelldaten.BookmarkValid(Bookmark) then
-          FQuelldaten.GotoBookmark(Bookmark);
-      finally
-        FQuelldaten.FreeBookmark(Bookmark);
-      end;
-    end;
+    dbgPersonen.DataSource := GridDatenquelle;
   end;
-  FPersonenRasterBereit := True;
-  FPersonenRasterTop500 := ALimitAufTop500;
-  FSortAktiv := False;
-  dscAuswahl.DataSet := FPersonenRaster;
-  FPersonenRaster.First;
 end;
 
 procedure TAuswahlFrame.AktualisiereSchnellfilter;
 begin
   FFilterText := Trim(edtSchnellfilter.Text);
+  FFilterTextKlein := AnsiLowerCase(FFilterText);
   if FFilterText = '' then
   begin
     if FPersonenRasterBereit then
     begin
       FPersonenRaster.Filtered := False;
-      if not FSortAktiv or FPersonenRasterTop500 then
+      if not FSortAktiv or FPersonenRasterTop500 or
+        FPersonenRasterMitFilter then
       begin
         dscAuswahl.DataSet := FQuelldaten;
         FPersonenRasterBereit := False;
         FPersonenRasterTop500 := False;
+        FPersonenRasterMitFilter := False;
         FSortAktiv := False;
       end;
     end;
     Exit;
   end;
+  FPersonenRasterBereit := False;
   LadePersonenRaster(chkTop500.Checked);
-  FPersonenRaster.Filtered := False;
-  FPersonenRaster.Filtered := True;
   FPersonenRaster.First;
 end;
 
@@ -214,11 +235,13 @@ procedure TAuswahlFrame.BindeDaten(ADataSet: TDataSet);
 begin
   FQuelldaten := ADataSet;
   FFilterText := '';
+  FFilterTextKlein := '';
   FPersonenRaster.Filtered := False;
   FPersonenRaster.IndexFieldNames := '';
   FPersonenRaster.EmptyDataSet;
   FPersonenRasterBereit := False;
   FPersonenRasterTop500 := False;
+  FPersonenRasterMitFilter := False;
   FSortAktiv := False;
   dscAuswahl.DataSet := ADataSet;
 end;
@@ -231,10 +254,12 @@ end;
 procedure TAuswahlFrame.AuswahlAktivieren;
 begin
   FFilterText := '';
+  FFilterTextKlein := '';
   FPersonenRaster.Filtered := False;
   FPersonenRaster.IndexFieldNames := '';
   FPersonenRasterBereit := False;
   FPersonenRasterTop500 := False;
+  FPersonenRasterMitFilter := False;
   FSortAktiv := False;
   dscAuswahl.DataSet := FQuelldaten;
   edtNameOderNummer.Text := '';
@@ -257,10 +282,12 @@ begin
   if Auftrag.Art <> asaKein then
   begin
     FFilterText := '';
+    FFilterTextKlein := '';
     FPersonenRaster.Filtered := False;
     FPersonenRaster.IndexFieldNames := '';
     FPersonenRasterBereit := False;
     FPersonenRasterTop500 := False;
+    FPersonenRasterMitFilter := False;
     FSortAktiv := False;
     dscAuswahl.DataSet := FQuelldaten;
     edtSchnellfilter.Text := '';
@@ -376,7 +403,6 @@ begin
   FPersonenRaster.Filtered := False;
   FPersonenRaster.IndexFieldNames := Column.FieldName;
   FSortAktiv := True;
-  FPersonenRaster.Filtered := FFilterText <> '';
   FPersonenRaster.First;
 end;
 

@@ -22,10 +22,12 @@ type
     FEscapeRufe: Integer;
     FNummerRufe: Integer;
     FNummer: Integer;
+    FGridWarBeimSuchenGetrennt: Boolean;
     procedure PersonSuchen(const AAuftrag: TAuswahlSuchauftrag);
     procedure PersonOeffnen(ANummer: Integer);
     procedure BuchstabeSuchen(AKey: Word);
     procedure Schliessen;
+    procedure QuelldatenNachScroll(DataSet: TDataSet);
     function CueBannerSichtbar(AEdit: TTextHintEdit): Boolean;
   protected
     procedure SetUp; override;
@@ -112,6 +114,12 @@ begin
   Inc(FEscapeRufe);
 end;
 
+procedure TAuswahlTests.QuelldatenNachScroll(DataSet: TDataSet);
+begin
+  if FFrame.dbgPersonen.DataSource = nil then
+    FGridWarBeimSuchenGetrennt := True;
+end;
+
 procedure TAuswahlTests.SetUp;
 begin
   inherited SetUp;
@@ -122,6 +130,7 @@ begin
   FBuchstabenRufe := 0;
   FEscapeRufe := 0;
   FNummerRufe := 0;
+  FGridWarBeimSuchenGetrennt := False;
 end;
 
 procedure TAuswahlTests.TearDown;
@@ -413,10 +422,15 @@ begin
     FFrame.AuswahlAktivieren;
     Check(FFrame.dscAuswahl.DataSet = dataset,
       'Leerer Schnellfilter laesst die gemeinsame Quelle gebunden');
+    dataset.AfterScroll := QuelldatenNachScroll;
     FFrame.edtSchnellfilter.Text := 'mull';
     FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
     raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
     Check(raster <> dataset, 'Schnellfilter arbeitet in einem lokalen Snapshot');
+    Check(FGridWarBeimSuchenGetrennt,
+      'DBGrid ist waehrend der Quellensuche von der DataSource getrennt');
+    Check(FFrame.dbgPersonen.DataSource = FFrame.dscAuswahl,
+      'DBGrid wird nach der Quellensuche wieder verbunden');
     CheckEquals(3, raster.RecordCount,
       'Name, Vorname und AKA werden durchsucht, nicht der Familienname-Anteil');
     CheckEquals(1, raster.FieldByName('Nummer').AsInteger);
@@ -424,12 +438,19 @@ begin
     Check(raster.Locate('Nummer', 3, []), 'AKA trifft den Filter');
     Check(not raster.Locate('Nummer', 4, []),
       'Der Familienname-Anteil ist kein AKA-Treffer');
+    FFrame.chkTop500.Checked := False;
+    FFrame.chkTop500Click(FFrame.chkTop500);
+    raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
+    CheckEquals(3, raster.RecordCount,
+      'Ohne Top 500 bleiben alle passenden Zeilen sichtbar');
+    FFrame.GridTitleClick(FFrame.dbgPersonen.Columns[1]);
     FFrame.edtSchnellfilter.Text := '';
     FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
     Check(FFrame.dscAuswahl.DataSet = dataset,
-      'Leerer Schnellfilter stellt die gemeinsame Quelle wieder her');
+      'Leeren stellt auch nach Sortierung die volle Quelle wieder her');
     CheckEquals(4, dataset.RecordCount);
   finally
+    dataset.AfterScroll := nil;
     FFrame.BindeDaten(nil);
     dataset.Free;
   end;
@@ -447,25 +468,32 @@ begin
     dataset.FieldDefs.Add('Vornamen', ftString, 40);
     dataset.FieldDefs.Add('Namex', ftString, 60);
     dataset.CreateDataSet;
-    for I := 1 to 501 do
-      if I = 501 then
-        dataset.AppendRecord([I, 'Ausserhalb', 'Muster', 'TrefferAKA'])
+    for I := 1 to 701 do
+      if I <= 100 then
+        dataset.AppendRecord([I, 'Person' + IntToStr(I), 'Vorname', ''])
       else
-        dataset.AppendRecord([I, 'Person' + IntToStr(I), 'Vorname', '']);
+        dataset.AppendRecord([I, 'Muller' + IntToStr(I), 'Vorname', '']);
     FFrame.BindeDaten(dataset);
     FFrame.AuswahlAktivieren;
-    FFrame.edtSchnellfilter.Text := 'treffer';
+    FFrame.edtSchnellfilter.Text := 'mull';
     FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
     raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
-    CheckEquals(0, raster.RecordCount,
-      'Ein Treffer ausserhalb der ersten 500 bleibt zunaechst unsichtbar');
+    CheckEquals(500, raster.RecordCount,
+      'Top 500 begrenzt die passenden Ausgabesaetze');
+    Check(raster.Locate('Nummer', 101, []),
+      'Treffer nach Quell-Datensatz 100 werden durchsucht');
+    Check(raster.Locate('Nummer', 600, []),
+      'Der 500. passende Datensatz wird noch ausgegeben');
+    Check(not raster.Locate('Nummer', 601, []),
+      'Der 501. passende Datensatz wird bei Top 500 ausgelassen');
 
     FFrame.chkTop500.Checked := False;
     FFrame.chkTop500Click(FFrame.chkTop500);
     raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
-    CheckEquals(1, raster.RecordCount,
-      'Ohne Top 500 wird auch der restliche Bestand durchsucht');
-    CheckEquals(501, raster.FieldByName('Nummer').AsInteger);
+    CheckEquals(601, raster.RecordCount,
+      'Ohne Top 500 werden alle passenden Datensaetze ausgegeben');
+    Check(raster.Locate('Nummer', 701, []),
+      'Ohne Top 500 wird auch der letzte Quell-Datensatz gefunden');
   finally
     FFrame.BindeDaten(nil);
     dataset.Free;
