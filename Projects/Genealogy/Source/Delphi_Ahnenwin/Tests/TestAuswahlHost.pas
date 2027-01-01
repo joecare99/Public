@@ -43,11 +43,16 @@ begin
     'Hauptformular hostet TAuswahlFrame');
   frame := Form1.FindComponent('AuswahlFrame') as TAuswahlFrame;
   Check(Form1.AuswahlFrame.dbgPersonen = frame.dbgPersonen, 'DBGrid1-Alias zeigt auf das Frame-Grid');
+  frame.AuswahlAktivieren;
   Check(frame.dscAuswahl.DataSet = DataModule2.tblPersonen6,
-    'Lokale Quelle bindet an das einmal uebernommene Table9');
+    'Ein leeres Schnellfilterfeld behaelt den gemeinsamen Table9');
+  CheckEquals(DataModule2.tblPersonen6.RecordCount,
+    frame.dscAuswahl.DataSet.RecordCount,
+    'Ohne Schnellfilter werden keine Daten dupliziert');
   Check(frame.dbgPersonen.DataSource = frame.dscAuswahl,
     'Grid bindet an lokale Quelle statt DataSource9');
-  CheckEquals(40, frame.panFilter.Height, 'Filter-Panel ist 40 px hoch');
+  CheckEquals(68, frame.panFilter.Height,
+    'Filter-Panel enthaelt Suchzeile und separaten Schnellfilter');
   CheckEquals('', frame.panFilter.Caption, 'Panel-Caption bleibt leer');
   Check(Assigned(frame.dscAuswahl.DataSet), 'Lokale Quelle ist verbunden');
 end;

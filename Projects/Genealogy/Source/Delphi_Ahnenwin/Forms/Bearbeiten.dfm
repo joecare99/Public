@@ -8,27 +8,28 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblName: TLabel
     Left = 8
-    Top = 70
-    Width = 34
+    Top = 75
+    Width = 54
     Height = 15
-    Caption = 'Name'
+    Caption = 'Name G:'
     Font.Height = -12
     Font.Name = 'Arial'
 	Visible = true
   end
   object lblFamilienname: TLabel
-    Left = 340
-    Top = 47
-    Width = 72
+    Left = 334
+    Top = 75
+    Width = 14
     Height = 15
-    Caption = 'Familienname'
+    Anchors = [akTop, akRight]
+    Caption = 'F:'
     Font.Charset = ANSI_CHARSET
     Font.Height = -12
     Font.Name = 'Arial'
   end
   object lblVornamen: TLabel
     Left = 8
-    Top = 96
+    Top = 101
     Width = 56
     Height = 15
     Caption = 'Vornamen'
@@ -40,6 +41,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Top = 2
     Width = 15
     Height = 15
+    Anchors = [akTop, akRight]
     Caption = 'Nr.'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -50,7 +52,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblWert6: TLabel
     Left = 3
-    Top = 322
+    Top = 327
     Width = 38
     Height = 15
     Caption = 'Label6'
@@ -59,7 +61,7 @@ object BearbeitenFrame: TBearbeitenFrame
  end
   object lblWert7: TLabel
     Left = 402
-    Top = 322
+    Top = 327
     Width = 38
     Height = 15
     Caption = 'Label7'
@@ -69,15 +71,17 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object shpWert2: TShape
     Left = 1
-    Top = 56
+    Top = 63
     Width = 783
     Height = 1
+    Anchors = [akLeft, akTop, akRight]
   end
   object lblID: TLabel
     Left = 688
     Top = 27
     Width = 12
     Height = 15
+    Anchors = [akTop, akRight]
     Caption = 'ID'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -88,9 +92,10 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblUID: TPersonenUIDLabel
     Left = 520
-    Top = 58
+    Top = 49
     Width = 260
     Height = 12
+    Anchors = [akTop, akRight]
     Alignment = taRightJustify
     AutoSize = False
     Font.Color = clGrayText
@@ -102,8 +107,9 @@ object BearbeitenFrame: TBearbeitenFrame
   object shpWert3: TShape
     Left = 149
     Top = 1
-    Width = 372
-    Height = 52
+    Width = 451
+    Height = 62
+    Anchors = [akLeft, akTop, akRight]
     Brush.Color = clBtnFace
   end
   object lblVater: TLabel
@@ -134,7 +140,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblGeb: TLabel
     Left = 8
-    Top = 212
+    Top = 217
     Width = 24
     Height = 15
     Caption = 'geb.'
@@ -147,7 +153,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblGet: TLabel
     Left = 8
-    Top = 240
+    Top = 245
     Width = 20
     Height = 15
     Caption = 'get.'
@@ -160,7 +166,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblGest: TLabel
     Left = 8
-    Top = 266
+    Top = 271
     Width = 27
     Height = 15
     Caption = 'gest.'
@@ -173,7 +179,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblBest: TLabel
     Left = 8
-    Top = 293
+    Top = 298
     Width = 27
     Height = 15
     Caption = 'best.'
@@ -223,7 +229,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblWochentagGeburt: TLabel
     Left = 55
-    Top = 212
+    Top = 217
     Width = 45
     Height = 15
     Caption = 'Label22'
@@ -234,7 +240,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblWochentagTaufe: TLabel
     Left = 55
-    Top = 240
+    Top = 245
     Width = 45
     Height = 15
     Caption = 'Label22'
@@ -245,7 +251,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblWochentagTod: TLabel
     Left = 55
-    Top = 267
+    Top = 272
     Width = 45
     Height = 15
     Caption = 'Label22'
@@ -256,7 +262,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblWochentagBeerdigung: TLabel
     Left = 55
-    Top = 293
+    Top = 298
     Width = 45
     Height = 15
     Caption = 'Label22'
@@ -267,7 +273,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblBekenntnis: TLabel
     Left = 128
-    Top = 180
+    Top = 185
     Width = 62
     Height = 15
     Caption = 'Bekenntnis'
@@ -283,11 +289,12 @@ object BearbeitenFrame: TBearbeitenFrame
     Top = 73
     Width = 145
     Height = 176
+    Anchors = [akTop, akRight]
     Stretch = True
   end
   object lblBeruf: TLabel
     Left = 8
-    Top = 124
+    Top = 129
     Width = 29
     Height = 15
     Caption = 'Beruf'
@@ -300,7 +307,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblProperty: TLabel
     Left = 8
-    Top = 145
+    Top = 150
     Width = 55
     Height = 30
     Caption = 'Besitz /'#13#10'Hofname:'
@@ -313,7 +320,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object lblGeschlecht: TLabel
     Left = 8
-    Top = 180
+    Top = 185
     Width = 62
     Height = 15
     Caption = 'Geschlecht'
@@ -343,6 +350,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Top = 2
     Width = 74
     Height = 19
+    Anchors = [akTop, akRight]
     Hint = 'gelb: Datenschutz ein'
     Alignment = taCenter
     Color = clSilver
@@ -391,9 +399,10 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeVornamen: TTextHintDBEdit
     Left = 80
-    Top = 91
+    Top = 96
     Width = 370
     Height = 23
+    Anchors = [akLeft, akTop, akRight]
     DataField = 'Vornamen'
     TextHint = 'Vornamen eingeben'
     Font.Charset = ANSI_CHARSET
@@ -405,13 +414,14 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 2
   end
   object dbeFamilienname: TPersonenFamiliennameEdit
-    Left = 340
-    Top = 63
-    Width = 180
+    Left = 352
+    Top = 68
+    Width = 168
     Height = 23
+    Anchors = [akTop, akRight]
     DataField = 'Namex'
     DataSource = dscBearbeitenPerson
-    TextHint = 'Familienname'
+    TextHint = ''
     Warnungsrahmen = shpFamiliennameWarnung
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -421,19 +431,21 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 3
   end
   object shpFamiliennameWarnung: TShape
-    Left = 338
-    Top = 61
-    Width = 184
+    Left = 350
+    Top = 66
+    Width = 172
     Height = 27
+    Anchors = [akTop, akRight]
     Brush.Style = bsClear
     Pen.Color = clRed
     Visible = False
   end
   object dbeBeruf: TTextHintDBEdit
     Left = 80
-    Top = 119
+    Top = 124
     Width = 370
     Height = 23
+    Anchors = [akLeft, akTop, akRight]
     DataField = 'Beruf'
     TextHint = 'Beruf eingeben'
     Font.Charset = ANSI_CHARSET
@@ -446,7 +458,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object grdVerbindungen: TStringGrid
     Left = -1
-    Top = 341
+    Top = 346
     Width = 398
     Height = 173
     Hint = 'Einf'#252'gen/entfernen mit rechter Maustaste'
@@ -477,7 +489,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object grdKinder: TStringGrid
     Left = 400
-    Top = 341
+    Top = 346
     Width = 384
     Height = 173
     Hint = 'A = adoptiert; Entfernen von A und Umsortieren erg'#228'nzter Zeilen gesperrt'
@@ -510,6 +522,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Top = 24
     Width = 74
     Height = 23
+    Anchors = [akTop, akRight]
     HelpKeyword = ' '
     HelpContext = 4
     TabStop = False
@@ -525,9 +538,10 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeHausname: TTextHintDBEdit
     Left = 80
-    Top = 148
+    Top = 153
     Width = 370
     Height = 23
+    Anchors = [akLeft, akTop, akRight]
     DataField = 'Hausname'
     TextHint = 'Besitz / Hofname eingeben'
     Font.Charset = ANSI_CHARSET
@@ -541,8 +555,9 @@ object BearbeitenFrame: TBearbeitenFrame
   object edtName: TEdit
     Left = 200
     Top = 4
-    Width = 318
+    Width = 393
     Height = 20
+    Anchors = [akLeft, akTop, akRight]
     Hint = 'Einf'#252'gen/entfernen mit rechter Maustaste'
     HelpContext = 28
     TabStop = False
@@ -562,8 +577,9 @@ object BearbeitenFrame: TBearbeitenFrame
   object edtVorname: TEdit
     Left = 200
     Top = 28
-    Width = 317
+    Width = 393
     Height = 20
+    Anchors = [akLeft, akTop, akRight]
     Hint = 'Einf'#252'gen/entfernen mit rechter Maustaste'
     HelpContext = 29
     TabStop = False
@@ -610,7 +626,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeGeschlecht: TGeschlechtComboBox
     Left = 80
-    Top = 178
+    Top = 183
     Width = 45
     Height = 23
     DataField = 'Geschlecht'
@@ -629,7 +645,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeGebtag: TDatumTagComboBox
     Left = 80
-    Top = 209
+    Top = 214
     Width = 45
     Height = 23
     DataField = 'Gebtag'
@@ -644,7 +660,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeGebmonat: TTextHintDBEdit
     Left = 134
-    Top = 209
+    Top = 214
     Width = 25
     Height = 23
     DataField = 'Gebmonat'
@@ -659,7 +675,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeGebjahr: TTextHintDBEdit
     Left = 166
-    Top = 209
+    Top = 214
     Width = 45
     Height = 23
     DataField = 'Gebjahr'
@@ -674,7 +690,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeTauftag: TDatumTagComboBox
     Left = 80
-    Top = 236
+    Top = 241
     Width = 45
     Height = 23
     DataField = 'Tauftag'
@@ -689,7 +705,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeTaufmonat: TTextHintDBEdit
     Left = 134
-    Top = 236
+    Top = 241
     Width = 25
     Height = 23
     DataField = 'Taufmonat'
@@ -704,7 +720,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeTaufjahr: TTextHintDBEdit
     Left = 166
-    Top = 236
+    Top = 241
     Width = 45
     Height = 23
     DataField = 'Taufjahr'
@@ -719,7 +735,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeSttag: TDatumTagComboBox
     Left = 80
-    Top = 263
+    Top = 268
     Width = 45
     Height = 23
     DataField = 'Sttag'
@@ -734,7 +750,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeStmonat: TTextHintDBEdit
     Left = 134
-    Top = 263
+    Top = 268
     Width = 25
     Height = 23
     DataField = 'Stmonat'
@@ -749,7 +765,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeStjahr: TTextHintDBEdit
     Left = 166
-    Top = 263
+    Top = 268
     Width = 45
     Height = 23
     DataField = 'Stjahr'
@@ -764,7 +780,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeBegtag: TDatumTagComboBox
     Left = 80
-    Top = 290
+    Top = 295
     Width = 45
     Height = 23
     DataField = 'Begtag'
@@ -779,7 +795,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeBegmonat: TTextHintDBEdit
     Left = 134
-    Top = 290
+    Top = 295
     Width = 25
     Height = 23
     DataField = 'Begmonat'
@@ -794,7 +810,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeBegjahr: TTextHintDBEdit
     Left = 166
-    Top = 290
+    Top = 295
     Width = 45
     Height = 23
     DataField = 'Begjahr'
@@ -809,7 +825,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbeAlter: TTextHintDBEdit
     Left = 534
-    Top = 263
+    Top = 268
     Width = 107
     Height = 23
     DataField = 'Alter'
@@ -824,7 +840,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbcLebt: TDBCheckBox
     Left = 279
-    Top = 176
+    Top = 181
     Width = 47
     Height = 25
     TabStop = False
@@ -861,7 +877,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbcReligion: TReligionComboBox
     Left = 201
-    Top = 178
+    Top = 183
     Width = 46
     Height = 23
     DataField = 'Religion'
@@ -905,9 +921,10 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object pnlAdoptiveltern: TPanel
     Left = 462
-    Top = 56
+    Top = 66
     Width = 320
     Height = 227
+    Anchors = [akTop, akRight]
     BevelOuter = bvNone
     TabOrder = 36
     Visible = False
@@ -959,7 +976,7 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object dbcKistat: TAdoptionComboBox
     Left = 394
-    Top = 178
+    Top = 183
     Width = 57
     Height = 24
     DataField = 'Kistat'
@@ -980,9 +997,10 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object cmbWert4: TComboBox
     Left = 80
-    Top = 63
+    Top = 68
     Width = 250
     Height = 21
+    Anchors = [akLeft, akTop, akRight]
     Style = csSimple
     ItemHeight = 15
     Sorted = True
@@ -990,9 +1008,10 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object cmbWert6: TTextHintDBComboBox
     Left = 222
-    Top = 209
+    Top = 214
     Width = 308
     Height = 23
+    Anchors = [akLeft, akTop, akRight]
     DataField = 'Gebort'
     TextHint = 'Geburtsort eingeben'
     Font.Charset = ANSI_CHARSET
@@ -1006,9 +1025,10 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object cmbWert7: TTextHintDBComboBox
     Left = 222
-    Top = 236
+    Top = 241
     Width = 308
     Height = 23
+    Anchors = [akLeft, akTop, akRight]
     DataField = 'Taufort'
     TextHint = 'Taufort eingeben'
     Font.Charset = ANSI_CHARSET
@@ -1022,9 +1042,10 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object cmbWert8: TTextHintDBComboBox
     Left = 222
-    Top = 263
+    Top = 268
     Width = 308
     Height = 23
+    Anchors = [akLeft, akTop, akRight]
     DataField = 'Stort'
     TextHint = 'Sterbeort eingeben'
     Font.Charset = ANSI_CHARSET
@@ -1038,9 +1059,10 @@ object BearbeitenFrame: TBearbeitenFrame
   end
   object cmbWert9: TTextHintDBComboBox
     Left = 222
-    Top = 289
+    Top = 295
     Width = 308
     Height = 23
+    Anchors = [akLeft, akTop, akRight]
     DataField = 'Begort'
     TextHint = 'Bestattungsort eingeben'
     Font.Charset = ANSI_CHARSET

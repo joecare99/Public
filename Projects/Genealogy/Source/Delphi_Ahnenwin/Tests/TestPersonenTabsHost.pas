@@ -38,6 +38,7 @@ type
       AZiel: Integer): TFamilienMenueEintrag;
   published
     procedure TestFramesBesitzenDieControls;
+    procedure TestHauptfensterKannResizedWerden;
     procedure TestPersonenDatenfelderHabenTextHints;
     procedure TestTitelEditorZeigtNurTitel;
     procedure TestUIDAnzeigeFolgtPersonUndEntwurf;
@@ -1138,7 +1139,9 @@ procedure TPersonenTabsHostTests.TestPersonenDatenfelderHabenTextHints;
       if (C is TDBEdit) and (C.Name <> 'dbeNummer') then
       begin
         Check(C is TTextHintDBEdit, AFrame.Name + '.' + C.Name);
-        if (AFrame = Form1.DetailsFrame) and (C.Name = 'dbeFamilienname') then
+        if (C.Name = 'dbeFamilienname') and
+           ((AFrame = Form1.BearbeitenFrame) or
+            (AFrame = Form1.DetailsFrame)) then
           CheckEquals('', TTextHintDBEdit(C).TextHint,
             C.Name + ': darf keinen Hinweis im Header zeigen')
         else
@@ -3745,14 +3748,24 @@ procedure TPersonenTabsHostTests.TestFramesBesitzenDieControls;
 begin
   Check(Form1.BearbeitenFrame.Parent = Form1.tabBearbeiten);
   Check(Form1.DetailsFrame.Parent = Form1.tabDetails);
+  Check(Form1.BorderStyle = bsSizeable,
+    'Hauptfenster ist per Benutzer vergroesserbar');
+  Check(Form1.Constraints.MinWidth >= 1000,
+    'Mindestbreite laesst die Auswahlspalten nebeneinander');
+  Check(Form1.Constraints.MinHeight >= 600,
+    'Mindesthoehe laesst die Bearbeitungsgitter sichtbar');
+  Check(Form1.BearbeitenFrame.Align = alClient,
+    'Bearbeiten-Frame fuellt die Tabseite');
+  Check(Form1.DetailsFrame.Align = alClient,
+    'Details-Frame fuellt die Tabseite');
   CheckEquals(1, Form1.tabBearbeiten.ControlCount);
   CheckEquals(1, Form1.tabDetails.ControlCount);
-  CheckEquals(792, Form1.BearbeitenFrame.Width);
-  CheckEquals(520, Form1.BearbeitenFrame.Height);
+  CheckEquals(Form1.tabBearbeiten.ClientWidth, Form1.BearbeitenFrame.Width);
+  CheckEquals(Form1.tabBearbeiten.ClientHeight, Form1.BearbeitenFrame.Height);
   Check((GetWindowLong(Form1.BearbeitenFrame.Handle, GWL_STYLE) and
     WS_VSCROLL) = 0, 'Bearbeiten-Frame ohne vertikalen Scrollbalken');
-  CheckEquals(792, Form1.DetailsFrame.Width);
-  CheckEquals(510, Form1.DetailsFrame.Height);
+  CheckEquals(Form1.tabDetails.ClientWidth, Form1.DetailsFrame.Width);
+  CheckEquals(Form1.tabDetails.ClientHeight, Form1.DetailsFrame.Height);
   CheckEquals(0, Form1.BearbeitenFrame.TabOrder,
     'Frame erhaelt TabOrder des frueheren ersten Controls');
   CheckEquals(0, Form1.DetailsFrame.TabOrder,
@@ -3763,6 +3776,15 @@ begin
   Check(Form1.BearbeitenFrame.dbeVornamen.Owner = Form1.BearbeitenFrame);
   Check(Form1.BearbeitenFrame.dbeFamilienname.Warnungsrahmen =
     Form1.BearbeitenFrame.shpFamiliennameWarnung);
+  CheckEquals('Name G:', Form1.BearbeitenFrame.lblName.Caption);
+  CheckEquals('F:', Form1.BearbeitenFrame.lblFamilienname.Caption);
+  CheckEquals('', Form1.BearbeitenFrame.dbeFamilienname.TextHint);
+  Check(Form1.BearbeitenFrame.lblFamilienname.Top >
+    Form1.BearbeitenFrame.shpWert2.Top,
+    'Familienname-Label bleibt unterhalb der Header-Linie');
+  Check(Form1.BearbeitenFrame.lblUID.Top <
+    Form1.BearbeitenFrame.shpWert2.Top,
+    'UID bleibt in der Header-Zeile');
   Check(Form1.DetailsFrame.dbeNamex.Warnungsrahmen =
     Form1.DetailsFrame.shpAKAWarnung);
   Check(Form1.DetailsFrame.dbeFamilienname.Warnungsrahmen =
@@ -3791,37 +3813,72 @@ begin
   Check(Form1.BearbeitenFrame.edtVorname.PopupMenu = Form1.mnuMuttereinf252gen);
 end;
 
+procedure TPersonenTabsHostTests.TestHauptfensterKannResizedWerden;
+var
+  AlterZustand: TWindowState;
+  AlteBreite, AlteHoehe, AlteOrtsbreite: Integer;
+begin
+  AlterZustand := Form1.WindowState;
+  AlteBreite := Form1.Width;
+  AlteHoehe := Form1.Height;
+  try
+    Form1.WindowState := wsNormal;
+    Form1.Width := Form1.Constraints.MinWidth + 80;
+    Form1.Height := Form1.Constraints.MinHeight + 80;
+    Application.ProcessMessages;
+    AlteOrtsbreite := Form1.BearbeitenFrame.cmbWert6.Width;
+
+    Form1.Width := Form1.Width + 120;
+    Application.ProcessMessages;
+    Check(Form1.BearbeitenFrame.cmbWert6.Width > AlteOrtsbreite,
+      'Orts-Combobox nutzt zusaetzliche Breite');
+    CheckEquals(Form1.tabBearbeiten.ClientWidth,
+      Form1.BearbeitenFrame.Width, 'Bearbeiten-Frame folgt der Tabseite');
+    CheckEquals(Form1.tabBearbeiten.ClientHeight,
+      Form1.BearbeitenFrame.Height, 'Bearbeiten-Frame folgt der Tabhoehe');
+    CheckEquals(Form1.BearbeitenFrame.ClientWidth - 14,
+      Form1.BearbeitenFrame.grdVerbindungen.Width +
+      Form1.BearbeitenFrame.grdKinder.Width);
+  finally
+    Form1.Width := AlteBreite;
+    Form1.Height := AlteHoehe;
+    Form1.WindowState := AlterZustand;
+    Application.ProcessMessages;
+  end;
+end;
+
 procedure TPersonenTabsHostTests.TestBearbeitenFrameSpaltenbreiten;
 var
   Frame: TBearbeitenFrame;
-  VerbindungenBreite, KinderBreite, ListeBreite: Integer;
+  VerfuegbareBreite, VerbindungsBreite, KinderBreite, ListeBreite: Integer;
 begin
   Frame := Form1.BearbeitenFrame;
-  VerbindungenBreite := Frame.grdVerbindungen.Width;
-  KinderBreite := Frame.grdKinder.Width;
+  VerfuegbareBreite := Frame.ClientWidth - 14;
+  VerbindungsBreite := VerfuegbareBreite div 2;
+  KinderBreite := VerfuegbareBreite - VerbindungsBreite;
   ListeBreite := Frame.grdListe.Width;
   try
-    Frame.grdVerbindungen.Width := 200;
-    Frame.grdKinder.Width := 200;
+    Frame.AktualisiereSpaltenbreiten;
+    CheckEquals(VerbindungsBreite, Frame.grdVerbindungen.Width);
+    CheckEquals(KinderBreite, Frame.grdKinder.Width);
+    CheckEquals(4 + VerbindungsBreite + 6, Frame.grdKinder.Left);
+    CheckEquals(4, Frame.grdVerbindungen.Left);
+    CheckEquals(9, Frame.grdVerbindungen.ColWidths[0]);
     Frame.grdListe.Width := 200;
     Frame.AktualisiereSpaltenbreiten;
-    CheckEquals(26, Frame.grdVerbindungen.ColWidths[1]);
-    CheckEquals(90, Frame.grdVerbindungen.ColWidths[2]);
-    CheckEquals(22, Frame.grdVerbindungen.ColWidths[3]);
-    CheckEquals(22, Frame.grdVerbindungen.ColWidths[4]);
-    CheckEquals(28, Frame.grdVerbindungen.ColWidths[5]);
-    CheckEquals(26, Frame.grdKinder.ColWidths[1]);
-    CheckEquals(90, Frame.grdKinder.ColWidths[2]);
-    CheckEquals(22, Frame.grdKinder.ColWidths[3]);
-    CheckEquals(22, Frame.grdKinder.ColWidths[4]);
-    CheckEquals(28, Frame.grdKinder.ColWidths[5]);
+    CheckEquals(Round(VerbindungsBreite * 1.3 / 10),
+      Frame.grdVerbindungen.ColWidths[1]);
+    CheckEquals(Round(VerbindungsBreite * 4.5 / 10),
+      Frame.grdVerbindungen.ColWidths[2]);
+    CheckEquals(Round(KinderBreite * 1.3 / 10),
+      Frame.grdKinder.ColWidths[1]);
+    CheckEquals(Round(KinderBreite * 4.5 / 10),
+      Frame.grdKinder.ColWidths[2]);
     CheckEquals(26, Frame.grdListe.ColWidths[0]);
     CheckEquals(106, Frame.grdListe.ColWidths[1]);
     CheckEquals(24, Frame.grdListe.ColWidths[2]);
     CheckEquals(32, Frame.grdListe.ColWidths[3]);
   finally
-    Frame.grdVerbindungen.Width := VerbindungenBreite;
-    Frame.grdKinder.Width := KinderBreite;
     Frame.grdListe.Width := ListeBreite;
     Frame.AktualisiereSpaltenbreiten;
   end;

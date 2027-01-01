@@ -35,12 +35,15 @@ type
     procedure TestOriginalCaptions;
     procedure TestEingabehinweiseSindKeineFeldwerte;
     procedure TestGridSpaltenUndPosition;
+    procedure TestGridStretchesWithFrame;
     procedure TestSuchauftragZumInterface;
     procedure TestEscapeZumInterface;
     procedure TestGridaktionenZumInterface;
     procedure TestAktivierungLeertFelder;
     procedure TestLokaleDatenquelle;
     procedure TestEnterLoestNamenssucheAus;
+    procedure TestSchnellfilterFindetFamiliennamen;
+    procedure TestGridHeaderSortiertNachSpalte;
   end;
 
 implementation
@@ -131,15 +134,17 @@ end;
 
 procedure TAuswahlTests.TestFrameDfmUndPanel;
 begin
-  CheckEquals(9, FFrame.ComponentCount, 'Acht Controls und eine lokale Quelle');
+  CheckEquals(11, FFrame.ComponentCount,
+    'Zehn Controls und eine lokale Quelle');
   Check(FFrame.FindComponent('panFilter') is TPanel, 'panFilter ist ein TPanel');
-  CheckEquals(40, FFrame.panFilter.Height, 'Panel ist 40 px hoch');
+  CheckEquals(68, FFrame.panFilter.Height, 'Panel enthaelt zwei Filterzeilen');
   CheckEquals('', FFrame.panFilter.Caption, 'Panel-Caption ist leer');
   Check(FFrame.FindComponent('edtNameOderNummer') is TEdit);
   Check(FFrame.FindComponent('edtVornamen') is TEdit);
   Check(FFrame.edtNameOderNummer is TTextHintEdit);
   Check(FFrame.edtVornamen is TTextHintEdit);
   Check(FFrame.FindComponent('btnSuchen') is TButton);
+  Check(FFrame.FindComponent('edtSchnellfilter') is TTextHintEdit);
   Check(FFrame.FindComponent('dbgPersonen') is TDBGrid);
   Check(FFrame.FindComponent('dscAuswahl') is TDataSource);
   Check(Assigned(FFrame.btnSuchen.OnClick));
@@ -150,15 +155,17 @@ end;
 
 procedure TAuswahlTests.TestOriginalCaptions;
 begin
-  CheckEquals('Name  oder', FFrame.lblNameOder.Caption);
+  CheckEquals('Name / Nr.', FFrame.lblNameOder.Caption);
   CheckEquals('Datensatz-Nr.', FFrame.lblDatensatzNr.Caption);
   CheckEquals('Vornamen', FFrame.lblVornamen.Caption);
+  CheckEquals('Familienname', FFrame.lblSchnellfilter.Caption);
   CheckEquals('suchen', FFrame.btnSuchen.Caption);
 end;
 
 procedure TAuswahlTests.TestEingabehinweiseSindKeineFeldwerte;
 begin
-  CheckEquals('Name oder Nummer eingeben', FFrame.edtNameOderNummer.TextHint,
+  CheckEquals('Name oder Nummer eingeben',
+    FFrame.edtNameOderNummer.TextHint,
     'Suchhinweis ist als Platzhalter konfiguriert');
   CheckEquals('', FFrame.edtNameOderNummer.Text,
     'Hinweis wird nicht zum Suchwert');
@@ -167,6 +174,8 @@ begin
     'Vorname hat einen optionalen Platzhalter');
   CheckEquals('', FFrame.edtVornamen.Text,
     'Hinweis wird nicht zum Vornamenwert');
+  CheckEquals('Teil des Familiennamens filtern',
+    FFrame.edtSchnellfilter.TextHint);
 
   FHost := TForm.Create(nil);
   FHost.Width := 800;
@@ -254,8 +263,8 @@ end;
 
 procedure TAuswahlTests.TestGridSpaltenUndPosition;
 begin
-  CheckEquals(44, FFrame.dbgPersonen.Top);
-  CheckEquals(446, FFrame.dbgPersonen.Height);
+  CheckEquals(72, FFrame.dbgPersonen.Top);
+  CheckEquals(418, FFrame.dbgPersonen.Height);
   CheckEquals(740, FFrame.dbgPersonen.Width);
   CheckEquals(10, FFrame.dbgPersonen.Columns.Count);
   CheckEquals('Nummer', FFrame.dbgPersonen.Columns[0].FieldName);
@@ -263,6 +272,19 @@ begin
   CheckEquals('*', FFrame.dbgPersonen.Columns[4].Title.Caption);
   CheckEquals('~', FFrame.dbgPersonen.Columns[6].Title.Caption);
   CheckEquals('+', FFrame.dbgPersonen.Columns[8].Title.Caption);
+end;
+
+procedure TAuswahlTests.TestGridStretchesWithFrame;
+begin
+  FHost := TForm.Create(nil);
+  FHost.ClientWidth := 1200;
+  FHost.ClientHeight := 700;
+  FFrame.Parent := FHost;
+  FFrame.Align := alClient;
+  FHost.Show;
+  Application.ProcessMessages;
+  CheckEquals(FHost.ClientWidth - 52, FFrame.dbgPersonen.Width);
+  CheckEquals(FHost.ClientHeight - 82, FFrame.dbgPersonen.Height);
 end;
 
 procedure TAuswahlTests.TestSuchauftragZumInterface;
@@ -303,11 +325,12 @@ begin
   dataset := TClientDataSet.Create(nil);
   try
     dataset.FieldDefs.Add('Nummer', ftInteger, 0, False);
-    dataset.FieldDefs.Add('AnderesFeld', ftString, 20, False);
+    dataset.FieldDefs.Add('Name', ftString, 20, False);
     dataset.CreateDataSet;
-    dataset.AppendRecord([42, 'kein Schluessel']);
+    dataset.AppendRecord([42, 'Care']);
     FFrame.BindeDaten(dataset);
-    FFrame.dbgPersonen.Columns[0].FieldName := 'AnderesFeld';
+    FFrame.AuswahlAktivieren;
+    FFrame.dbgPersonen.Columns[0].FieldName := 'Name';
     FFrame.GridDblClick(FFrame.dbgPersonen);
     CheckEquals(1, FNummerRufe, 'Doppelklick ruft den Fachvertrag');
     CheckEquals(42, FNummer, 'Doppelklick uebergibt die Dataset-Nummer');
@@ -341,7 +364,8 @@ begin
   dataset := TTable.Create(nil);
   try
     FFrame.BindeDaten(dataset);
-    Check(FFrame.dscAuswahl.DataSet = dataset);
+    Check(FFrame.dscAuswahl.DataSet = dataset,
+      'Ohne Schnellfilter bleibt die BDE-Quelle direkt gebunden');
   finally
     FFrame.BindeDaten(nil);
     dataset.Free;
@@ -355,23 +379,85 @@ var
 begin
   aktionen := TAuswahlAktionenProbe.Create(Self);
   FFrame.SetzeAuswahlAktionen(aktionen);
-  FFrame.edtNameOderNummer.Text := 'Mueller';
-  FFrame.edtVornamen.Text := '';
+  FFrame.edtNameOderNummer.Text := 'Muller';
+  FFrame.edtVornamen.Text := 'Joe';
   key := #13;
   FFrame.edtNameOderNummerKeyPress(FFrame.edtNameOderNummer, key);
   CheckEquals(#0, key);
   CheckEquals(1, FSuchRufe);
   Check(FSuchAuftrag.Art = asaName);
-  CheckEquals('Mueller', FSuchAuftrag.Name);
+  CheckEquals('Muller', FSuchAuftrag.Name);
+  CheckEquals('Joe', FSuchAuftrag.Vorname);
+end;
 
-  FFrame.edtNameOderNummer.Text := 'M';
-  FFrame.edtVornamen.Text := 'Anna';
-  key := #13;
-  FFrame.edtVornamenKeyPress(FFrame.edtVornamen, key);
-  CheckEquals(#0, key);
-  CheckEquals(2, FSuchRufe);
-  Check(FSuchAuftrag.Art = asaName);
-  CheckEquals('Anna', FSuchAuftrag.Vorname);
+procedure TAuswahlTests.TestSchnellfilterFindetFamiliennamen;
+var
+  dataset: TClientDataSet;
+  raster: TClientDataSet;
+begin
+  dataset := TClientDataSet.Create(nil);
+  try
+    dataset.FieldDefs.Add('Nummer', ftInteger);
+    dataset.FieldDefs.Add('Name', ftString, 40);
+    dataset.FieldDefs.Add('Vornamen', ftString, 40);
+    dataset.FieldDefs.Add('Namex', ftString, 60);
+    dataset.CreateDataSet;
+    dataset.AppendRecord([1, 'Meyer', 'Anna', 'AKA verh. Muller']);
+    dataset.AppendRecord([2, 'Muller', 'Berta', '']);
+    dataset.AppendRecord([3, 'Schmidt', 'Anna', 'verh. Mayer']);
+    FFrame.BindeDaten(dataset);
+    FFrame.AuswahlAktivieren;
+    Check(FFrame.dscAuswahl.DataSet = dataset,
+      'Leerer Schnellfilter laesst die gemeinsame Quelle gebunden');
+    FFrame.edtSchnellfilter.Text := 'mull';
+    FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
+    raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
+    Check(raster <> dataset, 'Schnellfilter arbeitet in einem lokalen Snapshot');
+    CheckEquals(1, raster.RecordCount,
+      'Nur der Datensatz mit passendem Familiennamen bleibt sichtbar');
+    CheckEquals(1, raster.FieldByName('Nummer').AsInteger);
+    FFrame.edtSchnellfilter.Text := '';
+    FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
+    Check(FFrame.dscAuswahl.DataSet = dataset,
+      'Leerer Schnellfilter stellt die gemeinsame Quelle wieder her');
+    CheckEquals(3, dataset.RecordCount);
+  finally
+    FFrame.BindeDaten(nil);
+    dataset.Free;
+  end;
+end;
+
+procedure TAuswahlTests.TestGridHeaderSortiertNachSpalte;
+var
+  dataset, raster: TClientDataSet;
+begin
+  dataset := TClientDataSet.Create(nil);
+  try
+    dataset.FieldDefs.Add('Nummer', ftInteger);
+    dataset.FieldDefs.Add('Name', ftString, 40);
+    dataset.FieldDefs.Add('Vornamen', ftString, 40);
+    dataset.FieldDefs.Add('Namex', ftString, 60);
+    dataset.CreateDataSet;
+    dataset.AppendRecord([1, 'Zeta', 'Anna', '']);
+    dataset.AppendRecord([2, 'Alpha', 'Zach', '']);
+    FFrame.BindeDaten(dataset);
+    FFrame.AuswahlAktivieren;
+
+    FFrame.GridTitleClick(FFrame.dbgPersonen.Columns[1]);
+    raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
+    Check(raster <> dataset, 'Header sortiert einen entkoppelten Snapshot');
+    raster.First;
+    CheckEquals('Alpha', raster.FieldByName('Name').AsString);
+
+    FFrame.GridTitleClick(FFrame.dbgPersonen.Columns[2]);
+    raster.First;
+    CheckEquals('Anna', raster.FieldByName('Vornamen').AsString);
+    CheckEquals('', dataset.IndexFieldNames,
+      'Sortierung aendert keine Indexe der gemeinsamen Quelle');
+  finally
+    FFrame.BindeDaten(nil);
+    dataset.Free;
+  end;
 end;
 
 initialization

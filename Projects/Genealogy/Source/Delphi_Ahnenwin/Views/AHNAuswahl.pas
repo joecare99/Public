@@ -5,55 +5,210 @@ unit AHNAuswahl;
 
   Die zwei Editfelder und der suchen-Button des modalen Dialogs Form3
   (00583D74) stehen jetzt dauerhaft in einem 40 px hohen Panel oben im
-  Frame; das Ergebnisgrid liegt darunter. Der Frame ist eine reine View ohne
-  eigenes ViewModel. Suchregeln bleiben als pure Funktionen in AHNAuswahlVM;
-  BDE-Aktionen laufen direkt ueber IAuswahlAktionen zum Host.
+  Frame; das Ergebnisgrid liegt darunter. Das Grid zeigt einen lokalen,
+  unveraenderlichen Snapshot; der Teilstringfilter aendert keine BDE-Tabelle.
+  BDE-Aktionen laufen weiterhin ueber IAuswahlAktionen zum Host.
 -------------------------------------------------------------------------------}
 
 interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, DBGrids, DB,
+  DBClient,
   Windows, Messages, AHNTextHint, AHNAuswahlAktionen, AHNAuswahlVM;
 
 type
   TAuswahlFrame = class(TFrame)
   private
     FAktionen: IAuswahlAktionen;
+    FQuelldaten: TDataSet;
+    FPersonenRaster: TClientDataSet;
+    FPersonenRasterBereit, FSortAktiv: Boolean;
+    FFilterFamilienname: string;
     procedure MeldeSuche(AQuelle: TAuswahlSuchQuelle;
       AFokusZurListe: Boolean = True);
     procedure MeldePersonOeffnen;
+    procedure FilterPersonen(DataSet: TDataSet; var Accept: Boolean);
+    procedure LadePersonenRaster;
+    procedure AktualisiereFamiliennamenfilter;
   published
     dscAuswahl: TDataSource;
     panFilter: TPanel; //40 px, Align alTop, Caption leer
     lblNameOder: TLabel;
     lblDatensatzNr: TLabel;
     lblVornamen: TLabel;
+    lblSchnellfilter: TLabel;
     edtNameOderNummer: TTextHintEdit;
     edtVornamen: TTextHintEdit;
+    edtSchnellfilter: TTextHintEdit;
     btnSuchen: TButton;
     dbgPersonen: TDBGrid; //424 (adresskompatibler Alias des Original-Grids)
     procedure btnSuchenClick(Sender: TObject);
     procedure edtNameOderNummerExit(Sender: TObject);
     procedure edtVornamenExit(Sender: TObject);
+    procedure edtSchnellfilterChange(Sender: TObject);
     procedure edtNameOderNummerKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure edtVornamenKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure edtNameOderNummerKeyPress(Sender: TObject; var Key: Char);
     procedure edtVornamenKeyPress(Sender: TObject; var Key: Char);
     procedure GridDblClick(Sender: TObject);
     procedure GridKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure GridTitleClick(Column: TColumn);
   public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure BindeDaten(ADataSet: TDataSet);
     procedure SetzeAuswahlAktionen(const AAktionen: IAuswahlAktionen);
     procedure AuswahlAktivieren;
+    procedure PositioniereNummer(ANummer: Integer);
   end;
 
 implementation
 
+uses AHNFamilienname;
+
 {$R ..\Forms\Auswahl.DFM}
+
+constructor TAuswahlFrame.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FPersonenRaster := TClientDataSet.Create(nil);
+  FPersonenRaster.FieldDefs.Add('Nummer', ftInteger);
+  FPersonenRaster.FieldDefs.Add('Name', ftString, 80);
+  FPersonenRaster.FieldDefs.Add('Vornamen', ftString, 100);
+  FPersonenRaster.FieldDefs.Add('Namex', ftString, 60);
+  FPersonenRaster.FieldDefs.Add('Gebjahr', ftString, 8);
+  FPersonenRaster.FieldDefs.Add('Gebort', ftString, 120);
+  FPersonenRaster.FieldDefs.Add('Taufjahr', ftString, 8);
+  FPersonenRaster.FieldDefs.Add('Taufort', ftString, 120);
+  FPersonenRaster.FieldDefs.Add('Stjahr', ftString, 8);
+  FPersonenRaster.FieldDefs.Add('IDNR', ftString, 30);
+  FPersonenRaster.CreateDataSet;
+  FPersonenRaster.OnFilterRecord := FilterPersonen;
+  dscAuswahl.DataSet := FPersonenRaster;
+end;
+
+destructor TAuswahlFrame.Destroy;
+begin
+  dscAuswahl.DataSet := nil;
+  FPersonenRaster.Free;
+  inherited Destroy;
+end;
+
+procedure TAuswahlFrame.FilterPersonen(DataSet: TDataSet;
+  var Accept: Boolean);
+var
+  NamexTeile: TNamexTeile;
+  Namex, Familienname: string;
+
+  function Enthaelt(const AWert, AFilter: string): Boolean;
+  begin
+    Result := (AFilter = '') or
+      (Pos(AnsiLowerCase(AFilter), AnsiLowerCase(AWert)) > 0);
+  end;
+
+begin
+  Accept := FFilterFamilienname = '';
+  if not Accept then
+  begin
+    Namex := DataSet.FieldByName('Namex').AsString;
+    ZerlegeNamex(Namex, NamexTeile);
+    Familienname := NamexTeile.Familienname;
+    Accept := Enthaelt(Familienname, FFilterFamilienname);
+  end;
+end;
+
+procedure TAuswahlFrame.LadePersonenRaster;
+const
+  TextFelder: array[0..8] of string = ('Name', 'Vornamen', 'Namex',
+    'Gebjahr', 'Gebort', 'Taufjahr', 'Taufort', 'Stjahr', 'IDNR');
+var
+  Bookmark: TBookmark;
+  HatBookmark: Boolean;
+  Nummer, Quelle: TField;
+  I: Integer;
+begin
+  if FPersonenRasterBereit then Exit;
+  FPersonenRaster.Filtered := False;
+  FPersonenRaster.IndexFieldNames := '';
+  FPersonenRaster.EmptyDataSet;
+  if (FQuelldaten = nil) or not FQuelldaten.Active then
+    raise EDatabaseError.Create(
+      'Die Personenauswahl ist fuer Schnellfilter oder Sortierung nicht verfuegbar.');
+  if FQuelldaten.State in [dsEdit, dsInsert] then
+    raise EDatabaseError.Create(
+      'Die Personenauswahl kann waehrend einer offenen Bearbeitung nicht aktualisiert werden.');
+  Nummer := FQuelldaten.FindField('Nummer');
+  if Nummer = nil then
+    raise EDatabaseError.Create(
+      'Das Nummernfeld fehlt in der Personenauswahl.');
+  Bookmark := nil;
+  HatBookmark := False;
+  try
+    Bookmark := FQuelldaten.GetBookmark;
+    HatBookmark := Bookmark <> nil;
+    FQuelldaten.First;
+    while not FQuelldaten.Eof do
+    begin
+      FPersonenRaster.Append;
+      FPersonenRaster.FieldByName('Nummer').AsInteger := Nummer.AsInteger;
+      for I := Low(TextFelder) to High(TextFelder) do
+      begin
+        Quelle := FQuelldaten.FindField(TextFelder[I]);
+        if (Quelle <> nil) and not Quelle.IsNull then
+          FPersonenRaster.FieldByName(TextFelder[I]).AsString := Quelle.AsString;
+      end;
+      FPersonenRaster.Post;
+      FQuelldaten.Next;
+    end;
+  finally
+    if HatBookmark then
+    begin
+      try
+        if FQuelldaten.BookmarkValid(Bookmark) then
+          FQuelldaten.GotoBookmark(Bookmark);
+      finally
+        FQuelldaten.FreeBookmark(Bookmark);
+      end;
+    end;
+  end;
+  FPersonenRasterBereit := True;
+  FSortAktiv := False;
+  dscAuswahl.DataSet := FPersonenRaster;
+  FPersonenRaster.First;
+end;
+
+procedure TAuswahlFrame.AktualisiereFamiliennamenfilter;
+begin
+  FFilterFamilienname := Trim(edtSchnellfilter.Text);
+  if FFilterFamilienname = '' then
+  begin
+    if FPersonenRasterBereit then
+    begin
+      FPersonenRaster.Filtered := False;
+      if not FSortAktiv then
+      begin
+        dscAuswahl.DataSet := FQuelldaten;
+        FPersonenRasterBereit := False;
+      end;
+    end;
+    Exit;
+  end;
+  LadePersonenRaster;
+  FPersonenRaster.Filtered := False;
+  FPersonenRaster.Filtered := True;
+  FPersonenRaster.First;
+end;
 
 procedure TAuswahlFrame.BindeDaten(ADataSet: TDataSet);
 begin
+  FQuelldaten := ADataSet;
+  FFilterFamilienname := '';
+  FPersonenRaster.Filtered := False;
+  FPersonenRaster.IndexFieldNames := '';
+  FPersonenRaster.EmptyDataSet;
+  FPersonenRasterBereit := False;
+  FSortAktiv := False;
   dscAuswahl.DataSet := ADataSet;
 end;
 
@@ -64,26 +219,56 @@ end;
 
 procedure TAuswahlFrame.AuswahlAktivieren;
 begin
+  FFilterFamilienname := '';
+  FPersonenRaster.Filtered := False;
+  FPersonenRaster.IndexFieldNames := '';
+  FPersonenRasterBereit := False;
+  FSortAktiv := False;
+  dscAuswahl.DataSet := FQuelldaten;
   edtNameOderNummer.Text := '';
   edtVornamen.Text := '';
+  edtSchnellfilter.Text := '';
   if edtNameOderNummer.CanFocus then
     edtNameOderNummer.SetFocus;
-  dbgPersonen.Refresh;
 end;
 
 procedure TAuswahlFrame.MeldeSuche(AQuelle: TAuswahlSuchQuelle;
   AFokusZurListe: Boolean);
 var
   begriff: TAuswahlSuchbegriff;
+  Auftrag: TAuswahlSuchauftrag;
 begin
   begriff.Quelle := AQuelle;
   begriff.NameOderNummer := edtNameOderNummer.Text;
   begriff.Vorname := edtVornamen.Text;
-  if Assigned(FAktionen) then
-    FAktionen.PersonSuchen(TAuswahlViewModel.SuchauftragAus(begriff));
-  dbgPersonen.Refresh;
+  Auftrag := TAuswahlViewModel.SuchauftragAus(begriff);
+  if Auftrag.Art <> asaKein then
+  begin
+    FFilterFamilienname := '';
+    FPersonenRaster.Filtered := False;
+    FPersonenRaster.IndexFieldNames := '';
+    FPersonenRasterBereit := False;
+    FSortAktiv := False;
+    dscAuswahl.DataSet := FQuelldaten;
+    edtSchnellfilter.Text := '';
+    if Assigned(FAktionen) then
+      FAktionen.PersonSuchen(Auftrag);
+    if Auftrag.Art = asaNummer then PositioniereNummer(Auftrag.Nummer);
+  end;
   if AFokusZurListe and dbgPersonen.CanFocus then
     dbgPersonen.SetFocus;
+end;
+
+procedure TAuswahlFrame.PositioniereNummer(ANummer: Integer);
+begin
+  if (dscAuswahl.DataSet <> nil) and dscAuswahl.DataSet.Active and
+    (ANummer > 0) then
+    dscAuswahl.DataSet.Locate('Nummer', ANummer, []);
+end;
+
+procedure TAuswahlFrame.edtSchnellfilterChange(Sender: TObject);
+begin
+  AktualisiereFamiliennamenfilter;
 end;
 
 procedure TAuswahlFrame.btnSuchenClick(Sender: TObject);
@@ -159,6 +344,21 @@ begin
     MeldePersonOeffnen;
   if (Key = 27) and Assigned(FAktionen) then
     FAktionen.Schliessen;
+end;
+
+procedure TAuswahlFrame.GridTitleClick(Column: TColumn);
+begin
+  if (Column = nil) or (Column.FieldName = '') then Exit;
+  if (FQuelldaten = nil) or not FQuelldaten.Active then Exit;
+  LadePersonenRaster;
+  if FPersonenRaster.FindField(Column.FieldName) = nil then
+    raise EDatabaseError.CreateFmt('Sortierfeld "%s" fehlt in der Personenauswahl.',
+      [Column.FieldName]);
+  FPersonenRaster.Filtered := False;
+  FPersonenRaster.IndexFieldNames := Column.FieldName;
+  FSortAktiv := True;
+  FPersonenRaster.Filtered := FFilterFamilienname <> '';
+  FPersonenRaster.First;
 end;
 
 end.

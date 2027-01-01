@@ -894,7 +894,28 @@ begin
 end;
 
 procedure TBearbeitenFrame.AktualisiereSpaltenbreiten;
+const
+  SeitenRand = 4;
+  SpaltenAbstand = 6;
+  UntererRand = 6;
+var
+  GridTop, GridHeight, VerfuegbareBreite, VerbindungsBreite,
+    KinderBreite: Integer;
 begin
+  GridTop := lblWert6.Top + lblWert6.Height + 4;
+  GridHeight := ClientHeight - GridTop - UntererRand;
+  VerfuegbareBreite := ClientWidth - (SeitenRand * 2) - SpaltenAbstand;
+  if (GridHeight < 1) or (VerfuegbareBreite < 2) then Exit;
+  VerbindungsBreite := VerfuegbareBreite div 2;
+  KinderBreite := VerfuegbareBreite - VerbindungsBreite;
+  grdVerbindungen.SetBounds(SeitenRand, GridTop, VerbindungsBreite, GridHeight);
+  grdKinder.SetBounds(SeitenRand + VerbindungsBreite + SpaltenAbstand,
+    GridTop, KinderBreite, GridHeight);
+  lblWert6.Left := SeitenRand +
+    (VerbindungsBreite - lblWert6.Width) div 2;
+  lblWert7.Left := SeitenRand + VerbindungsBreite + SpaltenAbstand +
+    (KinderBreite - lblWert7.Width) div 2;
+
   grdVerbindungen.ColWidths[1] := Round(grdVerbindungen.Width * 1.3 / 10);
   grdVerbindungen.ColWidths[2] := Round(grdVerbindungen.Width * 4.5 / 10);
   grdVerbindungen.ColWidths[3] := Round(grdVerbindungen.Width * 1.1 / 10);

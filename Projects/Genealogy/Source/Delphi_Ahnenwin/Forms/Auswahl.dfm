@@ -12,7 +12,7 @@ object AuswahlFrame: TAuswahlFrame
     Left = 0
     Top = 0
     Width = 792
-    Height = 40
+    Height = 68
     Align = alTop
     BevelOuter = bvNone
     Caption = ''
@@ -22,9 +22,9 @@ object AuswahlFrame: TAuswahlFrame
     object lblNameOder: TLabel
       Left = 8
       Top = 14
-      Width = 55
+      Width = 75
       Height = 13
-      Caption = 'Name  oder'
+      Caption = 'Name / Nr.'
     end
     object lblDatensatzNr: TLabel
       Left = 65
@@ -32,6 +32,7 @@ object AuswahlFrame: TAuswahlFrame
       Width = 65
       Height = 13
       Caption = 'Datensatz-Nr.'
+      Visible = False
     end
     object edtNameOderNummer: TTextHintEdit
       Left = 136
@@ -62,6 +63,23 @@ object AuswahlFrame: TAuswahlFrame
       OnKeyDown = edtVornamenKeyDown
       OnKeyPress = edtVornamenKeyPress
     end
+    object lblSchnellfilter: TLabel
+      Left = 8
+      Top = 47
+      Width = 86
+      Height = 13
+      Caption = 'Familienname'
+    end
+    object edtSchnellfilter: TTextHintEdit
+      Left = 136
+      Top = 43
+      Width = 648
+      Height = 21
+      Anchors = [akLeft, akTop, akRight]
+      TextHint = 'Teil des Familiennamens filtern'
+      TabOrder = 3
+      OnChange = edtSchnellfilterChange
+    end
     object btnSuchen: TButton
       Left = 594
       Top = 7
@@ -74,9 +92,10 @@ object AuswahlFrame: TAuswahlFrame
   end
   object dbgPersonen: TDBGrid
     Left = 28
-    Top = 44
+    Top = 72
     Width = 740
-    Height = 446
+    Height = 418
+    Anchors = [akLeft, akTop, akRight, akBottom]
     Hint = 'Auswahl durch Doppelclick auf Name oder <ENTER>;  Schlie'#223'en auch' +
       ' mit <ESC>'
     Font.Charset = DEFAULT_CHARSET
@@ -97,6 +116,7 @@ object AuswahlFrame: TAuswahlFrame
     TitleFont.Style = []
     OnDblClick = GridDblClick
     OnKeyDown = GridKeyDown
+    OnTitleClick = GridTitleClick
     Columns = <
       item
         Expanded = False

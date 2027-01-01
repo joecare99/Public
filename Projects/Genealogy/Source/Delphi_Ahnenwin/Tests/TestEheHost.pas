@@ -702,7 +702,9 @@ begin
   Check(Form1.FindComponent('EheFrame') is TEheFrame,
     'Hauptformular hostet TEheFrame');
   frame := Form1.FindComponent('EheFrame') as TEheFrame;
-  CheckEquals(520, frame.Height, 'Ehe-Frame bietet ausreichend Hoehe');
+  Check(frame.Align = alClient, 'Ehe-Frame fuellt die Tabseite');
+  CheckEquals(Form1.tabEhenua.ClientHeight, frame.Height,
+    'Ehe-Frame folgt der Tabhoehe');
   Check((GetWindowLong(frame.Handle, GWL_STYLE) and WS_VSCROLL) = 0,
     'Ehe-Frame ohne vertikalen Scrollbalken');
   Check(Form1.EheFrame.grdPartner = frame.grdPartner,

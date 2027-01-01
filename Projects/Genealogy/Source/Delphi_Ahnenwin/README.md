@@ -70,7 +70,12 @@ Die Felder `Trauz`, `Satrauz` und `Taufpat` unterstützen nummerierte
 Personenverweise und Aktionen zur Auswahl, Neuanlage, Navigation und zum
 Entfernen. Die Namensfelder sind als `Name G:` und inline `F:` gekennzeichnet;
 die Auswahl zeigt AKA/Familiennamen in einer eigenen Spalte und Enter startet
-die Suche. Die einheitliche Kurzbezeichnung sowie aktuelle Einschränkungen
+die Suche. Ein separates Schnellfilterfeld unter den Suchfeldern filtert
+Familiennamen nach Teiltext; bei leerem Feld bleibt die ungefilterte BDE-Liste
+gebunden. Erst bei einem Filter oder einer Sortierung wird ein lokaler
+Snapshot angelegt, sodass das Betreten des Tabs keine Vollkopie ausloest.
+Header-Klicks sortieren die sichtbare Spalte. Die einheitliche
+Kurzbezeichnung sowie aktuelle Einschraenkungen
 für Berichte, GEDCOM-Ausgabe und das Löschen referenzierter Personen sind in
 `..\AhnWin52\Docs\Personenreferenzen.md` dokumentiert.
 

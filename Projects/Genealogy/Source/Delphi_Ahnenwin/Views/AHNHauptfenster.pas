@@ -2747,8 +2747,8 @@ end;
 procedure TForm1.VerdrahteAuswahlFrame;
 begin
   { Adresskompatibler Alias: das Grid gehoert jetzt dem Frame, der Host
-    behaelt den Namen DBGrid1 (//424). Die DataSource-Injektion bleibt wie
-    beim Text-Frame ausdruecklich beim Host. }
+    behaelt den Namen DBGrid1 (//424). Der Host liefert weiterhin den
+    Quelldatensatz; das Frame zeigt daraus einen eigenen Snapshot. }
   AuswahlFrame.SetzeAuswahlAktionen(Self);
   AuswahlFrame.BindeDaten(DataModule2.Personen6DataSet);
 end;
@@ -2768,6 +2768,7 @@ begin
     if AAuftrag.SetzeNummer then
       gIntWert14 := AAuftrag.Nummer;
     DataModule2.SucheAuswahlNummer(AAuftrag.Nummer);
+    AuswahlFrame.PositioniereNummer(AAuftrag.Nummer);
   end
   else if AAuftrag.Art = asaName then
   begin
@@ -5573,6 +5574,7 @@ begin
   AHNProfilMark('PruefeDrucker', ProfT);
   InitialisiereGridsUndEditfelder;       { UI, BDE-Passwort an Originalstelle }
   AHNProfilMark('InitialisiereGridsUndEditfelder', ProfT);
+  gridanp;
   LadeVersionsdaten;                     { Einstellungen/UI }
   AHNProfilMark('LadeVersionsdaten', ProfT);
   PumpeSplash;
@@ -7129,14 +7131,9 @@ end;
 
 procedure TForm1.FormResize(Sender:TObject);
 begin
-  { The form is scaled with the height it had before. }
-
-  ScaleControls(Height, gIntWert151);
-
-  gIntWert151 := Height;
-
+  { Child frames align to the page control; this updates their dynamic grids
+    after the client area has been resized. }
   gridanp;
-
 end;
 
 procedure TForm1.allePersonen2Click(Sender: TObject);

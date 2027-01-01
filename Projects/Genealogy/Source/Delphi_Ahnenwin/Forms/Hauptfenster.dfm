@@ -1,10 +1,12 @@
 object Form1: TForm1
   Left = 192
   Top = 92
-  BorderStyle = bsSingle
+  BorderStyle = bsSizeable
   Caption = ''
   ClientHeight = 546
   ClientWidth = 792
+  Constraints.MinHeight = 600
+  Constraints.MinWidth = 1050
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
@@ -25,6 +27,7 @@ object Form1: TForm1
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
+  WindowState = wsMaximized
   object pagWert1: TPageControl
     Left = 0
     Top = 0
@@ -57,6 +60,7 @@ object Form1: TForm1
         Top = 0
         Width = 792
         Height = 510
+        Align = alClient
         TabOrder = 0
       end
     end
@@ -73,6 +77,7 @@ object Form1: TForm1
         Top = 0
         Width = 792
         Height = 520
+        Align = alClient
         TabOrder = 0
       end
     end
@@ -88,6 +93,7 @@ object Form1: TForm1
         Top = 0
         Width = 792
         Height = 510
+        Align = alClient
         TabOrder = 0
       end
     end
@@ -104,6 +110,7 @@ object Form1: TForm1
         Top = 0
         Width = 792
         Height = 520
+        Align = alClient
         TabOrder = 0
       end
     end
@@ -118,6 +125,7 @@ object Form1: TForm1
         Top = 0
         Width = 792
         Height = 510
+        Align = alClient
         TabOrder = 0
       end
     end
@@ -132,6 +140,7 @@ object Form1: TForm1
         Top = 0
         Width = 792
         Height = 510
+        Align = alClient
         TabOrder = 0
       end
     end
@@ -148,6 +157,7 @@ object Form1: TForm1
         Top = 0
         Width = 792
         Height = 510
+        Align = alClient
         TabOrder = 0
       end
     end
@@ -162,6 +172,7 @@ object Form1: TForm1
         Top = 0
         Width = 792
         Height = 510
+        Align = alClient
         TabOrder = 0
       end
     end
@@ -177,6 +188,7 @@ object Form1: TForm1
         Top = 0
         Width = 792
         Height = 510
+        Align = alClient
         TabOrder = 0
       end
     end
