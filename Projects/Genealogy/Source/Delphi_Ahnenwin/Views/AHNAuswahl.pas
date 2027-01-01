@@ -6,8 +6,9 @@ unit AHNAuswahl;
   Die zwei Editfelder und der suchen-Button des modalen Dialogs Form3
   (00583D74) stehen jetzt dauerhaft in einem 40 px hohen Panel oben im
   Frame; das Ergebnisgrid liegt darunter. Das Grid zeigt einen lokalen,
-  unveraenderlichen Snapshot; der Teilstringfilter aendert keine BDE-Tabelle.
-  BDE-Aktionen laufen weiterhin ueber IAuswahlAktionen zum Host.
+  unveraenderlichen Snapshot; der Teilstringfilter durchsucht Name, Vorname
+  und AKA. Standardmaessig werden dafuer nur die ersten 500 Datensaetze
+  uebernommen. BDE-Aktionen laufen weiterhin ueber IAuswahlAktionen zum Host.
 -------------------------------------------------------------------------------}
 
 interface
@@ -23,14 +24,14 @@ type
     FAktionen: IAuswahlAktionen;
     FQuelldaten: TDataSet;
     FPersonenRaster: TClientDataSet;
-    FPersonenRasterBereit, FSortAktiv: Boolean;
-    FFilterFamilienname: string;
+    FPersonenRasterBereit, FPersonenRasterTop500, FSortAktiv: Boolean;
+    FFilterText: string;
     procedure MeldeSuche(AQuelle: TAuswahlSuchQuelle;
       AFokusZurListe: Boolean = True);
     procedure MeldePersonOeffnen;
     procedure FilterPersonen(DataSet: TDataSet; var Accept: Boolean);
-    procedure LadePersonenRaster;
-    procedure AktualisiereFamiliennamenfilter;
+    procedure LadePersonenRaster(ALimitAufTop500: Boolean);
+    procedure AktualisiereSchnellfilter;
   published
     dscAuswahl: TDataSource;
     panFilter: TPanel; //40 px, Align alTop, Caption leer
@@ -41,12 +42,14 @@ type
     edtNameOderNummer: TTextHintEdit;
     edtVornamen: TTextHintEdit;
     edtSchnellfilter: TTextHintEdit;
+    chkTop500: TCheckBox;
     btnSuchen: TButton;
     dbgPersonen: TDBGrid; //424 (adresskompatibler Alias des Original-Grids)
     procedure btnSuchenClick(Sender: TObject);
     procedure edtNameOderNummerExit(Sender: TObject);
     procedure edtVornamenExit(Sender: TObject);
     procedure edtSchnellfilterChange(Sender: TObject);
+    procedure chkTop500Click(Sender: TObject);
     procedure edtNameOderNummerKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure edtVornamenKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure edtNameOderNummerKeyPress(Sender: TObject; var Key: Char);
@@ -99,26 +102,25 @@ procedure TAuswahlFrame.FilterPersonen(DataSet: TDataSet;
   var Accept: Boolean);
 var
   NamexTeile: TNamexTeile;
-  Namex, Familienname: string;
+  Filter, Namex: string;
 
-  function Enthaelt(const AWert, AFilter: string): Boolean;
+  function Enthaelt(const AWert: string): Boolean;
   begin
-    Result := (AFilter = '') or
-      (Pos(AnsiLowerCase(AFilter), AnsiLowerCase(AWert)) > 0);
+    Result := Pos(Filter, AnsiLowerCase(AWert)) > 0;
   end;
 
 begin
-  Accept := FFilterFamilienname = '';
-  if not Accept then
-  begin
-    Namex := DataSet.FieldByName('Namex').AsString;
-    ZerlegeNamex(Namex, NamexTeile);
-    Familienname := NamexTeile.Familienname;
-    Accept := Enthaelt(Familienname, FFilterFamilienname);
-  end;
+  Filter := AnsiLowerCase(FFilterText);
+  Accept := Filter = '';
+  if Accept then Exit;
+  Namex := DataSet.FieldByName('Namex').AsString;
+  ZerlegeNamex(Namex, NamexTeile);
+  Accept := Enthaelt(DataSet.FieldByName('Name').AsString) or
+    Enthaelt(DataSet.FieldByName('Vornamen').AsString) or
+    Enthaelt(NamexTeile.Alias);
 end;
 
-procedure TAuswahlFrame.LadePersonenRaster;
+procedure TAuswahlFrame.LadePersonenRaster(ALimitAufTop500: Boolean);
 const
   TextFelder: array[0..8] of string = ('Name', 'Vornamen', 'Namex',
     'Gebjahr', 'Gebort', 'Taufjahr', 'Taufort', 'Stjahr', 'IDNR');
@@ -126,9 +128,11 @@ var
   Bookmark: TBookmark;
   HatBookmark: Boolean;
   Nummer, Quelle: TField;
-  I: Integer;
+  I, GeleseneDatensaetze: Integer;
 begin
-  if FPersonenRasterBereit then Exit;
+  if FPersonenRasterBereit and
+    (FPersonenRasterTop500 = ALimitAufTop500) then Exit;
+  FPersonenRasterBereit := False;
   FPersonenRaster.Filtered := False;
   FPersonenRaster.IndexFieldNames := '';
   FPersonenRaster.EmptyDataSet;
@@ -144,11 +148,13 @@ begin
       'Das Nummernfeld fehlt in der Personenauswahl.');
   Bookmark := nil;
   HatBookmark := False;
+  GeleseneDatensaetze := 0;
   try
     Bookmark := FQuelldaten.GetBookmark;
     HatBookmark := Bookmark <> nil;
     FQuelldaten.First;
-    while not FQuelldaten.Eof do
+    while not FQuelldaten.Eof and
+      (not ALimitAufTop500 or (GeleseneDatensaetze < 500)) do
     begin
       FPersonenRaster.Append;
       FPersonenRaster.FieldByName('Nummer').AsInteger := Nummer.AsInteger;
@@ -159,6 +165,7 @@ begin
           FPersonenRaster.FieldByName(TextFelder[I]).AsString := Quelle.AsString;
       end;
       FPersonenRaster.Post;
+      Inc(GeleseneDatensaetze);
       FQuelldaten.Next;
     end;
   finally
@@ -173,28 +180,31 @@ begin
     end;
   end;
   FPersonenRasterBereit := True;
+  FPersonenRasterTop500 := ALimitAufTop500;
   FSortAktiv := False;
   dscAuswahl.DataSet := FPersonenRaster;
   FPersonenRaster.First;
 end;
 
-procedure TAuswahlFrame.AktualisiereFamiliennamenfilter;
+procedure TAuswahlFrame.AktualisiereSchnellfilter;
 begin
-  FFilterFamilienname := Trim(edtSchnellfilter.Text);
-  if FFilterFamilienname = '' then
+  FFilterText := Trim(edtSchnellfilter.Text);
+  if FFilterText = '' then
   begin
     if FPersonenRasterBereit then
     begin
       FPersonenRaster.Filtered := False;
-      if not FSortAktiv then
+      if not FSortAktiv or FPersonenRasterTop500 then
       begin
         dscAuswahl.DataSet := FQuelldaten;
         FPersonenRasterBereit := False;
+        FPersonenRasterTop500 := False;
+        FSortAktiv := False;
       end;
     end;
     Exit;
   end;
-  LadePersonenRaster;
+  LadePersonenRaster(chkTop500.Checked);
   FPersonenRaster.Filtered := False;
   FPersonenRaster.Filtered := True;
   FPersonenRaster.First;
@@ -203,11 +213,12 @@ end;
 procedure TAuswahlFrame.BindeDaten(ADataSet: TDataSet);
 begin
   FQuelldaten := ADataSet;
-  FFilterFamilienname := '';
+  FFilterText := '';
   FPersonenRaster.Filtered := False;
   FPersonenRaster.IndexFieldNames := '';
   FPersonenRaster.EmptyDataSet;
   FPersonenRasterBereit := False;
+  FPersonenRasterTop500 := False;
   FSortAktiv := False;
   dscAuswahl.DataSet := ADataSet;
 end;
@@ -219,10 +230,11 @@ end;
 
 procedure TAuswahlFrame.AuswahlAktivieren;
 begin
-  FFilterFamilienname := '';
+  FFilterText := '';
   FPersonenRaster.Filtered := False;
   FPersonenRaster.IndexFieldNames := '';
   FPersonenRasterBereit := False;
+  FPersonenRasterTop500 := False;
   FSortAktiv := False;
   dscAuswahl.DataSet := FQuelldaten;
   edtNameOderNummer.Text := '';
@@ -244,10 +256,11 @@ begin
   Auftrag := TAuswahlViewModel.SuchauftragAus(begriff);
   if Auftrag.Art <> asaKein then
   begin
-    FFilterFamilienname := '';
+    FFilterText := '';
     FPersonenRaster.Filtered := False;
     FPersonenRaster.IndexFieldNames := '';
     FPersonenRasterBereit := False;
+    FPersonenRasterTop500 := False;
     FSortAktiv := False;
     dscAuswahl.DataSet := FQuelldaten;
     edtSchnellfilter.Text := '';
@@ -268,7 +281,13 @@ end;
 
 procedure TAuswahlFrame.edtSchnellfilterChange(Sender: TObject);
 begin
-  AktualisiereFamiliennamenfilter;
+  AktualisiereSchnellfilter;
+end;
+
+procedure TAuswahlFrame.chkTop500Click(Sender: TObject);
+begin
+  if Trim(edtSchnellfilter.Text) <> '' then
+    AktualisiereSchnellfilter;
 end;
 
 procedure TAuswahlFrame.btnSuchenClick(Sender: TObject);
@@ -350,14 +369,14 @@ procedure TAuswahlFrame.GridTitleClick(Column: TColumn);
 begin
   if (Column = nil) or (Column.FieldName = '') then Exit;
   if (FQuelldaten = nil) or not FQuelldaten.Active then Exit;
-  LadePersonenRaster;
+  LadePersonenRaster((FFilterText <> '') and chkTop500.Checked);
   if FPersonenRaster.FindField(Column.FieldName) = nil then
     raise EDatabaseError.CreateFmt('Sortierfeld "%s" fehlt in der Personenauswahl.',
       [Column.FieldName]);
   FPersonenRaster.Filtered := False;
   FPersonenRaster.IndexFieldNames := Column.FieldName;
   FSortAktiv := True;
-  FPersonenRaster.Filtered := FFilterFamilienname <> '';
+  FPersonenRaster.Filtered := FFilterText <> '';
   FPersonenRaster.First;
 end;
 

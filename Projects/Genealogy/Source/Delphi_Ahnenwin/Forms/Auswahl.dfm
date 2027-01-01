@@ -66,19 +66,31 @@ object AuswahlFrame: TAuswahlFrame
     object lblSchnellfilter: TLabel
       Left = 8
       Top = 47
-      Width = 86
+      Width = 34
       Height = 13
-      Caption = 'Familienname'
+      Caption = 'Filter'
     end
     object edtSchnellfilter: TTextHintEdit
       Left = 136
       Top = 43
-      Width = 648
+      Width = 520
       Height = 21
       Anchors = [akLeft, akTop, akRight]
-      TextHint = 'Teil des Familiennamens filtern'
+      TextHint = 'Name, Vorname oder AKA filtern'
       TabOrder = 3
       OnChange = edtSchnellfilterChange
+    end
+    object chkTop500: TCheckBox
+      Left = 664
+      Top = 43
+      Width = 120
+      Height = 21
+      Anchors = [akTop, akRight]
+      Caption = 'Top 500'
+      Checked = True
+      State = cbChecked
+      TabOrder = 4
+      OnClick = chkTop500Click
     end
     object btnSuchen: TButton
       Left = 594

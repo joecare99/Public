@@ -42,7 +42,8 @@ type
     procedure TestAktivierungLeertFelder;
     procedure TestLokaleDatenquelle;
     procedure TestEnterLoestNamenssucheAus;
-    procedure TestSchnellfilterFindetFamiliennamen;
+    procedure TestSchnellfilterFindetNameVornameUndAKA;
+    procedure TestTop500BegrenztFilterUndCheckboxErweitert;
     procedure TestGridHeaderSortiertNachSpalte;
   end;
 
@@ -134,8 +135,8 @@ end;
 
 procedure TAuswahlTests.TestFrameDfmUndPanel;
 begin
-  CheckEquals(11, FFrame.ComponentCount,
-    'Zehn Controls und eine lokale Quelle');
+  CheckEquals(12, FFrame.ComponentCount,
+    'Elf Controls und eine lokale Quelle');
   Check(FFrame.FindComponent('panFilter') is TPanel, 'panFilter ist ein TPanel');
   CheckEquals(68, FFrame.panFilter.Height, 'Panel enthaelt zwei Filterzeilen');
   CheckEquals('', FFrame.panFilter.Caption, 'Panel-Caption ist leer');
@@ -145,6 +146,8 @@ begin
   Check(FFrame.edtVornamen is TTextHintEdit);
   Check(FFrame.FindComponent('btnSuchen') is TButton);
   Check(FFrame.FindComponent('edtSchnellfilter') is TTextHintEdit);
+  Check(FFrame.FindComponent('chkTop500') is TCheckBox);
+  Check(FFrame.chkTop500.Checked, 'Top 500 ist standardmaessig aktiv');
   Check(FFrame.FindComponent('dbgPersonen') is TDBGrid);
   Check(FFrame.FindComponent('dscAuswahl') is TDataSource);
   Check(Assigned(FFrame.btnSuchen.OnClick));
@@ -158,7 +161,7 @@ begin
   CheckEquals('Name / Nr.', FFrame.lblNameOder.Caption);
   CheckEquals('Datensatz-Nr.', FFrame.lblDatensatzNr.Caption);
   CheckEquals('Vornamen', FFrame.lblVornamen.Caption);
-  CheckEquals('Familienname', FFrame.lblSchnellfilter.Caption);
+  CheckEquals('Filter', FFrame.lblSchnellfilter.Caption);
   CheckEquals('suchen', FFrame.btnSuchen.Caption);
 end;
 
@@ -174,7 +177,7 @@ begin
     'Vorname hat einen optionalen Platzhalter');
   CheckEquals('', FFrame.edtVornamen.Text,
     'Hinweis wird nicht zum Vornamenwert');
-  CheckEquals('Teil des Familiennamens filtern',
+  CheckEquals('Name, Vorname oder AKA filtern',
     FFrame.edtSchnellfilter.TextHint);
 
   FHost := TForm.Create(nil);
@@ -390,7 +393,7 @@ begin
   CheckEquals('Joe', FSuchAuftrag.Vorname);
 end;
 
-procedure TAuswahlTests.TestSchnellfilterFindetFamiliennamen;
+procedure TAuswahlTests.TestSchnellfilterFindetNameVornameUndAKA;
 var
   dataset: TClientDataSet;
   raster: TClientDataSet;
@@ -402,9 +405,10 @@ begin
     dataset.FieldDefs.Add('Vornamen', ftString, 40);
     dataset.FieldDefs.Add('Namex', ftString, 60);
     dataset.CreateDataSet;
-    dataset.AppendRecord([1, 'Meyer', 'Anna', 'AKA verh. Muller']);
-    dataset.AppendRecord([2, 'Muller', 'Berta', '']);
-    dataset.AppendRecord([3, 'Schmidt', 'Anna', 'verh. Mayer']);
+    dataset.AppendRecord([1, 'MullerName', 'Anna', '']);
+    dataset.AppendRecord([2, 'Anders', 'MullerVorname', '']);
+    dataset.AppendRecord([3, 'Alias', 'Berta', 'MullerAKA verh. Nachname']);
+    dataset.AppendRecord([4, 'Anders', 'Klara', 'FremdAKA verh. Muller']);
     FFrame.BindeDaten(dataset);
     FFrame.AuswahlAktivieren;
     Check(FFrame.dscAuswahl.DataSet = dataset,
@@ -413,14 +417,55 @@ begin
     FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
     raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
     Check(raster <> dataset, 'Schnellfilter arbeitet in einem lokalen Snapshot');
-    CheckEquals(1, raster.RecordCount,
-      'Nur der Datensatz mit passendem Familiennamen bleibt sichtbar');
+    CheckEquals(3, raster.RecordCount,
+      'Name, Vorname und AKA werden durchsucht, nicht der Familienname-Anteil');
     CheckEquals(1, raster.FieldByName('Nummer').AsInteger);
+    Check(raster.Locate('Nummer', 2, []), 'Vorname trifft den Filter');
+    Check(raster.Locate('Nummer', 3, []), 'AKA trifft den Filter');
+    Check(not raster.Locate('Nummer', 4, []),
+      'Der Familienname-Anteil ist kein AKA-Treffer');
     FFrame.edtSchnellfilter.Text := '';
     FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
     Check(FFrame.dscAuswahl.DataSet = dataset,
       'Leerer Schnellfilter stellt die gemeinsame Quelle wieder her');
-    CheckEquals(3, dataset.RecordCount);
+    CheckEquals(4, dataset.RecordCount);
+  finally
+    FFrame.BindeDaten(nil);
+    dataset.Free;
+  end;
+end;
+
+procedure TAuswahlTests.TestTop500BegrenztFilterUndCheckboxErweitert;
+var
+  dataset, raster: TClientDataSet;
+  I: Integer;
+begin
+  dataset := TClientDataSet.Create(nil);
+  try
+    dataset.FieldDefs.Add('Nummer', ftInteger);
+    dataset.FieldDefs.Add('Name', ftString, 40);
+    dataset.FieldDefs.Add('Vornamen', ftString, 40);
+    dataset.FieldDefs.Add('Namex', ftString, 60);
+    dataset.CreateDataSet;
+    for I := 1 to 501 do
+      if I = 501 then
+        dataset.AppendRecord([I, 'Ausserhalb', 'Muster', 'TrefferAKA'])
+      else
+        dataset.AppendRecord([I, 'Person' + IntToStr(I), 'Vorname', '']);
+    FFrame.BindeDaten(dataset);
+    FFrame.AuswahlAktivieren;
+    FFrame.edtSchnellfilter.Text := 'treffer';
+    FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
+    raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
+    CheckEquals(0, raster.RecordCount,
+      'Ein Treffer ausserhalb der ersten 500 bleibt zunaechst unsichtbar');
+
+    FFrame.chkTop500.Checked := False;
+    FFrame.chkTop500Click(FFrame.chkTop500);
+    raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
+    CheckEquals(1, raster.RecordCount,
+      'Ohne Top 500 wird auch der restliche Bestand durchsucht');
+    CheckEquals(501, raster.FieldByName('Nummer').AsInteger);
   finally
     FFrame.BindeDaten(nil);
     dataset.Free;
