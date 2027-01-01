@@ -45,6 +45,7 @@ type
     procedure TestSuchfeldExitLaesstFilterFokus;
     procedure TestLokaleDatenquelle;
     procedure TestEnterLoestNamenssucheAus;
+    procedure TestTop500ManuellAusBeiKleinemBestand;
     procedure TestSchnellfilterFindetNameVornameUndAKA;
     procedure TestTop500BegrenztFilterUndCheckboxErweitert;
     procedure TestGridHeaderSortiertNachSpalte;
@@ -421,6 +422,34 @@ begin
   Check(FSuchAuftrag.Art = asaName);
   CheckEquals('Muller', FSuchAuftrag.Name);
   CheckEquals('Joe', FSuchAuftrag.Vorname);
+end;
+
+procedure TAuswahlTests.TestTop500ManuellAusBeiKleinemBestand;
+var
+  dataset: TClientDataSet;
+begin
+  dataset := TClientDataSet.Create(nil);
+  try
+    dataset.FieldDefs.Add('Nummer', ftInteger);
+    dataset.CreateDataSet;
+    dataset.AppendRecord([1]);
+    FFrame.BindeDaten(dataset);
+    FFrame.chkTop500.Checked := False;
+    FFrame.AuswahlAktivieren;
+    Check(FFrame.chkTop500.Enabled,
+      'Ungewaehltes Top 500 bleibt bei kleinem Bestand aktivierbar');
+    Check(not FFrame.chkTop500.Checked);
+
+    FFrame.chkTop500.Checked := True;
+    FFrame.chkTop500Click(FFrame.chkTop500);
+    Check(not FFrame.chkTop500.Checked,
+      'Ein angewaehltes Top 500 wird bei kleinem Bestand abgewaehlt');
+    Check(not FFrame.chkTop500.Enabled,
+      'Nur das angewaehlte Top 500 wird bei kleinem Bestand deaktiviert');
+  finally
+    FFrame.BindeDaten(nil);
+    dataset.Free;
+  end;
 end;
 
 procedure TAuswahlTests.TestSchnellfilterFindetNameVornameUndAKA;

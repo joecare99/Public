@@ -283,9 +283,12 @@ begin
       try
         if Datensaetze < 500 then
         begin
-          if chkTop500.Checked then FTop500AutoDeaktiviert := True;
-          chkTop500.Checked := False;
-          chkTop500.Enabled := False;
+          if chkTop500.Checked then
+          begin
+            FTop500AutoDeaktiviert := True;
+            chkTop500.Checked := False;
+          end;
+          chkTop500.Enabled := not FTop500AutoDeaktiviert;
         end
         else
         begin
@@ -435,8 +438,10 @@ end;
 
 procedure TAuswahlFrame.chkTop500Click(Sender: TObject);
 begin
-  if not FTop500Aktualisierung and
-    (Trim(edtSchnellfilter.Text) <> '') then
+  if FTop500Aktualisierung then Exit;
+  FTop500ZustandBekannt := False;
+  AktualisiereTop500Status;
+  if Trim(edtSchnellfilter.Text) <> '' then
     AktualisiereSchnellfilter;
 end;
 
