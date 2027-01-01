@@ -42,6 +42,7 @@ type
     procedure TestEscapeZumInterface;
     procedure TestGridaktionenZumInterface;
     procedure TestAktivierungLeertFelder;
+    procedure TestSuchfeldExitLaesstFilterFokus;
     procedure TestLokaleDatenquelle;
     procedure TestEnterLoestNamenssucheAus;
     procedure TestSchnellfilterFindetNameVornameUndAKA;
@@ -369,6 +370,26 @@ begin
   CheckEquals('', FFrame.edtVornamen.Text);
 end;
 
+procedure TAuswahlTests.TestSuchfeldExitLaesstFilterFokus;
+begin
+  FHost := TForm.Create(nil);
+  FHost.ClientWidth := 800;
+  FHost.ClientHeight := 600;
+  FFrame.Parent := FHost;
+  FFrame.Align := alClient;
+  FHost.Show;
+  Application.ProcessMessages;
+  FFrame.edtSchnellfilter.SetFocus;
+  Check(GetFocus = FFrame.edtSchnellfilter.Handle,
+    'Der Filter hat vor dem Suchfeld-Exit den Fokus');
+  FFrame.edtNameOderNummerExit(FFrame.edtNameOderNummer);
+  Check(GetFocus = FFrame.edtSchnellfilter.Handle,
+    'Das Verlassen des Namensfeldes klaut dem Filter nicht den Fokus');
+  FFrame.edtVornamenExit(FFrame.edtVornamen);
+  Check(GetFocus = FFrame.edtSchnellfilter.Handle,
+    'Das Verlassen des Vornamenfeldes klaut dem Filter nicht den Fokus');
+end;
+
 procedure TAuswahlTests.TestLokaleDatenquelle;
 var
   dataset: TTable;
@@ -422,6 +443,10 @@ begin
     FFrame.AuswahlAktivieren;
     Check(FFrame.dscAuswahl.DataSet = dataset,
       'Leerer Schnellfilter laesst die gemeinsame Quelle gebunden');
+    Check(not FFrame.chkTop500.Enabled,
+      'Bei weniger als 500 Datensaetzen ist Top 500 deaktiviert');
+    Check(not FFrame.chkTop500.Checked,
+      'Bei kleinem Bestand ist sichtbar, dass alle Datensaetze angezeigt sind');
     dataset.AfterScroll := QuelldatenNachScroll;
     FFrame.edtSchnellfilter.Text := 'mull';
     FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
@@ -451,11 +476,6 @@ begin
     CheckEquals(1, raster.RecordCount,
       'AKA und Vorname koennen gemeinsam alle Begriffe erfuellen');
     CheckEquals(3, raster.FieldByName('Nummer').AsInteger);
-    FFrame.chkTop500.Checked := False;
-    FFrame.chkTop500Click(FFrame.chkTop500);
-    raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
-    CheckEquals(1, raster.RecordCount,
-      'Ohne Top 500 bleiben alle passenden Zeilen sichtbar');
     FFrame.GridTitleClick(FFrame.dbgPersonen.Columns[1]);
     FFrame.edtSchnellfilter.Text := '';
     FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
@@ -488,6 +508,8 @@ begin
         dataset.AppendRecord([I, 'Muller' + IntToStr(I), 'Vorname', '']);
     FFrame.BindeDaten(dataset);
     FFrame.AuswahlAktivieren;
+    Check(FFrame.chkTop500.Enabled, 'Ab 500 Datensaetzen bleibt Top 500 aktivierbar');
+    Check(FFrame.chkTop500.Checked, 'Top 500 wird fuer grosse Bestaende aktiviert');
     FFrame.edtSchnellfilter.Text := 'mull';
     FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
     raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
@@ -507,6 +529,14 @@ begin
       'Ohne Top 500 werden alle passenden Datensaetze ausgegeben');
     Check(raster.Locate('Nummer', 701, []),
       'Ohne Top 500 wird auch der letzte Quell-Datensatz gefunden');
+
+    dataset.EmptyDataSet;
+    for I := 1 to 500 do
+      dataset.AppendRecord([I, 'Person' + IntToStr(I), 'Vorname', '']);
+    FFrame.BindeDaten(dataset);
+    FFrame.AuswahlAktivieren;
+    Check(FFrame.chkTop500.Enabled,
+      'Bei genau 500 Datensaetzen ist die Checkbox nicht deaktiviert');
   finally
     FFrame.BindeDaten(nil);
     dataset.Free;

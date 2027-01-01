@@ -26,6 +26,8 @@ type
     FPersonenRaster: TClientDataSet;
     FPersonenRasterBereit, FPersonenRasterTop500,
       FPersonenRasterMitFilter, FSortAktiv: Boolean;
+    FTop500ZustandBekannt, FTop500AutoDeaktiviert,
+      FTop500Aktualisierung: Boolean;
     FFilterText, FFilterTextKlein: string;
     FFilterBegriffe: TStringList;
     procedure MeldeSuche(AQuelle: TAuswahlSuchQuelle;
@@ -35,6 +37,7 @@ type
     procedure LadePersonenRaster(ALimitAufTop500: Boolean);
     procedure SetzeSchnellfilter(const AText: string);
     procedure AktualisiereSchnellfilter;
+    procedure AktualisiereTop500Status;
   published
     dscAuswahl: TDataSource;
     panFilter: TPanel; //40 px, Align alTop, Caption leer
@@ -224,6 +227,7 @@ end;
 
 procedure TAuswahlFrame.AktualisiereSchnellfilter;
 begin
+  AktualisiereTop500Status;
   SetzeSchnellfilter(edtSchnellfilter.Text);
   if FFilterText = '' then
   begin
@@ -245,6 +249,71 @@ begin
   FPersonenRasterBereit := False;
   LadePersonenRaster(chkTop500.Checked);
   FPersonenRaster.First;
+end;
+
+procedure TAuswahlFrame.AktualisiereTop500Status;
+var
+  Bookmark: TBookmark;
+  HatBookmark: Boolean;
+  GridDatenquelle: TDataSource;
+  Datensaetze: Integer;
+begin
+  if FTop500ZustandBekannt or (FQuelldaten = nil) or
+    not FQuelldaten.Active or
+    (FQuelldaten.State in [dsEdit, dsInsert]) then Exit;
+
+  GridDatenquelle := dbgPersonen.DataSource;
+  dbgPersonen.DataSource := nil;
+  FQuelldaten.DisableControls;
+  Bookmark := nil;
+  HatBookmark := False;
+  try
+    try
+      Bookmark := FQuelldaten.GetBookmark;
+      HatBookmark := Bookmark <> nil;
+      FQuelldaten.First;
+      Datensaetze := 0;
+      while not FQuelldaten.Eof and (Datensaetze < 500) do
+      begin
+        Inc(Datensaetze);
+        if Datensaetze < 500 then FQuelldaten.Next;
+      end;
+      FTop500ZustandBekannt := True;
+      FTop500Aktualisierung := True;
+      try
+        if Datensaetze < 500 then
+        begin
+          if chkTop500.Checked then FTop500AutoDeaktiviert := True;
+          chkTop500.Checked := False;
+          chkTop500.Enabled := False;
+        end
+        else
+        begin
+          chkTop500.Enabled := True;
+          if FTop500AutoDeaktiviert then
+          begin
+            chkTop500.Checked := True;
+            FTop500AutoDeaktiviert := False;
+          end;
+        end;
+      finally
+        FTop500Aktualisierung := False;
+      end;
+    finally
+      if HatBookmark then
+      begin
+        try
+          if FQuelldaten.BookmarkValid(Bookmark) then
+            FQuelldaten.GotoBookmark(Bookmark);
+        finally
+          FQuelldaten.FreeBookmark(Bookmark);
+        end;
+      end;
+    end;
+  finally
+    FQuelldaten.EnableControls;
+    dbgPersonen.DataSource := GridDatenquelle;
+  end;
 end;
 
 procedure TAuswahlFrame.SetzeSchnellfilter(const AText: string);
@@ -283,6 +352,18 @@ begin
   FPersonenRasterTop500 := False;
   FPersonenRasterMitFilter := False;
   FSortAktiv := False;
+  FTop500ZustandBekannt := False;
+  chkTop500.Enabled := True;
+  if FTop500AutoDeaktiviert then
+  begin
+    FTop500Aktualisierung := True;
+    try
+      chkTop500.Checked := True;
+    finally
+      FTop500Aktualisierung := False;
+    end;
+    FTop500AutoDeaktiviert := False;
+  end;
   dscAuswahl.DataSet := ADataSet;
 end;
 
@@ -294,6 +375,8 @@ end;
 procedure TAuswahlFrame.AuswahlAktivieren;
 begin
   SetzeSchnellfilter('');
+  FTop500ZustandBekannt := False;
+  FTop500ZustandBekannt := False;
   FPersonenRaster.Filtered := False;
   FPersonenRaster.IndexFieldNames := '';
   FPersonenRasterBereit := False;
@@ -304,6 +387,7 @@ begin
   edtNameOderNummer.Text := '';
   edtVornamen.Text := '';
   edtSchnellfilter.Text := '';
+  AktualisiereTop500Status;
   if edtNameOderNummer.CanFocus then
     edtNameOderNummer.SetFocus;
 end;
@@ -351,7 +435,8 @@ end;
 
 procedure TAuswahlFrame.chkTop500Click(Sender: TObject);
 begin
-  if Trim(edtSchnellfilter.Text) <> '' then
+  if not FTop500Aktualisierung and
+    (Trim(edtSchnellfilter.Text) <> '') then
     AktualisiereSchnellfilter;
 end;
 
@@ -362,12 +447,12 @@ end;
 
 procedure TAuswahlFrame.edtNameOderNummerExit(Sender: TObject);
 begin
-  MeldeSuche(asqNameExit);
+  MeldeSuche(asqNameExit, False);
 end;
 
 procedure TAuswahlFrame.edtVornamenExit(Sender: TObject);
 begin
-  MeldeSuche(asqVornameExit);
+  MeldeSuche(asqVornameExit, False);
 end;
 
 procedure TAuswahlFrame.edtNameOderNummerKeyDown(Sender: TObject;
