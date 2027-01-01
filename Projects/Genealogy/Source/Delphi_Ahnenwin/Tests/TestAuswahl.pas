@@ -438,10 +438,23 @@ begin
     Check(raster.Locate('Nummer', 3, []), 'AKA trifft den Filter');
     Check(not raster.Locate('Nummer', 4, []),
       'Der Familienname-Anteil ist kein AKA-Treffer');
+    FFrame.edtSchnellfilter.Text := 'mull   anna';
+    FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
+    raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
+    CheckEquals(1, raster.RecordCount,
+      'Leerzeichen verknuepfen alle Filterbegriffe mit UND');
+    CheckEquals(1, raster.FieldByName('Nummer').AsInteger,
+      'Begriffe duerfen in unterschiedlichen Namensfeldern stehen');
+    FFrame.edtSchnellfilter.Text := 'mull berta';
+    FFrame.edtSchnellfilterChange(FFrame.edtSchnellfilter);
+    raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
+    CheckEquals(1, raster.RecordCount,
+      'AKA und Vorname koennen gemeinsam alle Begriffe erfuellen');
+    CheckEquals(3, raster.FieldByName('Nummer').AsInteger);
     FFrame.chkTop500.Checked := False;
     FFrame.chkTop500Click(FFrame.chkTop500);
     raster := FFrame.dscAuswahl.DataSet as TClientDataSet;
-    CheckEquals(3, raster.RecordCount,
+    CheckEquals(1, raster.RecordCount,
       'Ohne Top 500 bleiben alle passenden Zeilen sichtbar');
     FFrame.GridTitleClick(FFrame.dbgPersonen.Columns[1]);
     FFrame.edtSchnellfilter.Text := '';

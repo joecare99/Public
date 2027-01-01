@@ -71,7 +71,9 @@ Personenverweise und Aktionen zur Auswahl, Neuanlage, Navigation und zum
 Entfernen. Die Namensfelder sind als `Name G:` und inline `F:` gekennzeichnet;
 die Auswahl zeigt AKA/Familiennamen in einer eigenen Spalte und Enter startet
 die Suche. Das separate Feld `Filter` durchsucht Name, Vornamen und den
-AKA-Anteil von `Namex`. Die Checkbox `Top 500` ist standardmaessig aktiv und
+AKA-Anteil von `Namex`; mehrere durch Leerzeichen getrennte Begriffe werden
+mit UND verknuepft und duerfen in verschiedenen Namensfeldern stehen. Die
+Checkbox `Top 500` ist standardmaessig aktiv und
 begrenzt die Ausgabe auf 500 passende Datensaetze. Die Suche laeuft dabei ueber
 den gesamten Bestand weiter, bis 500 Treffer erreicht sind oder das Ende
 erreicht ist; ohne Haken werden alle Treffer ausgegeben und das kann laenger

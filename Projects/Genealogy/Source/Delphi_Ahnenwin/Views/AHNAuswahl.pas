@@ -27,11 +27,13 @@ type
     FPersonenRasterBereit, FPersonenRasterTop500,
       FPersonenRasterMitFilter, FSortAktiv: Boolean;
     FFilterText, FFilterTextKlein: string;
+    FFilterBegriffe: TStringList;
     procedure MeldeSuche(AQuelle: TAuswahlSuchQuelle;
       AFokusZurListe: Boolean = True);
     procedure MeldePersonOeffnen;
     function PasstSchnellfilter(DataSet: TDataSet): Boolean;
     procedure LadePersonenRaster(ALimitAufTop500: Boolean);
+    procedure SetzeSchnellfilter(const AText: string);
     procedure AktualisiereSchnellfilter;
   published
     dscAuswahl: TDataSource;
@@ -76,6 +78,7 @@ uses AHNFamilienname;
 constructor TAuswahlFrame.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
+  FFilterBegriffe := TStringList.Create;
   FPersonenRaster := TClientDataSet.Create(nil);
   FPersonenRaster.FieldDefs.Add('Nummer', ftInteger);
   FPersonenRaster.FieldDefs.Add('Name', ftString, 80);
@@ -94,6 +97,7 @@ end;
 destructor TAuswahlFrame.Destroy;
 begin
   dscAuswahl.DataSet := nil;
+  FFilterBegriffe.Free;
   FPersonenRaster.Free;
   inherited Destroy;
 end;
@@ -102,29 +106,42 @@ function TAuswahlFrame.PasstSchnellfilter(DataSet: TDataSet): Boolean;
 var
   NamexTeile: TNamexTeile;
   Feld: TField;
-  Namex: string;
+  Name, Vornamen, Alias, Namex, Begriff: string;
+  I: Integer;
 
-  function Enthaelt(const AWert: string): Boolean;
+  function Enthaelt(const AWert, ABegriff: string): Boolean;
   begin
-    Result := Pos(FFilterTextKlein, AnsiLowerCase(AWert)) > 0;
+    Result := Pos(ABegriff, AWert) > 0;
   end;
 
 begin
-  Result := FFilterTextKlein = '';
+  Result := FFilterBegriffe.Count = 0;
   if Result then Exit;
   Feld := DataSet.FindField('Name');
-  Result := False;
-  if Assigned(Feld) then Result := Enthaelt(Feld.AsString);
-  if Result then Exit;
+  Name := '';
+  if Assigned(Feld) then Name := AnsiLowerCase(Feld.AsString);
   Feld := DataSet.FindField('Vornamen');
-  Result := False;
-  if Assigned(Feld) then Result := Enthaelt(Feld.AsString);
-  if Result then Exit;
+  Vornamen := '';
+  if Assigned(Feld) then Vornamen := AnsiLowerCase(Feld.AsString);
   Feld := DataSet.FindField('Namex');
-  if Feld = nil then Exit;
-  Namex := Feld.AsString;
-  ZerlegeNamex(Namex, NamexTeile);
-  Result := Enthaelt(NamexTeile.Alias);
+  Alias := '';
+  if Assigned(Feld) then
+  begin
+    Namex := Feld.AsString;
+    ZerlegeNamex(Namex, NamexTeile);
+    Alias := AnsiLowerCase(NamexTeile.Alias);
+  end;
+  for I := 0 to FFilterBegriffe.Count - 1 do
+  begin
+    Begriff := FFilterBegriffe[I];
+    if not (Enthaelt(Name, Begriff) or Enthaelt(Vornamen, Begriff) or
+      Enthaelt(Alias, Begriff)) then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+  Result := True;
 end;
 
 procedure TAuswahlFrame.LadePersonenRaster(ALimitAufTop500: Boolean);
@@ -207,8 +224,7 @@ end;
 
 procedure TAuswahlFrame.AktualisiereSchnellfilter;
 begin
-  FFilterText := Trim(edtSchnellfilter.Text);
-  FFilterTextKlein := AnsiLowerCase(FFilterText);
+  SetzeSchnellfilter(edtSchnellfilter.Text);
   if FFilterText = '' then
   begin
     if FPersonenRasterBereit then
@@ -231,11 +247,35 @@ begin
   FPersonenRaster.First;
 end;
 
+procedure TAuswahlFrame.SetzeSchnellfilter(const AText: string);
+var
+  I, Anfang: Integer;
+begin
+  FFilterText := Trim(AText);
+  FFilterTextKlein := AnsiLowerCase(FFilterText);
+  FFilterBegriffe.Clear;
+  I := 1;
+  while I <= Length(FFilterTextKlein) do
+  begin
+    while (I <= Length(FFilterTextKlein)) and
+      (FFilterTextKlein[I] <= ' ') do Inc(I);
+    Anfang := I;
+    while (I <= Length(FFilterTextKlein)) and
+      (FFilterTextKlein[I] > ' ') do Inc(I);
+    if I > Anfang then
+      FFilterBegriffe.Add(Copy(FFilterTextKlein, Anfang, I - Anfang));
+  end;
+  if FFilterBegriffe.Count = 0 then
+  begin
+    FFilterText := '';
+    FFilterTextKlein := '';
+  end;
+end;
+
 procedure TAuswahlFrame.BindeDaten(ADataSet: TDataSet);
 begin
   FQuelldaten := ADataSet;
-  FFilterText := '';
-  FFilterTextKlein := '';
+  SetzeSchnellfilter('');
   FPersonenRaster.Filtered := False;
   FPersonenRaster.IndexFieldNames := '';
   FPersonenRaster.EmptyDataSet;
@@ -253,8 +293,7 @@ end;
 
 procedure TAuswahlFrame.AuswahlAktivieren;
 begin
-  FFilterText := '';
-  FFilterTextKlein := '';
+  SetzeSchnellfilter('');
   FPersonenRaster.Filtered := False;
   FPersonenRaster.IndexFieldNames := '';
   FPersonenRasterBereit := False;
@@ -281,8 +320,7 @@ begin
   Auftrag := TAuswahlViewModel.SuchauftragAus(begriff);
   if Auftrag.Art <> asaKein then
   begin
-    FFilterText := '';
-    FFilterTextKlein := '';
+    SetzeSchnellfilter('');
     FPersonenRaster.Filtered := False;
     FPersonenRaster.IndexFieldNames := '';
     FPersonenRasterBereit := False;
