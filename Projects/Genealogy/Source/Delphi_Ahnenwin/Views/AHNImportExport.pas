@@ -1,5 +1,9 @@
 unit AHNImportExport;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNImportExport (formerly Unit3) - TForm3, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit3.pas and the original resource

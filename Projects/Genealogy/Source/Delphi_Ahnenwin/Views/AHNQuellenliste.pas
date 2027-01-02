@@ -1,5 +1,9 @@
 unit AHNQuellenliste;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNQuellenliste (formerly Unit29) - TForm29, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit29.pas and the original resource

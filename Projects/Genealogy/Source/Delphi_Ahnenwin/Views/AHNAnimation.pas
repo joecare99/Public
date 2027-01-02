@@ -120,7 +120,7 @@ begin
   FInternalTimer := TTimer.Create(nil);
   FInternalTimer.Enabled := False;
   {$IFDEF FPC}
-  FInternalTimer.OnTimer := @TimerTick;
+  FInternalTimer.OnTimer := TimerTick;
   {$ELSE}
   FInternalTimer.OnTimer := TimerTick;
   {$ENDIF}

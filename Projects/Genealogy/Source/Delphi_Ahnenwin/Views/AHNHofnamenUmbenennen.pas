@@ -1,5 +1,9 @@
 unit AHNHofnamenUmbenennen;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNHofnamenUmbenennen (formerly Unit40) - TForm40, the "Hofnamen-Verwaltung" (farm name management) dialog.
 

@@ -1,5 +1,9 @@
 program AHNWIN51;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNWIN51 - AHNENWIN 5.1, reconstructed from the IDR disassembly.
 
@@ -25,15 +29,12 @@ program AHNWIN51;
 -------------------------------------------------------------------------------}
 
 uses
+{$IFnDEF FPC}
+{$ELSE}
+  Interfaces,
+{$ENDIF}
   SysUtils, Classes, Forms,
   AHNStart, AHNKonfiguration, AHNProgrammUIStrings,
-  { The JPEG unit registers the JPEG graphic format at run time. A graphic
-    that is stored in a DFM as "Picture.Data" is loaded through
-    TBitmap.LoadFromStream, which dispatches over the registered graphic
-    formats - without this unit every JPEG picture of the program would be
-    silently dropped. The original binary links the unit as well (it is
-    present in the decompilation as jpeg.pas). }
-  JPEG,
   AHNHauptfenster  in 'Views\AHNHauptfenster.pas',
   AHNBearbeiten in 'Views\AHNBearbeiten.pas',
   AHNDetails in 'Views\AHNDetails.pas',

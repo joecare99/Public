@@ -51,7 +51,11 @@ procedure AHNProfilMark(const AName: string; var LastTick: DWORD);
 var
   Jetzt: DWORD;
 begin
+  {$IfDef FPC}
+  Jetzt := DWORD(GetTickCount64);
+  {$Else}
   Jetzt := GetTickCount;
+  {$endIf}
   AHNProfilLog(Format('%s: %d ms', [AName, Jetzt - LastTick]));
   LastTick := Jetzt;
 end;

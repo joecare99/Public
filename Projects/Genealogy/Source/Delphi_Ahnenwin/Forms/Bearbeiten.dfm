@@ -828,6 +828,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Top = 268
     Width = 107
     Height = 23
+    Anchors = [akTop, akRight]
     DataField = 'Alter'
     TextHint = 'Alter eingeben'
     Font.Charset = ANSI_CHARSET
@@ -861,6 +862,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Top = 223
     Width = 17
     Height = 30
+    Anchors = [akTop, akRight]
     Min = 0
     Position = 0
     TabOrder = 32
@@ -1079,6 +1081,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Top = 74
     Width = 345
     Height = 248
+    Anchors = [akTop, akRight]
     Hint = 'Schlie'#223'en: Click und ESC-Taste; Speichern: re.Maustaste'
     TabStop = False
     Color = clSilver
@@ -1108,6 +1111,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Width = 367
     Height = 23
     TabOrder = 38
+    Visible = False
   end
   object btnWert1: TButton
     Left = 592

@@ -1,5 +1,9 @@
 unit AHNRevolutionskalender;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNRevolutionskalender (formerly Unit7) - TForm7, the French Republican calendar of AHNENWIN 5.1.
 

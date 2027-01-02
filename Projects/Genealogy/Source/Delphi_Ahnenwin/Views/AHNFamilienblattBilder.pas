@@ -1,5 +1,9 @@
 unit AHNFamilienblattBilder;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNFamilienblattBilder (formerly Unit32) - TForm32, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit32.pas and the original resource

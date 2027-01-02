@@ -1,5 +1,9 @@
 unit AHNFokoErstellen;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNFokoErstellen (formerly Unit20) - TForm20, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit20.pas and the original resource

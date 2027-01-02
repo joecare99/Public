@@ -1,5 +1,9 @@
 unit AHNOFBParameter;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNOFBParameter (formerly Unit24) - TForm24, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit24.pas and the original resource

@@ -1,5 +1,9 @@
 unit AHNNamensliste;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNNamensliste (formerly Unit28) - TForm28, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit28.pas and the original resource

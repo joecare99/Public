@@ -1,5 +1,9 @@
 unit AHNGlobaleSuche;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNGlobaleSuche (formerly Unit18) - TForm18, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit18.pas and the original resource

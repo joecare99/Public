@@ -1,5 +1,9 @@
 unit AHNFamiliengrafik;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNFamiliengrafik (formerly Unit11) - TForm11, the family chart of AHNENWIN 5.1.
 

@@ -1,5 +1,9 @@
 unit AHNBerufsliste;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNBerufsliste (formerly Unit36) - TForm36, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit36.pas and the original resource

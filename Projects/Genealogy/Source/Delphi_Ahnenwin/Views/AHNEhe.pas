@@ -116,7 +116,8 @@ type
     procedure AktualisiereWochentag(ADatum: TAHNEheDatum);
     procedure AktualisiereWochentage;
     procedure LeseEheDatum(ADatum: TAHNEheDatum; out ATeile: TAHNDatumsTeile);
-    procedure AktualisierePartnerSpaltenbreiten;
+    procedure AktualisierePartnerSpaltenbreiten(
+      ASpaltenSkalierung: Double = 1.0);
     procedure InitialisierePartnerRaster(AZeilenhoehe: Integer;
       AFaktor: Double);
     { Die vier statischen Verbindungs-Eintraege brauchen ein Parent-Fenster;
@@ -323,13 +324,19 @@ begin
   AktualisiereWochentag(aedTrennung);
 end;
 
-procedure TEheFrame.AktualisierePartnerSpaltenbreiten;
+procedure TEheFrame.AktualisierePartnerSpaltenbreiten(
+  ASpaltenSkalierung: Double);
 begin
-  grdPartner.ColWidths[0] := Round(grdPartner.Width * 1.3 / 10);
-  grdPartner.ColWidths[1] := Round(grdPartner.Width * 4.5 / 10);
-  grdPartner.ColWidths[2] := Round(grdPartner.Width * 1.2 / 10);
-  grdPartner.ColWidths[3] := Round(grdPartner.Width * 1.2 / 10);
-  grdPartner.ColWidths[4] := Round(grdPartner.Width * 1.5 / 10);
+  grdPartner.ColWidths[0] :=
+    Round(grdPartner.Width * 1.3 / 10 * ASpaltenSkalierung);
+  grdPartner.ColWidths[1] :=
+    Round(grdPartner.Width * 4.5 / 10 * ASpaltenSkalierung);
+  grdPartner.ColWidths[2] :=
+    Round(grdPartner.Width * 1.2 / 10 * ASpaltenSkalierung);
+  grdPartner.ColWidths[3] :=
+    Round(grdPartner.Width * 1.2 / 10 * ASpaltenSkalierung);
+  grdPartner.ColWidths[4] :=
+    Round(grdPartner.Width * 1.5 / 10 * ASpaltenSkalierung);
 end;
 
 procedure TEheFrame.InitialisierePartnerRaster(AZeilenhoehe: Integer;

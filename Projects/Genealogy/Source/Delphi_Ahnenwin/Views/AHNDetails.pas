@@ -1,5 +1,9 @@
 unit AHNDetails;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 { Oberflaeche des Tabs "Details". Die normale Personenansicht verwendet eine
   lokale DataSource auf dem vorhandenen Table1. Neue Personen werden in einem
   fluechtigen, getrennten Entwurfs-DataSet erfasst; BDE-Schreibzugriffe bleiben
@@ -8,9 +12,10 @@ unit AHNDetails;
 interface
 
 uses
-  SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, DB, DBCtrls, DBClient,
+  SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, DB, DBCtrls,
   Dialogs,
-  AHNPersonenEntwurfVM, AHNCodeCombo, AHNTextHint, AHNVirtuelleEditoren,
+  AHNPersonenEntwurfVM, AHNEheEntwurfVM, AHNCodeCombo, AHNTextHint,
+  AHNVirtuelleEditoren,
   AHNPersonenReferenzEdit,
   AHNWinModel, AHNEheDaten, AHNPersonenDaten, AHNFamilienVerknuepfungVertrag;
 
@@ -18,8 +23,9 @@ type
   TDetailsFrame = class(TFrame)
   private
     FPersonenEntwurf: TPersonenEntwurfViewModel;
-    FEheEntwurf: TClientDataSet;
+    FEheEntwurf: TEheEntwurfViewModel;
     FEheEntwurfQuelle: TDataSource;
+    FBeimEheEntwurfSynchronisieren: Boolean;
     FWochentagAbfrage: TPersonenWochentagAbfrage;
     FBerufRegistrieren: TBerufRegistrieren;
     FVornamenVerlassen: TPersonenVornamenVerlassen;
@@ -35,6 +41,9 @@ type
     procedure EheDatumJahrVerlassen(Sender: TObject);
     procedure VerbindungsartGeaendert(Sender: TObject);
     procedure VerbindungsartVerlassen(Sender: TObject);
+    procedure EheEntwurfsFeldGeaendert(Sender: TObject);
+    procedure SpeichereEheEntwurfsFeld(Sender: TObject);
+    procedure SynchronisiereEheEntwurfsFelder;
     procedure GeschlechtVerlassen(Sender: TObject);
     procedure BerufVerlassen(Sender: TObject);
     procedure VornamenVerlassen(Sender: TObject);
@@ -146,6 +155,7 @@ type
     procedure ZeigePersonenquellen(const AQuelle, AQuelleGeburt,
       AQuelleTaufe, AQuelleSterben, AQuelleBeerdigung: string);
     procedure AktualisierePersonenquellen;
+    procedure AktualisiereLayout(AHorizontalFaktor, AVertikalerFaktor: Double);
     procedure SetzePersonenWochentagAbfrage(
       AAbfrage: TPersonenWochentagAbfrage);
     procedure SetzeBerufRegistrieren(ARegistrieren: TBerufRegistrieren);
@@ -158,6 +168,7 @@ type
     procedure AktualisiereWochentag(ADatum: TAHNPersonenDatum);
     procedure LeereEheEntwurf;
     procedure LeseEheEntwurfswerte(out AWerte: TEheSpiegelwerte);
+    procedure SetzeEheEntwurfswerte(const AWerte: TEheSpiegelwerte);
     function LeseElternrolle: TFamilienVerknuepfung;
     property LetztePersonenEntwurfNummer: Integer
       read FZuletztErzeugtePersonenNummer;
@@ -177,6 +188,7 @@ type
       read FOnPersonenEntwurfBeendet write FOnPersonenEntwurfBeendet;
     function PersonenEntwurfBeziehung: TNeuePersonBeziehung;
     property PersonenEntwurf: TPersonenEntwurfViewModel read FPersonenEntwurf;
+    property EheEntwurf: TEheEntwurfViewModel read FEheEntwurf;
   end;
 
 implementation
@@ -196,21 +208,14 @@ end;
 
 procedure TDetailsFrame.LeseEheEntwurfswerte(out AWerte: TEheSpiegelwerte);
 begin
-  AWerte.Verbindung := cmbWert5.Text;
-  AWerte.HTag := edtWert4.Text;
-  AWerte.HMonat := edtWert5.Text;
-  AWerte.HJahr := edtWert6.Text;
-  AWerte.HOrt := cmbWert1.Text;
-  AWerte.HTrauzeugen := edtWert30.Text;
-  AWerte.SaTag := edtWert8.Text;
-  AWerte.SaMonat := edtWert9.Text;
-  AWerte.SaJahr := edtWert10.Text;
-  AWerte.SaOrt := cmbWert2.Text;
-  AWerte.SaTrauzeugen := edtWert31.Text;
-  AWerte.SchTag := edtWert15.Text;
-  AWerte.SchMonat := edtWert14.Text;
-  AWerte.SchJahr := edtWert13.Text;
-  AWerte.SchOrt := cmbWert3.Text;
+  FEheEntwurf.LeseWerte(AWerte);
+end;
+
+procedure TDetailsFrame.SetzeEheEntwurfswerte(
+  const AWerte: TEheSpiegelwerte);
+begin
+  FEheEntwurf.SetzeWerte(AWerte);
+  SynchronisiereEheEntwurfsFelder;
 end;
 
 constructor TDetailsFrame.Create(AOwner: TComponent);
@@ -218,17 +223,23 @@ begin
   inherited Create(AOwner);
   FPersonenEntwurf := TPersonenEntwurfViewModel.Create(Self);
   dscPersonenEntwurf.DataSet := FPersonenEntwurf.Dataset;
-  FEheEntwurf := TClientDataSet.Create(Self);
-  FEheEntwurf.FieldDefs.Add('Hort', ftString, 40);
-  FEheEntwurf.FieldDefs.Add('Saort', ftString, 40);
-  FEheEntwurf.FieldDefs.Add('Schort', ftString, 40);
-  FEheEntwurf.CreateDataSet;
-  FEheEntwurf.Append;
-  FEheEntwurfQuelle := TDataSource.Create(Self);
-  FEheEntwurfQuelle.DataSet := FEheEntwurf;
+  FEheEntwurf := TEheEntwurfViewModel.Create;
+  FEheEntwurfQuelle := TDataSource.Create(nil);
+  FEheEntwurfQuelle.DataSet := FEheEntwurf.Dataset;
   cmbWert1.DataSource := FEheEntwurfQuelle;
   cmbWert2.DataSource := FEheEntwurfQuelle;
   cmbWert3.DataSource := FEheEntwurfQuelle;
+  edtWert4.OnChange := EheEntwurfsFeldGeaendert;
+  edtWert5.OnChange := EheEntwurfsFeldGeaendert;
+  edtWert6.OnChange := EheEntwurfsFeldGeaendert;
+  edtWert30.OnChange := EheEntwurfsFeldGeaendert;
+  edtWert8.OnChange := EheEntwurfsFeldGeaendert;
+  edtWert9.OnChange := EheEntwurfsFeldGeaendert;
+  edtWert10.OnChange := EheEntwurfsFeldGeaendert;
+  edtWert31.OnChange := EheEntwurfsFeldGeaendert;
+  edtWert15.OnChange := EheEntwurfsFeldGeaendert;
+  edtWert14.OnChange := EheEntwurfsFeldGeaendert;
+  edtWert13.OnChange := EheEntwurfsFeldGeaendert;
   dbeGebjahr.OnExit := PersonenDatumJahrVerlassen;
   dbeTaufjahr.OnExit := PersonenDatumJahrVerlassen;
   dbeStjahr.OnExit := PersonenDatumJahrVerlassen;
@@ -265,16 +276,28 @@ end;
 
 procedure TDetailsFrame.LeereEheEntwurf;
 begin
-  if FEheEntwurf.State in [dsEdit, dsInsert] then FEheEntwurf.Cancel;
-  FEheEntwurf.EmptyDataSet;
-  FEheEntwurf.Append;
+  FEheEntwurf.Leeren;
+  SynchronisiereEheEntwurfsFelder;
 end;
 
 destructor TDetailsFrame.Destroy;
+var
+  EheQuelle: TDataSource;
+  EheEntwurf: TEheEntwurfViewModel;
 begin
   dscPersonenEntwurf.DataSet := nil;
   FPersonenEntwurf := nil;
-  inherited Destroy;
+  EheQuelle := FEheEntwurfQuelle;
+  FEheEntwurfQuelle := nil;
+  EheEntwurf := FEheEntwurf;
+  FEheEntwurf := nil;
+  try
+    inherited Destroy;
+  finally
+    EheQuelle.DataSet := nil;
+    EheQuelle.Free;
+    EheEntwurf.Free;
+  end;
 end;
 
 procedure TDetailsFrame.BeginnePersonenEntwurf(AAktuellePersonNummer: Integer;
@@ -499,7 +522,68 @@ end;
 
 procedure TDetailsFrame.VerbindungsartGeaendert(Sender: TObject);
 begin
-  edtWert4.SetFocus;
+  if FBeimEheEntwurfSynchronisieren then Exit;
+  SpeichereEheEntwurfsFeld(Sender);
+  if edtWert4.Visible and (Parent <> nil) and Parent.HandleAllocated and
+    edtWert4.CanFocus then
+    edtWert4.SetFocus;
+end;
+
+procedure TDetailsFrame.EheEntwurfsFeldGeaendert(Sender: TObject);
+begin
+  SpeichereEheEntwurfsFeld(Sender);
+end;
+
+procedure TDetailsFrame.SpeichereEheEntwurfsFeld(Sender: TObject);
+var
+  Feldname, Wert: string;
+begin
+  if FBeimEheEntwurfSynchronisieren then Exit;
+  if Sender = edtWert4 then begin Feldname := 'Htag'; Wert := edtWert4.Text end
+  else if Sender = edtWert5 then begin Feldname := 'Hmonat'; Wert := edtWert5.Text end
+  else if Sender = edtWert6 then begin Feldname := 'Hjahr'; Wert := edtWert6.Text end
+  else if Sender = edtWert30 then begin Feldname := 'Trauz'; Wert := edtWert30.Text end
+  else if Sender = edtWert8 then begin Feldname := 'Satag'; Wert := edtWert8.Text end
+  else if Sender = edtWert9 then begin Feldname := 'Samonat'; Wert := edtWert9.Text end
+  else if Sender = edtWert10 then begin Feldname := 'Sajahr'; Wert := edtWert10.Text end
+  else if Sender = edtWert31 then begin Feldname := 'Satrauz'; Wert := edtWert31.Text end
+  else if Sender = edtWert15 then begin Feldname := 'Schtag'; Wert := edtWert15.Text end
+  else if Sender = edtWert14 then begin Feldname := 'Schmonat'; Wert := edtWert14.Text end
+  else if Sender = edtWert13 then begin Feldname := 'Schjahr'; Wert := edtWert13.Text end
+  else if Sender = cmbWert5 then begin Feldname := 'Verbind'; Wert := cmbWert5.Text end
+  else
+    raise EInvalidOperation.Create(
+      'Unbekanntes Ehe-Entwurfsfeld kann nicht gespeichert werden.');
+
+  FBeimEheEntwurfSynchronisieren := True;
+  try
+    FEheEntwurf.SchreibeFeld(Feldname, Wert);
+  finally
+    FBeimEheEntwurfSynchronisieren := False;
+  end;
+end;
+
+procedure TDetailsFrame.SynchronisiereEheEntwurfsFelder;
+begin
+  if not FEheEntwurf.Dataset.Active or FEheEntwurf.Dataset.IsEmpty then
+    raise EDatabaseError.Create('Die Ehe-Entwurfsdaten sind nicht verfuegbar.');
+  FBeimEheEntwurfSynchronisieren := True;
+  try
+    cmbWert5.Text := FEheEntwurf.Dataset.FieldByName('Verbind').AsString;
+    edtWert4.Text := FEheEntwurf.Dataset.FieldByName('Htag').AsString;
+    edtWert5.Text := FEheEntwurf.Dataset.FieldByName('Hmonat').AsString;
+    edtWert6.Text := FEheEntwurf.Dataset.FieldByName('Hjahr').AsString;
+    edtWert30.Text := FEheEntwurf.Dataset.FieldByName('Trauz').AsString;
+    edtWert8.Text := FEheEntwurf.Dataset.FieldByName('Satag').AsString;
+    edtWert9.Text := FEheEntwurf.Dataset.FieldByName('Samonat').AsString;
+    edtWert10.Text := FEheEntwurf.Dataset.FieldByName('Sajahr').AsString;
+    edtWert31.Text := FEheEntwurf.Dataset.FieldByName('Satrauz').AsString;
+    edtWert15.Text := FEheEntwurf.Dataset.FieldByName('Schtag').AsString;
+    edtWert14.Text := FEheEntwurf.Dataset.FieldByName('Schmonat').AsString;
+    edtWert13.Text := FEheEntwurf.Dataset.FieldByName('Schjahr').AsString;
+  finally
+    FBeimEheEntwurfSynchronisieren := False;
+  end;
 end;
 
 procedure TDetailsFrame.VerbindungsartVerlassen(Sender: TObject);
@@ -593,6 +677,47 @@ begin
   if not Assigned(FEheortVerlassen) then
     raise EInvalidOperation.Create('Eheortaktion nicht initialisiert');
   FEheortVerlassen(Sender);
+end;
+
+procedure TDetailsFrame.AktualisiereLayout(AHorizontalFaktor,
+  AVertikalerFaktor: Double);
+var
+  AbstandFamilienname, AbstandLabel, BereichsBreite, FeldBreite,
+    RechterRand: Integer;
+begin
+  AbstandFamilienname := Round(28 * AHorizontalFaktor);
+  AbstandLabel := Round(12 * AHorizontalFaktor);
+  RechterRand := ClientWidth - Round(8 * AHorizontalFaktor);
+  BereichsBreite := RechterRand - cmbWert10.Left -
+    lblFamilienname.Width - AbstandFamilienname - AbstandLabel;
+  FeldBreite := BereichsBreite div 2;
+  if FeldBreite < 1 then FeldBreite := 1;
+
+  cmbWert10.Width := FeldBreite;
+  lblFamilienname.Left := cmbWert10.Left + FeldBreite +
+    AbstandFamilienname;
+  dbeFamilienname.SetBounds(lblFamilienname.Left + lblFamilienname.Width +
+    AbstandLabel, dbeFamilienname.Top, FeldBreite, dbeFamilienname.Height);
+  shpFamiliennameWarnung.SetBounds(
+    dbeFamilienname.Left - Round(2 * AHorizontalFaktor),
+    dbeFamilienname.Top - Round(2 * AVertikalerFaktor),
+    dbeFamilienname.Width + Round(4 * AHorizontalFaktor),
+    dbeFamilienname.Height + Round(4 * AVertikalerFaktor));
+
+  lblAndereNamensschreibweisen.Top := Round(117 * AVertikalerFaktor);
+  dbeNamex.Top := Round(136 * AVertikalerFaktor);
+  shpAKAWarnung.SetBounds(
+    dbeNamex.Left - Round(2 * AHorizontalFaktor),
+    dbeNamex.Top - Round(2 * AVertikalerFaktor),
+    dbeNamex.Width + Round(4 * AHorizontalFaktor),
+    dbeNamex.Height + Round(4 * AVertikalerFaktor));
+  dbeLebensort.Width := dbeBeruf.Width;
+  dbeTaufpat.Width := ClientWidth - dbeTaufpat.Left -
+    Round(8 * AHorizontalFaktor);
+  dbeTodesurs.Width := ClientWidth - dbeTodesurs.Left -
+    Round(8 * AHorizontalFaktor);
+  lblQuellen.Left := cmbWert11.Left - lblQuellen.Width -
+    Round(6 * AHorizontalFaktor);
 end;
 
 procedure TDetailsFrame.AktualisierePersonenquellen;

@@ -1,5 +1,9 @@
 unit AHNNamenUmbenennen;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNNamenUmbenennen (formerly Unit34) - TForm34, the "Namens-Verwaltung" (name management) dialog.
 

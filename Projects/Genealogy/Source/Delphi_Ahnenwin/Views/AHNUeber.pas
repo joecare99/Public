@@ -1,5 +1,9 @@
 unit AHNUeber;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNUeber (formerly Unit9) - TForm9, the "about" / start dialog of AHNENWIN 5.1.
 

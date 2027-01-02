@@ -1,5 +1,9 @@
 unit AHNDruckvorschau;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNDruckvorschau (formerly Unit16) - TForm16, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit16.pas and the original resource

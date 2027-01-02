@@ -1,5 +1,9 @@
 unit AHNGedcomParameter;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNGedcomParameter (formerly Unit27) - TOKBottomDlg1, the "GEDCOM output" dialog of AHNENWIN 5.1.
 

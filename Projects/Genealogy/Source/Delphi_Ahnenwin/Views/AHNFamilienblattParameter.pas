@@ -1,5 +1,9 @@
 unit AHNFamilienblattParameter;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNFamilienblattParameter (formerly Unit17) - TForm17, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit17.pas and the original resource

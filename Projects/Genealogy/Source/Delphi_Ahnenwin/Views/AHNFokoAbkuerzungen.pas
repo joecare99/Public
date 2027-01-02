@@ -1,5 +1,9 @@
 unit AHNFokoAbkuerzungen;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNFokoAbkuerzungen (formerly Unit38) - TForm38, the FOKO abbreviation list of AHNENWIN 5.1.
 

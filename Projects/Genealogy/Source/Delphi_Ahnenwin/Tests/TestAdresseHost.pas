@@ -568,7 +568,8 @@ begin
     for I := Low(Kombos) to High(Kombos) do
     begin
       Combo := Kombos[I];
-      Check(Combo.Field.DataSet <> DataModule2.tblEhen, 'Eheentwurf ist getrennt');
+      Check(Combo.Field.DataSet = Form1.DetailsFrame.EheEntwurf.Dataset,
+        'Eheentwurf ist an das fluechtige ViewModel gebunden');
       Combo.Perform(CM_ENTER, 0, 0);
       EditFenster := GetWindow(Combo.Handle, GW_CHILD);
       Check(EditFenster <> 0);
@@ -576,7 +577,8 @@ begin
       SendMessage(EditFenster, WM_CHAR, Ord(' '), 0);
       SendMessage(EditFenster, WM_CHAR, Ord('X'), 0);
       Combo.Perform(CM_EXIT, 0, 0);
-      CheckEquals('N X', Combo.Field.AsString, 'Freitext im Eheentwurf');
+      CheckEquals('N X', Combo.Field.AsString,
+        'Freitext im Ehe-Entwurfsmodell');
     end;
     CheckEquals(Orte[0], DataModule2.tblEhenHort.AsString);
     CheckEquals(Orte[1], DataModule2.tblEhenSaort.AsString);

@@ -1,5 +1,9 @@
 unit AHNOrtsliste;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNOrtsliste (formerly Unit14) - TForm14, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit14.pas and the original resource

@@ -1,5 +1,9 @@
 unit AHNDatenmodul;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNDatenmodul (formerly Unit2) - TDataModule2, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit2.pas and the original resource
@@ -13,7 +17,12 @@ unit AHNDatenmodul;
 interface
 
 uses
-  Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient,
+{$IFnDEF FPC}
+  DBTables,
+{$ELSE}
+  sqldb,
+{$ENDIF}
+  Windows, SysUtils, Classes, DB, DBCommon, DBClient,
   ExtCtrls, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
@@ -1438,7 +1447,7 @@ uses AHNHelpers, AHNPersonenNummern, AHNVirtuelleFelder,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNZeichenHelfer, AHNSicherungFormat, AHNNamenstageDaten, AHNProfil,
   AHNTabellenLeerlauf, Forms, Variants, AHNImportExportFormatStrings,
-  AHNImportExportUIStrings, BDE, Contnrs;
+  AHNImportExportUIStrings, bde, Contnrs;
 
 {$R ..\Forms\Datenmodul.DFM}
 

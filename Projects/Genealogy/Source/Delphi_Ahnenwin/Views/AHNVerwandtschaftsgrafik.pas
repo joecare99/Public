@@ -1,5 +1,9 @@
 unit AHNVerwandtschaftsgrafik;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNVerwandtschaftsgrafik (formerly Unit13) - TForm13, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit13.pas and the original resource
@@ -102,6 +106,10 @@ var
 implementation
 
 uses
+{$IFnDEF FPC}
+  jpeg,
+{$ELSE}
+{$ENDIF}
   AHNGrafikoptionen, AHNGlobals, AHNGrafikTextQuelle,
   AHNGrafikLayoutSitzung, AHNGrafikErmittlungSitzung,
   AHNVerwandtschaftsPruefung, AHNVerwandtschaftsRaster,
@@ -112,7 +120,7 @@ uses
   AHNNachfahrenSpiegelQuelle,
   AHNNachfahrenGrafikQuelle,
   AHNGrafikVorbereitungModell, AHNGrafikExportDienst,
-  Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau,
+  Printers, Types, AHNHauptfenster, AHNDruckvorschau,
   AHNFaecherQuelle, AHNFaecherZeichnen;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 

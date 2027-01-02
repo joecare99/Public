@@ -1,5 +1,9 @@
 unit AHNHauptfenster;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNHauptfenster (formerly Unit1) - TForm1, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit1.pas and the original resource
@@ -13,10 +17,15 @@ unit AHNHauptfenster;
 interface
 
 uses
-  SysUtils, Classes, Messages, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM, AHNOrtEingabe, AHNWinModel, AHNPersonenlisteVertrag, AHNEheDaten, AHNPersonenDaten,
+{$IFnDEF FPC}
+  JPEG,
+{$ELSE}
+{$ENDIF}
+  SysUtils, Classes, Messages, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DB, Buttons, DBClient, Forms, Controls, DateUtils, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM, AHNOrtEingabe, AHNWinModel, AHNPersonenlisteVertrag, AHNEheDaten, AHNPersonenDaten,
   AHNFamilienVerknuepfungVertrag, AHNListenFortschrittVertrag,
   AHNDatumsAnzeigeVM, AHNPersonenNummernVM, AHNTabellenLeerlauf,
-  AHNPersonenReferenzEdit, AHNPersonenBezeichnung, AHNFamilienname, Windows;
+  AHNPersonenReferenzEdit, AHNPersonenBezeichnung, AHNFamilienname,
+  AHNCodeCombo, Windows;
 
 type
   TFamilienMenueEintrag = class(TMenuItem)
@@ -30,13 +39,14 @@ type
     IPersonenEntwurfAktionen)
   private
     FStartFenstertitel: string;
+    FBeendenSicherungDialog: TBeendenSicherungDialog;
     { B4.2: die laufende Fremdschlüssel-Nummer der Personenanzeige. }
     FAnzeigeNummer: Longint;
     FVerbindungen: TPersonenVerbindungen;
     FElternModel: TElternModel;
     FKinderZustand: TKinderBeziehungszustand;
     FFamilienAuswahl: TFamilienAuswahlModel;
-    FInitialBearbeitenRedrawTimer: TTimer;
+    FFrameRedrawTimer: TTimer;
     FAdoptionszustand: TAdoptionsAuswahlZustand;
     FAdoptionSetztText: Boolean;
     FAdoptionWeiter: Boolean;
@@ -103,7 +113,15 @@ type
     FPersonenReferenzBasis: Integer;
     FPersonenReferenzRueckkehrSeite: TTabSheet;
     FPersonenReferenzNeuanlage: Boolean;
+    FVertikaleMetriken: TList;
+    FDetailsBasisBreite: Integer;
     procedure SicherstellenDaten;
+    procedure MerkeVertikaleMetrik(AControl: TControl;
+      AElternHoehe, AElternBreite: Integer);
+    procedure ErfasseVertikaleMetriken(AParent: TWinControl);
+    procedure SkaliereVertikaleMetriken;
+    function VertikaleSkalierung: Double;
+    function ZusatzSpaltenSkalierung: Double;
     procedure LeerlaufTimerTick(Sender: TObject);
     procedure AnwendungsNachricht(var Msg: TMsg; var Handled: Boolean);
     procedure TabellenLeerlaufStarten(AAuchOhneAutomatik: Boolean = False);
@@ -126,6 +144,8 @@ type
     procedure ListenNameHinzufuegen(const AWert: string);
     procedure ListenQuelleHinzufuegen(const AWert: string);
     procedure ZeigeListenfortschritt(AWert: Integer);
+    procedure ErzeugeBeendenSicherung(const ADatei: string);
+    procedure KopiereBeendenSicherung(const AQuelle: string);
     procedure FortschrittZuruecksetzen;
     procedure ZeigeFortschrittText(const AText: string);
     procedure SicherungsStatusAnzeigen(const AText: string);
@@ -215,7 +235,8 @@ type
     procedure ZeigePersonenbild;
     procedure ZeigeWochentage;
     procedure FinalisierePersonenanzeige;
-    procedure InitialBearbeitenRedrawTimerTick(Sender: TObject);
+    procedure PlaneFrameRedraw;
+    procedure FrameRedrawTimerTick(Sender: TObject);
     procedure AktualisiereFamilienmenues;
     procedure BaueFamilienaktionen;
     procedure FamilienaktionClick(Sender: TObject);
@@ -849,7 +870,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNPersonenNummern, AHNHelpers, AHNAnzeigeVM, AHNVorfahrenAusgabeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, AHNOrtskorrektur, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart, AHNSicherungStream,
+  AHNGlobals, AHNPersonenNummern, AHNHelpers, AHNAnzeigeVM, AHNVorfahrenAusgabeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, AHNOrtskorrektur, Printers, Graphics, Math, StrUtils, TypInfo, AHNDatenmodul, AHNImportExport, AHNStart, AHNSicherungStream, AHNBeendenSicherung,
   AHNFamilienMenueVM, AHNDatenSchema, AHNDatenmodulUIStrings, AHNProgrammUIStrings, AHNZeichenHelfer, AHNProfil,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
@@ -862,6 +883,94 @@ uses
     AHNFokoFeldauswahl, AHNFrameGrafik, AHNAdoptionKandidaten,
     AHNAdoptionAnzeige, AHNGedcomExportModell;
 {$R ..\Forms\Hauptfenster.DFM}
+
+type
+    TGridSpaltenbreiten = array of Integer;
+
+    TVertikaleSteuerungsMetrik = class
+    public
+      Steuerelement: TControl;
+      ElternHoehe, ElternBreite, Links, Oben, Hoehe, Breite: Integer;
+      FontHoehe, RasterZeilenhoehe, ComboItemHoehe, TitelFontHoehe: Integer;
+      GridSpaltenbreiten: TGridSpaltenbreiten;
+    end;
+
+function LeseFontHoehe(AControl: TControl): Integer;
+var
+  PropInfo: PPropInfo;
+  FontObjekt: TObject;
+begin
+  Result := 0;
+  PropInfo := GetPropInfo(AControl.ClassInfo, 'Font');
+  if PropInfo = nil then Exit;
+  FontObjekt := GetObjectProp(AControl, PropInfo);
+  if FontObjekt is TFont then
+    Result := TFont(FontObjekt).Height;
+end;
+
+procedure SetzeFontHoehe(AControl: TControl; AHoehe: Integer);
+var
+  PropInfo: PPropInfo;
+  FontObjekt: TObject;
+begin
+  PropInfo := GetPropInfo(AControl.ClassInfo, 'Font');
+  if PropInfo = nil then Exit;
+  FontObjekt := GetObjectProp(AControl, PropInfo);
+  if FontObjekt is TFont then
+    TFont(FontObjekt).Height := AHoehe;
+end;
+
+function LeseRasterZeilenhoehe(AControl: TControl): Integer;
+var
+  PropInfo: PPropInfo;
+begin
+  Result := 0;
+  if not (AControl is TCustomGrid) then Exit;
+  PropInfo := GetPropInfo(AControl.ClassInfo, 'DefaultRowHeight');
+  if PropInfo <> nil then
+    Result := GetOrdProp(AControl, PropInfo);
+end;
+
+procedure SetzeRasterZeilenhoehe(AControl: TControl; AHoehe: Integer);
+var
+  PropInfo: PPropInfo;
+begin
+  if not (AControl is TCustomGrid) then Exit;
+  PropInfo := GetPropInfo(AControl.ClassInfo, 'DefaultRowHeight');
+  if PropInfo <> nil then
+    SetOrdProp(AControl, PropInfo, AHoehe);
+end;
+
+function LeseComboItemHoehe(AControl: TControl): Integer;
+var
+  PropInfo: PPropInfo;
+begin
+  Result := 0;
+  if not (AControl is TCustomComboBox) then Exit;
+  PropInfo := GetPropInfo(AControl.ClassInfo, 'ItemHeight');
+  if PropInfo <> nil then
+    Result := GetOrdProp(AControl, PropInfo);
+  if (Result <= 0) and (AControl is TCodeComboBox) then
+  begin
+    Result := Round(Abs(LeseFontHoehe(AControl)) * 1.25);
+    if Result < 1 then Result := 1;
+  end;
+end;
+
+procedure SetzeComboItemHoehe(AControl: TControl; AHoehe: Integer);
+var
+  PropInfo: PPropInfo;
+begin
+  if not (AControl is TCustomComboBox) then Exit;
+  if AControl is TCodeComboBox then
+  begin
+    TCodeComboBox(AControl).SetzeItemHoehe(AHoehe);
+    Exit;
+  end;
+  PropInfo := GetPropInfo(AControl.ClassInfo, 'ItemHeight');
+  if PropInfo <> nil then
+    SetOrdProp(AControl, PropInfo, AHoehe);
+end;
 
 { The method bodies of this unit are reconstructed from the IDR
   listings, method by method. The bodies that are still missing are
@@ -1250,6 +1359,11 @@ end;
 
 procedure TForm1.ZeigeListenfortschritt(AWert: Integer);
 begin
+  if FBeendenSicherungDialog <> nil then
+  begin
+    FBeendenSicherungDialog.ZeigeFortschritt(AWert);
+    Exit;
+  end;
   if AWert = 0 then
   begin
     FortschrittZuruecksetzen;
@@ -1836,10 +1950,16 @@ begin
 end;
 
 procedure TForm1.gridanp;
+var
+  VertikalerFaktor, SpaltenFaktor: Double;
 begin
-  BearbeitenFrame.AktualisiereSpaltenbreiten;
-  EheFrame.AktualisierePartnerSpaltenbreiten;
+  VertikalerFaktor := VertikaleSkalierung;
+  SpaltenFaktor := ZusatzSpaltenSkalierung;
+  BearbeitenFrame.AktualisiereSpaltenbreiten(VertikalerFaktor,
+    SpaltenFaktor);
+  EheFrame.AktualisierePartnerSpaltenbreiten(SpaltenFaktor);
   MeldeGeschwisterSpaltenbreiten;
+  MeldeGeschwisterSkalieren(SpaltenFaktor);
 end;
 
 procedure TForm1.NamensListeeditieren1Click(Sender: TObject);
@@ -1900,6 +2020,13 @@ begin
         else if (Sender = DetailsFrame.cmbWert2) or (Sender = EheFrame.cmbWert21) then feld := oefStandesamt
         else if (Sender = DetailsFrame.cmbWert3) or (Sender = EheFrame.cmbWert22) then feld := oefScheidung
         else if Sender = AdresseFrame.cmbAdressort then feld := oefAdresse;
+        if (Sender = DetailsFrame.cmbWert1) or
+          (Sender = DetailsFrame.cmbWert2) or
+          (Sender = DetailsFrame.cmbWert3) then
+        begin
+          TDBComboBox(Sender).Text := gStrTextWert115;
+          Exit;
+        end;
         DataModule2.SpeichereDirektenOrt(feld, gStrTextWert115);
       end;
     end;
@@ -3022,6 +3149,13 @@ begin
   //0060D28C: Gemeinsamer Exit-Handler der Tauf-/Hochzeits-/Sterbeort-
   //und Quellenfelder: Wert in die passende Table5-Spalte schreiben und
   //einen noch nicht registrierten Ort nachtragen.
+  if (Sender = DetailsFrame.cmbWert1) or
+    (Sender = DetailsFrame.cmbWert2) or
+    (Sender = DetailsFrame.cmbWert3) then
+  begin
+    FOrtEingabe.EheortAbschliessen(Sender);
+    Exit;
+  end;
   if Sender is TDBComboBox then
   begin
     Unveraendert := FOrtEingabe.EheortAbschliessen(Sender);
@@ -4155,7 +4289,8 @@ begin
       end;
       DruckvorschauForm.BereiteVorfahrenlistenVorschauVor;
       DruckvorschauForm.BereiteListenVorschauVor(gListenTitel, zeilenVorschau,
-        gUntertitel, 1, False, 'Vorfahren', DetailsFrame.cmbWert1.Text);
+        gUntertitel, 1, False, 'Vorfahren',
+        DetailsFrame.EheEntwurf.Dataset.FieldByName('Hort').AsString);
       ZeigeInterneBerichtOptionen(DruckvorschauForm, nil);
       DruckvorschauForm.Show;
     finally
@@ -5408,6 +5543,8 @@ begin
 end;
 
 destructor TForm1.Destroy;
+var
+  I: Integer;
 begin
   TabellenLeerlaufBeenden;
   if FComboFuelleTimer <> nil then
@@ -5421,6 +5558,12 @@ begin
   FreeAndNil(FPendingQuellen);
   if Assigned(FRegisterFensterProc) and (pagWert1 <> nil) then
     pagWert1.WindowProc := FRegisterFensterProc;
+  if FVertikaleMetriken <> nil then
+  begin
+    for I := 0 to FVertikaleMetriken.Count - 1 do
+      TVertikaleSteuerungsMetrik(FVertikaleMetriken[I]).Free;
+    FreeAndNil(FVertikaleMetriken);
+  end;
   { Die eigenen Komponenten zuerst freigeben: alle Frames bestellen ihre
     ViewModels von den Aktionslisten ab, und die ViewModels bestellen sich
     hier von den Host-Listen ab. Erst danach duerfen die Listen verschwinden. }
@@ -5511,6 +5654,11 @@ procedure TForm1.FormCreate(Sender: TObject);
 var
   ProfT: DWORD;
 begin
+  { Save the unscaled form template before initialization changes controls. }
+  FDetailsBasisBreite := 792;
+  FVertikaleMetriken := TList.Create;
+  MerkeVertikaleMetrik(Self, ClientHeight, ClientWidth);
+  ErfasseVertikaleMetriken(Self);
   ProfT := GetTickCount;
   AHNProfilLog('FormCreate start');
   FElternModel := TElternModel.Create;
@@ -5611,6 +5759,8 @@ begin
   AHNProfilMark('LadeEinstellungen', ProfT);
   SetzeBearbeitungsmodus;                { Daten }
   AHNProfilMark('SetzeBearbeitungsmodus', ProfT);
+  SkaliereVertikaleMetriken;
+  gridanp;
   AHNProfilLog('FormCreate end');
 end;
 
@@ -5619,7 +5769,9 @@ procedure TForm1.FormClose(sender:tobject;var action:tcloseaction);
 var
   i: Integer;
   Dateien: TStringList;
+  Dialog: TBeendenSicherungDialog;
 begin
+  action := caNone;
   if FTabellenLeerlauf <> nil then
     TabellenLeerlaufOeffnen;
   { The page with the data of the person is shown again, so that the data
@@ -5639,13 +5791,21 @@ begin
     Dateien.Free;
   end;
 
-  if MessageDlg(ProgrammName + ' beenden ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
-  begin
+  Dialog := TBeendenSicherungDialog.Create(Self, ProgrammName, gDatenPfad,
+    DataModule2 <> nil);
+  FBeendenSicherungDialog := Dialog;
+  try
+    Dialog.OnSicherung := ErzeugeBeendenSicherung;
+    if Dialog.ShowModal <> mrYes then
+      Exit;
+
+    if Dialog.BackupErstellt then
+      KopiereBeendenSicherung(Dialog.BackupDatei);
+
     DataModule2.StoppeOrtsvorschlaege;
     VerwirfAktivenPersonenEntwurf;
     if Trim(BearbeitenFrame.dbtNummer.Field.AsString) <> '' then
-      if DataModule2.SpeichereVorProgrammende then
-        datsich;
+      DataModule2.SpeichereVorProgrammende;
     DataModule2.SchliesseTabellenBeiProgrammende;
 
     if FileExists(gDatenPfad + 'vorfa.txt') then
@@ -5658,10 +5818,49 @@ begin
 
     TabellenLeerlaufBeenden;
     DataModule2.EntferneAllePasswoerter;
+    action := caFree;
     Application.Terminate;
-  end
-  else
-    action := caNone;
+  finally
+    FBeendenSicherungDialog := nil;
+    Dialog.Free;
+  end;
+end;
+
+procedure TForm1.ErzeugeBeendenSicherung(const ADatei: string);
+var
+  Vorher, Mock: IAHNDialogDienst;
+begin
+  if Trim(BearbeitenFrame.dbtNummer.Field.AsString) <> '' then
+    DataModule2.SpeichereVorProgrammende;
+  Vorher := DialogDienst;
+  Mock := TStriktDialogDienstMock.Create([daJa, daJa], [ADatei]);
+  SetDialogDienst(Mock);
+  try
+    datsich;
+  finally
+    SetDialogDienst(Vorher);
+  end;
+  if not FileExists(ADatei) then
+    raise Exception.CreateFmt('Die Sicherungsdatei "%s" wurde nicht erstellt.',
+      [ADatei]);
+end;
+
+procedure TForm1.KopiereBeendenSicherung(const AQuelle: string);
+begin
+  dlgWert1.FileName := ExtractFileName(AQuelle);
+  dlgWert1.InitialDir := ExtractFilePath(AQuelle);
+  dlgWert1.DefaultExt := 'hej';
+  dlgWert1.Filter := 'Sicherungs-Dateien (*.hej)|*.hej';
+  dlgWert1.Options := [ofHideReadOnly, ofOverwritePrompt, ofPathMustExist];
+  if not dlgWert1.Execute then
+    Exit;
+  try
+    KopiereSicherungsDatei(AQuelle, dlgWert1.FileName);
+  except
+    on E: Exception do
+      MessageDlg('Die Sicherung konnte nicht kopiert werden: ' + E.Message,
+        mtError, [mbOK], 0);
+  end;
 end;
 
 function TForm1.IstGespeicherteVerbindung(ANummer: Integer): Boolean;
@@ -5738,25 +5937,38 @@ begin
   anzeigen;
   AHNProfilMark('FormShow: anzeigen', ProfT);
 
-  { Beim ersten Anzeigen kann ein synchrones Repaint noch vor dem ersten
-    Fenster-Paint liegen. Ein einmaliger UI-Timer zeichnet nach dem Show-Zyklus. }
-  if not Assigned(FInitialBearbeitenRedrawTimer) then
-  begin
-    FInitialBearbeitenRedrawTimer := TTimer.Create(Self);
-    FInitialBearbeitenRedrawTimer.Enabled := False;
-    FInitialBearbeitenRedrawTimer.Interval := 1;
-    FInitialBearbeitenRedrawTimer.OnTimer := InitialBearbeitenRedrawTimerTick;
-  end;
-  FInitialBearbeitenRedrawTimer.Enabled := True;
+  PlaneFrameRedraw;
   TabellenLeerlaufStarten;
   AHNProfilLog('FormShow end');
 end;
 
-procedure TForm1.InitialBearbeitenRedrawTimerTick(Sender: TObject);
+procedure TForm1.PlaneFrameRedraw;
 begin
-  FInitialBearbeitenRedrawTimer.Enabled := False;
-  if pagWert1.ActivePage = tabBearbeiten then
+  if not Assigned(FFrameRedrawTimer) then
+  begin
+    FFrameRedrawTimer := TTimer.Create(Self);
+    FFrameRedrawTimer.Enabled := False;
+    FFrameRedrawTimer.Interval := 1;
+    FFrameRedrawTimer.OnTimer := FrameRedrawTimerTick;
+  end;
+  FFrameRedrawTimer.Enabled := False;
+  FFrameRedrawTimer.Enabled := True;
+end;
+
+procedure TForm1.FrameRedrawTimerTick(Sender: TObject);
+begin
+  FFrameRedrawTimer.Enabled := False;
+  if (pagWert1.ActivePage = tabBearbeiten) and
+    (BearbeitenFrame.Parent <> nil) and
+    BearbeitenFrame.Parent.HandleAllocated and BearbeitenFrame.HandleAllocated then
+  begin
+    BearbeitenFrame.SetzeVertikaleSkalierung(VertikaleSkalierung);
     FrameGrafikBeimAktivieren(BearbeitenFrame);
+  end;
+  if (pagWert1.ActivePage = tabDetails) and
+    (DetailsFrame.Parent <> nil) and DetailsFrame.Parent.HandleAllocated and
+    DetailsFrame.HandleAllocated then
+    FrameGrafikBeimAktivieren(DetailsFrame);
 end;
 
 procedure TForm1.schen1Click(Sender: TObject);
@@ -7129,11 +7341,305 @@ begin
 
 end;
 
+procedure TForm1.MerkeVertikaleMetrik(AControl: TControl;
+  AElternHoehe, AElternBreite: Integer);
+var
+  Metrik: TVertikaleSteuerungsMetrik;
+  I, SpaltenAnzahl: Integer;
+begin
+  if (AControl = nil) or (FVertikaleMetriken = nil) then Exit;
+  Metrik := TVertikaleSteuerungsMetrik.Create;
+  Metrik.Steuerelement := AControl;
+  Metrik.ElternHoehe := AElternHoehe;
+  Metrik.ElternBreite := AElternBreite;
+  Metrik.Links := AControl.Left;
+  Metrik.Oben := AControl.Top;
+  Metrik.Hoehe := AControl.Height;
+  Metrik.Breite := AControl.Width;
+  Metrik.FontHoehe := LeseFontHoehe(AControl);
+  Metrik.RasterZeilenhoehe := LeseRasterZeilenhoehe(AControl);
+  Metrik.ComboItemHoehe := LeseComboItemHoehe(AControl);
+  Metrik.TitelFontHoehe := 0;
+  if AControl is TDBGrid then
+  begin
+    Metrik.TitelFontHoehe := TDBGrid(AControl).TitleFont.Height;
+    SpaltenAnzahl := TDBGrid(AControl).Columns.Count;
+    SetLength(Metrik.GridSpaltenbreiten, SpaltenAnzahl);
+    for I := 0 to SpaltenAnzahl - 1 do
+      Metrik.GridSpaltenbreiten[I] :=
+        TDBGrid(AControl).Columns.Items[I].Width;
+  end;
+  if AControl is TStringGrid then
+  begin
+    SpaltenAnzahl := TStringGrid(AControl).ColCount;
+    SetLength(Metrik.GridSpaltenbreiten, SpaltenAnzahl);
+    for I := 0 to SpaltenAnzahl - 1 do
+      Metrik.GridSpaltenbreiten[I] := TStringGrid(AControl).ColWidths[I];
+  end;
+  FVertikaleMetriken.Add(Metrik);
+end;
+
+procedure TForm1.ErfasseVertikaleMetriken(AParent: TWinControl);
+var
+  I: Integer;
+  Control: TControl;
+begin
+  if AParent = nil then Exit;
+  for I := 0 to AParent.ControlCount - 1 do
+  begin
+    Control := AParent.Controls[I];
+    MerkeVertikaleMetrik(Control, AParent.ClientHeight, AParent.ClientWidth);
+    if Control is TWinControl then
+      ErfasseVertikaleMetriken(TWinControl(Control));
+  end;
+end;
+
+procedure TForm1.SkaliereVertikaleMetriken;
+var
+  I, J, SkalierteHoehe, SkalierterOben, UntererRand, SkalierteLinks,
+    RechterRand, SkalierteBreite, SkalierteSpaltenbreite,
+    SkalierteComboItemHoehe: Integer;
+  Faktor, HorizontalFaktor, SpaltenFaktor, BreitenFaktor: Double;
+  Metrik: TVertikaleSteuerungsMetrik;
+  Control: TControl;
+  HoeheSkalieren, BreiteSkalieren: Boolean;
+  SkalierteRasterZeilenhoehe: Integer;
+
+  function IstDetailsSteuerelement(AControl: TControl): Boolean;
+  var
+    Parent: TWinControl;
+  begin
+    Result := False;
+    Parent := AControl.Parent;
+    while Parent <> nil do
+    begin
+      if Parent = DetailsFrame then
+      begin
+        Result := True;
+        Exit;
+      end;
+      Parent := Parent.Parent;
+    end;
+  end;
+
+begin
+  if FVertikaleMetriken = nil then Exit;
+  { Apply absolute template metrics: four times the frame height doubles scale. }
+  Faktor := VertikaleSkalierung;
+
+  for I := 0 to FVertikaleMetriken.Count - 1 do
+  begin
+    Metrik := TVertikaleSteuerungsMetrik(FVertikaleMetriken[I]);
+    Control := Metrik.Steuerelement;
+    if Control = nil then Continue;
+    if IstDetailsSteuerelement(Control) then
+    begin
+      if DetailsFrame.Parent = nil then Continue;
+      if not DetailsFrame.Parent.HandleAllocated then Continue;
+    end;
+    SkalierteHoehe := Round(Metrik.FontHoehe * Faktor);
+    if (Metrik.FontHoehe <> 0) and
+      (LeseFontHoehe(Control) <> SkalierteHoehe) then
+      SetzeFontHoehe(Control, SkalierteHoehe);
+    if Metrik.ComboItemHoehe > 0 then
+    begin
+      if Control is TCodeComboBox then
+        SkalierteComboItemHoehe := Round(Metrik.Hoehe * Faktor) -
+          (Metrik.Hoehe - Metrik.ComboItemHoehe)
+      else
+        SkalierteComboItemHoehe := Round(Metrik.ComboItemHoehe * Faktor);
+      if SkalierteComboItemHoehe < 1 then SkalierteComboItemHoehe := 1;
+      if LeseComboItemHoehe(Control) <> SkalierteComboItemHoehe then
+        SetzeComboItemHoehe(Control, SkalierteComboItemHoehe);
+    end;
+    if Metrik.RasterZeilenhoehe > 0 then
+    begin
+      SkalierteRasterZeilenhoehe := Round(Metrik.RasterZeilenhoehe * Faktor);
+      if LeseRasterZeilenhoehe(Control) <> SkalierteRasterZeilenhoehe then
+        SetzeRasterZeilenhoehe(Control, SkalierteRasterZeilenhoehe);
+    end;
+    HorizontalFaktor := Faktor;
+    if (Control.Parent <> nil) and IstDetailsSteuerelement(Control) and
+      (FDetailsBasisBreite > 0) then
+      { Details keeps its DFM two-column layout across the available width. }
+      HorizontalFaktor := DetailsFrame.ClientWidth / FDetailsBasisBreite;
+    SpaltenFaktor := HorizontalFaktor;
+    if Metrik.Breite > 0 then
+    begin
+      BreitenFaktor := Control.Width / Metrik.Breite;
+      if BreitenFaktor > SpaltenFaktor then
+        SpaltenFaktor := BreitenFaktor;
+    end;
+    if Control is TDBGrid then
+    begin
+      if Metrik.TitelFontHoehe <> 0 then
+      begin
+        SkalierteHoehe := Round(Metrik.TitelFontHoehe * Faktor);
+        if TDBGrid(Control).TitleFont.Height <> SkalierteHoehe then
+          TDBGrid(Control).TitleFont.Height := SkalierteHoehe;
+      end;
+      for J := 0 to High(Metrik.GridSpaltenbreiten) do
+        if J < TDBGrid(Control).Columns.Count then
+        begin
+          SkalierteSpaltenbreite :=
+            Round(Metrik.GridSpaltenbreiten[J] * SpaltenFaktor);
+          if TDBGrid(Control).Columns.Items[J].Width <>
+            SkalierteSpaltenbreite then
+            TDBGrid(Control).Columns.Items[J].Width :=
+              SkalierteSpaltenbreite;
+        end;
+    end;
+    if Control is TStringGrid then
+      for J := 0 to High(Metrik.GridSpaltenbreiten) do
+        if J < TStringGrid(Control).ColCount then
+        begin
+          SkalierteSpaltenbreite :=
+            Round(Metrik.GridSpaltenbreiten[J] * SpaltenFaktor);
+          if TStringGrid(Control).ColWidths[J] <> SkalierteSpaltenbreite then
+            TStringGrid(Control).ColWidths[J] := SkalierteSpaltenbreite;
+        end;
+
+    if Control.Parent = nil then Continue;
+    case Control.Align of
+      alClient:
+        Continue;
+      alLeft, alRight:
+        begin
+          BreiteSkalieren := not
+            ((Control is TLabel) and TLabel(Control).AutoSize);
+          if BreiteSkalieren then
+          begin
+            SkalierteBreite := Round(Metrik.Breite * HorizontalFaktor);
+            if SkalierteBreite < 1 then SkalierteBreite := 1;
+            if Control.Width <> SkalierteBreite then
+              Control.Width := SkalierteBreite;
+          end;
+          Continue;
+        end;
+      alTop, alBottom:
+        begin
+          HoeheSkalieren := not
+            ((Control is TLabel) and TLabel(Control).AutoSize);
+          if HoeheSkalieren then
+          begin
+            SkalierteHoehe := Round(Metrik.Hoehe * Faktor);
+            if SkalierteHoehe < 1 then SkalierteHoehe := 1;
+            if Control.Height <> SkalierteHoehe then
+              Control.Height := SkalierteHoehe;
+          end;
+          Continue;
+        end;
+    end;
+
+    SkalierteLinks := Round(Metrik.Links * HorizontalFaktor);
+    SkalierterOben := Round(Metrik.Oben * Faktor);
+    SkalierteBreite := Round(Metrik.Breite * HorizontalFaktor);
+    SkalierteHoehe := Round(Metrik.Hoehe * Faktor);
+    if SkalierteBreite < 1 then SkalierteBreite := 1;
+    if SkalierteHoehe < 1 then SkalierteHoehe := 1;
+    BreiteSkalieren := not
+      ((Control is TLabel) and TLabel(Control).AutoSize);
+    HoeheSkalieren := not ((Control is TLabel) and TLabel(Control).AutoSize);
+    if not BreiteSkalieren then
+      SkalierteBreite := Control.Width;
+    if not HoeheSkalieren then
+      SkalierteHoehe := Control.Height;
+
+    if akRight in Control.Anchors then
+    begin
+      RechterRand := Metrik.ElternBreite - Metrik.Links - Metrik.Breite;
+      if RechterRand < 0 then RechterRand := 0;
+      RechterRand := Round(RechterRand * HorizontalFaktor);
+      if akLeft in Control.Anchors then
+      begin
+        if BreiteSkalieren then
+        begin
+          SkalierteBreite := Control.Parent.ClientWidth -
+            SkalierteLinks - RechterRand;
+          if SkalierteBreite < 1 then SkalierteBreite := 1;
+        end;
+      end
+      else
+        SkalierteLinks := Control.Parent.ClientWidth -
+          RechterRand - SkalierteBreite;
+    end;
+
+    if akBottom in Control.Anchors then
+    begin
+      UntererRand := Metrik.ElternHoehe - Metrik.Oben - Metrik.Hoehe;
+      if UntererRand < 0 then UntererRand := 0;
+      UntererRand := Round(UntererRand * Faktor);
+      if akTop in Control.Anchors then
+        SkalierteHoehe := Control.Parent.ClientHeight -
+          SkalierterOben - UntererRand
+      else
+        SkalierterOben := Control.Parent.ClientHeight -
+          UntererRand - SkalierteHoehe;
+      if HoeheSkalieren and (SkalierteHoehe < 1) then
+        SkalierteHoehe := 1;
+    end;
+
+    if not BreiteSkalieren then
+      SkalierteBreite := Control.Width;
+    if not HoeheSkalieren then
+      SkalierteHoehe := Control.Height;
+    if (Control.Left <> SkalierteLinks) or
+      (Control.Top <> SkalierterOben) or
+      (BreiteSkalieren and (Control.Width <> SkalierteBreite)) or
+      (HoeheSkalieren and (Control.Height <> SkalierteHoehe)) then
+      Control.SetBounds(SkalierteLinks, SkalierterOben, SkalierteBreite,
+        SkalierteHoehe);
+  end;
+  if BearbeitenFrame <> nil then
+    BearbeitenFrame.SetzeVertikaleSkalierung(Faktor);
+  if (DetailsFrame <> nil) and (DetailsFrame.Parent <> nil) and
+    DetailsFrame.Parent.HandleAllocated and
+    (FDetailsBasisBreite > 0) then
+    DetailsFrame.AktualisiereLayout(
+      DetailsFrame.ClientWidth / FDetailsBasisBreite, Faktor);
+end;
+
+function TForm1.VertikaleSkalierung: Double;
+const
+  Ausgangshoehe = 520;
+var
+  ElternHoehe: Integer;
+begin
+  Result := 1.0;
+  if BearbeitenFrame = nil then Exit;
+  ElternHoehe := BearbeitenFrame.ClientHeight;
+  if ElternHoehe > Ausgangshoehe then
+    Result := Sqrt(ElternHoehe / Ausgangshoehe);
+end;
+
+function TForm1.ZusatzSpaltenSkalierung: Double;
+const
+  Ausgangsbreite = 792;
+var
+  BreitenFaktor: Double;
+begin
+  Result := VertikaleSkalierung;
+  if BearbeitenFrame = nil then Exit;
+  BreitenFaktor := BearbeitenFrame.ClientWidth / Ausgangsbreite;
+  if BreitenFaktor < 1.0 then BreitenFaktor := 1.0;
+  Result := Result / BreitenFaktor;
+  if Result < 1.0 then Result := 1.0;
+end;
+
 procedure TForm1.FormResize(Sender:TObject);
 begin
   { Child frames align to the page control; this updates their dynamic grids
     after the client area has been resized. }
+  SkaliereVertikaleMetriken;
   gridanp;
+  if (((pagWert1.ActivePage = tabBearbeiten) and
+       (BearbeitenFrame.Parent <> nil) and
+       BearbeitenFrame.Parent.HandleAllocated and BearbeitenFrame.HandleAllocated) or
+      ((pagWert1.ActivePage = tabDetails) and
+       (DetailsFrame.Parent <> nil) and DetailsFrame.Parent.HandleAllocated and
+       DetailsFrame.HandleAllocated)) and
+    (FVertikaleMetriken <> nil) then
+    PlaneFrameRedraw;
 end;
 
 procedure TForm1.allePersonen2Click(Sender: TObject);
@@ -7601,19 +8107,6 @@ end;
 
 procedure TForm1.elem_leer;
 begin
-  { All the fields of the marriage are cleared. }
-  DetailsFrame.edtWert4.Text := '';
-  DetailsFrame.edtWert5.Text := '';
-  DetailsFrame.edtWert6.Text := '';
-  DetailsFrame.edtWert30.Text := '';
-  DetailsFrame.edtWert8.Text := '';
-  DetailsFrame.edtWert9.Text := '';
-  DetailsFrame.edtWert10.Text := '';
-  DetailsFrame.edtWert31.Text := '';
-  DetailsFrame.edtWert15.Text := '';
-  DetailsFrame.edtWert14.Text := '';
-  DetailsFrame.edtWert13.Text := '';
-  DetailsFrame.cmbWert5.Text := '';
   DetailsFrame.LeereEheEntwurf;
 end;
 
@@ -7877,7 +8370,15 @@ begin
       elem('aus');
   end;
 
-  FrameGrafikBeimAktivieren(DetailsFrame);
+  if (DetailsFrame.Parent <> nil) and DetailsFrame.Parent.HandleAllocated then
+  begin
+    if FDetailsBasisBreite > 0 then
+      DetailsFrame.AktualisiereLayout(
+        DetailsFrame.ClientWidth / FDetailsBasisBreite,
+        VertikaleSkalierung);
+    if DetailsFrame.HandleAllocated then
+      FrameGrafikBeimAktivieren(DetailsFrame);
+  end;
 end;
 
 procedure TForm1.Datenschutzaus1Click(Sender: TObject);
@@ -7965,8 +8466,10 @@ begin
   begin
     DataModule2.PruefeDetailsEhePersonenquelle(Personen);
     DataModule2.AktualisiereDetailsIndexdatum(Personen);
-    DataModule2.RegistriereDetailsEheorte(DetailsFrame.cmbWert1.Text,
-      DetailsFrame.cmbWert2.Text, DetailsFrame.cmbWert3.Text);
+    DataModule2.RegistriereDetailsEheorte(
+      DetailsFrame.EheEntwurf.Dataset.FieldByName('Hort').AsString,
+      DetailsFrame.EheEntwurf.Dataset.FieldByName('Saort').AsString,
+      DetailsFrame.EheEntwurf.Dataset.FieldByName('Schort').AsString);
 
     DataModule2.SpeichereDetailsEhe(Personen, gIntWert18, LeseDetailsEhewerte);
   end;
@@ -8158,10 +8661,13 @@ begin
   if gModus <> 'dsneu' then
     anzeigen;
 
+  BearbeitenFrame.SetzeVertikaleSkalierung(VertikaleSkalierung);
   FrameGrafikBeimAktivieren(BearbeitenFrame);
 end;
 
 procedure TForm1.Bildschirmdrucken1Click(Sender: TObject);
+var
+  NameFeldSichtbar: Boolean;
 begin
   //005EC6C4: Druckereinrichtung und dann den Bildschirminhalt
   //ausdrucken; dafuer werden die Druckerfelder nach vorn geholt.
@@ -8169,10 +8675,16 @@ begin
   speich1;
   if not PrinterSetupDialog1.Execute then
     Exit;
+  NameFeldSichtbar := BearbeitenFrame.edtWert3.Visible;
+  BearbeitenFrame.edtWert3.Visible := True;
   BearbeitenFrame.edtWert3.BringToFront;
-  Print;
-  BearbeitenFrame.edtWert3.SendToBack;
-  tabBearbeiten.Invalidate;
+  try
+    Print;
+  finally
+    BearbeitenFrame.edtWert3.SendToBack;
+    BearbeitenFrame.edtWert3.Visible := NameFeldSichtbar;
+    tabBearbeiten.Invalidate;
+  end;
 end;
 
 procedure TForm1.ExcelExport1Click(Sender: TObject);

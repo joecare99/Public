@@ -1,5 +1,9 @@
 unit AHNOrtBearbeiten;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNOrtBearbeiten (formerly Unit33) - TForm33, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit33.pas and the original resource

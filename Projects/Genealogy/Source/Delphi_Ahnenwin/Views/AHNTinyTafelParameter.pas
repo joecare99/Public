@@ -1,5 +1,9 @@
 unit AHNTinyTafelParameter;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNTinyTafelParameter (formerly Unit22) - TOKBottomDlg, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit22.pas and the original resource

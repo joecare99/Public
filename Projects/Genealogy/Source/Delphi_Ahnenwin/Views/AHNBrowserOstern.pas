@@ -1,5 +1,9 @@
 unit AHNBrowserOstern;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNBrowserOstern (formerly Unit10) - TForm10, the browser that shows the computed Easter date.
 

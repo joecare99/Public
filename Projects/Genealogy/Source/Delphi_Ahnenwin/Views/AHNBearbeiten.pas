@@ -1,5 +1,9 @@
 unit AHNBearbeiten;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
   { Oberflaeche des Tabs "Bearbeiten". Die gemeinsame DataSource und die
   Datenaktionen werden vom Hauptformular injiziert. }
 
@@ -99,11 +103,15 @@ type
     cmbWert8: TTextHintDBComboBox; //864
     cmbWert9: TTextHintDBComboBox; //868
     grdListe: TStringGrid; //674
-    edtWert3: TEdit; //8E4
+    edtWert3: TEdit; //8E4, mirrored surname for legacy checks and screen printing
     btnWert1: TButton; //9C8
   private
     FSuchlisteTitel: string;
     FSuchlisteZeile: Integer;
+    FVerbindungenIndikatorBreite: Integer;
+    FKinderIndikatorBreite: Integer;
+    FSpaltenSkalierung: Double;
+    FVertikaleSkalierung: Double;
     FListenSchliessen: TSpeedButton;
     FListenSprungdaten: TPersonenSprungdaten;
     FErgebnisliste: TErgebnislisteViewModel;
@@ -152,6 +160,8 @@ type
     procedure AdoptionsartGeaendert(Sender: TObject);
     procedure AdoptionsartBetreten(Sender: TObject);
     procedure OrtsfeldBetreten(Sender: TObject);
+    procedure AktualisiereElternLayout;
+    procedure AktualisiereNamensLayout;
     procedure PruefeDatum(const ATag, AMonat, AJahr: string);
     procedure ZeigeErgebniszeile(const AZeile: TErgebnisRasterzeile);
     procedure ZeigeBeschriftetenFortschritt(const AAnfangswert,
@@ -215,7 +225,10 @@ type
       AMenueAktualisieren: TPersonenEintragMenueAktualisieren);
     procedure AktualisiereWochentag(ADatum: TAHNPersonenDatum);
     procedure AktualisiereWochentage;
-    procedure AktualisiereSpaltenbreiten;
+    procedure AktualisiereSpaltenbreiten(
+      AVertikaleSkalierung: Double = 1.0;
+      ASpaltenSkalierung: Double = 1.0);
+    procedure SetzeVertikaleSkalierung(AFaktor: Double);
     procedure InitialisiereRasterdarstellung(AZeilenhoehe: Integer;
       AFaktor: Double);
     procedure BereitePersonenlistenRasterVor;
@@ -242,13 +255,22 @@ type
 
 implementation
 
-uses Dialogs, AHNHelpers, JPEG;
+uses
+{$IFnDEF FPC}
+  JPEG,
+{$ELSE}
+{$ENDIF}
+  Dialogs, AHNHelpers;
 
 {$R ..\Forms\Bearbeiten.dfm}
 
 constructor TBearbeitenFrame.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
+  FVerbindungenIndikatorBreite := grdVerbindungen.ColWidths[0];
+  FKinderIndikatorBreite := 9;
+  FSpaltenSkalierung := 1.0;
+  FVertikaleSkalierung := 1.0;
   FListenSprungdaten := TPersonenSprungdaten.Create;
   FErgebnisliste := TErgebnislisteViewModel.Create;
   FVerbindungsSprungdaten := TPersonenSprungdaten.Create;
@@ -405,14 +427,6 @@ begin
   edtAdoptivMutter.Text := AAnzeige.AdoptivmutterText;
   edtAdoptivVater.Visible := AAnzeige.AdoptivvaterSichtbar;
   edtAdoptivMutter.Visible := AAnzeige.AdoptivmutterSichtbar;
-  edtName.Width := edtAdoptivVater.Left + edtAdoptivVater.Width -
-    edtName.Left;
-  edtVorname.Width := edtAdoptivMutter.Left + edtAdoptivMutter.Width -
-    edtVorname.Left;
-  if AAnzeige.AdoptivvaterSichtbar then
-    edtName.Width := edtAdoptivVater.Left - edtName.Left - 4;
-  if AAnzeige.AdoptivmutterSichtbar then
-    edtVorname.Width := edtAdoptivMutter.Left - edtVorname.Left - 4;
 
   ElternSprungdaten.Leeren;
   ElternSprungdaten.Setze(0, AAnzeige.VaterNummer);
@@ -441,16 +455,81 @@ begin
     edtName.Top := Oben;
     edtVorname.Top := Unten;
   end;
-  edtAdoptivVater.Top := edtName.Top;
-  edtAdoptivMutter.Top := edtVorname.Top;
-  lblVater.Top := edtName.Top + 3;
-  lblMutter.Top := edtVorname.Top + 3;
-  lblVater.Left := edtName.Left - lblVater.Width - 8;
-  lblMutter.Left := edtVorname.Left - lblMutter.Width - 8;
   if AAnzeige.AdoptivvaterSichtbar then
     edtAdoptivVater.Hint := AAnzeige.AdoptivvaterHinweis;
   if AAnzeige.AdoptivmutterSichtbar then
     edtAdoptivMutter.Hint := AAnzeige.AdoptivmutterHinweis;
+  AktualisiereElternLayout;
+end;
+
+procedure TBearbeitenFrame.AktualisiereElternLayout;
+var
+  Abstand, RechterRand: Integer;
+begin
+  Abstand := Round(4 * FVertikaleSkalierung);
+  RechterRand := shpWert3.Left + shpWert3.Width -
+    Round(7 * FVertikaleSkalierung);
+  if edtAdoptivVater.Visible then
+  begin
+    edtName.Width := edtAdoptivVater.Left - edtName.Left - Abstand;
+    edtAdoptivVater.Width := RechterRand - edtAdoptivVater.Left;
+    if edtAdoptivVater.Width < 1 then edtAdoptivVater.Width := 1;
+  end
+  else
+    edtName.Width := RechterRand - edtName.Left;
+  if edtName.Width < 1 then edtName.Width := 1;
+  if edtAdoptivMutter.Visible then
+  begin
+    edtVorname.Width := edtAdoptivMutter.Left - edtVorname.Left - Abstand;
+    edtAdoptivMutter.Width := RechterRand - edtAdoptivMutter.Left;
+    if edtAdoptivMutter.Width < 1 then edtAdoptivMutter.Width := 1;
+  end
+  else
+    edtVorname.Width := RechterRand - edtVorname.Left;
+  if edtVorname.Width < 1 then edtVorname.Width := 1;
+
+  edtAdoptivVater.Top := edtName.Top;
+  edtAdoptivMutter.Top := edtVorname.Top;
+  lblVater.Top := edtName.Top + Round(3 * FVertikaleSkalierung);
+  lblMutter.Top := edtVorname.Top + Round(3 * FVertikaleSkalierung);
+  lblVater.Left := edtName.Left - lblVater.Width -
+    Round(8 * FVertikaleSkalierung);
+  lblMutter.Left := edtVorname.Left - lblMutter.Width -
+    Round(8 * FVertikaleSkalierung);
+end;
+
+procedure TBearbeitenFrame.SetzeVertikaleSkalierung(AFaktor: Double);
+begin
+  if AFaktor < 1.0 then AFaktor := 1.0;
+  FVertikaleSkalierung := AFaktor;
+  AktualisiereElternLayout;
+  AktualisiereNamensLayout;
+end;
+
+procedure TBearbeitenFrame.AktualisiereNamensLayout;
+const
+  BildAbstand = 88;
+var
+  Abstand, RechterRand, BereichsBreite, FeldBreite: Integer;
+begin
+  Abstand := Round(4 * FVertikaleSkalierung);
+  RechterRand := imgPersonenbild.Left -
+    Round(BildAbstand * FVertikaleSkalierung);
+  BereichsBreite := RechterRand - cmbWert4.Left -
+    (2 * Abstand) - lblFamilienname.Width;
+  FeldBreite := BereichsBreite div 2;
+  if FeldBreite < 1 then FeldBreite := 1;
+
+  cmbWert4.Width := FeldBreite;
+  lblFamilienname.Left := cmbWert4.Left + FeldBreite + Abstand;
+  dbeFamilienname.SetBounds(
+    lblFamilienname.Left + lblFamilienname.Width + Abstand,
+    dbeFamilienname.Top, FeldBreite, dbeFamilienname.Height);
+  shpFamiliennameWarnung.SetBounds(
+    dbeFamilienname.Left - Round(2 * FVertikaleSkalierung),
+    dbeFamilienname.Top - Round(2 * FVertikaleSkalierung),
+    dbeFamilienname.Width + Round(4 * FVertikaleSkalierung),
+    dbeFamilienname.Height + Round(4 * FVertikaleSkalierung));
 end;
 
 procedure TBearbeitenFrame.ZeigeVerbindungen(const AZeilen: TEheZeilen;
@@ -518,9 +597,11 @@ begin
     else
       lblWert7.Caption := IntToStr(grdKinder.RowCount) + ' Kinder';
   if AHatAdoptiv then
-    grdKinder.ColWidths[0] := 16
+    FKinderIndikatorBreite := 16
   else
-    grdKinder.ColWidths[0] := 9;
+    FKinderIndikatorBreite := 9;
+  grdKinder.ColWidths[0] :=
+    Round(FKinderIndikatorBreite * FSpaltenSkalierung);
   if AHatAdoptiv or AZusatzKinder then
     grdKinder.Options := grdKinder.Options - [goRowMoving]
   else
@@ -893,16 +974,19 @@ begin
   AktualisiereWochentag(apdBeerdigung);
 end;
 
-procedure TBearbeitenFrame.AktualisiereSpaltenbreiten;
+procedure TBearbeitenFrame.AktualisiereSpaltenbreiten(
+  AVertikaleSkalierung, ASpaltenSkalierung: Double);
 const
   SeitenRand = 4;
   SpaltenAbstand = 6;
-  UntererRand = 6;
 var
   GridTop, GridHeight, VerfuegbareBreite, VerbindungsBreite,
-    KinderBreite: Integer;
+    KinderBreite, VertikalerRand, UntererRand: Integer;
 begin
-  GridTop := lblWert6.Top + lblWert6.Height + 4;
+  FSpaltenSkalierung := ASpaltenSkalierung;
+  VertikalerRand := Round(4 * AVertikaleSkalierung);
+  UntererRand := Round(6 * AVertikaleSkalierung);
+  GridTop := lblWert6.Top + lblWert6.Height + VertikalerRand;
   GridHeight := ClientHeight - GridTop - UntererRand;
   VerfuegbareBreite := ClientWidth - (SeitenRand * 2) - SpaltenAbstand;
   if (GridHeight < 1) or (VerfuegbareBreite < 2) then Exit;
@@ -911,27 +995,45 @@ begin
   grdVerbindungen.SetBounds(SeitenRand, GridTop, VerbindungsBreite, GridHeight);
   grdKinder.SetBounds(SeitenRand + VerbindungsBreite + SpaltenAbstand,
     GridTop, KinderBreite, GridHeight);
+  grdVerbindungen.ColWidths[0] :=
+    Round(FVerbindungenIndikatorBreite * ASpaltenSkalierung);
   lblWert6.Left := SeitenRand +
     (VerbindungsBreite - lblWert6.Width) div 2;
   lblWert7.Left := SeitenRand + VerbindungsBreite + SpaltenAbstand +
     (KinderBreite - lblWert7.Width) div 2;
 
-  grdVerbindungen.ColWidths[1] := Round(grdVerbindungen.Width * 1.3 / 10);
-  grdVerbindungen.ColWidths[2] := Round(grdVerbindungen.Width * 4.5 / 10);
-  grdVerbindungen.ColWidths[3] := Round(grdVerbindungen.Width * 1.1 / 10);
-  grdVerbindungen.ColWidths[4] := Round(grdVerbindungen.Width * 1.1 / 10);
-  grdVerbindungen.ColWidths[5] := Round(grdVerbindungen.Width * 1.4 / 10);
+  grdVerbindungen.ColWidths[1] :=
+    Round(grdVerbindungen.Width * 1.3 / 10 * ASpaltenSkalierung);
+  grdVerbindungen.ColWidths[2] :=
+    Round(grdVerbindungen.Width * 4.5 / 10 * ASpaltenSkalierung);
+  grdVerbindungen.ColWidths[3] :=
+    Round(grdVerbindungen.Width * 1.1 / 10 * ASpaltenSkalierung);
+  grdVerbindungen.ColWidths[4] :=
+    Round(grdVerbindungen.Width * 1.1 / 10 * ASpaltenSkalierung);
+  grdVerbindungen.ColWidths[5] :=
+    Round(grdVerbindungen.Width * 1.4 / 10 * ASpaltenSkalierung);
 
-  grdKinder.ColWidths[1] := Round(grdKinder.Width * 1.3 / 10);
-  grdKinder.ColWidths[2] := Round(grdKinder.Width * 4.5 / 10);
-  grdKinder.ColWidths[3] := Round(grdKinder.Width * 1.1 / 10);
-  grdKinder.ColWidths[4] := Round(grdKinder.Width * 1.1 / 10);
-  grdKinder.ColWidths[5] := Round(grdKinder.Width * 1.4 / 10);
+  grdKinder.ColWidths[1] :=
+    Round(grdKinder.Width * 1.3 / 10 * ASpaltenSkalierung);
+  grdKinder.ColWidths[2] :=
+    Round(grdKinder.Width * 4.5 / 10 * ASpaltenSkalierung);
+  grdKinder.ColWidths[3] :=
+    Round(grdKinder.Width * 1.1 / 10 * ASpaltenSkalierung);
+  grdKinder.ColWidths[4] :=
+    Round(grdKinder.Width * 1.1 / 10 * ASpaltenSkalierung);
+  grdKinder.ColWidths[5] :=
+    Round(grdKinder.Width * 1.4 / 10 * ASpaltenSkalierung);
+  grdKinder.ColWidths[0] :=
+    Round(FKinderIndikatorBreite * ASpaltenSkalierung);
 
-  grdListe.ColWidths[0] := Round(grdListe.Width * 1.3 / 10);
-  grdListe.ColWidths[1] := Round(grdListe.Width * 5.3 / 10);
-  grdListe.ColWidths[2] := Round(grdListe.Width * 1.2 / 10);
-  grdListe.ColWidths[3] := Round(grdListe.Width * 1.6 / 10);
+  grdListe.ColWidths[0] :=
+    Round(grdListe.Width * 1.3 / 10 * ASpaltenSkalierung);
+  grdListe.ColWidths[1] :=
+    Round(grdListe.Width * 5.3 / 10 * ASpaltenSkalierung);
+  grdListe.ColWidths[2] :=
+    Round(grdListe.Width * 1.2 / 10 * ASpaltenSkalierung);
+  grdListe.ColWidths[3] :=
+    Round(grdListe.Width * 1.6 / 10 * ASpaltenSkalierung);
 end;
 
 procedure TBearbeitenFrame.InitialisiereRasterdarstellung(

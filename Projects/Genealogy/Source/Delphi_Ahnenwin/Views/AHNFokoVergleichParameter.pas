@@ -1,5 +1,9 @@
 unit AHNFokoVergleichParameter;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNFokoVergleichParameter (formerly Unit35) - TForm35, the "Vergleichs-Parameter" dialog of AHNENWIN 5.1.
 

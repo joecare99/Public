@@ -1,5 +1,9 @@
 unit AHNHofnamenliste;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNHofnamenliste (formerly Unit39) - TForm39, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit39.pas and the original resource

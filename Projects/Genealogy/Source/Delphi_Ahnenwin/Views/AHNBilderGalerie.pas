@@ -1,5 +1,9 @@
 unit AHNBilderGalerie;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   W3 frame pilot / Zielarchitektur Schritt 7: gallery view for the Pictures
   tab (TabSheet9).
@@ -18,7 +22,11 @@ unit AHNBilderGalerie;
 interface
 
 uses
-  SysUtils, Classes, ExtCtrls, StdCtrls, Forms, Controls, JPEG,
+{$IFnDEF FPC}
+  JPEG,
+{$ELSE}
+{$ENDIF}
+  SysUtils, Classes, ExtCtrls, StdCtrls, Forms, Controls,
   AHNBilderGalerieSignale, AHNBilderGalerieVM;
 
 type

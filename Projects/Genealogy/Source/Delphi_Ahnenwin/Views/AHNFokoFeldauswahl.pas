@@ -1,5 +1,9 @@
 unit AHNFokoFeldauswahl;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNFokoFeldauswahl (formerly Unit31) - TForm31, the FOKO list field selection of AHNENWIN 5.1.
 

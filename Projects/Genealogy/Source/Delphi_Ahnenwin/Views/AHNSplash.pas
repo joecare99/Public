@@ -1,5 +1,9 @@
 unit AHNSplash;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNSplash (formerly Unit8) - TForm8, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit8.pas and the original resource

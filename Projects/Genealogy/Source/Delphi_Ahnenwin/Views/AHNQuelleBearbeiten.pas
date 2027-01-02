@@ -1,5 +1,9 @@
 unit AHNQuelleBearbeiten;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNQuelleBearbeiten (formerly Unit30) - TForm30, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit30.pas and the original resource

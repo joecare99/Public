@@ -986,6 +986,9 @@ begin
     CheckEquals(24, Frame.grdPartner.ColWidths[2]);
     CheckEquals(24, Frame.grdPartner.ColWidths[3]);
     CheckEquals(30, Frame.grdPartner.ColWidths[4]);
+    Frame.AktualisierePartnerSpaltenbreiten(2.0);
+    CheckEquals(52, Frame.grdPartner.ColWidths[0]);
+    CheckEquals(180, Frame.grdPartner.ColWidths[1]);
   finally
     Frame.grdPartner.Width := Breite;
     Frame.AktualisierePartnerSpaltenbreiten;

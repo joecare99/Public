@@ -6,7 +6,7 @@ unit TestPersonenTabsHost;
 interface
 
 uses
-  Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, Graphics, JPEG, TestFramework, AHNHauptfenster,
+  Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Buttons, Grids, DB, DBTables, DBClient, DBCtrls, Graphics, JPEG, TestFramework, AHNHauptfenster,
   AHNDatenmodul, AHNGlobals, AHNPersonenNummern, AHNBearbeiten, AHNDetails, AHNEhe, AHNAdresse,
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
   AHNVirtuelleFelder, AHNVirtuelleEditoren, AHNWinModel, AHNEheSignale,
@@ -39,6 +39,8 @@ type
   published
     procedure TestFramesBesitzenDieControls;
     procedure TestHauptfensterKannResizedWerden;
+    procedure TestNamensfelderTeilenDenKopfbereich;
+    procedure TestDetailsLayoutNutztRechteBreite;
     procedure TestPersonenDatenfelderHabenTextHints;
     procedure TestTitelEditorZeigtNurTitel;
     procedure TestUIDAnzeigeFolgtPersonUndEntwurf;
@@ -120,26 +122,36 @@ implementation
 procedure TPersonenTabsHostTests.TestDetailsLiestEheEntwurfswerte;
 var
   Frame: TDetailsFrame;
-  Werte, Alt: TEheSpiegelwerte;
+  Werte, Eingabe, Alt: TEheSpiegelwerte;
 begin
   Frame := Form1.DetailsFrame;
   Frame.LeseEheEntwurfswerte(Alt);
   try
-    Frame.cmbWert5.Text := 'Verlobung';
-    Frame.edtWert4.Text := '1';
-    Frame.edtWert5.Text := '2';
-    Frame.edtWert6.Text := '1901';
-    Frame.cmbWert1.Text := 'Kirchort';
-    Frame.edtWert30.Text := 'Kirchzeuge';
-    Frame.edtWert8.Text := '3';
-    Frame.edtWert9.Text := '4';
-    Frame.edtWert10.Text := '1902';
-    Frame.cmbWert2.Text := 'Standesort';
-    Frame.edtWert31.Text := 'Standeszeuge';
-    Frame.edtWert15.Text := '5';
-    Frame.edtWert14.Text := '6';
-    Frame.edtWert13.Text := '1903';
-    Frame.cmbWert3.Text := 'Trennort';
+    Eingabe.Verbindung := 'Verlobung';
+    Eingabe.HTag := '1';
+    Eingabe.HMonat := '2';
+    Eingabe.HJahr := '1901';
+    Eingabe.HOrt := 'Kirchort';
+    Eingabe.HTrauzeugen := 'Kirchzeuge';
+    Eingabe.SaTag := '3';
+    Eingabe.SaMonat := '4';
+    Eingabe.SaJahr := '1902';
+    Eingabe.SaOrt := 'Standesort';
+    Eingabe.SaTrauzeugen := 'Standeszeuge';
+    Eingabe.SchTag := '5';
+    Eingabe.SchMonat := '6';
+    Eingabe.SchJahr := '1903';
+    Eingabe.SchOrt := 'Trennort';
+    Check(Frame.cmbWert1.Field.DataSet = Frame.EheEntwurf.Dataset,
+      'Kirchort-Combo ist an das fluechtige Entwurfsmodell gebunden');
+    Check(Frame.cmbWert2.Field.DataSet = Frame.EheEntwurf.Dataset,
+      'Standesort-Combo ist an das fluechtige Entwurfsmodell gebunden');
+    Check(Frame.cmbWert3.Field.DataSet = Frame.EheEntwurf.Dataset,
+      'Trennort-Combo ist an das fluechtige Entwurfsmodell gebunden');
+    Frame.SetzeEheEntwurfswerte(Eingabe);
+    CheckEquals('Kirchort',
+      Frame.EheEntwurf.Dataset.FieldByName('Hort').AsString,
+      'Ehe-Entwurfsmodell haelt die Daten unabhaengig von Eingabe-Controls');
     Frame.LeseEheEntwurfswerte(Werte);
     CheckEquals('Verlobung', Werte.Verbindung);
     CheckEquals('1', Werte.HTag);
@@ -157,21 +169,7 @@ begin
     CheckEquals('1903', Werte.SchJahr);
     CheckEquals('Trennort', Werte.SchOrt);
   finally
-    Frame.cmbWert5.Text := Alt.Verbindung;
-    Frame.edtWert4.Text := Alt.HTag;
-    Frame.edtWert5.Text := Alt.HMonat;
-    Frame.edtWert6.Text := Alt.HJahr;
-    Frame.cmbWert1.Text := Alt.HOrt;
-    Frame.edtWert30.Text := Alt.HTrauzeugen;
-    Frame.edtWert8.Text := Alt.SaTag;
-    Frame.edtWert9.Text := Alt.SaMonat;
-    Frame.edtWert10.Text := Alt.SaJahr;
-    Frame.cmbWert2.Text := Alt.SaOrt;
-    Frame.edtWert31.Text := Alt.SaTrauzeugen;
-    Frame.edtWert15.Text := Alt.SchTag;
-    Frame.edtWert14.Text := Alt.SchMonat;
-    Frame.edtWert13.Text := Alt.SchJahr;
-    Frame.cmbWert3.Text := Alt.SchOrt;
+    Frame.SetzeEheEntwurfswerte(Alt);
   end;
 end;
 
@@ -1542,6 +1540,7 @@ const
   Kind = 1900000104;
 var
   Alt, I, Zeile, Nr, Eingefuegt, AlterFilter: Integer;
+  AlteElternSkalierung: Double;
   AlterPersonenfilter: string;
   PersonenGefiltert: Boolean;
 begin
@@ -1585,8 +1584,31 @@ begin
     Form1.eltanz;
     Check(Form1.BearbeitenFrame.edtAdoptivVater.Visible, 'Adoptivvater sichtbar');
     Check(Form1.BearbeitenFrame.edtAdoptivMutter.Visible, 'Adoptivmutter sichtbar');
-    Check(Form1.BearbeitenFrame.edtName.Width < 318, 'Biologischer Vater verkleinert');
-    Check(Form1.BearbeitenFrame.edtVorname.Width < 317, 'Biologische Mutter verkleinert');
+    AlteElternSkalierung :=
+      Form1.BearbeitenFrame.edtName.Height / 20.0;
+    CheckEquals(Form1.BearbeitenFrame.edtAdoptivVater.Left -
+      Form1.BearbeitenFrame.edtName.Left -
+      Round(4 * AlteElternSkalierung),
+      Form1.BearbeitenFrame.edtName.Width,
+      'Biologischer Vater endet am Adoptivvaterfeld');
+    CheckEquals(Form1.BearbeitenFrame.edtAdoptivMutter.Left -
+      Form1.BearbeitenFrame.edtVorname.Left -
+      Round(4 * AlteElternSkalierung),
+      Form1.BearbeitenFrame.edtVorname.Width,
+      'Biologische Mutter endet am Adoptivmutterfeld');
+    try
+      Form1.BearbeitenFrame.SetzeVertikaleSkalierung(2.0);
+      CheckEquals(Form1.BearbeitenFrame.edtAdoptivVater.Left -
+        Form1.BearbeitenFrame.edtName.Left - 8,
+        Form1.BearbeitenFrame.edtName.Width,
+        'Vaterfeld passt den Abstand zum Adoptivfeld an die Skalierung an');
+      CheckEquals(Form1.BearbeitenFrame.edtAdoptivMutter.Left -
+        Form1.BearbeitenFrame.edtVorname.Left - 8,
+        Form1.BearbeitenFrame.edtVorname.Width,
+        'Mutterfeld passt den Abstand zum Adoptivfeld an die Skalierung an');
+    finally
+      Form1.BearbeitenFrame.SetzeVertikaleSkalierung(AlteElternSkalierung);
+    end;
     Check(Form1.BearbeitenFrame.ElternSprungdaten.Nummer(2, Nr));
     CheckEquals(AdoptivV, Nr);
     Check(Form1.BearbeitenFrame.ElternSprungdaten.Nummer(3, Nr));
@@ -1596,8 +1618,16 @@ begin
     CheckEquals(AdoptivV, DataModule2.tblPersonenNummer.AsInteger);
     Check(not Form1.BearbeitenFrame.edtAdoptivVater.Visible);
     Check(not Form1.BearbeitenFrame.edtAdoptivMutter.Visible);
-    CheckEquals(318, Form1.BearbeitenFrame.edtName.Width);
-    CheckEquals(317, Form1.BearbeitenFrame.edtVorname.Width);
+    CheckEquals(Form1.BearbeitenFrame.shpWert3.Left +
+      Form1.BearbeitenFrame.shpWert3.Width -
+      Round(7 * AlteElternSkalierung) -
+      Form1.BearbeitenFrame.edtName.Left,
+      Form1.BearbeitenFrame.edtName.Width);
+    CheckEquals(Form1.BearbeitenFrame.shpWert3.Left +
+      Form1.BearbeitenFrame.shpWert3.Width -
+      Round(7 * AlteElternSkalierung) -
+      Form1.BearbeitenFrame.edtVorname.Left,
+      Form1.BearbeitenFrame.edtVorname.Width);
     Check(not Form1.BearbeitenFrame.ElternSprungdaten.Nummer(2, Nr));
     Check(not Form1.BearbeitenFrame.ElternSprungdaten.Nummer(3, Nr));
     Form1.kinderanz;
@@ -1653,7 +1683,11 @@ begin
       'Fehlender Adoptivelternteil ist nicht navigierbar');
     Check(Pos('?', Form1.BearbeitenFrame.edtAdoptivVater.Text) > 0);
     Check(not Form1.BearbeitenFrame.edtAdoptivMutter.Visible);
-    CheckEquals(317, Form1.BearbeitenFrame.edtVorname.Width);
+    CheckEquals(Form1.BearbeitenFrame.shpWert3.Left +
+      Form1.BearbeitenFrame.shpWert3.Width -
+      Round(7 * AlteElternSkalierung) -
+      Form1.BearbeitenFrame.edtVorname.Left,
+      Form1.BearbeitenFrame.edtVorname.Width);
     DataModule2.tblAdoptionen.Edit;
     DataModule2.tblAdoptionenAv.AsInteger := AdoptivV;
     DataModule2.tblAdoptionenAm.AsInteger := AdoptivM;
@@ -3816,7 +3850,13 @@ end;
 procedure TPersonenTabsHostTests.TestHauptfensterKannResizedWerden;
 var
   AlterZustand: TWindowState;
-  AlteBreite, AlteHoehe, AlteOrtsbreite: Integer;
+  AlteBreite, AlteHoehe, AlteOrtsbreite, AlteAlterLinks,
+    AlteBildUpDownLinks, AlteSprungRasterRechts, AlteDetailsRechts,
+    AlteDetailsQuellenbreite, AlteDetailsTaghoehe,
+    AlteBearbeitenFrameHoehe, AlteDetailsFrameHoehe, I: Integer;
+  Schliessen: TControl;
+  AlteGeschlechtLinks, AlteGeschlechtBreite, AlteVornamenLinks,
+    AlteVornamenBreite: Integer;
 begin
   AlterZustand := Form1.WindowState;
   AlteBreite := Form1.Width;
@@ -3827,11 +3867,41 @@ begin
     Form1.Height := Form1.Constraints.MinHeight + 80;
     Application.ProcessMessages;
     AlteOrtsbreite := Form1.BearbeitenFrame.cmbWert6.Width;
+    AlteAlterLinks := Form1.BearbeitenFrame.dbeAlter.Left;
+    AlteBildUpDownLinks := Form1.BearbeitenFrame.updWert1.Left;
+    AlteSprungRasterRechts := Form1.BearbeitenFrame.grdListe.Left +
+      Form1.BearbeitenFrame.grdListe.Width;
+    AlteDetailsRechts := Form1.DetailsFrame.dbeNamex.Left +
+      Form1.DetailsFrame.dbeNamex.Width;
+    AlteDetailsQuellenbreite := Form1.DetailsFrame.cmbWert11.Width;
+    AlteDetailsTaghoehe := Form1.DetailsFrame.dbeGebtag.Height;
+    AlteBearbeitenFrameHoehe := Form1.BearbeitenFrame.ClientHeight;
+    AlteDetailsFrameHoehe := Form1.DetailsFrame.ClientHeight;
 
     Form1.Width := Form1.Width + 120;
     Application.ProcessMessages;
     Check(Form1.BearbeitenFrame.cmbWert6.Width > AlteOrtsbreite,
       'Orts-Combobox nutzt zusaetzliche Breite');
+    Check(Form1.BearbeitenFrame.dbeAlter.Left > AlteAlterLinks,
+      'Altersfeld bleibt am rechten Frame-Rand');
+    Check(Form1.BearbeitenFrame.updWert1.Left > AlteBildUpDownLinks,
+      'Bild-UpDown bleibt am rechten Frame-Rand');
+    Check(Form1.BearbeitenFrame.grdListe.Left +
+      Form1.BearbeitenFrame.grdListe.Width > AlteSprungRasterRechts,
+      'Sprung-Grid bleibt am rechten Frame-Rand');
+    Check(Form1.DetailsFrame.dbeNamex.Left +
+      Form1.DetailsFrame.dbeNamex.Width > AlteDetailsRechts,
+      'Details-Frame nutzt zusaetzliche Breite fuer Namensfelder');
+    Check(Form1.DetailsFrame.cmbWert11.Width > AlteDetailsQuellenbreite,
+      'Details-Frame nutzt zusaetzliche Breite fuer Quellen');
+    Schliessen := nil;
+    for I := 0 to Form1.BearbeitenFrame.grdListe.ControlCount - 1 do
+      if Form1.BearbeitenFrame.grdListe.Controls[I] is TSpeedButton then
+        Schliessen := Form1.BearbeitenFrame.grdListe.Controls[I];
+    Check(Assigned(Schliessen), 'Sprung-Grid hat seinen Schliessen-Button');
+    CheckEquals(Form1.BearbeitenFrame.grdListe.ClientWidth,
+      Schliessen.Left + Schliessen.Width,
+      'Schliessen-Button bleibt rechts im Sprung-Grid');
     CheckEquals(Form1.tabBearbeiten.ClientWidth,
       Form1.BearbeitenFrame.Width, 'Bearbeiten-Frame folgt der Tabseite');
     CheckEquals(Form1.tabBearbeiten.ClientHeight,
@@ -3839,6 +3909,32 @@ begin
     CheckEquals(Form1.BearbeitenFrame.ClientWidth - 14,
       Form1.BearbeitenFrame.grdVerbindungen.Width +
       Form1.BearbeitenFrame.grdKinder.Width);
+
+    Form1.Width := Form1.Constraints.MinWidth + 80;
+    Form1.Height := Form1.Constraints.MinHeight + 80;
+    Application.ProcessMessages;
+    AlteGeschlechtLinks := Form1.BearbeitenFrame.dbeGeschlecht.Left;
+    AlteGeschlechtBreite := Form1.BearbeitenFrame.dbeGeschlecht.Width;
+    AlteVornamenLinks := Form1.BearbeitenFrame.dbeVornamen.Left;
+    AlteVornamenBreite := Form1.BearbeitenFrame.dbeVornamen.Width;
+
+    Form1.Height := Form1.Constraints.MinHeight + 260;
+    Application.ProcessMessages;
+    Check(Form1.BearbeitenFrame.dbeGeschlecht.Left > AlteGeschlechtLinks,
+      'links verankerte Controls skalieren ihre X-Position mit der Framehoehe');
+    Check(Form1.BearbeitenFrame.dbeGeschlecht.Width > AlteGeschlechtBreite,
+      'links verankerte Controls skalieren ihre Breite mit der Framehoehe');
+    Check(Form1.BearbeitenFrame.dbeVornamen.Left > AlteVornamenLinks,
+      'beidseitig verankerte Controls skalieren den linken Rand');
+    Check(Form1.BearbeitenFrame.dbeVornamen.Width < AlteVornamenBreite,
+      'beidseitig verankerte Controls skalieren beide Randabstaende');
+    Check(Form1.DetailsFrame.dbeGebtag.Height > AlteDetailsTaghoehe,
+      Format('Tag-Comboboxhoehe %d->%d, Bearbeiten-Frame %d->%d, ' +
+        'Details-Frame %d->%d, Formhoehe %d',
+        [AlteDetailsTaghoehe, Form1.DetailsFrame.dbeGebtag.Height,
+         AlteBearbeitenFrameHoehe, Form1.BearbeitenFrame.ClientHeight,
+         AlteDetailsFrameHoehe, Form1.DetailsFrame.ClientHeight,
+         Form1.Height]));
   finally
     Form1.Width := AlteBreite;
     Form1.Height := AlteHoehe;
@@ -3850,7 +3946,8 @@ end;
 procedure TPersonenTabsHostTests.TestBearbeitenFrameSpaltenbreiten;
 var
   Frame: TBearbeitenFrame;
-  VerfuegbareBreite, VerbindungsBreite, KinderBreite, ListeBreite: Integer;
+  VerfuegbareBreite, VerbindungsBreite, KinderBreite, ListeBreite,
+    SkalierteSpaltenbreite: Integer;
 begin
   Frame := Form1.BearbeitenFrame;
   VerfuegbareBreite := Frame.ClientWidth - 14;
@@ -3878,10 +3975,57 @@ begin
     CheckEquals(106, Frame.grdListe.ColWidths[1]);
     CheckEquals(24, Frame.grdListe.ColWidths[2]);
     CheckEquals(32, Frame.grdListe.ColWidths[3]);
+
+    Frame.AktualisiereSpaltenbreiten(2.0, 2.0);
+    SkalierteSpaltenbreite := Round(VerbindungsBreite * 1.3 / 10 * 2.0);
+    CheckEquals(Frame.lblWert6.Top + Frame.lblWert6.Height + 8,
+      Frame.grdVerbindungen.Top);
+    CheckEquals(12, Frame.ClientHeight - Frame.grdVerbindungen.Top -
+      Frame.grdVerbindungen.Height);
+    CheckEquals(SkalierteSpaltenbreite, Frame.grdVerbindungen.ColWidths[1]);
+    Frame.AktualisiereSpaltenbreiten(2.0, 2.0);
+    CheckEquals(SkalierteSpaltenbreite, Frame.grdVerbindungen.ColWidths[1]);
   finally
     Frame.grdListe.Width := ListeBreite;
     Frame.AktualisiereSpaltenbreiten;
   end;
+end;
+
+procedure TPersonenTabsHostTests.TestNamensfelderTeilenDenKopfbereich;
+var
+  Frame: TBearbeitenFrame;
+  Faktor: Double;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Faktor := Frame.edtName.Height / 20.0;
+  Frame.SetzeVertikaleSkalierung(Faktor);
+  Check(not Frame.edtWert3.Visible,
+    'Das interne Namenspiegel-Feld ist im normalen Layout verborgen');
+  CheckEquals(Frame.cmbWert4.Width, Frame.dbeFamilienname.Width,
+    'Geburtsname und Familienname teilen sich den Namensbereich gleich');
+end;
+
+procedure TPersonenTabsHostTests.TestDetailsLayoutNutztRechteBreite;
+var
+  Frame: TDetailsFrame;
+  HorizontalFaktor, VertikalerFaktor: Double;
+begin
+  Frame := Form1.DetailsFrame;
+  HorizontalFaktor := Frame.ClientWidth / 792.0;
+  VertikalerFaktor := Form1.BearbeitenFrame.edtName.Height / 20.0;
+  Frame.AktualisiereLayout(HorizontalFaktor, VertikalerFaktor);
+  CheckEquals(Frame.cmbWert10.Width, Frame.dbeFamilienname.Width,
+    'Geburts- und Familienname teilen sich die Details-Zeile');
+  CheckEquals(Frame.dbeBeruf.Width, Frame.dbeLebensort.Width,
+    'Beruf und Lebensort bleiben in der linken Spalte');
+  Check(Frame.dbeLebensort.Left + Frame.dbeLebensort.Width <
+    Frame.dbeNamex.Left, 'AKA-Feld beginnt in der rechten Spalte');
+  Check(Frame.lblAndereNamensschreibweisen.Top +
+    Frame.lblAndereNamensschreibweisen.Height <= Frame.dbeNamex.Top,
+    'AKA-Beschriftung steht oberhalb des Feldes');
+  Check(Abs(Frame.ClientWidth - Frame.cmbWert11.Left -
+    Frame.cmbWert11.Width - Round(7 * HorizontalFaktor)) <= 1,
+    'Quellenfeld nutzt die rechte Spalte bis zum Frame-Rand');
 end;
 
 procedure TPersonenTabsHostTests.TestErgebniszeilenImBearbeitenFrame;

@@ -1,5 +1,9 @@
 unit AHNListenParameter;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNListenParameter (formerly Unit19) - TForm19, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit19.pas and the original resource

@@ -3406,7 +3406,7 @@ var
   GlobaleNummer, Alt110, Alt111, Alt18: Integer;
   GlobalerStatus: TDataSetState;
   AltQuelle: TDataSet;
-  AltVerbindung, AltOrt1, AltOrt2, AltOrt3: string;
+  AltEheWerte: TEheSpiegelwerte;
 
   function FindeEhe(AVon, ANach: Integer): Boolean;
   begin
@@ -3437,10 +3437,7 @@ begin
   Alt110 := gIntWert110;
   Alt111 := gIntWert111;
   Alt18 := gIntWert18;
-  AltVerbindung := Form1.DetailsFrame.cmbWert5.Text;
-  AltOrt1 := Form1.DetailsFrame.cmbWert1.Text;
-  AltOrt2 := Form1.DetailsFrame.cmbWert2.Text;
-  AltOrt3 := Form1.DetailsFrame.cmbWert3.Text;
+  Form1.DetailsFrame.LeseEheEntwurfswerte(AltEheWerte);
   try
     Personen.SessionName := DataModule2.tblPersonen.SessionName;
     Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
@@ -3493,10 +3490,8 @@ begin
     Check(Personen.FindKey([Person]));
     Check(not Form1.DetailsFrame.PersonenEntwurfAktiv);
     Form1.DetailsFrame.BindePersonenDaten(Personen);
-    Form1.DetailsFrame.cmbWert5.Text := 'Verlobung';
-    Form1.DetailsFrame.cmbWert1.Text := '';
-    Form1.DetailsFrame.cmbWert2.Text := '';
-    Form1.DetailsFrame.cmbWert3.Text := '';
+    Form1.DetailsFrame.LeereEheEntwurf;
+    Form1.DetailsFrame.EheEntwurf.SchreibeFeld('Verbind', 'Verlobung');
     gIntWert110 := 1;
     gIntWert111 := 0;
     gIntWert18 := Partner;
@@ -3528,10 +3523,7 @@ begin
   finally
     Personen.BeforePost := nil;
     Form1.DetailsFrame.BindePersonenDaten(AltQuelle);
-    Form1.DetailsFrame.cmbWert5.Text := AltVerbindung;
-    Form1.DetailsFrame.cmbWert1.Text := AltOrt1;
-    Form1.DetailsFrame.cmbWert2.Text := AltOrt2;
-    Form1.DetailsFrame.cmbWert3.Text := AltOrt3;
+    Form1.DetailsFrame.SetzeEheEntwurfswerte(AltEheWerte);
     gIntWert110 := Alt110;
     gIntWert111 := Alt111;
     gIntWert18 := Alt18;

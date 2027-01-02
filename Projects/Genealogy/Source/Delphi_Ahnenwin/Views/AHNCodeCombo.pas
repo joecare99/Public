@@ -16,6 +16,7 @@ type
     function Beschreibung(const AKuerzel: string): string; virtual; abstract;
   public
     constructor Create(AOwner: TComponent); override;
+    procedure SetzeItemHoehe(AHoehe: Integer);
   end;
 
   TReligionComboBox = class(TCodeComboBox)
@@ -208,6 +209,12 @@ procedure TCodeComboBox.CreateParams(var Params: TCreateParams);
 begin
   inherited CreateParams(Params);
   Params.Style := Params.Style or CBS_OWNERDRAWFIXED or CBS_HASSTRINGS;
+end;
+
+procedure TCodeComboBox.SetzeItemHoehe(AHoehe: Integer);
+begin
+  if AHoehe < 1 then AHoehe := 1;
+  ItemHeight := AHoehe;
 end;
 
 procedure TCodeComboBox.DropDown;

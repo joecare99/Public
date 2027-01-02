@@ -1,5 +1,9 @@
 unit AHNFokoBearbeiten;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNFokoBearbeiten (formerly Unit21) - TForm21, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit21.pas and the original resource

@@ -1,5 +1,9 @@
 unit AHNBerufUmbenennen;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNBerufUmbenennen (formerly Unit37) - TForm37, the "Berufe-Verwaltung" (occupation management) dialog.
 

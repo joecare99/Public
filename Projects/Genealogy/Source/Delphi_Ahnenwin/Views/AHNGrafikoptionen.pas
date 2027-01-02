@@ -1,5 +1,9 @@
 unit AHNGrafikoptionen;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNGrafikoptionen (formerly Unit12) - TForm12, the options dialog of the ancestor / descendant chart.
 

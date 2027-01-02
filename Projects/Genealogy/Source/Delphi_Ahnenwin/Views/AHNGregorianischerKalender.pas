@@ -1,5 +1,9 @@
 unit AHNGregorianischerKalender;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNGregorianischerKalender (formerly Unit6) - TForm6, the Gregorian calendar of AHNENWIN 5.1.
 

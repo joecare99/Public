@@ -1,5 +1,9 @@
 unit AHNKindEinfuegen;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNKindEinfuegen (formerly Unit4) - TForm4, the "Kind einfuegen" selection
   dialog of AHNENWIN 5.1.

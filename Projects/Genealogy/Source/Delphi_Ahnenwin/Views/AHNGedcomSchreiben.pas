@@ -1,5 +1,9 @@
 unit AHNGedcomSchreiben;
 
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
 {-------------------------------------------------------------------------------
   AHNGedcomSchreiben (formerly Unit26) - TForm26, reconstructed from the IDR disassembly
   Source\Projects_AhnenWin\Unit26.pas and the original resource
